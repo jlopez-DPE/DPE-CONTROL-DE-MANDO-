@@ -1,0 +1,6 @@
+{% extends "app/base.html" %}
+{% block titulo %}{{ titulo }} · Recepción{% endblock %}
+{% block cabecera %}{{ titulo }}{% endblock %}
+{% block cuerpo %}
+<div class="tarjeta"><p style="margin-top:0">{{ texto }}</p>{% if perfil %}<p><a class="boton sec" href="{{ url_for('app.inicio') }}">Ir al inicio</a></p>{% endif %}</div>
+{% endblock %}

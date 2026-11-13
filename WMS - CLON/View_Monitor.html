@@ -1,0 +1,498 @@
+<section id="view-monitor" class="view-section hidden-view bg-slate-50 h-full flex flex-col">
+    
+    <div class="bg-white p-4 shadow-sm border-b border-slate-200 z-20 shrink-0">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h2 class="text-2xl font-bold text-slate-800">Monitor Global V16</h2>
+                <p class="text-xs text-slate-500">Business Intelligence & Auditoría Operativa</p>
+            </div>
+            </div>
+    </div>
+
+    <div class="bg-white border-b border-slate-200 px-5 flex gap-6 overflow-x-auto no-scrollbar shrink-0">
+        <button onclick="switchTab('operaciones')" id="tab-operaciones" class="tab-btn active py-3 text-sm font-bold text-blue-600 border-b-2 border-blue-600 transition whitespace-nowrap">
+            <i class="fa-solid fa-chart-gantt mr-1"></i> Trazabilidad
+        </button>
+        <button onclick="switchTab('abc')" id="tab-abc" class="tab-btn py-3 text-sm font-bold text-slate-500 hover:text-slate-800 border-b-2 border-transparent hover:border-slate-300 transition whitespace-nowrap">
+            <i class="fa-solid fa-chart-column mr-1"></i> Fugas ABC (Calidad)
+        </button>
+        <button onclick="switchTab('kardex')" id="tab-kardex" class="tab-btn py-3 text-sm font-bold text-amber-600 hover:text-amber-800 border-b-2 border-transparent hover:border-amber-300 transition whitespace-nowrap">
+            <i class="fa-solid fa-book-open mr-1"></i> Kardex Histórico
+        </button>
+        <button onclick="switchTab('reportes')" id="tab-reportes" class="tab-btn py-3 text-sm font-bold text-indigo-600 hover:text-indigo-800 border-b-2 border-transparent hover:border-indigo-300 transition whitespace-nowrap">
+            <i class="fa-solid fa-file-invoice mr-1"></i> Centro de Reportes
+        </button>
+    </div>
+
+    <div class="flex-1 overflow-hidden relative bg-slate-100 p-4">
+        
+        <div id="content-operaciones" class="tab-content h-full flex flex-col gap-4">
+            <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm shrink-0">
+                <div class="flex flex-col md:flex-row gap-3 items-end">
+                    <div class="flex-1 grid grid-cols-2 md:grid-cols-4 gap-3 w-full">
+                        <div>
+                            <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Año</label>
+                            <select id="filtro-anio" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-500"></select>
+                        </div>
+                        <div>
+                            <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Mes</label>
+                            <select id="filtro-mes" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 text-xs text-slate-700 outline-none focus:border-blue-500">
+                                <option value="">Todo el Año</option>
+                                <option value="0">Enero</option> <option value="1">Febrero</option> <option value="2">Marzo</option>
+                                <option value="3">Abril</option> <option value="4">Mayo</option> <option value="5">Junio</option>
+                                <option value="6">Julio</option> <option value="7">Agosto</option> <option value="8">Septiembre</option>
+                                <option value="9">Octubre</option> <option value="10">Noviembre</option> <option value="11">Diciembre</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Semana ISO</label>
+                            <select id="filtro-semana" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 text-xs text-slate-700 outline-none focus:border-blue-500">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Sucursal</label>
+                            <select id="filtro-sucursal" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 text-xs text-slate-700 outline-none focus:border-blue-500 font-bold">
+                                <option value="">Todas las Sucursales</option>
+                                <option value="101">101: DPE - Principal</option>
+                                <option value="102">102: Optimar</option>
+                                <option value="202">202: DPE - San Cristóbal</option>
+                                <option value="203">203: DPE - Rancheros (Detalle)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="cargarDatosMonitor()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold text-xs shadow transition flex items-center gap-2 h-[34px]">
+                            <i class="fa-solid fa-filter"></i> Filtrar
+                        </button>
+                        <button onclick="limpiarFiltrosMonitor()" class="text-slate-400 hover:text-red-500 px-2 h-[34px] transition" title="Limpiar">
+                            <i class="fa-solid fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 shrink-0">
+                <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-blue-50 rounded-full text-blue-600"><i class="fa-solid fa-dolly text-xl"></i></div>
+                    <div class="flex-1">
+                        <div class="flex justify-between mb-1">
+                            <span class="text-xs font-bold text-slate-600 uppercase">Avance Recepción</span>
+                            <span class="text-xs font-black text-blue-600" id="kpi-total-rec">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                            <div id="bar-total-rec" class="bg-blue-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-amber-50 rounded-full text-amber-600"><i class="fa-solid fa-clipboard-check text-xl"></i></div>
+                    <div class="flex-1">
+                        <div class="flex justify-between mb-1">
+                            <span class="text-xs font-bold text-slate-600 uppercase">Avance Conteos</span>
+                            <span class="text-xs font-black text-amber-600" id="kpi-total-cnt">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                            <div id="bar-total-cnt" class="bg-amber-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow border border-slate-200 flex flex-col flex-1 overflow-hidden">
+                <div class="p-3 border-b border-slate-200 bg-slate-50 grid grid-cols-12 gap-4 text-[10px] font-bold uppercase text-slate-500 items-center">
+                    <div class="col-span-6 pl-2">Operación / Jerarquía</div>
+                    <div class="col-span-2 text-center">Responsable</div>
+                    <div class="col-span-3 text-center">Progreso Ponderado (Items)</div>
+                    <div class="col-span-1 text-right pr-2">Estado</div>
+                </div>
+                <div id="monitor-list-container" class="flex-1 overflow-y-auto custom-scroll p-0 bg-white"></div>
+            </div>
+        </div>
+
+        <div id="content-abc" class="tab-content h-full hidden flex flex-col gap-4">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 shrink-0">
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-4 items-end">
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1 block">Año</label>
+                        <select id="filtro-abc-anio" class="w-full bg-slate-50 border border-slate-300 rounded p-2 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500"></select>
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1 block">Mes</label>
+                        <select id="filtro-abc-mes" class="w-full bg-slate-50 border border-slate-300 rounded p-2 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500">
+                            <option value="">Todos los Meses</option>
+                            <option value="0">Enero</option> <option value="1">Febrero</option> <option value="2">Marzo</option>
+                            <option value="3">Abril</option> <option value="4">Mayo</option> <option value="5">Junio</option>
+                            <option value="6">Julio</option> <option value="7">Agosto</option> <option value="8">Septiembre</option>
+                            <option value="9">Octubre</option> <option value="10">Noviembre</option> <option value="11">Diciembre</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1 block">Sucursal</label>
+                        <select id="filtro-abc-sucursal" class="w-full bg-slate-50 border border-slate-300 rounded p-2 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500">
+                            <option value="">Todas las Sucursales</option>
+                            <option value="101">101: DPE - Principal</option>
+                            <option value="102">102: Optimar</option>
+                            <option value="202">202: DPE - San Cristóbal</option>
+                            <option value="203">203: DPE - Rancheros</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1 block">Línea</label>
+                        <select id="filtro-abc-linea" class="w-full bg-slate-50 border border-slate-300 rounded p-2 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500">
+                            <option value="">Todas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1 block">Clase</label>
+                        <select id="filtro-abc-clase" class="w-full bg-slate-50 border border-slate-300 rounded p-2 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500">
+                            <option value="">Todas</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center">
+                    <div class="flex gap-4">
+                        <div class="text-center"><span class="block text-[9px] text-slate-400 font-bold uppercase">Clase A</span><span class="text-lg font-black text-red-600" id="stat-abc-a">0</span></div>
+                        <div class="text-center"><span class="block text-[9px] text-slate-400 font-bold uppercase">Clase B</span><span class="text-lg font-black text-orange-500" id="stat-abc-b">0</span></div>
+                        <div class="text-center"><span class="block text-[9px] text-slate-400 font-bold uppercase">Total Items</span><span class="text-lg font-black text-slate-700" id="stat-abc-total">0</span></div>
+                    </div>
+                    <button onclick="cargarAnalisisABC()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-bold text-xs shadow-md transition flex items-center gap-2">
+                        <i class="fa-solid fa-calculator"></i> Calcular Impacto
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-hidden">
+                <div class="lg:col-span-4 flex flex-col gap-4 overflow-hidden">
+                    <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 h-40 shrink-0 relative">
+                        <canvas id="chartTendenciaABC"></canvas>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 flex-1 flex flex-col overflow-hidden">
+                        <div class="p-3 bg-slate-50 border-b border-slate-200 font-bold text-xs text-slate-700 uppercase">Resumen por Línea / Clase ($)</div>
+                        <div class="flex-1 overflow-y-auto custom-scroll p-0">
+                            <table class="w-full text-xs">
+                                <tbody id="tbody-abc-resumen" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="lg:col-span-8 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+                    <div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                        <div>
+                            <span class="font-bold text-xs text-slate-700 uppercase">Línea › Clase › Productos — Diferencias en Bultos</span>
+                            <span class="ml-3 text-[9px] text-slate-400 hidden sm:inline">Clic en Línea o Clase para expandir / contraer</span>
+                        </div>
+                        <div class="flex gap-2 shrink-0">
+                            <span class="text-[10px] bg-red-100 text-red-700 px-2 py-1 rounded font-bold">A (80%)</span>
+                            <span class="text-[10px] bg-orange-100 text-orange-700 px-2 py-1 rounded font-bold">B (15%)</span>
+                            <span class="text-[10px] bg-yellow-100 text-yellow-700 px-2 py-1 rounded font-bold">C (5%)</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 overflow-y-auto custom-scroll relative">
+                        <table class="w-full text-xs text-left border-collapse">
+                            <thead class="bg-slate-100 text-slate-500 font-bold sticky top-0 shadow-sm z-10 text-[9px] uppercase">
+                                <tr>
+                                    <th class="p-2 w-8 text-center border-b border-slate-200">ABC</th>
+                                    <th class="p-2 border-b border-slate-200">Línea / Clase / Producto</th>
+                                    <th class="p-2 text-right border-b border-slate-200 w-16 text-slate-400">Mes -3</th>
+                                    <th class="p-2 text-right border-b border-slate-200 w-16 text-slate-400">Mes -2</th>
+                                    <th class="p-2 text-right border-b border-slate-200 w-16 text-slate-500">Mes -1</th>
+                                    <th class="p-2 text-right border-b border-slate-200 w-16 bg-blue-50 text-blue-700 font-bold border-l border-blue-100">Actual</th>
+                                    <th class="p-2 text-right border-b border-slate-200 w-24 bg-slate-200 text-slate-800 font-black border-l border-slate-300">Total 12M</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-abc-detalle"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="content-kardex" class="tab-content h-full hidden flex flex-col">
+            
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4 shrink-0">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                    <div class="md:col-span-4 relative">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Producto Master (SKU)</label>
+                        <div class="relative">
+                            <input type="text" id="kardex-sku" class="w-full border border-slate-300 rounded p-2 pl-8 text-sm font-bold uppercase focus:ring-2 focus:ring-amber-500 outline-none transition" 
+                                   placeholder="Buscar código o nombre..." oninput="filtrarKardexPredictivo()" autocomplete="off">
+                            <i class="fa-solid fa-search absolute left-2.5 top-2.5 text-slate-400"></i>
+                            <div id="kardex-suggestions" class="hidden absolute left-0 right-0 top-10 bg-white border border-slate-200 z-50 shadow-xl rounded-lg max-h-60 overflow-y-auto custom-scroll"></div>
+                        </div>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sucursal</label>
+                        <select id="kardex-sucursal" class="w-full border border-slate-300 rounded p-2 text-xs font-bold text-slate-700 bg-slate-50 focus:border-amber-500 outline-none">
+                            <option value="101">101: DPE - Principal</option>
+                            <option value="102">102: Optimar</option>
+                            <option value="202">202: DPE - San Cristóbal</option>
+                            <option value="203">203: DPE - Rancheros</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Desde</label>
+                        <input type="date" id="kardex-inicio" class="w-full border border-slate-300 rounded p-1.5 text-xs text-slate-700 focus:border-amber-500 outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Hasta</label>
+                        <input type="date" id="kardex-fin" class="w-full border border-slate-300 rounded p-1.5 text-xs text-slate-700 focus:border-amber-500 outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <button onclick="buscarKardex()" class="w-full bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg font-bold text-xs shadow transition flex items-center justify-center gap-2 h-[34px]">
+                            <i class="fa-solid fa-magnifying-glass"></i> Consultar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="kardex-summary-panel" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 shrink-0">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                    <h4 class="text-xs font-bold text-slate-500 uppercase mb-3 border-b pb-2">Balance del Periodo</h4>
+                    <div class="grid grid-cols-3 gap-4 text-center">
+                        <div>
+                            <span class="block text-[10px] text-green-600 font-bold uppercase">Entradas</span>
+                            <span class="text-lg font-black text-green-700" id="kpi-ent-periodo">0</span>
+                        </div>
+                        <div>
+                            <span class="block text-[10px] text-red-600 font-bold uppercase">Salidas</span>
+                            <span class="text-lg font-black text-red-700" id="kpi-sal-periodo">0</span>
+                        </div>
+                        <div class="border-l pl-4">
+                            <span class="block text-[10px] text-slate-500 font-bold uppercase">Saldo Final</span>
+                            <span class="text-xl font-black text-slate-800" id="kpi-saldo-final">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 overflow-y-auto max-h-32 custom-scroll">
+                    <h4 class="text-xs font-bold text-slate-500 uppercase mb-2 border-b pb-2">Resumen por Tipo Operación</h4>
+                    <table class="w-full text-[10px]">
+                        <tbody id="tbody-kardex-types"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow border border-slate-200 flex-1 overflow-hidden flex flex-col relative">
+                <div class="p-3 bg-amber-50 border-b border-amber-100 flex justify-between items-center shrink-0">
+                    <div class="flex items-center gap-4">
+                        <h3 class="text-amber-900 font-bold text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-list-ol"></i> Detalle de Movimientos
+                        </h3>
+                        <div id="kardex-resumen" class="hidden flex gap-2 text-xs">
+                            <span class="bg-white px-2 py-1 rounded border border-amber-200 text-amber-800 shadow-sm">
+                                <b>Inicial:</b> <span id="kardex-saldo-ini" class="ml-1">0</span>
+                            </span>
+                            <span class="bg-white px-2 py-1 rounded border border-amber-200 text-amber-800 shadow-sm">
+                                <b>Final:</b> <span id="kardex-saldo-fin" class="ml-1">0</span>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="exportarKardexPDF()" id="btn-pdf-kardex" class="bg-red-600 text-white hover:bg-red-700 px-3 py-1.5 rounded text-xs font-bold transition shadow hidden flex items-center gap-2">
+                            <i class="fa-solid fa-file-pdf"></i> Email PDF
+                        </button>
+                        <button onclick="exportarKardexExcel()" id="btn-xls-kardex" class="bg-green-600 text-white hover:bg-green-700 px-3 py-1.5 rounded text-xs font-bold transition shadow hidden flex items-center gap-2">
+                            <i class="fa-solid fa-file-excel"></i> Excel
+                        </button>
+                    </div>
+                </div>
+                <div class="flex-1 overflow-y-auto custom-scroll relative">
+                    <table class="w-full text-xs text-left border-collapse">
+                        <thead class="bg-slate-50 text-slate-500 font-bold sticky top-0 shadow-sm z-10 uppercase text-[10px]">
+                            <tr>
+                                <th class="p-3 w-24 border-b border-slate-200">Fecha</th>
+                                <th class="p-3 w-20 border-b border-slate-200">ID Mov</th>
+                                <th class="p-3 w-32 border-b border-slate-200">Tipo Operación</th>
+                                <th class="p-3 border-b border-slate-200">Referencia / Observación</th>
+                                <th class="p-3 text-right text-green-700 bg-green-50/30 border-l border-green-100 border-b border-slate-200 w-24">Entrada</th>
+                                <th class="p-3 text-right text-red-700 bg-red-50/30 border-l border-red-100 border-b border-slate-200 w-24">Salida</th>
+                                <th class="p-3 text-right font-black w-24 bg-slate-100 border-l border-slate-200 border-b border-slate-200">Saldo</th>
+                                <th class="p-3 w-28 text-center border-b border-slate-200 border-l border-slate-200 bg-violet-50/50 text-violet-700">
+                                    <i class="fa-solid fa-shield-halved mr-1 text-[9px]"></i>Auditoría
+                                </th>
+                                <th class="p-3 w-24 text-center border-b border-slate-200">Usuario</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-kardex" class="divide-y divide-slate-100">
+                            <tr><td colspan="8" class="p-10 text-center text-slate-400 italic">Configure filtros y presione Consultar.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="content-reportes" class="tab-content h-full hidden flex flex-col">
+            
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4 shrink-0">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                    
+                    <div class="md:col-span-3">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Tipo de Reporte</label>
+                        <select id="repo-type" class="w-full border-slate-300 border rounded p-2 text-sm font-bold text-indigo-700 bg-indigo-50 focus:ring-2 focus:ring-indigo-500 outline-none transition cursor-pointer">
+                            <optgroup label="── Inventario ──">
+                                <option value="stock">📦 Stock Físico (Inventario)</option>
+                                <option value="huesos">🕸️ Huesos (Sin Movimiento)</option>
+                                <option value="rotacion">🔄 Rotación &amp; Cobertura</option>
+                                <option value="obsoletos">⚠️ Productos Obsoletos / Desactivar</option>
+                                <option value="saldos">🧭 Saldos negativos y descuadres del ERP</option>
+                            </optgroup>
+                            <optgroup label="── Ajustes &amp; Merma ──">
+                                <option value="ajustes">📉 Bitácora de Ajustes</option>
+                                <option value="merma_clase">🔥 Merma por Clase (Pos + Neg)</option>
+                                <option value="transito">🔀 Inventario en Tránsito (101↔102)</option>
+                                <option value="averias">💥 Averías de Inventario</option>
+                                <option value="prestamos">🤝 Préstamos (Conciliación 15↔16)</option>
+                            </optgroup>
+                            <optgroup label="── Conteos WMS ──">
+                                <option value="eri">🎯 ERI por Conteo (Exactitud)</option>
+                                <option value="cierres_vs_erp">🔗 Cierres WMS vs Ajustes ERP</option>
+                                <option value="seg_conteos">🧮 Seguimiento y Validación de Conteos</option>
+                                <option value="cartera">⚖️ Control de Ajuste de inventario</option>
+                                <option value="expediente">🔎 Expediente de producto (qué le pasó y por qué)</option>
+                                <option value="conteos_cierre">✅ Conteos y cómo se cerró cada diferencia</option>
+                            </optgroup>
+                            <optgroup label="── Kardex ──">
+                                <option value="kardex_diario">📅 Kardex Diario (por Producto)</option>
+                                <option value="kardex_semanal">📆 Kardex Semanal (Resumen Master)</option>
+                                <option value="kardex_detalle">🔬 Kardex Detallado (Doc + MovID)</option>
+                            </optgroup>
+                            <optgroup label="── Auditoría ──">
+                                <option value="fuga_abc">🔴 Fuga ABC (Diferencias + Tendencia)</option>
+                                <option value="audit_fact">💸 Auditoría de Facturación (Margen)</option>
+                                <option value="recon_conteo_erp">🧾 Reconciliación Conteo → ERP (Pendientes)</option>
+                                <option value="exposicion_clase">📊 Exposición por Clase/Línea (YTD)</option>
+                                <option value="audit_mov">🕵️ Movimientos Retrofechados (por Registro)</option>
+                                <option value="audit_mov_dev">↩️ Devoluciones Retrofechadas (por Usuario)</option>
+                                <option value="audit_notas">🧾 Notas de Crédito/Débito Retrofechadas</option>
+                                <option value="audit_docs">🧬 Auditoría de documentos (duplicados, anulados y rehechos)</option>
+                            </optgroup>
+                            <optgroup label="── Logística ──">
+                                <option value="packing">🚨 Auditoría Packing List</option>
+                                <option value="traslados">🔀 Seguimiento de traslados (almacenes y DPE↔OPT)</option>
+                                <option value="audit_erp">🛡️ Auditoría de Recepciones</option>
+                                <option value="recep_prov">📋 Auditoría Recepción x Proveedor</option>
+                            </optgroup>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Inicio</label>
+                        <input type="date" id="repo-start" class="w-full border-slate-300 border rounded p-2 text-xs text-slate-700 focus:border-indigo-500 outline-none">
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1" id="lbl-repo-end">Fin</label>
+                        <input type="date" id="repo-end" class="w-full border-slate-300 border rounded p-2 text-xs text-slate-700 focus:border-indigo-500 outline-none">
+                    </div>
+
+                    <!-- Rango histórico de ajustes SIC ERP (solo para Seguimiento de Conteos) -->
+                    <div class="md:col-span-2 hidden" id="wrap-ajuste-start">
+                        <label class="block text-[10px] font-bold text-amber-500 uppercase tracking-wider mb-1">Ajustes ERP · Desde</label>
+                        <input type="date" id="repo-ajuste-start" class="w-full border-amber-300 border rounded p-2 text-xs text-slate-700 focus:border-amber-500 outline-none">
+                    </div>
+                    <div class="md:col-span-2 hidden" id="wrap-ajuste-end">
+                        <label class="block text-[10px] font-bold text-amber-500 uppercase tracking-wider mb-1">Ajustes ERP · Hasta</label>
+                        <input type="date" id="repo-ajuste-end" class="w-full border-amber-300 border rounded p-2 text-xs text-slate-700 focus:border-amber-500 outline-none">
+                    </div>
+                    <!-- Inventario General: incluir no contados con existencia (solo Seguimiento) -->
+                    <div class="md:col-span-2 hidden flex items-end" id="wrap-no-contados">
+                        <label class="flex items-center gap-2 text-[10px] font-bold text-slate-600 border border-slate-300 rounded p-2 cursor-pointer select-none hover:bg-slate-50 w-full" title="Modo Inventario General (reproduce el ajuste del ERP): el teórico = existencia SIC al corte del día 'desde', y los artículos con existencia que NO se contaron se ponen en 0 y se SUMAN al total. Apágalo para Conteo Cíclico (snapshot: solo lo contado, sin faltantes en el total).">
+                            <input type="checkbox" id="seg-no-contados"> Modo Inventario General (reproduce ERP)
+                        </label>
+                    </div>
+
+                    <div class="md:col-span-3 relative">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Filtro Rápido</label>
+                        <input type="text" id="repo-filter-text" class="w-full border-slate-300 border rounded p-2 pl-7 text-xs text-slate-700 focus:border-indigo-500 outline-none" placeholder="Buscar en resultados...">
+                        <i class="fa-solid fa-filter absolute left-2.5 top-8 text-slate-400 text-xs"></i>
+                    </div>
+
+                    <div class="md:col-span-2 flex gap-2">
+                        <button onclick="generarReporteVisual()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg font-bold text-xs shadow transition flex justify-center items-center gap-2 h-[34px]">
+                            <i class="fa-solid fa-play"></i> Generar
+                        </button>
+                        <div class="relative">
+                            <button onclick="toggleExportMenu(event)" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 px-3 py-2 rounded-lg font-bold text-xs transition h-[34px] w-[34px] flex justify-center items-center" id="btn-export-menu">
+                                <i class="fa-solid fa-download"></i>
+                            </button>
+                            <div id="export-dropdown" class="hidden absolute top-10 right-0 bg-white border border-slate-200 shadow-xl rounded-lg w-40 overflow-hidden z-50">
+                                <div onclick="exportarTablaActual()" class="p-3 hover:bg-slate-50 cursor-pointer flex items-center gap-2 text-slate-700 text-xs border-b border-slate-100">
+                                    <i class="fa-solid fa-file-excel text-green-600"></i> Excel Detalle
+                                </div>
+                                <div onclick="solicitarEmailPDF()" class="p-3 hover:bg-slate-50 cursor-pointer flex items-center gap-2 text-slate-700 text-xs border-b border-slate-100">
+                                    <i class="fa-solid fa-file-pdf text-red-600"></i> Enviar PDF
+                                </div>
+                                <div onclick="descargarExcelAjuste()" class="p-3 hover:bg-amber-50 cursor-pointer flex items-center gap-2 text-slate-700 text-xs" title="Solo para Seguimiento de Conteos — plantilla para subir al ERP">
+                                    <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i> Excel para ERP (subir)
+                                </div>
+                            </div>
+                        </div>
+                        <!-- C6: Sugerencias IA (oculto salvo permiso verIA) -->
+                        <button onclick="pedirSugerenciasIA()" id="btn-sugerencias-ia" class="hidden bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white px-3 py-2 rounded-lg font-bold text-xs shadow transition flex justify-center items-center gap-2 h-[34px]" title="Análisis ejecutivo del reporte con IA (privado)">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> IA
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-100">
+                    <div>
+                        <select id="repo-sucursal" class="w-full bg-slate-50 border-slate-200 border rounded p-1.5 text-[10px] font-bold text-slate-600 outline-none">
+                            <option value="">Todas las Sucursales</option>
+                            <option value="101">101: DPE - Principal</option>
+                            <option value="102">102: Optimar</option>
+                            <option value="101+102">101 + 102: Principal + Optimar</option>
+                            <option value="202">202: DPE - San Cristóbal</option>
+                            <option value="203">203: DPE - Rancheros</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select id="repo-linea" class="w-full bg-slate-50 border-slate-200 border rounded p-1.5 text-[10px] text-slate-600 outline-none">
+                            <option value="">Todas las Líneas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select id="repo-clase" class="w-full bg-slate-50 border-slate-200 border rounded p-1.5 text-[10px] text-slate-600 outline-none">
+                            <option value="">Todas las Clases</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-2" id="repo-articulo-wrap">
+                    <input type="text" id="repo-articulo" placeholder="Código del artículo (Expediente de producto) · filtrar ArticuloID o Nombre (Bitácora de Ajustes)" class="w-full bg-slate-50 border-slate-200 border rounded p-1.5 text-[10px] text-slate-600 outline-none focus:border-indigo-400 font-mono transition">
+                </div>
+            </div>
+
+            <div id="report-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 shrink-0 empty:hidden"></div>
+
+            <!-- C6: Panel de Sugerencias IA (oculto hasta solicitarlo) -->
+            <div id="ia-panel" class="hidden mb-4 bg-white rounded-xl shadow border border-slate-200 border-l-4 border-l-violet-500 overflow-hidden shrink-0">
+                <div class="px-4 py-2.5 bg-gradient-to-r from-violet-50 to-fuchsia-50 border-b border-violet-100 flex justify-between items-center">
+                    <h3 class="font-bold text-xs text-violet-700 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Sugerencias IA
+                    </h3>
+                    <button onclick="cerrarPanelIA()" class="text-slate-400 hover:text-slate-600 transition text-sm" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div id="ia-panel-body" class="p-4 max-h-72 overflow-auto custom-scroll text-xs"></div>
+            </div>
+
+            <div class="flex-1 bg-white rounded-xl shadow border border-slate-200 flex flex-col overflow-hidden relative">
+                <div class="p-3 border-b border-slate-200 bg-slate-50 flex justify-between items-center shrink-0">
+                    <h3 id="reporte-titulo" class="font-bold text-xs text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-table"></i> Resultados
+                    </h3>
+                    <div id="reporte-info" class="text-[10px] font-mono text-slate-400 bg-slate-100 px-2 py-1 rounded border border-slate-200">
+                        Esperando consulta...
+                    </div>
+                </div>
+                <div id="reporte-avisos" class="hidden shrink-0"></div>
+                <div class="overflow-auto custom-scroll flex-1 relative bg-white" id="reporte-result-container">
+                    <div class="flex flex-col items-center justify-center h-full text-slate-300 gap-4">
+                        <i class="fa-solid fa-chart-simple text-6xl opacity-20"></i>
+                        <p class="text-xs font-medium">Seleccione los filtros y presione "Generar"</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</section>
+
+<?!= include('JS_Monitor'); ?>

@@ -1,0 +1,182 @@
+{% extends "app/base.html" %}
+{% block titulo %}Llegada · {{ r.rec_id }} · Recepción{% endblock %}
+{# L1 (04/11): una sola cabecera con el color y el ícono del modo; sin la tarjeta que repetía estado, chofer y placa #}
+{% block modo %}rotulo camion{% endblock %}
+{% block icono %}<span class="ico" aria-hidden="true">🚚</span>{% endblock %}
+{% block cabecera %}Camión · {{ r.proveedor_nombre }}{% endblock %}
+{% block contexto %}<span class="ctx">{% if r.turno_numero %}Turno {{ r.turno_numero }} · {% endif %}{{ r.placa or r.placa_motivo or 'sin placa' }}{% if r.estado == 'Recibida' %} · recibida{% elif r.estado == 'Llegada contada' %} · contado{% endif %}</span>{% endblock %}
+{% block cuerpo %}
+{# ── etapa 5: el equipo cuenta a ciegas (lo recibido; «¿Algo dañado?» abre averiado y foto) y termina; un encargado confirma con el
+      conteo cerrado viendo esperado contra recibido. Lo esperado solo cuando ve_cantidades. 04/11: lo que llegó sin OC va en la misma
+      lista, después de lo de la OC y con su etiqueta «sin OC» (antes, en un paso aparte). ── #}
+{% set ve = ve_cantidades(r.estado, r.almacen) or (r.estado == 'Llegada contada' and puede_confirmar) %}
+{% set lineas = r.lineas | selectattr('vino') | list %}
+{% set esperadas = lineas | rejectattr('no_esperado') | list %}
+{% set no_esp = lineas | selectattr('no_esperado') | list %}
+{% set confirmando = r.estado == 'Llegada contada' and puede_confirmar %}
+{% if error %}<p class="aviso mal">{{ error }}</p>{% endif %}
+{% if mensaje %}<p class="aviso ok">{{ mensaje }}</p>{% endif %}
+
+{% if r.estado == 'Recibida' %}
+<div class="tarjeta">
+  <h2>Recibida · {{ r.entrega.tipo }}</h2>
+  <p class="sombra">{{ r.entrega.confirmada_en.strftime('%H:%M') }}{% if r.entrega.nota %} · {{ r.entrega.nota }}{% endif %}{% if r.entrega.decision_compras %} · sobrante: {{ r.entrega.decision_compras }}{% endif %}</p>
+  <table>
+    <tr><th>Producto</th>{% if ve %}<th style="text-align:right">Esperado</th>{% endif %}<th style="text-align:right">Recibido</th><th style="text-align:right">Averiado</th></tr>
+    {% for l in lineas %}
+    <tr><td><b>{{ l.descripcion }}</b>{% if l.no_esperado %} <span class="etiqueta">no esperado · {{ l.autorizacion }}</span>{% endif %}
+            {% if l.sobrante and ve %}<div class="sombra">+{{ '%g'|format(l.sobrante) }} {% if l.sobrante_tipo == 'bonificacion' %}bonificación (entró){% elif l.sobrante_tipo == 'devuelto' %}no recibido (volvió en el camión){% else %}retenido{% endif %}</div>{% endif %}</td>
+        {% if ve %}<td style="text-align:right">{{ '%g'|format(l.esperado) }}</td>{% endif %}<td style="text-align:right">{{ '%g'|format(l.recibido) if l.recibido is not none else '—' }}</td>
+        <td style="text-align:right">{{ '%g'|format(l.averiado) if l.averiado else '' }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% elif not r.habilitada %}
+<div class="tarjeta">
+  <p class="aviso" style="margin:0">{{ r.bloqueo }}</p>
+  {% if r.conteo_bloquea %}<a class="boton grande" href="{{ url_for('app.conteo', conteo_id=r.conteo_bloquea.conteo_id) }}" style="margin-top:10px" data-principal>Ir al estante</a>{% endif %}
+</div>
+{% elif r.estado == 'Llegada contada' and not puede_confirmar %}
+<div class="tarjeta" data-contada>
+  <h2>Contado ✓</h2>
+  <p class="sombra">{{ r.contada_nombre }}{% if r.llegada_contada_en %} · {{ r.llegada_contada_en.strftime('%H:%M') }}{% endif %} · falta que un encargado confirme</p>
+  <table>
+    <tr><th>Producto</th><th style="text-align:right">Recibido</th><th style="text-align:right">Averiado</th></tr>
+    {% for l in lineas %}<tr><td><b>{{ l.descripcion }}</b>{% if l.no_esperado %} <span class="etiqueta">sin OC</span>{% endif %}</td><td style="text-align:right">{{ '%g'|format(l.recibido) if l.recibido is not none else '—' }}</td><td style="text-align:right">{{ '%g'|format(l.averiado) if l.averiado else '' }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% elif puede('llegada', r.almacen) or puede_confirmar %}
+{% if confirmando %}
+<div class="tarjeta" data-confirmacion>
+  <h2>Revisar y confirmar</h2>
+  <p class="sombra">Contó {{ r.contada_nombre }}{% if r.llegada_contada_en %} · {{ r.llegada_contada_en.strftime('%H:%M') }}{% endif %}</p>
+  {# L1: la columna de lo dañado solo si algo vino dañado; lo que no cuadra, resaltado #}
+  {% set hay_dano = lineas | selectattr('averiado') | list %}
+  <table>
+    <tr><th>Producto</th><th style="text-align:right">Esperado</th><th style="text-align:right">Recibido</th>{% if hay_dano %}<th style="text-align:right">Dañado</th>{% endif %}</tr>
+    {% for l in lineas %}
+    <tr><td><b>{{ l.descripcion }}</b>{% if l.no_esperado %} <span class="etiqueta">sin OC · {{ l.autorizacion }}</span>{% endif %}{% if l.corregida %} <span class="etiqueta ojo" data-corregida="{{ l.master_id }}">corregida después de ver lo esperado</span>{% endif %}</td>
+        <td style="text-align:right">{{ '%g'|format(l.esperado) }}</td><td style="text-align:right{% if l.recibido is not none and l.recibido != l.esperado %};font-weight:800;color:var(--ambar){% endif %}">{{ '%g'|format(l.recibido) if l.recibido is not none else '—' }}</td>
+        {% if hay_dano %}<td style="text-align:right">{{ '%g'|format(l.averiado) if l.averiado else '' }}</td>{% endif %}</tr>
+    {% endfor %}
+  </table>
+  {# 05/11: quien confirma ya vio lo esperado: reabrir pide el motivo y deja constancia (el conteo original no se pisa) #}
+  <details class="mas" style="margin:10px 0 0" data-reabrir>
+    <summary>Reabrir para corregir</summary>
+    <form method="post" action="{{ url_for('app.llegada_reabrir', rec_id=r.rec_id) }}" style="padding:0 0 12px" data-reabrir-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <p class="sombra" style="margin:0 0 6px">Queda constancia: el conteo original se guarda y lo que se corrija sale para auditoría.</p>
+      <select name="motivo" required style="width:100%" onchange="this.form.nota.style.display = (this.value === 'otro') ? 'block' : 'none'">
+        <option value="">¿Por qué se reabre?</option>
+        {% for clave, texto in motivos_reapertura or [] %}<option value="{{ clave }}">{{ texto }}</option>{% endfor %}
+      </select>
+      <input type="text" name="nota" maxlength="200" placeholder="qué pasó (obligatorio con «Otro»)" style="width:100%;margin-top:6px;display:none">
+      <button class="sec" style="width:100%;margin-top:8px">Reabrir el conteo</button>
+    </form>
+  </details>
+</div>
+{% endif %}
+<div class="fijo">
+  <div class="contador"><span id="contador">0 de {{ lineas|length }} contados</span><span id="faltan" class="sombra" style="font-size:15px"></span></div>
+  <div class="barra" id="barra"><div></div></div>
+  <input type="search" id="buscar" class="buscar" placeholder="Buscar producto" autocomplete="off">
+  <div class="nav-uno"><button type="button" class="sec" id="btn-anterior">‹ Anterior</button><button type="button" class="sec" id="btn-siguiente">Siguiente ›</button></div>
+</div>
+<form method="post" action="{{ url_for('app.llegada_guardar', rec_id=r.rec_id) }}" enctype="multipart/form-data" data-captura-form class="uno">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<details class="ayuda" data-ayuda><summary>? Cómo contar</summary><ul><li>Vacío = sin contar; 0 = no bajó nada.</li><li>Lo dañado lleva su foto.</li>{% if not confirmando %}<li>No se muestra la factura ni lo esperado.</li>{% endif %}</ul></details>
+{% macro producto(l) %}
+{% set fotos_averia = r.fotos | selectattr('linea_id', 'equalto', l.linea_id) | list %}
+{% set contado = l.recibido is not none %}
+<div class="producto" data-producto data-m="{{ l.master_id }}" data-estado="{{ 'cero' if (contado and l.recibido == 0) else ('guardado' if contado else 'sin_contar') }}" data-contado="{{ '1' if contado else '0' }}" data-cero="{{ '1' if (contado and l.recibido == 0) else '0' }}" data-fotos="{{ fotos_averia|length }}" data-buscar="{{ (l.descripcion or '') ~ ' ' ~ l.master_id }}">
+  <div class="p-cab">
+    <div><div class="p-nombre">{{ l.descripcion or l.master_id }}</div><div class="p-codigo">#{{ l.master_id }}{% if l.no_esperado %} · sin OC ({{ l.autorizacion }}){% endif %}{% if l.corregida %} · <span style="color:var(--ambar);font-weight:700">corregida</span>{% endif %}</div></div>
+    <div><span class="p-check check"></span> <span class="p-estado etiqueta">sin contar</span></div>
+  </div>
+  <div class="p-cuerpo">
+    <div class="cantidad">
+      {% if not confirmando %}<button type="button" class="paso" data-paso="-1" data-para="r_{{ l.master_id }}" aria-label="menos uno">−1</button>{% endif %}
+      <input type="text" inputmode="decimal" enterkeyhint="next" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" name="r_{{ l.master_id }}" data-captura data-cuenta="1" data-factor="1" aria-label="recibido en {{ l.umb }}"
+             value="{{ ('%g'|format(l.recibido)) if contado else '' }}"{% if confirmando %} readonly title="Para cambiarla, reabra el conteo"{% endif %}>
+      {% if not confirmando %}<button type="button" class="paso" data-paso="1" data-para="r_{{ l.master_id }}" aria-label="más uno">+1</button>{% endif %}
+      <span class="unidad">{{ l.umb }}</span>
+    </div>
+    <button type="button" class="sec" data-danado style="margin-top:10px">¿Algo dañado?</button>
+    <div class="p-dano{% if l.averiado or fotos_averia %} abierta{% endif %}">
+      <div class="sombra" style="margin-top:10px">dañado</div>
+      <div class="cantidad">
+        <input type="text" inputmode="decimal" enterkeyhint="next" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" name="a_{{ l.master_id }}" data-captura data-averiado aria-label="averiado en {{ l.umb }}" style="font-size:22px;min-height:52px;width:120px"
+               value="{{ ('%g'|format(l.averiado)) if l.averiado else '' }}"{% if confirmando %} readonly title="Para cambiarla, reabra el conteo"{% endif %}>
+        <label class="sombra" style="flex:1 1 180px">foto{% if fotos_averia %} <span class="etiqueta ok">{{ fotos_averia|length }} ya</span>{% endif %}
+          <input type="file" name="foto_{{ l.master_id }}" data-foto accept="image/*" capture="environment" style="display:block;max-width:100%;min-height:0;padding:6px 0;border:0;background:transparent"></label>
+      </div>
+    </div>
+    <div class="p-cero">en cero · ¿seguro que no hay?</div>
+    <div class="p-msj"></div>
+    <div class="p-acciones"><button type="button" data-guardar>Guardar y siguiente</button></div>
+  </div>
+</div>
+{% endmacro %}
+{% for l in esperadas + no_esp %}{{ producto(l) }}{% endfor %}
+{% if puede_confirmar %}
+{% from "app/_devolucion.html" import filas_vuelve %}
+<div class="tarjeta" data-vuelve-tarjeta>
+  <h2>¿Algo vuelve en el camión?</h2>
+  <p class="sombra">Si nada vuelve, déjelo vacío.</p>
+  {{ filas_vuelve(esperadas + no_esp, motivos or [], forzadas or {}) }}
+</div>
+<div class="tarjeta">
+  <h2>Conduce firmado</h2>
+  <p class="sombra">Obligatorio si falta algo o algo vuelve.</p>
+  <label class="sombra" style="display:block;margin-top:8px">foto del conduce{% if r.fotos | selectattr('uso', 'equalto', 'conduce') | list %} <span class="etiqueta ok">ya hay uno</span>{% endif %}
+    <input type="file" name="conduce" data-conduce accept="image/*" capture="environment" style="display:block;min-height:0;padding:6px 0;border:0;background:transparent"></label>
+  <div id="msj-conduce" class="p-msj" style="display:none"></div>
+  {# 07/11: el chofer se negó a firmar: la foto del conduce sin firma y un testigo del equipo (le llega «Confirmo») #}
+  <details class="mas" style="margin:10px 0 0" data-sin-firma hidden>
+    <summary>El chofer se negó a firmar</summary>
+    <div style="padding:0 0 10px">
+      <label class="fila" style="gap:8px;align-items:center"><input type="checkbox" name="sin_firma" value="1" style="width:auto;min-height:0"> Se negó: la foto es del conduce sin firma</label>
+      <select name="testigo" style="width:100%;margin-top:6px" data-testigo>
+        <option value="">Testigo del equipo…</option>
+        {% for p in testigos or [] %}<option value="{{ p.usuario_id }}">{{ p.nombre }}</option>{% endfor %}
+      </select>
+      <p class="sombra" style="margin:6px 0 0">Al testigo le llega «Confirmo». Hasta entonces la entrega queda sin firma, con el testigo pendiente.</p>
+    </div>
+  </details>
+  <input type="text" name="nota" placeholder="nota (opcional)" style="width:100%;margin-top:8px">
+</div>
+{% endif %}
+<div class="tarjeta fila" hidden>{# L1: el botón va en la barra de abajo (o el MainButton de Telegram); este queda para captura.js #}
+  <button type="button" id="btn-finalizar" aria-disabled="true">{{ 'Confirmar recibido' if puede_confirmar else 'Terminé de contar' }}</button>
+</div>
+</form>
+<div class="panel" id="panel-ceros" role="dialog" aria-modal="true">
+  <div class="caja">
+    <h2 id="panel-titulo">{{ 'Antes de confirmar' if puede_confirmar else 'Antes de cerrar el conteo' }}</h2>
+    <div id="resumen-entrega"></div>
+    <p class="sombra" style="margin-top:8px">En cero:</p>
+    <ul id="lista-ceros"></ul>
+    <div class="fila" style="margin-top:10px"><button type="button" class="sec" id="btn-revisar" style="flex:1">Volver a revisarlos</button><button type="button" id="btn-confirmar" style="flex:1">{{ 'Confirmar' if puede_confirmar else 'Terminé' }}</button></div>
+  </div>
+</div>
+<div class="barra-pie"><button type="button" onclick="CAP.finalizar()">{{ 'Confirmar recibido' if puede_confirmar else 'Terminé de contar' }}</button></div>
+{% else %}
+<div class="tarjeta"><p style="margin:0">La cuenta el equipo del almacén {{ r.almacen }}.</p></div>
+{% endif %}
+{% if r.conteos %}
+<details class="mas" data-mas-acciones>
+  <summary>Más acciones</summary>
+  <div class="fila">{% for c in r.conteos %}<a class="boton sec" href="{{ url_for('app.conteo', conteo_id=c.conteo_id) }}">{{ 'Recuento' if c.tipo == 'recuento' else 'Estante' }} · {{ c.estado|lower }}</a>{% endfor %}</div>
+</details>
+{% endif %}
+{% endblock %}
+{% block pie %}
+{% if r.estado != 'Recibida' and r.habilitada and (puede('llegada', r.almacen) or puede_confirmar) and not (r.estado == 'Llegada contada' and not puede_confirmar) %}
+<script>
+var CAP = Captura.iniciar({ tipo: 'llegada', unoALaVez: true, urlGuardar: {{ url_for('app.llegada_guardar', rec_id=r.rec_id)|tojson }},
+                            urlResumen: {{ (url_for('app.llegada_resumen', rec_id=r.rec_id) if puede_confirmar else none)|tojson }},
+                            urlFinalizar: {{ url_for('app.llegada_confirmar' if puede_confirmar else 'app.llegada_terminar', rec_id=r.rec_id)|tojson }}, csrf: {{ csrf|tojson }},
+                            textoFinalizar: {{ ('Confirmar recibido' if puede_confirmar else 'Terminé de contar')|tojson }}, textoConfirmar: {{ ('Confirmar' if puede_confirmar else 'Terminé')|tojson }} });
+</script>
+{% endif %}
+{% endblock %}

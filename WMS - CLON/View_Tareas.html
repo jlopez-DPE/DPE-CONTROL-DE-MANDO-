@@ -1,0 +1,73 @@
+<section id="view-conteo" class="view-section hidden-view">
+    
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h2 class="text-2xl font-bold text-slate-800">Mis Tareas</h2>
+            <p class="text-xs text-slate-500">
+                Gestión operativa diaria ·
+                <span class="font-semibold text-blue-600" id="tareas-almacen-label">Todos los almacenes</span>
+                <span class="ml-1 text-slate-400 italic text-[10px]">(filtra activos según Almacén Activo del menú)</span>
+            </p>
+        </div>
+        <button onclick="cargarMisTareas()" class="text-blue-600 hover:bg-blue-50 p-2 rounded-full transition shadow-sm border border-transparent hover:border-blue-100" title="Actualizar Lista">
+            <i class="fa-solid fa-arrows-rotate"></i>
+        </button>
+    </div>
+
+    <!-- Filtro de período para Finalizados -->
+    <div class="flex items-center gap-2 mb-3 flex-wrap">
+        <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Finalizados:</span>
+        <button id="chip-semana"      onclick="setFiltroTiempo('semana')"       class="chip-periodo text-[10px] font-semibold px-2.5 py-1 rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-blue-50 hover:border-blue-300 transition">Esta Semana</button>
+        <button id="chip-mes"         onclick="setFiltroTiempo('mes')"          class="chip-periodo text-[10px] font-semibold px-2.5 py-1 rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-blue-50 hover:border-blue-300 transition">Este Mes</button>
+        <button id="chip-mes_anterior" onclick="setFiltroTiempo('mes_anterior')" class="chip-periodo text-[10px] font-semibold px-2.5 py-1 rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-blue-50 hover:border-blue-300 transition">Mes Pasado</button>
+        <button id="chip-3meses"      onclick="setFiltroTiempo('3meses')"       class="chip-periodo text-[10px] font-semibold px-2.5 py-1 rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-blue-50 hover:border-blue-300 transition">Últimos 3 Meses</button>
+        <button id="chip-45dias"      onclick="setFiltroTiempo('45dias')"       class="chip-periodo text-[10px] font-semibold px-2.5 py-1 rounded-full border border-blue-500 bg-blue-600 text-white transition">45 Días</button>
+        <button id="chip-todo"        onclick="setFiltroTiempo('todo')"         class="chip-periodo text-[10px] font-semibold px-2.5 py-1 rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-blue-50 hover:border-blue-300 transition">Todo</button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 h-[calc(100vh-230px)] pb-4">
+        
+        <div class="bg-slate-100 rounded-xl p-3 flex flex-col h-full border border-slate-200 shadow-inner">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200">
+                <h3 class="font-bold text-slate-700 flex items-center gap-2 text-xs tracking-wide">
+                    <i class="fa-solid fa-dolly text-blue-600"></i> RECEPCIONES
+                </h3>
+                <span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full" id="count-rec">0</span>
+            </div>
+            <div id="col-recepciones" class="flex-1 overflow-y-auto space-y-2 custom-scroll pr-1"></div>
+        </div>
+
+        <div class="bg-slate-100 rounded-xl p-3 flex flex-col h-full border border-slate-200 shadow-inner">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200">
+                <h3 class="font-bold text-slate-700 flex items-center gap-2 text-xs tracking-wide">
+                    <i class="fa-solid fa-rotate text-emerald-600"></i> CÍCLICOS
+                </h3>
+                <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full" id="count-cic">0</span>
+            </div>
+            <div id="col-ciclicos" class="flex-1 overflow-y-auto space-y-2 custom-scroll pr-1"></div>
+        </div>
+
+        <div class="bg-slate-100 rounded-xl p-3 flex flex-col h-full border border-slate-200 shadow-inner">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200">
+                <h3 class="font-bold text-slate-700 flex items-center gap-2 text-xs tracking-wide">
+                    <i class="fa-solid fa-magnifying-glass text-orange-600"></i> RECUENTOS
+                </h3>
+                <span class="bg-orange-100 text-orange-800 text-[10px] font-bold px-2 py-0.5 rounded-full" id="count-rct">0</span>
+            </div>
+            <div id="col-recuentos" class="flex-1 overflow-y-auto space-y-2 custom-scroll pr-1"></div>
+        </div>
+
+        <div class="bg-slate-200/60 rounded-xl p-3 flex flex-col h-full border border-slate-300 shadow-inner">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-300">
+                <h3 class="font-bold text-slate-600 flex items-center gap-2 text-xs tracking-wide">
+                    <i class="fa-solid fa-check-double text-slate-500"></i> FINALIZADOS
+                </h3>
+                <span class="bg-slate-300 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full" id="count-fin">0</span>
+            </div>
+            <div id="col-finalizados" class="flex-1 overflow-y-auto space-y-2 custom-scroll pr-1"></div>
+        </div>
+
+    </div>
+</section>
+
+<?!= include('JS_Tareas'); ?>

@@ -1,0 +1,102 @@
+{% extends "app/base.html" %}
+{% block titulo %}Diferencia · {{ d.descripcion or d.master_id }} · Recepción{% endblock %}
+{# L2 (05/11): una sola cabecera con el color y el ícono del modo; las cifras de la evidencia son lo que se resalta #}
+{% block modo %}rotulo diferencia{% endblock %}
+{% block icono %}<span class="ico" aria-hidden="true">⚖️</span>{% endblock %}
+{% block cabecera %}Diferencia{% endblock %}
+{% block contexto %}<span class="ctx">{% if d.turno_numero %}Turno {{ d.turno_numero }} · {% endif %}{{ d.proveedor_nombre }}</span>{% endblock %}
+{% block cuerpo %}
+{% set decide = False %}{% set gestion_wms = True %}{# C5 (28/10): se decide en el WMS; aquí solo se consulta #}
+<div class="tarjeta">
+  <div class="fila" style="justify-content:space-between;flex-wrap:nowrap;align-items:flex-start">
+    <div><h2 style="margin:0">{{ d.descripcion or d.master_id }}</h2><span class="sombra">#{{ d.master_id }}</span></div>
+    <span class="etiqueta" data-estado-dif="{{ d.estado }}" style="white-space:nowrap">{{ piso_dif(d.estado) }}</span>
+  </div>
+  {% if d.motivo_nombre or d.decidida_nombre %}<p class="sombra" style="margin:6px 0 0">{% if d.motivo_nombre %}motivo: {{ d.motivo_nombre }}{% if d.motivo_texto %} ({{ d.motivo_texto }}){% endif %}{% endif %}{% if d.decidida_nombre %} · decidió {{ d.decidida_nombre }}{% endif %}</p>{% endif %}
+  {% if error and not decide %}<p class="aviso mal" style="margin:10px 0 0">{{ error }}</p>{% endif %}
+  {% if mensaje %}<p class="aviso ok" style="margin:10px 0 0">{{ mensaje }}</p>{% endif %}
+  {% if d.stock_negativo %}<p class="aviso" data-stock-negativo style="margin:10px 0 0"><b>El SIC tenía stock negativo</b> ({{ '%g'|format(d.stock_foto) }} {{ d.umb }}) al contar.</p>{% endif %}
+  <div class="evidencia" style="margin-top:10px">
+    <div><span class="sombra">SIC al iniciar</span><b>{{ '%g'|format(d.stock_foto) if d.stock_foto is not none else '—' }}</b><span class="sombra">{{ d.foto_en.strftime('%d/%m %H:%M') if d.foto_en else '' }}</span></div>
+    {% if d.primer_conteo %}<div><span class="sombra">Primer conteo</span><b>{{ '%g'|format(d.primer_conteo.fisico_total) if d.primer_conteo.fisico_total is not none else '—' }}</b><span class="sombra">{{ d.primer_conteo.nombre }}</span></div>{% endif %}
+    <div><span class="sombra">{{ 'Recuento' if d.conteo_tipo == 'recuento' else 'Conteo' }}</span><b>{{ '%g'|format(d.fisico_total) if d.fisico_total is not none else '—' }}</b><span class="sombra">{{ d.contado_nombre }}</span></div>
+    <div style="background:var(--ambar-fondo)"><span class="sombra">Diferencia</span><b style="color:var(--ambar)">{{ '%+g'|format(d.cantidad) }} {{ d.umb }}</b><span class="sombra">{{ 'contra el teórico' if d.recibido_sin_sic else 'contra el SIC' }}</span></div>
+    {% if d.recibido_sin_sic %}<div data-sin-sic><span class="sombra">Recibido sin entrada en el SIC</span><b>+{{ '%g'|format(d.recibido_sin_sic) }}</b><span class="sombra">teórico {{ '%g'|format(d.teorico) }}</span></div>{% endif %}
+  </div>
+  {% if d.sin_sic %}<p class="aviso" style="margin:10px 0 0" data-sin-sic-detalle>{% for s in d.sin_sic %}{{ s.rec_id }} · {{ '%g'|format(s.cantidad) }} {{ d.umb }} el {{ s.fecha[8:10] }}/{{ s.fecha[5:7] }} · sin entrada en el SIC{% if not loop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
+  {# 29/10: sin el monto ni el costo: el piso ve la cantidad; el RD$ vive en el WMS (Recepción → Diferencias).
+     05/11: tampoco frases de monto («por su monto…»): la decide el auditor en el WMS; el almacén solo la consulta. #}
+  <p class="nivel" style="margin:10px 0 0" data-nivel="auditor">La decide el auditor en el WMS</p>
+</div>
+
+{% if d.estado in ('Persistente', 'Ajuste propuesto', 'Ajuste aprobado', 'En investigación', 'Vencida') %}
+<div class="tarjeta" data-gestion-wms><p style="margin:0" class="sombra">En la PC: WMS → Recepción → Diferencias. Aquí solo se consulta.</p></div>
+{% endif %}
+{% if decide %}
+<form method="post" action="{{ url_for('app.diferencia_decidir', dif_id=d.dif_id) }}" data-decision>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="salida" value="">
+<div class="tarjeta">
+  <h2>El motivo <span class="sombra">(obligatorio; los más usados primero)</span></h2>
+  {% if error %}<p class="aviso mal">{{ error }}</p>{% endif %}
+  <div class="motivos">
+    {% for m in d.motivos %}
+    <label><input type="radio" name="motivo_id" value="{{ m.motivo_id }}" data-exige="{{ '1' if m.motivo_id in d.motivos_exigen else '0' }}" data-texto="{{ '1' if m.exige_texto else '0' }}" data-nombre="{{ m.nombre }}">{{ m.nombre }}{% if m.motivo_id in d.motivos_exigen %} <span class="sombra" style="margin-left:6px">· investigación</span>{% endif %}</label>
+    {% endfor %}
+  </div>
+  <textarea name="texto" data-texto-otro rows="3" placeholder="Con «Otro»: explique en 10 caracteres o más" style="width:100%;margin-top:10px;display:none"></textarea>
+  <p id="porque-no-ajuste" class="aviso" style="display:none;margin:10px 0 0"></p>
+</div>
+<div class="tarjeta salidas">
+  <h2>La salida</h2>
+  <button type="button" id="btn-ajustar" disabled aria-disabled="true">Ajustar en el SIC<small>{% if d.requiere_gerencia %}pide la aprobación de gerencia; la referencia se registra después{% else %}usted decide; si ya tiene la referencia del SIC, póngala abajo{% endif %}</small></button>
+  {% if not d.requiere_gerencia %}<input type="text" name="referencia" placeholder="referencia del SIC (si ya la tiene)" style="width:100%;margin-top:8px" autocomplete="off">{% endif %}
+  <button type="button" id="btn-investigar" class="sec" disabled aria-disabled="true">Mandar a investigación<small>la función auditor · 3 días hábiles</small></button>
+</div>
+</form>
+{% endif %}
+
+{% for a in d.ajustes %}
+<div class="tarjeta">
+  <h2>Ajuste en el SIC <span class="etiqueta">{{ a.estado }}</span></h2>
+  <p class="sombra">Propuesto por {{ a.propuesto_nombre }} el {{ a.propuesto_en.strftime('%d/%m %H:%M') if a.propuesto_en else '' }}{% if a.requiere_gerencia %} · lo aprueba gerencia{% endif %}{% if a.aprobado_nombre %} · aprobado por {{ a.aprobado_nombre }}{% endif %}{% if a.rechazado_motivo %} · rechazado: {{ a.rechazado_motivo }}{% endif %}{% if a.referencia_sic %} · referencia del SIC <b>{{ a.referencia_sic }}</b>{% endif %}</p>
+  {% if a.estado == 'propuesto' and not gestion_wms and puede('aprobar_ajuste', d.almacen) %}
+  <div class="fila">
+    <form method="post" action="{{ url_for('app.ajuste_aprobar', ajuste_id=a.ajuste_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Aprobar</button></form>
+    <form method="post" action="{{ url_for('app.ajuste_rechazar', ajuste_id=a.ajuste_id) }}" onsubmit="var n=prompt('Motivo del rechazo:');if(!n)return false;this.motivo.value=n;return true"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="motivo"><button class="peligro">Rechazar</button></form>
+  </div>
+  {% elif a.estado == 'propuesto' %}<p style="margin:0">Falta que gerencia la apruebe.</p>
+  {% elif a.estado == 'aprobado' and not gestion_wms and (puede('decidir_diferencia', d.almacen) or perfil.es_admin) %}
+  <form method="post" action="{{ url_for('app.ajuste_referencia', ajuste_id=a.ajuste_id) }}" class="fila"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="referencia" placeholder="referencia del SIC" required><button>Registrar referencia</button></form>
+  {% endif %}
+</div>
+{% endfor %}
+
+{% for i in d.investigaciones %}
+<div class="tarjeta">
+  <h2>Investigación <span class="etiqueta">{{ i.estado }}</span></h2>
+  <p class="sombra">Abierta el {{ i.abierta_en.strftime('%d/%m %H:%M') if i.abierta_en else '' }} · vence el {{ i.vence_en.strftime('%d/%m') if i.vence_en else '' }}{% if i.auditor_nombre %} · auditor {{ i.auditor_nombre }}{% else %} · sin auditor todavía{% endif %}{% if i.hallazgo %} · hallazgo: {{ i.hallazgo }} · acción: {{ i.accion }}{% endif %}</p>
+  {% if i.estado != 'cerrada' and not gestion_wms and puede('investigar', d.almacen) %}
+    {% if i.estado == 'abierta' or (i.auditor_id != perfil.usuario_id and perfil.es_admin) %}
+    <form method="post" action="{{ url_for('app.investigacion_tomar', inv_id=i.inv_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Tomar</button></form>
+    {% endif %}
+    {% if i.auditor_id == perfil.usuario_id or perfil.es_admin %}
+    <form method="post" action="{{ url_for('app.investigacion_cerrar', inv_id=i.inv_id) }}" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <textarea name="hallazgo" rows="3" placeholder="hallazgo (10 caracteres o más)" style="width:100%" required></textarea>
+      <div class="fila" style="margin-top:6px">
+        <select name="accion" required><option value="">— acción —</option><option value="ajuste">ajuste en el SIC</option><option value="traslado">traslado</option><option value="nada">nada</option></select>
+        <input type="text" name="referencia" placeholder="referencia del SIC (si es ajuste ≤ tope y ya la tiene)">
+        <button>Cerrar investigación</button>
+      </div></form>
+    {% endif %}
+  {% endif %}
+</div>
+{% endfor %}
+
+<details class="mas" data-mas-acciones>
+  <summary>Más acciones</summary>
+  <div class="fila"><a class="boton sec" href="{{ url_for('app.conteo', conteo_id=d.conteo_id) }}">Ver el conteo que la midió</a> <a class="boton sec" href="{{ url_for('app.diferencias') }}">Todas las diferencias</a></div>
+</details>
+{% endblock %}
+{% block pie %}{% if decide %}<script>Captura.decision();</script>{% endif %}{% endblock %}

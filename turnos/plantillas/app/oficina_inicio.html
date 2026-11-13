@@ -1,0 +1,34 @@
+{% extends "app/base.html" %}
+{% block titulo %}Oficina · Recepción{% endblock %}
+{% block cabecera %}Recepción · oficina{% endblock %}
+{% block contexto %}<span class="ctx">todos los almacenes</span>{% endblock %}
+{% block cuerpo %}
+{# ── etapa 5 (E3): el inicio de la oficina (Compras, Contabilidad, Gerencia): «Por autorizar · N no esperados» arriba (solo quien autoriza) y
+      los camiones de hoy por etapa, de todos los almacenes; cada fila abre la ficha de oficina. Sin conteos ni diferencias. ── #}
+{% if perfil.todas_funciones %}<p class="aviso" data-dev-todas style="margin:0 0 10px">Modo desarrollo: todos los roles y avisos.</p>{% endif %}
+<h2 style="margin:2px 0 8px">Para usted ahora</h2>
+{% if por_autorizar %}
+<div class="tarjeta" data-por-autorizar="{{ por_autorizar|length }}">
+  <h2>Sin OC por autorizar · {{ por_autorizar|length }}</h2>
+  {% for l in por_autorizar %}
+  <a class="tarea urgente" href="{{ ruta('oficina', l.rec_id) }}" data-linea="{{ l.linea_id }}">
+    <div class="verbo">{{ l.descripcion }}</div>
+    <div class="contexto">{{ l.proveedor_nombre }} · almacén {{ l.almacen }} · factura {{ l.factura }}{% if l.recibido is not none %} · llegaron {{ '%g'|format(l.recibido) }} {{ l.umb }}{% endif %}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="tarjeta" data-sin-tareas><p style="margin:0">Nada pendiente.</p></div>
+{% endif %}
+
+<div class="tarjeta hoy" data-camiones-oficina="{{ total }}">
+  <h2>Camiones de hoy</h2>
+  {% for clave, titulo in grupos_orden %}{% set filas = grupos[clave] %}{% if filas %}
+  <h3 style="font-size:15px;margin:10px 0 2px;color:var(--sombra)" data-grupo="{{ clave }}">{{ titulo }} · {{ filas|length }}</h3>
+  {% for f in filas %}
+  <a href="{{ ruta(f.pantalla, f.id) }}" data-etapa="{{ clave }}"><span><b>{{ f.proveedor }}</b>{% if almacenes|length > 1 %} <span class="sombra">· almacén {{ f.almacen }}</span>{% endif %}<br><span class="sombra">{{ f.detalle }}</span></span><span class="n" style="font-size:15px">{{ f.hora }}</span></a>
+  {% endfor %}
+  {% endif %}{% endfor %}
+  {% if not total %}<p class="sombra" style="margin:0">Ninguno por ahora.</p>{% endif %}
+</div>
+{% endblock %}

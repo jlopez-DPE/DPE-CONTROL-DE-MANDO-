@@ -1,0 +1,21 @@
+{% extends "app/base.html" %}
+{% block titulo %}Llegadas · Recepción{% endblock %}
+{% block cabecera %}Llegadas por contar{% endblock %}
+{% block contexto %}<span class="ctx">almacén {{ almacen }}</span>{% endblock %}
+{% block cuerpo %}
+{# L2 (05/11): una línea por camión (turno y proveedor), lo que le pasa en palabras del piso y un solo botón; sin REC ni factura #}
+{% if not filas %}<div class="tarjeta"><p style="margin:0">Nada por contar.</p></div>
+{% else %}
+<div class="tarjeta">
+  {% for r in filas %}
+  <div class="linea" data-llegada="{{ r.rec_id }}">
+    <div class="que"><a href="{{ url_for('app.recepcion', rec_id=r.rec_id) }}" style="color:inherit;text-decoration:none"><b>{% if r.turno_numero %}Turno {{ r.turno_numero }} · {% endif %}{{ r.proveedor_nombre }}</b></a>
+      <span class="sombra">{{ r.n_lineas }} producto{{ '' if r.n_lineas == 1 else 's' }} · {{ piso_rec(r.estado) if r.habilitada else r.bloqueo }}</span></div>
+    {% if not r.habilitada %}<a class="boton sec" href="{{ url_for('app.llegada', rec_id=r.rec_id) }}">Ver</a>
+    {% elif r.estado == 'Llegada contada' %}<a class="boton{% if not puede('confirmar_llegada', r.almacen) %} sec{% endif %}" href="{{ url_for('app.llegada', rec_id=r.rec_id) }}">{{ 'Confirmar' if puede('confirmar_llegada', r.almacen) else 'Ver' }}</a>
+    {% else %}<a class="boton" href="{{ url_for('app.llegada', rec_id=r.rec_id) }}">{{ 'Seguir' if r.estado == 'Llegada en curso' else 'Contar' }}</a>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

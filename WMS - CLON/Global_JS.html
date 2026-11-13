@@ -1,0 +1,399 @@
+<script>
+    // --- ESTADO GLOBAL (State Management) ---
+    let currentUser = null;
+    let currentTaskId = null;
+    let currentTaskStatus = 'Abierto';
+    let isCountLocked = true;
+    
+    let cacheProveedores = [];
+    let cacheProductosCiclico = [];
+    let cacheProductosProveedor = [];
+    let cacheProductosExtra = [];
+    
+    let itemsRecepcionRaw = [];
+    let itemsPreRecepcionSeleccionados = [];
+    let itemsEjecucion = [];
+    let itemsDiffCache = [];
+    
+    // Variables para el reporte de diferencias
+    let currentDiffItems = [];
+    const UMBRAL_IMPACTO = 5000; 
+
+    // --- INICIALIZACIÓN ---
+    document.addEventListener('DOMContentLoaded', () => {
+        const modal = document.getElementById('modalLogin');
+        if(modal) modal.classList.remove('hidden');
+    });
+
+    // --- AUTENTICACIÓN ---
+    function doLogin(e) { 
+        e.preventDefault();
+        const u = document.getElementById('user').value;
+        const p = document.getElementById('pass').value;
+        showLoader(true); 
+        google.script.run.withSuccessHandler(r => { 
+            showLoader(false); 
+            if(r.success){
+                currentUser = r.user;
+                document.getElementById('userName').innerText = currentUser.name;
+                document.getElementById('userRole').innerText = (currentUser.rol || 'Operador') + ' · ID:' + currentUser.id;
+                const avatarEl = document.getElementById('userAvatar');
+                if (avatarEl) avatarEl.innerText = (currentUser.name || 'U').charAt(0).toUpperCase();
+                document.getElementById('modalLogin').classList.add('hidden');
+                const sel = document.getElementById('globalSucursal');
+                sel.innerHTML = '';
+                if (currentUser.almacenes.length === 0) {
+                    sel.innerHTML = '<option value="">⚠️ Sin almacén asignado</option>';
+                    console.warn('[WMS] Usuario ' + currentUser.id + ' no tiene almacenes configurados en WMS_Usuarios.');
+                } else {
+                    currentUser.almacenes.forEach(a => sel.innerHTML += `<option value="${a}">Almacén ${a}</option>`);
+                }
+                // Mostrar el toggle "Consolidado" (sidebar) si el usuario tiene >1 almacén
+                if (typeof _biSetupScopeToggle === 'function') _biSetupScopeToggle();
+
+                // C6: mostrar el botón "Sugerencias IA" si el usuario tiene permiso (verIA)
+                if (typeof actualizarBotonIA === 'function') actualizarBotonIA();
+
+                // Recargar vistas activas al cambiar el almacén activo del sidebar
+                sel.addEventListener('change', () => {
+                    const viewConteo = document.getElementById('view-conteo');
+                    if (viewConteo && !viewConteo.classList.contains('hidden-view') &&
+                        typeof cargarMisTareas === 'function') {
+                        cargarMisTareas();
+                    }
+                    const viewLog = document.getElementById('view-logistica');
+                    if (viewLog && !viewLog.classList.contains('hidden-view') &&
+                        typeof cargarTareasLogistica === 'function') {
+                        cargarTareasLogistica();
+                    }
+                    // Dashboard: re-render instantáneo por almacén activo (re-slice del blob)
+                    if (typeof _biReRender === 'function') _biReRender();
+                });
+
+                if(currentUser.vistas.some(v => ['recepcion','ciclico','conteo'].includes(v))) {
+                    document.getElementById('menu-operaciones').classList.remove('hidden');
+                }
+                if(currentUser.vistas.some(v => ['monitor','logistica'].includes(v))) {
+                    document.getElementById('menu-admin').classList.remove('hidden');
+                }
+                // Visibilidad individual de cada botón de navegación según permisos de Vista
+                const navPermisos = {
+                    'nav-recepcion': 'recepcion',
+                    'nav-ciclico':   'ciclico',
+                    'nav-conteo':    'conteo',
+                    'nav-monitor':   'monitor',
+                    'nav-logistica': 'logistica'
+                };
+                Object.entries(navPermisos).forEach(([navId, perm]) => {
+                    const btn = document.getElementById(navId);
+                    if (btn) btn.classList.toggle('hidden', !currentUser.vistas.includes(perm));
+                });
+                initData();
+                nav('dashboard'); 
+            } else {
+                document.getElementById('loginError').innerText = r.msg; 
+                document.getElementById('loginError').classList.remove('hidden');
+            } 
+        }).verificarCredenciales(u, p);
+    }
+
+    function logout() { 
+        currentUser = null; currentTaskId = null;
+        document.getElementById('sidebar').classList.add('hidden');
+        document.getElementById('sidebar').classList.remove('flex'); 
+        document.querySelectorAll('.view-section').forEach(e => {
+            e.classList.add('hidden-view'); e.classList.remove('active-view');
+        });
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('nav-active'));
+        document.getElementById('user').value = '';
+        document.getElementById('pass').value = '';
+        document.getElementById('loginError').classList.add('hidden');
+        document.getElementById('modalLogin').classList.remove('hidden');
+        cacheProveedores = []; cacheProductosCiclico = [];
+    }
+
+    function nav(viewId) { 
+        document.querySelectorAll('.view-section').forEach(e => {
+            e.classList.add('hidden-view'); e.classList.remove('active-view');
+        });
+        const target = document.getElementById('view-' + viewId);
+        if(target) {
+            target.classList.remove('hidden-view'); 
+            setTimeout(() => target.classList.add('active-view'), 50); 
+        }
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('nav-active'));
+        const btn = document.getElementById('nav-' + viewId);
+        if(btn) btn.classList.add('nav-active');
+        if(window.innerWidth < 768) {
+            document.getElementById('sidebar').classList.add('hidden');
+            document.getElementById('sidebar').classList.remove('flex');
+        }
+        if (viewId === 'dashboard' && typeof cargarDashboard === 'function') cargarDashboard();
+    }
+
+    let mapFiltros = [];
+    function initData() { 
+        google.script.run.withSuccessHandler(l => cacheProveedores = l).getProveedoresCache();
+        google.script.run.withSuccessHandler(pares => { 
+            mapFiltros = pares;
+            const lineasUnicas = [...new Set(pares.map(x => x.linea))].filter(Boolean).sort();
+            const selLinea = document.getElementById('filtroLinea');
+            if(selLinea) {
+                selLinea.innerHTML = '<option value="">Todas las Líneas</option>';
+                lineasUnicas.forEach(x => selLinea.innerHTML += `<option value="${x}">${x}</option>`);
+                selLinea.onchange = actualizarComboClases;
+            }
+            actualizarComboClases();
+        }).getFiltrosDisponibles();
+    }
+    
+    function actualizarComboClases() {
+        const selLinea = document.getElementById('filtroLinea');
+        const selClase = document.getElementById('filtroClase');
+        if(!selClase) return;
+        const lineaSeleccionada = selLinea ? selLinea.value : '';
+        let clasesDisponibles = [];
+        if(lineaSeleccionada === '') {
+            clasesDisponibles = [...new Set(mapFiltros.map(x => x.clase))];
+        } else {
+            clasesDisponibles = mapFiltros.filter(x => x.linea === lineaSeleccionada).map(x => x.clase);
+        }
+        clasesDisponibles = clasesDisponibles.filter(Boolean).sort();
+        selClase.innerHTML = '<option value="">Todas las Clases</option>';
+        clasesDisponibles.forEach(x => selClase.innerHTML += `<option value="${x}">${x}</option>`);
+    }
+
+    // --- FUNCIONES DEL REPORTE DE DIFERENCIAS (Globales) ---
+    function mostrarModalDiferenciasAvanzado(datosRespuesta) {
+        const items = datosRespuesta.items || [];
+        const esPrimerConteo = datosRespuesta.esPrimerConteo || false;
+        const numReenvios    = parseInt(datosRespuesta.numReenvios) || 0;   // ← nuevo
+        const MAX_REENVIOS   = 3;
+
+        currentDiffItems = items;
+        const tb = document.getElementById('bodyDiff');
+        tb.innerHTML = '';
+        
+        let totalImpacto = 0;
+        let maxImpactoIndividual = 0;
+
+        document.getElementById('print-diff-id').innerText = currentTaskId;
+        document.getElementById('print-diff-date').innerText = new Date().toLocaleString();
+        document.getElementById('print-diff-user').innerText = currentUser ? currentUser.name : 'Usuario';
+        document.getElementById('diff-subtitle').innerText = esPrimerConteo ? "Primer Conteo" : "Recuento / Verificación";
+
+        // BUCLE PRINCIPAL
+        items.forEach((i, idx) => {
+            totalImpacto += i.impactoFinanciero;
+            if(Math.abs(i.impactoFinanciero) > maxImpactoIndividual) maxImpactoIndividual = Math.abs(i.impactoFinanciero);
+
+            const tieneDiff = i.tieneDiferencia;
+            const rowClass = tieneDiff ? "hover:bg-slate-50" : "bg-slate-50 text-slate-400 row-no-diff";
+            const checkDisabled = !tieneDiff ? "disabled opacity-0" : "";
+            const colorImpacto = i.impactoFinanciero < 0 ? 'text-red-600' : (i.impactoFinanciero > 0 ? 'text-green-600' : 'text-slate-300');
+            
+            let prevHtml = '-';
+            if (i.diferenciaAnterior !== null && i.diferenciaAnterior !== undefined) {
+                const icon = i.diferenciaAnterior === i.diferencia ? '=' : (Math.abs(i.diferencia) < Math.abs(i.diferenciaAnterior) ? '↓' : '↑');
+                const colorArrow = icon === '↓' ? 'text-green-500' : (icon === '=' ? 'text-slate-400' : 'text-red-500');
+                prevHtml = `<span class="text-[10px] font-mono">${formatNumber(i.diferenciaAnterior)} <b class="${colorArrow}">${icon}</b></span>`;
+            }
+
+            tb.innerHTML += `
+                <tr class="${rowClass} transition border-b border-slate-100">
+                    <td class="p-3 text-center align-middle no-print">
+                        <input type="checkbox" value="${i.articuloId}" class="chk-diff w-4 h-4 cursor-pointer accent-blue-600" onchange="updateDiffCount()" ${checkDisabled}>
+                    </td>
+                    
+                    <td class="p-3 text-center font-mono text-xs text-slate-400">${idx + 1}</td>
+
+                    <td class="p-3 align-middle">
+                        <div class="font-bold text-xs ${tieneDiff ? 'text-slate-700' : 'text-slate-400'}">${i.descripcion}</div>
+                        <div class="text-[10px] font-mono opacity-70">${i.articuloId}</div>
+                    </td>
+                    <td class="p-3 text-right text-xs font-mono border-l">${prevHtml}</td>
+                    <td class="p-3 text-right font-mono text-xs">${formatNumber(i.teorico)}</td>
+                    <td class="p-3 text-right font-mono text-xs font-bold">${formatNumber(i.fisico)}</td>
+                    <td class="p-3 text-right font-mono text-xs font-bold ${i.diferencia !== 0 ? 'bg-red-50 text-red-600' : 'text-slate-300'}">${formatNumber(i.diferencia)}</td>
+                    <td class="p-3 text-right font-mono text-xs opacity-70">${formatNumber(i.costoUnitario)}</td>
+                    <td class="p-3 text-right font-mono text-xs font-bold ${colorImpacto}">${formatNumber(i.impactoFinanciero)}</td>
+                </tr>
+            `;
+        });
+
+        // Actualizar Total
+        const totalFormatted = totalImpacto.toLocaleString('en-US', {style:'currency', currency:'USD'});
+        const elTotal = document.getElementById('diff-value');
+        if(elTotal) elTotal.innerText = totalFormatted;
+        
+        const containerTotal = document.getElementById('diff-total-container');
+        if(containerTotal) containerTotal.classList.remove('hidden');
+
+        // ── Botones y badges ────────────────────────────────────────────────
+        const btnRecuento    = document.getElementById('btn-recuento');
+        const btnAjustar     = document.getElementById('btn-ajustar');
+        const warning        = document.getElementById('diff-warning');
+        const badgeReenvios  = document.getElementById('diff-reenvios-badge');
+        const txtReenvios    = document.getElementById('diff-reenvios-txt');
+        const counterBadge   = document.getElementById('btn-recuento-counter');
+        const limiteBanner   = document.getElementById('diff-limite-banner');
+
+        // Ocultar todos los indicadores de estado primero
+        [warning, badgeReenvios, limiteBanner].forEach(el => { if(el) el.classList.add('hidden'); });
+
+        const tareaCerrada = ['Finalizado','Cerrado','Cerrado con Ajuste','Exportado ERP'].includes(currentTaskStatus);
+        const limiteAlcanzado = numReenvios >= MAX_REENVIOS;
+
+        if (tareaCerrada) {
+            // Modo histórico — solo lectura
+            btnRecuento.classList.add('hidden');
+            btnAjustar.classList.add('hidden');
+            if (warning) {
+                warning.classList.remove('hidden');
+                warning.className = "flex items-center gap-2 text-xs text-blue-600 bg-blue-50 px-3 py-2 rounded border border-blue-100 font-bold";
+                warning.innerHTML = '<i class="fa-solid fa-info-circle"></i> <span>Modo Histórico: Tarea Finalizada.</span>';
+            }
+        } else if (limiteAlcanzado) {
+            // Límite de reenvíos alcanzado — bloquear botón de recuento
+            btnRecuento.disabled = true;
+            btnRecuento.classList.add('opacity-40', 'cursor-not-allowed', 'bg-slate-400');
+            btnRecuento.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+            btnRecuento.title = "Límite de reenvíos alcanzado (3/3)";
+            btnRecuento.classList.remove('hidden');
+            btnAjustar.classList.remove('hidden');
+            if (limiteBanner) limiteBanner.classList.remove('hidden');
+        } else {
+            // Estado normal
+            btnRecuento.disabled = false;
+            btnRecuento.classList.remove('hidden', 'opacity-40', 'cursor-not-allowed', 'bg-slate-400');
+            btnRecuento.classList.add('bg-blue-600');
+            btnAjustar.classList.remove('hidden');
+
+            // Badge de progreso de reenvíos (si ya hubo alguno)
+            if (numReenvios > 0 && badgeReenvios && txtReenvios) {
+                const restantes = MAX_REENVIOS - numReenvios;
+                txtReenvios.textContent = `Reenvío ${numReenvios}/${MAX_REENVIOS} — Restantes: ${restantes}`;
+                const colorClass = restantes === 1
+                    ? 'text-red-700 bg-red-50 border-red-200'
+                    : 'text-amber-700 bg-amber-50 border-amber-200';
+                badgeReenvios.className = 'flex items-center gap-2 text-xs px-3 py-2 rounded border font-bold ' + colorClass;
+                badgeReenvios.classList.remove('hidden');
+            }
+
+            // Mini-counter en el botón
+            if (counterBadge) {
+                if (numReenvios > 0) {
+                    counterBadge.textContent = numReenvios + '/' + MAX_REENVIOS;
+                    counterBadge.classList.remove('hidden');
+                } else {
+                    counterBadge.classList.add('hidden');
+                }
+            }
+
+            // Bloqueo por impacto financiero alto
+            if (esPrimerConteo && maxImpactoIndividual > UMBRAL_IMPACTO) {
+                btnAjustar.disabled = true;
+                btnAjustar.classList.add('opacity-50', 'cursor-not-allowed', 'bg-slate-400');
+                btnAjustar.classList.remove('bg-red-600', 'hover:bg-red-700');
+                btnAjustar.title = "Bloqueado por seguridad financiera";
+                if (warning) {
+                    warning.classList.remove('hidden');
+                    warning.className = "flex items-center gap-2 text-xs text-red-600 bg-red-50 px-3 py-2 rounded border border-red-100 font-bold";
+                    warning.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> <span>Diferencias altas detectadas. "Ajustar Todo" bloqueado.</span>';
+                }
+            } else {
+                btnAjustar.disabled = false;
+                btnAjustar.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-slate-400');
+                btnAjustar.classList.add('bg-red-600');
+            }
+        }
+
+        document.getElementById('modalDiff').classList.remove('hidden');
+    }
+
+    function cerrarModalDiff() { document.getElementById('modalDiff').classList.add('hidden'); }
+    
+    function imprimirReporteDiscrepancias() {
+        document.body.classList.add('printing-modal');
+        window.print();
+        setTimeout(() => document.body.classList.remove('printing-modal'), 500);
+    }
+    
+    function toggleAllDiff(master) {
+        document.querySelectorAll('.chk-diff').forEach(c => {
+            if(!c.disabled) c.checked = master.checked;
+        });
+        updateDiffCount();
+    }
+
+    function updateDiffCount() { /* Opcional */ }
+
+    async function ejecutarAccionDiff(accion) {
+        const seleccionados = Array.from(document.querySelectorAll('.chk-diff:checked')).map(c => c.value);
+        if (accion === 'recuento' && seleccionados.length === 0) return alert("Debe seleccionar al menos un item para generar el recuento.");
+
+        const confirmMsg = accion === 'recuento'
+            ? `¿Enviar a Recuento los ${seleccionados.length} item(s) seleccionados?`
+            : `¿Confirmar Cierre con Ajuste?\nLas diferencias se registrarán como ajuste definitivo en el sistema.`;
+        if (!confirm(confirmMsg)) return;
+
+        const itemsParaRecuento = currentDiffItems.filter(i => seleccionados.includes(i.articuloId));
+        showLoader(true);
+        document.getElementById('modalDiff').classList.add('hidden');
+
+        try {
+            const method = accion === 'recuento' ? 'cerrarConRecuento' : 'cerrarConAjuste';
+            const res = await runGoogleScript(method, currentTaskId, "Decisión Usuario", currentUser.id, itemsParaRecuento);
+            showLoader(false);
+
+            if (res && res.limitAlcanzado) {
+                // Límite de reenvíos alcanzado — mostrar modal nuevamente con bloqueo
+                alert("🚫 " + res.msg);
+                document.getElementById('modalDiff').classList.remove('hidden');
+                return;
+            }
+
+            if (res && res.success) {
+                // Advertencia en el último reenvío
+                if (res.restantes === 0) {
+                    alert("⚠️ " + res.msg);
+                } else {
+                    alert("✅ " + res.msg);
+                }
+                nav('conteo');
+                if (typeof cargarMisTareas === 'function') cargarMisTareas();
+            } else {
+                alert("❌ Error: " + (res ? res.msg : 'Respuesta inválida'));
+                document.getElementById('modalDiff').classList.remove('hidden');
+            }
+        } catch(e) {
+            showLoader(false);
+            alert("Error de proceso: " + e.message);
+            document.getElementById('modalDiff').classList.remove('hidden');
+        }
+    }
+
+    // --- UTILIDADES GLOBALES (CORE) ---
+    // Loader con CONTADOR: dos operaciones async concurrentes no se pisan (solo se
+    // oculta al llegar a 0). Evita el overlay colgado / cursor "cargando" pegado.
+    let _loaderCount = 0;
+    function showLoader(visible){
+        _loaderCount = Math.max(0, _loaderCount + (visible ? 1 : -1));
+        const l = document.getElementById('loader');
+        if(l) l.classList.toggle('hidden', _loaderCount === 0);
+    }
+
+    function runGoogleScript(funcName, ...args) {
+        return new Promise((resolve, reject) => {
+            google.script.run
+                .withSuccessHandler(resolve)
+                .withFailureHandler(reject)
+                [funcName](...args);
+        });
+    }
+
+    // Helpers de Formato para todo el sistema
+    const formatNumber = (num) => new Intl.NumberFormat('en-US').format(num);
+    const formatMoney = (num) => new Intl.NumberFormat('en-US', {style:'currency', currency:'USD', minimumFractionDigits:2}).format(num);
+
+</script>

@@ -1,0 +1,134 @@
+{% extends "app/base.html" %}
+{% block titulo %}Turno {{ t.numero }} · Recepción{% endblock %}
+{% block modo %}rotulo turno{% endblock %}
+{% block icono %}<span class="ico" aria-hidden="true">🚛</span>{% endblock %}
+{% block cabecera %}Turno {{ t.numero }} · {{ t.proveedor_nombre or t.empresa_texto or 'sin proveedor' }}{% endblock %}
+{% block contexto %}<span class="ctx">{{ estado_texto }}{% if t.atendido_por_nombre and t.estado_cola == 'atencion' %} · {{ t.atendido_por_nombre.split(' ')[0] }}{% endif %} · llegó {{ t.llegada[11:16] }}{% if t.fecha != hoy %} del {{ t.fecha[8:10] }}/{{ t.fecha[5:7] }}{% endif %}</span>{% endblock %}
+{% block cuerpo %}
+{# ── etapa 5: con la OC que marcó el chofer, la recepción en un toque; sin OC, tres pasos, uno por pantalla (proveedor, qué trae, lo que llegó sin OC).
+      El almacén nunca ve el pendiente de la OC (ve_cantidades). Chofer y factura en una línea plegada. ── #}
+{% set ve = ve_cantidades(none, t.almacen) %}
+<div class="tarjeta">
+  {% if error and not info %}<p class="aviso mal">{{ error }}</p>{% endif %}
+  {% if mensaje %}<p class="aviso ok">{{ mensaje }}</p>{% endif %}
+  <details class="mas" style="margin:0" data-chofer>
+    <summary>Chofer y factura</summary>
+    <div style="padding:0 0 12px">Chofer <b>{{ t.chofer }}</b> · placa {{ t.placa or t.placa_motivo_texto or t.placa_motivo or 'sin placa' }} · factura <b>{{ t.factura }}</b>
+      {% if t.fotos %}<div class="fila" style="margin-top:8px">{% for f in t.fotos %}<a href="{{ url_for('app.turno_foto', turno_id=t.id, foto_id=f.id) }}" target="_blank"><img src="{{ url_for('app.turno_foto', turno_id=t.id, foto_id=f.id) }}" alt="foto {{ loop.index }}" style="height:90px;border-radius:8px;border:1px solid var(--borde)"></a>{% endfor %}</div>{% endif %}
+    </div>
+  </details>
+  {% if not viaje and t.ocs_declaradas %}<p class="aviso ok" data-ocs-puerta="{{ t.ocs_declaradas|join(',') }}" style="margin:10px 0 0">📋 Trae la OC <b>{{ t.ocs_declaradas|join(', ') }}</b></p>{% elif not viaje and t.sin_oc_declarada %}<p class="aviso" data-ocs-puerta="ninguna" style="margin:10px 0 0">📋 Dijo que no trae ninguna de las OC que se le ofrecieron</p>{% endif %}
+  {% if viaje %}<p class="aviso ok" data-viaje="{{ viaje.viaje_id }}" style="margin:10px 0 0">🚚 Avisó a las <b>{{ viaje.avisado_hora }}</b>{% if viaje.ordenes %} · OC <b>{{ viaje.ordenes|join(', ') }}</b>{% endif %} · <a href="{{ url_for('app.viaje', viaje_id=viaje.viaje_id) }}">ver el viaje</a></p>{% endif %}
+  {% if t.rec_id %}<a class="boton grande" href="{{ url_for('app.recepcion', rec_id=t.rec_id) }}" style="margin-top:12px" data-principal>Abrir la recepción</a>{% endif %}
+</div>
+
+{% if t.estado_cola == 'espera' and modo == 'miniapp' and puede('atender', t.almacen) %}
+<div class="tarjeta"><form method="post" action="{{ url_for('app.turno_atender', turno_id=t.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="grande" data-principal>Atender</button></form></div>
+{% endif %}
+
+{% if t.estado_cola == 'atencion' and modo == 'miniapp' and mio %}
+{% if not t.rec_id and (viaje or alternativas) %}
+<div class="tarjeta" data-viajes-alternativos="{{ alternativas|length }}">
+  <h2>¿Qué viaje es este camión?</h2>
+  {% if t.ocs_declaradas %}<p class="sombra" data-ocs-declaradas="{{ t.ocs_declaradas|join(',') }}">El chofer dijo: OC {{ t.ocs_declaradas|join(', ') }}</p>{% elif t.sin_oc_declarada %}<p class="sombra" data-ocs-declaradas="ninguna">El chofer dijo: ninguna OC avisada</p>{% endif %}
+  <form method="post" action="{{ url_for('app.turno_viaje', turno_id=t.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if viaje %}<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="viaje_id" value="{{ viaje.viaje_id }}" checked> {{ viaje.avisado_hora }}{% if viaje.ordenes %} · OC {{ viaje.ordenes|join(', ') }}{% endif %} <span class="sombra">· el de ahora</span></label>{% endif %}
+    {% for a in alternativas %}<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="viaje_id" value="{{ a.viaje_id }}"> {{ a.avisado_hora }}{% if a.ordenes %} · OC {{ a.ordenes|join(', ') }}{% endif %}{% if a.conteo %} <span class="sombra">· estante contado antes</span>{% endif %}</label>{% endfor %}
+    <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="viaje_id" value=""{% if not viaje %} checked{% endif %}> Ninguno: no avisó</label>
+    <button class="sec" style="margin-top:6px">Cambiar el viaje</button>
+  </form>
+</div>
+{% endif %}
+
+{% if not proveedor or paso == '1' %}
+<div class="tarjeta" data-paso-turno="1">
+  <h2>1. Proveedor</h2>
+  {% if proveedor %}<p><b>{{ proveedor.nombre }}</b> <span class="sombra">· #{{ proveedor.id }}{% if proveedor.rnc %} · RNC {{ proveedor.rnc }}{% endif %}</span> · <a href="{{ url_for('app.turno', turno_id=t.id, proveedor=proveedor.id, paso=2) }}">seguir con este ›</a></p>{% endif %}
+  <form method="get" action="{{ url_for('app.turno', turno_id=t.id) }}" class="fila">
+    <input type="hidden" name="cambiar" value="1">
+    <input type="text" name="q" value="{{ q or '' }}" placeholder="nombre del proveedor" autofocus>
+    <button class="sec">Buscar</button>
+  </form>
+  {% if resultados %}
+    <div class="fila" style="margin-top:8px">{% for r in resultados %}<a class="boton sec" href="{{ url_for('app.turno', turno_id=t.id, proveedor=r.id) }}">{{ r.nombre }}</a>{% endfor %}</div>
+  {% elif q %}<p class="sombra">Ningún proveedor con OC abierta se llama así.</p>{% endif %}
+</div>
+{% elif info %}
+<p class="sombra" style="margin:0 0 10px" data-proveedor="{{ proveedor.id }}"><b>{{ proveedor.nombre }}</b> · <a href="{{ url_for('app.turno', turno_id=t.id, cambiar=1, paso=1) }}">cambiar</a></p>
+{% if paso == '3' %}
+<form method="post" action="{{ url_for('app.turno_rec', turno_id=t.id) }}" id="frec">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="proveedor_id" value="{{ proveedor.id }}"><input type="hidden" name="desde" value="{{ info.desde }}">
+{% for m in marcados_previos %}<input type="hidden" name="marcados" value="{{ m }}">{% endfor %}
+<div class="tarjeta" data-paso-turno="3">
+  <h2>3. Lo que llegó sin OC</h2>
+  {% if error %}<p class="aviso mal">{{ error }}</p>{% endif %}
+  <p class="sombra">Queda retenido hasta que Compras lo autorice.</p>
+  <div class="fila"><input type="text" id="bne" placeholder="nombre o código"><button type="button" class="sec" onclick="buscarNE()">Buscar</button></div>
+  <div id="rne" class="fila" style="margin-top:6px"></div>
+  <input type="text" name="no_esperados" id="ne" value="{{ no_esperados or '' }}" placeholder="lo agregado" style="width:100%;margin-top:6px">
+</div>
+<div class="tarjeta">
+  <button class="grande" data-principal>Crear la recepción</button>
+  <a class="boton sec" style="margin-top:8px;width:100%" href="{{ url_for('app.turno', turno_id=t.id, proveedor=proveedor.id, paso=2, desde=info.desde, m=marcados_previos|join(','), ne=no_esperados or '') }}">‹ Volver a los productos ({{ marcados_previos|length }})</a>
+</div>
+</form>
+<script>
+function buscarNE(){var q=document.getElementById('bne').value;fetch('{{ url_for("app.productos") }}?q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}}).then(function(r){return r.json()}).then(function(j){var d=document.getElementById('rne');d.innerHTML='';(j.productos||[]).forEach(function(p){var b=document.createElement('button');b.type='button';b.className='sec';b.textContent=p.descripcion+' #'+p.articulo_id;b.onclick=function(){var i=document.getElementById('ne');var l=i.value.split(',').map(function(x){return x.trim()}).filter(Boolean);if(l.indexOf(p.articulo_id)<0)l.push(p.articulo_id);i.value=l.join(', ')};d.appendChild(b)});if(!(j.productos||[]).length){d.textContent=j.error||'Nada con ese nombre.'}})}
+</script>
+{% else %}
+<form method="post" action="{{ url_for('app.turno_rec', turno_id=t.id) }}" id="frec">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="proveedor_id" value="{{ proveedor.id }}"><input type="hidden" name="desde" value="{{ info.desde }}">
+<input type="hidden" name="no_esperados" value="{{ no_esperados or '' }}">
+<div class="tarjeta" data-paso-turno="2">
+  <h2>2. ¿Qué trae?</h2>
+  {% if error %}<p class="aviso mal">{{ error }}</p>{% endif %}
+  <p class="sombra" data-ventana="{{ info.ventana_dias }}">{{ info.ocs }} OC desde el {{ info.desde[8:10] }}/{{ info.desde[5:7] }}{% if info.mas_antiguos %} · <a href="{{ url_for('app.turno', turno_id=t.id, proveedor=proveedor.id, desde=info.mas_atras) }}">ver {{ info.mas_antiguos }} más viejo{{ '' if info.mas_antiguos == 1 else 's' }}</a>{% endif %}</p>
+  {% if not info.productos %}<p>Nada pendiente de este proveedor. Si trae algo sin OC, agréguelo en el paso 3; si no, rechace el turno.</p>{% endif %}
+  {% if viaje and viaje.conteo and viaje.conteo.estado in ('Iniciado', 'Finalizado') %}
+  <div class="aviso" data-provisional="{{ viaje.conteo.conteo_id }}" style="margin:8px 0">
+    <div>El estante ya se contó antes de llegar ({{ viaje.conteo.contadas }} de {{ viaje.conteo.lineas }}{{ '' if viaje.conteo.estado == 'Finalizado' else ', a medias' }}): se usa si el SIC no cambió.</div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="sin_provisional" value="1"> Contar de nuevo</label>
+  </div>
+  {% endif %}
+  {% for o in info.ocs_chofer or [] %}{% for a in o.avisos %}<p class="aviso{{ ' mal' if a.tipo == 'completa' else '' }}" data-oc-chofer="{{ o.orden }}" data-oc-estado="{{ a.tipo }}" style="margin:8px 0">{{ '⚠️' if a.tipo == 'completa' else ('🚛' if a.tipo == 'en_curso' else '📦') }} {{ a.texto }}</p>{% endfor %}{% endfor %}
+  {% if premarcados %}<p class="aviso ok" data-premarcados="{{ premarcados|length }}">✓ Ya marcado lo de la OC del chofer: revíselo contra la factura</p>{% endif %}
+  <table>
+    {% for p in info.productos %}
+    <tr><td><input type="checkbox" name="marcados" value="{{ p.master_id }}" id="m{{ loop.index }}"{% if p.master_id in marcados_previos %} checked{% if premarcados and p.master_id in premarcados %} data-del-viaje="1"{% endif %}{% endif %}></td>
+        <td><label for="m{{ loop.index }}"><b>{{ p.descripcion }}</b> <span class="sombra">#{{ p.master_id }}</span></label></td>
+        {% if ve %}<td style="text-align:right;white-space:nowrap"><b>{{ '%g'|format(p.pendiente) }}</b> {{ p.umb }}</td>{% else %}<td class="sombra" style="text-align:right;white-space:nowrap">{{ p.umb }}</td>{% endif %}</tr>
+    {% endfor %}
+  </table>
+</div>
+<div class="tarjeta">
+  <button class="grande" data-principal>Crear la recepción</button>
+  <button type="button" class="sec" style="margin-top:8px;width:100%" onclick="irPaso3()">+ Algo sin OC (paso 3)</button>
+</div>
+</form>
+<script>
+function irPaso3(){var m=[].slice.call(document.querySelectorAll('input[name="marcados"]:checked')).map(function(c){return c.value});var ne=document.querySelector('input[name="no_esperados"]').value||'';location.href={{ url_for("app.turno", turno_id=t.id, proveedor=proveedor.id, paso=3, desde=info.desde)|tojson }}+'&m='+encodeURIComponent(m.join(','))+'&ne='+encodeURIComponent(ne)}
+</script>
+{% endif %}
+{% endif %}
+<details class="mas" data-mas-acciones>
+  <summary>Más acciones</summary>
+  <div class="fila">
+    <form method="post" action="{{ url_for('app.turno_soltar', turno_id=t.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec">Soltar (vuelve a la cola)</button></form>
+    <form method="post" action="{{ url_for('app.turno_rechazar', turno_id=t.id) }}" onsubmit="var n=prompt('Nota para Compras (por qué se rechaza sin OC):');if(n===null)return false;this.nota.value=n;return true"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="nota"><button class="peligro">Rechazar sin OC</button></form>
+    <form method="post" action="{{ url_for('app.turno_cancelar', turno_id=t.id) }}" onsubmit="var n=prompt('Motivo de la cancelación:');if(!n)return false;this.motivo.value=n;return true"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="motivo"><button class="peligro">Cancelar turno</button></form>
+  </div>
+</details>
+{% elif t.estado_cola == 'atencion' and modo == 'miniapp' %}
+<div class="tarjeta"><p>Lo atiende <b>{{ t.atendido_por_nombre or t.atendido_por }}</b>.</p></div>
+  {% if perfil.es_admin %}
+  <details class="mas" data-mas-acciones>
+    <summary>Más acciones</summary>
+    <div class="fila">
+      <form method="post" action="{{ url_for('app.turno_soltar', turno_id=t.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec">Soltar</button></form>
+      <form method="post" action="{{ url_for('app.turno_cancelar', turno_id=t.id) }}" onsubmit="var n=prompt('Motivo de la cancelación:');if(!n)return false;this.motivo.value=n;return true"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="motivo"><button class="peligro">Cancelar turno</button></form>
+    </div>
+  </details>
+  {% endif %}
+{% endif %}
+{% endblock %}

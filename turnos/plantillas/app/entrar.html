@@ -1,0 +1,36 @@
+{% extends "app/base.html" %}
+{% block titulo %}Entrar · Recepción{% endblock %}
+
+{% block cuerpo %}
+<div class="tarjeta">
+  <h1>Entrar</h1>
+  <p id="estado" class="sombra">Comprobando…</p>
+  <div id="fuera" style="display:none">
+    <p>Ábrala desde el bot de Telegram{% if bot %} (@{{ bot }}){% endif %}: toque un aviso. En la PC, mande <code>/pc</code> al bot.</p>
+    {% if motivo %}<p class="aviso">{{ motivo }}</p>{% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  var tg = window.Telegram && window.Telegram.WebApp, estado = document.getElementById("estado"), fuera = document.getElementById("fuera");
+  var init = tg && tg.initData ? tg.initData : "";
+  if (!init) { estado.textContent = ""; fuera.style.display = "block"; return; }
+  try { tg.ready(); tg.expand(); } catch (e) {}
+  estado.textContent = "Verificando su Telegram…";
+  var x = new XMLHttpRequest();
+  x.open("POST", "{{ url_for('app.sesion') }}", true);
+  x.setRequestHeader("Content-Type", "application/json");
+  x.onload = function () {
+    var r = {}; try { r = JSON.parse(x.responseText); } catch (e) {}
+    if (x.status === 200 && r.ok) { window.location.replace("{{ url_for('app.inicio') }}"); return; }
+    estado.textContent = "";
+    fuera.style.display = "block";
+    var p = document.createElement("p"); p.className = "aviso";
+    p.textContent = (r.motivo === "telegram sin vínculo") ? "Este Telegram no está vinculado: mande /vincular 123456 al bot con el código del administrador." : ("No se pudo entrar: " + (r.motivo || x.status));
+    fuera.appendChild(p);
+  };
+  x.onerror = function () { estado.textContent = "Sin conexión con el servicio."; };
+  x.send(JSON.stringify({ init_data: init }));
+})();
+</script>
+{% endblock %}

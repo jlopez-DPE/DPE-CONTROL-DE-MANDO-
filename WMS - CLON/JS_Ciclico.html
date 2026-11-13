@@ -1,0 +1,388 @@
+<script>
+
+    // --- VARIABLES GLOBALES ---
+    let sortAscendente   = true;
+    let ciclicoModeActivo = 'manual';
+
+    // ========================================================================
+    // MODO: TABS
+    // ========================================================================
+    function setCiclicoMode(mode) {
+        ciclicoModeActivo = mode;
+
+        // Actualizar tabs
+        document.querySelectorAll('.cic-tab-btn').forEach(btn => {
+            btn.classList.remove('bg-white', 'text-slate-800', 'shadow-sm');
+            btn.classList.add('text-slate-500');
+        });
+        const activeTab = document.getElementById('tab-cic-' + mode);
+        if (activeTab) {
+            activeTab.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+            activeTab.classList.remove('text-slate-500');
+        }
+
+        // Mostrar/ocultar paneles
+        ['manual', 'clase', 'general'].forEach(m => {
+            const panel = document.getElementById('panel-cic-' + m);
+            if (panel) panel.classList.toggle('hidden', m !== mode);
+        });
+
+        // Poblar selectores de los nuevos paneles si aún no están poblados
+        if (mode === 'clase')   poblarSelectoresClase();
+        if (mode === 'general') poblarSelectoresGeneral();
+
+        // Actualizar badge de almacén activo en los paneles
+        const almacenActivo = document.getElementById('globalSucursal')?.value || '—';
+        const claseVal = document.getElementById('clase-almacen-val');
+        const generalVal = document.getElementById('general-almacen-val');
+        if (claseVal) claseVal.textContent = almacenActivo || '—';
+        if (generalVal) generalVal.textContent = almacenActivo || '—';
+    }
+
+    // ========================================================================
+    // INVENTARIO POR CLASE — selectores y acción
+    // ========================================================================
+    function poblarSelectoresClase() {
+        const selLinea = document.getElementById('clase-filtro-linea');
+        const selClase = document.getElementById('clase-filtro-clase');
+        if (!selLinea || selLinea.options.length > 1) return; // ya poblado
+
+        if (typeof mapFiltros !== 'undefined' && mapFiltros.length > 0) {
+            const lineas = [...new Set(mapFiltros.map(x => x.linea))].filter(Boolean).sort();
+            lineas.forEach(l => selLinea.innerHTML += `<option value="${l}">${l}</option>`);
+
+            selLinea.onchange = () => {
+                const lv = selLinea.value;
+                const clases = [...new Set(mapFiltros.filter(x => !lv || x.linea === lv).map(x => x.clase))].filter(Boolean).sort();
+                selClase.innerHTML = '<option value="">— Seleccionar Clase —</option>';
+                clases.forEach(c => selClase.innerHTML += `<option value="${c}">${c}</option>`);
+                actualizarPreviewClase();
+            };
+
+            const todasClases = [...new Set(mapFiltros.map(x => x.clase))].filter(Boolean).sort();
+            todasClases.forEach(c => selClase.innerHTML += `<option value="${c}">${c}</option>`);
+            selClase.onchange = actualizarPreviewClase;
+        } else {
+            setTimeout(poblarSelectoresClase, 800);
+        }
+    }
+
+    function actualizarPreviewClase() {
+        const clase = document.getElementById('clase-filtro-clase').value;
+        const linea = document.getElementById('clase-filtro-linea').value;
+        const prev  = document.getElementById('clase-preview');
+        const txt   = document.getElementById('clase-preview-txt');
+        if (!clase) { prev.classList.add('hidden'); return; }
+
+        const items = (typeof mapFiltros !== 'undefined')
+            ? mapFiltros.filter(x => x.clase === clase && (!linea || x.linea === linea))
+            : [];
+
+        prev.classList.remove('hidden');
+        txt.textContent = `Clase seleccionada: "${clase}"${linea ? ' · Línea: ' + linea : ''}. Se crearán conteos para todos los productos Masters activos de esta clase.`;
+    }
+
+    async function iniciarInventarioPorClase() {
+        const clase = document.getElementById('clase-filtro-clase').value;
+        const linea = document.getElementById('clase-filtro-linea').value;
+        if (!clase) return alert('Debe seleccionar una Clase antes de continuar.');
+
+        const suc = document.getElementById('globalSucursal')?.value || '';
+        if (!suc) return alert('Debe seleccionar un Almacén Activo en el menú lateral.');
+
+        if (!confirm(`¿Crear conteo para la Clase "${clase}"${linea ? ' · Línea: ' + linea : ''}?\nAlmacén: ${suc}`)) return;
+
+        showLoader(true);
+        try {
+            const r = await runGoogleScript('crearInventarioPorClase', clase, linea, suc, currentUser.id);
+            if (r.success) {
+                alert(`✅ Conteo creado: ${r.id}\n📦 ${r.totalItems} productos incluidos.`);
+                nav('conteo');
+                if (typeof cargarMisTareas === 'function') cargarMisTareas();
+            } else {
+                alert('❌ Error: ' + r.msg);
+            }
+        } catch(e) { alert('Error: ' + e.message); }
+        finally { showLoader(false); }
+    }
+
+    // ========================================================================
+    // INVENTARIO GENERAL — selectores y acción
+    // ========================================================================
+    function poblarSelectoresGeneral() {
+        const selLinea = document.getElementById('general-filtro-linea');
+        if (!selLinea || selLinea.options.length > 1) return; // ya poblado
+
+        if (typeof mapFiltros !== 'undefined' && mapFiltros.length > 0) {
+            const lineas = [...new Set(mapFiltros.map(x => x.linea))].filter(Boolean).sort();
+            lineas.forEach(l => selLinea.innerHTML += `<option value="${l}">${l}</option>`);
+            selLinea.onchange = actualizarPreviewGeneral;
+            actualizarPreviewGeneral();
+        } else {
+            setTimeout(poblarSelectoresGeneral, 800);
+        }
+    }
+
+    function actualizarPreviewGeneral() {
+        const linea  = document.getElementById('general-filtro-linea').value;
+        const prev   = document.getElementById('general-preview');
+        const txt    = document.getElementById('general-preview-txt');
+        if (typeof mapFiltros === 'undefined') return;
+
+        const clases = new Set(mapFiltros.filter(x => !linea || x.linea === linea).map(x => x.clase));
+        prev.classList.remove('hidden');
+        txt.textContent = `Se crearán ${clases.size} conteos hijo (uno por Clase)${linea ? ' para la línea "' + linea + '"' : ' — inventario completo'}.`;
+    }
+
+    async function iniciarInventarioGeneral() {
+        const linea = document.getElementById('general-filtro-linea').value;
+        const suc   = document.getElementById('globalSucursal')?.value || '';
+        if (!suc) return alert('Debe seleccionar un Almacén Activo en el menú lateral.');
+
+        const msg = linea
+            ? `¿Iniciar Inventario General para la línea "${linea}" en el almacén ${suc}?`
+            : `¿Iniciar Inventario General COMPLETO para el almacén ${suc}?\n\nEsto creará un conteo por cada Clase activa.`;
+        if (!confirm(msg)) return;
+
+        showLoader(true);
+        try {
+            const r = await runGoogleScript('crearInventarioGeneral', linea, suc, currentUser.id);
+            if (r.success) {
+                alert(`✅ Inventario General creado:\n🆔 ${r.id}\n📂 ${r.clases} clases\n📦 ${r.totalItems} productos en total.`);
+                nav('conteo');
+                if (typeof cargarMisTareas === 'function') cargarMisTareas();
+            } else {
+                alert('❌ Error: ' + r.msg);
+            }
+        } catch(e) { alert('Error: ' + e.message); }
+        finally { showLoader(false); }
+    }
+
+    // Selección persistente por ArticuloID: sobrevive al reordenar y al re-render,
+    // y permite seleccionar más items de los que hay pintados en pantalla.
+    const selCicIds = new Set();
+
+    function escapeHtmlCic(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // --- 0. ORDENAMIENTO ---
+    function ordenarResultadosNombre() {
+        if (!cacheProductosCiclico || cacheProductosCiclico.length === 0) return;
+
+        sortAscendente = !sortAscendente;
+
+        const icon = document.getElementById('icon-sort');
+        const btn = icon ? icon.parentElement : null;
+
+        if (icon) {
+            icon.className = sortAscendente ? "fa-solid fa-arrow-down-a-z" : "fa-solid fa-arrow-down-z-a";
+        }
+        if (btn) {
+            btn.lastChild.textContent = sortAscendente ? " Ordenar A-Z" : " Ordenar Z-A";
+        }
+
+        cacheProductosCiclico.sort((a, b) => {
+            const nombreA = (a.descripcion || '').toUpperCase();
+            const nombreB = (b.descripcion || '').toUpperCase();
+            return sortAscendente ? nombreA.localeCompare(nombreB) : nombreB.localeCompare(nombreA);
+        });
+
+        // La selección se conserva: vive en selCicIds, no en el DOM.
+        renderCiclico(cacheProductosCiclico);
+    }
+
+    // --- 1. BÚSQUEDA (catálogo en vivo) ---
+
+    function leerFiltrosCiclico(forceRefresh) {
+        const txt = document.getElementById('filtroTexto').value;
+        const lin = document.getElementById('filtroLinea').value;
+        const cls = document.getElementById('filtroClase').value;
+
+        const chkExist    = document.getElementById('chkSoloExistencia');
+        const chkDepend   = document.getElementById('chkIncluirDependientes');
+        const chkInactivo = document.getElementById('chkIncluirInactivos');
+
+        return {
+            texto: txt,
+            linea: lin.includes('Todas') ? '' : lin,
+            clase: cls.includes('Todas') ? '' : cls,
+            soloMasters:       !(chkDepend && chkDepend.checked),
+            incluirInactivos:  !!(chkInactivo && chkInactivo.checked),
+            soloConExistencia: !!(chkExist && chkExist.checked),
+            almacen: document.getElementById('globalSucursal')?.value || '',
+            limite: 0,                      // 0 = sin límite: se traen TODOS los productos
+            forceRefresh: forceRefresh === true
+        };
+    }
+
+    async function buscarProductosCiclico(forceRefresh) {
+        showLoader(true);
+        try {
+            // Backend: Controller_Maestros.gs -> buscarProductosAvanzadoEx (catálogo en vivo)
+            const res = await runGoogleScript('buscarProductosAvanzadoEx', leerFiltrosCiclico(forceRefresh));
+
+            cacheProductosCiclico = res.items || [];
+
+            // Descartar selecciones que ya no están en el resultado actual
+            const idsVisibles = new Set(cacheProductosCiclico.map(p => String(p.articuloId)));
+            Array.from(selCicIds).forEach(id => { if (!idsVisibles.has(id)) selCicIds.delete(id); });
+
+            renderCiclico(cacheProductosCiclico);
+            mostrarEstadoCatalogo(res);
+
+        } catch (e) {
+            console.error(e);
+            alert("Error buscando: " + e.message);
+        } finally {
+            showLoader(false);
+        }
+    }
+
+    // Fuerza relectura de SQL ignorando la caché de 5 minutos
+    function refrescarCatalogoCiclico() {
+        buscarProductosCiclico(true);
+    }
+
+    function mostrarEstadoCatalogo(res) {
+        const el = document.getElementById('estado-catalogo');
+        if (!el) return;
+
+        if (res.fuente === 'SNAPSHOT') {
+            el.className = 'text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded';
+            el.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Sin conexión al ERP — mostrando última copia local. ' + escapeHtmlCic(res.error || '');
+            return;
+        }
+
+        el.className = 'text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded';
+        el.innerHTML = '<i class="fa-solid fa-bolt"></i> Catálogo en vivo · ' + res.total + ' productos · ' + escapeHtmlCic(res.actualizado);
+    }
+
+    // --- 2. RENDERIZADO ---
+
+    function renderCiclico(lista) {
+        const tb = document.getElementById('tablaCiclicoBody');
+        const countBadge = document.getElementById('res-ciclico-count');
+
+        if (countBadge) countBadge.innerText = lista ? lista.length : 0;
+
+        if (!lista || lista.length === 0) {
+            tb.innerHTML = '<tr><td colspan="3" class="p-8 text-center text-slate-400">No se encontraron productos con esos filtros.</td></tr>';
+            calcSelCic();
+            return;
+        }
+
+        // Se pintan TODOS los resultados. Se construye el HTML en un array y se
+        // asigna una sola vez: con 500+ filas, `innerHTML +=` en bucle es O(n²).
+        const html = lista.map(p => {
+            const id = escapeHtmlCic(p.articuloId);
+            const checked = selCicIds.has(String(p.articuloId)) ? ' checked' : '';
+            const inactivo = (p.activo === false)
+                ? '<span class="text-[9px] bg-red-50 text-red-600 border border-red-200 px-1.5 py-0.5 rounded ml-1">INACTIVO</span>' : '';
+            const dependiente = (p.esMaster === false)
+                ? '<span class="text-[9px] bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded ml-1">PRESENTACIÓN</span>' : '';
+
+            return `
+            <tr class="hover:bg-slate-50 border-b border-slate-100 transition group">
+                <td class="p-3 w-10 text-center align-middle">
+                    <input type="checkbox" value="${id}"${checked} class="chk-cic w-4 h-4 rounded cursor-pointer accent-blue-600 border-slate-300" onchange="toggleSelCic(this)">
+                </td>
+                <td class="p-3 align-middle">
+                    <span class="font-mono text-blue-600 font-bold text-xs bg-blue-50 px-2 py-1 rounded border border-blue-100">${id}</span>
+                </td>
+                <td class="p-3 text-sm text-slate-700 font-medium align-middle group-hover:text-blue-800 transition">
+                    ${escapeHtmlCic(p.descripcion)}${inactivo}${dependiente}
+                    <div class="text-[9px] text-slate-400 flex gap-2 mt-0.5">
+                        <span>${escapeHtmlCic(p.linea || '-')}</span> <i class="fa-solid fa-chevron-right text-[8px] mt-1"></i> <span>${escapeHtmlCic(p.clase || '-')}</span>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
+
+        tb.innerHTML = html;
+        calcSelCic();
+    }
+
+    // --- 3. SELECCIÓN Y CREACIÓN ---
+
+    function toggleSelCic(chk) {
+        const id = String(chk.value);
+        if (chk.checked) selCicIds.add(id); else selCicIds.delete(id);
+        calcSelCic();
+    }
+
+    // Marca TODOS los resultados de la búsqueda actual, estén pintados o no.
+    function seleccionarTodosCic() {
+        (cacheProductosCiclico || []).forEach(p => selCicIds.add(String(p.articuloId)));
+        document.querySelectorAll('.chk-cic').forEach(c => { c.checked = true; });
+        calcSelCic();
+    }
+
+    function limpiarSeleccionCic() {
+        selCicIds.clear();
+        document.querySelectorAll('.chk-cic').forEach(c => { c.checked = false; });
+        calcSelCic();
+    }
+
+    function calcSelCic() {
+        const c = selCicIds.size;
+
+        const countSpan = document.getElementById('count-sel-cic');
+        if (countSpan) countSpan.innerText = c;
+
+        const bar = document.getElementById('bar-ciclico');
+        if (bar) {
+            if (c > 0) bar.classList.remove('translate-y-full');
+            else       bar.classList.add('translate-y-full');
+        }
+    }
+
+    async function crearTareaCiclico() {
+        // 1. Recolectar items desde el modelo de selección (no desde el DOM),
+        //    para incluir también lo seleccionado fuera de la vista actual.
+        if (selCicIds.size === 0) return;
+
+        const items = (cacheProductosCiclico || [])
+            .filter(p => selCicIds.has(String(p.articuloId)))
+            .map(p => ({
+                articuloId: p.articuloId,
+                descripcion: p.descripcion,
+                umb: p.umb,
+                cantidadEsperada: 0, // Ciclico es ciego
+                ordenes: []
+            }));
+
+        if (items.length === 0) return;
+
+        // 2. Pedir Nombre
+        const desc = prompt(`Nombre para este conteo (${items.length} productos):`, "Cíclico " + new Date().toLocaleDateString());
+        if(!desc) return;
+
+        const suc = document.getElementById('globalSucursal').value;
+        
+        showLoader(true);
+        try {
+            // 3. Enviar al Backend
+            const r = await runGoogleScript('crearTareaCiclico', desc, items, suc, currentUser.id);
+            
+            showLoader(false);
+            if(r.success){
+                alert(`✅ Tarea creada correctamente (${items.length} productos)`);
+
+                limpiarSeleccionCic();
+
+                // Redirigir a Mis Tareas
+                nav('conteo'); 
+                if(typeof cargarMisTareas === 'function') cargarMisTareas();
+                
+            } else {
+                alert("Error: " + r.msg);
+            }
+        } catch (e) {
+            showLoader(false);
+            alert("Error creando tarea: " + e.message);
+        }
+    }
+</script>

@@ -1,0 +1,46 @@
+{# 04/11/2026: «¿Algo vuelve en el camión?» (plan-conduce-devolucion.md). Por producto: cuántos vuelven (v_<master>), el motivo de
+   devoluciones.json (vm_<master>) y la nota de «Otro» (vn_<master>). El no esperado que Compras rechazó vuelve completo y no se
+   quita. Lo averiado no se pone solo: un botón llena la cantidad con lo averiado y el motivo «Avería en el transporte».
+   La usan la confirmación de la llegada y la pantalla del conduce después de confirmar. #}
+{% macro filas_vuelve(lineas, motivos, forzadas, disponible=None) %}
+{% for l in lineas %}
+{% set m = l.master_id|string %}
+<div class="prod-bloque" data-vuelve-fila="{{ m }}">
+  <div><b>{{ l.descripcion or m }}</b> <span class="sombra">#{{ m }}</span>
+    {% if l.no_esperado %}<span class="etiqueta{% if l.autorizacion == 'rechazado' %} mal{% endif %}">sin OC · {{ l.autorizacion }}</span>{% endif %}
+    {% if disponible is not none and m in disponible %}<span class="sombra">· se quedaron {{ '%g'|format(disponible[m]) }} {{ l.umb }}</span>{% endif %}</div>
+  {% if m in forzadas %}
+  <p class="aviso mal" style="margin:6px 0 0" data-vuelve-forzada="{{ m }}">Vuelve todo{% if forzadas[m].cantidad %} ({{ '%g'|format(forzadas[m].cantidad) }} {{ l.umb }}){% endif %}: Compras lo rechazó.</p>
+  {% else %}
+  <div class="fila" style="margin-top:6px;align-items:center">
+    <input type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" name="v_{{ m }}" data-vuelve placeholder="0" aria-label="cuántos vuelven de {{ l.descripcion or m }}" style="width:96px"> <span class="sombra">{{ l.umb }}</span>
+    <select name="vm_{{ m }}" data-vuelve-motivo aria-label="por qué vuelve" style="flex:1 1 200px">
+      <option value="">¿por qué vuelve?</option>
+      {% for mo in motivos if not mo.solo_sistema %}<option value="{{ mo.id }}" data-nota="{{ 1 if mo.nota else 0 }}" data-averia="{{ 1 if mo.averia else 0 }}">{{ mo.texto }}</option>{% endfor %}
+    </select>
+  </div>
+  <input type="text" name="vn_{{ m }}" data-vuelve-nota maxlength="200" placeholder="nota del motivo «Otro»" style="display:none;width:100%;margin-top:6px">
+  {% if l.averiado %}<button type="button" class="sec" data-vuelve-averia="{{ m }}" data-cantidad="{{ '%g'|format(l.averiado) }}" style="margin-top:6px">{{ '%g'|format(l.averiado) }} dañado{{ '' if l.averiado == 1 else 's' }}: ¿vuelven?</button>{% endif %}
+  {% endif %}
+</div>
+{% endfor %}
+<script>
+(function () {
+  document.querySelectorAll('select[data-vuelve-motivo]').forEach(function (s) {
+    s.addEventListener('change', function () {
+      var o = s.options[s.selectedIndex], nota = s.closest('[data-vuelve-fila]').querySelector('[data-vuelve-nota]');
+      if (nota) nota.style.display = (o && o.getAttribute('data-nota') === '1') ? 'block' : 'none';
+    });
+  });
+  document.querySelectorAll('[data-vuelve-averia]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var m = b.getAttribute('data-vuelve-averia'), fila = b.closest('[data-vuelve-fila]');
+      var a = document.querySelector('input[name="a_' + m + '"]'), v = fila.querySelector('input[data-vuelve]'), s = fila.querySelector('select[data-vuelve-motivo]');
+      v.value = (a && a.value) ? a.value : b.getAttribute('data-cantidad');
+      var op = [].slice.call(s.options).filter(function (o) { return o.getAttribute('data-averia') === '1'; })[0];
+      if (op) { s.value = op.value; s.dispatchEvent(new Event('change')); }
+    });
+  });
+})();
+</script>
+{% endmacro %}

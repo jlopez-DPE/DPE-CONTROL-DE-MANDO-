@@ -1,0 +1,216 @@
+// gas_falso.js — Apps Script de mentira para correr el código REAL del WMS en Node.
+//
+// Carga los .js de WMS - CLON en un contexto vm (como Apps Script: todo global, un archivo
+// tras otro) con servicios falsos: una hoja en memoria que se comporta como Sheets en lo que
+// importa aquí (convierte en número un texto que lo parece, salvo que empiece con apóstrofo),
+// bloqueos, caché, propiedades, Drive, correo, disparadores y UrlFetchApp. UrlFetchApp delega
+// en `gas.http(metodo, url, cabeceras, cuerpo)`, que la prueba define: un servicio falso en
+// memoria, o httpReal() contra el servicio Python levantado en esta PC.
+'use strict';
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+
+const WMS = path.resolve(__dirname, '..', 'WMS - CLON');
+const OFFSET_MS = -4 * 3600 * 1000;      // America/Santo_Domingo, sin horario de verano
+
+// ── Sheets ───────────────────────────────────────────────────────────────────
+function celda(v) {
+  if (v === undefined || v === null) return '';
+  if (typeof v === 'string') {
+    if (v.charAt(0) === "'") return v.slice(1);                 // texto forzado
+    if (/^-?\d+(\.\d+)?$/.test(v.trim()) && v.trim() !== '') return Number(v);   // Sheets lo vuelve número
+  }
+  return v;
+}
+
+class Rango {
+  constructor(hoja, f, c, nf, nc) { Object.assign(this, { hoja, f, c, nf: nf || 1, nc: nc || 1 }); }
+  getValues() {
+    const out = [];
+    for (let r = 0; r < this.nf; r++) {
+      const fila = this.hoja.v[this.f - 1 + r] || [];
+      const x = [];
+      for (let k = 0; k < this.nc; k++) { const val = fila[this.c - 1 + k]; x.push(val === undefined ? '' : val); }
+      out.push(x);
+    }
+    return out;
+  }
+  getDisplayValues() { return this.getValues().map((r) => r.map((v) => (Object.prototype.toString.call(v) === '[object Date]' ? v.toISOString() : String(v)))); }
+  getValue() { return this.getValues()[0][0]; }
+  setValues(vals) {
+    vals.forEach((fila, r) => fila.forEach((v, k) => {
+      const i = this.f - 1 + r;
+      while (this.hoja.v.length <= i) this.hoja.v.push([]);
+      this.hoja.v[i][this.c - 1 + k] = celda(v);
+    }));
+    return this;
+  }
+  setValue(v) { return this.setValues([[v]]); }
+}
+
+class Hoja {
+  constructor(nombre, filas) { this.nombre = nombre; this.v = (filas || []).map((r) => r.map(celda)); }
+  getName() { return this.nombre; }
+  getLastRow() { let n = this.v.length; while (n > 0 && (this.v[n - 1] || []).every((x) => x === '' || x === undefined)) n--; return n; }
+  getLastColumn() { return this.v.reduce((m, r) => Math.max(m, r.length), 0); }
+  getDataRange() { return new Rango(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
+  getRange(f, c, nf, nc) { return new Rango(this, f, c, nf, nc); }
+  appendRow(vals) { this.v.splice(this.getLastRow(), 0, vals.map(celda)); return this; }
+  setFrozenRows() { return this; }
+  objetos() { const enc = this.v[0]; return this.v.slice(1).map((r) => Object.fromEntries(enc.map((h, i) => [h, r[i] === undefined ? '' : r[i]]))); }
+}
+
+// ── Drive ────────────────────────────────────────────────────────────────────
+class Blob {
+  constructor(bytes, tipo, nombre) { this.bytes = Buffer.from(bytes || []); this.tipo = tipo || 'application/octet-stream'; this.nombre = nombre || ''; }
+  getBytes() { return Array.from(this.bytes); }
+  getContentType() { return this.tipo; }
+  getName() { return this.nombre; }
+  setName(n) { this.nombre = n; return this; }
+  getDataAsString() { return this.bytes.toString('utf8'); }
+}
+const iterador = (lista) => { let i = 0; return { hasNext: () => i < lista.length, next: () => lista[i++] }; };
+
+function crearDrive(gas) {
+  const archivos = new Map(), carpetas = new Map();
+  class Archivo {
+    constructor(blob, carpeta) {
+      this.id = 'f-' + crypto.randomUUID(); this.blob = blob; this.carpeta = carpeta;
+      this.compartido = carpeta.compartido || 'heredado'; this.papelera = false; archivos.set(this.id, this);
+    }
+    getId() { return this.id; }
+    getName() { return this.blob.getName(); }
+    getUrl() { return 'https://drive.google.com/file/d/' + this.id + '/view'; }
+    getBlob() { return new Blob(this.blob.bytes, this.blob.tipo, this.blob.nombre); }
+    setSharing(acceso) { this.compartido = acceso; return this; }
+    setContent(s) { this.blob = new Blob(Buffer.from(String(s), 'utf8'), this.blob.tipo, this.blob.nombre); return this; }
+    setTrashed(b) { this.papelera = !!b; return this; }
+    isTrashed() { return this.papelera; }
+  }
+  class Carpeta {
+    constructor(nombre, padre) { this.id = 'd-' + crypto.randomUUID(); this.nombre = nombre; this.padre = padre; carpetas.set(this.id, this); }
+    getId() { return this.id; }
+    getName() { return this.nombre; }
+    createFile(a, contenido, tipo) {
+      const blob = (a instanceof Blob) ? a : new Blob(Buffer.from(String(contenido || ''), 'utf8'), tipo, a);
+      return new Archivo(blob, this);
+    }
+    createFolder(n) { return new Carpeta(n, this); }
+    archivos() { return [...archivos.values()].filter((f) => f.carpeta === this && !f.papelera); }
+    getFiles() { return iterador(this.archivos()); }
+    getFilesByName(n) { return iterador(this.archivos().filter((f) => f.getName() === n)); }
+    getFoldersByName(n) { return iterador([...carpetas.values()].filter((c) => c.padre === this && c.nombre === n)); }
+  }
+  return {
+    archivos, carpetas, Carpeta, Archivo,
+    servicio: {
+      Access: { PRIVATE: 'PRIVATE', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', DOMAIN_WITH_LINK: 'DOMAIN_WITH_LINK' },
+      Permission: { NONE: 'NONE', VIEW: 'VIEW', EDIT: 'EDIT' },
+      getFolderById(id) { const c = carpetas.get(id); if (!c) throw new Error('No existe la carpeta ' + id); return c; },
+      getFileById(id) { const f = archivos.get(id); if (!f) throw new Error('No existe el archivo ' + id); return f; },
+    },
+  };
+}
+
+// ── Utilities.formatDate con patrones Java (lo que usa el WMS) ───────────────
+function formatDate(fecha, _tz, patron) {
+  const d = new Date(fecha.getTime() + OFFSET_MS);
+  const p2 = (n) => String(n).padStart(2, '0');
+  const t = {
+    yyyy: String(d.getUTCFullYear()), MM: p2(d.getUTCMonth() + 1), dd: p2(d.getUTCDate()), HH: p2(d.getUTCHours()),
+    mm: p2(d.getUTCMinutes()), ss: p2(d.getUTCSeconds()), SSS: String(d.getUTCMilliseconds()).padStart(3, '0'),
+    u: String(d.getUTCDay() === 0 ? 7 : d.getUTCDay()),
+  };
+  return patron.replace(/yyyy|SSS|MM|dd|HH|mm|ss|u/g, (k) => t[k]);
+}
+
+// ── HTTP real, síncrono (como UrlFetchApp), contra el servicio Python ────────
+const PEDIDO_SINCRONO = `
+let datos = '';
+process.stdin.on('data', (c) => (datos += c));
+process.stdin.on('end', async () => {
+  const p = JSON.parse(datos);
+  const r = await fetch(p.url, { method: p.metodo.toUpperCase(), headers: p.cabeceras, body: p.cuerpo || undefined, redirect: 'manual' });
+  const b = Buffer.from(await r.arrayBuffer());
+  process.stdout.write(JSON.stringify({ status: r.status, tipo: r.headers.get('content-type') || '', cuerpo: b.toString('base64') }));
+});`;
+function httpReal(metodo, url, cabeceras, cuerpo) {
+  const salida = execFileSync(process.execPath, ['-e', PEDIDO_SINCRONO], { input: JSON.stringify({ metodo, url, cabeceras, cuerpo }) });
+  const r = JSON.parse(salida.toString());
+  return { status: r.status, tipo: r.tipo, cuerpo: Buffer.from(r.cuerpo, 'base64') };
+}
+
+// ── El entorno ──────────────────────────────────────────────────────────────
+function crearGas(opciones) {
+  opciones = opciones || {};
+  const gas = { hojas: new Map(), props: new Map(), cache: new Map(), correos: [], disparadores: [], http: null, llamadasHttp: [], sql: null, log: [] };
+  const drive = crearDrive(gas);
+  gas.drive = drive;
+  const libro = {
+    getId: () => opciones.libroId || 'libro-de-prueba',
+    getName: () => 'Libro de prueba',
+    getSheetByName: (n) => gas.hojas.get(n) || null,
+    insertSheet: (n) => { const h = new Hoja(n, []); gas.hojas.set(n, h); return h; },
+    getSheets: () => [...gas.hojas.values()],
+  };
+  gas.hoja = (nombre, filas) => { const h = new Hoja(nombre, filas); gas.hojas.set(nombre, h); return h; };
+  const candado = () => ({ tryLock: () => true, waitLock: () => true, releaseLock: () => {}, hasLock: () => true });
+
+  const contexto = {
+    console, Logger: { log: (...a) => gas.log.push(a.join(' ')) },
+    SpreadsheetApp: { getActiveSpreadsheet: () => libro, flush: () => {} },
+    LockService: { getScriptLock: candado, getDocumentLock: candado, getUserLock: candado },
+    CacheService: { getScriptCache: () => ({
+      get: (k) => (gas.cache.has(k) ? gas.cache.get(k) : null), put: (k, v) => gas.cache.set(k, String(v)), remove: (k) => gas.cache.delete(k) }) },
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: (k) => (gas.props.has(k) ? gas.props.get(k) : null), setProperty: (k, v) => gas.props.set(k, String(v)),
+      deleteProperty: (k) => gas.props.delete(k), getProperties: () => Object.fromEntries(gas.props) }) },
+    Session: { getScriptTimeZone: () => 'America/Santo_Domingo', getActiveUser: () => ({ getEmail: () => '' }) },
+    Utilities: {
+      getUuid: () => crypto.randomUUID(),
+      formatDate,
+      base64Encode: (b) => Buffer.from(Array.isArray(b) ? b.map((x) => x & 255) : b).toString('base64'),
+      base64Decode: (s) => Array.from(Buffer.from(s, 'base64')),
+      newBlob: (d, t, n) => new Blob(typeof d === 'string' ? Buffer.from(d) : Buffer.from((d || []).map((x) => x & 255)), t, n),
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      computeDigest: (alg, bytes) => Array.from(crypto.createHash(alg).update(Buffer.from(bytes.map((x) => x & 255))).digest()).map((x) => (x > 127 ? x - 256 : x)),
+      sleep: () => {},
+    },
+    UrlFetchApp: {
+      fetch: (url, op) => {
+        op = op || {};
+        gas.llamadasHttp.push({ metodo: (op.method || 'get').toLowerCase(), url });
+        if (!gas.http) throw new Error('UrlFetchApp sin servicio en la prueba');
+        // Como UrlFetchApp: la opción contentType viaja como cabecera Content-Type.
+        const cabeceras = Object.assign({}, op.headers || {}, op.contentType ? { 'Content-Type': op.contentType } : {});
+        const r = gas.http((op.method || 'get').toLowerCase(), url, cabeceras, op.payload || null);
+        return { getResponseCode: () => r.status, getContentText: () => r.cuerpo.toString('utf8'), getBlob: () => new Blob(r.cuerpo, r.tipo) };
+      },
+    },
+    DriveApp: drive.servicio,
+    MailApp: { sendEmail: (o) => gas.correos.push(o), getRemainingDailyQuota: () => 100 },
+    ScriptApp: {
+      getProjectTriggers: () => gas.disparadores.slice(),
+      newTrigger: (fn) => ({ timeBased: () => ({ everyMinutes: (n) => ({ create: () => { const t = { fn, n, getHandlerFunction: () => fn }; gas.disparadores.push(t); return t; } }),
+                                                atHour: () => ({ everyDays: () => ({ create: () => {} }) }) }) }),
+      deleteTrigger: (t) => { gas.disparadores = gas.disparadores.filter((x) => x !== t); },
+    },
+  };
+  vm.createContext(contexto);
+  const archivos = opciones.archivos || ['Config.js', 'Auth.js', 'Controller_Inventario.js', 'Controller_Notificaciones.js',
+    'Controller_Recepcion.js', 'Controller_Logistica.js', 'Turnos_Logica.js', 'Controller_Turnos.js', 'Controller_Diferencias.js'];
+  for (const a of archivos) vm.runInContext(fs.readFileSync(path.join(WMS, a), 'utf8'), contexto, { filename: a });
+  // El SIC: la prueba responde por el texto de la consulta.
+  vm.runInContext('ejecutarConsultaSQL = function (sql, url) { return __sql(sql, url); };', Object.assign(contexto, {
+    __sql: (sql, url) => { if (!gas.sql) throw new Error('consulta al SIC sin respuesta en la prueba: ' + sql.slice(0, 80)); return gas.sql(sql, url); } }));
+  gas.ctx = contexto;
+  gas.libro = libro;
+  gas.Blob = Blob;
+  gas.correr = (codigo) => vm.runInContext(codigo, contexto);
+  return gas;
+}
+
+module.exports = { crearGas, httpReal, Blob, formatDate, celda };

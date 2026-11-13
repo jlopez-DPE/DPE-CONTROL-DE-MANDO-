@@ -1,0 +1,317 @@
+{
+  "name": "Salud de recepción y del cierre · el latido, el silencio y las alertas",
+  "nodes": [
+    {
+      "name": "Latido de la PC",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "salud-recepcion",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      }
+    },
+    {
+      "name": "Cada 5 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        520
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Parámetros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Parámetros del vigilante de salud (etapa 6, F5). Es el código del nodo «Parámetros» de salud_recepcion.json.\n// Cambiar de modo es cambiar `modo`, y nada más:\n//   'empujado'  la PC manda el latido cada 5 minutos (vigilante_salud.py) y el tic de n8n solo mira el silencio. Es el de hoy.\n//   'directo'   n8n consulta url_salud en cada tic. Para cuando el servicio esté en un servidor que n8n alcance; la clave va\n//               en la variable RECEPCION_API_CLAVE de n8n, nunca aquí.\n// Los mismos valores están en cierre_semanal/juez_salud.py (POR_OMISION), para el modo local del vigilante.\nconst P = {\n  modo: 'empujado',\n  url_salud: 'http://SERVIDOR:8080/api/v1/salud',\n  utc_horas: -4,                                                    // la hora de la empresa (sin horario de verano)\n  // Cuándo el silencio es una falla (1 = lunes). 09:00 a 17:00 MIENTRAS EL SERVICIO ESTÉ EN LA LAPTOP (decisión del 11/11/2026:\n  // llega después de las 07:00 y se va antes de las 19:00). En el servidor vuelve a '07:00' y '19:00'.\n  horario: { dias: [1, 2, 3, 4, 5], desde: '09:00', hasta: '17:00' },\n  silencio_min: 15,                                                 // sin latido por más de esto, en horario: «no responde o la PC está apagada»\n  confirmar: 2,                                                     // una alerta sale si aparece en 2 latidos seguidos\n  resolver: 2,                                                      // y se da por resuelta con 2 latidos sin ella\n  cierre: {\n    completa: { desde: '07:30', hasta: '18:10', max_min: 45 },      // la vuelta de cada media hora\n    corta: { desde: '07:05', hasta: '18:55', max_min: 20 },         // la vuelta de cada 10 minutos\n    avisar_error: true,                                             // y si la última vuelta completa terminó con error\n  },\n  destinos_respaldo: [],                                            // chats a quienes avisar si la PC nunca mandó su lista\n};\nreturn $input.all().map(i => ({ json: Object.assign({}, i.json, { P }) }));"
+      }
+    },
+    {
+      "name": "¿Consulta directa?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        640,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.P.modo === 'directo' && $json.body === undefined }}",
+              "value2": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Consultar /salud",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        860,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.P.url_salud }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Turnos-Clave",
+              "value": "={{ $env.RECEPCION_API_CLAVE }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Juzgar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// El juicio del latido (etapa 6, F5). Es el código del nodo «Juzgar» de salud_recepcion.json.\n// El MISMO juicio está en Python (cierre_semanal/juez_salud.py) para el modo local del vigilante: los dos corren los casos\n// de casos_salud.json y el banco compara lo que deciden. Si aquí cambia algo, allá tiene que cambiar igual.\n//\n// Entra un item: el latido de la PC (webhook), el tic de cada 5 minutos, o lo que contestó /salud (modo directo).\n// Sale un item: {ok, origen, acciones: [{metodo, clave, chat, texto, suena, mensaje_id}]}.\n// Reglas: una alerta sale con 2 latidos seguidos y se resuelve con 2 sin ella; abierta, no se repite; el silencio de más\n// de 15 minutos en horario avisa y se resuelve con el primer latido; el cierre parado (la vuelta completa con más de 45\n// minutos o la corta con más de 20) avisa. Nada de lo que sale lleva direcciones, claves ni el detalle de un error.\nconst MIN = 60000;\nconst TOPE_ALERTAS = 10;\nconst TOPE_TEXTO = 160;\nconst NO_RESPONDE = 'El servicio de recepción no responde';\n\nfunction limpiar(texto) {\n  let t = (texto === null || texto === undefined ? '' : String(texto)).split(/\\s+/).filter(Boolean).join(' ');\n  const corte = t.indexOf(': ');\n  if (corte > 0) t = t.slice(0, corte);\n  t = t.replace(/https?:\\/\\/[^\\s]+/g, '(dirección)');\n  t = t.replace(/[0-9]{6,}:[A-Za-z0-9_-]{20,}/g, '(clave)');\n  t = t.replace(/[0-9]{1,3}(\\.[0-9]{1,3}){3}(:[0-9]+)?/g, '(dirección)');\n  t = t.replace(/[A-Za-z0-9_-]{24,}/g, '(clave)');\n  return t.slice(0, TOPE_TEXTO).trim();\n}\n\nfunction clave(texto) {\n  let t = limpiar(texto).toLowerCase();\n  t = t.replace(/[0-9]+([.,][0-9]+)*/g, '#');\n  t = t.replace(/s(?=$|[^a-z0-9áéíóúñü#])/g, '');\n  return 'svc:' + t.split(/\\s+/).filter(Boolean).join(' ');\n}\n\nfunction escapar(s) {\n  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n}\n\nfunction dos(n) { return (n < 10 ? '0' : '') + n; }\nfunction local(ms, P) { return new Date(ms + P.utc_horas * 3600000); }\nfunction fecha(ms, P) { const t = local(ms, P); return t.getUTCFullYear() + '-' + dos(t.getUTCMonth() + 1) + '-' + dos(t.getUTCDate()); }\nfunction hm(ms, P) { const t = local(ms, P); return dos(t.getUTCHours()) + ':' + dos(t.getUTCMinutes()); }\n\nfunction cuando(ms, ahora, P) {\n  if (fecha(ms, P) === fecha(ahora, P)) return 'a las ' + hm(ms, P);\n  const t = local(ms, P);\n  return 'el ' + dos(t.getUTCDate()) + '/' + dos(t.getUTCMonth() + 1) + ' a las ' + hm(ms, P);\n}\n\nfunction duracion(ms) {\n  const m = Math.floor((Math.max(ms, 0) + MIN / 2) / MIN);\n  if (m < 60) return m + ' min';\n  if (m < 1440) return m % 60 === 0 ? Math.floor(m / 60) + ' h' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min';\n  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);\n  return h === 0 ? d + ' d' : d + ' d ' + h + ' h';\n}\n\nfunction minutos(hhmm) { const p = String(hhmm).split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }\n\nfunction delDia(ms, P) {\n  const t = local(ms, P);\n  return [((t.getUTCDay() + 6) % 7) + 1, t.getUTCHours() * 60 + t.getUTCMinutes()];\n}\n\nfunction diaVigilado(ms, E, P) {\n  const f = fecha(ms, P), ultimo = E.dia_ultimo, proximo = E.proximo_habil;\n  if (ultimo && proximo && ultimo < f && f < proximo) return false;\n  if (ultimo && f === ultimo && E.habil_hoy === false) return false;\n  return true;\n}\n\nfunction enHorario(ms, horario, E, P, corrido) {\n  const d = delDia(ms, P);\n  if (P.horario.dias.indexOf(d[0]) < 0 || !diaVigilado(ms, E, P)) return false;\n  return minutos(horario.desde) + (corrido || 0) <= d[1] && d[1] <= minutos(horario.hasta) + (corrido || 0);\n}\n\nfunction aMs(iso) {\n  if (!iso || typeof iso !== 'string') return null;\n  const s = iso.trim();\n  if (!/(Z|[+-][0-9]{2}:[0-9]{2})$/.test(s)) return null;\n  const t = Date.parse(s);\n  return isNaN(t) ? null : Math.round(t);\n}\n\nfunction textoAbierta(k, a, P) {\n  const cola = k.indexOf('svc:') === 0 ? ' · desde las ' + hm(a.desde, P) : '';\n  return '🔴 <b>' + escapar(a.titulo) + '</b>\\n' + escapar(a.detalle) + cola;\n}\n\nfunction textoResuelta(a, ahora, P) {\n  return '<b>' + escapar(a.titulo) + '</b>\\n' + escapar(a.detalle) + '\\n✓ resuelto · ' + hm(ahora, P) + ' · duró ' + duracion(ahora - a.desde);\n}\n\nfunction destinosDe(E, P) {\n  if (E.destinos && E.destinos.length) return E.destinos.slice();\n  return (P.destinos_respaldo || []).slice();\n}\n\nfunction abrir(E, k, a, P, acc) {\n  const destinos = destinosDe(E, P);\n  if (!destinos.length) return false;       // todavía no se sabe a quién avisar: sigue pendiente\n  a.abierta = true;\n  a.mensajes = [];\n  const texto = textoAbierta(k, a, P);\n  for (const chat of destinos) acc.push({ metodo: 'sendMessage', clave: k, chat: String(chat), texto: texto, suena: true });\n  return true;\n}\n\nfunction cerrar(E, k, ahora, P, acc) {\n  const a = E.alertas[k];\n  delete E.alertas[k];\n  const texto = textoResuelta(a, ahora, P);\n  for (const par of a.mensajes || []) acc.push({ metodo: 'editMessageText', clave: k, chat: String(par[0]), mensaje_id: String(par[1]), texto: texto, suena: false });\n}\n\nfunction recibir(E, L, ahora, P) {\n  if (!E.ultimo || ahora - E.ultimo > P.silencio_min * MIN) E.racha_desde = ahora;\n  E.ultimo = ahora;\n  const destinos = [];\n  for (const x0 of (Array.isArray(L.destinos) ? L.destinos : [])) {\n    const x = String(x0).trim();\n    if (x && destinos.indexOf(x) < 0) destinos.push(x);\n  }\n  if (destinos.length) E.destinos = destinos;\n  E.dia_ultimo = fecha(ahora, P);\n  E.habil_hoy = typeof L.habil === 'boolean' ? L.habil : null;\n  E.proximo_habil = (typeof L.proximo_habil === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(L.proximo_habil)) ? L.proximo_habil : null;\n  const c = L.cierre;\n  if (c && typeof c === 'object' && !Array.isArray(c)) {\n    E.cierre = { completa: aMs(c.completa), corta: aMs(c.corta), completa_codigo: Number.isInteger(c.completa_codigo) ? c.completa_codigo : null };\n  }\n}\n\nfunction alertasServicio(L) {\n  if (!L || typeof L !== 'object' || Array.isArray(L)) return { 'svc:no responde': ['Falla en recepción', NO_RESPONDE] };\n  const out = {};\n  const lista = Array.isArray(L.alertas) ? L.alertas : [];\n  for (const x of lista.slice(0, TOPE_ALERTAS)) {\n    const detalle = limpiar(x);\n    if (detalle) out[clave(x)] = ['Falla en recepción', detalle];\n  }\n  if (!Object.keys(out).length && L.ok === false) out['svc:sin detalle'] = ['Falla en recepción', 'El servicio avisa de una falla, sin detalle'];\n  return out;\n}\n\nfunction alertasCierre(E, ahora, P) {\n  const c = E.cierre;\n  if (!c) return {};\n  const out = {}, viejas = [];\n  for (const par of [['completa', 'vuelta completa'], ['corta', 'vuelta corta']]) {\n    const t = c[par[0]], cfg = P.cierre[par[0]];\n    if (t === null || t === undefined) continue;          // nunca corrió (la corta sin programar): no se vigila\n    const tope = cfg.max_min * MIN;\n    if (!enHorario(ahora, cfg, E, P, cfg.max_min)) continue;\n    if (ahora - (E.racha_desde === undefined || E.racha_desde === null ? ahora : E.racha_desde) < tope) continue;   // la PC acaba de volver\n    if (ahora - t > tope) viejas.push('la última ' + par[1] + ' terminó ' + cuando(t, ahora, P) + ' (hace ' + duracion(ahora - t) + ')');\n  }\n  if (viejas.length) out['cierre'] = ['El cierre no está corriendo', viejas.join('; ')];\n  const cod = c.completa_codigo;\n  if (P.cierre.avisar_error && cod !== null && cod !== undefined && cod !== 0 && c.completa !== null && c.completa !== undefined) {\n    out['cierre.error'] = ['El cierre terminó con error', 'la vuelta completa que terminó ' + cuando(c.completa, ahora, P) + ' salió con código ' + cod];\n  }\n  return out;\n}\n\nfunction contar(E, presentes, ahora, P, acc, esDelAmbito) {\n  for (const k of Object.keys(presentes).sort()) {\n    let a = E.alertas[k];\n    if (!a) a = E.alertas[k] = { vistos: 0, ausentes: 0, desde: ahora, abierta: false, mensajes: [] };\n    a.vistos += 1;\n    a.ausentes = 0;\n    if (!a.abierta) {\n      a.titulo = presentes[k][0];\n      a.detalle = presentes[k][1];\n      if (a.vistos >= P.confirmar) abrir(E, k, a, P, acc);\n    }\n  }\n  for (const k of Object.keys(E.alertas).sort()) {\n    if (Object.prototype.hasOwnProperty.call(presentes, k) || !esDelAmbito(k)) continue;\n    const a = E.alertas[k];\n    a.ausentes += 1;\n    if (!a.abierta) delete E.alertas[k];                   // se vio una vez y no volvió: no sale\n    else if (a.ausentes >= P.resolver) cerrar(E, k, ahora, P, acc);\n  }\n}\n\nfunction esServicio(k) { return k.indexOf('svc:') === 0; }\nfunction esCierre(k) { return k === 'cierre' || k.indexOf('cierre.') === 0; }\n\nfunction juzgar(E, evento, P) {\n  const ahora = Math.round(evento.ahora);\n  if (!E.alertas) E.alertas = {};\n  const acc = [];\n  const tipo = evento.tipo, directo = P.modo === 'directo';\n  if (tipo === 'latido') {\n    const L = (evento.latido && typeof evento.latido === 'object' && !Array.isArray(evento.latido)) ? evento.latido : {};\n    recibir(E, L, ahora, P);\n    if (!directo) {\n      if (E.alertas['silencio']) cerrar(E, 'silencio', ahora, P, acc);        // volvió: se edita con cuánto duró\n      const presentes = alertasServicio(L);\n      Object.assign(presentes, alertasCierre(E, ahora, P));\n      contar(E, presentes, ahora, P, acc, k => esServicio(k) || esCierre(k));\n    }\n  } else if (tipo === 'salud' && directo) {\n    contar(E, alertasServicio(evento.latido), ahora, P, acc, esServicio);\n    contar(E, alertasCierre(E, ahora, P), ahora, P, acc, esCierre);\n  } else if (tipo === 'tic' && !directo) {\n    if (E.ultimo && !E.alertas['silencio'] && ahora - E.ultimo > P.silencio_min * MIN && enHorario(ahora, P.horario, E, P, 0)) {\n      const a = { vistos: 1, ausentes: 0, desde: E.ultimo, abierta: false, mensajes: [], titulo: 'Sin señal de recepción',\n        detalle: 'El servicio no responde o la PC está apagada · último latido ' + cuando(E.ultimo, ahora, P) };\n      if (abrir(E, 'silencio', a, P, acc)) E.alertas['silencio'] = a;\n    }\n  }\n  return acc;\n}\n\n// ── El nodo ─────────────────────────────────────────────────────────────────\nconst P = $('Parámetros').first().json.P;\nconst datos = $getWorkflowStaticData('global');\nif (!datos.salud) datos.salud = {};\nconst E = datos.salud;\nconst j = $input.first().json || {};\nconst ahora = Date.now();\nlet origen, evento;\nif (j.headers && j.body !== undefined) {\n  origen = 'latido';\n  const esperado = $env.N8N_SALUD_TOKEN || '';\n  const token = j.headers['x-cierre-token'] || j.headers['X-Cierre-Token'] || '';\n  if (!esperado || token !== esperado) return [{ json: { ok: false, origen: origen, error: 'token', acciones: [] } }];\n  evento = { tipo: 'latido', ahora: ahora, latido: j.body };\n} else if (j.P) {\n  origen = 'tic';\n  evento = { tipo: 'tic', ahora: ahora };\n} else {\n  origen = 'salud';\n  evento = { tipo: 'salud', ahora: ahora, latido: (typeof j.ok === 'boolean' && !j.error) ? j : null };\n}\nconst acciones = juzgar(E, evento, P);\nreturn [{ json: { ok: true, origen: origen, acciones: acciones, abiertas: Object.keys(E.alertas || {}).filter(k => E.alertas[k].abierta).sort() } }];"
+      }
+    },
+    {
+      "name": "¿Vino de la PC?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.origen }}",
+              "value2": "latido"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Responder a la PC",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        280
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: $json.ok, acciones: ($json.acciones || []).length, error: $json.error || null }) }}",
+        "options": {
+          "responseCode": "={{ $json.ok ? 200 : 401 }}"
+        }
+      }
+    },
+    {
+      "name": "Mensajes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        520
+      ],
+      "parameters": {
+        "jsCode": "// Cada acción del juicio, como un item para Telegram (etapa 6, F5). Es el código del nodo «Mensajes» de salud_recepcion.json.\n// sendMessage con sonido para la alerta que se abre; editMessageText sobre el mismo mensaje cuando se resuelve.\n// Si no hay acciones no sale ningún item y la rama se detiene sola.\nconst acciones = ($input.first().json || {}).acciones || [];\nreturn acciones.map(a => ({ json: {\n  metodo: a.metodo, clave: a.clave, chat: a.chat,\n  cuerpo: a.metodo === 'editMessageText'\n    ? { chat_id: a.chat, message_id: Number(a.mensaje_id), text: a.texto, parse_mode: 'HTML', disable_web_page_preview: true }\n    : { chat_id: a.chat, text: a.texto, parse_mode: 'HTML', disable_notification: a.suena === false, disable_web_page_preview: true },\n} }));"
+      }
+    },
+    {
+      "name": "Telegram (sendMessage / editMessageText)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1520,
+        520
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.AUDITORIA_BOT_TOKEN }}/{{ $json.metodo }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Anotar los ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1740,
+        520
+      ],
+      "parameters": {
+        "jsCode": "// Lo que contestó Telegram (etapa 6, F5). Es el código del nodo «Anotar los ID» de salud_recepcion.json.\n// Guarda el ID de cada mensaje que salió, para editarlo cuando la alerta se resuelva. Si una alerta no le llegó a nadie, se\n// da por no abierta: el latido siguiente la vuelve a mandar. Lo mismo que anotar() de cierre_semanal/juez_salud.py.\nfunction anotar(E, acciones, resultados) {\n  const intentos = {};\n  const orden = [];\n  for (let i = 0; i < Math.min(acciones.length, resultados.length); i++) {\n    const acc = acciones[i], res = resultados[i];\n    if (acc.metodo !== 'sendMessage') continue;\n    const k = acc.clave;\n    if (!Object.prototype.hasOwnProperty.call(intentos, k)) { intentos[k] = 0; orden.push(k); }\n    const a = (E.alertas || {})[k];\n    if (a && res && res.ok && res.mensaje_id !== null && res.mensaje_id !== undefined && res.mensaje_id !== '') {\n      a.mensajes.push([String(acc.chat), String(res.mensaje_id)]);\n      intentos[k] += 1;\n    }\n  }\n  for (const k of orden) {\n    const a = (E.alertas || {})[k];\n    if (!a || intentos[k]) continue;\n    if (k === 'silencio') delete E.alertas[k];\n    else { a.abierta = false; a.vistos = Math.max(0, a.vistos - 1); }\n  }\n  return E;\n}\n\nconst datos = $getWorkflowStaticData('global');\nif (!datos.salud) datos.salud = {};\nconst acciones = $('Mensajes').all().map(i => i.json);\nconst resultados = $input.all().map(i => {\n  const r = i.json || {};\n  return { ok: r.ok === true, mensaje_id: (r.result && r.result.message_id !== undefined && r.result.message_id !== null) ? String(r.result.message_id) : '' };\n});\nanotar(datos.salud, acciones, resultados);\nreturn [{ json: { enviados: resultados.filter(r => r.ok).length, fallidos: resultados.filter(r => !r.ok).length } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Latido de la PC": {
+      "main": [
+        [
+          {
+            "node": "Parámetros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cada 5 minutos": {
+      "main": [
+        [
+          {
+            "node": "Parámetros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parámetros": {
+      "main": [
+        [
+          {
+            "node": "¿Consulta directa?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Consulta directa?": {
+      "main": [
+        [
+          {
+            "node": "Consultar /salud",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Juzgar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar /salud": {
+      "main": [
+        [
+          {
+            "node": "Juzgar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juzgar": {
+      "main": [
+        [
+          {
+            "node": "¿Vino de la PC?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Vino de la PC?": {
+      "main": [
+        [
+          {
+            "node": "Responder a la PC",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Mensajes": {
+      "main": [
+        [
+          {
+            "node": "Telegram (sendMessage / editMessageText)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram (sendMessage / editMessageText)": {
+      "main": [
+        [
+          {
+            "node": "Anotar los ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "pinData": {}
+}

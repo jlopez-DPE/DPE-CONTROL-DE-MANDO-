@@ -1,0 +1,8 @@
+{
+ "_comentario": "Parametros del conteo (corte 2, F3; decisiones del visto bueno del 16/10/2026). umbral_menor_rd: una diferencia con |cantidad x costo| hasta este monto se cierra sola como menor; menor_acumulada_rd / _dias: cuando un master junta ese monto de menores en esos dias en un almacen, sale un aviso al auditor; tope_gerencia_rd: un ajuste mayor pide aprobacion de gerencia (F4); recuento_misma_persona: solo en desarrollo, deja que recuente quien conto (la pantalla lo avisa). El servicio relee el archivo solo.",
+ "umbral_menor_rd": 200,
+ "menor_acumulada_rd": 200,
+ "menor_acumulada_dias": 30,
+ "tope_gerencia_rd": 5000,
+ "recuento_misma_persona": true
+}

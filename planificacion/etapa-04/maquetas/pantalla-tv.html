@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · Pantalla de la TV · Recepción 101</title>
+<style>
+  /* Maqueta (30/10/2026) del rediseño de la pantalla de la TV: datos de ejemplo abajo (DATOS). La estructura y las
+     funciones de pintado son las que pasarían a turnos/plantillas/pantalla.html; el JSON es el de /pantalla/<...>/datos
+     más dos campos nuevos (en_patio y el proveedor en los turnos). */
+  :root { --fondo:#f3f5f9; --panel:#ffffff; --borde:#e2e8f0; --texto:#0f172a; --suave:#64748b; --tenue:#94a3b8;
+          --rojo:#dc2626; --azul:#2563eb; --ambar:#d97706; --morado:#6d28d9; --verde:#15803d; --cian:#0e7490;
+          --rojo-f:#fef2f2; --azul-f:#eff6ff; --ambar-f:#fffbeb; --morado-f:#f5f3ff; --verde-f:#f0fdf4; --cian-f:#ecfeff; --gris-f:#f8fafc; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  .pagina { display: flex; flex-direction: column; height: 100%; padding: 18px 28px 12px; gap: 14px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; }
+  header h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: .2px; }
+  header .sub { color: var(--suave); font-size: 17px; margin-top: 2px; }
+  header .hora { font-size: 52px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  header .hora small { display: block; font-size: 15px; color: var(--suave); font-weight: 600; text-align: right; margin-top: 4px; }
+
+  /* la fila de tarjetas con los números del día */
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .kpi { background: var(--panel); border: 1px solid var(--borde); border-left-width: 5px; border-radius: 12px; padding: 12px 16px 10px; }
+  .kpi .et { font-size: 13px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); }
+  .kpi .num { font-size: 52px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+  .kpi .det { font-size: 15px; color: var(--suave); }
+  .kpi.rojo { border-left-color: var(--rojo); } .kpi.rojo .num { color: var(--rojo); }
+  .kpi.azul { border-left-color: var(--azul); } .kpi.azul .num { color: var(--azul); }
+  .kpi.cian { border-left-color: var(--cian); } .kpi.cian .num { color: var(--cian); }
+  .kpi.morado { border-left-color: var(--morado); } .kpi.morado .num { color: var(--morado); }
+  .kpi.ambar { border-left-color: var(--ambar); } .kpi.ambar .num { color: var(--ambar); }
+  .kpi.verde { border-left-color: var(--verde); } .kpi.verde .num { color: var(--verde); }
+
+  /* el llamado: lo único que mira el chofer desde lejos */
+  .llamado { background: var(--verde); color: #fff; border-radius: 14px; padding: 12px 28px; display: none; align-items: center; justify-content: space-between; animation: latir 1.2s infinite; }
+  .llamado.visible { display: flex; }
+  .llamado .num { font-size: 84px; font-weight: 900; line-height: 1; }
+  .llamado .txt { font-size: 34px; font-weight: 800; text-align: right; line-height: 1.1; }
+  .llamado .txt small { display: block; font-size: 18px; font-weight: 600; opacity: .9; }
+  @keyframes latir { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.006); } }
+
+  /* las secciones: una tarjeta por tipo de orden */
+  main { display: grid; grid-template-columns: 1.05fr 1.35fr 1.35fr; gap: 14px; flex: 1; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .panel.crece { flex: 1; }
+  .panel h2 { margin: 0 0 8px; font-size: 15px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); font-weight: 800; display: flex; align-items: center; gap: 10px; }
+  .panel h2 .cuenta { font-size: 13px; background: var(--gris-f); border: 1px solid var(--borde); border-radius: 999px; padding: 1px 9px; color: var(--texto); letter-spacing: 0; }
+  .panel h2 .def { margin-left: auto; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--tenue); }
+  .panel .vacio { color: var(--tenue); font-size: 17px; padding: 10px 0; }
+
+  /* turnos (los choferes leen el número) */
+  .turno { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+  .turno:last-child { border-bottom: 0; }
+  .turno .n { font-size: 50px; font-weight: 900; width: 92px; text-align: center; font-variant-numeric: tabular-nums; line-height: 1; }
+  .atencion .turno .n { color: var(--azul); }
+  .turno .d { flex: 1; min-width: 0; }
+  .turno .d .emp { font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .turno .d .h { font-size: 15px; color: var(--suave); }
+  .turno .min { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--suave); white-space: nowrap; }
+  .turno .min.largo { color: var(--ambar); }
+
+  /* tablas de las secciones */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--tenue); font-weight: 700; padding: 0 6px 6px; border-bottom: 1px solid var(--borde); }
+  td { padding: 7px 6px; border-bottom: 1px solid var(--borde); font-size: 18px; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.prov { font-weight: 700; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  td.oc { font-variant-numeric: tabular-nums; color: var(--suave); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td .sub { display: block; font-size: 13px; color: var(--tenue); font-weight: 500; }
+  .estado { font-weight: 800; white-space: nowrap; font-size: 16px; }
+  .estado.esperado { color: var(--suave); font-weight: 600; } .estado.en_camino { color: var(--cian); } .estado.llego { color: var(--verde); }
+  .estado.en_atencion { color: var(--azul); } .estado.salio, .estado.atendido { color: var(--tenue); } .estado.no_vino { color: var(--rojo); }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; }
+  .pill.cita { background: var(--morado-f); color: var(--morado); } .pill.aviso { background: var(--cian-f); color: var(--cian); }
+  .pill.habitual { background: var(--gris-f); color: var(--suave); border: 1px solid var(--borde); } .pill.oc { background: var(--verde-f); color: var(--verde); }
+  .pill.sin { background: var(--ambar-f); color: var(--ambar); }
+  .mas { color: var(--tenue); font-size: 14px; padding-top: 6px; }
+
+  /* la línea del día (franjas con su carga) y mañana */
+  .pie { display: grid; grid-template-columns: 1.05fr 2.7fr; gap: 14px; }
+  .franjas { display: flex; gap: 10px; }
+  .franja { flex: 1; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; }
+  .franja.actual { border-color: var(--azul); background: var(--azul-f); }
+  .franja .et { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .franja .carga { font-size: 14px; color: var(--suave); }
+  .franja .carga.llena { color: var(--rojo); font-weight: 700; }
+  .manana { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 8px 14px; font-size: 16px; color: var(--suave); display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .manana b { color: var(--texto); }
+  footer { display: flex; justify-content: space-between; font-size: 14px; color: var(--tenue); }
+  footer .aviso { color: var(--ambar); font-weight: 700; }
+  .sin-conexion { position: fixed; left: 0; right: 0; top: 0; background: var(--rojo); color: #fff; text-align: center; font-size: 24px; font-weight: 800; padding: 10px; display: none; z-index: 5; }
+</style>
+</head>
+<body>
+<div class="sin-conexion" id="sin-conexion">Sin conexión con el servicio de turnos</div>
+<div class="pagina">
+  <header>
+    <div><h1>Recepción · Almacén 101</h1><div class="sub" id="sub">jueves 30/10 · se actualiza sola cada 10 segundos</div></div>
+    <div class="hora" id="hora">--:--<small>D PLÁSTICOS EDISON · SAN CRISTÓBAL</small></div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="llamado" id="llamado"><div class="num" id="llamado-num">–</div><div class="txt">Turno llamado · pase a recepción<small id="llamado-emp"></small></div></div>
+
+  <main>
+    <div class="col">
+      <section class="panel atencion"><h2>En atención <span class="cuenta" id="c-atencion">0</span></h2><div id="atencion"></div></section>
+      <section class="panel crece"><h2>En espera <span class="cuenta" id="c-espera">0</span><span class="def">por orden de llegada</span></h2><div id="espera"></div></section>
+    </div>
+    <div class="col">
+      <section class="panel crece"><h2>En camino <span class="cuenta" id="c-camino">0</span><span class="def">el chofer avisó «voy de camino»</span></h2><div id="camino"></div></section>
+      <section class="panel crece"><h2>Con cita hoy <span class="cuenta" id="c-cita">0</span><span class="def">hora pactada con el proveedor</span></h2><div id="cita"></div></section>
+    </div>
+    <div class="col">
+      <section class="panel crece"><h2>Probables hoy <span class="cuenta" id="c-probables">0</span><span class="def">por costumbre del proveedor o por el plazo de su OC</span></h2><div id="probables"></div></section>
+      <section class="panel"><h2>Llegaron sin cita <span class="cuenta" id="c-sin">0</span></h2><div id="sin"></div></section>
+      <section class="panel crece"><h2>OC emitidas · posible llegada <span class="cuenta" id="c-oc">0</span><span class="def">no se esperan hoy</span></h2><div id="oc"></div></section>
+    </div>
+  </main>
+
+  <div class="pie">
+    <div class="franjas" id="franjas"></div>
+    <div class="manana" id="manana"></div>
+  </div>
+  <footer><div id="avisos"></div><div>Servicio de recepción · los números de turno los da el QR de la puerta</div></footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  // ── DATOS DE EJEMPLO (la forma del JSON de /pantalla/<...>/datos; nuevos: en_patio y el proveedor en cada turno) ──
+  var DATOS = {
+    hora: "10:42", dia: "jueves 30/10",
+    en_atencion: [{ numero: 12, desde: "10:30", minutos: 12, proveedor: "PLASTIFAR SA" }],
+    en_espera: [{ numero: 13, llegada: "10:21", espera_min: 21, proveedor: "FUNDAS RODRIGUEZ" }, { numero: 14, llegada: "10:35", espera_min: 7, proveedor: "COMERCIAL MIDA" },
+                { numero: 15, llegada: "10:40", espera_min: 2, proveedor: "" }],
+    llamado: { numero: 12, proveedor: "PLASTIFAR SA" },
+    atendidos_hoy: 5, en_patio: 2,
+    agenda: { franjas: [
+      { etiqueta: "10–12", camiones: 4, capacidad: 3, llena: true, actual: true, esperados: [
+        { proveedor: "PLASTIFAR SA", origen: "en_camino", ordenes: ["10102400", "10102402"], avisado_hora: "09:00", llegada_hora: "10:20", distancia_km: 6.2, estado: "en_atencion", hora_llegada: "10:30", numero: 12 },
+        { proveedor: "PLASTIFAR SA", origen: "en_camino", ordenes: ["10102401"], avisado_hora: "09:10", llegada_hora: "11:05", distancia_km: 18.4, estado: "esperado" },
+        { proveedor: "FUNDAS RODRIGUEZ", origen: "habitual", hora_p25: 10.5, hora_p75: 12.25, frecuencia: 0.75, estado: "llego", hora_llegada: "10:21", numero: 13 },
+        { proveedor: "COMERCIAL MIDA", origen: "sin_cita", estado: "llego", hora_llegada: "10:35", numero: 14 } ] },
+      { etiqueta: "12–14", camiones: 1, capacidad: 3, llena: false, actual: false, esperados: [
+        { proveedor: "GRUPO PPF", origen: "en_camino", ordenes: ["10102418", "10102419"], avisado_hora: "10:02", llegada_hora: "12:10", distancia_km: 41.0, estado: "esperado" } ] },
+      { etiqueta: "14–16", camiones: 2, capacidad: 3, llena: false, actual: false, esperados: [
+        { proveedor: "INDUSTRIAS NIGUA", origen: "acordada", franja_texto: "14:00–16:00", nota: "camión de 40 pies: muelle 2", estado: "esperado" },
+        { proveedor: "DISTRIBUIDORA LOPEZ", origen: "por_oc", orden: "10102377", dias: 9, plazo: 9, estado: "esperado" } ] },
+      { etiqueta: "16–17", camiones: 0, capacidad: 1, llena: false, actual: false, esperados: [] } ] },
+    oc_emitidas: [
+      { proveedor: "PLASTICOS DEL ESTE", orden: "10102421", con_plazo: true, desde: 2, hasta: 4, dias: 3 },
+      { proveedor: "ENVASES RD", orden: "10102425", con_plazo: true, desde: 5, hasta: 7, dias: 1 },
+      { proveedor: "CARTONES DEL CARIBE", orden: "10102419", con_plazo: true, desde: 0, hasta: 0, dias: 14 },
+      { proveedor: "QUIMICA DOMINICANA", orden: "10102430", con_plazo: false, dias: 2 } ],
+    manana: { dia: "viernes", fecha: "2026-10-31", esperados: [{ proveedor: "PLASTIFAR SA", hora: "10:30" }, { proveedor: "INDUSTRIAS NIGUA", franja: "13:00–15:00" }, { proveedor: "ENVASES RD", origen: "por_oc" }, { proveedor: "GRUPO PPF" }] },
+    avisos: ["Mañana la recepción abre a las 11:00 por el inventario del 102"]
+  };
+
+  function hhmm(h) { if (h == null) return ""; var H = Math.floor(h), M = Math.round((h - H) * 60); return (H < 10 ? "0" : "") + H + ":" + (M < 10 ? "0" : "") + M; }
+  function estadoDe(e) {
+    var t;
+    if (e.estado === "llego") t = "llegó " + esc(e.hora_llegada) + (e.numero ? " · turno " + esc(e.numero) : "");
+    else if (e.estado === "en_atencion") t = "● en atención" + (e.numero ? " · turno " + esc(e.numero) : "");
+    else if (e.estado === "salio") t = "✓ salió";
+    else if (e.estado === "atendido") t = "✓ atendido";
+    else if (e.estado === "no_vino") t = "no vino";
+    else if (e.origen === "en_camino") t = "en camino";
+    else t = "esperado";
+    return '<span class="estado ' + esc(e.estado === "esperado" && e.origen === "en_camino" ? "en_camino" : e.estado) + '">' + t + '</span>';
+  }
+  function tabla(cabeceras, filas, vacio) {
+    if (!filas.length) return '<div class="vacio">' + esc(vacio) + '</div>';
+    return '<table><thead><tr>' + cabeceras.map(function (c) { return '<th class="' + (c.num ? 'num' : '') + '">' + esc(c.t) + '</th>'; }).join("") + '</tr></thead><tbody>' + filas.join("") + '</tbody></table>';
+  }
+  function kpi(clase, et, num, det) { return '<div class="kpi ' + clase + '"><div class="et">' + et + '</div><div class="num">' + esc(num) + '</div><div class="det">' + det + '</div></div>'; }
+
+  function pintar(d) {
+    $("hora").firstChild.nodeValue = d.hora || "--:--";
+    var esperados = [];
+    (d.agenda.franjas || []).forEach(function (f) { (f.esperados || []).forEach(function (e) { esperados.push(e); }); });
+    var camino = esperados.filter(function (e) { return e.origen === "en_camino"; });
+    var cita = esperados.filter(function (e) { return e.origen === "acordada"; });
+    var probables = esperados.filter(function (e) { return e.origen === "habitual" || e.origen === "por_oc"; });
+    var sin = esperados.filter(function (e) { return e.origen === "sin_cita"; });
+    var at = d.en_atencion || [], es = d.en_espera || [];
+    var enCamino = camino.filter(function (e) { return e.estado === "esperado"; });
+    var proximo = enCamino.map(function (e) { return e.llegada_hora; }).filter(Boolean).sort()[0];
+    var masViejo = es.length ? Math.max.apply(null, es.map(function (t) { return t.espera_min; })) : 0;
+
+    $("kpis").innerHTML =
+      kpi("azul", "En atención", at.length, at.length ? "turno " + at.map(function (t) { return t.numero; }).join(", ") : "nadie ahora") +
+      kpi(masViejo > 30 ? "rojo" : "ambar", "En espera", es.length, es.length ? "el más antiguo lleva <b>" + masViejo + " min</b>" : "sin camiones esperando") +
+      kpi("cian", "En camino", enCamino.length, proximo ? "el próximo llega ~<b>" + esc(proximo) + "</b>" : "nadie avisó") +
+      kpi("morado", "Con cita hoy", cita.length + probables.length, cita.length + " pactada" + (cita.length === 1 ? "" : "s") + " · " + probables.length + " probable" + (probables.length === 1 ? "" : "s")) +
+      kpi("verde", "Atendidos hoy", d.atendidos_hoy || 0, (d.en_patio || 0) + " todavía en el patio") +
+      kpi("rojo", "Sin cita hoy", sin.length, sin.length ? "llegaron sin estar previstos" : "ninguno");
+
+    var ll = d.llamado;
+    $("llamado").classList.toggle("visible", !!ll);
+    if (ll) { $("llamado-num").textContent = ll.numero; $("llamado-emp").textContent = ll.proveedor || ""; }
+
+    $("c-atencion").textContent = at.length; $("c-espera").textContent = es.length;
+    $("atencion").innerHTML = at.length ? at.map(function (t) {
+      return '<div class="turno"><div class="n">' + esc(t.numero) + '</div><div class="d"><div class="emp">' + esc(t.proveedor || "sin empresa") + '</div><div class="h">desde las ' + esc(t.desde) + '</div></div><div class="min">' + esc(t.minutos) + ' min</div></div>';
+    }).join("") : '<div class="vacio">Nadie en atención</div>';
+    $("espera").innerHTML = es.length ? es.map(function (t) {
+      return '<div class="turno"><div class="n">' + esc(t.numero) + '</div><div class="d"><div class="emp">' + esc(t.proveedor || "sin empresa") + '</div><div class="h">llegó ' + esc(t.llegada) + '</div></div><div class="min' + (t.espera_min > 30 ? ' largo' : '') + '">' + esc(t.espera_min) + ' min</div></div>';
+    }).join("") : '<div class="vacio">No hay camiones esperando</div>';
+
+    $("c-camino").textContent = camino.length;
+    $("camino").innerHTML = tabla([{ t: "Proveedor" }, { t: "OC" }, { t: "Avisó" }, { t: "Llega", num: true }, { t: "Estado", num: true }], camino.map(function (e) {
+      return '<tr><td class="prov">' + esc(e.proveedor) + '</td><td class="oc">' + (e.ordenes || []).map(esc).join("<br>") + '</td><td class="oc">' + esc(e.avisado_hora) + '</td>' +
+        '<td class="num">' + (e.llegada_hora ? '~' + esc(e.llegada_hora) : '—') + (e.distancia_km ? '<span class="sub">' + esc(e.distancia_km) + ' km</span>' : '') + '</td><td class="num">' + estadoDe(e) + '</td></tr>';
+    }), "Nadie ha avisado que viene");
+
+    $("c-cita").textContent = cita.length;
+    $("cita").innerHTML = tabla([{ t: "Proveedor" }, { t: "Hora" }, { t: "Nota" }, { t: "Estado", num: true }], cita.map(function (e) {
+      return '<tr><td class="prov">' + esc(e.proveedor) + '</td><td class="oc">' + esc(e.franja_texto || hhmm(e.hora)) + '</td><td>' + esc(e.nota || "") + '</td><td class="num">' + estadoDe(e) + '</td></tr>';
+    }), "Sin citas pactadas para hoy");
+
+    $("c-probables").textContent = probables.length;
+    $("probables").innerHTML = tabla([{ t: "Proveedor" }, { t: "Por qué" }, { t: "Hora habitual" }, { t: "Estado", num: true }], probables.map(function (e) {
+      var por = e.origen === "habitual" ? '<span class="pill habitual">habitual</span><span class="sub">viene ' + (e.frecuencia ? Math.round(e.frecuencia * 100) + '% de los ' + (d.dia || "").split(" ")[0] : "este día") + '</span>'
+                                       : '<span class="pill oc">por OC</span><span class="sub">OC ' + esc(e.orden) + ' de hace ' + esc(e.dias) + ' d · suele tardar ' + esc(e.plazo) + '</span>';
+      return '<tr><td class="prov">' + esc(e.proveedor) + '</td><td>' + por + '</td><td class="oc">' + (e.hora_p25 != null ? hhmm(e.hora_p25) + '–' + hhmm(e.hora_p75) : (e.hora != null ? '~' + hhmm(e.hora) : '—')) + '</td><td class="num">' + estadoDe(e) + '</td></tr>';
+    }), "Nadie más previsto por costumbre ni por plazo");
+
+    $("c-sin").textContent = sin.length;
+    $("sin").innerHTML = tabla([{ t: "Proveedor" }, { t: "Llegó" }, { t: "Turno", num: true }], sin.map(function (e) {
+      return '<tr><td class="prov">' + esc(e.proveedor) + ' <span class="pill sin">sin cita</span></td><td class="oc">' + esc(e.hora_llegada) + '</td><td class="num">' + esc(e.numero || "") + '</td></tr>';
+    }), "Nadie ha llegado sin estar previsto");
+
+    var oc = d.oc_emitidas || [];
+    $("c-oc").textContent = oc.length;
+    $("oc").innerHTML = tabla([{ t: "Proveedor" }, { t: "OC" }, { t: "Posible llegada", num: true }], oc.map(function (o) {
+      var plazo = o.con_plazo ? (o.hasta === 0 ? "ya debería estar" : "en " + (o.desde === o.hasta ? o.desde : o.desde + "–" + o.hasta) + " días") : "sin plazo conocido";
+      return '<tr><td class="prov">' + esc(o.proveedor) + '</td><td class="oc">' + esc(o.orden) + '<span class="sub">emitida hace ' + esc(o.dias) + ' d</span></td><td class="num' + (o.hasta === 0 ? ' estado no_vino' : '') + '">' + plazo + '</td></tr>';
+    }), "Sin OC abiertas");
+
+    $("franjas").innerHTML = (d.agenda.franjas || []).map(function (f) {
+      var carga = f.camiones ? f.camiones + (f.camiones === 1 ? " camión" : " camiones") + (f.capacidad ? " de " + f.capacidad : "") : "libre";
+      return '<div class="franja' + (f.actual ? ' actual' : '') + '"><div class="et">' + esc(f.etiqueta) + '</div><div class="carga' + (f.llena ? ' llena' : '') + '">' + esc(carga) + (f.llena ? ' · llena' : '') + '</div></div>';
+    }).join("");
+    var m = d.manana || {}, lista = m.esperados || [];
+    $("manana").innerHTML = '<b>Mañana (' + esc(m.dia) + '):</b> ' + (lista.length ? lista.slice(0, 6).map(function (e) {
+      return esc(e.proveedor) + (e.franja ? ' ' + esc(e.franja) : (e.hora ? ' ~' + esc(e.hora) : '')) + (e.origen === "por_oc" ? ' (OC)' : '');
+    }).join(" · ") + (lista.length > 6 ? ' · +' + (lista.length - 6) : '') : 'nadie previsto');
+    $("avisos").innerHTML = (d.avisos || []).length ? '<span class="aviso">⚠ ' + esc(d.avisos[0]) + '</span>' : '';
+  }
+  pintar(DATOS);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,602 @@
+<script>
+  // ==========================================================================
+  // Turnos de llegada: cola y atención (servidor: Controller_Turnos.js).
+  // Etapa 2, corte 1. Las funciones turnosHtml* solo arman texto: las prueba
+  // pruebas_wms/render_cola.test.js con un DOM de mentira.
+  // ==========================================================================
+  const turnosEstado = { lista: [], enPatio: [], servicio: null, detalle: null, proveedor: null, ocs: null,
+                         ocsSel: {}, marcados: {}, noEsperados: [], cargando: false, atencion: 'wms', delServicio: null };
+
+  function turnosEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function turnosAlmacen() { const s = document.getElementById('globalSucursal'); return s ? s.value : ''; }
+  function turnosToken() { return (typeof currentUser !== 'undefined' && currentUser) ? currentUser.token : ''; }
+  function turnosNum(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US'); }
+  function turnosEspera(min) {
+    if (min === null || min === undefined || isNaN(min)) return '—';
+    return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + (min % 60) + ' min';
+  }
+  function turnosPlacaTexto(t) {
+    return t.placa ? t.placa : 'Sin placa · ' + (t.placaMotivo || '') + (t.placaMotivoTexto ? ': ' + t.placaMotivoTexto : '');
+  }
+  function turnosHora(iso) { const d = new Date(iso); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+  // ── Pestañas de Recepción ─────────────────────────────────────────────────
+  function recMostrarTab(tab) {
+    // Tres pestañas (C5, 28/10): la cola, la recepción sin turno y las diferencias.
+    if (tab !== 'manual' && tab !== 'diferencias') tab = 'cola';
+    ['cola', 'manual', 'diferencias'].forEach((t) => {
+      const el = document.getElementById('rec-tab-' + t), b = document.getElementById('rec-tab-btn-' + t);
+      if (el) el.classList.toggle('hidden', t !== tab);
+      if (b) b.className = 'rec-tab ' + (t === tab ? 'rec-tab-activa' : '');
+    });
+    if (tab === 'cola') turnosCargarCola();
+    if (tab === 'diferencias' && typeof difCargar === 'function') difCargar();
+  }
+  function turnosColaVisible() {
+    const v = document.getElementById('view-recepcion'), c = document.getElementById('rec-tab-cola');
+    return !!(v && c && !v.classList.contains('hidden-view') && !c.classList.contains('hidden'));
+  }
+
+  // ── Cola ──────────────────────────────────────────────────────────────────
+  function turnosHtmlServicio(s) {
+    if (!s) return '';
+    const caja = (color, icono, texto) => '<div class="text-xs rounded-lg px-3 py-2 border ' + color + '"><i class="fa-solid ' + icono + ' mr-1"></i>' + texto + '</div>';
+    if (!s.activo) return caja('bg-slate-50 border-slate-200 text-slate-600', 'fa-power-off', 'La recogida automática está apagada (TURNOS_ACTIVO). Solo aparecen los turnos registrados aquí.');
+    if (s.ultimoError) {
+      return caja('bg-red-50 border-red-200 text-red-700', 'fa-plug-circle-xmark', 'Servicio de turnos sin respuesta' +
+        (s.ultimaOk ? ' desde las ' + turnosHora(s.ultimaOk) : '') + ': ' + turnosEsc(s.ultimoError));
+    }
+    if (s.ultimaOk) return '<div class="text-[11px] text-slate-400">Recogida automática: última a las ' + turnosHora(s.ultimaOk) + ' (' + turnosEsc(s.transporte) + ', ' + turnosEsc(s.horario) + ')</div>';
+    return '';
+  }
+
+  function turnosHtmlCola(lista, ahoraMs) {
+    if (!lista || !lista.length) {
+      return '<div class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-slate-400"><i class="fa-solid fa-mug-hot text-2xl mb-2"></i><div>No hay choferes esperando.</div></div>';
+    }
+    return lista.map((t) => {
+      const min = t.llegadaMs ? Math.max(0, Math.floor((ahoraMs - t.llegadaMs) / 60000)) : t.esperaMin;
+      const color = min > 60 ? 'text-red-600' : (min > 30 ? 'text-amber-600' : 'text-slate-700');
+      const atencion = t.estado === 'En atención';
+      // Corte 2: con el almacén en la mini app, los turnos del servicio aquí solo se ven; los manuales (sin QR) se siguen atendiendo aquí.
+      const enMiniApp = turnosEstado.atencion === 'miniapp' && t.origen !== 'Encargado';
+      const botones = enMiniApp
+        ? '<span class="text-xs text-slate-500"><i class="fa-brands fa-telegram mr-1"></i>Se atiende en la mini app' + (atencion && t.atendidoPorNombre ? ' · lo atiende ' + turnosEsc(t.atendidoPorNombre) : '') + '</span>'
+        : atencion
+        ? (t.esMio ? '<button onclick="turnosAtender(\'' + turnosEsc(t.turnoId) + '\')" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-bold">Seguir</button>'
+                   : '<span class="text-xs text-slate-500">Lo atiende ' + turnosEsc(t.atendidoPorNombre) + '</span>')
+        : '<button onclick="turnosAtender(\'' + turnosEsc(t.turnoId) + '\')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-xs font-bold">Atender</button>' +
+          (t.fueraDeHorario ? '<button onclick="turnosCancelar(\'' + turnosEsc(t.turnoId) + '\', \'Fuera de horario\')" class="border border-amber-300 text-amber-700 px-3 py-2 rounded-lg text-xs">Fuera de horario</button>' : '') +
+          '<button onclick="turnosCancelar(\'' + turnosEsc(t.turnoId) + '\')" class="border border-slate-300 text-slate-500 px-3 py-2 rounded-lg text-xs">Cancelar</button>';
+      // Corte 1.1: la empresa que dijo el chofer, la hora que vio y la marca de fuera de horario (D13).
+      const extra = (t.empresaChofer ? '<div class="text-xs text-slate-600"><i class="fa-solid fa-building mr-1 text-slate-400"></i>Dice venir de <b>' + turnosEsc(t.empresaChofer) + '</b></div>' : '') +
+        (t.fueraDeHorario ? '<div class="inline-block mt-1 text-[10px] font-bold uppercase bg-amber-100 text-amber-800 rounded px-2 py-0.5">Fuera de horario: atender o cancelar</div>' : '');
+      return '<div class="bg-white border ' + (atencion ? 'border-blue-300' : (t.fueraDeHorario ? 'border-amber-300' : 'border-slate-200')) + ' rounded-xl p-3 flex flex-col md:flex-row md:items-center gap-3 shadow-sm">' +
+        '<div class="text-3xl font-extrabold text-slate-800 w-16 text-center">' + turnosEsc(t.numero) + '</div>' +
+        '<div class="flex-1 min-w-0">' +
+          '<div class="font-bold text-slate-800 truncate">' + turnosEsc(t.chofer) + '</div>' +
+          '<div class="text-xs text-slate-500">' + turnosEsc(turnosPlacaTexto(t)) + ' · Factura ' + turnosEsc(t.factura || '—') +
+          (t.origen === 'Encargado' ? ' · <span class="text-slate-400">sin QR</span>' : '') +
+          ((t.fotos || t.fotosPendientes) ? ' · <i class="fa-solid fa-image"></i> ' + (t.fotosPendientes ? t.fotos + ' de ' + (t.fotos + t.fotosPendientes) + ' <span class="text-amber-600">(bajando…)</span>' : t.fotos) : '') + '</div>' +
+          extra +
+        '</div>' +
+        '<div class="text-right"><div class="text-xs text-slate-400">Llegó ' + turnosEsc(t.llegada) + (t.horaEstimada ? ' · est. ' + turnosEsc(t.horaEstimada) : '') + '</div><div class="font-bold ' + color + '">' + turnosEspera(min) + '</div>' +
+          (atencion ? '<div class="text-[10px] font-bold uppercase text-blue-600">En atención</div>' : '') + '</div>' +
+        '<div class="flex gap-2 flex-wrap">' + botones + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  // Corte 1.1: atendidos que todavía no salieron. El chofer registra la salida al volver a escanear el QR;
+  // si no lo hace, el encargado marca «Camión salió» y la hora llega a la REC y a Logística.
+  function turnosHtmlPatio(lista) {
+    if (!lista || !lista.length) return '';
+    return '<div class="mt-5"><div class="text-[10px] font-bold uppercase text-slate-500 mb-2">En patio · atendidos sin hora de salida</div>' +
+      lista.map((t) => '<div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center gap-3 shadow-sm mb-2">' +
+        '<div class="text-2xl font-extrabold text-slate-600 w-16 text-center">' + turnosEsc(t.numero) + '</div>' +
+        '<div class="flex-1 min-w-0 text-sm"><div class="font-bold text-slate-800 truncate">' + turnosEsc(t.chofer) + '</div>' +
+          '<div class="text-xs text-slate-500">' + turnosEsc(turnosPlacaTexto(t)) + ' · ' + turnosEsc(t.proveedorNombre || t.empresaChofer || '') + (t.conteoId ? ' · ' + turnosEsc(t.conteoId) : '') + '</div></div>' +
+        '<button onclick="turnosSalida(\'' + turnosEsc(t.turnoId) + '\')" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold">Camión salió</button>' +
+      '</div>').join('') + '</div>';
+  }
+
+  // Corte 2, F7: con el almacén en la mini app, la cola del WMS se retira: los turnos del servicio no se listan (ni en patio); se dice cuántos hay.
+  function turnosHtmlModo() {
+    if (turnosEstado.atencion !== 'miniapp') return '';
+    const d = turnosEstado.delServicio || {}, n = (d.espera || 0) + (d.atencion || 0);
+    return '<div class="text-xs rounded-lg px-3 py-2 border bg-blue-50 border-blue-200 text-blue-800 mb-1"><i class="fa-brands fa-telegram mr-1"></i>Este almacén se atiende en la <b>mini app de recepción</b>: su cola ya no está aquí' +
+      (n || d.patio ? ' (ahora ' + n + ' turno' + (n === 1 ? '' : 's') + ' del servicio: ' + (d.espera || 0) + ' en espera, ' + (d.atencion || 0) + ' en atención' + (d.patio ? ', ' + d.patio + ' en patio' : '') + ')' : '') +
+      '. Los turnos sin QR (registrados aquí) se siguen atendiendo aquí.</div>';
+  }
+
+  function turnosHtmlAvisos(avisos) {
+    if (!avisos || !avisos.length) return '';
+    return avisos.map((a) => '<div class="text-xs rounded-lg px-3 py-2 border bg-amber-50 border-amber-200 text-amber-800 mb-1"><i class="fa-solid fa-triangle-exclamation mr-1"></i>' + turnosEsc(a) + '</div>').join('');
+  }
+
+  async function turnosSalida(turnoId) {
+    if (!confirm('¿Registrar la salida del camión ahora?')) return;
+    showLoader(true);
+    try {
+      await runGoogleScript('turnoSalida', turnosToken(), turnoId);
+      turnosCargarCola();
+    } catch (e) {
+      alert(e.message || e);
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  function turnosPintarCola() {
+    const c = document.getElementById('turnos-cola');
+    if (c) c.innerHTML = turnosHtmlCola(turnosEstado.lista, Date.now()) + turnosHtmlPatio(turnosEstado.enPatio);
+    const s = document.getElementById('turnos-servicio');
+    if (s) s.innerHTML = turnosHtmlModo() + turnosHtmlAvisos(turnosEstado.avisos) + turnosHtmlServicio(turnosEstado.servicio);
+    const a = document.getElementById('turnos-alm');
+    if (a) a.textContent = turnosAlmacen() || '—';
+  }
+
+  async function turnosCargarCola() {
+    const alm = turnosAlmacen();
+    const c = document.getElementById('turnos-cola');
+    if (!['101', '202', '203'].includes(alm)) {
+      turnosEstado.lista = []; turnosEstado.servicio = null; turnosPintarCola();
+      if (c) c.innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-500">El almacén ' + turnosEsc(alm || '—') + ' no recibe turnos de llegada.</div>';
+      return;
+    }
+    if (turnosEstado.cargando) return;
+    turnosEstado.cargando = true;
+    turnosCargarCatalogo();                               // en segundo plano: así la búsqueda de no esperados ya está lista al atender
+    try {
+      const r = await runGoogleScript('turnosCola', turnosToken(), alm);
+      turnosEstado.lista = r.turnos || [];
+      turnosEstado.enPatio = r.enPatio || [];
+      turnosEstado.avisos = r.avisos || [];
+      turnosEstado.servicio = r.servicio || null;
+      turnosEstado.atencion = r.atencion || 'wms';
+      turnosEstado.delServicio = r.delServicio || null;
+      turnosPintarCola();
+    } catch (e) {
+      if (c) c.innerHTML = '<div class="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm">' + turnosEsc(e.message || e) + '</div>';
+    } finally {
+      turnosEstado.cargando = false;
+    }
+  }
+
+  // ── Atención ──────────────────────────────────────────────────────────────
+  function turnosHtmlDatos(d) {
+    const fila = (k, v) => '<div class="flex justify-between gap-3 py-1 border-b border-slate-100"><span class="text-slate-500">' + k + '</span><span class="font-bold text-slate-800 text-right">' + v + '</span></div>';
+    return '<div class="text-sm">' +
+      fila('Turno', turnosEsc(d.numero) + (d.origen === 'Encargado' ? ' (sin QR)' : ' (QR)')) +
+      fila('Llegada', turnosEsc(d.fechaTurno) + ' ' + turnosEsc(d.llegada)) +
+      fila('Espera', turnosEspera(d.esperaMin)) +
+      fila('Chofer', turnosEsc(d.chofer)) +
+      fila('Placa', turnosEsc(turnosPlacaTexto(d))) +
+      fila('Factura', turnosEsc(d.factura || '—')) +
+      (d.empresaChofer ? fila('El chofer dijo', turnosEsc(d.empresaChofer) + (d.proveedorChofer ? ' <span class="text-[10px] text-slate-400">confirme el proveedor</span>' : ' <span class="text-[10px] text-slate-400">escrito a mano</span>')) : '') +
+      (d.horaEstimada ? fila('Hora que vio', turnosEsc(d.horaEstimada) + (d.fueraDeHorario ? ' <span class="text-[10px] font-bold text-amber-700">fuera de horario</span>' : '')) : '') + '</div>';
+  }
+
+  // 14/10/2026: no se muestran todas las OC. Se ve el último mes, y cada clic en
+  // «Buscar un mes más atrás» vuelve a buscar con un mes más.
+  function turnosHtmlOCs(r, sel) {
+    if (!r) return '';
+    const fila = (o) => '<label class="flex items-center gap-3 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer">' +
+      '<input type="checkbox" class="w-4 h-4 accent-blue-600" ' + (sel[o.orden] ? 'checked' : '') + ' onchange="turnosToggleOC(\'' + turnosEsc(o.orden) + '\', this.checked)">' +
+      '<span class="font-mono font-bold text-slate-800">' + turnosEsc(o.orden) + '</span>' +
+      '<span class="text-xs text-slate-500">' + turnosEsc(o.fecha) + ' · ' + o.dias + ' días' + (o.referencia ? ' · ' + turnosEsc(o.referencia) : '') + '</span>' +
+      '<span class="ml-auto text-xs text-slate-500">' + o.lineas.length + ' producto' + (o.lineas.length === 1 ? '' : 's') + '</span></label>';
+    const periodo = r.meses === 1 ? 'el último mes' : 'los últimos ' + r.meses + ' meses';
+    let html = r.ocs.length
+      ? '<div class="space-y-1">' + r.ocs.map(fila).join('') + '</div>'
+      : '<div class="text-sm text-slate-500 bg-slate-50 rounded-lg p-3">Sin OC abiertas con pendiente en ' + periodo + ' (desde el ' + turnosEsc(r.desde) + ').</div>';
+    html += '<div class="flex items-center justify-between gap-2 mt-2"><span class="text-[11px] text-slate-500">Mostrando ' + periodo + ', desde el ' + turnosEsc(r.desde) +
+      (r.masAntiguas ? ' · ' + r.masAntiguas + ' OC abierta' + (r.masAntiguas === 1 ? '' : 's') + ' más antigua' + (r.masAntiguas === 1 ? '' : 's') : ' · no hay OC abiertas más antiguas') + '</span>' +
+      (r.masAntiguas ? '<button onclick="turnosMasMeses()" class="border border-blue-300 text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Buscar un mes más atrás</button>' : '') +
+      '</div>';
+    if (!r.ocs.length && !r.masAntiguas) {
+      html += '<div class="text-xs text-slate-500 mt-1">El proveedor no tiene OC abiertas con pendiente en este almacén. Si la mercancía no tiene OC, use «Rechazar: sin OC».</div>';
+    }
+    return html;
+  }
+
+  function turnosHtmlProductos(r, sel, marcados) {
+    if (!r) return '';
+    const elegidas = r.ocs.filter((o) => sel[o.orden]);
+    if (!elegidas.length) return '<div class="text-sm text-slate-400">Elija una o más OC.</div>';
+    return elegidas.map((o) => {
+      const filas = o.lineas.map((l) => {
+        const k = o.orden + '|' + l.masterId;
+        return '<label class="flex items-center gap-3 px-2 py-1.5 border-b border-slate-100 cursor-pointer hover:bg-slate-50">' +
+          '<input type="checkbox" class="w-4 h-4 accent-green-600" ' + (marcados[k] ? 'checked' : '') +
+          ' onchange="turnosToggleProd(\'' + turnosEsc(o.orden) + '\', \'' + turnosEsc(l.masterId) + '\', this.checked)">' +
+          '<span class="flex-1 text-sm text-slate-700">' + turnosEsc(l.descripcion) + ' <span class="text-[10px] text-slate-400 font-mono">' + turnosEsc(l.masterId) + '</span></span>' +
+          '<span class="text-xs font-bold text-slate-600">' + turnosNum(l.pendiente) + ' ' + turnosEsc(l.umb) + '</span></label>';
+      }).join('');
+      return '<div class="border border-slate-200 rounded-lg mb-2 overflow-hidden"><div class="bg-slate-50 px-2 py-1.5 flex justify-between items-center">' +
+        '<span class="text-xs font-bold text-slate-600">OC ' + turnosEsc(o.orden) + '</span>' +
+        '<span class="text-[11px]"><button class="text-blue-600 underline" onclick="turnosMarcarTodos(\'' + turnosEsc(o.orden) + '\', true)">marcar todos</button> · ' +
+        '<button class="text-slate-500 underline" onclick="turnosMarcarTodos(\'' + turnosEsc(o.orden) + '\', false)">ninguno</button></span></div>' + filas + '</div>';
+    }).join('');
+  }
+
+  function turnosHtmlNoEsperados(lista) {
+    return lista.map((n, i) => '<span class="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-full px-3 py-1 text-xs">' +
+      turnosEsc(n.descripcion) + ' <span class="font-mono text-[10px]">' + turnosEsc(n.articuloId) + '</span>' +
+      '<button onclick="turnosQuitarNoEsperado(' + i + ')" title="Quitar"><i class="fa-solid fa-times"></i></button></span>').join('');
+  }
+
+  function turnosPintarAtencion() {
+    const r = turnosEstado.ocs;
+    document.getElementById('turnos-ocs').innerHTML = r ? turnosHtmlOCs(r, turnosEstado.ocsSel) : '<span class="text-slate-400">Elija el proveedor.</span>';
+    document.getElementById('turnos-productos').innerHTML = r ? turnosHtmlProductos(r, turnosEstado.ocsSel, turnosEstado.marcados) : '<span class="text-slate-400">Elija una o más OC.</span>';
+    document.getElementById('turnos-ne-sel').innerHTML = turnosHtmlNoEsperados(turnosEstado.noEsperados);
+  }
+
+  function turnosError(msg) {
+    const e = document.getElementById('turnos-error');
+    e.innerHTML = msg ? turnosEsc(msg) : '';
+    e.classList.toggle('hidden', !msg);
+  }
+
+  async function turnosAtender(turnoId) {
+    showLoader(true);
+    try {
+      const d = await runGoogleScript('turnoAtender', turnosToken(), turnoId);
+      turnosAbrirModal(d);
+    } catch (e) {
+      alert(e.message || e);
+    } finally {
+      showLoader(false);
+      turnosCargarCola();
+    }
+  }
+
+  function turnosAbrirModal(d) {
+    Object.assign(turnosEstado, { detalle: d, proveedor: null, ocs: null, ocsSel: {}, marcados: {}, noEsperados: [] });
+    document.getElementById('turnos-modal-titulo').textContent = 'Turno ' + d.numero + ' · Almacén ' + d.almacen;
+    document.getElementById('turnos-datos').innerHTML = turnosHtmlDatos(d);
+    document.getElementById('turnos-prov-input').value = '';
+    document.getElementById('turnos-prov-elegido').textContent = '';
+    turnosError('');
+    const cont = document.getElementById('turnos-fotos');
+    const fotos = d.fotosLista || [];
+    cont.innerHTML = fotos.length ? fotos.map((f) => f.pendiente
+        ? '<div id="turnos-foto-' + f.i + '" class="aspect-square bg-amber-50 border border-amber-200 rounded-lg flex items-center justify-center text-xs text-amber-700 text-center p-2">Bajando del servicio…<br>vuelva a abrir en un minuto</div>'
+        : '<div id="turnos-foto-' + f.i + '" class="aspect-square bg-slate-200 rounded-lg flex items-center justify-center text-xs text-slate-500 cursor-pointer overflow-hidden" onclick="turnosVerFoto(' + f.i + ')">Cargando…</div>').join('')
+      : '<div class="col-span-2 text-xs text-slate-400">Sin foto (registrado en el WMS).</div>';
+    fotos.filter((f) => !f.pendiente).forEach((f) => turnosCargarFoto(d.turnoId, f.i));
+    turnosPintarAtencion();
+    document.getElementById('turnos-modal').classList.remove('hidden');
+    // Corte 1.1: si el chofer eligió la empresa de la lista, el proveedor queda preseleccionado; el encargado confirma o cambia.
+    if (d.proveedorChofer && d.estado === 'En atención' && !d.conteoId) turnosElegirProveedor(d.proveedorChofer);
+  }
+
+  async function turnosCargarFoto(turnoId, i) {
+    try {
+      const f = await runGoogleScript('turnoFoto', turnosToken(), turnoId, i);
+      const url = 'data:' + f.tipo + ';base64,' + f.base64;
+      turnosEstado['foto' + i] = url;
+      const el = document.getElementById('turnos-foto-' + i);
+      if (el) el.innerHTML = '<img src="' + url + '" class="w-full h-full object-cover" alt="Foto ' + (i + 1) + '">';
+    } catch (e) {
+      const el = document.getElementById('turnos-foto-' + i);
+      if (el) el.textContent = 'No se pudo cargar';
+    }
+  }
+
+  function turnosVerFoto(i) {
+    if (!turnosEstado['foto' + i]) return;
+    document.getElementById('turnos-visor-img').src = turnosEstado['foto' + i];
+    document.getElementById('turnos-visor').classList.remove('hidden');
+  }
+
+  function turnosCerrarModal() { document.getElementById('turnos-modal').classList.add('hidden'); turnosCargarCola(); }
+
+  // Proveedor: la lista de siempre (getProveedoresCache, que carga Global_JS al entrar).
+  function turnosFiltrarProveedores() {
+    const txt = document.getElementById('turnos-prov-input').value.trim().toUpperCase();
+    const lista = document.getElementById('turnos-prov-lista');
+    if (txt.length < 2) { lista.classList.add('hidden'); return; }
+    const fuente = (typeof cacheProveedores !== 'undefined' && cacheProveedores) ? cacheProveedores : [];
+    const hallados = fuente.filter((p) => String(p.nombre || p.Nombre || '').toUpperCase().includes(txt) || String(p.id || p.ProveedorID || '') === txt).slice(0, 30);
+    lista.innerHTML = hallados.length ? hallados.map((p) => {
+      const id = p.id || p.ProveedorID, nombre = p.nombre || p.Nombre;
+      return '<div class="px-3 py-2 text-sm hover:bg-blue-50 cursor-pointer" onclick="turnosElegirProveedor(\'' + turnosEsc(id) + '\')">' + turnosEsc(nombre) + ' <span class="text-[10px] text-slate-400">' + turnosEsc(id) + '</span></div>';
+    }).join('') : '<div class="px-3 py-2 text-sm text-slate-400">Sin coincidencias.</div>';
+    lista.classList.remove('hidden');
+  }
+
+  async function turnosElegirProveedor(id) {
+    document.getElementById('turnos-prov-lista').classList.add('hidden');
+    turnosError('');
+    showLoader(true);
+    try {
+      const r = await runGoogleScript('turnoOCs', turnosToken(), turnosEstado.detalle.turnoId, id, 1);
+      Object.assign(turnosEstado, { proveedor: r.proveedor, ocs: r, ocsSel: {}, marcados: {} });
+      document.getElementById('turnos-prov-input').value = r.proveedor.nombre;
+      document.getElementById('turnos-prov-elegido').textContent = 'Proveedor ' + r.proveedor.id + (r.proveedor.rnc ? ' · RNC ' + r.proveedor.rnc : '');
+      turnosPintarAtencion();
+    } catch (e) {
+      turnosError(e.message || e);
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  // Un mes más atrás: vuelve a buscar en el servidor. Lo ya elegido y marcado se conserva.
+  async function turnosMasMeses() {
+    const r0 = turnosEstado.ocs;
+    if (!r0 || !turnosEstado.proveedor) return;
+    turnosError('');
+    showLoader(true);
+    try {
+      const r = await runGoogleScript('turnoOCs', turnosToken(), turnosEstado.detalle.turnoId, turnosEstado.proveedor.id, (r0.meses || 1) + 1);
+      turnosEstado.ocs = r;
+      turnosPintarAtencion();
+    } catch (e) {
+      turnosError(e.message || e);
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  function turnosToggleOC(orden, si) {
+    if (si) turnosEstado.ocsSel[orden] = true; else delete turnosEstado.ocsSel[orden];
+    turnosPintarAtencion();
+  }
+  function turnosToggleProd(orden, master, si) {
+    const k = orden + '|' + master;
+    if (si) turnosEstado.marcados[k] = true; else delete turnosEstado.marcados[k];
+  }
+  function turnosMarcarTodos(orden, si) {
+    const r = turnosEstado.ocs;
+    r.ocs.filter((o) => o.orden === orden).forEach((o) => o.lineas.forEach((l) => turnosToggleProd(orden, l.masterId, si)));
+    turnosPintarAtencion();
+  }
+
+  // 14/10/2026: la lista de resultados va dentro del flujo (antes flotaba debajo del último campo,
+  // fuera de la vista del modal) y dice «Buscando…», «Sin coincidencias» o el error del servidor.
+  let turnosNeTimer = null, turnosNeVuelta = 0;
+  function turnosHtmlResultadosNE(r) {
+    return (r || []).length ? r.map((p, i) => '<button type="button" class="w-full text-left px-3 py-2 text-sm hover:bg-amber-50 border-b border-slate-100" onclick="turnosAgregarNoEsperado(' + i + ')">' +
+      '<i class="fa-solid fa-plus text-amber-500 mr-2"></i>' + turnosEsc(p.descripcion) + ' <span class="text-[10px] text-slate-400 font-mono">' + turnosEsc(p.articuloId) + '</span></button>').join('')
+      : '<div class="px-3 py-2 text-sm text-slate-400">Sin coincidencias.</div>';
+  }
+  // El catálogo compacto (masters activos) se baja una vez por sesión y la búsqueda es en el navegador:
+  // buscar en el servidor pagaba leer el catálogo entero en cada tecleo (15/10: «muy lenta»).
+  const TURNOS_CATALOGO_MIN = 15;
+  function turnosCargarCatalogo(forzar) {
+    const c = turnosEstado.catalogo;
+    if (!forzar && c && (c.cargando || (c.items && Date.now() - c.cuando < TURNOS_CATALOGO_MIN * 60000))) return c.promesa || Promise.resolve(c);
+    const nuevo = { items: (c && c.items) || null, cuando: 0, cargando: true };
+    nuevo.promesa = runGoogleScript('turnoCatalogoProductos', turnosToken())
+      .then((r) => { // un catálogo vacío no cuenta como cargado: la búsqueda sigue yendo al servidor
+        Object.assign(nuevo, { items: (r && r.items && r.items.length) ? r.items : null, cuando: Date.now(), cargando: false, fuente: r && r.fuente }); return nuevo; })
+      .catch(() => { Object.assign(nuevo, { cargando: false }); return nuevo; });
+    turnosEstado.catalogo = nuevo;
+    return nuevo.promesa;
+  }
+  function turnosBuscarEnCatalogo(txt, limite) {
+    const t = txt.toUpperCase(), items = (turnosEstado.catalogo && turnosEstado.catalogo.items) || [];
+    const empiezan = [], contienen = [];
+    for (const p of items) {
+      const id = String(p.articuloId).toUpperCase(), d = String(p.descripcion).toUpperCase();
+      if (id === t || id.startsWith(t) || d.startsWith(t)) empiezan.push(p);
+      else if (id.includes(t) || d.includes(t)) contienen.push(p);
+      if (empiezan.length >= limite) break;
+    }
+    return empiezan.concat(contienen).slice(0, limite);
+  }
+  function turnosBuscarNoEsperado(inmediato) {
+    clearTimeout(turnosNeTimer);
+    const txt = document.getElementById('turnos-ne-input').value.trim();
+    const lista = document.getElementById('turnos-ne-lista');
+    if (txt.length < 3) { lista.classList.add('hidden'); lista.innerHTML = ''; return; }
+    lista.classList.remove('hidden');
+    const vuelta = ++turnosNeVuelta;
+    const enCatalogo = turnosEstado.catalogo && turnosEstado.catalogo.items && turnosEstado.catalogo.items.length > 0;
+    if (enCatalogo) {                                     // instantáneo, sin ir al servidor
+      const r = turnosBuscarEnCatalogo(txt, 20);
+      turnosEstado.neResultados = r;
+      lista.innerHTML = turnosHtmlResultadosNE(r);
+      return;
+    }
+    lista.innerHTML = '<div class="px-3 py-2 text-sm text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Buscando… (cargando el catálogo para las próximas búsquedas)</div>';
+    turnosCargarCatalogo();
+    turnosNeTimer = setTimeout(async () => {
+      try {
+        const r = await runGoogleScript('buscarProductosAvanzado', { texto: txt, limite: 20 });
+        if (vuelta !== turnosNeVuelta) return;             // llegó tarde: ya se escribió otra cosa
+        turnosEstado.neResultados = r || [];
+        lista.innerHTML = turnosHtmlResultadosNE(r);
+      } catch (e) {
+        if (vuelta !== turnosNeVuelta) return;
+        lista.innerHTML = '<div class="px-3 py-2 text-sm text-red-600">No se pudo buscar: ' + turnosEsc(e.message || e) + '</div>';
+      }
+      if (lista.scrollIntoView) lista.scrollIntoView({ block: 'nearest' });
+    }, inmediato ? 0 : 350);
+  }
+  function turnosAgregarNoEsperado(i) {
+    const p = (turnosEstado.neResultados || [])[i];
+    if (p && !turnosEstado.noEsperados.some((n) => n.articuloId === p.articuloId)) turnosEstado.noEsperados.push({ articuloId: p.articuloId, descripcion: p.descripcion });
+    document.getElementById('turnos-ne-lista').classList.add('hidden');
+    document.getElementById('turnos-ne-lista').innerHTML = '';
+    document.getElementById('turnos-ne-input').value = '';
+    turnosPintarAtencion();
+  }
+  function turnosQuitarNoEsperado(i) { turnosEstado.noEsperados.splice(i, 1); turnosPintarAtencion(); }
+
+  function turnosSeleccion() {
+    return {
+      proveedorId: turnosEstado.proveedor ? turnosEstado.proveedor.id : '',
+      ocs: Object.keys(turnosEstado.ocsSel),
+      marcados: Object.keys(turnosEstado.marcados).map((k) => ({ orden: k.split('|')[0], masterId: k.split('|').slice(1).join('|') }))
+        .filter((m) => turnosEstado.ocsSel[m.orden]),
+      noEsperados: turnosEstado.noEsperados.slice(),
+    };
+  }
+
+  async function turnosCrearREC() {
+    const sel = turnosSeleccion();
+    if (!sel.proveedorId) return turnosError('Elija el proveedor de la factura.');
+    if (!sel.ocs.length) return turnosError('Elija al menos una OC.');
+    if (!sel.marcados.length) return turnosError('Marque al menos un producto que traiga la factura.');
+    if (!confirm('¿Crear la REC con ' + sel.marcados.length + ' producto(s) de ' + sel.ocs.length + ' OC' + (sel.noEsperados.length ? ' y ' + sel.noEsperados.length + ' no esperado(s)' : '') + '?')) return;
+    turnosError('');
+    showLoader(true);
+    try {
+      const r = await runGoogleScript('turnoCrearREC', turnosToken(), turnosEstado.detalle.turnoId, sel);
+      if (!r.ok) { turnosError(r.error || 'No se pudo crear la REC.'); return; }
+      alert('REC creada: ' + r.conteoId + (r.referencia ? '\n' + r.referencia : ''));
+      turnosCerrarModal();
+    } catch (e) {
+      turnosError(e.message || e);
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  async function turnosRechazar() {
+    const nota = prompt('Rechazar la entrega porque llegó sin OC.\nMotivo (opcional):', 'Llegó sin OC');
+    if (nota === null) return;
+    showLoader(true);
+    try {
+      const r = await runGoogleScript('turnoRechazarSinOC', turnosToken(), turnosEstado.detalle.turnoId, nota);
+      alert(r.aviso || ('Rechazo registrado. Correo enviado a ' + r.correos + ' usuario(s) de Compras.'));
+      turnosCerrarModal();
+    } catch (e) {
+      turnosError(e.message || e);
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  async function turnosSoltar() {
+    showLoader(true);
+    try {
+      await runGoogleScript('turnoSoltar', turnosToken(), turnosEstado.detalle.turnoId);
+      turnosCerrarModal();
+    } catch (e) {
+      turnosError(e.message || e);
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  async function turnosCancelar(turnoId, motivoFijo) {
+    const id = turnoId || (turnosEstado.detalle && turnosEstado.detalle.turnoId);
+    if (!id) return;
+    // Corte 1.1 (D13): un turno marcado fuera de horario se cancela con ese motivo, sin escribirlo.
+    const motivo = motivoFijo ? (confirm('¿Cancelar el turno con el motivo «' + motivoFijo + '»?') ? motivoFijo : null)
+                              : prompt('Motivo de la cancelación del turno (por ejemplo: el chofer se fue, turno duplicado):');
+    if (motivo === null) return;
+    showLoader(true);
+    try {
+      await runGoogleScript('turnoCancelar', turnosToken(), id, motivo);
+      if (!turnoId) turnosCerrarModal(); else turnosCargarCola();
+    } catch (e) {
+      alert(e.message || e);
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  // ── Registro sin QR ───────────────────────────────────────────────────────
+  // ── Corte 3, C2: imprimir la OC con QR ──
+  let turnosOcTimer = null;
+  function turnosAbrirImpresionOC() {
+    document.getElementById('turnos-oc-q').value = '';
+    document.getElementById('turnos-oc-lista').innerHTML = '<div class="text-sm text-slate-400">Escriba el proveedor (3 letras o más).</div>';
+    document.getElementById('turnos-modal-oc').classList.remove('hidden');
+    document.getElementById('turnos-oc-q').focus();
+  }
+  function turnosBuscarOcs() {
+    clearTimeout(turnosOcTimer);
+    turnosOcTimer = setTimeout(async () => {
+      const q = document.getElementById('turnos-oc-q').value.trim(), lista = document.getElementById('turnos-oc-lista');
+      if (q.length < 3) { lista.innerHTML = '<div class="text-sm text-slate-400">Escriba el proveedor (3 letras o más).</div>'; return; }
+      lista.innerHTML = '<div class="text-sm text-slate-400">Buscando…</div>';
+      try {
+        const r = await runGoogleScript('turnosOcsImprimibles', turnosToken(), turnosAlmacen(), q);
+        if (!r.ocs.length) { lista.innerHTML = '<div class="text-sm text-slate-400">Ninguna OC abierta de ese proveedor en el almacén ' + turnosEsc(turnosAlmacen()) + '.</div>'; return; }
+        const aviso = r.sinEnlaces ? '<div class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 mb-2">El servicio todavía no mandó los enlaces de las OC: llegan con la próxima sincronización.</div>' : '';
+        lista.innerHTML = aviso + r.ocs.map((o) => '<div class="flex items-center justify-between border-b border-slate-100 py-2 gap-2"><div><div class="font-bold text-slate-800">OC ' + turnosEsc(o.orden) + ' <span class="text-xs text-slate-500 font-normal">' + turnosEsc(o.fecha) + '</span></div>' +
+          '<div class="text-xs text-slate-600">' + turnosEsc(o.proveedorNombre) + ' · ' + o.lineas + ' líneas · ' + o.pendientes + ' pendientes' + (o.enlace ? '' : ' · <span class="text-amber-700">sin QR todavía</span>') + '</div></div>' +
+          (o.enlace ? '<div class="flex gap-1"><a href="' + turnosEsc(o.enlace) + '/imprimir" target="_blank" rel="noopener" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">Imprimir</a>' +
+            '<button type="button" onclick="turnosOcNuevoQr(\'' + turnosEsc(o.orden) + '\')" class="border border-slate-300 text-slate-700 px-2 py-1.5 rounded-lg text-xs whitespace-nowrap" title="Si el QR se filtró: el impreso deja de servir y nace otro">Nuevo QR</button></div>' : '')
+          + '</div>').join('');
+      } catch (e) { lista.innerHTML = '<div class="text-sm text-red-600">' + turnosEsc(e.message || e) + '</div>'; }
+    }, 300);
+  }
+
+  // 29/10: el QR de la OC se filtró: el servicio genera otro código; el impreso deja de servir y hay que reimprimir.
+  async function turnosOcNuevoQr(orden) {
+    if (!confirm('¿Generar un QR nuevo para la OC ' + orden + '? El QR impreso hasta ahora deja de servir y hay que reimprimir la orden.')) return;
+    const lista = document.getElementById('turnos-oc-lista');
+    try {
+      const r = await runGoogleScript('turnosOcRevocar', turnosToken(), turnosAlmacen(), orden);
+      if (r && r.ok === false) throw new Error(r.mensaje || 'no se pudo revocar');
+      lista.insertAdjacentHTML('afterbegin', '<div class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 mb-2">' +
+        (r && r.enviada ? 'Pedido al servicio: la dirección nueva de la OC ' + turnosEsc(orden) + ' llega con la próxima sincronización (hasta un minuto); después reimprima.' : 'QR nuevo listo: reimprima la OC ' + turnosEsc(orden) + '.') + '</div>');
+      if (!(r && r.enviada)) turnosBuscarOcs();
+    } catch (e) { lista.insertAdjacentHTML('afterbegin', '<div class="text-sm text-red-600">' + turnosEsc(e.message || e) + '</div>'); }
+  }
+
+  function turnosAbrirRegistro() {
+    ['tr-chofer', 'tr-placa', 'tr-motivo-texto', 'tr-factura'].forEach((id) => { document.getElementById(id).value = ''; });
+    document.getElementById('tr-motivo').value = '';
+    turnosMotivoCambio();
+    ['chofer', 'placa', 'placa_motivo', 'placa_motivo_texto', 'factura'].forEach((c) => { document.getElementById('tr-e-' + c).textContent = ''; });
+    document.getElementById('turnos-modal-registro').classList.remove('hidden');
+  }
+  function turnosMotivoCambio() {
+    const m = document.getElementById('tr-motivo').value;
+    const placa = document.getElementById('tr-placa');
+    placa.disabled = !!m;
+    if (m) placa.value = '';
+    document.getElementById('tr-caja-texto').classList.toggle('hidden', m !== 'OTRO');
+  }
+  async function turnosGuardarRegistro() {
+    const datos = {
+      chofer: document.getElementById('tr-chofer').value, placa: document.getElementById('tr-placa').value,
+      placaMotivo: document.getElementById('tr-motivo').value, placaMotivoTexto: document.getElementById('tr-motivo-texto').value,
+      factura: document.getElementById('tr-factura').value,
+    };
+    showLoader(true);
+    try {
+      const r = await runGoogleScript('turnoRegistrarManual', turnosToken(), turnosAlmacen(), datos);
+      ['chofer', 'placa', 'placa_motivo', 'placa_motivo_texto', 'factura'].forEach((c) => {
+        document.getElementById('tr-e-' + c).textContent = (r.errores && r.errores[c]) || '';
+      });
+      if (r.ok) {
+        document.getElementById('turnos-modal-registro').classList.add('hidden');
+        alert('Turno ' + r.turno.numero + ' registrado.');
+        turnosCargarCola();
+      }
+    } catch (e) {
+      alert(e.message || e);
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  // La cola se refresca sola mientras se ve: la espera cada 30 s, los datos cada minuto.
+  let turnosTic = 0;
+  setInterval(() => {
+    if (!turnosColaVisible()) return;
+    turnosTic++;
+    if (turnosTic % 2 === 0) turnosCargarCola(); else turnosPintarCola();
+  }, 30000);
+  (function () {
+    const s = document.getElementById('globalSucursal');
+    if (s) s.addEventListener('change', () => { if (turnosColaVisible()) turnosCargarCola(); });
+    // Al entrar a Recepción (nav() cambia la clase de la vista) la cola se carga sola.
+    const v = document.getElementById('view-recepcion');
+    if (v && typeof MutationObserver !== 'undefined') {
+      new MutationObserver(() => { if (turnosColaVisible()) turnosCargarCola(); }).observe(v, { attributes: true, attributeFilter: ['class'] });
+    }
+  })();
+</script>

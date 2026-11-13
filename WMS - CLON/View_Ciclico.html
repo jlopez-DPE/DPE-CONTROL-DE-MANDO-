@@ -1,0 +1,215 @@
+<section id="view-ciclico" class="view-section hidden-view">
+
+    <div class="flex justify-between items-center mb-4">
+        <div>
+            <h2 class="text-2xl font-bold text-slate-800">Conteo Cíclico</h2>
+            <p class="text-xs text-slate-500">Gestión manual · Inventario por Clase · Inventario General</p>
+        </div>
+    </div>
+
+    <!-- TABS DE MODO -->
+    <div class="flex gap-1 bg-slate-100 p-1 rounded-xl mb-5 w-fit">
+        <button id="tab-cic-manual"  onclick="setCiclicoMode('manual')"
+                class="cic-tab-btn px-4 py-2 text-xs font-bold rounded-lg bg-white text-slate-800 shadow-sm transition">
+            <i class="fa-solid fa-list-check mr-1.5 text-blue-600"></i> Manual
+        </button>
+        <button id="tab-cic-clase"   onclick="setCiclicoMode('clase')"
+                class="cic-tab-btn px-4 py-2 text-xs font-bold rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 transition">
+            <i class="fa-solid fa-layer-group mr-1.5 text-emerald-600"></i> Inventario por Clase
+        </button>
+        <button id="tab-cic-general" onclick="setCiclicoMode('general')"
+                class="cic-tab-btn px-4 py-2 text-xs font-bold rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 transition">
+            <i class="fa-solid fa-warehouse mr-1.5 text-violet-600"></i> Inventario General
+        </button>
+    </div>
+
+    <!-- ================================================ -->
+    <!-- PANEL A: MANUAL (flujo original)                  -->
+    <!-- ================================================ -->
+    <div id="panel-cic-manual">
+
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Línea</label>
+                    <select id="filtroLinea" class="w-full border-slate-300 border p-2.5 rounded-lg text-sm bg-slate-50 focus:border-blue-500 outline-none cursor-pointer transition">
+                        <option>Todas las Líneas</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Clase</label>
+                    <select id="filtroClase" class="w-full border-slate-300 border p-2.5 rounded-lg text-sm bg-slate-50 focus:border-blue-500 outline-none cursor-pointer transition">
+                        <option>Todas las Clases</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Búsqueda</label>
+                    <input id="filtroTexto" type="text" class="w-full border-slate-300 border p-2.5 rounded-lg text-sm focus:border-blue-500 outline-none transition" placeholder="Código SKU o Nombre...">
+                </div>
+            </div>
+            <!-- OPCIONES DE ALCANCE DEL CATÁLOGO -->
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 mb-4 pt-3 border-t border-slate-100">
+                <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                    <input type="checkbox" id="chkSoloExistencia" class="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer">
+                    Solo con existencia en el almacén activo
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                    <input type="checkbox" id="chkIncluirDependientes" class="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer">
+                    Incluir presentaciones (paquetes/unidades)
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                    <input type="checkbox" id="chkIncluirInactivos" class="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer">
+                    Incluir inactivos
+                </label>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="buscarProductosCiclico()" class="flex-1 bg-slate-800 text-white py-2.5 rounded-lg font-bold text-sm hover:bg-slate-900 transition flex justify-center items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-magnifying-glass"></i> Buscar Productos
+                </button>
+                <button onclick="refrescarCatalogoCiclico()" title="Vuelve a leer el catálogo directo del ERP, ignorando la caché"
+                        class="bg-white border border-slate-300 text-slate-600 px-4 py-2.5 rounded-lg font-bold text-sm hover:bg-slate-50 hover:text-slate-900 transition flex items-center gap-2">
+                    <i class="fa-solid fa-rotate"></i> Actualizar catálogo
+                </button>
+            </div>
+
+            <div id="estado-catalogo" class="mt-3 text-[10px] text-slate-500"></div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-24 min-h-[300px] relative">
+            <div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center sticky top-0 z-10">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-bold uppercase text-slate-500">Resultados Disponibles</span>
+                    <button onclick="ordenarResultadosNombre()" class="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 transition bg-blue-50 px-2 py-1 rounded hover:bg-blue-100 border border-blue-100">
+                        <i class="fa-solid fa-arrow-down-a-z" id="icon-sort"></i> Ordenar A-Z
+                    </button>
+                    <button onclick="seleccionarTodosCic()" class="text-xs text-emerald-700 hover:text-emerald-900 font-bold flex items-center gap-1 transition bg-emerald-50 px-2 py-1 rounded hover:bg-emerald-100 border border-emerald-100">
+                        <i class="fa-solid fa-check-double"></i> Seleccionar todos
+                    </button>
+                    <button onclick="limpiarSeleccionCic()" class="text-xs text-slate-500 hover:text-slate-800 font-bold flex items-center gap-1 transition bg-slate-100 px-2 py-1 rounded hover:bg-slate-200 border border-slate-200">
+                        <i class="fa-solid fa-eraser"></i> Limpiar
+                    </button>
+                </div>
+                <span class="text-xs font-bold bg-blue-100 text-blue-700 px-2 py-1 rounded-full" id="res-ciclico-count">0</span>
+            </div>
+            <div class="max-h-[500px] overflow-y-auto custom-scroll">
+                <table class="w-full text-sm text-left">
+                    <tbody id="tablaCiclicoBody" class="divide-y divide-slate-100">
+                        <tr><td colspan="3" class="p-10 text-center text-slate-400">
+                            <i class="fa-solid fa-filter text-3xl mb-2 opacity-50 block"></i>
+                            Aplique filtros para buscar productos a contar.
+                        </td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="bar-ciclico" class="fixed bottom-0 right-0 left-0 md:left-64 bg-slate-900 p-4 text-white flex justify-between items-center transform translate-y-full transition-transform duration-300 z-30 shadow-[0_-5px_15px_rgba(0,0,0,0.1)] no-print">
+            <div class="text-sm font-medium">
+                Items seleccionados: <span id="count-sel-cic" class="font-bold text-blue-400 text-lg ml-1">0</span>
+            </div>
+            <button onclick="crearTareaCiclico()" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-bold text-sm shadow-lg shadow-blue-900/50 transition flex items-center gap-2">
+                Crear Tarea <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- ================================================ -->
+    <!-- PANEL B: INVENTARIO POR CLASE                     -->
+    <!-- ================================================ -->
+    <div id="panel-cic-clase" class="hidden">
+        <div class="max-w-xl mx-auto">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div class="flex items-center gap-3 mb-5 pb-4 border-b border-slate-100">
+                    <div class="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center">
+                        <i class="fa-solid fa-layer-group text-emerald-600"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-800">Inventario por Clase</h3>
+                        <p class="text-xs text-slate-500">Crea un conteo con todos los productos Masters de una clase.</p>
+                    </div>
+                </div>
+
+                <div id="clase-almacen-badge" class="flex items-center gap-2 text-xs text-blue-700 bg-blue-50 px-3 py-2 rounded-lg border border-blue-200 mb-4">
+                    <i class="fa-solid fa-warehouse text-blue-500"></i>
+                    <span>Almacén activo: <strong id="clase-almacen-val">—</strong></span>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Línea (opcional)</label>
+                        <select id="clase-filtro-linea" class="w-full border-slate-300 border p-2.5 rounded-lg text-sm bg-slate-50 focus:border-emerald-500 outline-none cursor-pointer transition">
+                            <option value="">Todas las Líneas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Clase <span class="text-red-500">*</span></label>
+                        <select id="clase-filtro-clase" class="w-full border-slate-300 border p-2.5 rounded-lg text-sm bg-slate-50 focus:border-emerald-500 outline-none cursor-pointer transition font-bold">
+                            <option value="">— Seleccionar Clase —</option>
+                        </select>
+                    </div>
+                    <div id="clase-preview" class="hidden bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-800">
+                        <i class="fa-solid fa-circle-info mr-1"></i>
+                        <span id="clase-preview-txt"></span>
+                    </div>
+                    <button onclick="iniciarInventarioPorClase()"
+                            class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg font-bold text-sm transition flex justify-center items-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-play"></i> Crear Conteo de Clase
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================ -->
+    <!-- PANEL C: INVENTARIO GENERAL                       -->
+    <!-- ================================================ -->
+    <div id="panel-cic-general" class="hidden">
+        <div class="max-w-xl mx-auto">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div class="flex items-center gap-3 mb-5 pb-4 border-b border-slate-100">
+                    <div class="w-10 h-10 bg-violet-100 rounded-full flex items-center justify-center">
+                        <i class="fa-solid fa-warehouse text-violet-600"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-800">Inventario General</h3>
+                        <p class="text-xs text-slate-500">Crea un conteo Master con un hijo por cada Clase del inventario.</p>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Filtrar por Línea (opcional)</label>
+                        <select id="general-filtro-linea" class="w-full border-slate-300 border p-2.5 rounded-lg text-sm bg-slate-50 focus:border-violet-500 outline-none cursor-pointer transition">
+                            <option value="">Todas las Líneas (Inventario Completo)</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-xs text-amber-800 space-y-1">
+                        <p class="font-bold flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i> Atención</p>
+                        <p>Este proceso crea <strong>un conteo por cada Clase</strong> activa del maestro de productos, todos vinculados a un conteo Master.</p>
+                        <p>Puede demorar unos segundos. No cierre la ventana durante la creación.</p>
+                    </div>
+
+                    <div id="general-almacen-badge" class="flex items-center gap-2 text-xs text-blue-700 bg-blue-50 px-3 py-2 rounded-lg border border-blue-200">
+                        <i class="fa-solid fa-warehouse text-blue-500"></i>
+                        <span>Almacén activo: <strong id="general-almacen-val">—</strong></span>
+                    </div>
+
+                    <div id="general-preview" class="hidden bg-violet-50 border border-violet-200 rounded-lg p-3 text-xs text-violet-800">
+                        <i class="fa-solid fa-circle-info mr-1"></i>
+                        <span id="general-preview-txt"></span>
+                    </div>
+
+                    <button onclick="iniciarInventarioGeneral()"
+                            class="w-full bg-violet-600 hover:bg-violet-700 text-white py-3 rounded-lg font-bold text-sm transition flex justify-center items-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-rocket"></i> Iniciar Inventario General
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+<?!= include('JS_Ciclico'); ?>

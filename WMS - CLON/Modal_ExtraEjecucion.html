@@ -1,0 +1,160 @@
+<div id="modalExtraEjecucion" class="fixed inset-0 bg-slate-900/90 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm no-print">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col max-h-[85vh] overflow-hidden">
+        
+        <div class="p-5 border-b flex justify-between items-center bg-slate-50">
+            <div>
+                <h3 class="font-bold text-lg text-slate-800">Agregar Item Extra</h3>
+                <p class="text-xs text-slate-500">Buscador global de productos activos.</p>
+            </div>
+            <button onclick="cerrarModalExtra()" class="text-slate-400 hover:text-slate-600 transition p-2">
+                <i class="fa-solid fa-times text-xl"></i>
+            </button>
+        </div>
+        
+        <div class="p-6 bg-white">
+            <div class="relative">
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Buscar Producto</label>
+                <div class="flex gap-2">
+                    <div class="relative flex-1">
+                        <input id="inputSearchEjecucion" type="text" placeholder="Escriba nombre o código..." 
+                               class="w-full border border-slate-300 rounded-lg p-3 pl-10 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition" 
+                               oninput="filtrarExtraEjecucion()" 
+                               onkeydown="if(event.key === 'Enter') filtrarExtraEjecucion()"
+                               autocomplete="off">
+                        <i class="fa-solid fa-search absolute left-3 top-3.5 text-slate-400"></i>
+                    </div>
+                </div>
+                
+                <div id="listExtraEjecucion" class="mt-4 border border-slate-200 rounded-lg max-h-60 overflow-y-auto custom-scroll hidden bg-slate-50">
+                    </div>
+            </div>
+            
+            <div class="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-100 flex gap-3 items-start">
+                <i class="fa-solid fa-circle-info text-blue-500 mt-0.5"></i>
+                <div>
+                    <p class="text-xs text-blue-700 font-bold">Modo de Agregado Rápido</p>
+                    <p class="text-[10px] text-blue-600">Puede agregar múltiples productos sin cerrar esta ventana. Los items aparecerán en la lista de fondo con conteo bloqueado hasta que imprima.</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="p-5 border-t bg-slate-50 flex justify-end">
+            <button onclick="cerrarModalExtra()" class="text-slate-500 font-bold text-sm px-4 hover:text-slate-700 transition">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Abrir Modal
+    function abrirModalExtraEjecucion() {
+        if(currentTaskStatus === 'Conteo Finalizado') {
+            alert("No se pueden agregar items a una tarea finalizada.");
+            return;
+        }
+        document.getElementById('inputSearchEjecucion').value = '';
+        document.getElementById('listExtraEjecucion').innerHTML = '';
+        document.getElementById('listExtraEjecucion').classList.add('hidden');
+        document.getElementById('modalExtraEjecucion').classList.remove('hidden');
+        setTimeout(() => document.getElementById('inputSearchEjecucion').focus(), 100);
+    }
+
+    // Cerrar Modal
+    function cerrarModalExtra() {
+        document.getElementById('modalExtraEjecucion').classList.add('hidden');
+    }
+
+    // Filtrar (Usa backend buscarProductosAvanzado)
+    function filtrarExtraEjecucion() {
+        const txt = document.getElementById('inputSearchEjecucion').value.trim();
+        const list = document.getElementById('listExtraEjecucion');
+        
+        if (txt.length < 3) {
+            list.classList.add('hidden');
+            return;
+        }
+        
+        const filtros = { texto: txt, limite: 20 };
+        
+        google.script.run.withSuccessHandler(resultados => {
+            list.innerHTML = '';
+            
+            if (!resultados || resultados.length === 0) {
+                list.innerHTML = '<div class="p-4 text-xs text-slate-400 text-center italic">No se encontraron productos activos.</div>';
+            } else {
+                resultados.forEach(p => {
+                    const row = document.createElement('div');
+                    row.className = "flex justify-between items-center p-3 border-b border-slate-200 hover:bg-white transition last:border-0";
+                    
+                    // Escapar comillas para el JSON
+                    const pString = JSON.stringify(p).replace(/"/g, '&quot;');
+                    
+                    row.innerHTML = `
+                        <div class="flex-1 pr-2">
+                            <div class="font-bold text-slate-700 text-xs">${p.descripcion}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">${p.articuloId}</div>
+                        </div>
+                        <button id="btn-add-${p.articuloId}" 
+                                class="bg-blue-600 text-white text-[10px] font-bold px-3 py-1.5 rounded hover:bg-blue-700 transition shadow-sm flex items-center gap-1"
+                                onclick="seleccionarExtraEjecucion(${pString})">
+                            <i class="fa-solid fa-plus"></i> Agregar
+                        </button>
+                    `;
+                    list.appendChild(row);
+                });
+            }
+            list.classList.remove('hidden');
+        }).buscarProductosAvanzado(filtros);
+    }
+
+    // Acción de Agregar (Sin cerrar modal)
+    function seleccionarExtraEjecucion(producto) {
+        const btnId = 'btn-add-' + producto.articuloId;
+        const btn = document.getElementById(btnId);
+        
+        // 1. Feedback Visual Inmediato
+        if(btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            btn.classList.replace('bg-blue-600', 'bg-slate-400');
+        }
+
+        // 2. Llamada al Backend
+        google.script.run.withSuccessHandler(res => {
+            if (res.success) {
+                // A. Cambiar botón a "Agregado"
+                if(btn) {
+                    btn.innerHTML = '<i class="fa-solid fa-check"></i> Agregado';
+                    btn.classList.replace('bg-slate-400', 'bg-green-500');
+                }
+
+                // B. Toast Flotante
+                const toast = document.createElement('div');
+                toast.className = 'fixed bottom-6 right-6 bg-slate-800 text-white px-4 py-3 rounded-lg shadow-lg z-[60] text-xs font-bold flex items-center gap-2 animate-bounce';
+                toast.innerHTML = `<i class="fa-solid fa-circle-check text-green-400"></i> Agregado: ${producto.articuloId}`;
+                document.body.appendChild(toast);
+                setTimeout(() => { toast.remove(); }, 3000);
+
+                // C. Recargar la tabla de fondo
+        google.script.run.withSuccessHandler(items => {
+            if(typeof renderEjecucion === 'function') {
+                
+                // --- AGREGAR ESTA LÍNEA CRÍTICA ---
+                currentExecItems = items; // Actualizamos la memoria global
+                // ----------------------------------
+
+                renderEjecucion(items);
+                if(typeof updateLockStatus === 'function') updateLockStatus();
+            }
+        }).obtenerDetalleConteo(currentTaskId);
+
+            } else {
+                alert("Error: " + res.msg);
+                if(btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-plus"></i> Agregar';
+                    btn.classList.replace('bg-slate-400', 'bg-blue-600');
+                }
+            }
+        }).agregarProductoExtraConteo(currentTaskId, producto);
+    }
+</script>

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orden {{ p.orden }} · {{ p.proveedor_nombre }}</title>
+<style>
+  :root { --tinta:#0f172a; --suave:#475569; --borde:#cbd5e1; --fondo:#f1f5f9; --azul:#1d4ed8; --rojo:#b91c1c; --verde:#15803d; --ambar:#b45309; --ambar-fondo:#fef3c7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--tinta); }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  .sub { color: var(--suave); margin: 0 0 14px; font-size: 15px; }
+  .caja { background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .prod { color: var(--suave); font-size: 15px; margin: 4px 0; }
+  .prod b { color: var(--tinta); }
+  label.oc { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid #e2e8f0; font-size: 16px; cursor: pointer; }
+  label.oc:first-of-type { border-top: 0; }
+  label.oc input { width: 24px; height: 24px; margin-top: 2px; flex: 0 0 24px; }
+  button { font-size: 18px; border-radius: 10px; border: 0; padding: 16px; width: 100%; cursor: pointer; font-weight: 700; }
+  .principal { background: var(--azul); color: #fff; font-size: 22px; }
+  .principal:disabled { background: #94a3b8; }
+  .secundario { background: #e2e8f0; color: var(--tinta); font-weight: 600; }
+  .peligro { background: #fff; color: var(--rojo); border: 1px solid var(--rojo); font-weight: 600; }
+  .oculto { display: none !important; }
+  .aviso { background: var(--ambar-fondo); color: var(--ambar); border-radius: 8px; padding: 10px; font-size: 15px; margin-top: 10px; }
+  .error { color: var(--rojo); font-size: 15px; margin-top: 8px; }
+  .listo { text-align: center; padding: 18px 12px; }
+  .listo .ok { font-size: 44px; line-height: 1; }
+  .listo h2 { margin: 8px 0 4px; font-size: 22px; color: var(--verde); }
+  .manual { margin-top: 10px; }
+  .manual label { display: inline-flex; align-items: center; gap: 8px; margin: 6px 10px 0 0; font-size: 16px; }
+  .nota { font-size: 13px; color: var(--suave); margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{ p.proveedor_nombre or 'Proveedor' }}</h1>
+  <p class="sub">Orden de compra <b>{{ p.orden }}</b> · almacén {{ p.almacen }}</p>
+
+  <section id="formulario" class="{% if p.viaje and p.viaje.estado == 'en_camino' %}oculto{% endif %}">
+    <div class="caja">
+      <div><b>Lo que falta por entregar de esta orden</b></div>
+      {% for x in p.productos %}<div class="prod">{{ x.nombre }} <b>×{{ x.cantidad }}</b> {{ x.umb }}</div>{% endfor %}
+      {% if p.mas %}<div class="prod">+{{ p.mas }} productos más</div>{% endif %}
+      {% if not p.productos %}<div class="prod">Sin detalle de productos.</div>{% endif %}
+    </div>
+    {% if p.otras %}
+    <div class="caja">
+      <div><b>¿Trae también estas órdenes?</b></div>
+      <div class="nota" style="margin:2px 0 6px">Marque las que vienen en este camión.</div>
+      {% for o in p.otras %}
+      <label class="oc"><input type="checkbox" name="otras" value="{{ o.orden }}"><span>OC <b>{{ o.orden }}</b>{% if o.productos %} · {{ o.productos[0].nombre }}{% if o.productos|length > 1 or o.mas %} y más{% endif %}{% endif %}</span></label>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="caja">
+      <button type="button" class="principal" id="b-voy">🚚 Voy de camino</button>
+      <div class="manual oculto" id="manual">
+        <div><b>¿En cuánto tiempo llega?</b> <span class="nota">(no pudimos ubicarlo)</span></div>
+        <label><input type="radio" name="manual" value="30"> 30 min</label>
+        <label><input type="radio" name="manual" value="60"> 1 hora</label>
+        <label><input type="radio" name="manual" value="120"> 2 horas</label>
+        <label><input type="radio" name="manual" value="mas"> más tarde</label>
+        <button type="button" class="secundario" id="b-manual" style="margin-top:10px">Avisar</button>
+      </div>
+      <div class="error" id="error"></div>
+      <div class="nota">Este aviso no asegura turno: al llegar, escanee el QR de la puerta del almacén. La ubicación solo se usa para calcular a qué hora llega; no se guarda.</div>
+    </div>
+  </section>
+
+  <section id="listo" class="{% if not (p.viaje and p.viaje.estado == 'en_camino') %}oculto{% endif %}">
+    <div class="caja listo">
+      <div class="ok">✅</div>
+      <h2>Avisado a las <span id="l-hora">{{ p.viaje.avisado_hora if p.viaje else '' }}</span></h2>
+      <div id="l-detalle">{% if p.viaje %}{% if p.viaje.llegada_hora %}Llegada estimada ~{{ p.viaje.llegada_hora }}{% if p.viaje.distancia_km %} · {{ p.viaje.distancia_km }} km{% endif %}{% endif %}{% if p.viaje.ordenes|length > 1 %} · {{ p.viaje.ordenes|length }} órdenes{% endif %}{% endif %}</div>
+      <p class="sub" style="margin-top:12px">Al llegar, escanee el QR de la puerta del almacén para tomar su turno.</p>
+      <button type="button" class="peligro" id="b-cancelar">No voy hoy (cancelar el aviso)</button>
+    </div>
+  </section>
+  <section id="cancelado" class="oculto"><div class="caja listo"><h2 style="color:var(--suave)">Aviso cancelado</h2><p class="sub">Si sale después, vuelva a escanear la orden.</p></div></section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var RUTA = location.pathname.replace(/\/$/, "");
+  var $ = function (id) { return document.getElementById(id); };
+  var bVoy = $("b-voy"), bManual = $("b-manual"), bCancelar = $("b-cancelar");
+  function marcadas() { return Array.prototype.slice.call(document.querySelectorAll('input[name="otras"]:checked')).map(function (i) { return i.value; }); }
+  function mandar(extra) {
+    bVoy.disabled = true; bVoy.textContent = "Avisando…"; $("error").textContent = "";
+    var cuerpo = new URLSearchParams();
+    marcadas().forEach(function (o) { cuerpo.append("otras", o); });
+    Object.keys(extra || {}).forEach(function (k) { if (extra[k] != null) cuerpo.append(k, extra[k]); });
+    fetch(RUTA, { method: "POST", body: cuerpo, headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) { throw new Error((x.j && x.j.error && x.j.error.mensaje) || "No se pudo avisar."); }
+        var v = x.j.viaje || {};
+        $("l-hora").textContent = v.avisado_hora || "";
+        $("l-detalle").textContent = (v.llegada_hora ? "Llegada estimada ~" + v.llegada_hora + (v.distancia_km ? " · " + v.distancia_km + " km" : "") : "") + ((v.ordenes || []).length > 1 ? " · " + v.ordenes.length + " órdenes" : "");
+        $("formulario").classList.add("oculto"); $("listo").classList.remove("oculto");
+      })
+      .catch(function (e) { $("error").textContent = e.message || "Sin conexión. Intente otra vez."; bVoy.disabled = false; bVoy.textContent = "🚚 Voy de camino"; });
+  }
+  bVoy.onclick = function () {
+    if (!navigator.geolocation || !window.isSecureContext) { $("manual").classList.remove("oculto"); bVoy.classList.add("oculto"); return; }
+    bVoy.disabled = true; bVoy.textContent = "Ubicando…";
+    navigator.geolocation.getCurrentPosition(
+      function (pos) { mandar({ lat: pos.coords.latitude, lon: pos.coords.longitude }); },
+      function () { bVoy.classList.add("oculto"); $("manual").classList.remove("oculto"); bVoy.disabled = false; },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+  };
+  bManual.onclick = function () {
+    var m = document.querySelector('input[name="manual"]:checked');
+    if (!m) { $("error").textContent = "Diga en cuánto tiempo llega."; return; }
+    mandar({ manual: m.value });
+  };
+  bCancelar.onclick = function () {
+    if (!confirm("¿Cancelar el aviso de que viene de camino?")) return;
+    fetch(RUTA + "/cancelar", { method: "POST", headers: { "Accept": "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error("No se pudo cancelar."); $("listo").classList.add("oculto"); $("cancelado").classList.remove("oculto"); })
+      .catch(function (e) { alert(e.message); });
+  };
+})();
+</script>
+</body>
+</html>

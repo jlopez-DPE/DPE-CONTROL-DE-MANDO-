@@ -1,0 +1,163 @@
+<style>
+    /* ============================================================================
+       WMS UNIFIED V10.5 - HOJA DE ESTILOS GLOBAL (CORREGIDO)
+       ============================================================================ */
+
+    /* --- ESTILOS GENERALES Y UTILIDADES --- */
+    body { font-family: 'Segoe UI', system-ui, sans-serif; }
+    
+    /* Visibilidad de Vistas */
+    .view-section { transition: opacity 0.2s ease-in-out; }
+    .hidden-view { display: none !important; opacity: 0; }
+    .active-view { display: block !important; opacity: 1; animation: fadeIn 0.3s ease-out forwards; }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(5px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Navegación */
+    .nav-item { border-left: 4px solid transparent; transition: all 0.2s; }
+    .nav-active { background-color: #1e293b; color: #60a5fa; border-left-color: #3b82f6; font-weight: 600; }
+
+    /* Loader Spinner */
+    .loader { border: 4px solid #e2e8f0; border-top: 4px solid #2563eb; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    /* Scrollbars */
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+    /* Inputs Tabla Pantalla */
+    .input-qty { 
+        font-family: 'Courier New', monospace; font-weight: 700; text-align: center; color: #1e40af; 
+        border: 1px solid #cbd5e1; border-radius: 0.375rem; width: 100%; transition: all 0.2s;
+    }
+    .input-qty:focus { outline: 2px solid #3b82f6; border-color: #3b82f6; background-color: #fff; }
+    .input-qty:disabled { background-color: #f8fafc; cursor: not-allowed; color: #94a3b8; border-color: #e2e8f0; }
+    
+    .row-master { background-color: #ffffff; border-bottom: 1px solid #e2e8f0; }
+    .row-child { background-color: #eff6ff; font-size: 0.85rem; }
+    .total-cell { font-weight: 800; color: #059669; }
+
+     /* Gantt Styles */
+    .gantt-row { display: grid; grid-template-columns: 250px 1fr 150px; border-bottom: 1px solid #e2e8f0; padding: 10px; align-items: center; background: white; }
+    .gantt-row:hover { background: #f8fafc; }
+    .gantt-bar-container { position: relative; height: 20px; background: #e2e8f0; border-radius: 10px; overflow: hidden; margin: 0 15px; }
+    .gantt-bar { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: white; font-weight: bold; }
+    
+    .bar-recepcion { background: linear-gradient(90deg, #3b82f6, #2563eb); }
+    .bar-conteo { background: linear-gradient(90deg, #f59e0b, #d97706); }
+    .bar-recuento { background: linear-gradient(90deg, #f97316, #ea580c); }
+    .bar-cierre { background: linear-gradient(90deg, #10b981, #059669); }
+    .bar-erp { background: linear-gradient(90deg, #64748b, #475569); }
+
+    /* ========================================= */
+    /* REGLAS DE IMPRESIÓN V10.8 (Final)       */
+    /* ========================================= */
+    @media print {
+        @page { size: portrait; margin: 0.5cm; }
+        
+        /* Ocultar UI General */
+        aside, .no-print, #top-bar, #lock-status, #bar-ciclico, #btnProcesarRec, .print-hidden, #sidebar, header, .view-section:not(#view-ejecucion):not(.printing-modal), #loader, .modal-backdrop { 
+            display: none !important; 
+        }
+
+        body { 
+            background: white; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+            font-size: 10px; color: #000; display: block !important; height: auto !important; overflow: visible !important;
+        }
+
+        .print-only { display: block !important; }
+        .print-header, .print-footer { display: none; }
+
+        /* CASO B: REPORTE DE DISCREPANCIAS */
+        body.printing-modal #view-ejecucion { display: none !important; }
+        body.printing-modal #modalDiff { 
+            display: block !important; position: absolute; top: 0; left: 0; width: 100%; background: white; z-index: 9999; 
+            border: none !important; box-shadow: none !important;
+        }
+        
+        /* IMPORTANTE: Desbloquear altura para que se vea el total al final */
+        body.printing-modal #modalDiff .overflow-y-auto { 
+            overflow: visible !important; 
+            height: auto !important; 
+            max-height: none !important; 
+        }
+
+        /* Encabezado */
+        body.printing-modal .print-header-info { 
+            font-size: 12px !important; 
+            padding-bottom: 10px; margin-bottom: 15px; border-bottom: 2px solid #000;
+        }
+
+        /* Tabla */
+        body.printing-modal table { 
+            width: 100%; table-layout: fixed !important; border-collapse: collapse; margin-bottom: 10px;
+        }
+        body.printing-modal tr { page-break-inside: avoid; }
+        
+        body.printing-modal th {
+            background-color: #f1f5f9 !important; color: #475569 !important; font-weight: 800; font-size: 10px;
+            padding: 6px 2px; border-bottom: 2px solid #94a3b8; text-align: center;
+        }
+        body.printing-modal td {
+            padding: 5px 2px; border-bottom: 1px solid #e2e8f0; font-size: 11px !important; 
+            vertical-align: middle; text-align: center !important;
+        }
+
+        /* --- MANEJO DE COLUMNAS (Indices cambiaron por la nueva col #) --- */
+        /* 1: Checkbox (Ocultar)
+           2: # (Nuevo - Mostrar)
+           3: Producto (Antes era 2)
+           ...
+           8: Costo U (Ocultar)
+        */
+
+        /* Ocultar Checkbox (1) y Costo U (8) */
+        body.printing-modal .chk-diff, 
+        body.printing-modal th:nth-child(1), body.printing-modal td:nth-child(1),
+        body.printing-modal th:nth-child(8), body.printing-modal td:nth-child(8) { 
+            display: none !important; 
+        }
+
+        /* Col 2: Numeración (#) */
+        body.printing-modal th:nth-child(2), body.printing-modal td:nth-child(2) {
+            width: 5% !important; font-weight: bold; color: #64748b;
+        }
+
+        /* Col 3: Producto */
+        body.printing-modal th:nth-child(3) { width: 40% !important; text-align: left !important; }
+        body.printing-modal td:nth-child(3) { text-align: left !important; }
+        
+        /* Col 7: Diferencia (Resaltada) */
+        body.printing-modal th:nth-child(7), body.printing-modal td:nth-child(7) { 
+            width: 12% !important; background-color: #fff7ed !important; 
+            border-left: 1px solid #fed7aa; border-right: 1px solid #fed7aa; font-weight: bold; 
+        }
+        
+        /* Col 9: Impacto $ (Ultima) */
+        body.printing-modal th:last-child, body.printing-modal td:last-child { 
+            width: 15% !important; text-align: right !important; padding-right: 5px; font-weight: bold;
+        }
+
+        /* --- TOTAL INDEPENDIENTE (Asegurar visibilidad) --- */
+        body.printing-modal #diff-total-container {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            text-align: right;
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 2px solid #000;
+            page-break-inside: avoid; /* Evitar que se corte */
+        }
+        body.printing-modal #diff-label { font-size: 12px; font-weight: bold; margin-right: 10px; text-transform: uppercase; }
+        body.printing-modal #diff-value { font-size: 16px !important; font-weight: 900; }
+        
+        /* Helpers */
+        body.printing-modal .print-header-static { margin-bottom: 10px; border-bottom: none; }
+        body.printing-modal .print-show { display: block !important; }
+    }
+</style>

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Recepción de mercancía · ficha técnica para la migración</title>
+<style>
+  :root { --tinta: #17212b; --suave: #56636f; --linea: #d5dbe1; --panel: #f2f4f6; --dato: #2f4a63; --rojo: #a3382d; --rojo-fondo: #f8e9e6; --verde: #1d7a46; }
+  @page { size: Letter; margin: 11mm 12mm 10mm; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; color: var(--tinta); font-family: "Segoe UI", Arial, sans-serif; font-size: 8.2pt; line-height: 1.33; }
+  @media screen { body { width: 215.9mm; padding: 11mm 12mm; margin: 0 auto; } }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; border-bottom: 1.6pt solid var(--tinta); padding-bottom: 2mm; margin-bottom: 2.6mm; }
+  .ceja { font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 7.2pt; letter-spacing: .14em; text-transform: uppercase; color: var(--dato); margin: 0 0 .8mm; }
+  h1 { font-family: "Bahnschrift", "Segoe UI", sans-serif; font-weight: 600; font-size: 17pt; line-height: 1.05; margin: 0; }
+  .fecha { text-align: right; color: var(--suave); font-size: 7.8pt; white-space: nowrap; }
+  .fecha b { display: block; color: var(--tinta); font-size: 9.5pt; }
+  .estado { border-left: 3pt solid var(--rojo); background: var(--rojo-fondo); padding: 2mm 3mm; margin: 0 0 2.6mm; font-size: 8.8pt; }
+  h2 { font-family: "Bahnschrift", "Segoe UI", sans-serif; font-weight: 600; font-size: 10pt; margin: 2.8mm 0 1.2mm; color: var(--tinta); }
+  h2 span { color: var(--suave); font-weight: 400; font-size: 8.2pt; }
+  p { margin: 0 0 1.4mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-family: "Bahnschrift", "Segoe UI", sans-serif; font-weight: 400; font-size: 6.9pt; text-transform: uppercase; letter-spacing: .07em; color: var(--suave); text-align: left;
+       padding: 0 1.6mm 1mm; border-bottom: .8pt solid var(--tinta); }
+  td { padding: 1.1mm 1.6mm; border-bottom: .5pt solid var(--linea); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.c { font-weight: 600; white-space: nowrap; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 7.8pt; background: var(--panel); padding: 0 .8mm; border-radius: .6mm; white-space: nowrap; }
+  ul, ol { margin: 0; padding-left: 4.2mm; }
+  li { margin: 0 0 .7mm; }
+  .dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 6mm; }
+  .caja { background: var(--panel); border-radius: 1.6mm; padding: 2mm 3mm; }
+  .grupo td:first-child { width: 4.5mm; color: var(--suave); font-family: "Bahnschrift", "Segoe UI", sans-serif; }
+  .quien { font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 7.4pt; letter-spacing: .06em; text-transform: uppercase; color: var(--dato); margin: 1.6mm 0 .6mm; }
+  .pagina2 { break-before: page; }
+  footer { margin-top: 2.4mm; border-top: .6pt solid var(--linea); padding-top: 1.4mm; color: var(--suave); font-size: 7.2pt; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <p class="ceja">Para TI · ficha técnica para la migración</p>
+    <h1>Recepción de mercancía con turnos por QR</h1>
+  </div>
+  <div class="fecha"><b>11 de noviembre de 2026</b>Almacenes 101, 202 y 203</div>
+</header>
+
+<p class="estado"><b>Estado: el desarrollo está terminado y probado, pero no está en operación.</b> Corre en una laptop de pruebas que se apaga y cambia de red. Para operar tiene que quedar en un servidor de la empresa. Esta ficha dice qué piezas tiene y qué falta.</p>
+
+<p><b>Qué hace.</b> El chofer escanea un QR en la puerta del almacén y toma su turno. El personal lo atiende desde el celular, en una mini app dentro de Telegram: cuenta el estante a ciegas contra el ERP (SIC), recibe el camión, confirma la entrega y emite el conduce de devolución. Las diferencias se deciden en el WMS. Compras, Contabilidad y Gerencia reciben avisos por Telegram y por correo.</p>
+
+<h2>1. Las piezas <span>· qué es cada una, cómo está hoy y qué necesita en el servidor</span></h2>
+<table>
+  <thead><tr><th>Pieza</th><th style="width:31%">Qué es</th><th style="width:24%">Hoy</th><th style="width:29%">En el servidor necesita</th></tr></thead>
+  <tbody>
+    <tr><td class="c">Servicio web</td>
+        <td>Un programa en Python 3.14.7 (Flask y Waitress). Un solo proceso; usa unos 80 MB de memoria. Escucha en el puerto 8080.</td>
+        <td>En la laptop, por HTTP sin cifrar, dentro de una ventana de terminal.</td>
+        <td>Python 3.14.7 y 13 librerías de lista cerrada, instalables sin internet. Correr sin sesión iniciada y levantarse solo si se cae.</td></tr>
+    <tr><td class="c">Páginas web</td>
+        <td>Las sirve el mismo servicio:<br><code>/t/</code> la puerta del chofer (QR impreso, sin cuenta) · <code>/oc/</code> el aviso «voy de camino» (QR en la orden de compra) · <code>/pantalla/</code> el televisor del almacén · <code>/app/</code> la mini app del personal, por rol · <code>/api/v1/</code> la API privada, con clave.</td>
+        <td>Solo se ven dentro de la red donde esté la laptop.</td>
+        <td>Un nombre fijo con HTTPS, que publique esas cinco rutas y nada más.</td></tr>
+    <tr><td class="c">Base de datos</td>
+        <td>SQL Server, base <code>Recepcion</code>: 47 tablas en 6 esquemas y 22 vistas de solo lectura. Pesa 80 MB. Guarda las fotos de las facturas durante 30 días. Se crea con 24 scripts que se pueden repetir.</td>
+        <td>SQL Server Express en la laptop.</td>
+        <td>Una instancia que no sea la del SIC (Express alcanza), con nivel de compatibilidad 120 y modo mixto, para el usuario de solo lectura <code>aud_lector</code>.</td></tr>
+    <tr><td class="c">ERP (SIC)</td>
+        <td>Solo lo lee, con un usuario SQL: órdenes de compra, existencias y entradas. Consulta cada 10 minutos y al atender un camión. Nunca escribe.</td>
+        <td>Lo alcanza por la red.</td>
+        <td>Ruta de red del servidor al SQL Server del SIC (versión 2014) y el mismo usuario de lectura.</td></tr>
+    <tr><td class="c">Bot de Telegram</td>
+        <td>Avisos con botones, según el rol. El servicio se conecta a <code>api.telegram.org</code>.</td>
+        <td>Un bot de pruebas, consultado cada pocos segundos.</td>
+        <td>Un bot de producción. Salida por el 443. Con HTTPS público, Telegram llama al servicio (webhook).</td></tr>
+    <tr><td class="c">n8n</td>
+        <td>Ya existe y está publicado. En producción entrega los correos y los mensajes; para un adjunto le pide el archivo al servicio.</td>
+        <td>Sin usar: los correos se escriben en una carpeta y no salen.</td>
+        <td>Importar un flujo ya hecho, sus variables y una cuenta de correo saliente. n8n tiene que alcanzar el servicio.</td></tr>
+    <tr><td class="c">WMS</td>
+        <td>Google Apps Script. Recoge los turnos y las recepciones por HTTPS con clave, y ahí se deciden las diferencias.</td>
+        <td>El WMS de pruebas, por una carpeta de Google Drive: Google no llega a la laptop.</td>
+        <td>Que Google llegue al servicio por HTTPS. Subir los módulos al WMS de producción.</td></tr>
+    <tr><td class="c">Respaldos</td>
+        <td>Copia diaria de la base, verificada: 7 en el equipo y 30 fuera de él.</td>
+        <td>La copia de fuera va a Google Drive, con la sesión del usuario abierta.</td>
+        <td>Una carpeta en otra máquina o en un NAS de la empresa.</td></tr>
+    <tr><td class="c">En el almacén</td>
+        <td>Un QR impreso por puerta, un televisor con mini PC y los celulares del personal con Telegram.</td>
+        <td>QR reimpresos en cada cambio de dirección.</td>
+        <td>Señal en las puertas (Wi-Fi o datos) y un televisor con mini PC por almacén.</td></tr>
+  </tbody>
+</table>
+
+<h2>2. Conexiones de red</h2>
+<div class="dos">
+  <div class="caja"><b>Entran al servicio (443):</b> los celulares de choferes y personal · Google, por el WMS, a <code>/api/v1/</code> (sus direcciones cambian: no se puede filtrar por IP) · n8n, por adjuntos y salud · Telegram, si se usa webhook.</div>
+  <div class="caja"><b>Salen del servidor:</b> <code>api.telegram.org:443</code> · n8n por el 443 · el SQL Server del SIC · el destino de los respaldos. El servicio escucha solo en <code>127.0.0.1:8080</code>, detrás del proxy.</div>
+</div>
+
+<div class="pagina2"></div>
+
+<h2>3. Por qué como está hoy no sirve para operar</h2>
+<div class="dos">
+  <ul>
+    <li><b>La laptop se duerme y viaja.</b> De noche y los fines de semana no hay servicio. La dirección cambió al menos siete veces en un mes, y cada vez hay que reimprimir los QR.</li>
+    <li><b>Sin HTTPS</b> el celular no entrega su ubicación (con ella se calcula la hora de llegada del chofer), la mini app no abre dentro de Telegram y el chofer no puede avisar desde la calle.</li>
+    <li><b>Todo lo registrado hasta hoy es de prueba:</b> el bot, el WMS y los correos.</li>
+  </ul>
+  <ul>
+    <li><b>La copia del respaldo</b> fuera del equipo depende de Google Drive con una sesión abierta.</li>
+    <li><b>Desde la red de la oficina,</b> una de cada tres conexiones a Telegram se cortaba (medido en octubre). Hay que revisar esa salida.</li>
+    <li><b>El firewall de Windows</b> bloquea el servicio cuando la red está marcada como pública.</li>
+  </ul>
+</div>
+
+<h2>4. Lo que falta para migrarlo <span>· 16 requisitos, por quién los resuelve</span></h2>
+<div class="dos">
+  <div>
+    <p class="quien">Infraestructura · TI</p>
+    <table class="grupo"><tbody>
+      <tr><td>1</td><td>Un servidor Windows que no se apague. El consumo medido es chico: 80 MB de memoria y 80 MB de base.</td></tr>
+      <tr><td>2</td><td>Un nombre fijo y un certificado HTTPS.</td></tr>
+      <tr><td>3</td><td>Un proxy que publique solo <code>/t/</code>, <code>/oc/</code>, <code>/pantalla/</code>, <code>/app/</code> y <code>/api/v1/</code> hacia el puerto 8080 local.</td></tr>
+      <tr><td>4</td><td>Una instancia de SQL Server aparte de la del SIC, en modo mixto.</td></tr>
+      <tr><td>5</td><td>Una cuenta de servicio sin sesión interactiva, con permiso en esa instancia y en la carpeta de respaldos.</td></tr>
+      <tr><td>6</td><td>Salida por el 443 a Telegram, a n8n y a Google, y ruta al SQL Server del SIC.</td></tr>
+      <tr><td>7</td><td>Permiso para instalar Python 3.14.7 y el ODBC Driver 17, con instaladores oficiales. Excepción en el antivirus si bloquea a Python como tarea.</td></tr>
+      <tr><td>8</td><td>Una carpeta de respaldos fuera del servidor.</td></tr>
+    </tbody></table>
+  </div>
+  <div>
+    <p class="quien">Configuración · desarrollo, con TI</p>
+    <table class="grupo"><tbody>
+      <tr><td>9</td><td>Un bot de Telegram de producción. Las claves del servidor se entregan en mano, nunca por correo ni por chat.</td></tr>
+      <tr><td>10</td><td>El flujo de n8n importado, con una cuenta de correo saliente.</td></tr>
+      <tr><td>11</td><td>Los módulos subidos al WMS de producción, con la dirección nueva.</td></tr>
+      <tr><td>12</td><td>Los QR de puertas, televisores y órdenes de compra, reimpresos con el nombre fijo.</td></tr>
+    </tbody></table>
+    <p class="quien">Datos y reglas · operación y gerencia</p>
+    <table class="grupo"><tbody>
+      <tr><td>13</td><td>La fecha de inicio del piloto, los feriados de 2027 y las coordenadas de los tres almacenes.</td></tr>
+      <tr><td>14</td><td>Quién es encargado, supervisor, administrador y auditor en cada almacén. El auditor no puede ser del almacén.</td></tr>
+      <tr><td>15</td><td>El Telegram de Compras, Contabilidad y Gerencia, vinculado.</td></tr>
+      <tr><td>16</td><td>Compras: emitir la orden antes del despacho y poner el número de la recepción en la Referencia de la entrada del SIC.</td></tr>
+    </tbody></table>
+  </div>
+</div>
+
+<h2>5. Preguntas que TI tiene que contestar</h2>
+<div class="dos">
+  <ol>
+    <li>¿Dónde está el servidor (oficina, almacén o nube) y hay VPN con los almacenes?</li>
+    <li>¿Su SQL Server es el del SIC? ¿Puede haber una instancia aparte, en modo mixto?</li>
+    <li>¿n8n corre en ese servidor? ¿Con qué se publica su HTTPS y quién renueva el certificado?</li>
+    <li>¿Se puede publicar un nombre con HTTPS, limitado a esas cinco rutas? Si no, ¿el Wi-Fi del almacén llega al servidor?</li>
+  </ol>
+  <ol start="5">
+    <li>¿Hay un proxy de salida o un filtro hacia Telegram y Google?</li>
+    <li>¿El servidor llega a PyPI, o las librerías van copiadas?</li>
+    <li>¿Cuándo se reinicia por actualizaciones?</li>
+    <li>¿Quién atiende si el servidor cae en horario de recepción?</li>
+  </ol>
+</div>
+
+<h2>6. Lo que conviene saber antes de decidir</h2>
+<div class="dos">
+  <ul>
+    <li><b>Si no se publica con HTTPS,</b> el WMS de producción no puede recoger (Google no entra a la red interna), n8n no puede bajar adjuntos y el chofer necesita el Wi-Fi del almacén.</li>
+    <li><b>Un solo proceso, sin alta disponibilidad.</b> Si cae, una tarea programada lo levanta en cinco minutos o menos.</li>
+    <li><b>SQL Server Express</b> topa cada base en 10 GB y no tiene Agente. Con 30 días de fotos, de unos 200 KB cada una, el tope queda lejos.</li>
+  </ul>
+  <ul>
+    <li><b>Seguridad:</b> la API pide una clave en la cabecera; hay límites por dirección IP; cada QR lleva un código al azar. El servicio guarda datos de personas (nombres, placas, cuentas de Telegram) y fotos de facturas.</li>
+    <li><b>Vuelta atrás:</b> respaldar la base y restaurarla en la laptop.</li>
+    <li><b>Probado:</b> 1,915 comprobaciones automáticas del servicio y 79 del WMS. El código va al servidor como copia de una versión etiquetada: no hace falta Git allí.</li>
+  </ul>
+</div>
+
+<footer>El cierre semanal (la auditoría del inventario) es otro sistema: irá al mismo servidor, pero no está en esta ficha. El plan completo de la migración, con los pasos del día del cambio, está en <code>planificacion/etapa-07/migracion-servidor.md</code>.</footer>
+
+</body>
+</html>

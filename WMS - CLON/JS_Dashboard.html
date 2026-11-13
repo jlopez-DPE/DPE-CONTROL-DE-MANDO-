@@ -1,0 +1,565 @@
+<script>
+// ============================================================================
+// DASHBOARD BI v2 — Carga, caché local y renderizado de gráficas
+// ============================================================================
+
+const _BI_LS_KEY = 'wms_bi_cache_v4';   // v4: incluye grano por almacén
+const _BI_LS_TTL = 3600000; // 1 hora en ms
+var   _biCharts  = {};
+var   _biLastData = null;   // último blob recibido (para re-slice instantáneo al cambiar de almacén)
+
+// Alcance actual del Dashboard: almacén activo o consolidado (multi-almacén)
+function _biGetScope() {
+    var sel = document.getElementById('globalSucursal');
+    var almSel = sel ? String(sel.value || '') : '';
+    var toggle = document.getElementById('bi-scope-toggle');
+    var multi = currentUser && Array.isArray(currentUser.almacenes) && currentUser.almacenes.length > 1;
+    var consolidado = !!(toggle && toggle.checked && multi);
+    var almacenes;
+    if (consolidado) almacenes = currentUser.almacenes.map(String);
+    else if (almSel) almacenes = [almSel];
+    else almacenes = (multi ? currentUser.almacenes.map(String) : []);
+    var label = consolidado ? ('Consolidado (' + currentUser.almacenes.join(', ') + ')') : ('Almacén ' + (almSel || '—'));
+    return { almacenes: almacenes, consolidado: consolidado, label: label };
+}
+
+// Re-render instantáneo con el blob ya cargado (al cambiar de almacén / toggle)
+function _biReRender() { if (_biLastData) _biRenderAll(_biLastData, _biGetScope().almacenes); }
+
+// ── Formatters ───────────────────────────────────────────────────────────────
+function _fmtMXN(n, compact) {
+    var v = parseFloat(n) || 0;
+    if (compact && Math.abs(v) >= 1000000) return '$' + (v / 1000000).toFixed(1) + 'M';
+    if (compact && Math.abs(v) >= 1000)    return '$' + (v / 1000).toFixed(0) + 'K';
+    return '$' + v.toLocaleString('es-MX', { maximumFractionDigits: 0 });
+}
+function _fmtNum(n) { return (parseFloat(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 }); }
+function _biTxt(id, val) { var el = document.getElementById(id); if (el) el.textContent = val; }
+
+// ── CARGA PRINCIPAL ───────────────────────────────────────────────────────────
+async function cargarDashboard(forzar) {
+    // Mostrar botón refresh solo para admin
+    var refreshBtn = document.getElementById('btn-bi-refresh');
+    if (refreshBtn && currentUser &&
+        (String(currentUser.id) === '1' || String(currentUser.rol).toUpperCase() === 'ADMIN')) {
+        refreshBtn.classList.remove('hidden');
+    }
+
+    // Mostrar/ocultar el toggle Consolidado según acceso multi-almacén
+    _biSetupScopeToggle();
+
+    // Intentar caché local si no se fuerza
+    if (!forzar) {
+        var cached = _biGetLocalCache();
+        if (cached) { _biLastData = cached; _biRenderAll(cached, _biGetScope().almacenes); return; }
+    }
+
+    // Mostrar estado "cargando"
+    var icon = document.getElementById('bi-refresh-icon');
+    if (icon) icon.classList.add('fa-spin');
+    _biTxt('bi-cached-label', 'Consultando base de datos...');
+
+    try {
+        var data = await runGoogleScript('getDashboardBI', currentUser ? currentUser.token : '');
+        _biSaveLocalCache(data);
+        _biLastData = data;
+        _biRenderAll(data, _biGetScope().almacenes);
+    } catch(e) {
+        console.error('[BI] Error al cargar:', e);
+        _biTxt('bi-cached-label', 'Error al cargar. Intente de nuevo.');
+    } finally {
+        if (icon) icon.classList.remove('fa-spin');
+    }
+}
+
+// ── CACHÉ LOCAL (localStorage) ────────────────────────────────────────────────
+function _biGetLocalCache() {
+    try {
+        var raw = localStorage.getItem(_BI_LS_KEY);
+        if (!raw) return null;
+        var obj = JSON.parse(raw);
+        if (Date.now() - obj.ts > _BI_LS_TTL) return null;
+        return obj.data;
+    } catch(e) { return null; }
+}
+function _biSaveLocalCache(data) {
+    try { localStorage.setItem(_BI_LS_KEY, JSON.stringify({ ts: Date.now(), data: data })); } catch(e) {}
+}
+
+// ── RENDER GENERAL ────────────────────────────────────────────────────────────
+function _biRenderAll(data, almacenes) {
+    if (!data) return;
+    // Etiqueta de alcance (almacén activo / consolidado)
+    var scopeEl = document.getElementById('bi-scope-label');
+    if (scopeEl) scopeEl.textContent = _biGetScope().label;
+
+    // Timestamp + advertencia de datos desactualizados
+    var labelEl = document.getElementById('bi-cached-label');
+    var warnEl  = document.getElementById('bi-stale-warn');
+    if (labelEl && data._cachedAt) {
+        var d     = new Date(data._cachedAt);
+        var horas = (new Date() - d) / 3600000;
+        labelEl.textContent = 'Última actualización: ' +
+            d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' }) + ' ' +
+            d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        if (warnEl) warnEl.classList.toggle('hidden', horas <= 14);
+    }
+
+    if (data.inventario) _biRenderInventario(data.inventario, almacenes);
+    if (data.ventas)     _biRenderVentas(data.ventas);
+    if (data.merma)      _biRenderMerma(data.merma);
+    if (data.transito)   _biRenderTransito(data.transito);
+    if (data.ops)        _biRenderOps(data.ops);
+    if (data.auditoria)  _biRenderAuditoria(data.auditoria);
+}
+
+// ── INVENTARIO ────────────────────────────────────────────────────────────────
+function _biRenderInventario(inv, almacenes) {
+    if (!inv) return;
+    var sliced = _biSliceInv(inv, almacenes);
+    var kp = sliced.kpis || {};
+    var canSeeMoney = currentUser && currentUser.verMoneda === true;
+    var money = function(v){ return canSeeMoney ? _fmtMXN(v || 0, true) : '🔒'; };
+    _biTxt('bi-kpi-valor',    money(kp.valorInventario));
+    _biTxt('bi-kpi-skus',     _fmtNum(kp.totalSkus       || 0));
+    _biTxt('bi-kpi-criticos', _fmtNum((kp.skusAgotados || 0) + (kp.skusCriticos || 0)));
+    _biTxt('bi-kpi-cobertura',(kp.coberturaProm || 0) + ' días');
+    _biTxt('bi-kpi-compra',   money(kp.compraSugerida));
+
+    _biRenderSemaforoBar(sliced.semaforo     || []);
+    _biRenderChartSemaforo(sliced.semaforo   || []);
+    _biRenderTablaCriticos(sliced.topCriticos || []);
+}
+
+// Suma el inventario de los almacenes seleccionados (o consolidado si no hay grano)
+function _biSliceInv(inv, almacenes) {
+    if (!almacenes || !almacenes.length || !inv.porAlmacen) {
+        return { kpis: inv.kpis || {}, semaforo: inv.semaforo || [], topCriticos: inv.topCriticos || [] };
+    }
+    var kpis = { valorInventario:0, totalSkus:0, skusAgotados:0, skusCriticos:0, coberturaProm:0, compraSugerida:0 };
+    var semMap = {}, criticos = [], cobSum = 0, cobCnt = 0, hit = 0;
+    almacenes.forEach(function(a) {
+        var p = inv.porAlmacen[String(a)];
+        if (!p) return;
+        hit++;
+        var k = p.kpis || {};
+        kpis.valorInventario += (k.valorInventario || 0);
+        kpis.totalSkus       += (k.totalSkus       || 0);
+        kpis.skusAgotados    += (k.skusAgotados    || 0);
+        kpis.skusCriticos    += (k.skusCriticos    || 0);
+        kpis.compraSugerida  += (k.compraSugerida  || 0);
+        if (k.coberturaProm) { cobSum += k.coberturaProm; cobCnt++; }
+        (p.semaforo    || []).forEach(function(s){ semMap[s.label] = (semMap[s.label] || 0) + s.count; });
+        (p.topCriticos || []).forEach(function(c){ criticos.push(c); });
+    });
+    if (!hit) return { kpis: inv.kpis || {}, semaforo: inv.semaforo || [], topCriticos: inv.topCriticos || [] };
+    kpis.coberturaProm = cobCnt ? Math.round(cobSum / cobCnt) : 0;
+    criticos.sort(function(a,b){ return (a.cobertura||0) - (b.cobertura||0); });
+    return { kpis: kpis, semaforo: Object.keys(semMap).map(function(s){ return {label:s, count:semMap[s]}; }), topCriticos: criticos.slice(0,15) };
+}
+
+// Muestra el toggle "Consolidado" solo para usuarios con acceso a >1 almacén, y engancha eventos
+function _biSetupScopeToggle() {
+    var wrap = document.getElementById('bi-scope-toggle-wrap');
+    var multi = currentUser && Array.isArray(currentUser.almacenes) && currentUser.almacenes.length > 1;
+    if (wrap) wrap.classList.toggle('hidden', !multi);
+    var toggle = document.getElementById('bi-scope-toggle');
+    if (toggle && !toggle._bound) { toggle._bound = true; toggle.addEventListener('change', _biReRender); }
+}
+
+// ── SEMÁFORO BAR ──────────────────────────────────────────────────────────────
+function _biRenderSemaforoBar(semaforo) {
+    var barEl    = document.getElementById('bi-semaforo-bar');
+    var legendEl = document.getElementById('bi-semaforo-legend');
+    if (!barEl || !legendEl) return;
+
+    var colors = {
+        'Agotado'       : '#ef4444',
+        'Critico'       : '#f97316',
+        'Bajo'          : '#f59e0b',
+        'Normal'        : '#10b981',
+        'Exceso'        : '#3b82f6',
+        'Sin Movimiento': '#94a3b8'
+    };
+    var order = ['Agotado','Critico','Bajo','Normal','Exceso','Sin Movimiento'];
+    var total = semaforo.reduce(function(s, x) { return s + x.count; }, 0);
+    if (total === 0) return;
+
+    barEl.innerHTML    = '';
+    legendEl.innerHTML = '';
+
+    var sorted = order.map(function(l) {
+        return semaforo.find(function(s) { return s.label === l; });
+    }).filter(Boolean);
+
+    sorted.forEach(function(s) {
+        var pct = (s.count / total * 100).toFixed(1);
+        var col = colors[s.label] || '#cbd5e1';
+
+        var div = document.createElement('div');
+        div.className = 'rounded-sm transition-all duration-700';
+        div.style.cssText = 'width:' + pct + '%; background:' + col + '; min-width:2px;';
+        div.title = s.label + ': ' + _fmtNum(s.count) + ' SKUs (' + pct + '%)';
+        barEl.appendChild(div);
+
+        legendEl.innerHTML +=
+            '<span class="flex items-center gap-1">' +
+              '<span class="w-2 h-2 rounded-full inline-block" style="background:' + col + '"></span>' +
+              s.label + ' <b>' + _fmtNum(s.count) + '</b>' +
+            '</span>';
+    });
+}
+
+// ── DONUT SEMÁFORO ────────────────────────────────────────────────────────────
+function _biRenderChartSemaforo(semaforo) {
+    var ctx = document.getElementById('bi-chart-semaforo');
+    if (!ctx) return;
+    if (_biCharts['semaforo']) { _biCharts['semaforo'].destroy(); }
+
+    var palette = {
+        'Agotado':'#ef4444','Critico':'#f97316','Bajo':'#f59e0b',
+        'Normal':'#10b981','Exceso':'#3b82f6','Sin Movimiento':'#94a3b8'
+    };
+    var order  = ['Agotado','Critico','Bajo','Normal','Exceso','Sin Movimiento'];
+    var sorted = order.map(function(l) {
+        return semaforo.find(function(s) { return s.label === l; });
+    }).filter(function(s) { return s && s.count > 0; });
+
+    _biCharts['semaforo'] = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels  : sorted.map(function(s) { return s.label; }),
+            datasets: [{
+                data           : sorted.map(function(s) { return s.count; }),
+                backgroundColor: sorted.map(function(s) { return palette[s.label] || '#94a3b8'; }),
+                borderWidth    : 2,
+                borderColor    : '#fff'
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false, cutout: '62%',
+            plugins: {
+                legend: { display: true, position: 'bottom',
+                    labels: { font: { size: 9 }, boxWidth: 10, padding: 8 } },
+                tooltip: {
+                    backgroundColor: '#1e293b', padding: 8, cornerRadius: 8,
+                    callbacks: {
+                        label: function(c) { return ' ' + c.label + ': ' + _fmtNum(c.parsed) + ' SKUs'; }
+                    }
+                }
+            }
+        }
+    });
+}
+
+// ── TABLA TOP CRÍTICOS ────────────────────────────────────────────────────────
+function _biRenderTablaCriticos(items) {
+    var tbody = document.getElementById('bi-tabla-criticos');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400 text-xs">Sin artículos críticos</td></tr>';
+        return;
+    }
+
+    var semCls = {
+        'Agotado':'bg-red-100 text-red-700',
+        'Critico':'bg-orange-100 text-orange-700',
+        'Bajo'   :'bg-amber-100 text-amber-700'
+    };
+
+    items.forEach(function(item) {
+        var cob    = parseFloat(item.cobertura || 0);
+        var cobTxt = cob >= 9999 ? '∞' : cob.toFixed(0) + 'd';
+        var cls    = semCls[item.semaforo] || 'bg-slate-100 text-slate-600';
+        var cobCls = cob < 7 ? 'text-red-600 font-bold' : cob < 15 ? 'text-orange-500 font-semibold' : 'text-slate-600';
+        var nombre = String(item.nombre || '-');
+
+        var tr = document.createElement('tr');
+        tr.className = 'border-b border-slate-50 hover:bg-slate-50';
+        tr.innerHTML =
+            '<td class="p-2">' +
+              '<div class="font-semibold text-slate-700 truncate max-w-[170px]" title="' + nombre + '">' + nombre + '</div>' +
+              '<div class="flex items-center gap-1 mt-0.5">' +
+                '<span class="text-[8px] font-mono text-slate-400">' + (item.id || '') + '</span>' +
+                '<span class="text-[8px] px-1 py-0.5 rounded-full ' + cls + '">' + (item.semaforo || '') + '</span>' +
+              '</div>' +
+            '</td>' +
+            '<td class="p-2 text-center font-mono text-slate-600 text-[10px]">' + _fmtNum(Math.round(item.stock || 0)) + '</td>' +
+            '<td class="p-2 text-center text-[10px] ' + cobCls + '">' + cobTxt + '</td>' +
+            '<td class="p-2 text-right text-[10px] font-semibold text-violet-700">' + _fmtMXN(item.compraSug || 0, true) + '</td>';
+        tbody.appendChild(tr);
+    });
+}
+
+// ── VENTAS 12M ────────────────────────────────────────────────────────────────
+function _biRenderVentas(ventas) {
+    var ctx = document.getElementById('bi-chart-ventas');
+    if (!ctx || !ventas || !ventas.length) return;
+    if (_biCharts['ventas']) { _biCharts['ventas'].destroy(); }
+
+    var labels = ventas.map(function(v) {
+        var partes = String(v.mes || '').split('-');
+        return (partes[1] || '').replace(/^0/, '') + '/' + (partes[0] || '').slice(2);
+    });
+
+    _biCharts['ventas'] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels  : labels,
+            datasets: [
+                {
+                    label: 'DPE',
+                    data           : ventas.map(function(v) { return v.dpe; }),
+                    backgroundColor: 'rgba(59,130,246,0.8)',
+                    borderRadius   : 3, barPercentage: 0.65, categoryPercentage: 0.8
+                },
+                {
+                    label: 'Optimar',
+                    data           : ventas.map(function(v) { return v.optimar; }),
+                    backgroundColor: 'rgba(16,185,129,0.8)',
+                    borderRadius   : 3, barPercentage: 0.65, categoryPercentage: 0.8
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: true, position: 'top',
+                    labels: { font: { size: 10 }, boxWidth: 12, padding: 10 } },
+                tooltip: {
+                    backgroundColor: '#1e293b', padding: 8, cornerRadius: 8,
+                    callbacks: {
+                        label : function(c) { return ' ' + c.dataset.label + ': ' + _fmtMXN(c.parsed.y, false); },
+                        footer: function(items) {
+                            var tot = items.reduce(function(s, i) { return s + i.parsed.y; }, 0);
+                            return 'Total: ' + _fmtMXN(tot, false);
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 9 } } },
+                y: { beginAtZero: true, grid: { color: '#f1f5f9', borderDash: [2,2] },
+                     ticks: { font: { size: 9 }, callback: function(v) { return _fmtMXN(v, true); } } }
+            }
+        }
+    });
+}
+
+// ── MERMA 6M ──────────────────────────────────────────────────────────────────
+function _biRenderMerma(merma) {
+    var ctx = document.getElementById('bi-chart-merma');
+    if (!ctx || !merma || !merma.series || !merma.series.length) return;
+    if (_biCharts['merma']) { _biCharts['merma'].destroy(); }
+
+    _biTxt('bi-kpi-merma', _fmtMXN(merma.totalMerma6M || 0, true));
+
+    var labels = merma.series.map(function(s) {
+        var m = String(s.mes || '').split('-');
+        return (m[1] || '').replace(/^0/,'') + '/' + (m[0] || '').slice(2);
+    });
+
+    _biCharts['merma'] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels  : labels,
+            datasets: [
+                {
+                    label: 'Entrada (Recupero)',
+                    data           : merma.series.map(function(s) { return s.entrada; }),
+                    backgroundColor: 'rgba(16,185,129,0.75)',
+                    borderRadius   : 3, barPercentage: 0.6, categoryPercentage: 0.75
+                },
+                {
+                    label: 'Salida (Pérdida)',
+                    data           : merma.series.map(function(s) { return s.salida; }),
+                    backgroundColor: 'rgba(239,68,68,0.75)',
+                    borderRadius   : 3, barPercentage: 0.6, categoryPercentage: 0.75
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: true, position: 'top',
+                    labels: { font: { size: 10 }, boxWidth: 12, padding: 8 } },
+                tooltip: {
+                    backgroundColor: '#1e293b', padding: 8, cornerRadius: 8,
+                    callbacks: {
+                        label : function(c) { return ' ' + c.dataset.label + ': ' + _fmtMXN(c.parsed.y, false); },
+                        footer: function(items) {
+                            var ent = 0, sal = 0;
+                            items.forEach(function(i) {
+                                if (i.datasetIndex === 0) ent = i.parsed.y; else sal = i.parsed.y;
+                            });
+                            return 'Neto: ' + _fmtMXN(ent - sal, false);
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 9 } } },
+                y: { beginAtZero: true, grid: { color: '#f1f5f9', borderDash: [2,2] },
+                     ticks: { font: { size: 9 }, callback: function(v) { return _fmtMXN(v, true); } } }
+            }
+        }
+    });
+}
+
+// ── TRÁNSITO POR PROVEEDOR ────────────────────────────────────────────────────
+function _biRenderTransito(transito) {
+    var ctx = document.getElementById('bi-chart-transito');
+    if (!ctx || !transito || !transito.length) return;
+    if (_biCharts['transito']) { _biCharts['transito'].destroy(); }
+
+    var top = transito.slice(0, 10).reverse(); // de mayor a menor, invertido para horizontal
+
+    _biCharts['transito'] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels  : top.map(function(t) {
+                var n = String(t.proveedor || '');
+                return n.length > 22 ? n.slice(0, 22) + '…' : n;
+            }),
+            datasets: [{
+                label: 'Monto Pendiente',
+                data           : top.map(function(t) { return t.monto; }),
+                backgroundColor: top.map(function(_, i) {
+                    return 'rgba(99,102,241,' + (0.45 + i / top.length * 0.5).toFixed(2) + ')';
+                }),
+                borderRadius: 3, barPercentage: 0.7
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#1e293b', padding: 8, cornerRadius: 8,
+                    callbacks: {
+                        label    : function(c) { return ' Pendiente: ' + _fmtMXN(c.parsed.x, false); },
+                        afterLabel: function(c) {
+                            var t = top[c.dataIndex];
+                            return ' Órdenes: ' + t.ordenes + ' · ' + t.dias + ' días';
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { beginAtZero: true, grid: { color: '#f1f5f9', borderDash: [2,2] },
+                     ticks: { font: { size: 9 }, callback: function(v) { return _fmtMXN(v, true); } } },
+                y: { grid: { display: false }, ticks: { font: { size: 9 } } }
+            }
+        }
+    });
+}
+
+// ── OPS WMS ───────────────────────────────────────────────────────────────────
+function _biRenderOps(ops) {
+    if (!ops) return;
+    var kp = ops.kpis || {};
+
+    _biTxt('bi-ops-conteos',     kp.totalConteosHoy     != null ? kp.totalConteosHoy     : '—');
+    _biTxt('bi-ops-recepciones', kp.totalRecepcionesHoy != null ? kp.totalRecepcionesHoy : '—');
+    _biTxt('bi-ops-eri',         kp.eriGlobal           != null ? kp.eriGlobal           : '—');
+
+    var ESTADOS_ACTIVOS = ['Abierto','En Recuento','Alta','Recuento','Conteo Iniciado'];
+    var activas = (ops.tareasPorEstado || []).reduce(function(acc, x) {
+        return ESTADOS_ACTIVOS.some(function(e) { return x.estado.includes(e); }) ? acc + x.total : acc;
+    }, 0);
+    _biTxt('bi-ops-activas', activas || '—');
+
+    // Mini bar chart de distribución por estado
+    var ctx = document.getElementById('bi-chart-ops');
+    if (!ctx || !ops.tareasPorEstado || !ops.tareasPorEstado.length) return;
+    if (_biCharts['ops']) { _biCharts['ops'].destroy(); }
+
+    var estados = ops.tareasPorEstado
+        .slice()
+        .sort(function(a, b) { return b.total - a.total; })
+        .slice(0, 6);
+
+    _biCharts['ops'] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels  : estados.map(function(x) {
+                return x.estado.length > 14 ? x.estado.slice(0, 14) + '…' : x.estado;
+            }),
+            datasets: [{
+                data           : estados.map(function(x) { return x.total; }),
+                backgroundColor: '#3b82f6',
+                borderRadius   : 3, barPercentage: 0.65
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend : { display: false },
+                tooltip: {
+                    backgroundColor: '#1e293b', padding: 6, cornerRadius: 6,
+                    callbacks: { label: function(c) { return ' ' + c.parsed.y + ' tareas'; } }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 8 }, maxRotation: 20 } },
+                y: { beginAtZero: true, grid: { color: '#f1f5f9' },
+                     ticks: { font: { size: 8 }, precision: 0 } }
+            }
+        }
+    });
+}
+
+// ── CALIDAD OPERACIONAL — Auditorías ─────────────────────────────────────────
+function _biRenderAuditoria(a) {
+    if (!a) return;
+    var erp  = a.erp         || {};
+    var fact = a.facturacion || {};
+
+    // ── ERP ──────────────────────────────────────────────────────────────────
+    _biTxt('bi-audit-erp-recepciones', erp.recepciones != null ? _fmtNum(erp.recepciones) : '—');
+    _biTxt('bi-audit-erp-exportados',  erp.exportados  != null ? _fmtNum(erp.exportados)  : '—');
+    _biTxt('bi-audit-erp-sinwms',      erp.sinWMS      != null ? _fmtNum(erp.sinWMS)      : '—');
+    _biTxt('bi-audit-erp-tasa',        erp.tasaConciliacion != null ? erp.tasaConciliacion + '%' : '—%');
+    _biTxt('bi-audit-erp-periodo',     erp.periodo || 'Últimos 7 días');
+
+    var erpBar = document.getElementById('bi-audit-erp-bar');
+    if (erpBar) {
+        var t = erp.tasaConciliacion || 0;
+        erpBar.style.width = t + '%';
+        erpBar.className = 'h-2.5 rounded-full transition-all duration-700 ' +
+            (t >= 90 ? 'bg-emerald-500' : t >= 70 ? 'bg-amber-400' : 'bg-red-500');
+    }
+
+    // ── Facturación ──────────────────────────────────────────────────────────
+    _biTxt('bi-audit-fact-lineas',    fact.totalLineas != null ? _fmtNum(fact.totalLineas) : '—');
+    _biTxt('bi-audit-fact-bajo',      fact.bajoMinimo  != null ? _fmtNum(fact.bajoMinimo)  : '—');
+    _biTxt('bi-audit-fact-sinprecio', fact.sinPrecio   != null ? _fmtNum(fact.sinPrecio)   : '—');
+    _biTxt('bi-audit-fact-tasa',      fact.tasaCompliance != null ? fact.tasaCompliance + '%' : '—%');
+    _biTxt('bi-audit-fact-periodo',   fact.periodo || 'Mes actual');
+    _biTxt('bi-audit-fact-monto',     fact.montoRiesgo != null ? _fmtMXN(fact.montoRiesgo, true) : '—');
+
+    var factBar = document.getElementById('bi-audit-fact-bar');
+    if (factBar) {
+        var tc = fact.tasaCompliance || 0;
+        factBar.style.width = tc + '%';
+        factBar.className = 'h-2.5 rounded-full transition-all duration-700 ' +
+            (tc >= 90 ? 'bg-emerald-500' : tc >= 70 ? 'bg-amber-400' : 'bg-red-500');
+    }
+}
+
+// Navega a Monitor y pre-selecciona el tipo de reporte en el selector
+function irAReporteAuditoria(tipo) {
+    if (typeof nav === 'function') nav('monitor');
+    setTimeout(function() {
+        var sel = document.getElementById('report-type-select');
+        if (sel) {
+            sel.value = tipo;
+            sel.dispatchEvent(new Event('change'));
+        }
+    }, 450);
+}
+</script>

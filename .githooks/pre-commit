@@ -1,0 +1,29 @@
+#!/bin/sh
+# pre-commit (10/11/2026): lo que nunca entra a un commit, aunque alguien lo agregue a mano.
+#   - archivos de mas de 10 MB;
+#   - .env y sus variantes (salvo .env.example y .env.ejemplo), destinatarios.json, inventario_*.txt;
+#   - bases y respaldos (.db, .sqlite, .mdf, .ldf, .bak), PDF y CSV;
+#   - una linea con forma de token de Telegram (123456789:AA...).
+# Se activa una vez por clon: git config core.hooksPath .githooks
+fallas=0
+for f in $(git diff --cached --name-only --diff-filter=ACM); do
+  case "$f" in
+    *.env.example|*.env.ejemplo) ;;
+    .env|*/.env|.env.*|*/.env.*|*.env) echo "pre-commit: $f es un archivo de variables de entorno"; fallas=1 ;;
+    *destinatarios.json|*inventario_*.txt) echo "pre-commit: $f lleva datos de personas o del servidor"; fallas=1 ;;
+    *.db|*.sqlite|*.sqlite3|*.mdf|*.ldf|*.ndf|*.bak) echo "pre-commit: $f es una base o un respaldo"; fallas=1 ;;
+    *.pdf|*.PDF|*.csv|*.CSV) echo "pre-commit: $f es un PDF o un CSV (reportes, conduces, datos del SIC)"; fallas=1 ;;
+  esac
+  tam=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+  if [ "$tam" -gt 10485760 ]; then
+    echo "pre-commit: $f pesa $tam bytes (mas de 10 MB)"; fallas=1
+  fi
+done
+if git diff --cached -U0 --diff-filter=ACM | grep -E '^\+' | grep -qE '[0-9]{8,10}:[A-Za-z0-9_-]{35}'; then
+  echo "pre-commit: una linea agregada tiene forma de token de Telegram"; fallas=1
+fi
+if [ "$fallas" -ne 0 ]; then
+  echo "pre-commit: commit rechazado. Saque esos archivos del indice (git rm --cached <archivo>) o corrija la linea."
+  exit 1
+fi
+exit 0

@@ -1,0 +1,5 @@
+{
+ "_comentario": "El piloto (10/11/2026, script 022). inicio: desde cuando lo que se registra es operacion (AAAA-MM-DD o AAAA-MM-DD HH:MM, hora de la PC, -04:00). Lo creado antes es prueba y no cuenta en el cierre; vacio = todo es prueba. Se fija hacia adelante: al fijarlo, el servicio marca lo anterior y nunca desmarca solo. fin: hasta que dia (incluido) el Admin puede marcar una REC como prueba desde su ficha; vacio = el piloto sigue. El servicio relee el archivo solo.",
+ "inicio": "",
+ "fin": ""
+}

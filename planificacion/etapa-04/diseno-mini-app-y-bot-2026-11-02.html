@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>La mini app y el bot de recepción · diseño, pantallas y proceso · 02/11/2026</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+  html { font-size: 10.5pt; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1c1f26; line-height: 1.45; margin: 0; }
+  h1 { font-size: 24pt; margin: 0 0 4pt; letter-spacing: -0.3pt; }
+  h2 { font-size: 15pt; margin: 22pt 0 8pt; padding-bottom: 4pt; border-bottom: 2px solid #1f4fd1; color: #16306e; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14pt 0 5pt; color: #16306e; page-break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  .sub { color: #555; font-size: 11pt; margin-bottom: 14pt; }
+  .caja { border: 1px solid #c9d3ea; background: #f3f6fd; border-radius: 6pt; padding: 9pt 11pt; margin: 8pt 0 10pt; page-break-inside: avoid; }
+  .caja b { color: #16306e; }
+  .ojo { border-color: #e3c38a; background: #fff8e8; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.2pt; page-break-inside: auto; }
+  th, td { border: 1px solid #cfd6e4; padding: 3.5pt 5.5pt; vertical-align: top; text-align: left; }
+  th { background: #e8eefb; color: #16306e; }
+  tr { page-break-inside: avoid; }
+  ul, ol { margin: 0 0 8pt 18pt; padding: 0; }
+  li { margin-bottom: 3pt; }
+  .figs { display: flex; flex-wrap: wrap; gap: 8pt; margin: 6pt 0 12pt; page-break-inside: avoid; justify-content: center; }
+  figure { margin: 0; flex: 1 1 0; min-width: 0; page-break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #c3c9d6; border-radius: 6pt; display: block; }
+  figcaption { font-size: 8.5pt; color: #444; margin-top: 3pt; line-height: 1.3; }
+  .tres figure { flex-basis: 25%; max-width: 27%; }
+  .dos figure { flex-basis: 34%; max-width: 36%; }
+  .salto { page-break-before: always; }
+  .pie { font-size: 8.5pt; color: #666; margin-top: 18pt; border-top: 1px solid #ddd; padding-top: 6pt; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f0f2f7; padding: 0 3pt; border-radius: 3pt; }
+  .kpi { display: flex; gap: 8pt; margin: 8pt 0 12pt; }
+  .kpi div { flex: 1; border: 1px solid #c9d3ea; border-radius: 6pt; padding: 7pt 9pt; background: #fafbff; }
+  .kpi b { display: block; font-size: 16pt; color: #16306e; }
+  .kpi span { font-size: 8.5pt; color: #555; }
+  .flujo { display: flex; flex-wrap: wrap; gap: 5pt; margin: 6pt 0 10pt; }
+  .flujo div { flex: 1 1 30%; border: 1px solid #9fb3e6; background: #eef3ff; border-radius: 5pt; padding: 4pt 7pt; font-size: 9pt; }
+  .flujo div b { display: block; color: #16306e; }
+  .chat { background: #dfe7df; border-radius: 8pt; padding: 8pt 10pt; margin: 6pt 0 10pt; page-break-inside: avoid; }
+  .burbuja { background: #fff; border-radius: 8pt; padding: 6pt 9pt; margin: 0 0 7pt; max-width: 86%; font-size: 9pt; box-shadow: 0 1px 1px rgba(0,0,0,.12); white-space: pre-wrap; }
+  .burbuja .hora { display: block; text-align: right; font-size: 7.5pt; color: #888; margin-top: 2pt; }
+  .burbuja .btn { display: block; text-align: center; background: #eaf1ff; color: #1a56db; border-radius: 5pt; margin-top: 5pt; padding: 3pt; font-weight: 600; }
+  .burbuja .pie-ed { color: #888; font-style: italic; font-size: 8.5pt; }
+  .dos-col { display: flex; gap: 10pt; }
+  .dos-col > div { flex: 1; }
+  .seccion { page-break-inside: avoid; }
+  .peso { font-weight: 700; color: #a33; }
+  .leve { font-weight: 700; color: #176b2c; }
+  .medio { font-weight: 700; color: #b06a00; }
+</style>
+</head>
+<body>
+
+<h1>La mini app y el bot de recepción</h1>
+<div class="sub">Diseño, pantallas y proceso, con capturas · servicio de recepción de D PLASTICOS EDISON SRL · 2 de noviembre de 2026 · base para replantear el diseño</div>
+
+<div class="caja">
+<b>Para qué es este documento.</b> Describe la mini app (lo que ve y hace cada persona desde el celular) y el bot de Telegram (los avisos y los botones), pantalla por pantalla y mensaje por mensaje, con el proceso que hay detrás y cómo está programado. No propone un diseño nuevo: deja a la vista todo lo que hoy se muestra, para decidir qué sobra, qué se agrupa y qué cambia de sitio. La sección 6 reúne, pantalla por pantalla, dónde se acumula más carga.
+</div>
+
+<div class="kpi">
+  <div><b>18 pantallas</b><span>en la mini app (7 de tarea, 5 listas, el inicio, el turno, el viaje, entrar, vínculos, «yo»)</span></div>
+  <div><b>22 avisos</b><span>distintos del bot, 10 con botón; 8 se recuerdan y escalan si nadie actúa</span></div>
+  <div><b>5 comandos</b><span>del bot: /start, /vincular, /pendientes, /pc, /ayuda</span></div>
+  <div><b>12 permisos</b><span>por rol del WMS o función del servicio, casi todos por almacén</span></div>
+</div>
+
+<h2>1. El proceso que la mini app acompaña</h2>
+<p>La recepción de mercancía es una cadena de pasos que hacen personas distintas en momentos distintos. La mini app es la pantalla de cada paso; el bot es el que avisa a quien le toca y le pone el botón que abre esa pantalla. El servicio de recepción, que corre en esta PC, es el dueño del proceso: decide los estados, guarda la evidencia y copia al WMS lo que el WMS necesita ver.</p>
+
+<div class="flujo">
+  <div><b>1 · OC con QR</b>Compras imprime la orden desde el WMS; la hoja lleva un QR para el chofer</div>
+  <div><b>2 · «Voy de camino»</b>El chofer escanea el QR y avisa; nace el viaje; la TV y el inicio de la mini app lo muestran</div>
+  <div><b>3 · Conteo provisional</b>El almacén cuenta el estante antes de que llegue el camión (pantalla de conteo)</div>
+  <div><b>4 · Turno en la puerta</b>El chofer escanea el QR de la puerta, marca qué OC trae; nace el turno y el bot avisa</div>
+  <div><b>5 · Atención y REC</b>El encargado atiende el turno y crea la recepción (REC) con lo que vino (pantalla del turno)</div>
+  <div><b>6 · Conteo del estante</b>A ciegas, contra la foto de stock y costo del SIC tomada al iniciar (pantalla de conteo)</div>
+  <div><b>7 · Llegada del camión</b>Se cuenta lo que baja del camión, también a ciegas; averías, faltantes, sobrantes (pantalla de llegada)</div>
+  <div><b>8 · Salida, recuento y diferencias</b>«Camión salió»; si el estante no cuadró, otra persona recuenta; las diferencias se deciden en el WMS</div>
+  <div><b>9 · Entrada en el ERP</b>Compras registra la entrada en el SIC con el id de la REC; el servicio la liga y cierra el paso</div>
+</div>
+
+<table>
+<tr><th style="width:22%">Quién</th><th style="width:38%">Qué hace</th><th>Con qué</th></tr>
+<tr><td>Chofer del proveedor</td><td>Avisa que viene; registra su turno en la puerta y marca la OC; mira la TV; registra su salida</td><td>Páginas públicas por QR (sin cuenta): <code>/oc/…</code> y <code>/t/…</code>. No usa la mini app ni el bot</td></tr>
+<tr><td>Encargado de almacén (rol ALMACEN)</td><td>Atiende el turno, crea la REC, cuenta el estante, cuenta la llegada, marca la salida, recuenta lo de otro</td><td>Mini app desde Telegram; los avisos con botón</td></tr>
+<tr><td>Compras (rol COMPRAS o función compras)</td><td>Autoriza lo no esperado, decide el sobrante, registra la entrada en el SIC</td><td>Mini app (recepción) y correo; aviso de entrada pendiente</td></tr>
+<tr><td>Gerencia / aprobador de ajustes</td><td>Aprueba ajustes de más de RD$ 5,000; recibe el resumen diario</td><td>Hoy en el WMS (módulo Diferencias); el bot avisa con «Ver»</td></tr>
+<tr><td>Auditor (función auditor)</td><td>Toma y cierra investigaciones de diferencias</td><td>WMS; el bot avisa</td></tr>
+<tr><td>Administrador (ADMIN)</td><td>Vincula Telegram de cada usuario, asigna funciones, recibe los escalamientos</td><td>Mini app → Vínculos; el bot</td></tr>
+</table>
+
+<h2>2. Cómo entra cada persona y qué puede hacer</h2>
+<h3>2.1 Las puertas de entrada</h3>
+<ul>
+  <li><b>Dentro de Telegram.</b> El bot pone un botón que abre la mini app como aplicación web de Telegram; la sesión nace sola con los datos firmados que Telegram manda (<code>initData</code>, válidos 24 h). Dentro de Telegram la flecha «atrás» es la nativa y el botón principal de cada pantalla es el MainButton del teléfono.</li>
+  <li><b>En el navegador de la PC.</b> El comando <code>/pc</code> o el botón de un aviso mandan un enlace de un solo uso (<code>/app/pc/&lt;token&gt;</code>, vale 10 minutos) que abre la mini app ya autenticada, en la pantalla que toca.</li>
+  <li><b>Sesión por usuario y contraseña del WMS.</b> La pantalla «Entrar» (<code>/app/entrar</code>) para quien no tiene Telegram vinculado; usa la copia de usuarios que el WMS manda al servicio.</li>
+  <li><b>En desarrollo.</b> <code>/app/dev</code> entra como el usuario de prueba, solo desde esta PC.</li>
+</ul>
+<p>Los usuarios son los del WMS (pestaña de usuarios, copiada al servicio sin contraseñas); el servicio añade las <b>funciones</b> (auditor, aprobador de ajustes, compras, contabilidad), que se asignan desde «Vínculos». Un usuario inactivo no puede nada.</p>
+
+<h3>2.2 Los permisos</h3>
+<table>
+<tr><th>Acción</th><th>Rol del WMS que la tiene</th><th>Función del servicio que la tiene</th><th>Por almacén</th></tr>
+<tr><td>atender (turnos, crear REC, salida)</td><td>ALMACEN</td><td>—</td><td>sí</td></tr>
+<tr><td>contar / recontar</td><td>ALMACEN</td><td>—</td><td>sí</td></tr>
+<tr><td>llegada</td><td>ALMACEN</td><td>—</td><td>sí</td></tr>
+<tr><td>decidir diferencia</td><td>ALMACEN</td><td>—</td><td>sí (hoy se decide en el WMS)</td></tr>
+<tr><td>aprobar ajuste</td><td>GERENCIA</td><td>aprobador_ajustes</td><td>sí</td></tr>
+<tr><td>autorizar no esperado / decidir sobrante</td><td>COMPRAS</td><td>compras</td><td>sí</td></tr>
+<tr><td>investigar</td><td>—</td><td>auditor</td><td>sí</td></tr>
+<tr><td>resumen diario</td><td>COMPRAS, GERENCIA, FINANZAS</td><td>compras, contabilidad, aprobador_ajustes</td><td>no</td></tr>
+<tr><td>administrar (vínculos, funciones)</td><td>solo ADMIN</td><td>—</td><td>no</td></tr>
+<tr><td>ver</td><td>todos los roles</td><td>todas las funciones</td><td>sí</td></tr>
+</table>
+<p>ADMIN puede todo. Las pantallas de tarea exigen el permiso de esa tarea en el almacén de la REC; lo que no se puede hacer se ve pero sin el botón.</p>
+
+<h2>3. Las reglas de diseño que hoy siguen todas las pantallas</h2>
+<p>Desde el 21/10 la navegación no se improvisa en cada pantalla: la define un solo archivo, <code>turnos/plantillas/app/rutas.json</code>, que leen el servicio, la mini app y las pruebas.</p>
+<ul>
+  <li><b>Siete pantallas de destino</b> con dirección fija: inicio, turno, recepción (la ficha), conteo, diferencia, llegada, viaje. Las listas (cola, conteos, llegadas, diferencias, recepciones) son pantallas de apoyo.</li>
+  <li><b>Cada botón del bot abre una pantalla concreta</b> (14 acciones: atender → turno, tomar → conteo, llegada → llegada, verrec → recepción, verviaje → viaje, decidir/rechazar/referencia/investigar/verdif → diferencia, sobrante y rechazar_ne → recepción; aprobar y autorizar_ne actúan desde el bot sin abrir nada).</li>
+  <li><b>Cada aviso sabe qué pantalla abre desde el inicio</b> (22 eventos → pantalla, o ninguna si es informativo).</li>
+  <li><b>«Atrás» siempre existe y es fijo:</b> tarea → ficha → inicio; las listas → inicio; el turno → la cola. Dentro de Telegram el BackButton nativo va a esa dirección, no al historial.</li>
+  <li><b>La anatomía de una pantalla de tarea:</b> el contexto arriba (turno · proveedor · paso), la tarea en medio, una sola acción principal (el botón grande o el MainButton) y lo secundario en «Más acciones» (fotos, soltar, cancelar).</li>
+  <li><b>Sin montos para el piso.</b> Ningún operario ve RD$: la mini app, los textos al finalizar y los avisos al almacén van en cantidades. El dinero vive en el WMS y en los avisos a gerencia.</li>
+  <li><b>Tema claro y oscuro</b> (sigue al de Telegram; <code>?tema=</code> lo fuerza) y guardado por línea en las capturas (cada producto se guarda al pasar al siguiente, sin perder nada si se corta la conexión).</li>
+</ul>
+
+<h2 class="salto">4. Pantalla por pantalla</h2>
+
+<h3>4.1 Inicio: «Para usted ahora» y «Hoy en el almacén»</h3>
+<div class="figs dos">
+  <figure><img src="diseno-2026-11-02/inicio.jpg"><figcaption>El inicio de un encargado (escenario de pruebas): las tareas a medias primero, después lo que le llegó por aviso, con el verbo y el contexto.</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/entrar.jpg"><figcaption>«Entrar» para quien no viene de Telegram: usuario y contraseña del WMS.</figcaption></figure>
+</div>
+<p><b>Qué muestra.</b> Una tarjeta por cosa que la persona tiene que hacer, ordenadas por urgencia: primero lo que tiene a medias (el turno que atiende, el conteo que tomó, la llegada que está contando, su investigación, los viajes en camino), después lo que le llegó por aviso y nadie ha tomado (turnos nuevos, conteos, llegadas listas, diferencias, entradas pendientes). Cada tarjeta lleva un verbo («Continuar el conteo», «Atender el turno»), una línea de contexto (proveedor, productos, turno) y «hace N h». Debajo, <b>«Hoy en el almacén»</b>: cola en espera y en atención, camiones en patio, recepciones de hoy y recibidas, abiertas, conteos, llegadas listas y diferencias abiertas, con enlace a cada lista. Con más de un almacén, un selector arriba. Para el ADMIN, «Administración» al final.</p>
+<p><b>De dónde sale.</b> Las tareas a medias se leen de los estados del servicio (turnos en atención del usuario, conteos tomados o iniciados por él, llegadas en curso, viajes del día); las demás, de los avisos abiertos que recibió (el bot y el inicio comparten la misma lista). Los números de «Hoy» se calculan en cada apertura.</p>
+<p><b>Carga.</b> Es la pantalla con más elementos: en el escenario, 8 tarjetas de tarea más 8 números del día. No agrupa por tipo ni limita cuántas tarjetas muestra; «Hoy en el almacén» siempre se pinta aunque los números sean cero.</p>
+
+<h3>4.2 La cola y el turno</h3>
+<div class="figs dos">
+  <figure><img src="diseno-2026-11-02/cola.jpg"><figcaption>La cola del almacén: los turnos en espera por orden de llegada, en atención y en patio.</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/turno_atencion.jpg"><figcaption>El turno en atención (servicio en vivo, 02/11): datos del chofer y la foto de la factura, y debajo los tres pasos para crear la REC: proveedor, qué trae la factura, no esperados.</figcaption></figure>
+</div>
+<p><b>La cola</b> lista los turnos del día con número, empresa, hora, minutos de espera y quién lo atiende; desde cada uno, «Atender» o «Ver». Con el almacén en modo mini app, la cola del WMS deja de mostrar esos turnos.</p>
+<p><b>El turno</b> es la pantalla más larga del proceso porque junta tres momentos: (1) lo que el chofer registró en la puerta (hora, empresa, chofer, placa o motivo, factura, fotos) y, desde el 02/11, qué OC marcó; (2) el viaje avisado si lo hubo, con sus OC, y la tarjeta para corregir cuál viaje cumple este camión si hay varios en camino del mismo proveedor; (3) la creación de la REC en tres pasos: confirmar el proveedor (búsqueda si el chofer no lo dijo), marcar qué productos de las OC pendientes trae (los de la OC avisada o marcada vienen premarcados; «buscar un mes más atrás» para OC viejas), y lo no esperado sin OC. Al crear la REC, nace el conteo del estante y el turno pasa a «atendido». En «Más acciones»: soltar, rechazar sin OC (con nota para Compras), cancelar.</p>
+<p><b>Carga.</b> Tres bloques y hasta cuatro tarjetas antes del botón «Crear REC»; en un proveedor con muchas OC pendientes, la lista de productos es larga y hay que recorrerla entera para marcar.</p>
+
+<h3>4.3 La ficha de la recepción: siete pasos</h3>
+<div class="figs tres">
+  <figure><img src="diseno-2026-11-02/ficha_estante.jpg"><figcaption>Paso actual: el conteo del estante, con el botón grande «Continuar el conteo».</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/ficha_camion.jpg"><figcaption>Paso actual: la llegada del camión, lista para contar.</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/ficha_hecha.jpg"><figcaption>Todo hecho para el almacén; queda la entrada en el ERP, que es de Compras.</figcaption></figure>
+</div>
+<p><b>Qué muestra.</b> La misma ficha para toda la vida de una REC: cabecera (proveedor, REC, factura, productos, quién la creó y cuándo), los siete pasos en orden con su estado (hecho, actual, pendiente, bloqueado, omitido) y un detalle de una línea por paso, el botón del paso actual y, debajo, los productos de la REC (esperado, recibido, estado por línea), las fotos y «Más acciones» (fotos, cancelar la REC).</p>
+<table>
+<tr><th style="width:20%">Paso</th><th>Qué significa y qué botón pone</th></tr>
+<tr><td>1 · Atención del turno</td><td>Siempre hecho: la REC existe porque alguien atendió el turno. «Ver el turno».</td></tr>
+<tr><td>2 · Conteo del estante</td><td>El primer conteo, a ciegas. «Tomar», «Iniciar» o «Continuar el conteo» según quién lo tenga. Si heredó un provisional, lo dice.</td></tr>
+<tr><td>3 · Llegada del camión</td><td>Se habilita al terminar el conteo del estante (no espera al recuento). «Contar la llegada» / «Continuar la llegada».</td></tr>
+<tr><td>4 · Salida del camión</td><td>Tras recibir: «Camión salió» desde la ficha o el QR del chofer.</td></tr>
+<tr><td>5 · Recuento</td><td>Solo si el estante no cuadró; lo hace otra persona, después de recibir o al día siguiente. Dice por qué nació.</td></tr>
+<tr><td>6 · Diferencias</td><td>Lo que quedó tras el recuento; se decide en el WMS. La ficha enlaza cada una.</td></tr>
+<tr><td>7 · Entrada en el ERP</td><td>Compras registra la entrada en el SIC con el id de la REC; el servicio la liga y lo muestra.</td></tr>
+</table>
+<p><b>Carga.</b> Siete pasos siempre visibles (también los que no aplican todavía), más la tabla de productos y las fotos. En una REC terminada la pantalla es larga y lo útil (quién hizo qué y cuándo) queda repartido en siete líneas de detalle.</p>
+
+<h3 class="salto">4.4 El conteo: existencia, provisional y recuento</h3>
+<div class="figs tres">
+  <figure><img src="diseno-2026-11-02/conteo.jpg"><figcaption>Conteo del estante a ciegas: contador, buscador, una tarjeta por producto con teclado numérico y «Guardar y siguiente».</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/provisional.jpg"><figcaption>El conteo provisional (rótulo morado): el mismo formulario, antes de que llegue el camión.</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/recuento.jpg"><figcaption>El recuento: para otra persona, con «Por qué existe» y el aviso de mercancía recibida sin entrada en el SIC.</figcaption></figure>
+</div>
+<p><b>Qué muestra.</b> Arriba, el rótulo del tipo (ESTANTE · existencia, PROVISIONAL, RECUENTO) con el proveedor y la REC; el contador «n de m contados» con barra; un buscador para saltar al producto que se tiene enfrente; y una tarjeta por producto con el nombre, el código, la unidad, un campo numérico con −1/+1, «agregar suelto en otras presentaciones» (cajas, fardos: el servicio convierte con el factor del SIC) y el total. Nunca muestra el esperado, el stock ni el costo. Cada «Guardar y siguiente» guarda esa línea en el servidor. Al terminar, el resultado: cuántas cuadraron, cuántas menores (se cierran solas bajo el umbral de RD$ 200) y cuántas van a recuento, sin montos. El recuento añade «Por qué existe» (quién contó, cuándo, qué no cuadró) y el aviso «De este producto llegó mercancía que todavía no está en el SIC» cuando aplica.</p>
+<p><b>De dónde sale.</b> Las líneas vienen de la REC (o de las OC del viaje, en el provisional); la foto de stock y costo del SIC se toma al pulsar «Iniciar» y queda congelada; las presentaciones salen de la familia del master en el SIC.</p>
+<p><b>Carga.</b> Es una pantalla de trabajo repetitivo y está hecha para pulgar: pocas cosas por tarjeta. Lo que más pesa es el bloque de explicación del recuento y, en pantallas pequeñas, que la cabecera y el contador ocupan un tercio antes del primer producto.</p>
+
+<h3>4.5 La llegada del camión</h3>
+<div class="figs dos">
+  <figure><img src="diseno-2026-11-02/llegada.jpg"><figcaption>La llegada a ciegas: cantidad recibida y averiada por producto, foto de la avería, no esperados, y el resumen antes de confirmar.</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/llegadas.jpg"><figcaption>La lista de llegadas listas o en curso del almacén.</figcaption></figure>
+</div>
+<p><b>Qué muestra.</b> Por producto, lo recibido y lo averiado (con foto), sin ver el esperado; lo no esperado se agrega aparte y queda retenido hasta que Compras lo autorice. Al confirmar, el servicio clasifica la entrega: completa, incompleta (nace el conduce para el chofer) o con sobrante (lo decide el almacén en la puerta: bonificación o no se recibe), y la REC pasa a «Recibida». La pantalla pide la hora de salida del camión después.</p>
+<p><b>Carga.</b> Parecida al conteo, con dos campos por producto en vez de uno y la foto de la avería; el resumen final repite la lista entera.</p>
+
+<h3>4.6 Las diferencias</h3>
+<div class="figs dos">
+  <figure><img src="diseno-2026-11-02/diferencias.jpg"><figcaption>Las diferencias abiertas del almacén, en el orden en que hay que atenderlas.</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/diferencia.jpg"><figcaption>Una diferencia: la evidencia (conteo y recuento, foto del SIC, lo recibido sin entrada) y el estado; se decide en el WMS.</figcaption></figure>
+</div>
+<p><b>Qué muestra.</b> La lista ordena pendientes primero y dentro de cada grupo la más vieja. La ficha de una diferencia trae el producto, la cantidad (sin monto), quién contó y quién recontó, la foto del SIC, lo recibido sin entrada en el SIC con su detalle, el estado (persistente, ajuste propuesto o aprobado, en investigación, vencida, cerrada) y la referencia del SIC cuando la hay. Desde el 28/10 las decisiones (motivo, ajuste o investigación, aprobación, referencia) se toman en el WMS; la mini app solo avisa y muestra.</p>
+<p><b>Carga.</b> Mucha evidencia en una pantalla que ya no decide nada; para el encargado, el dato útil es «qué pasa con esto y quién lo tiene».</p>
+
+<h3>4.7 El viaje («voy de camino») y las listas</h3>
+<div class="figs tres">
+  <figure><img src="diseno-2026-11-02/viaje.jpg"><figcaption>El viaje avisado por el chofer: OC con su mercancía, hora estimada y el conteo provisional.</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/conteos.jpg"><figcaption>Conteos por tomar o en curso del almacén, provisionales incluidos.</figcaption></figure>
+  <figure><img src="diseno-2026-11-02/recepciones.jpg"><figcaption>Las recepciones de hoy y las que siguen abiertas, cada una con su ficha.</figcaption></figure>
+</div>
+<p><b>El viaje</b> es la pantalla de «Preparar la llegada»: qué OC vienen y con qué productos, a qué hora se espera, el conteo provisional (contar ahora, continuar, ver) y «Cancelar el viaje» en Más acciones. <b>Las listas</b> (cola, conteos, llegadas, diferencias, recepciones) tienen la misma forma: una tarjeta por elemento con estado y quién lo tiene, y el selector de almacén cuando hay más de uno.</p>
+
+<h3>4.8 Lo que el chofer ve (fuera de la mini app)</h3>
+<div class="figs dos">
+  <figure><img src="diseno-2026-11-02/oc_chofer.jpg"><figcaption>La página de la OC con QR: lo que falta por entregar, las otras OC abiertas del proveedor y «Voy de camino».</figcaption></figure>
+</div>
+<p>El chofer nunca entra a la mini app: usa dos páginas públicas por QR. La de la OC, al salir del proveedor, para avisar que viene (con la ubicación del celular o una hora a mano). La de la puerta, al llegar, para registrar el turno: nombre, placa o motivo, empresa, qué OC trae (las avisadas y las últimas 5 abiertas), factura y foto; después le muestra su número, le avisa cuando lo llaman y le deja registrar la salida. Ninguna de las dos muestra existencias ni precios.</p>
+
+<h2 class="salto">5. El bot de Telegram</h2>
+<h3>5.1 Qué es y qué no es</h3>
+<p>El bot es <b>el único receptor</b> de Telegram del servicio: recibe los comandos y los toques de botón y los convierte en acciones del servicio. <b>No decide nada del proceso</b> y no «conversa»: cada módulo registra sus acciones («tomar», «atender», «aprobar»…) y el bot solo las llama con el perfil de quien tocó. Siempre contesta el botón (el aviso corto que Telegram muestra arriba) y, cuando la acción cierra un evento, el mensaje original se edita («Lo tomó Pedro a las 10:45») para que nadie más lo intente.</p>
+<table>
+<tr><th style="width:24%">Comando</th><th>Qué hace</th></tr>
+<tr><td><code>/start</code> y <code>/start v_123456</code></td><td>Saludo; con el código del enlace profundo, vincula este Telegram con el usuario.</td></tr>
+<tr><td><code>/vincular 123456</code></td><td>Vincula con el código de 6 dígitos que el ADMIN generó en «Vínculos» (caduca; un solo uso).</td></tr>
+<tr><td><code>/pendientes</code></td><td>Reenvía lo que esta persona tiene por hacer: cada evento abierto con sus botones (hasta 10; el resto, en la mini app).</td></tr>
+<tr><td><code>/pc</code></td><td>Un enlace de un solo uso (10 minutos) para seguir en el navegador de la PC.</td></tr>
+<tr><td><code>/ayuda</code></td><td>Los comandos.</td></tr>
+</table>
+
+<h3>5.2 Cómo está programado</h3>
+<div>
+<div>
+<p><b>Módulos (todos en <code>turnos/</code>, Python, sin dependencias externas para Telegram).</b></p>
+<ul>
+  <li><code>telegram_api.py</code>: el cliente del Bot API con la biblioteca estándar (getUpdates con espera larga, sendMessage con teclado en línea, editMessageText, answerCallbackQuery, webhook). Conexión viva por hilo, tres reintentos; nunca escribe el token en los registros.</li>
+  <li><code>bot.py</code>: recibe los updates (getUpdates en desarrollo, webhook propio en producción), separa comandos de botones, resuelve el perfil por Telegram y llama a la acción registrada. El <i>callback_data</i> de cada botón es <code>accion:datos</code> (64 caracteres máximo). El offset de lectura se guarda en la base.</li>
+  <li><code>eventos.py</code> (el avisador): <b>emitir</b> un evento con su regla de destinatarios (rol, función, almacén, excluir a alguien), programar el aviso, el recordatorio y el escalamiento; <b>atender</b> cuando alguien actúa (cancela lo pendiente y programa la edición); <b>despachar</b> lo que toca (un hilo cada 5 s).</li>
+  <li><code>repositorio_av.py</code>: eventos, avisos y mensajes en SQL Server (quién, cuándo, qué se mandó, con qué id de mensaje).</li>
+  <li><code>salidas.py</code>: por dónde sale: Telegram directo, correo, o el flujo de n8n (que solo entrega y devuelve el id del mensaje).</li>
+  <li><code>resumen.py</code>: el resumen diario de las 18:30 (texto para Telegram, HTML para el correo).</li>
+  <li><code>telegram_falso.py</code>: un Telegram simulado para las pruebas; ningún banco toca el bot real.</li>
+</ul>
+</div>
+<div>
+<p><b>El ciclo de un aviso.</b></p>
+<ol>
+  <li>Un módulo del proceso emite un evento: tipo, entidad (turno, conteo, REC, diferencia), almacén, texto, botones y regla de destinatarios.</li>
+  <li>El avisador busca a quién va (por rol y función, en ese almacén) y programa un aviso por persona, más el recordatorio a los <i>recordar_min</i> y el escalamiento a <i>escalar_a</i> a los <i>escalar_min</i>, según <code>avisos.json</code>.</li>
+  <li>El hilo despachador manda lo que toca; si Telegram falla, reintenta a los 10 s, 1, 5, 15 y 60 minutos, y después lo da por fallido y avisa al ADMIN.</li>
+  <li>Alguien toca el botón: el bot ejecuta la acción, contesta el toque y atiende el evento: los recordatorios pendientes se cancelan y cada mensaje enviado se edita con quién lo hizo y a qué hora.</li>
+  <li>Un evento <b>informativo</b> (no espera a nadie) se cierra solo cuando salió su último aviso y no se queda en «pendientes».</li>
+</ol>
+<p><b>Los enlaces a la mini app.</b> Cada botón que abre una pantalla manda un enlace de un solo uso (<code>/app/pc/&lt;token&gt;?ir=…</code>) construido con <code>rutas.json</code>; dentro de Telegram la mini app se abre como aplicación web.</p>
+</div>
+</div>
+
+<h3>5.3 El catálogo de avisos</h3>
+<p>Los 22 eventos, con quién los recibe, qué dice el mensaje (el texto real que genera el código, resumido), el botón y los plazos de <code>avisos.json</code>. «Inf.» marca los informativos.</p>
+<table>
+<tr><th style="width:16%">Evento</th><th style="width:16%">A quién</th><th>Mensaje (la primera línea) y botón</th><th style="width:11%">Recuerda</th><th style="width:13%">Escala</th></tr>
+<tr><td>turno.nuevo</td><td>ALMACEN del almacén</td><td><b>Turno 7</b> · almacén 101 / Dice venir de: … / Llegó 10:35 · placa · factura / Dice traer la OC … · <i>Atender</i></td><td>10 min</td><td>30 min → ADMIN</td></tr>
+<tr><td>turno.rechazado</td><td>Compras (correo)</td><td>Turno N · rechazado sin OC por … · nota. Inf.</td><td>—</td><td>—</td></tr>
+<tr><td>conteo.asignar</td><td>ALMACEN del almacén</td><td><b>Conteo de existencia</b> · 101 · PLASTIFAR · 8 productos / REC-… · <i>Tomar</i></td><td>10 min</td><td>30 min → ADMIN</td></tr>
+<tr><td>conteo.asignar (provisional)</td><td>ALMACEN del almacén</td><td><b>Conteo provisional</b> · 101 · proveedor · n productos · viene de camino · <i>Tomar</i></td><td>10 min</td><td>30 min → ADMIN</td></tr>
+<tr><td>conteo.recuento</td><td>ALMACEN, menos quien contó</td><td><b>Recuento</b> · 101 · proveedor · n productos · lo contó Ana / RCT-… · <i>Tomar</i></td><td>4 h</td><td>24 h → ADMIN</td></tr>
+<tr><td>conteo.tomado</td><td>quien lo emitió</td><td>Edición del aviso: «lo tomó Pedro a las 10:45».</td><td>—</td><td>—</td></tr>
+<tr><td>llegada.lista</td><td>quien atendió el turno</td><td><b>Llegada lista para contar</b> · 101 · proveedor · n productos / REC-… · <i>Contar llegada</i></td><td>20 min</td><td>60 min → ADMIN</td></tr>
+<tr><td>diferencia.decidir</td><td>ALMACEN del almacén</td><td><b>Diferencia por decidir</b> · 101 · proveedor / producto · −1 PAQUETE / RCT-… / Se decide en el WMS · <i>Ver</i></td><td>30 min</td><td>2 h → ADMIN</td></tr>
+<tr><td>ajuste.aprobar</td><td>GERENCIA / aprobador</td><td><b>Ajuste RD$ 7,250</b> · producto −3 · motivo: … · <i>Ver</i></td><td>2 h</td><td>24 h → ADMIN</td></tr>
+<tr><td>ajuste.referencia</td><td>quien decidió</td><td><b>Ajuste aprobado</b> · producto · falta la referencia del SIC · <i>Ver</i></td><td>24 h</td><td>72 h → auditor</td></tr>
+<tr><td>investigacion.asignada</td><td>auditor</td><td><b>Investigación</b> · producto · vence dd/mm · <i>Ver</i></td><td>4 h</td><td>24 h → aprobador</td></tr>
+<tr><td>investigacion.vence</td><td>auditor</td><td><b>Investigación vence mañana</b> / <b>vencida</b> · sigue abierta. Inf.</td><td>—</td><td>—</td></tr>
+<tr><td>no_esperado.autorizar</td><td>COMPRAS / compras</td><td><b>No esperado</b> · proveedor · producto / REC-… · <i>Autorizar</i> / <i>Rechazar</i></td><td>4 h</td><td>24 h → aprobador</td></tr>
+<tr><td>entrega.incompleta</td><td>Compras (correo)</td><td><b>Entrega incompleta</b> · proveedor · n producto(s) · conduce 📷. Inf.</td><td>—</td><td>—</td></tr>
+<tr><td>entrega.sobrante</td><td>Compras</td><td><b>Llegó de más</b> · proveedor / bonificación: … / no recibido: … Inf.</td><td>—</td><td>—</td></tr>
+<tr><td>diferencia.menor_acumulada</td><td>ALMACEN</td><td>Diferencias menores acumuladas · producto · RD$ en 30 días. Inf.</td><td>—</td><td>—</td></tr>
+<tr><td>viaje.en_camino</td><td>ALMACEN del almacén</td><td>🚚 <b>PLASTIFAR SA</b> viene de camino · OC … · llegada estimada ~HH:MM · avisó a las … · conteo provisional por tomar · <i>Ver</i> / <i>Tomar el conteo</i>. Inf.</td><td>—</td><td>—</td></tr>
+<tr><td>viaje.vencido</td><td>ALMACEN del almacén</td><td>El aviso de <b>…</b> venció sin que llegara el camión · <i>Ver</i>. Inf.</td><td>—</td><td>—</td></tr>
+<tr><td>entrada.pendiente</td><td>COMPRAS / compras</td><td><b>Entrada en el ERP pendiente</b> · 101 · proveedor · recibida el …, hace 2 días hábiles / ponga REC-… en Referencia · <i>Ver REC</i></td><td>24 h</td><td>72 h → aprobador</td></tr>
+<tr><td>entrada.ligada</td><td>quien recibió</td><td>Entrada del ERP ligada · REC-… · entrada N del … por referencia/OC · <i>Ver</i>. Inf.</td><td>—</td><td>—</td></tr>
+<tr><td>resumen.diario</td><td>gerencia (Telegram), compras y contabilidad (correo)</td><td>El resumen del día a las 18:30: turnos, REC, conteos, diferencias, entregas y lo que sigue abierto. Inf.</td><td>—</td><td>—</td></tr>
+<tr><td>vinculo.nuevo · respaldo.fallido</td><td>ADMIN</td><td>Quién vinculó su Telegram; un respaldo de la base que falló. Inf.</td><td>—</td><td>—</td></tr>
+</table>
+
+<h3>5.4 Cómo se ven (mensajes reales del escenario de pruebas)</h3>
+<div class="dos-col">
+<div class="chat">
+<div class="burbuja"><b>Turno 7</b> · almacén 101
+Dice venir de: COMERCIAL MIDA
+Llegó 10:35 · placa L421877 · factura M-5501<span class="btn">Atender</span><span class="hora">10:35</span></div>
+<div class="burbuja">Recordatorio · <b>Turno 7</b> · almacén 101
+Dice venir de: COMERCIAL MIDA
+Llegó 10:35 · placa L421877 · factura M-5501<span class="btn">Atender</span><span class="hora">10:45</span></div>
+<div class="burbuja">Sin atender desde hace 30 min · <b>Turno 7</b> · almacén 101
+Dice venir de: COMERCIAL MIDA
+Llegó 10:35 · placa L421877 · factura M-5501<span class="btn">Atender</span><span class="hora">11:05 · al ADMIN</span></div>
+<div class="burbuja"><span class="pie-ed">Turno 7 · lo atendió Clara Inventada a las 11:07</span><span class="hora">el mensaje original, editado</span></div>
+</div>
+<div class="chat">
+<div class="burbuja"><b>Llegada lista para contar</b> · 101 · PLASTIFAR SA · 2 productos
+REC-20261020-0905-001<span class="btn">Contar llegada</span><span class="hora">09:12</span></div>
+<div class="burbuja"><b>Diferencia por decidir</b> · 101 · PLASTIFAR SA
+BANDEJA #1 BLANCA · −1 PAQUETE
+RCT-20261020-0920-001
+Se decide en el WMS: Recepción → Diferencias.<span class="btn">Ver</span><span class="hora">09:24</span></div>
+<div class="burbuja">🚚 <b>FUNDAS RODRIGUEZ</b> viene de camino · almacén 101 · OC 10102390 · llegada estimada ~14:20 · avisó a las 13:20 · conteo provisional PRV-20261020-1320-001 por tomar (1 productos)<span class="btn">Ver</span><span class="btn">Tomar el conteo</span><span class="hora">13:20</span></div>
+</div>
+</div>
+<p>Cada turno sin atender genera hasta tres mensajes a cada encargado en media hora (el aviso, el recordatorio y el escalamiento, que además llega al ADMIN). Un conteo, lo mismo. Con tres o cuatro camiones en una mañana, un encargado recibe fácilmente 15 o 20 mensajes del bot.</p>
+
+<h2 class="salto">6. Dónde se acumula la carga</h2>
+<p>Lo que sigue no decide nada: es el inventario de lo que cada pantalla y el bot ponen delante de la persona, para discutir qué sobra, qué se esconde detrás de un toque y qué se agrupa. La columna «Peso» es una apreciación: <span class="leve">leve</span>, <span class="medio">medio</span>, <span class="peso">alto</span>.</p>
+<table>
+<tr><th style="width:15%">Pantalla</th><th style="width:7%">Peso</th><th>Qué se muestra hoy</th><th style="width:34%">Opciones que se podrían discutir</th></tr>
+<tr><td>Inicio</td><td class="peso">alto</td><td>Todas las tareas (propias y del equipo) en tarjetas iguales; 8 números del día; administración.</td><td>Separar «lo mío» de «del equipo»; limitar a 3–5 tarjetas y «ver todo»; esconder «Hoy en el almacén» detrás de un toque o mostrar solo lo que no es cero.</td></tr>
+<tr><td>Turno</td><td class="peso">alto</td><td>Datos del chofer, fotos, viaje y corrección del viaje, 3 pasos para la REC, lista completa de productos pendientes, no esperados, más acciones.</td><td>Un paso por pantalla (proveedor → productos → no esperados); con OC marcada en la puerta, proponer la REC lista para confirmar; fotos y viaje plegados.</td></tr>
+<tr><td>Ficha de la REC</td><td class="medio">medio</td><td>Cabecera, 7 pasos siempre visibles con detalle, productos, fotos, más acciones.</td><td>Mostrar el paso actual grande y los demás plegados en una línea; los productos solo cuando aporten (hasta la llegada).</td></tr>
+<tr><td>Conteo / recuento</td><td class="leve">leve</td><td>Cabecera, contador, buscador, una tarjeta por producto, resultado al final.</td><td>Cabecera más corta; en el recuento, «Por qué existe» plegado; el aviso «sin entrada en el SIC» como marca junto al producto.</td></tr>
+<tr><td>Llegada</td><td class="medio">medio</td><td>Dos campos por producto, foto de avería, no esperados, resumen completo antes de confirmar.</td><td>Resumen solo de lo que difiere; la foto de avería en un toque; no esperados en un paso aparte.</td></tr>
+<tr><td>Diferencia</td><td class="medio">medio</td><td>Toda la evidencia aunque ya no se decide aquí.</td><td>Estado y quién lo tiene arriba; la evidencia plegada.</td></tr>
+<tr><td>Viaje</td><td class="leve">leve</td><td>OC con productos, hora, conteo provisional, cancelar.</td><td>—</td></tr>
+<tr><td>Listas</td><td class="leve">leve</td><td>Una tarjeta por elemento; selector de almacén.</td><td>Filtros «míos / todos» donde haya muchos.</td></tr>
+<tr><td>Bot</td><td class="peso">alto</td><td>Hasta 3 mensajes por evento sin atender; un mensaje por persona del rol; cada aviso con el id (REC-…, RCT-…) y el almacén.</td><td>Un solo mensaje por evento que se edita en vez de repetirse; agrupar los avisos de la misma REC; el id al final y en pequeño; recordatorios solo para quien tiene algo a medias.</td></tr>
+</table>
+
+<div class="caja ojo">
+<b>Tres cosas que conviene decidir antes de rediseñar.</b> (1) Quién es el usuario principal de cada pantalla: el encargado en movimiento o el supervisor que revisa. (2) Qué debe ver el piso y qué no (hoy: cantidades sí, montos no; chofer y placa en la TV sí, factura no). (3) Cuánto ruido acepta el equipo en Telegram: los plazos de recordatorio y escalamiento están en un archivo y se cambian sin programar.
+</div>
+
+<h2>7. Anexo: dónde vive cada cosa</h2>
+<table>
+<tr><th style="width:28%">Archivo</th><th>Qué contiene</th></tr>
+<tr><td><code>turnos/miniapp.py</code></td><td>Las rutas de la mini app (sesión, inicio, cola, turno, recepción, conteo, llegada, diferencias, viaje, vínculos) y la construcción del inicio.</td></tr>
+<tr><td><code>turnos/plantillas/app/*.html</code>, <code>captura.js</code></td><td>Una plantilla por pantalla sobre <code>base.html</code> (cabecera, atrás, tema, MainButton); el guardado por línea.</td></tr>
+<tr><td><code>turnos/ficha.py</code></td><td>Los siete pasos de la ficha y el orden de «Para usted ahora» (reglas puras).</td></tr>
+<tr><td><code>turnos/plantillas/app/rutas.json</code></td><td>Pantallas, acciones de botones y evento → pantalla.</td></tr>
+<tr><td><code>turnos/identidad.py</code></td><td>Usuarios, roles, funciones, permisos, sesiones, enlaces de un solo uso, vínculos de Telegram.</td></tr>
+<tr><td><code>turnos/bot.py</code>, <code>telegram_api.py</code>, <code>eventos.py</code>, <code>repositorio_av.py</code>, <code>salidas.py</code>, <code>resumen.py</code></td><td>El bot y los avisos (sección 5).</td></tr>
+<tr><td><code>turnos/parametros/avisos.json</code></td><td>Plazos de recordatorio y escalamiento por evento, informativos, reintentos, hora del resumen.</td></tr>
+<tr><td><code>turnos/atencion.py</code>, <code>existencia.py</code>, <code>llegada.py</code>, <code>recibo.py</code>, <code>resolucion.py</code>, <code>viajes.py</code>, <code>entradas.py</code></td><td>El proceso: cada módulo decide sus estados y emite sus avisos.</td></tr>
+<tr><td><code>turnos/banco_miniapp.py</code>, <code>banco_navegacion.py</code>, <code>banco_avisos.py</code>, <code>banco_bot.py</code>, <code>banco_render.js</code></td><td>Las pruebas: pantallas, navegación, el catálogo entero de avisos con los plazos reales, el bot con un Telegram simulado.</td></tr>
+<tr><td><code>turnos/escenario_capturas.py</code></td><td>El día de trabajo simulado del que salen las capturas de este documento.</td></tr>
+</table>
+
+<p class="pie">Generado el 02/11/2026 desde el repositorio (rama corte-3). Las capturas son del escenario de pruebas (datos de mentira sobre Recepcion_pruebas); los textos de los avisos son los que genera el código. El SIC solo se lee; nada de prueba entra en producción.</p>
+</body>
+</html>

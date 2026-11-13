@@ -1,0 +1,150 @@
+{% extends "app/base.html" %}
+{% block titulo %}{{ c.conteo_id }} · Recepción{% endblock %}
+{% set es_recuento = c.tipo == 'recuento' %}
+{% set es_prv = c.provisional and not c.rec_id %}
+{% set que = 'Recuento' if es_recuento else ('Conteo previo' if es_prv else 'Estante') %}
+{# L1 (04/11): una sola cabecera con el color y el ícono del modo (antes, cabecera + franja + tarjeta con lo mismo) #}
+{% block modo %}rotulo {{ 'recuento' if es_recuento else ('provisional' if es_prv else 'estante') }}{% endblock %}
+{% block icono %}<span class="ico" aria-hidden="true">{{ '🔁' if es_recuento else ('🚚' if es_prv else '🗄️') }}</span>{% endblock %}
+{% block cabecera %}{{ que }} · {{ c.rec.proveedor_nombre }}{% endblock %}
+{% block contexto %}<span class="ctx">{% if es_prv %}antes de que llegue el camión{% else %}{% if c.rec.turno_numero %}Turno {{ c.rec.turno_numero }} · {% endif %}{{ c.lineas|length }} producto{{ '' if c.lineas|length == 1 else 's' }}{% endif %}{% if c.estado not in ('Iniciado',) %} · {{ c.estado|lower }}{% endif %}</span>{% endblock %}
+{% block cuerpo %}
+{% set hay_aviso = error or mensaje or c.motivo_cierre or es_prv or c.heredado or (es_recuento and c.padre) %}
+{% if hay_aviso %}
+<div class="tarjeta">
+  {% if error %}<p class="aviso mal" style="margin:0 0 8px">{{ error }}</p>{% endif %}
+  {% if mensaje %}<p class="aviso ok" style="margin:0 0 8px">{{ mensaje }}</p>{% endif %}
+  {% if c.motivo_cierre %}<p class="aviso" style="margin:0 0 8px">{{ c.motivo_cierre }}</p>{% endif %}
+  {% if es_prv %}
+    {% if c.estado == 'Confirmado' %}<p class="aviso ok" style="margin:0" data-prv-destino="confirmado">Ya es el conteo de la <a href="{{ url_for('app.conteo', conteo_id=c.heredado_por) }}">recepción</a>: el SIC no cambió.</p>
+    {% elif c.estado == 'Cancelado' %}<p class="aviso mal" style="margin:0" data-prv-destino="descartado">Descartado: {{ c.descartado_motivo }}.</p>
+    {% elif c.estado == 'Finalizado' %}<p class="aviso" style="margin:0" data-prv-destino="espera">Contado. Vale cuando llegue el camión, si el SIC no cambió.</p>
+    {% else %}<p class="sombra" style="margin:0">Viene de camino{% if c.viaje and c.viaje.llegada_estimada %} · llega ~{{ c.viaje.llegada_estimada.strftime('%H:%M') }}{% endif %}. Vale si el SIC no cambia antes de que llegue.</p>{% endif %}
+    {% if c.viaje %}<p class="sombra" style="margin:6px 0 0"><a href="{{ url_for('app.viaje', viaje_id=c.viaje_id) }}">Ver el viaje ›</a></p>{% endif %}
+  {% elif c.heredado %}<p class="aviso ok" style="margin:0" data-heredado="{{ c.heredado.conteo_id }}">Ya contado antes de llegar: el SIC no cambió.</p>{% endif %}
+  {% if es_recuento and c.padre %}
+  {# 29/10: la trazabilidad del recuento: por qué nació, de qué conteo, quién lo tomó y lo hizo; no frena la recepción. Plegada. #}
+  <details class="mas" style="margin:0" data-porque><summary>¿Por qué este recuento?</summary>
+  <div class="aviso" style="margin:0 0 12px" data-trazabilidad="{{ c.padre.conteo_id }}">El conteo{% if c.padre_nombre %} de {{ c.padre_nombre }}{% endif %}{% if c.padre.finalizado_en %} ({{ c.padre.finalizado_en.strftime('%d/%m %H:%M') }}){% endif %} no cuadró en {{ c.lineas|length }} producto{{ '' if c.lineas|length == 1 else 's' }}: los cuenta otra persona.{% if c.tomado_en and c.asignado_nombre %} Lo tomó {{ c.asignado_nombre }} el {{ c.tomado_en.strftime('%d/%m %H:%M') }}.{% endif %}
+    {% if c.rec and c.rec.estado == 'Recibida' %}<br>La recepción ya se recibió{% if c.rec.entrada_erp == 'ligada' %} y la entrada ya está en el SIC.{% else %}; su entrada todavía no está en el SIC.{% endif %}{% elif c.rec and c.rec.rec_id %}<br>No frena la llegada del camión.{% endif %}</div>
+  </details>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if c.estado == 'Por tomar' and puede('recontar' if es_recuento else 'contar', c.almacen) %}
+<div class="tarjeta">
+  <form method="post" action="{{ url_for('app.conteo_tomar', conteo_id=c.conteo_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="grande" data-principal>Tomar este {{ 'recuento' if es_recuento else 'conteo' }}</button></form>
+  {% if es_recuento %}<p class="sombra" style="margin:8px 0 0">Lo cuenta otra persona, no quien contó primero.{% if parametros.recuento_misma_persona %} <b>Desarrollo:</b> el parámetro deja recontar a la misma persona.{% endif %}</p>{% endif %}
+</div>
+{% elif c.estado == 'Tomado' and mio %}
+<div class="tarjeta">
+  <form method="post" action="{{ url_for('app.conteo_iniciar', conteo_id=c.conteo_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="grande" data-principal>Iniciar el {{ 'recuento' if es_recuento else 'conteo' }}</button></form>
+  <p class="sombra" style="margin:8px 0 0">Inícielo frente a la mercancía.</p>
+</div>
+{% elif c.estado == 'Tomado' %}
+<div class="tarjeta"><p style="margin:0">Lo tiene <b>{{ c.asignado_nombre }}</b>.</p></div>
+{% endif %}
+
+{% if c.estado == 'Iniciado' and mio %}
+{# ── la captura a ciegas (F7): una lista con un producto abierto; cada línea se guarda sola. Sin esperado, sin stock, sin montos, sin el primer conteo. ── #}
+<div class="fijo">
+  <div class="contador"><span id="contador">0 de {{ c.lineas|length }} contados</span><span id="faltan" class="sombra" style="font-size:15px"></span></div>
+  <div class="barra" id="barra"><div></div></div>
+  <input type="search" id="buscar" class="buscar" placeholder="Buscar producto" autocomplete="off">
+  <div class="nav-uno"><button type="button" class="sec" id="btn-anterior">‹ Anterior</button><button type="button" class="sec" id="btn-siguiente">Siguiente ›</button></div>
+</div>
+<form method="post" action="{{ url_for('app.conteo_guardar', conteo_id=c.conteo_id) }}" id="fconteo" data-captura-form class="uno">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<details class="ayuda" data-ayuda><summary>? Cómo contar</summary><ul><li>Vacío = sin contar; 0 = no hay.</li><li>No se muestra lo esperado.</li>{% if es_recuento %}<li>Solo los que no cuadraron.</li>{% endif %}</ul></details>
+{% for l in c.lineas %}
+{% set pres = c.presentaciones.get(l.master_id) or [] %}
+{% set contado = l.fisico_total is not none %}
+<div class="producto" data-producto data-m="{{ l.master_id }}" data-estado="{{ 'cero' if (contado and l.fisico_total == 0) else ('guardado' if contado else 'sin_contar') }}" data-contado="{{ '1' if contado else '0' }}" data-cero="{{ '1' if (contado and l.fisico_total == 0) else '0' }}" data-buscar="{{ (l.descripcion or '') ~ ' ' ~ l.master_id }}">
+  <div class="p-cab">
+    <div><div class="p-nombre">{{ l.descripcion or l.master_id }}</div><div class="p-codigo">#{{ l.master_id }}</div></div>
+    <div><span class="p-check check"></span> <span class="p-estado etiqueta">sin contar</span></div>
+  </div>
+  <div class="p-cuerpo">
+    {% if l.recibido_sin_sic %}<div class="aviso" style="margin:10px 0" data-sin-sic="{{ l.master_id }}">Cuente también lo recibido que todavía no está en el SIC.</div>{% endif %}
+    {% for p in pres if p.articulo_id == l.master_id %}
+    {% set previo = (l.presentaciones | selectattr('articulo_id', 'equalto', p.articulo_id) | list | first) %}
+    <div class="cantidad">
+      <button type="button" class="paso" data-paso="-1" data-para="c_{{ l.master_id }}" aria-label="menos uno">−1</button>
+      <input type="text" inputmode="decimal" enterkeyhint="next" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" name="c_{{ l.master_id }}" data-captura data-cuenta="1" data-factor="1" aria-label="cantidad en {{ l.umb or 'unidad' }}"
+             value="{{ ('%g'|format(previo.cantidad)) if previo and previo.cantidad is not none else '' }}">
+      <button type="button" class="paso" data-paso="1" data-para="c_{{ l.master_id }}" aria-label="más uno">+1</button>
+      <span class="unidad">{{ l.umb or 'unidad' }}</span>
+    </div>
+    {% endfor %}
+    {% set otras = pres | rejectattr('articulo_id', 'equalto', l.master_id) | list %}
+    {% if otras %}
+    <button type="button" class="sec" data-mas-pres style="margin-top:10px">+ Suelto en otras presentaciones</button>
+    <div class="p-pres">
+      {% for p in otras %}
+      {% set previo = (l.presentaciones | selectattr('articulo_id', 'equalto', p.articulo_id) | list | first) %}
+      <label><input type="text" inputmode="decimal" enterkeyhint="next" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" name="p_{{ l.master_id }}_{{ p.articulo_id }}" data-captura data-cuenta="1" data-factor="{{ p.factor }}"
+                    value="{{ ('%g'|format(previo.cantidad)) if previo and previo.cantidad is not none else '' }}"> <span>{{ p.descripcion or p.articulo_id }} <span class="sombra">{% if p.factor and p.factor < 1 %}· {{ (1 / p.factor)|round|int }} por {{ l.umb or 'unidad' }}{% else %}×{{ '%g'|format(p.factor) }} {{ l.umb or 'unidad' }}{% endif %}</span></span></label>
+      {% endfor %}
+    </div>
+    <div class="p-total sombra">total en {{ l.umb or 'unidad' }}: <b>{{ '%g'|format(l.fisico_total) if contado else '—' }}</b></div>
+    {% endif %}
+    <div class="p-cero">en cero · ¿seguro que no hay?</div>
+    <div class="p-msj"></div>
+    <div class="p-acciones"><button type="button" data-guardar>Guardar y siguiente</button></div>
+  </div>
+</div>
+{% endfor %}
+<div class="tarjeta fila" hidden>{# L1: el botón va en la barra de abajo (o el MainButton de Telegram); este queda para captura.js #}
+  <button type="button" id="btn-finalizar" aria-disabled="true">{{ 'Finalizar recuento' if es_recuento else ('Terminar el conteo previo' if es_prv else 'Finalizar conteo') }}</button>
+</div>
+</form>
+<div class="panel" id="panel-ceros" role="dialog" aria-modal="true">
+  <div class="caja">
+    <h2 id="panel-titulo">Productos en cero</h2>
+    <p class="sombra">En cero = no hay nada. Después no se corrige.</p>
+    <ul id="lista-ceros"></ul>
+    <div class="fila" style="margin-top:10px"><button type="button" class="sec" id="btn-revisar" style="flex:1">Volver a revisarlos</button><button type="button" id="btn-confirmar" style="flex:1">Confirmar</button></div>
+  </div>
+</div>
+<div class="barra-pie"><button type="button" onclick="CAP.finalizar()">{{ 'Finalizar recuento' if es_recuento else ('Terminar el conteo previo' if es_prv else 'Finalizar conteo') }}</button></div>
+{% elif c.estado == 'Iniciado' %}
+<div class="tarjeta"><p style="margin:0">Lo está contando <b>{{ c.asignado_nombre }}</b>.</p></div>
+{% endif %}
+
+{% if c.estado not in ('Por tomar', 'Tomado', 'Iniciado') %}
+<div class="tarjeta">
+  <h2>{{ 'Lo contado (antes del camión)' if es_prv else 'Resultado' }}{% if c.finalizado_en %} <span class="sombra" style="font-weight:400;font-size:15px">· {{ c.contado_nombre }} {{ c.finalizado_en.strftime('%H:%M') }}</span>{% endif %}</h2>
+  <table>
+    <tr><th>Producto</th><th style="text-align:right">Contado</th><th style="text-align:right">Dif.</th><th></th></tr>
+    {% for l in c.lineas %}
+    <tr><td><b>{{ l.descripcion or l.master_id }}</b></td>
+        <td style="text-align:right">{{ '%g'|format(l.fisico_total) if l.fisico_total is not none else '—' }}</td>
+        <td style="text-align:right{% if l.diferencia %};font-weight:800;color:var(--ambar){% endif %}">{% if l.diferencia is not none %}{{ '%+g'|format(l.diferencia) }}{% else %}—{% endif %}</td>
+        <td><span class="etiqueta{% if l.estado_linea == 'cerrada' %} ok{% endif %}">{{ l.estado_linea.replace('_', ' ') }}</span></td></tr>
+    {% endfor %}
+  </table>
+  {% if (c.lineas | selectattr('recibido_sin_sic') | list) %}<p class="sombra" style="margin:8px 0 0" data-sin-sic-nota>Medido contra el SIC más lo recibido que todavía no tiene entrada.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if (c.estado in ('Tomado', 'Iniciado') and (mio or perfil.es_admin)) or c.hijos %}
+<details class="mas" data-mas-acciones>
+  <summary>Más acciones</summary>
+  <div class="fila">
+    {% if c.estado in ('Tomado', 'Iniciado') and (mio or perfil.es_admin) %}
+    <form method="post" action="{{ url_for('app.conteo_soltar', conteo_id=c.conteo_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec">Soltar (vuelve a «por tomar»)</button></form>
+    {% endif %}
+    {% for h in c.hijos %}<a class="boton sec" href="{{ url_for('app.conteo', conteo_id=h.conteo_id) }}">Recuento ({{ h.estado|lower }})</a>{% endfor %}
+  </div>
+</details>
+{% endif %}
+{% endblock %}
+{% block pie %}
+{% if c.estado == 'Iniciado' and mio %}
+<script>
+var CAP = Captura.iniciar({ tipo: 'conteo', unoALaVez: true, urlGuardar: {{ url_for('app.conteo_guardar', conteo_id=c.conteo_id)|tojson }}, urlFinalizar: {{ url_for('app.conteo_finalizar', conteo_id=c.conteo_id)|tojson }},
+                            csrf: {{ csrf|tojson }}, textoFinalizar: {{ ('Finalizar recuento' if es_recuento else ('Terminar el conteo previo' if es_prv else 'Finalizar conteo'))|tojson }}, textoConfirmar: 'Confirmar' });
+</script>
+{% endif %}
+{% endblock %}

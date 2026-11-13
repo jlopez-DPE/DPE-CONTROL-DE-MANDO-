@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    @page { size: A4 landscape; margin: 1.2cm 1cm 1.5cm 1cm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      font-size: 9px; color: #1e293b;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* ── Header ─────────────────────────────────────── */
+    .page-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: white; padding: 16px 20px 14px;
+      border-radius: 5px; margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+    }
+    .page-header h1 {
+      font-size: 16px; color: #fff; margin: 0;
+      font-weight: 900; letter-spacing: 0.3px; text-transform: uppercase;
+    }
+    .page-header .sub { font-size: 8.5px; color: #94a3b8; margin-top: 3px; }
+    .page-header .meta { text-align: right; font-size: 8px; color: #94a3b8; line-height: 1.6; }
+    .page-header .meta strong { color: #e2e8f0; }
+
+    /* ── KPIs ────────────────────────────────────────── */
+    .kpi-row { display: flex; gap: 8px; margin-bottom: 14px; }
+    .kpi-card {
+      flex: 1; background: #f8fafc; border: 1px solid #e2e8f0;
+      border-left: 4px solid #3b82f6; padding: 8px 10px; border-radius: 5px;
+    }
+    .kpi-card.kpi-danger  { border-left-color: #dc2626; background: #fef2f2; }
+    .kpi-card.kpi-success { border-left-color: #16a34a; background: #f0fdf4; }
+    .kpi-card.kpi-warn    { border-left-color: #d97706; background: #fffbeb; }
+    .kpi-card.kpi-purple  { border-left-color: #7c3aed; background: #faf5ff; }
+    .kpi-label { font-size: 7.5px; font-weight: bold; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; display: block; margin-bottom: 2px; }
+    .kpi-value { font-size: 17px; font-weight: 900; color: #0f172a; line-height: 1.1; display: block; }
+    .kpi-card.kpi-danger .kpi-value  { color: #dc2626; }
+    .kpi-card.kpi-success .kpi-value { color: #16a34a; }
+    .kpi-card.kpi-warn .kpi-value    { color: #d97706; }
+    .kpi-card.kpi-purple .kpi-value  { color: #7c3aed; }
+
+    /* ── Tabla ───────────────────────────────────────── */
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 8.5px; }
+    table.data-table thead th {
+      background: #1e293b; color: #f8fafc;
+      padding: 7px 5px; text-align: left; font-weight: bold;
+      font-size: 7.5px; text-transform: uppercase; letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+    table.data-table thead th.col-num  { text-align: right; }
+    table.data-table thead th.col-ctr  { text-align: center; }
+    table.data-table tbody td {
+      border-bottom: 1px solid #f1f5f9;
+      padding: 5px; color: #334155; vertical-align: middle;
+    }
+    table.data-table tbody tr:nth-child(even) { background: #f8fafc; }
+
+    /* Tipos de celda */
+    .col-num  { text-align: right; font-family: 'Courier New', monospace; font-weight: bold; color: #0f172a; }
+    .col-mono { font-family: 'Courier New', monospace; font-size: 8px; color: #475569; }
+    .col-ctr  { text-align: center; }
+    .col-desc { max-width: 180px; word-break: break-word; font-weight: 600; }
+    .col-pct  { text-align: right; font-family: monospace; }
+
+    /* Grupo (Línea/Clase) */
+    .group-row-l1 td {
+      background: #1e293b !important; color: #f8fafc !important; font-weight: 900;
+      font-size: 9px; text-transform: uppercase; padding: 6px 8px; letter-spacing: 0.5px;
+    }
+    .group-row-l2 td {
+      background: #e2e8f0 !important; color: #475569 !important; font-weight: 700;
+      font-size: 8.5px; text-transform: uppercase; padding: 4px 8px 4px 18px;
+    }
+
+    /* Badges de estado */
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 3px;
+      font-size: 7.5px; font-weight: bold; white-space: nowrap;
+    }
+    .b-ok      { background: #dcfce7; color: #15803d; }
+    .b-danger  { background: #fee2e2; color: #b91c1c; }
+    .b-warn    { background: #fef3c7; color: #b45309; }
+    .b-info    { background: #dbeafe; color: #1d4ed8; }
+    .b-purple  { background: #ede9fe; color: #6d28d9; }
+    .b-neutral { background: #f1f5f9; color: #475569; }
+    .b-abc-a   { background: #fee2e2; color: #b91c1c; font-weight: 900; }
+    .b-abc-b   { background: #ffedd5; color: #c2410c; font-weight: 900; }
+    .b-abc-c   { background: #fef9c3; color: #a16207; font-weight: 900; }
+    .b-abc-d   { background: #f1f5f9; color: #64748b; }
+
+    /* Diff / Impacto coloreado */
+    .diff-neg { color: #b91c1c; font-weight: bold; font-family: monospace; }
+    .diff-pos { color: #15803d; font-weight: bold; font-family: monospace; }
+    .diff-zer { color: #94a3b8; font-family: monospace; }
+
+    /* Estado Row Highlighting */
+    .row-danger  { background: #fef2f2 !important; }
+    .row-warn    { background: #fffbeb !important; }
+
+    /* ── Footer ─────────────────────────────────────── */
+    .page-footer {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      text-align: center; font-size: 7.5px; color: #94a3b8;
+      border-top: 1px solid #e2e8f0; padding: 4px 0; background: white;
+    }
+  </style>
+</head>
+<body>
+
+<? 
+  /* ═══════════════════════════════════════════════════════════════════════════
+   * MAPA DE COLUMNAS POR TIPO DE REPORTE
+   * Cada entrada define: key → { label, type ('num'|'ctr'|'desc'|'mono'|'badge'|'pct'|''), width }
+   * ═══════════════════════════════════════════════════════════════════════════ */
+  var COLS = {
+    stock: [
+      {k:'02_ID',l:'Código',t:'mono',w:'9%'},{k:'01_DESC',l:'Descripción',t:'desc',w:'24%'},
+      {k:'98_LINEA',l:'Línea',t:'',w:'10%'},{k:'99_CLASE',l:'Clase',t:'',w:'9%'},
+      {k:'03_CLASIF',l:'ABC',t:'ctr',w:'4%'},{k:'04_UMB',l:'UMB',t:'ctr',w:'4%'},
+      {k:'05_S101',l:'S101',t:'num',w:'7%'},{k:'06_S102',l:'S102',t:'num',w:'7%'},
+      {k:'09_T_101_102',l:'T.101+102',t:'num',w:'8%'},
+      {k:'07_S202',l:'S202',t:'num',w:'7%'},{k:'08_S203',l:'S203',t:'num',w:'7%'},
+      {k:'10_TOTAL',l:'Total',t:'num',w:'8%'}
+    ],
+    rotacion: [
+      {k:'1_ID',l:'Código',t:'mono',w:'7%'},{k:'2_NOMBRE',l:'Nombre',t:'desc',w:'14%'},
+      {k:'3_LINEA',l:'Línea',t:'',w:'9%'},{k:'4_CLASE',l:'Clase',t:'',w:'8%'},
+      {k:'6_ABC',l:'ABC',t:'ctr',w:'4%'},{k:'8_STOCK',l:'Stock',t:'num',w:'6%'},
+      {k:'13_TRANSITO',l:'Tráns.',t:'num',w:'5%'},{k:'16_V3M',l:'V3M',t:'num',w:'5%'},
+      {k:'17_V6M',l:'V6M',t:'num',w:'5%'},{k:'18_V12M',l:'V12M',t:'num',w:'5%'},
+      {k:'21_DIAS_COB',l:'Días Cob.',t:'num',w:'6%'},{k:'26_ROTACION',l:'Rotación',t:'num',w:'5%'},
+      {k:'28_SEMAFORO',l:'Semáforo',t:'badge',w:'8%'},
+      {k:'31_COMPRA_SUG',l:'Compra Sug.',t:'num',w:'7%'},
+      {k:'32_INVERSION_SUG',l:'Inversión',t:'num',w:'6%'}
+    ],
+    packing: [
+      {k:'CHOFER',l:'Chofer',t:'',w:'12%'},{k:'FECHA',l:'Fecha',t:'mono',w:'8%'},
+      {k:'PACKING',l:'PL#',t:'mono',w:'6%'},{k:'PEDIDO',l:'Pedido',t:'mono',w:'7%'},
+      {k:'FACTURA',l:'Factura',t:'mono',w:'7%'},{k:'CODIGO',l:'Código',t:'mono',w:'8%'},
+      {k:'DESC',l:'Descripción',t:'desc',w:'18%'},
+      {k:'PED',l:'PED',t:'num',w:'5%'},{k:'CNF',l:'CNF',t:'num',w:'5%'},{k:'FAC',l:'FAC',t:'num',w:'5%'},
+      {k:'AUDIT',l:'Auditoría',t:'badge',w:'10%'},{k:'CALIDAD',l:'Calidad',t:'badge',w:'9%'}
+    ],
+    huesos: [
+      {k:'3_ID',l:'Código',t:'mono',w:'10%'},{k:'4_DESC',l:'Descripción',t:'desc',w:'25%'},
+      {k:'1_LINEA',l:'Línea',t:'',w:'10%'},{k:'2_CLASE',l:'Clase',t:'',w:'9%'},
+      {k:'5_STOCK',l:'Stock',t:'num',w:'8%'},{k:'6_COSTO',l:'Costo',t:'num',w:'8%'},
+      {k:'7_VALOR',l:'Valor $',t:'num',w:'10%'},
+      {k:'8_ULT_SALIDA',l:'Últ. Salida',t:'mono',w:'9%'},
+      {k:'10_DIAS_SAL',l:'Días',t:'num',w:'6%'},{k:'12_ALERTA',l:'Alerta',t:'badge',w:'8%'}
+    ],
+    ajustes: [
+      {k:'2_FECHA',l:'Fecha',t:'mono',w:'9%'},{k:'1_SUC',l:'Suc.',t:'ctr',w:'5%'},
+      {k:'3_CODIGO',l:'Código',t:'mono',w:'10%'},{k:'4_PROD',l:'Producto',t:'desc',w:'22%'},
+      {k:'0_LINEA',l:'Línea',t:'',w:'10%'},{k:'1_CLASE',l:'Clase',t:'',w:'9%'},
+      {k:'5_MOTIVO',l:'Motivo',t:'',w:'12%'},{k:'5_ACCION',l:'Acción',t:'ctr',w:'7%'},
+      {k:'6_CANT',l:'Cantidad',t:'num',w:'8%'},{k:'7_IMPACTO',l:'Impacto $',t:'num',w:'9%'}
+    ],
+    audit_erp: [
+      {k:'01_FECHA',l:'Fecha',t:'mono',w:'6%'},{k:'07_CONTEO',l:'Recepción WMS',t:'mono',w:'9%'},
+      {k:'06_ENTRY_IDS',l:'Entrada ERP',t:'mono',w:'7%'},{k:'13_PROVEEDOR',l:'Proveedor',t:'desc',w:'10%'},
+      {k:'02_ARTICULO',l:'Art.',t:'mono',w:'7%'},{k:'03_DESCRIPCION',l:'Descripción',t:'desc',w:'12%'},
+      {k:'05_ESTADO',l:'Estado',t:'badge',w:'8%'},
+      {k:'10_QTY_ERP_TOT',l:'ERP',t:'num',w:'5%'},{k:'11_QTY_WMS',l:'WMS',t:'num',w:'5%'},{k:'12_DIFF',l:'Dif.',t:'num',w:'5%'},
+      {k:'15_FACTURA_WMS',l:'Fact. WMS',t:'mono',w:'6%'},{k:'17_FACTURA_COINCIDE',l:'Coincide',t:'ctr',w:'4%'},
+      {k:'21_LECTURA',l:'Qué revisar',t:'desc',w:'16%'}
+    ],
+    eri: [
+      {k:'1_FECHA',l:'Fecha',t:'mono',w:'10%'},{k:'2_ID',l:'ID Conteo',t:'mono',w:'14%'},
+      {k:'3_TIPO',l:'Tipo',t:'',w:'10%'},{k:'4_REFERENCIA',l:'Referencia',t:'desc',w:'18%'},
+      {k:'5_ALMACEN',l:'Almacén',t:'ctr',w:'8%'},{k:'6_ESTADO',l:'Estado',t:'badge',w:'10%'},
+      {k:'8_ITEMS',l:'Items',t:'num',w:'7%'},{k:'9_DIFFS',l:'Diffs',t:'num',w:'7%'},
+      {k:'10_ERI',l:'ERI %',t:'pct',w:'10%'}
+    ],
+    merma_clase: [
+      {k:'0_ID',l:'Código',t:'mono',w:'9%'},{k:'1_PROD',l:'Producto',t:'desc',w:'20%'},
+      {k:'2_LINEA',l:'Línea',t:'',w:'9%'},{k:'3_CLASE',l:'Clase',t:'',w:'9%'},
+      {k:'4_TIPO',l:'Tipo Ajuste',t:'',w:'10%'},{k:'5_ALM',l:'Alm.',t:'ctr',w:'5%'},
+      {k:'6_POS',l:'Aj. +',t:'num',w:'7%'},{k:'7_NEG',l:'Aj. -',t:'num',w:'7%'},
+      {k:'8_NETO',l:'Neto',t:'num',w:'7%'},{k:'9_COSTO',l:'Costo',t:'num',w:'8%'},
+      {k:'10_NETORD',l:'Neto RD$',t:'num',w:'9%'}
+    ],
+    transito: [
+      {k:'1_PROVEEDOR',l:'Proveedor',t:'',w:'14%'},{k:'2_ORDEN',l:'Orden',t:'mono',w:'7%'},
+      {k:'4_FECHA_ORDEN',l:'Fecha',t:'mono',w:'8%'},{k:'5_DIAS',l:'Días',t:'num',w:'5%'},
+      {k:'6_SUC',l:'Suc.',t:'ctr',w:'4%'},{k:'9_ID',l:'Código',t:'mono',w:'9%'},
+      {k:'10_DESC',l:'Descripción',t:'desc',w:'18%'},
+      {k:'11_CANT_ORD',l:'Ordenado',t:'num',w:'7%'},{k:'12_RECIBIDO',l:'Recibido',t:'num',w:'7%'},
+      {k:'13_PENDIENTE',l:'Pendiente',t:'num',w:'7%'},{k:'15_MONTO',l:'Monto $',t:'num',w:'8%'}
+    ],
+    obsoletos: [
+      {k:'1_CATEGORIA',l:'Cat.',t:'badge',w:'8%'},{k:'5_ID',l:'Código',t:'mono',w:'10%'},
+      {k:'4_DESC',l:'Descripción',t:'desc',w:'24%'},
+      {k:'2_LINEA',l:'Línea',t:'',w:'10%'},{k:'3_CLASE',l:'Clase',t:'',w:'9%'},
+      {k:'6_ULT_MOV',l:'Últ. Mov.',t:'mono',w:'9%'},{k:'7_DIAS',l:'Días',t:'num',w:'7%'},
+      {k:'8_STOCK',l:'Stock',t:'num',w:'8%'},{k:'9_VALOR',l:'Valor $',t:'num',w:'10%'}
+    ],
+    cierres_vs_erp: [
+      {k:'1_FECHA',l:'Fecha',t:'mono',w:'9%'},{k:'2_ALM',l:'Alm.',t:'ctr',w:'5%'},
+      {k:'3_CONTEO',l:'Conteo',t:'mono',w:'12%'},{k:'4_ID',l:'Código',t:'mono',w:'10%'},
+      {k:'5_DESC',l:'Descripción',t:'desc',w:'22%'},
+      {k:'6_DIFF_WMS',l:'Diff WMS',t:'num',w:'10%'},{k:'7_AJ_ERP',l:'Aj. ERP',t:'num',w:'10%'},
+      {k:'8_BRECHA',l:'Brecha',t:'num',w:'10%'},{k:'9_ESTADO',l:'Estado',t:'badge',w:'10%'}
+    ],
+    kardex_diario: [
+      {k:'id',l:'Código',t:'mono',w:'10%'},{k:'nombre',l:'Producto',t:'desc',w:'28%'},
+      {k:'linea',l:'Línea',t:'',w:'12%'},{k:'clase',l:'Clase',t:'',w:'10%'},
+      {k:'totalEnt',l:'Entradas',t:'num',w:'12%'},{k:'totalSal',l:'Salidas',t:'num',w:'12%'},
+      {k:'totalNeto',l:'Neto',t:'num',w:'10%'},{k:'totalMov',l:'# Movs.',t:'num',w:'6%'}
+    ],
+    kardex_detalle: [
+      {k:'id',l:'Código',t:'mono',w:'10%'},{k:'nombre',l:'Producto',t:'desc',w:'30%'},
+      {k:'linea',l:'Línea',t:'',w:'13%'},{k:'clase',l:'Clase',t:'',w:'12%'},
+      {k:'totalEnt',l:'Entradas',t:'num',w:'13%'},{k:'totalSal',l:'Salidas',t:'num',w:'13%'},
+      {k:'totalMov',l:'# Movs.',t:'num',w:'9%'}
+    ],
+    kardex_semanal: [
+      {k:'1_SEMANA',l:'Semana',t:'mono',w:'8%'},{k:'2_ID',l:'Código',t:'mono',w:'10%'},
+      {k:'3_DESC',l:'Descripción',t:'desc',w:'22%'},
+      {k:'4_LINEA',l:'Línea',t:'',w:'9%'},{k:'5_CLASE',l:'Clase',t:'',w:'8%'},
+      {k:'6_ENT',l:'Entradas',t:'num',w:'8%'},{k:'7_SAL',l:'Salidas',t:'num',w:'8%'},
+      {k:'8_AJ_POS',l:'Aj.+',t:'num',w:'7%'},{k:'9_AJ_NEG',l:'Aj.-',t:'num',w:'7%'},
+      {k:'10_NETO',l:'Neto',t:'num',w:'8%'},{k:'11_NMOV',l:'Movs.',t:'num',w:'5%'}
+    ],
+    fuga_abc: [
+      {k:'1_ID',l:'Código',t:'mono',w:'9%'},{k:'2_DESC',l:'Descripción',t:'desc',w:'20%'},
+      {k:'3_LINEA',l:'Línea',t:'',w:'9%'},{k:'4_CLASE',l:'Clase',t:'',w:'8%'},
+      {k:'5_COSTO',l:'Costo',t:'num',w:'7%'},{k:'6_POS',l:'Aj.+',t:'num',w:'7%'},
+      {k:'7_NEG',l:'Aj.-',t:'num',w:'7%'},{k:'8_TOTAL',l:'Neto',t:'num',w:'7%'},
+      {k:'9_IMPACTO',l:'Impacto $',t:'num',w:'9%'},{k:'10_MESES',l:'Meses',t:'num',w:'5%'},
+      {k:'12_ALERTA',l:'Alerta',t:'badge',w:'9%'}
+    ],
+    audit_fact: [
+      {k:'01_FECHA',l:'Fecha',t:'mono',w:'8%'},{k:'02_SUC',l:'Suc.',t:'ctr',w:'4%'},
+      {k:'03_DOCUMENTO',l:'Doc.',t:'mono',w:'7%'},{k:'04_ARTICULO',l:'Art.',t:'mono',w:'8%'},
+      {k:'05_NOMBRE',l:'Nombre',t:'desc',w:'16%'},{k:'06_LINEA',l:'Línea',t:'',w:'8%'},
+      {k:'07_CANTIDAD',l:'Cant.',t:'num',w:'5%'},{k:'08_VENTA_NETA',l:'Venta',t:'num',w:'7%'},
+      {k:'09_PRECIO_REAL',l:'P.Real',t:'num',w:'6%'},{k:'11_PRECIO_MIN',l:'P.Mín',t:'num',w:'6%'},
+      {k:'15_MARGEN_BRUTO%',l:'Margen%',t:'pct',w:'7%'},
+      {k:'17_ESTADO',l:'Estado',t:'badge',w:'8%'}
+    ],
+    seg_conteos: [
+      {k:'01_CODIGO',l:'Código',t:'mono',w:'8%'},{k:'02_DESC',l:'Producto',t:'desc',w:'18%'},
+      {k:'99_SUBCLASE',l:'SubClase',t:'',w:'10%'},
+      {k:'10_CONTEOS',l:'Cnt',t:'ctr',w:'4%'},
+      {k:'21_DIF_C1',l:'Dif C1',t:'num',w:'6%'},{k:'22_DIF_C2',l:'Dif C2',t:'num',w:'6%'},
+      {k:'23_DIF_C3',l:'Dif Final',t:'num',w:'6%'},
+      {k:'30_TEORICO',l:'Teórico',t:'num',w:'6%'},{k:'31_FISICO',l:'Físico',t:'num',w:'6%'},
+      {k:'40_DIF_UND',l:'Ajuste Und',t:'num',w:'7%'},{k:'41_IMPACTO_RD',l:'Impacto RD$',t:'num',w:'8%'},
+      {k:'60_TENDENCIA',l:'Tendencia',t:'badge',w:'9%'}
+    ],
+    recon_conteo_erp: [
+      {k:'1_FECHA',l:'Fecha',t:'mono',w:'8%'},{k:'2_ALM',l:'Alm.',t:'ctr',w:'4%'},
+      {k:'3_CONTEO',l:'Conteo',t:'mono',w:'11%'},{k:'4_ID',l:'Código',t:'mono',w:'9%'},
+      {k:'5_DESC',l:'Descripción',t:'desc',w:'22%'},
+      {k:'6_DIFF_WMS',l:'Dif. WMS',t:'num',w:'8%'},{k:'7_AJ_ERP',l:'Aj. ERP',t:'num',w:'8%'},
+      {k:'8_BRECHA',l:'Brecha',t:'num',w:'8%'},{k:'10_RD_PENDIENTE',l:'RD$ Pend.',t:'num',w:'9%'},
+      {k:'11_ESTADO',l:'Estado',t:'badge',w:'13%'}
+    ],
+    exposicion_clase: [
+      {k:'01_LINEA',l:'Línea',t:'',w:'16%'},{k:'02_CLASE',l:'Clase',t:'desc',w:'30%'},
+      {k:'03_MOVS',l:'Movs',t:'num',w:'9%'},{k:'04_BRUTA_RD',l:'Bruta RD$',t:'num',w:'15%'},
+      {k:'05_NETA_RD',l:'Neta RD$',t:'num',w:'15%'},{k:'06_PCT_FUGA',l:'% Fuga',t:'pct',w:'9%'}
+    ],
+    recep_prov: [
+      {k:'01_PROVEEDOR',l:'Proveedor',t:'desc',w:'20%'},{k:'03_RECEPCIONES',l:'Recep.',t:'num',w:'7%'},
+      {k:'04_ESPERADO',l:'Esperado',t:'num',w:'9%'},{k:'05_RECIBIDO',l:'Recibido',t:'num',w:'9%'},
+      {k:'06_CUMPL_PCT',l:'% Cumpl.',t:'pct',w:'8%'},{k:'07_DIFERENCIA',l:'Diferencia',t:'num',w:'9%'},
+      {k:'09_AVERIAS',l:'Averías',t:'num',w:'7%'},{k:'12_SIN_FOTO_PCT',l:'% Sin Foto',t:'pct',w:'8%'},
+      {k:'13_DESCARGA_MIN',l:'Descarga(m)',t:'num',w:'7%'},{k:'14_ESTADO',l:'Estado',t:'badge',w:'9%'}
+    ],
+    averias: [
+      {k:'3_FECHA',l:'Fecha',t:'mono',w:'9%'},{k:'2_SUC',l:'Suc.',t:'ctr',w:'5%'},
+      {k:'4_CODIGO',l:'Código',t:'mono',w:'10%'},{k:'5_PROD',l:'Producto',t:'desc',w:'24%'},
+      {k:'0_LINEA',l:'Línea',t:'',w:'11%'},{k:'1_CLASE',l:'Clase',t:'',w:'10%'},
+      {k:'6_UNID',l:'Unidades',t:'num',w:'8%'},{k:'7_COSTO',l:'Costo',t:'num',w:'8%'},
+      {k:'8_IMPACTO',l:'Pérdida $',t:'num',w:'10%'}
+    ],
+    prestamos: [
+      {k:'0_ID',l:'Código',t:'mono',w:'9%'},{k:'1_PROD',l:'Producto',t:'desc',w:'20%'},
+      {k:'2_LINEA',l:'Línea',t:'',w:'10%'},{k:'3_CLASE',l:'Clase',t:'',w:'9%'},
+      {k:'5_SALIDA_U',l:'Salida U.',t:'num',w:'7%'},{k:'6_ENTRADA_U',l:'Entrada U.',t:'num',w:'7%'},
+      {k:'7_NETO_U',l:'Neto U.',t:'num',w:'7%'},{k:'9_SALIDA_RD',l:'Salida RD$',t:'num',w:'8%'},
+      {k:'10_ENTRADA_RD',l:'Entrada RD$',t:'num',w:'8%'},{k:'11_NETO_RD',l:'Neto RD$',t:'num',w:'8%'},
+      {k:'12_ESTADO',l:'Estado',t:'badge',w:'10%'}
+    ],
+    audit_mov: [
+      {k:'0_CLASE',l:'Clase Mov.',t:'',w:'14%'},{k:'1_SUC',l:'Suc.',t:'ctr',w:'4%'},
+      {k:'3_FECHADOC',l:'F.Orden',t:'mono',w:'9%'},{k:'4_REGISTRO',l:'Registro',t:'mono',w:'11%'},
+      {k:'5_DIASATRAS',l:'Días',t:'num',w:'5%'},{k:'6_DOC',l:'Documento',t:'mono',w:'10%'},
+      {k:'7_CODIGO',l:'Código',t:'mono',w:'8%'},{k:'8_PROD',l:'Producto',t:'desc',w:'17%'},
+      {k:'10_CANT',l:'Cant.',t:'num',w:'6%'},{k:'12_IMPACTO',l:'Impacto RD$',t:'num',w:'8%'}
+    ],
+    audit_mov_dev: [
+      {k:'0_USUARIO',l:'Usuario',t:'',w:'12%'},{k:'1_SUC',l:'Suc.',t:'ctr',w:'4%'},
+      {k:'3_DOC',l:'Documento',t:'mono',w:'11%'},{k:'4_FECHADOC',l:'F.Orden',t:'mono',w:'8%'},
+      {k:'5_REGISTRO',l:'Registro',t:'mono',w:'11%'},{k:'6_DIASATRAS',l:'Días',t:'num',w:'5%'},
+      {k:'8_CODIGO',l:'Código',t:'mono',w:'8%'},{k:'9_PRODUCTO',l:'Producto',t:'desc',w:'20%'},
+      {k:'11_CANTIDAD',l:'Cant.',t:'num',w:'5%'},{k:'13_SUBTOTAL',l:'Subtotal RD$',t:'num',w:'9%'}
+    ],
+    audit_notas: [
+      {k:'0_TIPO',l:'Tipo',t:'',w:'12%'},{k:'1_SUC',l:'Suc.',t:'ctr',w:'4%'},
+      {k:'3_DOC',l:'Documento',t:'mono',w:'11%'},{k:'4_CLIENTE',l:'Cliente',t:'desc',w:'20%'},
+      {k:'5_FECHADOC',l:'F.Orden',t:'mono',w:'8%'},{k:'6_REGISTRO',l:'Registro',t:'mono',w:'11%'},
+      {k:'7_DIASATRAS',l:'Días',t:'num',w:'5%'},{k:'10_NCF',l:'NCF',t:'mono',w:'12%'},
+      {k:'8_MONTO',l:'Monto RD$',t:'num',w:'9%'}
+    ]
+  };
+
+  /* ── Mapeo de títulos legibles ────────────────────────────────────── */
+  var TITULO_MAP = {
+    'stock':'Stock Físico (ABCD)', 'rotacion':'Rotación & Cobertura',
+    'packing':'Auditoría Packing List', 'huesos':'Inventario Inmóvil (Huesos)',
+    'ajustes':'Ajustes Manuales / Operativos', 'audit_erp':'Auditoría de Recepciones',
+    'eri':'ERI por Conteo', 'merma_clase':'Merma por Clase',
+    'transito':'Inventario en Tránsito', 'obsoletos':'Productos Obsoletos',
+    'cierres_vs_erp':'Cierres WMS vs Ajustes ERP', 'kardex_diario':'Kardex Diario',
+    'kardex_semanal':'Kardex Semanal', 'kardex_detalle':'Kardex Detallado',
+    'fuga_abc':'Fugas ABC — Diferencias e Impacto',
+    'audit_fact':'Auditoría de Facturación (Margen)',
+    'seg_conteos':'Seguimiento y Validación de Conteos',
+    'recon_conteo_erp':'Reconciliación Conteo → ERP (Pendientes de Postear)',
+    'exposicion_clase':'Exposición por Clase/Línea (YTD)',
+    'recep_prov':'Auditoría de Recepción por Proveedor',
+    'averias':'Averías de Inventario',
+    'prestamos':'Préstamos — Conciliación (Salida vs Entrada)',
+    'audit_mov':'Movimientos Retrofechados (Fecha Doc ≠ Registro)',
+    'audit_mov_dev':'Devoluciones Retrofechadas por Usuario',
+    'audit_notas':'Notas de Crédito/Débito Retrofechadas'
+  };
+
+  var tituloLimpio = TITULO_MAP[titulo] || String(titulo || '').replace(/_/g,' ');
+  var cols = COLS[titulo] || null;
+
+  /* ── Helpers ─────────────────────────────────────────────────────── */
+  function fmtNum(v) {
+    if (v === null || v === undefined || v === '' || v === '-') return '—';
+    var n = parseFloat(v);
+    if (isNaN(n)) return String(v);
+    return new Intl.NumberFormat('en-US', {maximumFractionDigits: 2}).format(n);
+  }
+
+  function fmtMoney(v) {
+    if (v === null || v === undefined || v === '') return '—';
+    var n = parseFloat(v);
+    if (isNaN(n)) return String(v);
+    return '$' + new Intl.NumberFormat('en-US', {maximumFractionDigits: 0}).format(n);
+  }
+
+  function getBadgeClass(val) {
+    if (val === null || val === undefined || val === '') return '';
+    var v = String(val).toUpperCase();
+    if (v === 'CONCILIADO' || v === 'OK' || v === 'NORMAL' || v === '100% COMPLETO' || v === 'PROCESADO' || v === 'CUADRADO') return 'b-ok';
+    if (v.indexOf('BRECHA') >= 0 || v.indexOf('AGOTADO') >= 0 || v.indexOf('CRITICO') >= 0 || v === 'BAJO COSTO' || v === 'BAJO MÍNIMO' || v.indexOf('OBSOLETO') >= 0 || v === 'FANTASMA' || v === 'ALERTA' || v.indexOf('DESCUADRE') >= 0 || v.indexOf('ABIERTO') >= 0) return 'b-danger';
+    if (v.indexOf('SIN REGISTRO') >= 0 || v.indexOf('PENDIENTE') >= 0 || v.indexOf('SIN AJUSTE') >= 0 || v.indexOf('AJUSTE SIN') >= 0 || v.indexOf('SIN CONTEO') >= 0 || v.indexOf('SIN PRECIO') >= 0 || v === 'BAJO' || v === 'CANDIDATO' || v === 'INMOVIL') return 'b-warn';
+    if (v.indexOf('WMS SIN ERP') >= 0 || v.indexOf('EN RUTA') >= 0 || v === 'ALTO') return 'b-info';
+    if (v.indexOf('EXCESO') >= 0 || v.indexOf('SIN MOVIMIENTO') >= 0 || v.indexOf('REVISAR') >= 0) return 'b-purple';
+    if (v === 'A') return 'b-abc-a';
+    if (v === 'B') return 'b-abc-b';
+    if (v === 'C') return 'b-abc-c';
+    if (v === 'D') return 'b-abc-d';
+    return 'b-neutral';
+  }
+
+  function renderCellValue(colDef, val) {
+    if (val === null || val === undefined || val === '') return '—';
+    var t = colDef.t;
+    var isNum = typeof val === 'number';
+
+    if (t === 'num') {
+      if (isNum && val === 0) return '<span class="diff-zer">—</span>';
+      if (isNum) {
+        // Negative values in red
+        var formatted = fmtNum(val);
+        if (val < 0) return '<span class="diff-neg">' + formatted + '</span>';
+        return formatted;
+      }
+      return fmtNum(val);
+    }
+    if (t === 'pct') {
+      if (isNum) {
+        var cls = val < 0 ? 'diff-neg' : (val >= 95 ? 'diff-pos' : '');
+        return '<span class="' + cls + '">' + val + '%</span>';
+      }
+      return String(val);
+    }
+    if (t === 'badge') {
+      var bc = getBadgeClass(val);
+      return '<span class="badge ' + bc + '">' + val + '</span>';
+    }
+    return String(val);
+  }
+
+  function getThClass(t) {
+    if (t === 'num' || t === 'pct') return 'col-num';
+    if (t === 'ctr' || t === 'badge') return 'col-ctr';
+    return '';
+  }
+
+  function getTdClass(t) {
+    if (t === 'num') return 'col-num';
+    if (t === 'pct') return 'col-pct';
+    if (t === 'mono') return 'col-mono';
+    if (t === 'ctr' || t === 'badge') return 'col-ctr';
+    if (t === 'desc') return 'col-desc';
+    return '';
+  }
+
+  function getRowHighlight(row) {
+    // Check various estado/semaforo columns
+    var checks = ['05_ESTADO','9_ESTADO','11_ESTADO','12_ESTADO','14_ESTADO','17_ESTADO','28_SEMAFORO','12_ALERTA','15_ESTADO'];
+    for (var ci = 0; ci < checks.length; ci++) {
+      var v = String(row[checks[ci]] || '').toUpperCase();
+      if (v.indexOf('BRECHA') >= 0 || v === 'BAJO COSTO' || v === 'AGOTADO' || v === 'CRITICO' || v === 'FANTASMA' || v === 'ALERTA' || v.indexOf('DESCUADRE') >= 0 || v.indexOf('ABIERTO') >= 0) return 'row-danger';
+      if (v.indexOf('SIN REGISTRO') >= 0 || v.indexOf('PENDIENTE') >= 0 || v.indexOf('SIN AJUSTE') >= 0 || v.indexOf('AJUSTE SIN') >= 0 || v.indexOf('SIN CONTEO') >= 0 || v === 'BAJO') return 'row-warn';
+    }
+    return '';
+  }
+
+  /* Detectar columnas de agrupación (para insertar subtítulos) */
+  var GROUP_FIELDS = {
+    stock:  ['98_LINEA', '99_CLASE'],
+    huesos: ['1_LINEA'],
+    ajustes: ['0_LINEA'],
+    merma_clase: ['2_LINEA'],
+    transito: ['1_PROVEEDOR'],
+    seg_conteos: ['97_LINEA', '98_CLASE']
+  };
+  var groupKeys = GROUP_FIELDS[titulo] || [];
+?>
+
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1><?= tituloLimpio ?></h1>
+      <div class="sub">WMS DPE Unified V16 &nbsp;·&nbsp; Centro de Reportes</div>
+    </div>
+    <div class="meta">
+      Emitido: <strong><?= new Date().toLocaleString('es-DO') ?></strong><br>
+      Registros: <strong><?= data ? data.length : 0 ?></strong>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <? if (kpis) {
+       var kKeys = Object.keys(kpis);
+       for (var ki = 0; ki < kKeys.length; ki += 5) { ?>
+    <div class="kpi-row">
+      <? for (var kj = ki; kj < Math.min(ki + 5, kKeys.length); kj++) {
+           var kLabel = kKeys[kj];
+           var kVal   = kpis[kLabel];
+           var kClass = '';
+           var lLow = kLabel.toLowerCase();
+           if (lLow.indexOf('brecha') >= 0 || lLow.indexOf('bajo') >= 0 || lLow.indexOf('sin registro') >= 0 || lLow.indexOf('critico') >= 0 || lLow.indexOf('agotado') >= 0 || lLow.indexOf('alerta') >= 0) kClass = 'kpi-danger';
+           else if (lLow.indexOf('conciliado') >= 0 || lLow.indexOf('exactitud') >= 0 || lLow.indexOf('ok') >= 0 || lLow.indexOf('eri') >= 0 || lLow.indexOf('finalizado') >= 0) kClass = 'kpi-success';
+           else if (lLow.indexOf('sin precio') >= 0 || lLow.indexOf('pendiente') >= 0 || lLow.indexOf('exceso') >= 0 || lLow.indexOf('obsoleto') >= 0) kClass = 'kpi-warn';
+           else if (lLow.indexOf('valor') >= 0 || lLow.indexOf('inversión') >= 0 || lLow.indexOf('impacto') >= 0 || lLow.indexOf('monto') >= 0) kClass = 'kpi-purple';
+           // Format large numbers as money
+           var kDisp = kVal;
+           if (typeof kVal === 'number' && Math.abs(kVal) >= 1000) kDisp = new Intl.NumberFormat('en-US').format(kVal);
+      ?>
+      <div class="kpi-card <?= kClass ?>">
+        <span class="kpi-label"><?= kLabel ?></span>
+        <span class="kpi-value"><?= kDisp != null ? kDisp : '—' ?></span>
+      </div>
+      <? } ?>
+    </div>
+  <? } } ?>
+
+  <!-- Tabla de datos -->
+  <? if (data && data.length > 0) {
+       // Determinar columnas a usar
+       var useCols = cols;
+       if (!useCols) {
+         // Fallback: auto-detectar del primer objeto
+         var rawKeys = Object.keys(data[0]);
+         useCols = rawKeys.map(function(k) {
+           var t = '';
+           if (typeof data[0][k] === 'number') t = 'num';
+           else if (k.toUpperCase().indexOf('FECHA') >= 0 || k.toUpperCase().indexOf('ID') >= 0) t = 'mono';
+           else if (k.toUpperCase().indexOf('ESTADO') >= 0 || k.toUpperCase().indexOf('ALERTA') >= 0) t = 'badge';
+           else if (k.toUpperCase().indexOf('DESC') >= 0 || k.toUpperCase().indexOf('NOMBRE') >= 0 || k.toUpperCase().indexOf('PROD') >= 0) t = 'desc';
+           return { k: k, l: k.replace(/^\d+_/, '').replace(/_/g, ' '), t: t, w: '' };
+         });
+       }
+  ?>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <? for (var h = 0; h < useCols.length; h++) {
+             var col = useCols[h]; ?>
+          <th class="<?= getThClass(col.t) ?>" style="<?= col.w ? 'width:'+col.w : '' ?>"><?= col.l ?></th>
+        <? } ?>
+      </tr>
+    </thead>
+    <tbody>
+      <? var lastG1 = null, lastG2 = null;
+         for (var i = 0; i < data.length; i++) {
+           var row = data[i];
+           var rowCls = getRowHighlight(row);
+
+           // Grouping rows
+           if (groupKeys.length >= 1) {
+             var g1 = row[groupKeys[0]] || '';
+             if (g1 !== lastG1) {
+               lastG1 = g1; lastG2 = null; ?>
+        <tr class="group-row-l1"><td colspan="<?= useCols.length ?>"><?= g1 ?></td></tr>
+      <?     }
+           }
+           if (groupKeys.length >= 2) {
+             var g2 = row[groupKeys[1]] || '';
+             if (g2 !== lastG2) {
+               lastG2 = g2; ?>
+        <tr class="group-row-l2"><td colspan="<?= useCols.length ?>">↳ <?= g2 ?></td></tr>
+      <?     }
+           }
+      ?>
+        <tr class="<?= rowCls ?>">
+          <? for (var h = 0; h < useCols.length; h++) {
+               var col = useCols[h];
+               var val = row[col.k];
+               var html = renderCellValue(col, val);
+               var tdCls = getTdClass(col.t);
+          ?>
+            <td class="<?= tdCls ?>"><?!= html ?></td>
+          <? } ?>
+        </tr>
+      <? } ?>
+    </tbody>
+  </table>
+  <? } else { ?>
+    <div style="text-align:center;padding:40px;color:#94a3b8;border:2px dashed #e2e8f0;border-radius:6px;margin-top:20px;">
+      No se encontraron datos para este reporte.
+    </div>
+  <? } ?>
+
+  <div class="page-footer">
+    Reporte confidencial &nbsp;·&nbsp; WMS DPE Unified V16 &nbsp;·&nbsp; <?= tituloLimpio ?> &nbsp;·&nbsp; Uso exclusivo interno
+  </div>
+
+</body>
+</html>

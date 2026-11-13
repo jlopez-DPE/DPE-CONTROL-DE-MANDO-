@@ -1,0 +1,197 @@
+// Setup_Conexion.ejemplo.txt - El molde de WMS - CLON/Setup_Conexion.js, SIN la direccion del servidor del SIC (10/11/2026).
+// El archivo real no se versiona (lleva la IP y el puerto del servicio web del ERP): vive solo en la PC que hace clasp push.
+// Para armarlo en otra PC: copie este archivo como Setup_Conexion.js en la misma carpeta y ponga las direcciones reales.
+// Va con extension .txt para que clasp no lo suba al proyecto de Apps Script.
+
+/**
+ * ============================================================================
+ * SETUP_CONEXION.JS — apunta este proyecto al servidor SIC vigente
+ * ============================================================================
+ * Apps Script corre en la nube de Google y NO puede leer la configuración
+ * central de la PC (`_conexion_sic/`). Por eso los valores viven en las
+ * Propiedades del script de cada proyecto, y este archivo existe para
+ * escribirlas de una vez en lugar de teclearlas a mano en cada uno.
+ *
+ * CÓMO SE USA
+ *   1. En el editor, elegir la función `configurarConexionSIC` y pulsar Ejecutar.
+ *   2. Leer el registro: escribe las propiedades y enseguida prueba la conexión
+ *      real contra las dos empresas.
+ *
+ * POR QUÉ LA URL ESTÁ ESCRITA AQUÍ Y ESO NO ES EL ANTIPATRÓN DE SIEMPRE
+ * En varios proyectos del parque la URL quedó escrita como *respaldo* dentro de
+ * la ruta de producción (`getProperty('WS_URL_DPE') || 'http://...'`). Eso es una
+ * trampa: cuando el servidor cambia el proyecto no falla — se va callado al
+ * servidor muerto y devuelve un 404 que parece un problema de red.
+ *
+ * Aquí es distinto. Este archivo NO participa de la ruta de producción: el
+ * código sigue leyendo solo de las Propiedades y sigue lanzando si faltan. Esta
+ * función se ejecuta a mano, y siempre SOBRESCRIBE. Si el servidor vuelve a
+ * migrar se cambian las tres constantes de abajo, se ejecuta otra vez, y ya.
+ *
+ * La verificación hace su propia llamada SOAP a propósito, sin usar las
+ * funciones del proyecto: así este archivo es idéntico en los siete proyectos,
+ * que nombran su función de consulta de maneras distintas.
+ *
+ * Valores verificados en vivo el 2026-08-21 contra el servidor vigente.
+ * ============================================================================
+ */
+
+// --- Servidor SIC vigente (migración de agosto 2026) ---------------------
+// El servidor anterior tiene las bases OFFLINE.
+// Se usa la IP y no el nombre publico porque ese nombre está detrás de
+// Cloudflare, que responde 403 a todo cliente que no sea un navegador — y
+// UrlFetchApp no lo es. El puerto también cambió: era 8888, ahora es el 80.
+var SIC_WS_URL_DPE     = 'http://<SERVIDOR_SIC>:<PUERTO>/<RUTA_DPE>';
+var SIC_WS_URL_OPTIMAR = 'http://<SERVIDOR_SIC>:<PUERTO>/<RUTA_OPTIMAR>';
+var SIC_WS_CONN        = '0';
+
+/**
+ * Escribe las propiedades de conexión y verifica que el servidor responda.
+ * Ejecutar a mano desde el editor. Idempotente.
+ */
+function configurarConexionSIC() {
+  var props = PropertiesService.getScriptProperties();
+
+  // Se escriben los DOS nombres del endpoint de Optimar a propósito: en el
+  // parque conviven 'WS_URL_SIC' (ocho proyectos) y 'WS_URL_OPTIMAR' (P20).
+  // Poner ambos cuesta nada y evita que un proyecto quede mudo por llamar a la
+  // propiedad de otra manera.
+  var valores = {
+    WS_URL_DPE: SIC_WS_URL_DPE,
+    WS_URL_OPTIMAR: SIC_WS_URL_OPTIMAR,
+    WS_URL_SIC: SIC_WS_URL_OPTIMAR,
+    WS_CONN: SIC_WS_CONN
+  };
+
+  Logger.log('=== CONFIGURANDO LA CONEXION AL SIC ===');
+  Object.keys(valores).forEach(function (clave) {
+    var antes = props.getProperty(clave);
+    props.setProperty(clave, valores[clave]);
+    if (antes === valores[clave]) {
+      Logger.log('  = ' + clave + ' (ya estaba correcta)');
+    } else {
+      Logger.log('  * ' + clave);
+      Logger.log('      antes: ' + (antes || '(vacia)'));
+      Logger.log('      ahora: ' + valores[clave]);
+    }
+  });
+  Logger.log('');
+  return verificarConexionSIC();
+}
+
+/**
+ * Prueba la conexión real contra las dos empresas. No escribe nada.
+ * @returns {boolean} true si ambas responden.
+ */
+function verificarConexionSIC() {
+  var props = PropertiesService.getScriptProperties();
+  Logger.log('=== VERIFICANDO CONTRA EL SERVIDOR ===');
+
+  var destinos = [
+    ['DPE', props.getProperty('WS_URL_DPE')],
+    ['Optimar', props.getProperty('WS_URL_SIC') || props.getProperty('WS_URL_OPTIMAR')]
+  ];
+  var fallos = 0;
+
+  destinos.forEach(function (d) {
+    var etiqueta = d[0], url = d[1];
+    if (!url) {
+      Logger.log('  [X] ' + etiqueta + ': sin URL configurada');
+      fallos++;
+      return;
+    }
+    try {
+      var filas = _sicConsultaDePrueba_(url, props.getProperty('WS_CONN') || '0');
+      if (filas.length) {
+        Logger.log('  [OK] ' + etiqueta + ': base=' + filas[0].Base +
+                   '  servidor=' + filas[0].Srv);
+      } else {
+        Logger.log('  [!] ' + etiqueta + ': respondio pero sin filas');
+        fallos++;
+      }
+    } catch (err) {
+      Logger.log('  [X] ' + etiqueta + ': ' + (err.message || err));
+      fallos++;
+    }
+  });
+
+  Logger.log('');
+  if (fallos === 0) {
+    Logger.log('=== CONEXION OK - este proyecto ya lee el servidor nuevo ===');
+    return true;
+  }
+  Logger.log('=== ' + fallos + ' destino(s) fallaron ===');
+  return false;
+}
+
+/**
+ * Llamada SOAP mínima, autocontenida. Devuelve [{Base, Srv}].
+ * No usa las funciones del proyecto para que este archivo sea idéntico en todos.
+ */
+function _sicConsultaDePrueba_(url, conn) {
+  var sql = 'SELECT TOP 1 DB_NAME() AS Base, @@SERVERNAME AS Srv';
+  var esc = function (s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  };
+  var sobre =
+    '<?xml version="1.0" encoding="utf-8"?>' +
+    '<soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ' +
+    'xmlns:xsd="http://www.w3.org/2001/XMLSchema" ' +
+    'xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">' +
+    '<soap:Body><ExecSpDataSet xmlns="http://tempuri.org/">' +
+    '<conn>' + esc(conn) + '</conn><tSQL>' + esc(sql) + '</tSQL>' +
+    '</ExecSpDataSet></soap:Body></soap:Envelope>';
+
+  var res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'text/xml; charset=utf-8',
+    headers: { SOAPAction: 'http://tempuri.org/ExecSpDataSet' },
+    payload: sobre,
+    muteHttpExceptions: true
+  });
+
+  var codigo = res.getResponseCode();
+  if (codigo === 404) {
+    throw new Error('HTTP 404 - el endpoint no existe. ¿Quedo la URL del servidor viejo?');
+  }
+  if (codigo === 403) {
+    throw new Error('HTTP 403 - es Cloudflare bloqueando. Hay que usar la IP, no el dominio.');
+  }
+  if (codigo !== 200) {
+    throw new Error('HTTP ' + codigo);
+  }
+
+  var texto = res.getContentText();
+  if (texto.indexOf('<faultstring>') >= 0) {
+    var f = texto.split('<faultstring>')[1].split('</faultstring>')[0];
+    throw new Error('SOAP Fault: ' + f);
+  }
+
+  // El nombre del elemento de fila lo decide el servidor y cambia entre
+  // versiones (Table, spPageno...). Por eso se toman los hijos de NewDataSet,
+  // nunca un nombre fijo.
+  var raiz = XmlService.parse(texto).getRootElement();
+  var vacio = XmlService.getNamespace('');
+  var encontrado = [];
+
+  var buscar = function (elem) {
+    if (elem.getName() === 'NewDataSet') { encontrado.push(elem); return; }
+    var hijos = elem.getChildren();
+    for (var i = 0; i < hijos.length; i++) buscar(hijos[i]);
+  };
+  buscar(raiz);
+  if (!encontrado.length) return [];
+
+  var filas = [];
+  var nodos = encontrado[0].getChildren();
+  for (var j = 0; j < nodos.length; j++) {
+    var fila = {};
+    var cols = nodos[j].getChildren();
+    for (var k = 0; k < cols.length; k++) {
+      fila[cols[k].getName()] = cols[k].getText();
+    }
+    filas.push(fila);
+  }
+  return filas;
+}

@@ -1,0 +1,9 @@
+{
+ "_comentario": "Ejemplo sin datos reales. Copie este archivo a destinatarios.json (que no se versiona) y ponga los chats: cada persona le manda /start al bot de auditoria y el flujo de n8n le contesta con su numero. rol: admin_auditor, gerencial o compras; compras puede llevar sus almacenes (sin almacenes: todos; el 101 y el 102 son un edificio). fallas: quienes reciben las caidas del sistema. La PC relee el archivo en cada vuelta.",
+ "personas": [
+  {"nombre": "Admin de ejemplo", "rol": "admin_auditor", "telegram": "100000001", "correo": "", "activo": true},
+  {"nombre": "Gerencia de ejemplo", "rol": "gerencial", "telegram": "100000002", "correo": "", "activo": true},
+  {"nombre": "Compras de ejemplo", "rol": "compras", "telegram": "100000003", "almacenes": "101,202", "activo": true}
+ ],
+ "fallas": ["100000001"]
+}

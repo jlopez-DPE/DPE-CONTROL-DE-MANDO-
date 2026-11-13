@@ -1,0 +1,2 @@
+# Los inventarios del servidor traen nombres de equipo, IP y usuarios: no se versionan.
+inventario_*.txt

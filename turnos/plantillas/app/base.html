@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es"{% if request.args.get('tema') in ('oscuro', 'claro') %} data-tema="{{ request.args.get('tema') }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>{% block titulo %}Recepción{% endblock %}</title>
+{% if csrf %}<meta name="csrf" content="{{ csrf }}">{% endif %}
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  /* Corte 2, F7: letra grande, botones de 48 px, alto contraste; tema claro y oscuro (prefers-color-scheme, data-tema o el tema de Telegram). */
+  :root { --fondo: #f1f3f6; --tarjeta: #ffffff; --texto: #14181d; --sombra: #5b6472; --azul: #1b5fc1; --azul-texto: #ffffff; --verde: #157a3a; --verde-fondo: #e3f4e8;
+          --rojo: #b3261e; --rojo-fondo: #fbe9e7; --ambar: #8a5a00; --ambar-fondo: #fff3d6; --borde: #d9dee6; --suave: #e9eef6; --foco: #1b5fc1; }
+  :root[data-tema="oscuro"] { --fondo: #0f1419; --tarjeta: #1a2027; --texto: #f2f4f7; --sombra: #a7b0bd; --azul: #6ea8ff; --azul-texto: #0b1a33; --verde: #6fd48e; --verde-fondo: #163b24;
+          --rojo: #ff8a80; --rojo-fondo: #4a1f1b; --ambar: #ffcf66; --ambar-fondo: #4a3a10; --borde: #2c3540; --suave: #222b35; --foco: #9cc2ff; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) { --fondo: #0f1419; --tarjeta: #1a2027; --texto: #f2f4f7; --sombra: #a7b0bd; --azul: #6ea8ff; --azul-texto: #0b1a33; --verde: #6fd48e; --verde-fondo: #163b24;
+          --rojo: #ff8a80; --rojo-fondo: #4a1f1b; --ambar: #ffcf66; --ambar-fondo: #4a3a10; --borde: #2c3540; --suave: #222b35; --foco: #9cc2ff; }
+  }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding-bottom: env(safe-area-inset-bottom); }
+  /* la cabecera (21/10): atrás a la izquierda (fuera de Telegram), el nombre de la pantalla, quién soy */
+  header { background: var(--azul); color: var(--azul-texto); padding: 8px 10px; display: flex; align-items: center; gap: 8px; min-height: 56px; }
+  header a { color: inherit; text-decoration: none; font-weight: 700; }
+  header .atras { flex: 0 0 44px; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; font-size: 26px; font-weight: 800; background: rgba(255,255,255,.16); }
+  header .atras.vacio { background: transparent; }
+  .en-telegram header .atras { visibility: hidden; }    /* dentro de Telegram manda el BackButton nativo */
+  header .titulo { flex: 1; min-width: 0; line-height: 1.2; }
+  header .titulo .nombre { display: block; font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .titulo .ctx { display: block; font-size: 14px; font-weight: 500; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .quien { flex: 0 1 auto; font-size: 13px; opacity: .95; text-align: right; max-width: 40%; }
+  /* L1 (04/11): una sola cabecera; en las pantallas de tarea lleva el color y el ícono del modo (antes, una franja aparte) */
+  header .ico { flex: 0 0 auto; font-size: 24px; line-height: 1; }
+  header.rotulo { border-radius: 0; margin: 0; padding: 8px 10px; letter-spacing: 0; font-weight: 400; }
+  header.rotulo.estante { background: #0b6e4f; } header.rotulo.recuento { background: #7a4a00; } header.rotulo.camion { background: #1f4e9c; }
+  header.rotulo.provisional { background: #5b3d8a; } header.rotulo.turno { background: #3b5b7a; } header.rotulo.diferencia { background: #4b4e57; }
+  /* el selector de almacén (solo con más de uno; recordado en la sesión) */
+  .almacenes { display: flex; gap: 6px; padding: 10px 14px 0; max-width: 760px; margin: 0 auto; }
+  .almacenes a { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 10px; background: var(--tarjeta); border: 2px solid var(--borde); color: var(--texto); text-decoration: none; font-weight: 700; }
+  .almacenes a.on { border-color: var(--azul); color: var(--azul); }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 14px 110px; }
+  .tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 14px; padding: 14px; margin: 0 0 12px; overflow-x: auto; overflow-wrap: break-word; }
+  /* 04/11: un producto por bloque (la ficha de oficina): el nombre arriba y las cifras debajo, que bajan de renglón; nada se sale en 375 px */
+  .prod-bloque { padding: 10px 0; border-bottom: 1px solid var(--borde); } .prod-bloque:last-child { border-bottom: 0; }
+  .cifras { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; } .cifras > span { white-space: nowrap; }
+  h1 { font-size: 22px; margin: 0 0 10px; } h2 { font-size: 18px; margin: 0 0 8px; }
+  .sombra { color: var(--sombra); font-size: 15px; }
+  .boton, button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; border: 0; border-radius: 12px; padding: 10px 16px; font: inherit; font-size: 17px; font-weight: 700;
+                   background: var(--azul); color: var(--azul-texto); cursor: pointer; text-decoration: none; line-height: 1.2; }
+  .boton.sec, button.sec { background: var(--suave); color: var(--azul); }
+  .boton.peligro, button.peligro { background: var(--rojo); color: #fff; }
+  .boton.grande, button.grande { width: 100%; min-height: 56px; font-size: 19px; }
+  button[disabled], .boton[aria-disabled="true"], button[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; } td, th { padding: 7px 4px; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: top; }
+  .aviso { background: var(--ambar-fondo); color: var(--texto); border: 1px solid var(--ambar); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  .aviso.ok { background: var(--verde-fondo); border-color: var(--verde); }
+  .aviso.mal { background: var(--rojo-fondo); border-color: var(--rojo); }
+  .codigo { font: 700 32px/1 ui-monospace, Consolas, monospace; letter-spacing: 4px; }
+  input, select, textarea { font: inherit; font-size: 18px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 10px; max-width: 100%; background: var(--tarjeta); color: var(--texto); }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 3px solid var(--foco); outline-offset: 1px; }
+  input[type="radio"], input[type="checkbox"] { min-height: 0; width: 22px; height: 22px; }
+  .etiqueta { display: inline-block; background: var(--suave); border-radius: 8px; padding: 2px 8px; font-size: 13px; margin: 1px 2px 1px 0; color: var(--texto); }
+  .etiqueta.ok { background: var(--verde-fondo); color: var(--verde); } .etiqueta.mal { background: var(--rojo-fondo); color: var(--rojo); } .etiqueta.ojo { background: var(--ambar-fondo); color: var(--ambar); }
+  /* «Más acciones» plegado (21/10): lo secundario de cada pantalla de tarea */
+  details.mas { border: 1px dashed var(--borde); border-radius: 14px; padding: 0 14px; margin: 0 0 12px; background: transparent; }
+  details.mas summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 700; color: var(--azul); list-style: none; }
+  details.mas summary::-webkit-details-marker { display: none; } details.mas summary::before { content: '＋'; margin-right: 8px; font-size: 20px; } details.mas[open] summary::before { content: '－'; }
+  details.mas .fila { padding: 0 0 14px; }
+  /* el inicio (21/10): tareas por urgencia, hoy en el almacén */
+  .tarea { display: block; background: var(--tarjeta); border: 2px solid var(--borde); border-radius: 14px; padding: 12px 14px; margin: 0 0 10px; color: inherit; text-decoration: none; }
+  .tarea.urgente { border-color: var(--azul); } .tarea .verbo { font-weight: 800; font-size: 19px; } .tarea .contexto { color: var(--sombra); font-size: 15px; margin-top: 2px; }
+  .tarea .hace { float: right; font-size: 13px; color: var(--sombra); margin-left: 8px; }
+  a.tarea .verbo { color: var(--azul); } a.tarea .verbo::after { content: ' ›'; } a.tarea.urgente { background: var(--suave); }
+  .hoy a { display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--borde); color: inherit; text-decoration: none; }
+  .hoy a:first-of-type { border-top: 0; } .hoy b { font-size: 20px; } .hoy .n { color: var(--azul); font-weight: 800; font-size: 20px; }
+  /* la ficha de la recepción (21/10): los pasos en orden, el actual resaltado */
+  .pasos { list-style: none; margin: 0; padding: 0; counter-reset: paso; }
+  .pasos li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borde); align-items: flex-start; }
+  .pasos li:first-child { border-top: 0; }
+  .pasos .num { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: var(--suave); color: var(--sombra); }
+  .pasos .cuerpo { flex: 1; min-width: 0; } .pasos .t { font-weight: 700; } .pasos .d { color: var(--sombra); font-size: 15px; }
+  .pasos li.hecho .num { background: var(--verde-fondo); color: var(--verde); } .pasos li.hecho .t::after { content: ' ✓'; color: var(--verde); }
+  .pasos li.actual { background: var(--suave); margin: 0 -14px; padding: 12px 14px; border-radius: 12px; border-top: 0; } .pasos li.actual .num { background: var(--azul); color: var(--azul-texto); }
+  .pasos li.actual .t { color: var(--azul); font-size: 18px; }
+  .pasos li.omitido .t, .pasos li.pendiente .t, .pasos li.bloqueado .t { color: var(--sombra); font-weight: 600; }
+  .pasos li .ir { font-size: 15px; font-weight: 700; color: var(--azul); text-decoration: none; margin-left: 6px; white-space: nowrap; }
+  /* el rótulo de modo (F7) */
+  .rotulo { display: flex; align-items: center; gap: 10px; border-radius: 14px; padding: 10px 14px; margin: 0 0 12px; font-weight: 800; letter-spacing: .3px; color: #fff; }
+  .rotulo .ico { font-size: 26px; line-height: 1; }
+  .rotulo .sub { display: block; font-weight: 500; font-size: 14px; opacity: .95; letter-spacing: 0; }
+  .rotulo.estante { background: #0b6e4f; } .rotulo.recuento { background: #7a4a00; } .rotulo.camion { background: #1f4e9c; } .rotulo.provisional { background: #5b3d8a; } .rotulo.diferencia { background: #4b4e57; } .rotulo.turno { background: #3b5b7a; }
+  /* la captura (F7): contador, buscador, la lista con un producto abierto */
+  .fijo { position: sticky; top: 0; z-index: 5; background: var(--fondo); padding: 6px 0 8px; margin: -6px 0 6px; }
+  .contador { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; font-size: 20px; }
+  .barra { height: 10px; background: var(--suave); border-radius: 6px; overflow: hidden; margin-top: 6px; } .barra > div { height: 100%; width: 0; background: var(--verde); transition: width .3s; }
+  .buscar { width: 100%; margin-top: 8px; }
+  .producto { border: 2px solid var(--borde); border-radius: 14px; margin: 0 0 10px; background: var(--tarjeta); transition: background .4s, border-color .4s; }
+  .producto .p-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; min-height: 56px; }
+  .producto .p-nombre { font-weight: 700; font-size: 17px; } .producto .p-codigo { color: var(--sombra); font-size: 14px; }
+  .producto .p-cuerpo { display: none; padding: 0 14px 14px; border-top: 1px solid var(--borde); }
+  .producto.abierto { border-color: var(--azul); } .producto.abierto .p-cuerpo { display: block; }
+  .producto.guardado { border-color: var(--verde); } .producto.sin-guardar { border-color: var(--rojo); background: var(--rojo-fondo); }
+  .producto.flash-ok { background: var(--verde-fondo); border-color: var(--verde); } .producto.oculto { display: none; }
+  .cantidad { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .cantidad input { font-size: 30px; font-weight: 700; width: 150px; text-align: center; min-height: 60px; }
+  .cantidad .unidad { font-size: 18px; font-weight: 700; color: var(--sombra); }
+  .paso { min-width: 56px; min-height: 56px; font-size: 24px; background: var(--suave); color: var(--texto); }
+  .p-pres { display: none; margin-top: 10px; padding: 10px; background: var(--suave); border-radius: 12px; } .p-pres.abierta { display: block; }
+  .p-pres label { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .p-pres input { width: 110px; }
+  .p-total { margin-top: 8px; font-weight: 700; }
+  .p-cero { display: none; margin-top: 8px; color: var(--ambar); font-weight: 700; } .producto.cero .p-cero { display: block; }
+  .p-msj { display: none; margin-top: 8px; color: var(--rojo); font-weight: 700; } .producto.sin-guardar .p-msj { display: block; }
+  .p-acciones { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .p-acciones button { flex: 1 1 200px; }
+  .barra-pie { position: fixed; left: 0; right: 0; bottom: 0; background: var(--tarjeta); border-top: 1px solid var(--borde); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 10px; z-index: 6; }
+  .barra-pie button, .barra-pie .boton { flex: 1; min-height: 52px; font-size: 18px; }
+  .en-telegram .barra-pie { display: none; }
+  .panel { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+  .panel.abierto { display: flex; } .panel .caja { background: var(--tarjeta); color: var(--texto); border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); width: 100%; max-width: 760px; max-height: 80vh; overflow: auto; }
+  .motivos { display: flex; flex-wrap: wrap; gap: 8px; } .motivos label { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 12px; border: 2px solid var(--borde); border-radius: 12px; cursor: pointer; font-weight: 600; }
+  .motivos label.elegido { border-color: var(--azul); background: var(--suave); } .motivos input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .evidencia { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .evidencia > div { background: var(--suave); border-radius: 12px; padding: 10px; } .evidencia b { display: block; font-size: 22px; }
+  .nivel { border-radius: 12px; padding: 10px 12px; font-weight: 700; background: var(--ambar-fondo); color: var(--ambar); }
+  .salidas button { width: 100%; margin-top: 8px; text-align: left; justify-content: flex-start; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .salidas button small { display: block; font-weight: 500; font-size: 14px; opacity: .9; }
+  .check { color: var(--verde); font-weight: 800; }
+  /* etapa 5: la ficha corta (lo hecho en una línea, el actual en grande, lo que falta en gris), un producto a la vez, «¿Algo dañado?» */
+  .pasos.hechos { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 6px; }
+  .pasos.hechos li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; font-size: 15px; }
+  .pasos.hechos .num { flex-basis: 22px; width: 22px; height: 22px; font-size: 13px; } .pasos.hechos .t { font-weight: 700; } .pasos.hechos .d { color: var(--sombra); }
+  .pasos li.paso-grande { background: var(--suave); border-radius: 12px; padding: 14px; margin: 6px 0; border-top: 0; }
+  .pasos li.paso-grande .t { font-size: 20px; font-weight: 800; color: var(--azul); }
+  .pasos.faltan li { padding: 5px 0; border-top: 0; } .pasos.faltan .num { width: 22px; height: 22px; flex-basis: 22px; background: transparent; }
+  .pasos.faltan .t { color: var(--sombra); font-weight: 600; font-size: 15px; } .pasos.faltan .d { font-size: 14px; }
+  .uno:not(.buscando) .producto:not(.visto) { display: none; }
+  .nav-uno { display: flex; gap: 8px; margin-top: 8px; } .nav-uno button { flex: 1; min-height: 44px; font-size: 15px; }
+  .p-dano { display: none; } .p-dano.abierta { display: block; }
+  /* L1 (04/11): menos letras. Cifras grandes en mosaico, el avance de la ficha en una línea, la ayuda detrás de «?» */
+  .mosaico { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .mosaico a, .mosaico > div { display: block; background: var(--suave); border-radius: 12px; padding: 10px 12px; color: inherit; text-decoration: none; }
+  .mosaico .n { display: block; font-size: 30px; font-weight: 800; color: var(--azul); line-height: 1.1; } .mosaico .l { display: block; font-weight: 700; } .mosaico .d { display: block; color: var(--sombra); font-size: 14px; }
+  .avance { display: flex; gap: 6px; align-items: center; margin: 0 0 10px; } .avance i { flex: 1; height: 8px; border-radius: 4px; background: var(--suave); }
+  .avance i.hecho { background: var(--verde); } .avance i.actual { background: var(--azul); } .avance span { flex: 0 0 auto; font-size: 14px; color: var(--sombra); margin-left: 4px; }
+  details.ayuda { display: inline-block; margin: 0 0 8px; } details.ayuda summary { list-style: none; cursor: pointer; color: var(--azul); font-weight: 700; font-size: 15px; }
+  details.ayuda summary::-webkit-details-marker { display: none; } details.ayuda ul { margin: 6px 0 0; padding-left: 20px; color: var(--sombra); font-size: 15px; }
+  .linea { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--borde); padding: 10px 0; } .linea:first-of-type { border-top: 0; }
+  .linea .que { min-width: 0; flex: 1; } .linea .que b { font-size: 18px; } .linea .que .sombra { display: block; }
+  .linea > form, .linea > .boton, .linea > .fila { flex: 0 0 auto; } .linea button, .linea .boton { white-space: nowrap; }
+</style>
+{% block cabeza %}{% endblock %}
+</head>
+<body>
+<header class="{% block modo %}{% endblock %}">
+  {% if atras %}<a class="atras" href="{{ atras }}" aria-label="Atrás" data-atras="{{ atras }}">←</a>{% else %}<span class="atras vacio" aria-hidden="true"></span>{% endif %}
+  {% block icono %}{% endblock %}
+  <div class="titulo"><a href="{{ url_for('app.inicio') }}"><span class="nombre">{% block cabecera %}Recepción{% endblock %}</span></a>{% block contexto %}{% endblock %}</div>
+  <div class="quien">{% if perfil %}<span title="{{ perfil.nombre }}">{{ (perfil.nombre or '').split(' ')[0] }}</span><br><a href="{{ url_for('app.salir') }}">Salir</a>{% endif %}</div>
+</header>
+{% if selector and almacenes|length > 1 %}
+<nav class="almacenes" aria-label="Almacén">{% for a in almacenes %}<a href="?almacen={{ a }}"{% if a == almacen %} class="on" aria-current="true"{% endif %}>{{ a }}</a>{% endfor %}</nav>
+{% endif %}
+<main>{% block rotulo %}{% endblock %}{% block cuerpo %}{% endblock %}</main>
+<script src="{{ url_for('app.captura_js') }}"></script>
+<script>Captura.tema(); Captura.navegacion({ atras: {{ (atras or none)|tojson }} });</script>
+{% block pie %}{% endblock %}
+</body>
+</html>

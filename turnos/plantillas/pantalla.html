@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recepción · Almacén {{ almacen }}</title>
+<style>
+  /* 30/10/2026: la TV dividida por tipo de orden (tarjetas con los números del día; en atención y en espera para los
+     choferes; en camino, con cita, probables, sin cita y OC emitidas para el almacén; la línea del día y mañana abajo).
+     02/11: cada sección muestra solo los proveedores como botones; al tocar uno se abre la ventana con el detalle (OC,
+     productos, cantidades, horas). La página se diseña a 1920×1080 y se escala sola a la pantalla que la muestre.
+     Tema claro por omisión; ?tema=oscuro para el oscuro. */
+  :root { --fondo:#f3f5f9; --panel:#ffffff; --borde:#e2e8f0; --texto:#0f172a; --suave:#64748b; --tenue:#94a3b8;
+          --rojo:#dc2626; --azul:#2563eb; --ambar:#d97706; --morado:#6d28d9; --verde:#15803d; --cian:#0e7490;
+          --azul-f:#eff6ff; --ambar-f:#fffbeb; --morado-f:#f5f3ff; --verde-f:#f0fdf4; --cian-f:#ecfeff; --gris-f:#f8fafc; --llamado-txt:#ffffff; --velo:rgba(15,23,42,.55); }
+  body.oscuro { --fondo:#0b1220; --panel:#111a2e; --borde:#1f2b47; --texto:#e5edff; --suave:#8da2c8; --tenue:#64748b;
+                --rojo:#f87171; --azul:#60a5fa; --ambar:#fbbf24; --morado:#a78bfa; --verde:#22c55e; --cian:#22d3ee;
+                --azul-f:#172554; --ambar-f:#451a03; --morado-f:#312e81; --verde-f:#14532d; --cian-f:#0c4a6e; --gris-f:#1e293b; --llamado-txt:#04130a; --velo:rgba(2,6,23,.7); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  .escenario { position: relative; width: 1920px; height: 1080px; transform-origin: top left; }
+  .pagina { display: flex; flex-direction: column; height: 100%; padding: 18px 28px 12px; gap: 14px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; }
+  header h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: .2px; }
+  header .sub { color: var(--suave); font-size: 20px; margin-top: 2px; }
+  header .hora { font-size: 58px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  header .hora small { display: block; font-size: 17px; color: var(--suave); font-weight: 600; text-align: right; margin-top: 4px; }
+
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .kpi { background: var(--panel); border: 1px solid var(--borde); border-left-width: 5px; border-radius: 12px; padding: 12px 16px 10px; }
+  .kpi .et { font-size: 15px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); }
+  .kpi .num { font-size: 58px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+  .kpi .det { font-size: 18px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .det b { color: var(--texto); }
+  .kpi.rojo { border-left-color: var(--rojo); } .kpi.rojo .num { color: var(--rojo); }
+  .kpi.azul { border-left-color: var(--azul); } .kpi.azul .num { color: var(--azul); }
+  .kpi.cian { border-left-color: var(--cian); } .kpi.cian .num { color: var(--cian); }
+  .kpi.morado { border-left-color: var(--morado); } .kpi.morado .num { color: var(--morado); }
+  .kpi.ambar { border-left-color: var(--ambar); } .kpi.ambar .num { color: var(--ambar); }
+  .kpi.verde { border-left-color: var(--verde); } .kpi.verde .num { color: var(--verde); }
+
+  .llamado { background: var(--verde); color: var(--llamado-txt); border-radius: 14px; padding: 12px 28px; display: none; align-items: center; justify-content: space-between; animation: latir 1.2s infinite; }
+  .llamado.visible { display: flex; }
+  .llamado .num { font-size: 92px; font-weight: 900; line-height: 1; }
+  .llamado .txt { font-size: 38px; font-weight: 800; text-align: right; line-height: 1.1; }
+  .llamado .txt small { display: block; font-size: 21px; font-weight: 600; opacity: .9; }
+  @keyframes latir { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.006); } }
+
+  main { display: grid; grid-template-columns: 1.05fr 1.35fr 1.35fr; gap: 14px; flex: 1; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .panel.crece { flex: 1; }
+  .panel h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); font-weight: 800; display: flex; align-items: center; gap: 10px; }
+  .panel h2 .cuenta { font-size: 15px; background: var(--gris-f); border: 1px solid var(--borde); border-radius: 999px; padding: 1px 9px; color: var(--texto); letter-spacing: 0; }
+  .panel h2 .def { margin-left: auto; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--tenue); white-space: nowrap; }
+  .panel .vacio { color: var(--tenue); font-size: 20px; padding: 6px 0; }
+  .panel .mas { color: var(--tenue); font-size: 17px; padding-top: 8px; margin-top: auto; }
+
+  /* los proveedores como botones: el nombre y una pista corta; el detalle, en la ventana */
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; }
+  .chip { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; border: 1px solid var(--borde); background: var(--gris-f); color: var(--texto);
+          border-radius: 999px; padding: 10px 18px 10px 16px; font: inherit; font-size: 23px; font-weight: 700; cursor: pointer; text-align: left; }
+  .chip:hover, .chip:focus { border-color: var(--azul); outline: none; }
+  .chip .nom { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+  .chip .h { font-size: 18px; font-weight: 600; color: var(--suave); white-space: nowrap; }
+  .chip .h.rojo { color: var(--rojo); font-weight: 800; } .chip .h.verde { color: var(--verde); font-weight: 800; } .chip .h.azul { color: var(--azul); font-weight: 800; }
+  .chip .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--tenue); flex: none; }
+  .chip .dot.en_camino { background: var(--cian); } .chip .dot.llego { background: var(--verde); } .chip .dot.en_atencion { background: var(--azul); }
+  .chip .dot.no_vino, .chip .dot.rechazado { background: var(--rojo); } .chip .dot.salio, .chip .dot.atendido { background: var(--tenue); }
+  .chip.turno { padding-left: 8px; }
+  .chip.turno .n { font-size: 36px; font-weight: 900; font-variant-numeric: tabular-nums; min-width: 52px; text-align: center; line-height: 1; margin-right: 12px; display: inline-block; vertical-align: middle; }
+  .atencion .chip.turno .n { color: var(--azul); }
+  .chip.oc .nom { font-weight: 700; }
+
+  /* la ventana del detalle */
+  .modal { position: absolute; inset: 0; background: var(--velo); display: none; align-items: center; justify-content: center; z-index: 20; }
+  .modal.visible { display: flex; }
+  .ventana { background: var(--panel); color: var(--texto); border: 1px solid var(--borde); border-radius: 16px; width: 880px; max-height: 900px; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .ventana .cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px 24px 10px; }
+  .ventana h3 { margin: 0; font-size: 34px; font-weight: 800; line-height: 1.1; }
+  .ventana .tipo { font-size: 18px; color: var(--suave); margin-top: 4px; }
+  .ventana .cerrar { border: 1px solid var(--borde); background: var(--gris-f); color: var(--texto); border-radius: 10px; font-size: 22px; width: 44px; height: 44px; cursor: pointer; flex: none; }
+  .ventana .cuerpo { padding: 0 24px 22px; overflow: auto; }
+  .datos { display: grid; grid-template-columns: 220px 1fr; gap: 8px 16px; font-size: 22px; margin: 8px 0 14px; }
+  .datos dt { color: var(--suave); font-weight: 600; } .datos dd { margin: 0; font-weight: 700; }
+  .datos dd .estado { font-size: 22px; }
+  .oc-bloque { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 14px; margin-top: 12px; }
+  .oc-bloque h4 { margin: 0 0 6px; font-size: 20px; font-weight: 800; display: flex; justify-content: space-between; gap: 10px; }
+  .oc-bloque h4 span { color: var(--suave); font-weight: 600; font-size: 16px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 6px 4px; border-bottom: 1px solid var(--borde); font-size: 21px; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
+  td .cod { color: var(--tenue); font-size: 16px; margin-left: 6px; }
+  .estado { font-weight: 800; white-space: nowrap; font-size: 19px; }
+  .estado.esperado { color: var(--suave); font-weight: 600; } .estado.en_camino { color: var(--cian); } .estado.llego { color: var(--verde); }
+  .estado.en_atencion { color: var(--azul); } .estado.salio, .estado.atendido { color: var(--tenue); } .estado.no_vino, .estado.rechazado { color: var(--rojo); }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; }
+  .pill.habitual { background: var(--gris-f); color: var(--suave); border: 1px solid var(--borde); } .pill.oc { background: var(--verde-f); color: var(--verde); }
+  .pill.sin { background: var(--ambar-f); color: var(--ambar); } .pill.aviso { background: var(--cian-f); color: var(--cian); } .pill.cita { background: var(--morado-f); color: var(--morado); }
+  .tarde { color: var(--rojo); font-weight: 800; }
+
+  .pie { display: grid; grid-template-columns: 1.05fr 2.7fr; gap: 14px; }
+  .franjas { display: flex; gap: 10px; }
+  .franja { flex: 1; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; min-width: 0; }
+  .franja.actual { border-color: var(--azul); background: var(--azul-f); }
+  .franja .et { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .franja .carga { font-size: 16px; color: var(--suave); }
+  .franja .carga.llena { color: var(--rojo); font-weight: 700; }
+  .manana { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 8px 14px; font-size: 19px; color: var(--suave); display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .manana b { color: var(--texto); }
+  footer { display: flex; justify-content: space-between; font-size: 16px; color: var(--tenue); }
+  footer .aviso { color: var(--ambar); font-weight: 700; }
+  .sin-conexion { position: fixed; left: 0; right: 0; top: 0; background: var(--rojo); color: #fff; text-align: center; font-size: 24px; font-weight: 800; padding: 10px; display: none; z-index: 30; }
+  .sin-conexion.visible { display: block; }
+  .velo { position: fixed; inset: 0; background: rgba(2,6,23,.85); display: none; align-items: center; justify-content: center; z-index: 40; }
+  .velo.visible { display: flex; }
+  .velo button { font-size: 32px; padding: 24px 40px; border-radius: 16px; border: 0; background: #22c55e; color: #04130a; font-weight: 800; cursor: pointer; }
+</style>
+</head>
+<body class="{{ 'oscuro' if tema == 'oscuro' else '' }}">
+<div class="sin-conexion" id="sin-conexion">Sin conexión con el servicio de turnos</div>
+<div class="velo" id="velo"><button id="b-sonido">▶ Tocar una vez para activar el sonido</button></div>
+<div class="escenario" id="escenario">
+<div class="pagina">
+  <header>
+    <div><h1>Recepción · Almacén {{ almacen }}</h1><div class="sub" id="sub">se actualiza sola cada 10 segundos</div></div>
+    <div class="hora"><span id="hora">--:--</span><small>{{ empresa }}</small></div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="llamado" id="llamado"><div class="num" id="llamado-num">–</div><div class="txt">Turno llamado · pase a recepción<small id="llamado-emp"></small></div></div>
+
+  <main>
+    <div class="col">
+      <section class="panel atencion"><h2>En atención <span class="cuenta" id="c-atencion">0</span></h2><div class="chips" id="atencion"></div></section>
+      <section class="panel crece"><h2>En espera <span class="cuenta" id="c-espera">0</span><span class="def">por orden de llegada</span></h2><div class="chips" id="espera"></div></section>
+    </div>
+    <div class="col">
+      <section class="panel crece"><h2>En camino <span class="cuenta" id="c-camino">0</span><span class="def">el chofer avisó «voy de camino»</span></h2><div class="chips" id="camino"></div></section>
+      <section class="panel crece"><h2>Con cita hoy <span class="cuenta" id="c-cita">0</span><span class="def">hora pactada con el proveedor</span></h2><div class="chips" id="cita"></div></section>
+    </div>
+    <div class="col">
+      <section class="panel crece"><h2>Probables hoy <span class="cuenta" id="c-probables">0</span><span class="def">por costumbre o por el plazo de su OC</span></h2><div class="chips" id="probables"></div></section>
+      <section class="panel"><h2>Llegaron sin cita <span class="cuenta" id="c-sin">0</span></h2><div class="chips" id="sin"></div></section>
+      <section class="panel crece"><h2>OC emitidas · posible llegada <span class="cuenta" id="c-oc">0</span><span class="def">no se esperan hoy</span></h2><div class="chips" id="oc"></div></section>
+    </div>
+  </main>
+
+  <div class="pie">
+    <div class="franjas" id="franjas"></div>
+    <div class="manana" id="manana"></div>
+  </div>
+  <footer><div id="avisos"></div><div id="pie">Servicio de recepción · los números de turno los da el QR de la puerta</div></footer>
+</div>
+<div class="modal" id="modal"><div class="ventana" role="dialog" aria-modal="true">
+  <div class="cab"><div><h3 id="m-titulo"></h3><div class="tipo" id="m-tipo"></div></div><button type="button" class="cerrar" id="m-cerrar" aria-label="Cerrar">✕</button></div>
+  <div class="cuerpo" id="m-cuerpo"></div>
+</div></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var RUTA = location.pathname.replace(/\/$/, ""), CADA_MS = 10000, CIERRA_MS = 45000;
+  var FILAS = { atencion: 3, espera: 7, camino: 7, cita: 5, probables: 7, sin: 5, oc: 7 };     // botones por sección en 1080 de alto; con más, rota cada vuelta
+  var $ = function (id) { return document.getElementById(id); };
+  var fallos = 0, desde = null, ultimoLlamado = null, audioCtx = null, primero = true, vuelta = 0, DET = {}, nDet = 0, cierraModal = null;
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  // ── la página se diseña a 1920×1080 y se escala a la pantalla que la muestre (TV, PC, celular) ──
+  function escalar() {
+    var z = Math.min(window.innerWidth / 1920, window.innerHeight / 1080), e = $("escenario");
+    e.style.transform = "scale(" + z + ")";
+    e.style.left = Math.max(0, (window.innerWidth - 1920 * z) / 2) + "px";
+    e.style.top = Math.max(0, (window.innerHeight - 1080 * z) / 2) + "px";
+  }
+  window.addEventListener("resize", escalar);
+  escalar();
+
+  function prepararAudio() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) { /* sin audio */ }
+    $("velo").classList.remove("visible");
+  }
+  function sonar() {
+    if (!audioCtx || audioCtx.state !== "running") { $("velo").classList.add("visible"); return; }
+    try {
+      [0, 0.4, 0.8, 1.6, 2.0, 2.4].forEach(function (t) {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = t < 1.2 ? 784 : 988; o.connect(g); g.connect(audioCtx.destination);
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.6, audioCtx.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + t + 0.35);
+        o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + 0.37);
+      });
+    } catch (e) { /* nada */ }
+  }
+  $("b-sonido").onclick = prepararAudio;
+  document.addEventListener("click", prepararAudio, { once: true });
+  // En modo quiosco con --autoplay-policy=no-user-gesture-required el contexto arranca solo.
+  setTimeout(function () { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state !== "running") $("velo").classList.add("visible"); } catch (e) {} }, 500);
+
+  function hhmm(h) { if (h == null) return ""; var H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H += 1; M = 0; } return (H < 10 ? "0" : "") + H + ":" + (M < 10 ? "0" : "") + M; }
+  function plural(n, uno, varios) { return n + " " + (n === 1 ? uno : varios); }
+  function cant(v) { var n = Number(v); return isFinite(n) ? (Math.round(n * 100) / 100).toLocaleString("es-DO") : esc(v); }
+  function estadoTexto(e) {
+    if (e.estado === "llego") return "llegó " + esc(e.hora_llegada) + (e.numero ? " · turno " + esc(e.numero) : "");
+    if (e.estado === "en_atencion") return "● en atención" + (e.numero ? " · turno " + esc(e.numero) : "");
+    if (e.estado === "salio") return "✓ salió";
+    if (e.estado === "atendido") return "✓ atendido";
+    if (e.estado === "no_vino") return "no vino";
+    if (e.estado === "rechazado") return "rechazado";
+    if (e.estado === "cancelado") return "cancelado";
+    if (e.origen === "en_camino") return "en camino";
+    return "esperado";
+  }
+  function claseEstado(e) { return (e.estado === "esperado" && e.origen === "en_camino") ? "en_camino" : (e.estado || "esperado"); }
+  function estadoDe(e) { return '<span class="estado ' + esc(claseEstado(e)) + '">' + estadoTexto(e) + (e.fuera_de_franja ? ' · fuera de su franja' : '') + '</span>'; }
+
+  // Las listas que no caben rotan: cada vuelta (10 s) muestra la página siguiente y dice «+n más».
+  function pagina(lista, maximo) {
+    if (lista.length <= maximo) return { filas: lista, mas: "" };
+    var paginas = Math.ceil(lista.length / maximo), i = vuelta % paginas, filas = lista.slice(i * maximo, (i + 1) * maximo);
+    return { filas: filas, mas: "+" + (lista.length - filas.length) + " más · " + (i + 1) + " de " + paginas };
+  }
+  function reg(obj, tipo) { var id = "d" + (++nDet); DET[id] = { o: obj, tipo: tipo }; return id; }
+  function chip(id, nombre, pista, clase, dot) {
+    return '<button type="button" class="chip ' + (clase || "") + '" data-det="' + id + '">' + (dot ? '<span class="dot ' + esc(dot) + '"></span>' : '') +
+      '<span class="nom">' + nombre + '</span>' + (pista ? '<span class="h' + (pista.clase ? " " + pista.clase : "") + '">' + pista.t + '</span>' : '') + '</button>';
+  }
+  function seccion(idPanel, lista, maximo, fila, vacio) {
+    if (!lista.length) { $(idPanel).innerHTML = '<div class="vacio">' + esc(vacio) + '</div>'; return; }
+    var p = pagina(lista, maximo);
+    $(idPanel).innerHTML = p.filas.map(fila).join("") + (p.mas ? '<div class="mas" style="flex-basis:100%">' + esc(p.mas) + '</div>' : '');
+  }
+  function kpi(clase, et, num, det) { return '<div class="kpi ' + clase + '"><div class="et">' + et + '</div><div class="num">' + esc(num) + '</div><div class="det">' + det + '</div></div>'; }
+
+  // ── la ventana del detalle ──
+  function fila(et, valor) { return valor ? '<dt>' + et + '</dt><dd>' + valor + '</dd>' : ''; }
+  function tablaProductos(productos, mas) {
+    var filas = (productos || []).map(function (x) {
+      return '<tr><td>' + esc(x.nombre || x.descripcion || "") + (x.articulo ? '<span class="cod">#' + esc(x.articulo) + '</span>' : '') + '</td><td class="num">' + (x.cantidad != null ? cant(x.cantidad) + ' ' + esc(x.umb || "") : '') + '</td></tr>';
+    }).join("");
+    if (!filas && !mas) return '<div class="vacio">Sin detalle de productos.</div>';
+    return '<table>' + filas + '</table>' + (mas ? '<div class="vacio">+' + esc(mas) + ' productos más en la OC.</div>' : '');
+  }
+  function bloquesOC(e) {
+    var ocs = e.ocs_detalle && e.ocs_detalle.length ? e.ocs_detalle : (e.productos && e.productos.length || e.orden ? [{ orden: e.orden, productos: e.productos || [], mas: e.mas || 0 }] : []);
+    if (!ocs.length) return '';
+    return ocs.map(function (o) {
+      var f = String(o.fecha || ""), fecha = f.length >= 10 ? f.slice(8, 10) + "/" + f.slice(5, 7) : "";
+      return '<div class="oc-bloque"><h4>OC ' + esc(o.orden || "sin número") + '<span>' + (fecha ? 'emitida el ' + fecha : '') + (o.dias != null ? (fecha ? ' · ' : '') + 'hace ' + esc(o.dias) + ' d' : '') + '</span></h4>' + tablaProductos(o.productos, o.mas) + '</div>';
+    }).join("");
+  }
+  function detalle(d, dia) {
+    var e = d.o, t = d.tipo, cab = {}, cuerpo = '';
+    if (t === "turno") {
+      cab = { titulo: e.proveedor || "Sin empresa", tipo: "Turno " + esc(e.numero) + (e.en_atencion ? " · en atención" : " · en espera") };
+      var v = e.viaje || null;
+      cuerpo = '<dl class="datos">' + fila("Turno", '<span style="font-size:30px">' + esc(e.numero) + '</span>') +
+        fila("Chofer", esc(e.chofer)) + fila("Placa", esc(e.placa)) +
+        (e.en_atencion ? fila("En atención desde", esc(e.desde) + " · " + esc(e.minutos) + " min") : fila("Llegó", esc(e.llegada) + " · lleva " + esc(e.espera_min) + " min esperando")) +
+        (v ? fila("Avisó «voy de camino»", "a las " + esc(v.avisado_hora) + (v.llegada_hora ? " · se esperaba ~" + esc(v.llegada_hora) : "") + (v.distancia_km ? " · " + esc(v.distancia_km) + " km" : "") + ((v.ordenes || []).length ? " · OC " + v.ordenes.map(esc).join(", ") : "")) : '') +
+        fila("OC que dice traer", (e.ocs || []).length ? e.ocs.map(esc).join(", ") : (e.sin_oc ? "dijo que no trae ninguna de las avisadas" : "")) + '</dl>' +
+        ((e.ocs || []).length || e.sin_oc ? '' : '<div class="vacio">El chofer no marcó ninguna OC en la puerta' + ((e.ocs_detalle || []).length ? ': estas son las OC abiertas del proveedor.' : '.') + '</div>') +
+        bloquesOC(e);
+    } else if (t === "oc") {
+      var plazo = e.con_plazo ? (e.hasta === 0 ? '<span class="tarde">ya debería estar</span>' : "en " + (e.desde === e.hasta ? esc(e.desde) : esc(e.desde) + "–" + esc(e.hasta)) + " días") : "sin plazo conocido";
+      cab = { titulo: e.proveedor, tipo: "OC emitida · no se espera hoy" };
+      cuerpo = '<dl class="datos">' + fila("OC", esc(e.orden)) + fila("Emitida", e.dias != null ? "hace " + esc(e.dias) + " días" : "") + fila("Posible llegada", plazo) + '</dl>' + bloquesOC(e);
+    } else {
+      var tipo = { en_camino: "Avisó «voy de camino»", acordada: "Cita pactada", habitual: "Probable por costumbre", por_oc: "Probable por el plazo de su OC", sin_cita: "Llegó sin cita" }[e.origen] || e.origen;
+      cab = { titulo: e.proveedor, tipo: tipo };
+      var hab = e.origen === "habitual" ? (e.frecuencia ? 'viene el ' + Math.round(e.frecuencia * 100) + '% de los ' + esc(dia) : 'suele venir este día') + (e.hora_p25 != null ? ' · entre ' + hhmm(e.hora_p25) + ' y ' + hhmm(e.hora_p75) : '') : '';
+      cuerpo = '<dl class="datos">' + fila("Estado", estadoDe(e)) +
+        (e.origen === "en_camino" ? fila("Avisó a las", esc(e.avisado_hora)) + fila("Llegada estimada", e.llegada_hora ? "~" + esc(e.llegada_hora) + (e.distancia_km ? " · " + esc(e.distancia_km) + " km" : "") : "sin hora estimada") : '') +
+        (e.origen === "acordada" ? fila("Hora pactada", esc(e.franja_texto || hhmm(e.hora))) + fila("Nota", esc(e.nota)) : '') +
+        (e.origen === "habitual" ? fila("Costumbre", hab) : '') +
+        (e.origen === "por_oc" ? fila("Por qué hoy", "la OC " + esc(e.orden) + (e.dias != null ? " tiene " + esc(e.dias) + " días" : "") + (e.plazo != null ? " y este proveedor suele tardar " + esc(e.plazo) : "")) + fila("Hora habitual", e.hora != null ? "~" + hhmm(e.hora) : "") : '') +
+        (e.origen === "sin_cita" ? fila("Llegó", esc(e.hora_llegada) + (e.numero ? " · turno " + esc(e.numero) : "")) : '') +
+        ((e.ordenes || []).length ? fila("OC", e.ordenes.map(esc).join(", ")) : '') + '</dl>' + bloquesOC(e);
+    }
+    $("m-titulo").textContent = cab.titulo || "";
+    $("m-tipo").textContent = cab.tipo || "";
+    $("m-cuerpo").innerHTML = cuerpo;
+    $("modal").classList.add("visible");
+    clearTimeout(cierraModal);
+    cierraModal = setTimeout(cerrar, CIERRA_MS);        // en la TV nadie la cierra: se va sola
+  }
+  function cerrar() { $("modal").classList.remove("visible"); clearTimeout(cierraModal); }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-det]") : null;
+    if (b && DET[b.getAttribute("data-det")]) { detalle(DET[b.getAttribute("data-det")], DIA); return; }
+    if (ev.target === $("modal") || (ev.target.closest && ev.target.closest("#m-cerrar"))) cerrar();
+  });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") cerrar(); });
+
+  var viajesVistos = {}, DIA = "";
+  function sonarViajes(esperados) {
+    var nuevos = false;
+    esperados.forEach(function (e) {
+      if (e.origen === "en_camino" && e.viaje_id && !viajesVistos[e.viaje_id]) { viajesVistos[e.viaje_id] = true; if (!primero && e.viaje_estado === "en_camino") nuevos = true; }
+    });
+    if (nuevos) sonar();
+  }
+
+  function pintar(d) {
+    $("hora").textContent = d.hora || "--:--";
+    var a = d.agenda || {}, franjas = a.franjas || [];
+    DIA = (a.dia || "").split(" ")[0];
+    $("sub").textContent = (a.dia ? a.dia + (a.fecha ? " " + a.fecha.slice(8, 10) + "/" + a.fecha.slice(5, 7) : "") + " · " : "") + "se actualiza sola cada 10 segundos · toque un nombre para ver el detalle";
+    var esperados = [];
+    franjas.forEach(function (f) { (f.esperados || []).forEach(function (e) { esperados.push(e); }); });
+    sonarViajes(esperados);
+    var YA_LLEGO = { llego: 1, en_atencion: 1, atendido: 1, salio: 1 };
+    var camino = esperados.filter(function (e) { return e.origen === "en_camino" && !YA_LLEGO[e.estado]; });   // 02/11: el que ya registró su turno sale de «En camino» (está en espera o en atención)
+    var cita = esperados.filter(function (e) { return e.origen === "acordada"; });
+    var probables = esperados.filter(function (e) { return e.origen === "habitual" || e.origen === "por_oc"; });
+    var sin = esperados.filter(function (e) { return e.origen === "sin_cita"; });
+    var at = d.en_atencion || [], es = d.en_espera || [];
+    var enCamino = camino.filter(function (e) { return e.estado === "esperado" && e.viaje_estado === "en_camino"; });
+    var proximo = enCamino.map(function (e) { return e.llegada_hora; }).filter(Boolean).sort()[0];
+    var masViejo = es.length ? Math.max.apply(null, es.map(function (t) { return t.espera_min || 0; })) : 0;
+    DET = {}; nDet = 0;
+
+    $("kpis").innerHTML =
+      kpi("azul", "En atención", at.length, at.length ? "turno " + at.map(function (t) { return esc(t.numero); }).join(", ") : "nadie ahora") +
+      kpi(masViejo > 30 ? "rojo" : "ambar", "En espera", es.length, es.length ? "el más antiguo lleva <b>" + esc(masViejo) + " min</b>" : "sin camiones esperando") +
+      kpi("cian", "En camino", enCamino.length, proximo ? "el próximo llega ~<b>" + esc(proximo) + "</b>" : (enCamino.length ? "sin hora estimada" : "nadie avisó")) +
+      kpi("morado", "Con cita hoy", cita.length + probables.length, plural(cita.length, "pactada", "pactadas") + " · " + plural(probables.length, "probable", "probables")) +
+      kpi("verde", "Atendidos hoy", d.atendidos_hoy || 0, plural(d.en_patio || 0, "camión", "camiones") + " todavía en el patio") +
+      kpi("rojo", "Sin cita hoy", sin.length, sin.length ? "llegaron sin estar previstos" : "ninguno");
+
+    var ll = d.llamado || null;
+    $("llamado").classList.toggle("visible", !!ll);
+    if (ll) {
+      $("llamado-num").textContent = ll.numero; $("llamado-emp").textContent = ll.proveedor || "";
+      var clave = ll.numero + "|" + ll.llamado_en;
+      if (clave !== ultimoLlamado) { ultimoLlamado = clave; if (!primero || ll.hace_seg < 60) sonar(); }
+    }
+
+    $("c-atencion").textContent = at.length; $("c-espera").textContent = es.length;
+    seccion("atencion", at, FILAS.atencion, function (t) {
+      return chip(reg(Object.assign({ en_atencion: true }, t), "turno"), '<span class="n">' + esc(t.numero) + '</span>' + esc(t.proveedor || "sin empresa"), { t: esc(t.minutos) + " min", clase: "azul" }, "turno");
+    }, "Nadie en atención");
+    seccion("espera", es, FILAS.espera, function (t) {
+      return chip(reg(t, "turno"), '<span class="n">' + esc(t.numero) + '</span>' + esc(t.proveedor || "sin empresa"), { t: "llegó " + esc(t.llegada) + " · " + esc(t.espera_min) + " min", clase: t.espera_min > 30 ? "rojo" : "" }, "turno");
+    }, "No hay camiones esperando");
+
+    $("c-camino").textContent = camino.length;
+    seccion("camino", camino, FILAS.camino, function (e) {
+      var pista = e.estado === "esperado" ? { t: e.llegada_hora ? "llega ~" + esc(e.llegada_hora) : "avisó " + esc(e.avisado_hora) } : { t: estadoTexto(e), clase: e.estado === "llego" ? "verde" : (e.estado === "en_atencion" ? "azul" : (e.estado === "no_vino" ? "rojo" : "")) };
+      return chip(reg(e, "esperado"), esc(e.proveedor), pista, "", claseEstado(e));
+    }, "Nadie ha avisado que viene");
+
+    $("c-cita").textContent = cita.length;
+    seccion("cita", cita, FILAS.cita, function (e) {
+      return chip(reg(e, "esperado"), esc(e.proveedor), { t: esc(e.franja_texto || hhmm(e.hora)) + (e.estado !== "esperado" ? " · " + estadoTexto(e) : "") }, "", claseEstado(e));
+    }, "Sin citas pactadas para hoy");
+
+    $("c-probables").textContent = probables.length;
+    seccion("probables", probables, FILAS.probables, function (e) {
+      var hora = e.hora_p25 != null && e.hora_p75 != null ? hhmm(e.hora_p25) + "–" + hhmm(e.hora_p75) : (e.hora != null ? "~" + hhmm(e.hora) : "");
+      var pista = e.estado !== "esperado" ? { t: estadoTexto(e), clase: e.estado === "llego" ? "verde" : (e.estado === "en_atencion" ? "azul" : (e.estado === "no_vino" ? "rojo" : "")) }
+                                          : { t: (e.origen === "habitual" ? "habitual" : "por OC") + (hora ? " · " + hora : "") };
+      return chip(reg(e, "esperado"), esc(e.proveedor), pista, "", claseEstado(e));
+    }, "Nadie más previsto por costumbre ni por plazo");
+
+    $("c-sin").textContent = sin.length;
+    seccion("sin", sin, FILAS.sin, function (e) {
+      return chip(reg(e, "esperado"), esc(e.proveedor), { t: "llegó " + esc(e.hora_llegada) + (e.numero ? " · turno " + esc(e.numero) : ""), clase: "verde" }, "", claseEstado(e));
+    }, "Nadie ha llegado sin estar previsto");
+
+    var oc = d.oc_emitidas || [];
+    $("c-oc").textContent = oc.length;
+    seccion("oc", oc, FILAS.oc, function (o) {
+      var plazo = o.con_plazo ? (o.hasta === 0 ? { t: "ya debería estar", clase: "rojo" } : { t: "en " + (o.desde === o.hasta ? esc(o.desde) : esc(o.desde) + "–" + esc(o.hasta)) + " días" }) : { t: "sin plazo conocido" };
+      plazo.t = "OC " + esc(o.orden) + " · " + plazo.t;
+      return chip(reg(o, "oc"), esc(o.proveedor), plazo, "oc");
+    }, "Sin OC abiertas");
+
+    $("franjas").innerHTML = franjas.length ? franjas.map(function (f) {
+      var carga = f.camiones ? plural(f.camiones, "camión", "camiones") + (f.capacidad ? " de " + f.capacidad : "") : "libre";
+      return '<div class="franja' + (f.actual ? ' actual' : '') + '"><div class="et">' + esc(f.etiqueta) + '</div><div class="carga' + (f.llena ? ' llena' : '') + '">' + esc(carga) + (f.llena ? ' · llena' : '') + '</div></div>';
+    }).join("") : '<div class="franja"><div class="et">Sin agenda</div></div>';
+    var m = d.manana || {}, lista = m.esperados || [];
+    $("manana").innerHTML = m.dia ? '<b>Mañana (' + esc(m.dia) + '):</b> ' + (lista.length ? lista.slice(0, 6).map(function (e) {
+      return esc(e.proveedor) + (e.franja ? ' ' + esc(e.franja) : (e.hora ? ' ~' + esc(e.hora) : '')) + (e.origen === "por_oc" ? ' (OC)' : '');
+    }).join(" · ") + (lista.length > 6 ? ' · +' + (lista.length - 6) : '') : 'nadie previsto') : '';
+    $("avisos").innerHTML = (d.avisos || []).length ? '<span class="aviso">⚠ ' + esc(d.avisos[0]) + '</span>' : '';
+    if (primero && /[?&]abrir=(\d+)/.test(location.search)) {          // para las capturas y las pruebas: abre el detalle del botón n-ésimo
+      var n = parseInt(RegExp.$1, 10), botones = document.querySelectorAll("[data-det]");
+      if (botones[n - 1]) detalle(DET[botones[n - 1].getAttribute("data-det")], DIA);
+    }
+    primero = false;
+    vuelta++;
+  }
+  function consultar() {
+    fetch(RUTA + "/datos", { headers: { "Accept": "application/json" }, cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { fallos = 0; desde = null; $("sin-conexion").classList.remove("visible"); pintar(d); })
+      .catch(function () {
+        fallos++;
+        if (fallos >= 2) {
+          if (!desde) desde = new Date();
+          $("sin-conexion").textContent = "Sin conexión con el servicio de turnos desde las " + desde.toTimeString().slice(0, 5);
+          $("sin-conexion").classList.add("visible");
+        }
+      })
+      .then(function () { setTimeout(consultar, CADA_MS); });
+  }
+  consultar();
+})();
+</script>
+</body>
+</html>

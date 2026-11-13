@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registro de llegada</title>
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; color: #0f172a; }
+  main { max-width: 420px; margin: 0 auto; padding: 40px 16px; text-align: center; }
+  h1 { font-size: 20px; }
+  p { color: #475569; }
+</style>
+</head>
+<body>
+<main>
+  {% if espera %}
+  <h1>Demasiados intentos</h1>
+  <p>Espere {{ espera }} segundos y vuelva a abrir la página.</p>
+  {% elif recibida %}
+  <h1>Esta orden ya fue recibida</h1>
+  <p>No hace falta avisar por esta orden. Si trae otra, use el QR de esa orden; al llegar, escanee el QR de la puerta del almacén.</p>
+  {% else %}
+  <h1>Esta dirección no existe</h1>
+  <p>Escanee de nuevo el código QR que está en la puerta del almacén.</p>
+  {% endif %}
+</main>
+</body>
+</html>

@@ -1,0 +1,485 @@
+{
+  "name": "Recepción · avisos (solo entrega)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "avisos-recepcion",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Webhook del servicio",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "avisos-recepcion"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Recepción · etapa 5 (02/11/2026). Valida el token del servicio y arma lo que toca entregar. No decide, no recuerda, no escala.\n// Entra el paquete de SalidaN8n (turnos/salidas.py): {tipo: enviar|editar|borrar, aviso_id, evento, canal: telegram|correo,\n//   destinatario: {telegram_id} | {correo}, texto, html, botones: [{texto, accion, datos, url}], mensaje_id, suena, adjuntos: [{nombre, tipo, url}]}.\n// Sale un item por paquete: {ok, canal: 'telegram', aviso_id, metodo, cuerpo, adjuntos} con metodo sendMessage | editMessageText | deleteMessage |\n//   sendDocument (cuando lleva adjuntos: el primero va como documento con el texto de caption), o {ok, canal: 'correo', aviso_id, correo, asunto, html, adjuntos},\n//   o {ok: false, canal: 'rechazo', error} (token malo o canal desconocido). suena === false -> disable_notification.\nconst esperado = $env.TURNOS_N8N_TOKEN || '';\nconst salida = [];\nfor (const item of $input.all()) {\n  const cab = item.json.headers || {};\n  const p = item.json.body || {};\n  const token = cab['x-turnos-token'] || cab['X-Turnos-Token'] || '';\n  if (!esperado || token !== esperado) {\n    salida.push({ json: { ok: false, canal: 'rechazo', error: 'token', aviso_id: p.aviso_id || null } });\n    continue;\n  }\n  const adjuntos = Array.isArray(p.adjuntos) ? p.adjuntos.filter(a => a && a.url).slice(0, 10) : [];\n  if (p.canal === 'telegram' && p.destinatario && p.destinatario.telegram_id) {\n    const chat_id = p.destinatario.telegram_id;\n    const teclado = (p.botones || []).map(b => [b.url\n      ? { text: b.texto, url: b.url }\n      : { text: b.texto, callback_data: (String(b.accion || '') + ':' + String(b.datos || '')).replace(/:$/, '').slice(0, 64) }]);\n    if (p.tipo === 'borrar') {\n      salida.push({ json: { ok: true, canal: 'telegram', aviso_id: p.aviso_id, metodo: 'deleteMessage', cuerpo: { chat_id, message_id: Number(p.mensaje_id) }, adjuntos: [] } });\n      continue;\n    }\n    if (p.tipo === 'editar') {\n      const cuerpo = { chat_id, message_id: Number(p.mensaje_id), text: p.texto || '', parse_mode: 'HTML', reply_markup: { inline_keyboard: teclado } };\n      salida.push({ json: { ok: true, canal: 'telegram', aviso_id: p.aviso_id, metodo: 'editMessageText', cuerpo, adjuntos: [] } });\n      continue;\n    }\n    const silencio = p.suena === false;\n    if (adjuntos.length) {\n      const cuerpo = { chat_id, caption: String(p.texto || '').slice(0, 1024), parse_mode: 'HTML', reply_markup: JSON.stringify({ inline_keyboard: teclado }), disable_notification: silencio };\n      salida.push({ json: { ok: true, canal: 'telegram', aviso_id: p.aviso_id, metodo: 'sendDocument', cuerpo, adjuntos } });\n      continue;\n    }\n    const cuerpo = { chat_id, text: p.texto || '', parse_mode: 'HTML', reply_markup: { inline_keyboard: teclado }, disable_notification: silencio };\n    salida.push({ json: { ok: true, canal: 'telegram', aviso_id: p.aviso_id, metodo: 'sendMessage', cuerpo, adjuntos: [] } });\n    continue;\n  }\n  if (p.canal === 'correo' && p.destinatario && p.destinatario.correo) {\n    const asunto = 'Recepción · ' + String(p.evento || 'aviso').replace(/\\./g, ' ').replace(/_/g, ' ');\n    salida.push({ json: { ok: true, canal: 'correo', aviso_id: p.aviso_id, correo: p.destinatario.correo, asunto, html: p.html || String(p.texto || '').replace(/\\n/g, '<br>'), adjuntos } });\n    continue;\n  }\n  salida.push({ json: { ok: false, canal: 'rechazo', error: 'canal', aviso_id: p.aviso_id || null } });\n}\nreturn salida;"
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Validar token y elegir canal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-token",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "¿Token válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-adjuntos",
+              "leftValue": "={{ ($json.adjuntos || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0010-4000-8000-000000000010",
+      "name": "¿Lleva adjuntos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        620,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Recepción · etapa 5. Baja del servicio los adjuntos del aviso (fotos, el conduce en PDF) con la clave de la API y los deja\n// como binarios adj0, adj1… (hasta 10). El webhook no carga bytes: el servicio manda solo las URL (turnos/salidas.py, Adjuntos.urls).\n// Variables de n8n: TURNOS_API_CLAVE (la misma TURNOS_API_CLAVE del .env del servicio). Si el servicio no responde, el item falla y el\n// servicio reintenta el aviso más tarde.\nconst salida = [];\nfor (const item of $input.all()) {\n  const adj = item.json.adjuntos || [];\n  const binary = {};\n  const nombres = [];\n  for (let i = 0; i < adj.length && i < 10; i++) {\n    const a = adj[i];\n    const datos = await this.helpers.httpRequest({ method: 'GET', url: a.url, headers: { 'X-Turnos-Clave': $env.TURNOS_API_CLAVE || '' }, encoding: 'arraybuffer', json: false });\n    binary['adj' + i] = await this.helpers.prepareBinaryData(Buffer.from(datos), a.nombre || ('adjunto' + i));\n    nombres.push('adj' + i);\n  }\n  salida.push({ json: Object.assign({}, item.json, { binarios: nombres.join(',') }), binary });\n}\nreturn salida;"
+      },
+      "id": "a1b2c3d4-0011-4000-8000-000000000011",
+      "name": "Bajar adjuntos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-canal",
+              "leftValue": "={{ $json.canal }}",
+              "rightValue": "telegram",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "¿Telegram o correo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        980,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-documento",
+              "leftValue": "={{ $json.metodo }}",
+              "rightValue": "sendDocument",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0012-4000-8000-000000000012",
+      "name": "¿Documento?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TURNOS_BOT_TOKEN }}/{{ $json.metodo }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Telegram (sendMessage / editMessageText / deleteMessage)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TURNOS_BOT_TOKEN }}/sendDocument",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $json.cuerpo.chat_id }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.cuerpo.caption }}"
+            },
+            {
+              "name": "parse_mode",
+              "value": "HTML"
+            },
+            {
+              "name": "reply_markup",
+              "value": "={{ $json.cuerpo.reply_markup }}"
+            },
+            {
+              "name": "disable_notification",
+              "value": "={{ $json.cuerpo.disable_notification ? 'true' : 'false' }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "document",
+              "inputDataFieldName": "adj0"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0013-4000-8000-000000000013",
+      "name": "Telegram (sendDocument)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: $json.ok !== false, mensaje_id: String(($json.result && $json.result.message_id) || ''), error_code: $json.error_code || null, description: $json.description || null, definitivo: $json.ok === false && ($json.error_code === 400 || $json.error_code === 403) }) }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Responder con el ID del mensaje",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1580,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.TURNOS_CORREO_DESDE }}",
+        "toEmail": "={{ $json.correo }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "attachments": "={{ $json.binarios || '' }}"
+        }
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1160,
+        380
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP recepción"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, mensaje_id: 'correo-' + String($('Validar token y elegir canal').item.json.aviso_id || '') }) }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Responder correo entregado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1380,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, definitivo: true, error: $json.error === 'token' ? 'token inválido' : 'canal desconocido' }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "a1b2c3d4-0009-4000-8000-000000000009",
+      "name": "Rechazar (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        480
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook del servicio": {
+      "main": [
+        [
+          {
+            "node": "Validar token y elegir canal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar token y elegir canal": {
+      "main": [
+        [
+          {
+            "node": "¿Token válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Token válido?": {
+      "main": [
+        [
+          {
+            "node": "¿Lleva adjuntos?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rechazar (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lleva adjuntos?": {
+      "main": [
+        [
+          {
+            "node": "Bajar adjuntos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Telegram o correo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bajar adjuntos": {
+      "main": [
+        [
+          {
+            "node": "¿Telegram o correo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Telegram o correo?": {
+      "main": [
+        [
+          {
+            "node": "¿Documento?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Documento?": {
+      "main": [
+        [
+          {
+            "node": "Telegram (sendDocument)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram (sendMessage / editMessageText / deleteMessage)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram (sendMessage / editMessageText / deleteMessage)": {
+      "main": [
+        [
+          {
+            "node": "Responder con el ID del mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram (sendDocument)": {
+      "main": [
+        [
+          {
+            "node": "Responder con el ID del mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correo": {
+      "main": [
+        [
+          {
+            "node": "Responder correo entregado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "versionId": "etapa-5",
+  "tags": [
+    {
+      "name": "recepcion"
+    }
+  ]
+}

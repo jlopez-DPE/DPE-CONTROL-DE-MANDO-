@@ -1,0 +1,15 @@
+{
+ "_comentario": "Los motivos del conduce de devolución que escoge el encargado (04/11/2026, plan-conduce-devolucion.md). id: lo que se guarda en rec.linea.devuelto_motivo (no cambiarlo una vez usado); texto: lo que se ve y sale en el PDF; averia: si es true, lo que vuelve se resta también de lo averiado; nota: si es true, pide una nota (Otro); solo_sistema: lo pone el servicio, no se escoge. Se edita a mano; el servicio lo relee solo.",
+ "motivos": [
+  {"id": "averia_transporte", "texto": "Avería en el transporte", "averia": true},
+  {"id": "empaque", "texto": "Empaque roto o mojado", "averia": true},
+  {"id": "aplastado", "texto": "Producto aplastado o mal estibado", "averia": true},
+  {"id": "vencido", "texto": "Producto vencido o por vencer"},
+  {"id": "equivocado", "texto": "Producto equivocado (no es el de la OC)"},
+  {"id": "presentacion", "texto": "Presentación o medida distinta"},
+  {"id": "calidad", "texto": "Defecto de calidad"},
+  {"id": "de_mas", "texto": "Llegó de más (no se recibe)", "solo_sistema": true},
+  {"id": "rechazo_compras", "texto": "No esperado rechazado por Compras", "solo_sistema": true},
+  {"id": "otro", "texto": "Otro", "nota": true}
+ ]
+}

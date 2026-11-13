@@ -1,0 +1,78 @@
+{% extends "app/base.html" %}
+{% block titulo %}Camiones de hoy · Recepción{% endblock %}
+{% block cabecera %}Camiones de hoy{% endblock %}
+{% block contexto %}<span class="ctx">almacén {{ almacen }}{% if modo != 'miniapp' %} · se atiende en el WMS{% endif %}</span>{% endblock %}
+{% block cuerpo %}
+{# ── etapa 5: en camino, en la puerta y en patio; los recibidos, plegados. Sin facturas ni montos. «Camión salió» solo para los encargados.
+      L1 (04/11): una línea por camión (turno, proveedor, hora) con su botón; sin subtítulos ni «dice venir de». ── #}
+{% if modo != 'miniapp' %}<p class="aviso">Este almacén se atiende en el WMS: aquí solo se ve.</p>{% endif %}
+{% if mensaje %}<p class="aviso ok">{{ mensaje }}</p>{% endif %}
+{% if error %}<p class="aviso mal">{{ error }}</p>{% endif %}
+
+{% if en_camino %}
+<div class="tarjeta" data-en-camino="{{ en_camino|length }}">
+  <h2>En camino</h2>
+  {% for v in en_camino %}
+  <div class="linea">
+    <div class="que"><b>{{ v.proveedor_nombre or 'proveedor' }}</b>
+      <span class="sombra">{% if v.llegada_hora %}llega ~{{ v.llegada_hora }}{% else %}avisó {{ v.avisado_hora or '' }}{% endif %}{% if v.ordenes %} · OC {{ v.ordenes|join(', ') }}{% endif %}{% if v.conteo %} · estante {{ {'Finalizado': 'contado', 'Confirmado': 'contado', 'Por tomar': 'por contar', 'Tomado': 'por contar', 'Iniciado': 'contando'}.get(v.conteo.estado, (v.conteo.estado or '')|lower) }}{% endif %}</span></div>
+    <a class="boton sec" href="{{ url_for('app.viaje', viaje_id=v.viaje_id) }}">Ver</a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="tarjeta" data-puerta="{{ turnos|length }}">
+  <h2>En la puerta</h2>
+  {% if not turnos %}<p class="sombra" style="margin:0">Nadie esperando.</p>{% endif %}
+  {% for t in turnos %}
+  <div class="linea">
+    <div class="que"><a href="{{ url_for('app.turno', turno_id=t.id) }}" style="color:inherit;text-decoration:none"><b>Turno {{ t.numero }} · {{ t.proveedor_nombre or t.empresa_texto or 'sin proveedor' }}</b></a>
+      <span class="sombra">llegó {{ t.llegada[11:16] }}{% if t.fecha != hoy %} del {{ t.fecha[8:10] }}/{{ t.fecha[5:7] }}{% endif %} · {{ t.placa or t.placa_motivo_texto or t.placa_motivo or 'sin placa' }}{% if t.estado_cola == 'atencion' %} · lo atiende {{ (t.atendido_por_nombre or t.atendido_por or '').split(' ')[0] }}{% endif %}{% if t.estimacion.fuera_de_horario %} · fuera de horario{% endif %}</span></div>
+    <div class="fila" style="flex-wrap:nowrap">
+      {% if modo == 'miniapp' and puede('atender', t.almacen) and t.estado_cola == 'espera' %}
+        <form method="post" action="{{ url_for('app.turno_atender', turno_id=t.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Atender</button></form>
+      {% elif modo == 'miniapp' and t.estado_cola == 'atencion' and t.atendido_por == perfil.usuario_id %}
+        <a class="boton" href="{{ url_for('app.turno', turno_id=t.id) }}">Seguir</a>
+      {% else %}
+        <a class="boton sec" href="{{ url_for('app.turno', turno_id=t.id) }}">Ver</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% if modo == 'miniapp' and turnos and puede('cancelar_turnos_cierre', almacen) %}
+  <details class="mas" style="margin:10px 0 0"><summary>Cerrar el día</summary>
+    <div class="fila"><form method="post" action="{{ url_for('app.cola_cancelar_turnos') }}" onsubmit="return confirm('¿Cancelar los turnos en espera con el motivo «fin del día»?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="almacen" value="{{ almacen }}"><button class="peligro">Cancelar los turnos en espera (fin del día)</button></form></div>
+  </details>
+  {% endif %}
+</div>
+
+{% if modo == 'miniapp' and patio %}
+<div class="tarjeta" data-patio>
+  <h2>En patio</h2>
+  {% for t in patio %}
+  <div class="linea">
+    <div class="que">{% if t.rec_id %}<a href="{{ url_for('app.recepcion', rec_id=t.rec_id) }}" style="color:inherit;text-decoration:none">{% endif %}<b>Turno {{ t.numero }} · {{ t.proveedor_nombre or t.empresa_texto or '' }}</b>{% if t.rec_id %} <span style="color:var(--azul);font-weight:700">›</span></a>{% endif %}
+      <span class="sombra">{{ t.chofer }}{% if t.fecha != hoy %} · del {{ t.fecha[8:10] }}/{{ t.fecha[5:7] }}{% endif %}</span></div>
+    {% if puede('camion_salio', t.almacen) %}
+    <form method="post" action="{{ url_for('app.turno_salida', turno_id=t.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec">Camión salió</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if recibidos %}
+<details class="mas" data-recibidos="{{ recibidos|length }}">
+  <summary>Recibidos hoy · {{ recibidos|length }}</summary>
+  <div style="padding:0 0 14px">
+  {% for r in recibidos %}
+  <div class="linea">
+    <div class="que"><b>{{ r.proveedor_nombre }}</b> <span class="sombra">{{ r.recibida_en.strftime('%H:%M') if r.recibida_en else '' }} · {{ r.n_lineas }} producto{{ '' if r.n_lineas == 1 else 's' }}</span></div>
+    <a class="boton sec" href="{{ url_for('app.recepcion', rec_id=r.rec_id) }}">Ver</a>
+  </div>
+  {% endfor %}
+  </div>
+</details>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,261 @@
+erDiagram
+    mod_dim_articulo {
+        varchar articulo_id PK
+        varchar familia_prefijo
+        bit subclase_es_rubro
+        bit es_fraccionable
+        decimal unidad_minima_venta
+        varchar master_id FK
+    }
+    mod_dim_almacen {
+        int almacen_id PK
+        char empresa_libro
+        varchar edificio
+        bit en_alcance
+    }
+    mod_dim_clase_movimiento {
+        int clase_id PK
+        varchar accion
+        varchar grupo_operativo
+        bit es_manual
+        bit fuera_del_dinero
+    }
+    mod_fct_movimiento {
+        char empresa PK
+        bigint rowid_origen PK
+        bigint movimiento_id FK
+        int transaccion_id FK
+        varchar articulo_id FK
+        int almacen_id FK
+        int clase_id FK
+        decimal cantidad_firmada
+        date fecha_documento
+        datetime visto_primera_vez_ts
+    }
+    mod_fct_transaccion {
+        char empresa PK
+        int transaccion_id PK
+        varchar estado
+        varchar observacion
+        varchar hallazgo_citado FK
+        datetime registrado_ts
+    }
+    mod_fct_conteo_wms {
+        varchar conteo_id PK
+        varchar articulo_id FK
+        int almacen_id FK
+        varchar origen
+        datetime momento
+        bit contado
+        decimal diferencia
+        varchar reemplazado_por FK
+    }
+    mod_fct_recepcion_erp {
+        char empresa PK
+        int recepcion_id PK
+        int registro PK
+        varchar articulo_id FK
+        decimal cantidad_total
+        date fecha
+    }
+    mod_fct_recepcion_wms {
+        varchar conteo_id PK
+        varchar referencia
+        int proveedor_id FK
+        decimal recibido
+        date fecha_registro
+    }
+    mod_fct_envio {
+        char empresa PK
+        bigint envio_id PK
+        varchar documento_id PK
+        varchar estado
+        date fecha_cerrada_ruta
+    }
+    mod_fct_packing {
+        char empresa PK
+        bigint envio_id FK
+        varchar pedido PK
+        varchar articulo_id PK
+        decimal cargada
+        decimal facturada
+        varchar lectura
+        varchar pedido_gemelo
+    }
+    mod_fct_prestamo {
+        char empresa PK
+        varchar documento PK
+        int clase_id FK
+        decimal rd_valor
+        varchar contraparte
+    }
+    mod_fct_aprobacion {
+        bigint aprobacion_id PK
+        varchar canal
+        varchar remitente
+        varchar documento_citado
+        bit valida
+    }
+    foto_existencia_diaria {
+        date fecha PK
+        char empresa PK
+        int almacen_id PK
+        varchar articulo_id PK
+        decimal exist_guardada
+        decimal saldo_kardex
+        decimal descuadre
+    }
+    foto_corte {
+        char semana_id PK
+        datetime corte_ts
+        datetime foto_ts
+        char huella_conjunto
+    }
+    mod_der_traslado_par {
+        bigint par_id PK
+        varchar estado_pareo
+        int dias_transito
+    }
+    mod_der_recepcion_conc {
+        bigint conc_id PK
+        varchar estado
+        decimal brecha
+    }
+    mod_der_ruta {
+        bigint ruta_id PK
+        decimal en_transito
+        varchar estado_envio
+    }
+    mod_der_saldo_estado {
+        date fecha PK
+        varchar articulo_id PK
+        int almacen_id PK
+        bit negativo_libro
+        bit negativo_edificio
+        bit fraccion_imposible
+        bit descuadre_nuevo
+    }
+    mod_der_ajuste_control {
+        char empresa PK
+        varchar documento PK
+        bit auditable
+        varchar conteo_citado
+        decimal neto_par
+        bigint aprobacion_id FK
+    }
+    mod_der_conteo_vigente {
+        varchar articulo_id PK
+        int almacen_id PK
+        varchar conteo_id FK
+        decimal diferencia
+        bit reflejado_en_erp
+    }
+    mod_der_devolucion_ciclo {
+        bigint ciclo_id PK
+        varchar estado
+    }
+    aud_regla {
+        char regla_id PK
+        int version PK
+        char severidad_base
+        int sla_horas_habiles
+    }
+    aud_ejecucion {
+        bigint ejecucion_id PK
+        varchar tipo
+        varchar modo
+        char semana_id FK
+    }
+    aud_hallazgo {
+        bigint hallazgo_id PK
+        char huella
+        varchar codigo_citable
+        char regla_id FK
+        char semana_hecho FK
+        char severidad_actual
+        varchar estado
+        bit es_heredado
+        datetime vence_ts
+        bigint aprobacion_id FK
+    }
+    aud_hallazgo_renglon {
+        bigint renglon_id PK
+        bigint hallazgo_id FK
+        varchar articulo_id FK
+        decimal diferencia
+    }
+    aud_hallazgo_evento {
+        bigint evento_id PK
+        bigint hallazgo_id FK
+        datetime ts
+        varchar accion
+    }
+    aud_notificacion {
+        bigint notificacion_id PK
+        bigint hallazgo_id FK
+        varchar motivo
+        datetime enviado_ts
+    }
+    aud_cierre_semana {
+        char semana_id PK
+        varchar estado
+        varchar firma_analista
+        varchar firma_gerente
+    }
+    ctl_parametro {
+        varchar clave PK
+        varchar valor
+        datetime vigente_desde
+    }
+    ctl_calendario_operativo {
+        date fecha PK
+        char semana_id
+        bit es_habil
+        datetime corte_ts
+    }
+
+    mod_dim_articulo ||--o{ mod_fct_movimiento : "articulo_id"
+    mod_dim_almacen ||--o{ mod_fct_movimiento : "almacen_id"
+    mod_dim_clase_movimiento ||--o{ mod_fct_movimiento : "clase_id"
+    mod_fct_transaccion ||--o{ mod_fct_movimiento : "transaccion_id"
+    mod_dim_articulo ||--o{ mod_fct_conteo_wms : "articulo_id"
+    mod_dim_almacen ||--o{ mod_fct_conteo_wms : "almacen_id"
+    mod_dim_articulo ||--o{ mod_fct_recepcion_erp : "articulo_id"
+    mod_dim_articulo ||--o{ mod_fct_packing : "articulo_id"
+    mod_dim_articulo ||--o{ foto_existencia_diaria : "articulo_id"
+    mod_dim_almacen ||--o{ foto_existencia_diaria : "almacen_id"
+
+    mod_fct_movimiento ||--o{ mod_der_traslado_par : "salida y entrada"
+    mod_fct_movimiento ||--o{ mod_der_saldo_estado : "acumula el kardex"
+    mod_fct_movimiento ||--o{ mod_der_ajuste_control : "clases 17 18 19"
+    mod_fct_movimiento ||--o{ mod_fct_prestamo : "clases 15 y 16"
+    mod_fct_movimiento ||--o{ mod_der_devolucion_ciclo : "clase 7"
+    mod_fct_recepcion_erp ||--o{ mod_der_recepcion_conc : "compra"
+    mod_fct_recepcion_wms ||--o{ mod_der_recepcion_conc : "recepcion del WMS"
+    mod_fct_conteo_wms ||--o{ mod_der_conteo_vigente : "cadena de recuentos"
+    mod_fct_envio ||--o{ mod_der_ruta : "envio"
+    mod_fct_envio ||--o{ mod_fct_packing : "pedido cargado"
+    mod_fct_aprobacion ||--o| mod_der_ajuste_control : "aprobacion_id"
+    foto_existencia_diaria ||--o{ mod_der_saldo_estado : "exist contra kardex"
+
+    mod_der_traslado_par ||--o{ aud_hallazgo : "R02 R03"
+    mod_der_recepcion_conc ||--o{ aud_hallazgo : "R04"
+    mod_der_ruta ||--o{ aud_hallazgo : "R05"
+    mod_fct_packing ||--o{ aud_hallazgo : "R06"
+    mod_der_devolucion_ciclo ||--o{ aud_hallazgo : "R07"
+    mod_der_saldo_estado ||--o{ aud_hallazgo : "R08 R09 R13"
+    mod_der_ajuste_control ||--o{ aud_hallazgo : "R10 R11 R14"
+    mod_der_conteo_vigente ||--o{ aud_hallazgo : "R12"
+    mod_fct_transaccion ||--o{ aud_hallazgo : "R01 R15"
+    mod_fct_prestamo ||--o{ aud_hallazgo : "R11 saldo FIFO"
+
+    aud_regla ||--o{ aud_hallazgo : "regla y version"
+    aud_ejecucion ||--o{ aud_hallazgo : "lo detecto"
+    ctl_parametro ||--o{ aud_regla : "umbrales"
+    ctl_calendario_operativo ||--o{ aud_hallazgo : "vence_ts habil"
+    mod_fct_aprobacion ||--o| aud_hallazgo : "aprobacion_id"
+    aud_hallazgo ||--o{ aud_hallazgo_renglon : "renglones"
+    aud_hallazgo ||--o{ aud_hallazgo_evento : "solo se agrega"
+    aud_hallazgo ||--o{ aud_notificacion : "un aviso por motivo"
+    aud_cierre_semana ||--o{ aud_hallazgo : "semana"
+    foto_corte ||--|| aud_cierre_semana : "la foto del dictamen"

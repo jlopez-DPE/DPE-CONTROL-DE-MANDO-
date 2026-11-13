@@ -1,0 +1,21 @@
+# Cierre semanal: el entorno de cierre_semanal/.venv (pip freeze del 10/11/2026), con Python 3.14.7.
+# Hasta el 10/11 el cierre corría con el Python global de la PC; desde entonces, en su propio entorno. Son las mismas versiones
+# que tenía el global (pandas, numpy y openpyxl para leer y escribir; pyodbc para SQL Server), con sus dependencias fijadas a
+# las del global para que nada cambie de comportamiento. Los PDF los imprime Microsoft Edge (--headless), que no es de Python.
+# python-dotenv: base.py y src/sic.py cargan el .env de la raiz con ella dentro de un try. Sin ella no fallan: corren sin las
+# claves (el SIC, n8n, la API de recepcion). La primera regresion con el entorno nuevo lo encontro (10/11/2026).
+#
+#   python -m venv cierre_semanal/.venv
+#   cierre_semanal\.venv\Scripts\python -m pip install -r cierre_semanal/requirements.txt
+#
+# Sin acceso a PyPI (el servidor): pip download con --platform win_amd64 --python-version 3.14 en otra PC y
+# pip install --no-index --find-links (ver turnos/requirements.txt).
+et_xmlfile==2.0.0
+numpy==2.5.2
+openpyxl==3.1.5
+pandas==3.0.5
+pyodbc==5.3.0
+python-dateutil==2.9.0.post0
+python-dotenv==1.2.3
+six==1.17.0
+tzdata==2026.3

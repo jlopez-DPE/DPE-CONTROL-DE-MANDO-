@@ -1,0 +1,36 @@
+<!-- Diferencias del servicio de recepción (corte 3, C5): se deciden aquí, en la PC. Va dentro de la vista Recepción. -->
+<div id="dif-panel">
+    <div class="flex flex-col md:flex-row justify-between md:items-center gap-3 mb-4">
+        <div>
+            <h3 class="font-bold text-slate-800 text-lg">Diferencias · Almacén <span id="dif-alm">—</span></h3>
+            <p class="text-xs text-slate-500">Lo que el recuento confirmó contra el SIC. Aquí se decide, se aprueba, se registra la referencia y se cierra la investigación; la mini app solo avisa y muestra.</p>
+        </div>
+        <div class="flex gap-2 items-center">
+            <select id="dif-filtro" onchange="difCargar()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 bg-white">
+                <option value="pendientes">Pendientes</option>
+                <option value="todas">Todas</option>
+            </select>
+            <button onclick="difCargar()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2">
+                <i class="fa-solid fa-rotate"></i> Actualizar
+            </button>
+        </div>
+    </div>
+    <div id="dif-aviso" class="mb-3"></div>
+    <div id="dif-lista" class="bg-white rounded-xl border border-slate-200 overflow-x-auto"></div>
+</div>
+
+<!-- El detalle y las acciones -->
+<div id="dif-modal" class="fixed inset-0 bg-black/60 z-40 hidden flex items-center justify-center backdrop-blur-sm p-2 md:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col max-h-[94vh] overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+            <div>
+                <h3 class="font-bold text-lg text-slate-800" id="dif-modal-titulo">Diferencia</h3>
+                <p class="text-xs text-slate-500" id="dif-modal-sub"></p>
+            </div>
+            <button onclick="document.getElementById('dif-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <div class="p-4 overflow-y-auto custom-scroll space-y-4" id="dif-modal-cuerpo"></div>
+    </div>
+</div>
+
+<?!= include('JS_Diferencias'); ?>

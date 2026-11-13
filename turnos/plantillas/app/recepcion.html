@@ -1,0 +1,163 @@
+{% extends "app/base.html" %}
+{% block titulo %}{{ r.rec_id }} · Recepción{% endblock %}
+{% block cabecera %}{{ r.proveedor_nombre }}{% endblock %}
+{% block contexto %}<span class="ctx">{% if turno and turno.numero %}Turno {{ turno.numero }} · {% endif %}{{ r.lineas | selectattr('vino') | list | length }} productos{% if es_oficina or perfil.es_admin %} · {{ r.rec_id }}{% endif %}{% if prueba and prueba.es_prueba %} · prueba{% endif %}</span>{% endblock %}
+{% block cuerpo %}
+{# ── la ficha de la recepción (21/10; etapa 5). L1 (04/11): la barra de avance, el paso de ahora en grande con su botón y lo demás plegado
+      en «Todos los pasos» (lo hecho, lo que falta). Sin dinero; lo esperado solo cuando ve_cantidades. ── #}
+{% set ve = ve_cantidades(r.estado, r.almacen) %}
+{% set actuales = ficha.pasos | selectattr('estado', 'equalto', 'actual') | list %}
+{% set visibles = ficha.pasos | rejectattr('estado', 'equalto', 'omitido') | list %}
+{% set n_hechos = visibles | selectattr('estado', 'equalto', 'hecho') | list | length %}
+<div class="tarjeta" data-ficha="{{ r.rec_id }}" data-paso-actual="{{ ficha.actual or '' }}">
+  {% if error %}<p class="aviso mal">{{ error }}</p>{% endif %}
+  {% if mensaje %}<p class="aviso ok">{{ mensaje }}</p>{% endif %}
+  {% if r.estado == 'Cancelada' %}<p class="aviso mal" style="margin:0 0 10px">Cancelada{% if r.cancelada_motivo %}: {{ r.cancelada_motivo }}{% endif %}</p>{% endif %}
+  <div class="avance" aria-label="{{ n_hechos }} de {{ visibles|length }} pasos">{% for p in visibles %}<i class="{{ p.estado if p.estado in ('hecho', 'actual') else '' }}" title="{{ p.titulo }}"></i>{% endfor %}<span>{{ n_hechos }}/{{ visibles|length }}</span></div>
+  {% if actuales %}
+  <ol class="pasos">
+    {% for p in actuales %}
+    <li class="actual{% if loop.first %} paso-grande{% endif %}" data-paso="{{ p.clave }}" data-estado="actual">
+      <div class="cuerpo">
+        <div class="t">{{ p.titulo }}{% if not loop.first and p.url and p.boton %} <a class="ir" href="{{ p.url }}">{{ p.boton }} ›</a>{% endif %}</div>
+        {% if p.detalle %}<div class="d">{{ p.detalle }}</div>{% endif %}
+        {% if loop.first and p.url and p.boton %}
+          {% if p.metodo == 'post' %}
+          <form method="post" action="{{ p.url }}" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="volver" value="{{ url_for('app.recepcion', rec_id=r.rec_id) }}"><button class="grande" data-principal>{{ p.boton }}</button></form>
+          {% else %}
+          <a class="boton grande" href="{{ p.url }}" style="margin-top:8px" data-principal>{{ p.boton }}</a>
+          {% endif %}
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% elif r.estado != 'Cancelada' %}
+  <p class="aviso ok" style="margin:0" data-todo-hecho>✓ Todo hecho en el almacén</p>
+  {% endif %}
+  {% set otros = ficha.pasos | rejectattr('estado', 'equalto', 'actual') | list %}
+  {% if otros %}
+  <details class="mas" style="margin:10px 0 0" data-todos-los-pasos>
+    <summary>Todos los pasos</summary>
+    <ol class="pasos faltan" data-hechos="{{ ficha.hechos|length }}" data-faltan="{{ (otros|length) - (ficha.hechos|length) }}">
+      {% for p in otros %}
+      <li class="{{ p.estado }}" data-paso="{{ p.clave }}" data-estado="{{ p.estado }}"><span class="num">{{ '✓' if p.estado == 'hecho' else '·' }}</span><div class="cuerpo"><div class="t">{{ p.titulo }}{% if p.url and p.boton %} <a class="ir" href="{{ p.url }}">{{ p.boton }} ›</a>{% endif %}</div>{% if p.detalle %}<div class="d">{{ p.detalle }}</div>{% endif %}</div></li>
+      {% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+</div>
+
+{% if pregunta_estante %}
+<div class="tarjeta" data-pregunta-estante>
+  <h2>¿Quién cuenta el estante?</h2>
+  <p class="sombra">Antes de bajar la mercancía.</p>
+  <div class="fila">
+    <form method="post" action="{{ url_for('app.recepcion_estante', rec_id=r.rec_id) }}" style="flex:1"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="quien" value="yo"><button style="width:100%">Lo cuento yo</button></form>
+    <form method="post" action="{{ url_for('app.recepcion_estante', rec_id=r.rec_id) }}" style="flex:1"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="quien" value="equipo"><button class="sec" style="width:100%">Avisar al equipo</button></form>
+  </div>
+</div>
+{% endif %}
+
+{% if llegada and llegada.entrega %}
+<div class="tarjeta">
+  <p class="aviso{% if llegada.entrega.tipo == 'completa' %} ok{% endif %}" style="margin:0">Entrega <b>{{ llegada.entrega.tipo }}</b>{% if llegada.entrega.nota %} · {{ llegada.entrega.nota }}{% endif %} · {{ llegada.entrega.confirmada_en.strftime('%H:%M') }}
+    {% if llegada.entrega.tipo == 'sobrante' %}{% if llegada.entrega.decision_compras %} · Compras: <b>{{ llegada.entrega.decision_compras }}</b>{% if llegada.entrega.decision_nota %} ({{ llegada.entrega.decision_nota }}){% endif %}
+      {% elif llegada.sobrante_en_puerta %} · lo de más lo decidió el almacén en la puerta
+      {% elif puede('decidir_sobrante', r.almacen) %}
+      <form method="post" action="{{ url_for('app.rec_sobrante', rec_id=r.rec_id) }}" class="fila" style="margin-top:6px"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <select name="decision"><option value="aceptar">aceptar el sobrante</option><option value="devolver">devolver</option></select><input type="text" name="nota" placeholder="nota"><button class="sec">Decidir</button></form>
+      {% else %} · sobrante retenido: lo decide Compras{% endif %}{% endif %}</p>
+  {% if llegada.entrega.sin_firma %}
+  <p class="aviso mal" style="margin:8px 0 0" data-sin-firma="{{ 'confirmado' if llegada.entrega.testigo_confirmado_en else 'pendiente' }}">El chofer se negó a firmar · testigo: <b>{{ llegada.entrega.testigo_nombre }}</b>
+    {% if llegada.entrega.testigo_confirmado_en %} · lo confirmó{% else %} · testigo pendiente{% endif %}</p>
+  {% if not llegada.entrega.testigo_confirmado_en and llegada.entrega.testigo_id == perfil.usuario_id %}
+  <form method="post" action="{{ url_for('app.rec_testigo', rec_id=r.rec_id) }}" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button style="width:100%" data-confirmo-testigo>Confirmo que el chofer se negó a firmar</button></form>
+  {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+{% if llegada and llegada.documentos %}
+<div class="tarjeta" data-documentos="{{ llegada.documentos|length }}">
+  <h2>Conduce de devolución</h2>
+  <p class="sombra" style="margin:0 0 8px">Imprímalo y que lo firme el chofer.</p>
+  <div class="fila">{% for d in llegada.documentos %}<a class="boton sec" href="{{ url_for('app.rec_documento', rec_id=r.rec_id, documento_id=d.documento_id) }}" target="_blank" data-folio="{{ d.folio or '' }}">{{ d.folio or (r.rec_id ~ ' / ' ~ d.numero) }} · {{ d.lineas|length }} producto{{ '' if d.lineas|length == 1 else 's' }} · PDF</a>{% endfor %}</div>
+</div>
+{% endif %}
+{% if puede_devolver %}
+<div class="tarjeta" data-crear-conduce>
+  {% if por_devolver %}<p class="aviso mal" style="margin:0 0 10px">Compras rechazó {{ por_devolver | map(attribute='descripcion') | join(', ') }}: devuélvalo en un conduce antes de que salga el camión.</p>{% endif %}
+  <a class="boton{% if not por_devolver %} sec{% endif %}" style="width:100%" href="{{ url_for('app.devolucion', rec_id=r.rec_id) }}">Crear conduce de devolución</a>
+  <p class="sombra" style="margin:8px 0 0">Mientras el camión siga en el patio.</p>
+</div>
+{% endif %}
+
+<details class="mas" data-productos{% if r.estado == 'Recibida' %} open{% endif %}>
+  <summary>Productos · {{ r.lineas | selectattr('vino') | list | length }}</summary>
+  <div style="padding:0 0 12px">
+  <table>
+    <tr><th>Producto</th>{% if ve %}<th style="text-align:right">Esperado</th>{% endif %}<th></th></tr>
+    {% for l in r.lineas %}
+    <tr style="{% if not l.vino %}opacity:.55{% endif %}">
+      <td><b>{{ l.descripcion }}</b> <span class="sombra">#{{ l.master_id }}</span>
+        {% if ve and l.ocs %}<div class="sombra">{% for o in l.ocs %}OC {{ o.orden_oc }} ({{ '%g'|format(o.esperado) }}){% if o.recibido is not none %} → {{ '%g'|format(o.recibido) }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% elif l.ocs %}<div class="sombra">{% for o in l.ocs %}OC {{ o.orden_oc }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+        {% if l.recibido is not none %}<div class="sombra">recibido {{ '%g'|format(l.recibido) }}{% if l.averiado %} · averiado {{ '%g'|format(l.averiado) }}{% endif %}{% if l.sobrante and ve %} · <b>+{{ '%g'|format(l.sobrante) }} {% if l.sobrante_tipo == 'bonificacion' %}bonificación (entró){% elif l.sobrante_tipo == 'devuelto' %}no recibido (volvió en el camión){% else %}retenido{% endif %}</b>{% endif %}</div>{% endif %}</td>
+      {% if ve %}<td style="text-align:right;white-space:nowrap">{{ '%g'|format(l.esperado) }} {{ l.umb }}</td>{% endif %}
+      <td>{% if l.no_esperado %}<span class="etiqueta">no esperado · {{ l.autorizacion }}</span>
+          {% if l.autorizacion == 'pendiente' and puede('autorizar_no_esperado', r.almacen) %}
+          <form method="post" action="{{ url_for('app.linea_autorizar', linea_id=l.linea_id) }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="decision" value="autorizado"><button class="sec" style="padding:2px 8px;font-size:12px">Autorizar</button></form>
+          <form method="post" action="{{ url_for('app.linea_autorizar', linea_id=l.linea_id) }}" style="display:inline" onsubmit="var n=prompt('Motivo del rechazo:');if(!n)return false;this.nota.value=n;return true"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="decision" value="rechazado"><input type="hidden" name="nota"><button class="peligro" style="padding:2px 8px;font-size:12px">Rechazar</button></form>
+          {% endif %}
+          {% elif l.vino %}<span class="etiqueta">vino</span>{% else %}<span class="etiqueta">no vino</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</details>
+
+{% if r.fotos %}
+<details class="mas" data-fotos="{{ r.fotos|length }}">
+  <summary>Fotos · {{ r.fotos|length }}</summary>
+  <div class="fila" style="padding:0 0 12px">{% for f in r.fotos %}<a href="{{ url_for('app.rec_foto', rec_id=r.rec_id, foto_id=f.foto_id) }}" target="_blank"><img src="{{ url_for('app.rec_foto', rec_id=r.rec_id, foto_id=f.foto_id) }}" alt="{{ f.uso }}" title="{{ f.uso }}" style="height:90px;border-radius:8px;border:1px solid var(--borde)"></a>{% endfor %}</div>
+</details>
+{% endif %}
+
+{% if historial %}
+<details class="mas" data-historial="{{ historial|length }}">
+  <summary>Historial · {{ historial|length }}</summary>
+  <div style="padding:0 0 12px">
+    {% for m in historial %}
+    <div class="sombra" style="border-top:1px solid var(--borde);padding:6px 0">{{ m.ts.strftime('%d/%m %H:%M') if m.ts else '' }} · {{ m.accion }}{% if m.a %} → {{ m.a }}{% endif %}{% if m.quien %} · {{ m.quien }}{% endif %}{% if m.origen %} <span style="font-size:13px">({{ m.origen }})</span>{% endif %}</div>
+    {% endfor %}
+  </div>
+</details>
+{% endif %}
+
+<details class="mas" data-mas-acciones>
+  <summary>Más acciones</summary>
+  <div class="fila">
+    {% if r.turno_id %}<a class="boton sec" href="{{ url_for('app.turno', turno_id=r.turno_id) }}">Ver el turno{% if turno and turno.numero %} {{ turno.numero }}{% endif %}</a>{% endif %}
+    {% for c in conteos %}<a class="boton sec" href="{{ url_for('app.conteo', conteo_id=c.conteo_id) }}">{{ 'Recuento' if c.tipo == 'recuento' else 'Estante' }} · {{ c.estado|lower }}</a>{% endfor %}
+    {% if llegada and r.estado not in ('Creada',) %}<a class="boton sec" href="{{ url_for('app.llegada', rec_id=r.rec_id) }}">La llegada</a>{% endif %}
+    {% if ver_oficina %}<a class="boton sec" href="{{ url_for('app.oficina', rec_id=r.rec_id) }}">Ficha de oficina</a>{% endif %}
+  </div>
+  {% if r.estado not in ('Cancelada', 'Recibida') and puede('atender', r.almacen) %}
+  <form method="post" action="{{ url_for('app.rec_foto_subir', rec_id=r.rec_id) }}" enctype="multipart/form-data" class="fila">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <select name="uso"><option value="averia">avería</option><option value="conduce">conduce</option><option value="factura">factura</option><option value="otro">otra</option></select>
+    <input type="file" name="foto" accept="image/*" capture="environment" required>
+    <button class="sec">Agregar foto</button>
+  </form>
+  {% endif %}
+  {% if prueba is not none %}
+  {% if prueba.es_prueba %}<div class="sombra" data-prueba style="padding:6px 0">De prueba{% if prueba.motivo and prueba.propia %}: {{ prueba.motivo }}{% endif %}. El cierre no la juzga.</div>
+  <div class="fila" data-no-prueba><form method="post" action="{{ url_for('app.rec_no_prueba', rec_id=r.rec_id) }}" onsubmit="var n=prompt('¿Por qué deja de ser de prueba?');if(!n)return false;this.motivo.value=n;return true"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="motivo"><button class="sec">Quitar la marca de prueba</button></form></div>
+  {% elif piloto_en_curso %}<div class="fila" data-prueba><form method="post" action="{{ url_for('app.rec_prueba', rec_id=r.rec_id) }}" onsubmit="var n=prompt('¿Por qué es de prueba?');if(!n)return false;this.motivo.value=n;return true"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="motivo"><button class="sec">Marcar como prueba</button></form></div>{% endif %}
+  {% endif %}
+  {% if (r.estado in ('Creada', 'Existencia pendiente') or perfil.es_admin) and r.estado not in ('Cancelada', 'Recibida') and puede('atender', r.almacen) %}
+  <div class="fila"><form method="post" action="{{ url_for('app.rec_cancelar', rec_id=r.rec_id) }}" onsubmit="var n=prompt('¿Por qué se cancela la recepción?');if(!n)return false;this.motivo.value=n;return true"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="motivo"><button class="peligro">Cancelar la recepción</button></form></div>
+  {% endif %}
+</details>
+{% endblock %}

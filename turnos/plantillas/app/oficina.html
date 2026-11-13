@@ -1,0 +1,123 @@
+{% extends "app/base.html" %}
+{% block titulo %}{{ proveedor }} · oficina · Recepción{% endblock %}
+{% block cabecera %}{{ proveedor }}{% endblock %}
+{% block contexto %}<span class="ctx">{% if t and t.numero %}Turno {{ t.numero }} · {% endif %}almacén {{ almacen_ficha }} · oficina</span>{% endblock %}
+{% block cabeza %}
+<style>
+  /* etapa 5 (E3): la ficha de oficina: las etapas con su hora; la excepción en rojo; el dinero a precio de la OC */
+  .pasos li.excepcion .num { background: var(--rojo-fondo); color: var(--rojo); } .pasos li.excepcion .t { color: var(--rojo); }
+  .pasos li.pendiente .num { background: var(--ambar-fondo); color: var(--ambar); }
+  .pasos li .h { color: var(--sombra); font-weight: 500; font-size: 14px; white-space: nowrap; }
+  .rec-id { font: 700 20px/1 ui-monospace, Consolas, monospace; letter-spacing: 1px; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+</style>
+{% endblock %}
+{% block cuerpo %}
+{# ── la ficha de oficina (plan 5.3): solo lectura; la REC con «Copiar»; las etapas con su hora; la factura y las OC; después de recibida, esperado,
+      recibido y averiado por producto con el RD$ de lo faltante y lo averiado a precio de la OC; la entrada en el SIC; los no esperados por autorizar
+      (Compras). Nunca los conteos del estante ni las diferencias. ── #}
+<div class="tarjeta" data-oficina="{{ r.rec_id if r else (t.id if t else v.viaje_id) }}" data-estado="{{ estado_texto }}">
+  {# L3: sin el nombre del proveedor otra vez (ya está en la cabecera); la REC grande con «Copiar» y el estado a la derecha #}
+  {% if r %}<div class="rec-id" id="rec-id" data-rec="{{ r.rec_id }}">{{ r.rec_id }}</div>{% endif %}
+  <div class="fila" style="justify-content:space-between;gap:8px;margin-top:8px">
+  {% if r %}
+  <span>
+    <button type="button" class="sec" style="min-height:40px;padding:6px 12px;font-size:15px" data-copiar="{{ r.rec_id }}" onclick="var b=this;(navigator.clipboard?navigator.clipboard.writeText(b.getAttribute('data-copiar')):Promise.reject()).then(function(){b.textContent='Copiado ✓'},function(){window.prompt('Copie la REC:',b.getAttribute('data-copiar'))})">Copiar</button></span>
+  {% else %}<span></span>{% endif %}
+  <span class="etiqueta{% if r and r.estado == 'Recibida' %} ok{% elif estado_texto in ('cancelada', 'rechazado sin OC', 'turno cancelado', 'no llegó', 'aviso cancelado') %} mal{% endif %}">{{ estado_texto }}</span>
+  </div>
+  {% if r %}
+  <p class="sombra" style="margin:6px 0 0">factura <b>{{ r.factura }}</b>{% if ocs %} · OC {{ ocs|join(', ') }}{% else %} · sin OC{% endif %}{% if r.chofer %} · chofer {{ r.chofer }}{% endif %}{% if r.placa %} · placa {{ r.placa }}{% endif %}</p>
+  {% elif t %}
+  <p class="sombra" style="margin:6px 0 0">turno <b>{{ t.numero }}</b> · llegó {{ t.llegada[11:16] }}{% if t.factura %} · factura <b>{{ t.factura }}</b>{% endif %}{% if ocs %} · OC {{ ocs|join(', ') }}{% endif %}{% if t.chofer %} · chofer {{ t.chofer }}{% endif %} · placa {{ t.placa or t.placa_motivo_texto or t.placa_motivo or 'sin placa' }}</p>
+  {% elif v %}
+  <p class="sombra" style="margin:6px 0 0">avisó a las <b>{{ v.avisado_hora }}</b>{% if v.llegada_hora %} · llega ~{{ v.llegada_hora }}{% endif %}{% if ocs %} · OC {{ ocs|join(', ') }}{% else %} · sin OC avisada{% endif %}</p>
+  {% endif %}
+  {% if error %}<p class="aviso mal" style="margin:10px 0 0">{{ error }}</p>{% endif %}
+  {% if mensaje %}<p class="aviso ok" style="margin:10px 0 0">{{ mensaje }}</p>{% endif %}
+  <ol class="pasos" style="margin-top:10px" data-etapas="{{ etapas|length }}">
+    {% for e in etapas %}
+    <li class="{{ 'hecho' if e.estado == 'hecha' else ('actual' if e.estado == 'en_curso' else e.estado) }}" data-etapa="{{ e.clave }}" data-estado="{{ e.estado }}">
+      <span class="num">{% if e.estado == 'hecha' %}✓{% elif e.estado == 'excepcion' %}!{% elif e.estado == 'en_curso' %}…{% else %}·{% endif %}</span>
+      <div class="cuerpo"><div class="t">{{ e.titulo }}{% if e.hora %} <span class="h">· {{ e.hora }}</span>{% endif %}</div>{% if e.detalle %}<div class="d">{{ e.detalle }}</div>{% endif %}</div>
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+
+{% if r and r.estado == 'Recibida' %}
+<div class="tarjeta" data-entrada-erp="{{ r.entrada_erp or 'pendiente' }}">
+  {% if r.entrada_erp == 'ligada' %}
+  <p class="aviso ok" style="margin:0">Entrada en el SIC <b>{{ r.entrada_erp_id }}</b>{% if r.entrada_erp_base %} ({{ r.entrada_erp_base }}){% endif %}{% if r.entrada_erp_fecha %} del {{ r.entrada_erp_fecha }}{% endif %} · ligada por {{ 'referencia' if r.entrada_erp_fuente == 'referencia' else 'OC' }}.</p>
+  {% else %}
+  <p class="aviso" style="margin:0"><b>Compras:</b> al registrar la entrada en el SIC, ponga <b class="rec-id" style="font-size:16px">{{ r.rec_id }}</b> en Referencia.{% if r.entrada_erp == 'avisada' %} <span class="sombra">Compras ya fue avisada.</span>{% endif %}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if pendientes_ne %}
+<div class="tarjeta" data-por-autorizar="{{ pendientes_ne|length }}">
+  <h2>Sin OC · {{ pendientes_ne|length }} por autorizar</h2>
+  <p class="sombra">Retenido en el almacén hasta que Compras decida. Si lo rechaza, el almacén lo devuelve en el camión.</p>
+  {% for l in pendientes_ne %}
+  <div style="border-top:1px solid var(--borde);padding:8px 0" data-linea="{{ l.linea_id }}">
+    <b>{{ l.descripcion }}</b> <span class="sombra">#{{ l.master_id }}{% if l.recibido is not none %} · llegaron {{ '%g'|format(l.recibido) }} {{ l.umb }}{% else %} · todavía no se contó cuánto llegó{% endif %}</span>
+    {% if puede('autorizar_no_esperado', r.almacen) %}
+    <form method="post" action="{{ url_for('app.linea_autorizar', linea_id=l.linea_id) }}" class="fila" style="margin-top:6px">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="volver" value="{{ volver }}">
+      <input type="text" name="nota" placeholder="nota (opcional)" style="flex:1;min-width:140px">
+      <button name="decision" value="autorizado">Autorizar</button>
+      <button name="decision" value="rechazado" class="peligro">Rechazar</button>
+    </form>
+    {% else %}<div class="sombra">lo decide Compras</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if r and prod %}
+<div class="tarjeta" data-productos="{{ prod.filas|length }}" data-recibida="{{ 1 if prod.recibida else 0 }}">
+  <h2>Productos · {{ prod.filas|length }}</h2>
+  {# 04/11: un bloque por producto en vez de una tabla de seis columnas, que en el celular se salía de la tarjeta #}
+  {% for f in prod.filas %}
+  <div class="prod-bloque" data-m="{{ f.master_id }}">
+    <div><b>{{ f.descripcion }}</b> <span class="sombra">#{{ f.master_id }}</span>
+      {% if f.no_esperado %}<span class="etiqueta{% if f.autorizacion == 'rechazado' %} mal{% elif f.autorizacion == 'autorizado' %} ok{% else %} ojo{% endif %}">no esperado · {{ f.autorizacion }}</span>{% endif %}</div>
+    {% if f.ocs %}<div class="sombra">OC {{ f.ocs|join(', ') }}</div>{% endif %}
+    <div class="cifras">
+      <span><span class="sombra">Esperado</span> <b>{% if not f.no_esperado %}{{ '%g'|format(f.esperado) }} {{ f.umb }}{% else %}—{% endif %}</b></span>
+      {% if prod.recibida %}
+      <span><span class="sombra">Recibido</span> <b>{% if f.recibido is not none %}{{ '%g'|format(f.recibido) }}{% else %}—{% endif %}</b></span>
+      {% if f.averiado %}<span><span class="sombra">Averiado</span> <b>{{ '%g'|format(f.averiado) }}</b></span>{% endif %}
+      {% if f.falta_rd %}<span><span class="sombra">Faltante</span> <b>RD$ {{ '{:,.2f}'.format(f.falta_rd) }}</b></span>{% elif f.falta and f.costo is none %}<span><span class="sombra">Faltante</span> <b>sin precio</b></span>{% endif %}
+      {% if f.averiado_rd %}<span><span class="sombra">Averiado</span> <b>RD$ {{ '{:,.2f}'.format(f.averiado_rd) }}</b></span>{% elif f.averiado and f.costo is none %}<span><span class="sombra">Averiado</span> <b>sin precio</b></span>{% endif %}
+      {% endif %}
+    </div>
+    {% if f.sobrante %}<div class="sombra">+{{ '%g'|format(f.sobrante) }} {% if f.sobrante_tipo == 'bonificacion' %}bonificación (entró){% elif f.sobrante_tipo == 'devuelto' %}no recibido (volvió en el camión){% else %}retenido{% endif %}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% if prod.recibida %}<p style="margin:8px 0 0" data-faltante-rd="{{ prod.faltante_rd }}" data-averiado-rd="{{ prod.averiado_rd }}"><b>Faltante a precio de la OC: RD$ {{ '{:,.2f}'.format(prod.faltante_rd) }}</b> · <b>averiado: RD$ {{ '{:,.2f}'.format(prod.averiado_rd) }}</b>{% if prod.sin_precio %} · <i>hay productos sin precio en la OC</i>{% endif %}</p>{% endif %}
+</div>
+{% endif %}
+
+{% if docs %}
+<div class="tarjeta" data-documentos="{{ docs|length }}">
+  <h2>Conduce de devolución</h2>
+  <div class="fila">{% for d in docs %}<a class="boton sec" href="{{ url_for('app.rec_documento', rec_id=r.rec_id, documento_id=d.documento_id) }}" target="_blank" data-folio="{{ d.folio or '' }}">{{ d.folio or (r.rec_id ~ ' / ' ~ d.numero) }} · {{ d.lineas|length }} producto{{ '' if d.lineas|length == 1 else 's' }} · PDF</a>{% endfor %}</div>
+</div>
+{% endif %}
+
+{% if (t and t.fotos) or (r and r.fotos) %}
+<div class="tarjeta" data-fotos="{{ (t.fotos|length if t else 0) + (r.fotos|length if r else 0) }}">
+  <h2>Fotos</h2>
+  <div class="fila">
+    {% if t %}{% for f in t.fotos %}<a href="{{ url_for('app.turno_foto', turno_id=t.id, foto_id=f.id) }}" target="_blank"><img src="{{ url_for('app.turno_foto', turno_id=t.id, foto_id=f.id) }}" alt="factura" title="factura (foto de la puerta)" style="height:90px;border-radius:8px;border:1px solid var(--borde)"></a>{% endfor %}{% endif %}
+    {% if r %}{% for f in r.fotos %}<a href="{{ url_for('app.rec_foto', rec_id=r.rec_id, foto_id=f.foto_id) }}" target="_blank"><img src="{{ url_for('app.rec_foto', rec_id=r.rec_id, foto_id=f.foto_id) }}" alt="{{ f.uso }}" title="{{ f.uso }}" style="height:90px;border-radius:8px;border:1px solid var(--borde)"></a>{% endfor %}{% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if r and perfil.es_admin %}
+<details class="mas"><summary>Más</summary><div class="fila"><a class="boton sec" href="{{ url_for('app.recepcion', rec_id=r.rec_id) }}">La ficha del almacén</a></div></details>
+{% endif %}
+{% endblock %}

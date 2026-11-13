@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>WMS DPE Unified v15.3</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <?!= include('Global_CSS'); ?>
+
+    <style>
+        .hidden-view { display: none !important; }
+        .active-view { display: block !important; animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+
+<body class="h-screen flex overflow-hidden text-slate-800 bg-slate-100 font-sans">
+
+    <aside class="w-64 bg-slate-900 flex flex-col shadow-xl z-20 flex-shrink-0 no-print transition-all duration-300 fixed md:relative h-full hidden md:flex" id="sidebar">
+        <div class="p-6 border-b border-slate-800 flex items-center gap-3">
+            <div class="bg-blue-600 text-white p-2 rounded-lg shadow-lg"><i class="fa-solid fa-boxes-stacked"></i></div>
+            <div><h1 class="font-bold text-white text-lg tracking-tight">WMS DPE</h1><p class="text-[10px] text-slate-400 uppercase font-mono">Unified V15.3</p></div>
+        </div>
+
+        <div class="p-4">
+            <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Almacén Activo</label>
+            <label id="bi-scope-toggle-wrap" class="hidden flex items-center gap-2 mb-2 text-[11px] font-bold text-blue-300 cursor-pointer select-none bg-slate-800 border border-slate-700 rounded p-2 hover:border-blue-500 transition" title="Ver el consolidado de TODOS tus almacenes en el Dashboard">
+                <input type="checkbox" id="bi-scope-toggle" class="accent-blue-500"> <i class="fa-solid fa-layer-group"></i> Ver consolidado
+            </label>
+            <select id="globalSucursal" class="w-full bg-slate-800 text-white text-sm rounded border border-slate-700 p-2.5 outline-none transition focus:border-blue-500 cursor-pointer"><option value="">Cargando...</option></select>
+        </div>
+
+        <nav class="flex-1 px-2 space-y-1 overflow-y-auto custom-scroll">
+            <button onclick="nav('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-chart-pie w-5 text-center group-hover:text-blue-400 transition"></i><span>Dashboard</span></button>
+            <div id="menu-operaciones" class="hidden">
+                <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">Operaciones Piso</p>
+                <button onclick="nav('recepcion')" id="nav-recepcion" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-dolly w-5 text-center group-hover:text-blue-400 transition"></i><span>Recepción</span></button>
+                <button onclick="nav('ciclico')" id="nav-ciclico" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-rotate w-5 text-center group-hover:text-blue-400 transition"></i><span>Conteo Cíclico</span></button>
+                <button onclick="nav('conteo'); cargarMisTareas();" id="nav-conteo" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-clipboard-check w-5 text-center group-hover:text-blue-400 transition"></i><span>Mis Tareas</span></button>
+            </div>
+            <div id="menu-admin" class="hidden">
+                <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">Administración</p>
+<button onclick="nav('monitor');" id="nav-monitor" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-desktop w-5 text-center group-hover:text-blue-400 transition"></i><span>Monitor Global</span></button>
+                <button onclick="nav('logistica'); cargarTareasLogistica();" id="nav-logistica" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-truck-fast w-5 text-center group-hover:text-blue-400 transition"></i><span>Logística & Cierre</span></button>
+            </div>
+        </nav>
+
+        <div class="p-4 border-t border-slate-800 bg-slate-950 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-xs shadow-md" id="userAvatar">U</div>
+                <div class="flex flex-col"><span class="text-white text-xs font-bold truncate w-24" id="userName">Cargando...</span><span class="text-slate-500 text-[10px]" id="userRole">...</span></div>
+            </div>
+            <button onclick="logout()" class="text-slate-500 hover:text-red-400 transition p-2" title="Cerrar Sesión"><i class="fa-solid fa-power-off"></i></button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-full relative overflow-hidden bg-slate-50">
+        <div class="md:hidden bg-white p-4 shadow-sm border-b border-slate-200 flex justify-between items-center z-10 no-print">
+            <span class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-boxes-stacked text-blue-600"></i> WMS Mobile</span>
+            <button onclick="document.getElementById('sidebar').classList.toggle('hidden'); document.getElementById('sidebar').classList.toggle('flex')" class="text-slate-600 p-2 active:bg-slate-100 rounded"><i class="fa-solid fa-bars text-xl"></i></button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 md:p-8 relative scroll-smooth" id="main-content">
+            <div id="loader" class="hidden absolute inset-0 bg-white/80 z-50 flex flex-col justify-center items-center backdrop-blur-sm transition-opacity">
+                <div class="loader mb-4"></div>
+                <p class="text-sm font-bold text-blue-600 animate-pulse">Procesando...</p>
+            </div>
+
+            <script>console.log('Cargando Dashboard...');</script>
+            <?!= include('View_Dashboard'); ?>
+            
+            <script>console.log('Cargando Recepcion...');</script>
+            <?!= include('View_Recepcion'); ?>
+            
+            <script>console.log('Cargando Ciclico...');</script>
+            <?!= include('View_Ciclico'); ?>
+            
+            <script>console.log('Cargando Tareas...');</script>
+            <?!= include('View_Tareas'); ?>
+            
+            <script>console.log('Cargando Ejecucion...');</script>
+            <?!= include('View_Ejecucion'); ?>
+            
+            <script>console.log('Cargando Monitor...');</script>
+            <?!= include('View_Monitor'); ?>
+            
+            <script>console.log('Cargando Logistica...');</script>
+            <?!= include('View_Logistica'); ?>
+            
+            <script>console.log('Carga Vistas Completa.');</script>
+        </div>
+    </main>
+
+    <?!= include('Modal_Login'); ?>
+    <?!= include('Modal_PreRecepcion'); ?>
+    <?!= include('Modal_Diferencias'); ?>
+    <?!= include('Modal_ExtraEjecucion'); ?>
+
+    <?!= include('Global_JS'); ?>
+
+</body>
+</html>

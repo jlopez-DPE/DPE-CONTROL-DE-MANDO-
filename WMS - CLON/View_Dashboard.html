@@ -1,0 +1,305 @@
+<section id="view-dashboard" class="view-section active-view">
+
+    <!-- HEADER BI -->
+    <div class="flex justify-between items-center mb-5">
+        <div>
+            <h2 class="text-xl font-bold text-slate-800">Panel BI
+                <span id="bi-scope-label" class="ml-2 text-[11px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full align-middle">Almacén —</span>
+            </h2>
+            <p class="text-[11px] text-slate-400" id="bi-cached-label">Cargando datos...</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <div id="bi-stale-warn" class="hidden text-[10px] text-amber-600 bg-amber-50 border border-amber-200 px-2 py-1 rounded-full">
+                <i class="fa-solid fa-clock mr-1"></i>Datos desactualizados
+            </div>
+            <button id="btn-bi-refresh" onclick="cargarDashboard(true)"
+                class="text-blue-600 hover:bg-blue-50 p-2 rounded-full transition hidden" title="Forzar actualización (Admin)">
+                <i class="fa-solid fa-rotate" id="bi-refresh-icon"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- KPI HERO CARDS — 6 tarjetas en 2×3 -->
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 relative overflow-hidden group hover:shadow-md transition">
+            <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition">
+                <i class="fa-solid fa-boxes-stacked text-5xl text-indigo-600"></i>
+            </div>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Valor Inventario</p>
+            <p class="text-2xl font-black text-indigo-700 mt-1" id="bi-kpi-valor">—</p>
+            <p class="text-[9px] text-slate-400 mt-1">Todos los almacenes</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 relative overflow-hidden group hover:shadow-md transition">
+            <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition">
+                <i class="fa-solid fa-tag text-5xl text-blue-600"></i>
+            </div>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">SKUs Activos</p>
+            <p class="text-2xl font-black text-blue-700 mt-1" id="bi-kpi-skus">—</p>
+            <p class="text-[9px] text-slate-400 mt-1">Artículos en inventario</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 relative overflow-hidden group hover:shadow-md transition">
+            <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition">
+                <i class="fa-solid fa-triangle-exclamation text-5xl text-red-500"></i>
+            </div>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Agotados + Críticos</p>
+            <p class="text-2xl font-black text-red-600 mt-1" id="bi-kpi-criticos">—</p>
+            <p class="text-[9px] text-slate-400 mt-1">Requieren atención urgente</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 relative overflow-hidden group hover:shadow-md transition">
+            <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition">
+                <i class="fa-solid fa-calendar-days text-5xl text-teal-600"></i>
+            </div>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Cobertura Prom.</p>
+            <p class="text-2xl font-black text-teal-700 mt-1" id="bi-kpi-cobertura">—</p>
+            <p class="text-[9px] text-slate-400 mt-1">Días de stock (base 6M)</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 relative overflow-hidden group hover:shadow-md transition">
+            <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition">
+                <i class="fa-solid fa-cart-plus text-5xl text-violet-600"></i>
+            </div>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Compra Sugerida</p>
+            <p class="text-2xl font-black text-violet-700 mt-1" id="bi-kpi-compra">—</p>
+            <p class="text-[9px] text-slate-400 mt-1">Para cubrir 15 días críticos</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 relative overflow-hidden group hover:shadow-md transition">
+            <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition">
+                <i class="fa-solid fa-arrow-trend-down text-5xl text-orange-500"></i>
+            </div>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Merma 6M</p>
+            <p class="text-2xl font-black text-orange-600 mt-1" id="bi-kpi-merma">—</p>
+            <p class="text-[9px] text-slate-400 mt-1">Pérdida neta por ajustes</p>
+        </div>
+
+    </div>
+
+    <!-- SEMÁFORO BAR -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <h3 class="font-bold text-slate-700 text-sm">Semáforo de Inventario</h3>
+            <div id="bi-semaforo-legend" class="flex flex-wrap gap-3 text-[10px] text-slate-500"></div>
+        </div>
+        <div class="flex h-5 rounded-full overflow-hidden gap-0.5" id="bi-semaforo-bar">
+            <div class="flex-1 bg-slate-100 rounded-full animate-pulse"></div>
+        </div>
+    </div>
+
+    <!-- FILA 1: Ventas 12M (2/3) + Distribución Semáforo (1/3) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 lg:col-span-2 flex flex-col" style="height:280px;">
+            <h3 class="font-bold text-slate-700 text-sm mb-2">Ventas Netas 12 Meses</h3>
+            <div class="flex-1 relative">
+                <canvas id="bi-chart-ventas"></canvas>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col" style="height:280px;">
+            <h3 class="font-bold text-slate-700 text-sm mb-2">Distribución de Inventario</h3>
+            <div class="flex-1 relative">
+                <canvas id="bi-chart-semaforo"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- FILA 2: Top Críticos + Merma 6M -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+
+        <!-- Tabla Top 15 Críticos -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200">
+            <div class="p-4 border-b border-slate-100">
+                <h3 class="font-bold text-slate-700 text-sm">Top 15 — Críticos y Agotados</h3>
+                <p class="text-[10px] text-slate-400 mt-0.5">Artículos que requieren reabastecimiento urgente</p>
+            </div>
+            <div class="overflow-auto" style="max-height:300px;">
+                <table class="w-full text-[10px]">
+                    <thead class="sticky top-0 bg-slate-50 border-b border-slate-100">
+                        <tr class="text-slate-400 uppercase tracking-wide">
+                            <th class="p-2 text-left font-bold">Artículo</th>
+                            <th class="p-2 text-center font-bold">Stock</th>
+                            <th class="p-2 text-center font-bold">Cobert.</th>
+                            <th class="p-2 text-right font-bold">Compra Sug.</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bi-tabla-criticos">
+                        <tr><td colspan="4" class="p-4 text-center text-slate-400 text-xs">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Merma 6M Chart -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col" style="min-height:320px;">
+            <h3 class="font-bold text-slate-700 text-sm mb-1">Impacto de Ajustes de Inventario (6M)</h3>
+            <p class="text-[10px] text-slate-400 mb-2">Entradas vs. Salidas por ajustes manuales</p>
+            <div class="flex-1 relative">
+                <canvas id="bi-chart-merma"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- FILA 3: Tránsito por Proveedor + Ops WMS -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+
+        <!-- Tránsito -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col" style="min-height:280px;">
+            <h3 class="font-bold text-slate-700 text-sm mb-1">Tránsito por Proveedor (Top 12)</h3>
+            <p class="text-[10px] text-slate-400 mb-2">Monto pendiente en órdenes abiertas</p>
+            <div class="flex-1 relative">
+                <canvas id="bi-chart-transito"></canvas>
+            </div>
+        </div>
+
+        <!-- Ops WMS -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+            <h3 class="font-bold text-slate-700 text-sm mb-3">Operaciones WMS — Hoy</h3>
+            <div class="grid grid-cols-2 gap-2 mb-3">
+                <div class="bg-slate-50 rounded-lg p-3 border border-slate-100">
+                    <p class="text-[9px] text-slate-400 uppercase font-bold tracking-wide">Conteos Hoy</p>
+                    <p class="text-xl font-black text-slate-700 mt-1" id="bi-ops-conteos">—</p>
+                </div>
+                <div class="bg-blue-50 rounded-lg p-3 border border-blue-100">
+                    <p class="text-[9px] text-blue-400 uppercase font-bold tracking-wide">Recepciones Hoy</p>
+                    <p class="text-xl font-black text-blue-600 mt-1" id="bi-ops-recepciones">—</p>
+                </div>
+                <div class="bg-emerald-50 rounded-lg p-3 border border-emerald-100">
+                    <p class="text-[9px] text-emerald-400 uppercase font-bold tracking-wide">ERI Global</p>
+                    <p class="text-xl font-black text-emerald-600 mt-1" id="bi-ops-eri">—</p>
+                </div>
+                <div class="bg-orange-50 rounded-lg p-3 border border-orange-100">
+                    <p class="text-[9px] text-orange-400 uppercase font-bold tracking-wide">En Proceso</p>
+                    <p class="text-xl font-black text-orange-500 mt-1" id="bi-ops-activas">—</p>
+                </div>
+            </div>
+            <div class="relative" style="height:110px;">
+                <canvas id="bi-chart-ops"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- FILA 4: CALIDAD OPERACIONAL — Auditorías integradas -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+
+        <!-- Auditoría Entradas ERP -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex justify-between items-start mb-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-5 rounded bg-blue-500 inline-block"></span>
+                        <h3 class="font-bold text-slate-700 text-sm">Auditoría Entradas ERP</h3>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-0.5 ml-4" id="bi-audit-erp-periodo">Cargando...</p>
+                </div>
+                <button onclick="irAReporteAuditoria('audit_erp')"
+                    class="text-[10px] text-blue-600 hover:bg-blue-50 px-2 py-1 rounded border border-blue-200 transition font-semibold whitespace-nowrap">
+                    Ver detalle <i class="fa-solid fa-arrow-right ml-0.5"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mb-3">
+                <div class="bg-slate-50 rounded-lg p-2 text-center border border-slate-100">
+                    <p class="text-[9px] text-slate-400 uppercase font-bold tracking-wide">ERP Total</p>
+                    <p class="text-lg font-black text-slate-800 mt-0.5" id="bi-audit-erp-recepciones">—</p>
+                </div>
+                <div class="bg-amber-50 rounded-lg p-2 text-center border border-amber-100">
+                    <p class="text-[9px] text-amber-500 uppercase font-bold tracking-wide">Sin WMS</p>
+                    <p class="text-lg font-black text-amber-700 mt-0.5" id="bi-audit-erp-sinwms">—</p>
+                </div>
+                <div class="bg-emerald-50 rounded-lg p-2 text-center border border-emerald-100">
+                    <p class="text-[9px] text-emerald-600 uppercase font-bold tracking-wide">Exportados</p>
+                    <p class="text-lg font-black text-emerald-700 mt-0.5" id="bi-audit-erp-exportados">—</p>
+                </div>
+            </div>
+            <div class="mb-2">
+                <div class="flex justify-between text-[10px] text-slate-500 mb-1">
+                    <span class="font-medium">Tasa de conciliación</span>
+                    <span class="font-black" id="bi-audit-erp-tasa">—%</span>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                    <div id="bi-audit-erp-bar" class="h-2.5 rounded-full bg-emerald-500 transition-all duration-700" style="width:0%"></div>
+                </div>
+            </div>
+            <div id="bi-audit-erp-top" class="text-[10px] text-slate-400 mt-2 min-h-[20px] italic">
+                Haz clic en "Ver detalle" para el análisis completo de brechas por artículo.
+            </div>
+        </div>
+
+        <!-- Auditoría de Facturación -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex justify-between items-start mb-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-5 rounded bg-violet-500 inline-block"></span>
+                        <h3 class="font-bold text-slate-700 text-sm">Auditoría de Facturación</h3>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-0.5 ml-4" id="bi-audit-fact-periodo">Cargando...</p>
+                </div>
+                <button onclick="irAReporteAuditoria('audit_fact')"
+                    class="text-[10px] text-violet-600 hover:bg-violet-50 px-2 py-1 rounded border border-violet-200 transition font-semibold whitespace-nowrap">
+                    Ver detalle <i class="fa-solid fa-arrow-right ml-0.5"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mb-3">
+                <div class="bg-slate-50 rounded-lg p-2 text-center border border-slate-100">
+                    <p class="text-[9px] text-slate-400 uppercase font-bold tracking-wide">Líneas</p>
+                    <p class="text-lg font-black text-slate-800 mt-0.5" id="bi-audit-fact-lineas">—</p>
+                </div>
+                <div class="bg-red-50 rounded-lg p-2 text-center border border-red-100">
+                    <p class="text-[9px] text-red-400 uppercase font-bold tracking-wide">Bajo Mín.</p>
+                    <p class="text-lg font-black text-red-600 mt-0.5" id="bi-audit-fact-bajo">—</p>
+                </div>
+                <div class="bg-slate-50 rounded-lg p-2 text-center border border-slate-100">
+                    <p class="text-[9px] text-slate-400 uppercase font-bold tracking-wide">Sin Precio</p>
+                    <p class="text-lg font-black text-slate-500 mt-0.5" id="bi-audit-fact-sinprecio">—</p>
+                </div>
+            </div>
+            <div class="mb-3">
+                <div class="flex justify-between text-[10px] text-slate-500 mb-1">
+                    <span class="font-medium">Tasa de cumplimiento</span>
+                    <span class="font-black" id="bi-audit-fact-tasa">—%</span>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                    <div id="bi-audit-fact-bar" class="h-2.5 rounded-full bg-violet-500 transition-all duration-700" style="width:0%"></div>
+                </div>
+            </div>
+            <div class="bg-red-50 border border-red-100 rounded-lg px-3 py-2 flex justify-between items-center">
+                <span class="text-[10px] text-red-600 font-bold uppercase tracking-wide">
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i>Monto en riesgo
+                </span>
+                <span class="text-sm font-black text-red-700" id="bi-audit-fact-monto">—</span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ACCIONES RÁPIDAS (compacto) -->
+    <div class="bg-blue-600 p-4 rounded-xl shadow-lg text-white">
+        <div class="flex flex-wrap gap-3 items-center justify-between">
+            <p class="text-sm font-bold">Acciones Rápidas</p>
+            <div class="flex flex-wrap gap-2">
+                <button onclick="nav('recepcion')" class="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg text-xs font-bold transition border border-white/10">
+                    <i class="fa-solid fa-dolly mr-1"></i>Recepción
+                </button>
+                <button onclick="nav('ciclico')" class="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg text-xs font-bold transition border border-white/10">
+                    <i class="fa-solid fa-rotate mr-1"></i>Cíclico
+                </button>
+                <button onclick="nav('conteo')" class="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg text-xs font-bold transition border border-white/10">
+                    <i class="fa-solid fa-list-check mr-1"></i>Mis Tareas
+                </button>
+                <button onclick="nav('monitor')" class="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg text-xs font-bold transition border border-white/10">
+                    <i class="fa-solid fa-chart-bar mr-1"></i>Reportes
+                </button>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+<?!= include('JS_Dashboard'); ?>

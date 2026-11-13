@@ -1,0 +1,68 @@
+{% extends "app/base.html" %}
+{% block titulo %}Para usted ahora · Recepción{% endblock %}
+{% block cabecera %}Recepción{% endblock %}
+{% block contexto %}{% if almacen %}<span class="ctx">almacén {{ almacen }}</span>{% endif %}{% endblock %}
+{% block cuerpo %}
+{# ── etapa 5 (02/11): como máximo 3 tareas, primero lo que tiene a medias. L1 (04/11): cada tarea es un botón entero (sin repetir el verbo),
+      «Hoy en el 101» en dos cifras grandes; nada en cero ── #}
+{% if perfil.todas_funciones %}<p class="aviso" data-dev-todas style="margin:0 0 10px">Modo desarrollo: todos los roles y avisos.</p>{% endif %}
+{% if error %}<p class="aviso mal">{{ error }}</p>{% endif %}{% if mensaje %}<p class="aviso ok">{{ mensaje }}</p>{% endif %}
+<h2 style="margin:2px 0 8px">Para usted ahora</h2>
+{% if not tareas %}
+<div class="tarjeta" data-sin-tareas><p style="margin:0">Nada pendiente.</p></div>
+{% endif %}
+{% for t in tareas %}
+{% if t.url %}<a class="tarea{% if t.rango == 0 %} urgente{% endif %}" href="{{ t.url }}" data-tarea="{{ t.tipo }}">{% else %}<div class="tarea" data-tarea="{{ t.tipo }}">{% endif %}
+  {% if t.hace %}<span class="hace">{{ t.hace }}</span>{% endif %}
+  <div class="verbo">{{ t.verbo }}</div>
+  <div class="contexto">{{ t.contexto }}</div>
+{% if t.url %}</a>{% else %}</div>{% endif %}
+{% endfor %}
+{% if mas_tareas %}<p class="sombra" data-mas-tareas="{{ mas_tareas }}" style="margin:0 0 12px">+{{ mas_tareas }} más en las listas</p>{% endif %}
+
+{% if hoy %}
+<div class="tarjeta" data-hoy="{{ hoy.almacen }}">
+  <h2>Hoy en el {{ hoy.almacen }}</h2>
+  <div class="mosaico">
+  {% if equipo and equipo.n %}
+    <a href="{{ url_for('app.conteos') if 'conteo' in equipo.detalle else url_for('app.llegadas') }}" data-equipo="{{ equipo.n }}"><span class="n">{{ equipo.n }}</span><span class="l">sin tomar</span><span class="d">{{ equipo.detalle }}</span></a>
+  {% endif %}
+  {% if camiones and camiones.n %}
+    <a href="{{ url_for('app.cola') }}" data-camiones="{{ camiones.n }}"><span class="n">{{ camiones.n }}</span><span class="l">camiones</span><span class="d">{{ camiones.detalle }}</span></a>
+  {% endif %}
+  {% if not (equipo and equipo.n) and not (camiones and camiones.n) %}
+    <a href="{{ url_for('app.cola') }}"><span class="l">Camiones de hoy</span><span class="d">todo al día</span></a>
+  {% endif %}
+  </div>
+</div>
+{% elif not almacenes %}
+<div class="tarjeta"><p class="sombra" style="margin:0">Aquí solo le llegan avisos: su usuario no tiene almacenes de recepción.</p></div>
+{% endif %}
+
+{% if es_encargado %}
+{# 07/11: si los encargados del almacén están todos ausentes, la llegada la confirma quien la contó #}
+{% if mi_ausencia %}
+<div class="tarjeta" data-ausente="{{ mi_ausencia }}">
+  <p style="margin:0">Usted está marcado <b>ausente hasta el {{ mi_ausencia[8:10] }}/{{ mi_ausencia[5:7] }}</b>.</p>
+  <form method="post" action="{{ url_for('app.ausencia') }}" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="accion" value="quitar">
+    <button class="sec" style="width:100%">Ya volví</button></form>
+</div>
+{% else %}
+<details class="mas" data-marcar-ausencia>
+  <summary>¿No va a estar?</summary>
+  <form method="post" action="{{ url_for('app.ausencia') }}" class="fila" style="padding:0 0 12px"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="sombra" style="flex:1 1 100%">Ausente hasta (incluido)</label>
+    <input type="date" name="hasta" min="{{ hoy_iso }}" value="{{ hoy_iso }}" required style="flex:1 1 150px">
+    <button class="sec">Marcarme ausente</button>
+  </form>
+</details>
+{% endif %}
+{% endif %}
+
+{% if perfil.es_admin %}
+<div class="tarjeta" data-administracion>
+  <h2>Administración</h2>
+  <a class="boton sec" href="{{ url_for('app.vinculos') }}">Vínculos de Telegram y funciones</a>
+</div>
+{% endif %}
+{% endblock %}

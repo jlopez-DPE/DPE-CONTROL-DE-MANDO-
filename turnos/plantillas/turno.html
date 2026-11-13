@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Llegada al almacén {{ almacen }}</title>
+<style>
+  :root { --tinta:#0f172a; --suave:#475569; --borde:#cbd5e1; --fondo:#f1f5f9; --azul:#1d4ed8; --rojo:#b91c1c; --verde:#15803d; --ambar:#b45309; --ambar-fondo:#fef3c7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--tinta); }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 2px; }
+  .sub { color: var(--suave); margin: 0 0 16px; font-size: 14px; }
+  .caja { background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .nota { font-weight: 400; color: var(--suave); font-size: 13px; }
+  input[type=text], select { width: 100%; font-size: 17px; padding: 12px; border: 1px solid var(--borde); border-radius: 8px; background: #fff; }
+  input[type=text]:disabled { background: #e2e8f0; color: #94a3b8; }
+  .campo + .campo { margin-top: 14px; }
+  .error { color: var(--rojo); font-size: 14px; margin-top: 6px; min-height: 0; }
+  .mal input, .mal select { border-color: var(--rojo); }
+  button { font-size: 17px; border-radius: 8px; border: 0; padding: 14px; width: 100%; cursor: pointer; }
+  .principal { background: var(--azul); color: #fff; font-weight: 700; }
+  .principal:disabled { background: #94a3b8; }
+  .secundario { background: #e2e8f0; color: var(--tinta); }
+  .peligro { background: #fff; color: var(--rojo); border: 1px solid var(--rojo); }
+  .enlace { background: none; color: var(--azul); padding: 8px; font-size: 15px; text-decoration: underline; }
+  .fotos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .foto { position: relative; width: 88px; height: 88px; border-radius: 6px; overflow: hidden; border: 1px solid var(--borde); }
+  .foto img { width: 100%; height: 100%; object-fit: cover; }
+  .foto button { position: absolute; top: 2px; right: 2px; width: 28px; height: 28px; padding: 0; border-radius: 14px; background: rgba(15,23,42,.75); color: #fff; font-size: 16px; }
+  .oculto { display: none !important; }
+  .barra { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin: 12px 0 4px; }
+  .barra div { height: 100%; width: 0; background: var(--azul); transition: width .2s; }
+  .listo { text-align: center; padding: 22px 14px; }
+  .numero { font-size: 72px; font-weight: 800; color: var(--verde); line-height: 1; margin: 8px 0; }
+  .trampa { position: absolute; left: -5000px; }
+  .lista { border: 1px solid var(--borde); border-top: 0; border-radius: 0 0 8px 8px; background: #fff; }
+  .lista button { text-align: left; border-radius: 0; background: #fff; border-bottom: 1px solid #e2e8f0; font-size: 16px; padding: 12px; }
+  .lista button:last-child { border-bottom: 0; }
+  .elegida { color: var(--verde); font-size: 14px; margin-top: 6px; }
+  .opcion { display: flex; gap: 10px; align-items: center; padding: 8px 0; font-size: 16px; font-weight: 400; }
+  .opcion input { width: 22px; height: 22px; margin: 0; flex: none; }
+  .estimacion { font-size: 18px; margin: 10px 0; }
+  .estimacion b { font-size: 22px; }
+  .aviso { background: var(--ambar-fondo); color: var(--ambar); border-radius: 8px; padding: 10px; font-size: 15px; margin-top: 10px; }
+  .estado { border-radius: 10px; padding: 14px; margin: 12px 0; font-size: 18px; font-weight: 700; }
+  .estado.espera { background: #e2e8f0; color: var(--suave); }
+  .estado.llamado { background: var(--verde); color: #fff; font-size: 26px; animation: latir 1s infinite; }
+  .estado.atendido { background: #dbeafe; color: var(--azul); }
+  .estado.fin { background: #e2e8f0; color: var(--tinta); }
+  @keyframes latir { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+  .acciones button + button { margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <section id="formulario" class="oculto">
+    <h1>Registro de llegada · Almacén {{ almacen }}</h1>
+    <p class="sub">Llene los datos y tome la foto de la factura. Al enviar recibe su número de turno; la página le avisa cuando lo llamen.</p>
+
+    <div class="caja">
+      <div class="campo" id="c-chofer">
+        <label for="chofer">Nombre del chofer</label>
+        <input type="text" id="chofer" autocomplete="name" maxlength="80">
+        <div class="error" id="e-chofer"></div>
+      </div>
+      <div class="campo" id="c-placa">
+        <label for="placa">Placa del vehículo</label>
+        <input type="text" id="placa" autocapitalize="characters" maxlength="12" placeholder="Ej. L421883">
+        <div class="error" id="e-placa"></div>
+      </div>
+      <div class="campo" id="c-placa_motivo">
+        <label for="placa_motivo">¿Sin placa? <span class="nota">Elija el motivo solo si no puede escribirla</span></label>
+        <select id="placa_motivo">
+          <option value="">Tengo placa</option>
+          {% for clave, texto in motivos.items() %}<option value="{{ clave }}">{{ texto }}</option>{% endfor %}
+        </select>
+        <div class="error" id="e-placa_motivo"></div>
+      </div>
+      <div class="campo oculto" id="c-placa_motivo_texto">
+        <label for="placa_motivo_texto">Explique el motivo</label>
+        <input type="text" id="placa_motivo_texto" maxlength="80">
+        <div class="error" id="e-placa_motivo_texto"></div>
+      </div>
+    </div>
+
+    <div class="caja">
+      <div class="campo" id="c-empresa">
+        <label for="empresa">¿De qué empresa viene? <span class="nota">(opcional) Escriba 3 letras y elija</span></label>
+        <input type="text" id="empresa" maxlength="60" autocomplete="off" placeholder="Ej. Plastifar">
+        <div class="lista oculto" id="empresas"></div>
+        <div class="elegida" id="empresa-elegida"></div>
+        <div class="error" id="e-empresa"></div>
+      </div>
+      <div class="campo oculto" id="c-ocs">
+        <label>¿Qué orden de compra trae? <span class="nota" id="ocs-nota">Marque las que trae; si no está, no marque nada</span></label>
+        <div id="ocs"></div>
+      </div>
+    </div>
+
+    <div class="caja">
+      <div class="campo" id="c-factura">
+        <label for="factura">Número (documento) de la factura</label>
+        <input type="text" id="factura" autocapitalize="characters" maxlength="40" placeholder="Ej. 90541310">
+        <div class="error" id="e-factura"></div>
+      </div>
+    </div>
+
+    <div class="caja" id="c-fotos">
+      <label>Foto de la factura <span class="nota">(una o más{% if fotos_max %}, hasta {{ fotos_max }}{% endif %})</span></label>
+      <button type="button" class="secundario" id="b-camara">📷 Tomar foto</button>
+      <button type="button" class="enlace" id="b-galeria">o elegir de la galería</button>
+      <input type="file" id="f-camara" accept="image/*" capture="environment" class="oculto">
+      <input type="file" id="f-galeria" accept="image/*" class="oculto" multiple>
+      <div class="fotos" id="fotos"></div>
+      <div class="error" id="e-fotos"></div>
+    </div>
+
+    <input type="text" id="sitio_web" class="trampa" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <div class="error" id="e-general"></div>
+    <div class="barra oculto" id="barra"><div></div></div>
+    <button type="button" class="principal" id="b-enviar">Enviar y pedir turno</button>
+  </section>
+
+  <section id="listo" class="oculto">
+    <div class="caja listo">
+      <div id="l-titulo">Turno registrado</div>
+      <div class="numero" id="l-numero"></div>
+      <div id="l-detalle"></div>
+      <div class="estimacion" id="l-estimacion"></div>
+      <div class="aviso oculto" id="l-aviso"></div>
+      <div class="estado espera" id="l-estado">En espera</div>
+      <p class="sub" id="l-pie">Deje esta página abierta: le avisa cuando lo llamen. Si la cierra, vuelva a escanear el QR.</p>
+      <div class="acciones">
+        <button type="button" class="secundario oculto" id="b-aviso">🔔 Activar el aviso con sonido</button>
+        <button type="button" class="principal oculto" id="b-salida">Registrar salida</button>
+        <button type="button" class="peligro oculto" id="b-me-voy">Me voy sin ser atendido</button>
+        <button type="button" class="enlace" id="b-otro">Registrar otro vehículo</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var FOTOS_MAX = {{ fotos_max }}, FOTO_MAX = {{ foto_max_mb }} * 1024 * 1024, LADO = 1600;
+  var MI_TURNO = {{ mi_turno|tojson }};
+  var RUTA = location.pathname.replace(/\/$/, "");
+  var CLAVE_TOKEN = "turno-token:" + RUTA;
+  var CADA_MS = 45000;
+  var $ = function (id) { return document.getElementById(id); };
+  var fotos = [];          // {blob, url}
+  var envioId = nuevoId();
+  var enviando = false;
+  var proveedorId = "";
+  var estadoPrevio = null, temporizador = null, audioCtx = null;
+
+  function nuevoId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(b);
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join("");
+    return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+  }
+  function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function leer(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function borrar(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function cabeceras() { var t = leer(CLAVE_TOKEN); return t ? { "X-Turno-Token": t } : {}; }
+
+  function marcar(campo, mensaje) {
+    var e = $("e-" + campo), c = $("c-" + campo);
+    if (e) e.textContent = mensaje || "";
+    if (c) c.classList.toggle("mal", !!mensaje);
+  }
+  function limpiarErrores() {
+    ["chofer", "placa", "placa_motivo", "placa_motivo_texto", "empresa", "factura", "fotos", "general"].forEach(function (c) { marcar(c, ""); });
+  }
+
+  // Las mismas reglas que el servidor (validar.py); el servidor decide.
+  function revisar() {
+    var err = {};
+    var chofer = $("chofer").value.replace(/\s+/g, " ").trim();
+    if (chofer.length < 3 || !/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(chofer)) err.chofer = "Escriba el nombre del chofer.";
+    var motivo = $("placa_motivo").value;
+    var placa = $("placa").value.replace(/[\s.\-]+/g, "").toUpperCase();
+    if (!motivo) {
+      if (!placa) err.placa = "Falta la placa. Si no la tiene o no se ve, elija el motivo.";
+      else if (!/\d/.test(placa)) err.placa = "Eso no parece una placa. Si no la tiene o no se ve, elija el motivo.";
+      else if (!/^[A-Z0-9]{3,10}$/.test(placa)) err.placa = "La placa solo lleva letras y números (de 3 a 10).";
+    } else if (motivo === "OTRO" && $("placa_motivo_texto").value.trim().length < 3) {
+      err.placa_motivo_texto = "Explique el motivo (al menos 3 letras).";
+    }
+    var factura = $("factura").value.replace(/\s+/g, " ").trim().toUpperCase();
+    if (!factura) err.factura = "Falta el número (documento) de la factura.";
+    else if (!/^[A-Z0-9][A-Z0-9 .\/_-]{0,39}$/.test(factura)) err.factura = "El documento de la factura solo lleva letras, números, espacios, puntos, barras y guiones (máximo 40).";
+    else if (!/\d/.test(factura)) err.factura = "Escriba el número de la factura: tiene que llevar al menos un dígito.";
+    if (!fotos.length) err.fotos = "Falta la foto de la factura.";
+    return err;
+  }
+
+  $("placa_motivo").addEventListener("change", function () {
+    var m = this.value;
+    $("placa").disabled = !!m;
+    if (m) { $("placa").value = ""; marcar("placa", ""); }
+    $("c-placa_motivo_texto").classList.toggle("oculto", m !== "OTRO");
+  });
+  $("factura").addEventListener("blur", function () { this.value = this.value.replace(/\s+/g, " ").trim().toUpperCase(); });
+
+  // ── empresa: busca desde 3 letras entre los proveedores con OC abierta; nunca la lista completa ──
+  var buscando = null;
+  function pintarEmpresas(lista) {
+    var cont = $("empresas"); cont.innerHTML = "";
+    lista.forEach(function (e) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = e.nombre;
+      b.onclick = function () {
+        proveedorId = e.id; $("empresa").value = e.nombre; $("empresa-elegida").textContent = "✓ " + e.nombre;
+        cont.classList.add("oculto");
+        pintarOcs(e.en_camino || [], e.ocs || []);
+      };
+      cont.appendChild(b);
+    });
+    cont.classList.toggle("oculto", !lista.length);
+  }
+  $("empresa").addEventListener("input", function () {
+    proveedorId = ""; $("empresa-elegida").textContent = ""; marcar("empresa", ""); pintarOcs([], []);
+    var q = this.value.trim();
+    clearTimeout(buscando);
+    if (q.length < 3) { pintarEmpresas([]); return; }
+    buscando = setTimeout(function () {
+      fetch(RUTA + "/empresas?q=" + encodeURIComponent(q), { headers: { "Accept": "application/json" } })
+        .then(function (r) { return r.ok ? r.json() : { empresas: [] }; })
+        .then(function (j) { pintarEmpresas(j.empresas || []); })
+        .catch(function () { pintarEmpresas([]); });
+    }, 300);
+  });
+
+  // ── C9 (29/10): si la empresa avisó que venía, ¿qué OC trae este camión? (varios camiones del mismo proveedor)
+  //    02/11: y aunque no haya avisado, sus últimas 5 OC abiertas, para que el almacén sepa qué trae antes de atenderlo ──
+  function fechaCorta(f) { f = String(f || ""); return f.length >= 10 ? f.slice(8, 10) + "/" + f.slice(5, 7) : ""; }
+  function pintarOcs(viajes, ocs) {
+    var cont = $("ocs"); cont.innerHTML = "";
+    var vistas = {};
+    function opcion(texto, valor, id) {
+      var l = document.createElement("label"); l.className = "opcion";
+      var i = document.createElement("input"); i.type = "checkbox"; i.value = valor; if (id) i.id = id; else i.name = "ocs";
+      i.addEventListener("change", function () {
+        if (this.checked) {
+          Array.prototype.forEach.call(cont.querySelectorAll("input"), function (o) { if (o !== i && (i.id === "ocs-ninguna" || o.id === "ocs-ninguna")) o.checked = false; });
+        }
+      });
+      l.appendChild(i); l.appendChild(document.createTextNode(" " + texto));
+      cont.appendChild(l);
+    }
+    viajes.forEach(function (v) {
+      (v.ordenes || []).forEach(function (o) {
+        if (vistas[o]) return;
+        vistas[o] = true;
+        opcion("OC " + o + (v.avisado_hora ? " · avisó a las " + v.avisado_hora : ""), o);
+      });
+    });
+    (ocs || []).forEach(function (o) {
+      if (vistas[o.orden] || cont.children.length >= 5) return;
+      vistas[o.orden] = true;
+      opcion("OC " + o.orden + (o.fecha ? " · del " + fechaCorta(o.fecha) : ""), o.orden);
+    });
+    $("ocs-nota").textContent = (viajes && viajes.length) ? "Esta empresa avisó que venía; marque las que trae este camión" : "Marque las que trae; si no está, no marque nada";
+    if (cont.children.length) opcion("Ninguna de estas", "1", "ocs-ninguna");
+    $("c-ocs").classList.toggle("oculto", !cont.children.length);
+  }
+
+  // ── fotos: se achican en el teléfono antes de subir ──
+  function achicar(archivo) {
+    return new Promise(function (ok) {
+      if (!/^image\//.test(archivo.type || "")) return ok(null);
+      var url = URL.createObjectURL(archivo), img = new Image();
+      img.onload = function () {
+        try {
+          var k = Math.min(1, LADO / Math.max(img.naturalWidth, img.naturalHeight));
+          var c = document.createElement("canvas");
+          c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) { ok(b && b.size < archivo.size ? b : archivo); }, "image/jpeg", 0.7);
+        } catch (e) { URL.revokeObjectURL(url); ok(archivo); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ok(archivo); };
+      img.src = url;
+    });
+  }
+  function pintarFotos() {
+    var cont = $("fotos"); cont.innerHTML = "";
+    fotos.forEach(function (f, i) {
+      var d = document.createElement("div"); d.className = "foto";
+      var im = document.createElement("img"); im.src = f.url; im.alt = "Foto " + (i + 1);
+      var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Quitar foto " + (i + 1));
+      x.onclick = function () { URL.revokeObjectURL(f.url); fotos.splice(i, 1); pintarFotos(); };
+      d.appendChild(im); d.appendChild(x); cont.appendChild(d);
+    });
+    // FOTOS_MAX = 0: sin tope de cantidad.
+    $("b-camara").disabled = $("b-galeria").disabled = FOTOS_MAX > 0 && fotos.length >= FOTOS_MAX;
+  }
+  function agregar(lista) {
+    marcar("fotos", "");
+    var archivos = Array.prototype.slice.call(lista || []);
+    var cadena = Promise.resolve();
+    archivos.forEach(function (a) {
+      cadena = cadena.then(function () {
+        if (FOTOS_MAX > 0 && fotos.length >= FOTOS_MAX) { marcar("fotos", "Máximo " + FOTOS_MAX + " fotos."); return; }
+        return achicar(a).then(function (b) {
+          if (!b) { marcar("fotos", "Eso no es una imagen."); return; }
+          if (b.size > FOTO_MAX) { marcar("fotos", "La foto pesa demasiado. Tómela de nuevo, más de cerca."); return; }
+          fotos.push({ blob: b, url: URL.createObjectURL(b) });
+        });
+      });
+    });
+    return cadena.then(pintarFotos);
+  }
+  $("b-camara").onclick = function () { $("f-camara").click(); };
+  $("b-galeria").onclick = function () { $("f-galeria").click(); };
+  $("f-camara").onchange = function () { agregar(this.files).then(() => { this.value = ""; }); };
+  $("f-galeria").onchange = function () { agregar(this.files).then(() => { this.value = ""; }); };
+
+  // ── el aviso del llamado: vibración y un tono (el tono necesita un toque previo en la página) ──
+  function prepararAudio() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      $("b-aviso").classList.add("oculto");
+    } catch (e) { /* sin audio */ }
+  }
+  function sonar() {
+    if (!audioCtx || audioCtx.state !== "running") return;
+    try {
+      [0, 0.35, 0.7].forEach(function (t) {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.4, audioCtx.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + t + 0.3);
+        o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + 0.32);
+      });
+    } catch (e) { /* nada */ }
+  }
+  function avisar() {
+    if (navigator.vibrate) { try { navigator.vibrate([300, 120, 300, 120, 500]); } catch (e) {} }
+    sonar();
+    if (document.title.indexOf("¡") !== 0) document.title = "¡Pase a recepción! · " + document.title;
+  }
+  $("b-aviso").onclick = prepararAudio;
+
+  // ── la vista del turno ──
+  function pintarTurno(t) {
+    $("formulario").classList.add("oculto"); $("listo").classList.remove("oculto");
+    $("l-numero").textContent = t.numero;
+    $("l-detalle").textContent = "Almacén " + t.almacen + " · llegada " + t.hora + (t.empresa ? " · " + t.empresa : "");
+    var est = t.estimacion || {}, e = $("l-estimacion"), av = $("l-aviso");
+    if (t.estado === "espera") {
+      var delante = est.delante == null ? "" : (est.delante === 0 ? "No hay camiones antes que usted." : (est.delante === 1 ? "Hay 1 camión antes que usted." : "Hay " + est.delante + " camiones antes que usted."));
+      var antes = (est.antes_de_apertura && est.apertura) ? "La recepción de proveedores empieza después de la carga de nuestros camiones, normalmente a partir de las " + est.apertura + ".<br>" : "";
+      e.innerHTML = (delante ? delante + "<br>" : "") + antes;      // 28/10: sin hora aproximada de atención
+      av.textContent = est.fuera_de_horario ? "Puede que hoy no alcancemos a atenderle; el encargado le confirmará." : "";
+      av.classList.toggle("oculto", !est.fuera_de_horario);
+    } else { e.textContent = ""; av.classList.add("oculto"); }
+    var es = $("l-estado"), pie = $("l-pie");
+    es.className = "estado";
+    if (t.estado === "atencion") { es.classList.add("llamado"); es.textContent = "¡Turno " + t.numero + ": pase a recepción!"; pie.textContent = "Lo están esperando en el muelle."; }
+    else if (t.estado === "espera") { es.classList.add("espera"); es.textContent = "En espera"; pie.textContent = "Deje esta página abierta: le avisa cuando lo llamen. Si la cierra, vuelva a escanear el QR."; }
+    else if (t.estado === "atendido") { es.classList.add(t.salida ? "fin" : "atendido"); es.textContent = t.salida ? "Salida registrada a las " + t.salida : "Atendido"; pie.textContent = t.salida ? "Buen viaje." : "Cuando termine de descargar y salga, toque «Registrar salida»."; }
+    else { es.classList.add("fin"); es.textContent = t.estado === "rechazado" ? "Rechazado: sin orden de compra" : (t.cancelado_por === "chofer" ? "Se fue sin ser atendido" : "Cancelado"); pie.textContent = "Si es un error, hable con el encargado."; }
+    $("b-me-voy").classList.toggle("oculto", !t.puede_irse);
+    $("b-salida").classList.toggle("oculto", !t.puede_salir);
+    $("b-aviso").classList.toggle("oculto", !(t.estado === "espera" && !(audioCtx && audioCtx.state === "running")));
+    if (t.estado === "atencion" && estadoPrevio !== "atencion") avisar();
+    estadoPrevio = t.estado;
+    clearTimeout(temporizador);
+    if (t.estado === "espera" || t.estado === "atencion") temporizador = setTimeout(consultar, cadaCuanto(t));
+  }
+  // Consulta adaptativa: cada 15 s cuando es el siguiente o el que le sigue (28/10: ya no hay hora estimada en la página)
+  // estimada, para que el llamado llegue rápido; cada 45 s en el resto, para no cargar al servicio.
+  function cadaCuanto(t) {
+    if (t.estado !== "espera") return CADA_MS;
+    var est = t.estimacion || {};
+    if (est.delante === 0 || est.delante === 1) return 15000;
+    return CADA_MS;
+  }
+  function consultar() {
+    fetch(RUTA + "/mi-turno", { headers: Object.assign({ "Accept": "application/json" }, cabeceras()) })
+      .then(function (r) { if (r.status === 404) { borrar(CLAVE_TOKEN); mostrarFormulario(); return null; } return r.ok ? r.json() : null; })
+      .then(function (t) { if (t) pintarTurno(t); else if (estadoPrevio === "espera" || estadoPrevio === "atencion") temporizador = setTimeout(consultar, CADA_MS); })
+      .catch(function () { temporizador = setTimeout(consultar, CADA_MS); });
+  }
+  function accion(ruta, confirmacion) {
+    if (confirmacion && !window.confirm(confirmacion)) return;
+    fetch(RUTA + "/" + ruta, { method: "POST", headers: Object.assign({ "Accept": "application/json" }, cabeceras()) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) { if (x.ok) pintarTurno(x.j); else { window.alert((x.j.error && x.j.error.mensaje) || "No se pudo."); consultar(); } })
+      .catch(function () { window.alert("Sin conexión. Intente de nuevo."); });
+  }
+  $("b-me-voy").onclick = function () { accion("me-voy", "¿Se va sin ser atendido? Su turno se cancela."); };
+  $("b-salida").onclick = function () { accion("salida", "¿Registrar la salida del camión?"); };
+  $("b-otro").onclick = function () { borrar(CLAVE_TOKEN); clearTimeout(temporizador); location.href = RUTA + "?nuevo=1"; };
+  function mostrarFormulario() { $("listo").classList.add("oculto"); $("formulario").classList.remove("oculto"); }
+
+  // ── envío: un solo POST; un reintento lleva el mismo envio_id ──
+  function enviar() {
+    if (enviando) return;
+    prepararAudio();
+    limpiarErrores();
+    var err = revisar();
+    if (Object.keys(err).length) { Object.keys(err).forEach(function (k) { marcar(k, err[k]); }); return; }
+    var fd = new FormData();
+    fd.append("envio_id", envioId);
+    fd.append("chofer", $("chofer").value);
+    fd.append("placa", $("placa_motivo").value ? "" : $("placa").value);
+    fd.append("placa_motivo", $("placa_motivo").value);
+    fd.append("placa_motivo_texto", $("placa_motivo").value === "OTRO" ? $("placa_motivo_texto").value : "");
+    fd.append("factura", $("factura").value);
+    fd.append("proveedor_id", proveedorId);
+    fd.append("empresa_texto", proveedorId ? "" : $("empresa").value);
+    if (proveedorId) {
+      Array.prototype.forEach.call(document.querySelectorAll('#ocs input[name="ocs"]:checked'), function (i) { fd.append("ocs", i.value); });
+      if ($("ocs-ninguna") && $("ocs-ninguna").checked) fd.append("ocs_ninguna", "1");
+    }
+    fd.append("sitio_web", $("sitio_web").value);
+    fotos.forEach(function (f, i) { fd.append("fotos", f.blob, "factura-" + (i + 1) + ".jpg"); });
+    enviando = true;
+    var boton = $("b-enviar"); boton.disabled = true; boton.textContent = "Enviando…";
+    var barra = $("barra"); barra.classList.remove("oculto"); barra.firstElementChild.style.width = "0";
+    var x = new XMLHttpRequest();
+    x.open("POST", RUTA);
+    x.timeout = 120000;
+    x.upload.onprogress = function (ev) { if (ev.lengthComputable) barra.firstElementChild.style.width = Math.round(100 * ev.loaded / ev.total) + "%"; };
+    function fin(mensaje) {
+      enviando = false; boton.disabled = false; barra.classList.add("oculto");
+      boton.textContent = mensaje ? "Reintentar" : "Enviar y pedir turno";
+      if (mensaje) marcar("general", mensaje);
+    }
+    x.onload = function () {
+      var r = {}; try { r = JSON.parse(x.responseText); } catch (e) {}
+      if ((x.status === 200 || x.status === 201) && r.turno) {
+        if (r.token) guardar(CLAVE_TOKEN, r.token);
+        fin("");
+        var t = r.turno; t.estimacion = r.estimacion || {}; t.puede_irse = t.estado === "espera"; t.puede_salir = false;
+        pintarTurno(t);
+        return;
+      }
+      var e = r.error || {};
+      if (e.campos) Object.keys(e.campos).forEach(function (k) { marcar(k, e.campos[k]); });
+      if (e.codigo === "sin_turno") { fin(e.mensaje); boton.textContent = "Enviar y pedir turno"; return; }
+      fin(e.mensaje || "No se pudo registrar (error " + x.status + "). Intente de nuevo.");
+    };
+    x.onerror = function () { fin("No se pudo enviar. Revise la señal y toque Reintentar."); };
+    x.ontimeout = function () { fin("El envío tardó demasiado. Revise la señal y toque Reintentar."); };
+    x.send(fd);
+  }
+  $("b-enviar").onclick = enviar;
+
+  // ── arranque: el turno de la cookie (lo trae el servidor), el del token guardado, o el formulario ──
+  if (MI_TURNO) { pintarTurno(MI_TURNO); }
+  else if (leer(CLAVE_TOKEN) && location.search.indexOf("nuevo=1") < 0) { consultar(); setTimeout(function () { if ($("listo").classList.contains("oculto")) mostrarFormulario(); }, 4000); }
+  else { mostrarFormulario(); }
+})();
+</script>
+</body>
+</html>

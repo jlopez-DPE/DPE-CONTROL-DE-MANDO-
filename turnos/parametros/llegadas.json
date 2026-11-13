@@ -1,0 +1,134 @@
+{
+ "generado": "2026-10-14",
+ "desde": "2025-09-01",
+ "fuente": "tiempos_proveedor.py medir",
+ "general": {
+  "mediana": 1.0,
+  "P25": 0.0,
+  "P75": 5.0,
+  "P90": 11.0,
+  "n": 458
+ },
+ "por_proveedor": {
+  "PLASTIFAR SA": {
+   "id": 8,
+   "mediana": 1.0,
+   "P25": 0.0,
+   "P75": 4.8,
+   "P90": 10.0,
+   "n": 210
+  },
+  "COMERCIAL MIDA": {
+   "id": 41,
+   "mediana": 1.0,
+   "P25": 0.0,
+   "P75": 3.5,
+   "P90": 7.0,
+   "n": 55
+  },
+  "GRUPO PPF SRL": {
+   "id": 55,
+   "mediana": 0.0,
+   "P25": 0.0,
+   "P75": 6.8,
+   "P90": 8.9,
+   "n": 22
+  },
+  "MEGA PLAX.S.R.L (2 )": {
+   "id": 49,
+   "mediana": 0.0,
+   "P25": 0.0,
+   "P75": 2.0,
+   "P90": 6.9,
+   "n": 22
+  },
+  "MEGAPLAX , SRL": {
+   "id": 26,
+   "mediana": 0.0,
+   "P25": 0.0,
+   "P75": 2.0,
+   "P90": 5.8,
+   "n": 22
+  },
+  "TERMO ENVASES": {
+   "id": 29,
+   "mediana": 0.0,
+   "P25": 0.0,
+   "P75": 1.0,
+   "P90": 3.8,
+   "n": 17
+  },
+  "INDUSTRIAS NIGUA S A": {
+   "id": 33,
+   "mediana": 6.0,
+   "P25": 0.8,
+   "P75": 8.5,
+   "P90": 26.5,
+   "n": 16
+  },
+  "BURDIEZ Y COMPANIA SRL": {
+   "id": 34,
+   "mediana": 1.0,
+   "P25": 0.0,
+   "P75": 6.0,
+   "P90": 10.8,
+   "n": 15
+  },
+  "JUAN B. RODRIGUEZ": {
+   "id": 31,
+   "mediana": 0.0,
+   "P25": 0.0,
+   "P75": 0.8,
+   "P90": 2.0,
+   "n": 14
+  },
+  "INDUSTRIAS LIN SRL": {
+   "id": 27,
+   "mediana": 5.0,
+   "P25": 2.0,
+   "P75": 8.0,
+   "P90": 11.8,
+   "n": 13
+  },
+  "FUNDAS RODRIGUEZ": {
+   "id": 75,
+   "mediana": 7.0,
+   "P25": 0.0,
+   "P75": 12.5,
+   "P90": 15.0,
+   "n": 11
+  },
+  "GRUPO FORMOSA INDUSTRIAL S R L": {
+   "id": 39,
+   "mediana": 7.5,
+   "P25": 3.0,
+   "P75": 13.2,
+   "P90": 16.0,
+   "n": 10
+  },
+  "PAPENOR SRL": {
+   "id": 73,
+   "mediana": 4.5,
+   "P25": 2.0,
+   "P75": 6.2,
+   "P90": 7.0,
+   "n": 8
+  },
+  "HILARIO RAMIREZ CRUZ": {
+   "id": 52,
+   "mediana": 0.0,
+   "P25": 0.0,
+   "P75": 4.0,
+   "P90": 9.6,
+   "n": 7
+  },
+  "STAR TEX SRL": {
+   "id": 74,
+   "mediana": 0.0,
+   "P25": 0.0,
+   "P75": 0.0,
+   "P90": 0.0,
+   "n": 6
+  }
+ }
+}

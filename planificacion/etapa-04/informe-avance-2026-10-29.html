@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Check-in de recepción · Informe de avance · 29/10/2026</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+  html { font-size: 10.5pt; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1c1f26; line-height: 1.45; margin: 0; }
+  h1 { font-size: 24pt; margin: 0 0 4pt; letter-spacing: -0.3pt; }
+  h2 { font-size: 15pt; margin: 22pt 0 8pt; padding-bottom: 4pt; border-bottom: 2px solid #1f4fd1; color: #16306e; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14pt 0 5pt; color: #16306e; page-break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  .sub { color: #555; font-size: 11pt; margin-bottom: 14pt; }
+  .caja { border: 1px solid #c9d3ea; background: #f3f6fd; border-radius: 6pt; padding: 9pt 11pt; margin: 8pt 0 10pt; }
+  .caja b { color: #16306e; }
+  .ok { color: #176b2c; font-weight: 600; }
+  .no { color: #a33; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.5pt; page-break-inside: auto; }
+  th, td { border: 1px solid #cfd6e4; padding: 4pt 6pt; vertical-align: top; text-align: left; }
+  th { background: #e8eefb; color: #16306e; }
+  tr { page-break-inside: avoid; }
+  ul, ol { margin: 0 0 8pt 18pt; padding: 0; }
+  li { margin-bottom: 3pt; }
+  .figs { display: flex; flex-wrap: wrap; gap: 8pt; margin: 6pt 0 12pt; page-break-inside: avoid; }
+  figure { margin: 0; flex: 1 1 0; min-width: 0; page-break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #c3c9d6; border-radius: 6pt; display: block; }
+  figure.ancha img { border-radius: 4pt; }
+  figcaption { font-size: 8.5pt; color: #444; margin-top: 3pt; line-height: 1.3; }
+  .figs { justify-content: center; }
+  .tres figure { flex-basis: 25%; max-width: 27%; }
+  .dos figure { flex-basis: 34%; max-width: 36%; }
+  figure.ancha { flex: 0 0 78%; max-width: 78%; }
+  .salto { page-break-before: always; }
+  .pie { font-size: 8.5pt; color: #666; margin-top: 18pt; border-top: 1px solid #ddd; padding-top: 6pt; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f0f2f7; padding: 0 3pt; border-radius: 3pt; }
+  .kpi { display: flex; gap: 8pt; margin: 8pt 0 12pt; }
+  .kpi div { flex: 1; border: 1px solid #c9d3ea; border-radius: 6pt; padding: 7pt 9pt; background: #fafbff; }
+  .kpi b { display: block; font-size: 16pt; color: #16306e; }
+  .kpi span { font-size: 8.5pt; color: #555; }
+  .flujo { display: flex; flex-wrap: wrap; gap: 5pt; margin: 6pt 0 10pt; }
+  .flujo div { flex: 1 1 30%; border: 1px solid #9fb3e6; background: #eef3ff; border-radius: 5pt; padding: 4pt 7pt; font-size: 9pt; }
+  .flujo div b { display: block; color: #16306e; }
+</style>
+</head>
+<body>
+
+<h1>Check-in de recepción de mercancía</h1>
+<div class="sub">Informe de avance para la optimización del proceso · D PLASTICOS EDISON SRL · almacén 101 · 29 de octubre de 2026</div>
+
+<div class="caja">
+<b>En una frase:</b> la recepción de mercancía del proveedor pasó de depender del papel y de la memoria del encargado a un proceso guiado por el celular, con turnos por QR, conteos a ciegas contra el ERP (SIC), avisos por Telegram con plazos y escalamiento, y una traza completa de quién hizo qué y cuándo. El sistema está construido y probado en esta PC y en el clon del WMS; falta el recorrido final con el equipo y tres condiciones externas (Compras, TI y roles) para subirlo a producción.
+</div>
+
+<div class="kpi">
+  <div><b>3 cortes</b><span>construidos: turnos con QR (1), servicio de recepción (2), OC con QR, conteo provisional y ERP (3)</span></div>
+  <div><b>14 etapas</b><span>F0–F7 del corte 2 y C1–C6 del corte 3, todas con su banco de pruebas en verde</span></div>
+  <div><b>~900 comprobaciones</b><span>automáticas en Python y Node, más el recorrido en vivo en el clon</span></div>
+  <div><b>0 escrituras</b><span>en el ERP: el SIC solo se lee; nada de prueba entra en producción</span></div>
+</div>
+
+<h2>1. Qué problema resuelve</h2>
+<p>Antes del proyecto, la recepción funcionaba así: el camión llegaba sin aviso, el encargado contaba contra la factura o la orden de compra que tenía a la vista, las diferencias se ajustaban en el ERP sin motivo registrado y el conteo del WMS se cerraba «con ajuste» aunque ese ajuste nunca llegara al libro. La investigación previa del inventario (etapa 1) dejó cuatro hallazgos que este proceso ataca de frente:</p>
+<ul>
+  <li><b>No se sabía quién había contado ni contra qué.</b> El conteo se hacía viendo el esperado, así que confirmaba el papel en vez de medir el estante.</li>
+  <li><b>Los ajustes de conteo no registraban motivo</b> (las clases 8 y 9 del ERP iban vacías el 100 % de las veces). El hueco era del sistema, no de la persona.</li>
+  <li><b>Un conteo «cerrado con ajuste» en el WMS no garantizaba nada en el ERP:</b> 120 de 629 cierres con ajuste nunca llegaron al libro.</li>
+  <li><b>El camión esperaba sin que nadie supiera que venía</b>, y la hora de llegada no quedaba registrada en ningún sitio útil.</li>
+</ul>
+
+<h2>2. El proceso nuevo, de principio a fin</h2>
+<p>Cada paso lo hace la persona que corresponde, desde el celular (mini app dentro de Telegram) o desde la PC (WMS). El servicio de recepción, que corre en esta PC sobre SQL Server, es el dueño de las reglas: valida, guarda y avisa. El WMS recibe copias de solo lectura.</p>
+
+<div class="flujo">
+  <div><b>1 · OC con QR</b>Compras imprime la OC desde el WMS; la hoja lleva un QR para el chofer</div>
+  <div><b>2 · «Voy de camino»</b>El chofer escanea el QR y avisa; la TV del almacén lo muestra</div>
+  <div><b>3 · Conteo provisional</b>El almacén cuenta el estante antes de que llegue el camión</div>
+  <div><b>4 · Turno en la puerta</b>El chofer escanea el QR de la puerta; nace el turno y la TV lo llama</div>
+  <div><b>5 · Atención y REC</b>El encargado atiende el turno y crea la recepción (REC) con lo que vino</div>
+  <div><b>6 · Conteo del estante</b>A ciegas, con la foto de stock y costo del SIC tomada en ese momento</div>
+  <div><b>7 · Llegada</b>Se cuenta lo que baja del camión, a ciegas; averías con foto; conduce si falta</div>
+  <div><b>8 · Salida</b>«Camión salió» desde la mini app o con el QR del chofer</div>
+  <div><b>9 · Recuento</b>Si el conteo no cuadró, otra persona recuenta después, sin frenar nada</div>
+  <div><b>10 · Diferencias</b>Se deciden en el WMS: motivo, ajuste (gerencia desde RD$ 5,000) o investigación</div>
+  <div><b>11 · Entrada en el ERP</b>Compras registra la entrada con el id de la REC; el servicio la liga solo</div>
+</div>
+
+<h3>2.1 La orden de compra con QR y el aviso del chofer (corte 3, C2)</h3>
+<p>La hoja que se imprime desde el WMS es la misma «Formulario para recibir orden de compra» del SIC, con el número de OC, el proveedor, los productos ordenados, lo ya recibido y lo pendiente, y un QR. El chofer lo escanea con el celular, ve lo que falta por entregar de esa orden, marca si trae otras OC abiertas del mismo proveedor y toca «Voy de camino». El servicio calcula la hora estimada de llegada (con la ubicación del celular, cuando haya HTTPS; mientras tanto, a mano) y la TV del almacén lo muestra como «en camino».</p>
+<div class="figs tres">
+  <figure><img src="informe-2026-10-29/oc_impresa.jpg" alt=""><figcaption>La OC impresa desde el WMS: formato del ERP, columnas Ordenado / Ya recibido / Pendiente y el QR del chofer.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/oc_chofer.jpg" alt=""><figcaption>Lo que ve el chofer al escanear: la OC, lo que falta por entregar y el botón «Voy de camino».</figcaption></figure>
+  <figure><img src="informe-2026-10-29/oc_avisado.jpg" alt=""><figcaption>Después de avisar: la hora estimada quedó registrada; la misma página sirve de comprobante.</figcaption></figure>
+</div>
+<div class="figs">
+  <figure class="ancha"><img src="informe-2026-10-29/tv.jpg" alt=""><figcaption>La TV del almacén (corte 3, C1 y C2): la agenda de hoy por proveedor, quién viene de camino, quién llegó y a quién se atiende. Sin horas prometidas al chofer.</figcaption></figure>
+</div>
+
+<h3>2.2 El conteo provisional y el turno (corte 3, C3; corte 1)</h3>
+<p>Con el aviso del chofer nace un conteo provisional del estante (un renglón por producto de las OC del viaje). El almacén lo cuenta con calma antes de que llegue el camión. Cuando el chofer registra su turno en la puerta, el turno «cumple» el viaje: los productos de la OC ya salen marcados y, si el stock del SIC no cambió entre el conteo y la llegada, el conteo provisional pasa a ser el conteo oficial de la REC sin volver a contar. Si cambió (una venta, un traslado), se descarta con su motivo y nace uno nuevo. El encargado puede pedir contar de nuevo con una casilla.</p>
+<div class="figs tres">
+  <figure><img src="informe-2026-10-29/viaje.jpg" alt=""><figcaption>El viaje avisado: proveedor, OC, hora estimada y el conteo provisional listo para tomar.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/provisional.jpg" alt=""><figcaption>El conteo provisional: rótulo «PROVISIONAL · hasta que llegue el camión»; la misma pantalla de conteo de siempre.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/turno.jpg" alt=""><figcaption>El turno en la puerta: datos del chofer y la foto, la OC del viaje con sus productos ya marcados, y la creación de la REC.</figcaption></figure>
+</div>
+
+<h3>2.3 La mini app: «Para usted ahora» y la ficha de la recepción (corte 2, F7)</h3>
+<p>Al abrir la mini app cada persona ve primero lo suyo, por urgencia: lo que tiene a medias, el camión que espera, el estante, el papel. Debajo, «Hoy en el almacén» con la cola, las recepciones del día, los conteos abiertos, las llegadas listas y las diferencias. Cada recepción tiene una ficha con sus pasos en orden, el paso actual resaltado y un solo botón grande. Atrás siempre funciona.</p>
+<div class="figs tres">
+  <figure><img src="informe-2026-10-29/inicio.jpg" alt=""><figcaption>«Para usted ahora»: las tareas ordenadas por urgencia, cada una con el turno, el proveedor y los productos.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/cola.jpg" alt=""><figcaption>La cola del almacén: en espera, en atención y en patio (atendidos sin hora de salida).</figcaption></figure>
+  <figure><img src="informe-2026-10-29/ficha_camion.jpg" alt=""><figcaption>La ficha: el conteo del estante cuadró, la llegada está lista y «Contar la llegada» es el botón principal.</figcaption></figure>
+</div>
+
+<h3>2.4 El conteo del estante, a ciegas (corte 2, F3)</h3>
+<p>Al tomar el conteo y pararse frente a la mercancía, el encargado inicia: en ese momento el servicio toma la foto de stock y costo de cada producto en el SIC, una sola vez. Después cuenta a ciegas: no ve el esperado, ni el stock, ni el dinero. Cada línea se guarda sola («Guardar y siguiente»); un campo vacío es «no contado» y un cero es cero, con una confirmación de los ceros antes de finalizar. Al finalizar, el servicio evalúa: las líneas que cuadran se cierran; las diferencias de hasta RD$ 200 se cierran solas como menores (y el auditor recibe aviso si un producto acumula RD$ 200 de menores en 30 días); las mayores nacen como recuento para otra persona.</p>
+<div class="figs tres">
+  <figure><img src="informe-2026-10-29/conteo.jpg" alt=""><figcaption>El conteo a ciegas: contador «N de M contados», buscador, un producto abierto a la vez y las presentaciones (caja de 12, fardo) con su factor.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/recuento.jpg" alt=""><figcaption>El recuento: solo las líneas con diferencia relevante, sin el primer conteo; arriba, «Por qué existe» (nuevo del 29/10).</figcaption></figure>
+  <figure><img src="informe-2026-10-29/ficha_recuento.jpg" alt=""><figcaption>La ficha con el recuento pendiente: el camión manda («Contar la llegada»); el recuento es el paso 5 y «no frena la llegada».</figcaption></figure>
+</div>
+
+<h3>2.5 La llegada del camión (corte 2, F5; regla del 21/10)</h3>
+<p>Con el conteo del estante terminado, el encargado que atendió el turno recibe «Llegada lista para contar» y cuenta lo que baja del camión, también a ciegas: recibido y averiado por producto, con foto obligatoria de cada avería. El servicio clasifica la entrega sin discutir: completa, incompleta (el conduce firmado por el chofer es obligatorio) o con sobrante; lo que llega de más lo decide el almacén en la puerta: bonificación (entra) o no se recibe (vuelve en el camión). La REC queda «Recibida», lo que entró viaja al WMS y Compras recibe los avisos.</p>
+<div class="figs tres">
+  <figure><img src="informe-2026-10-29/llegada.jpg" alt=""><figcaption>La llegada a ciegas: recibido y averiado por producto; la foto de la avería es obligatoria.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/ficha_hecha.jpg" alt=""><figcaption>La ficha con todo hecho para el almacén: recibida, el camión salió; solo queda la entrada en el ERP, que es de Compras.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/diferencias.jpg" alt=""><figcaption>Las diferencias abiertas del almacén, en cantidades: producto, proveedor, conteo que las midió y estado.</figcaption></figure>
+</div>
+
+<h3>2.6 Las diferencias se deciden en el WMS (corte 2, F4; corte 3, C5)</h3>
+<p>Cuando el recuento confirma una diferencia, la decisión no se toma en el celular: se toma en la PC, en el WMS, en la pestaña <b>Recepción → Diferencias</b>, con la evidencia completa (stock del SIC al iniciar, primer conteo y quién, recuento y quién, fotos). El encargado elige el motivo de la lista y la salida: ajuste en el SIC o investigación. Un ajuste de más de RD$ 5,000 lo aprueba gerencia; sin la referencia del ajuste del SIC, el caso no se cierra; la investigación la toma el auditor y vence a los 3 días hábiles. Quien contó o recontó una línea no puede decidirla. La mini app y Telegram siguen avisando y mostrando, pero no gestionan.</p>
+<div class="figs dos">
+  <figure><img src="informe-2026-10-29/diferencia.jpg" alt=""><figcaption>La diferencia vista desde el celular: la evidencia en unidades (SIC −4, primer conteo 6, recuento 6, diferencia +10), la marca de stock negativo en el SIC, y «se decide en el WMS». Sin montos.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/ficha_diferencias.jpg" alt=""><figcaption>La ficha con una diferencia por resolver: el camión sigue mandando; la diferencia se ve con «Ver la diferencia».</figcaption></figure>
+</div>
+
+<h3>2.7 La entrada en el ERP ligada a la recepción (corte 3, C4)</h3>
+<p>Cuando Compras registra la entrada en el SIC con el id de la REC en el campo Referencia (o, si la OC es única, por la propia OC), el servicio la encuentra solo (cada 10 minutos, leyendo el SIC), la liga a la REC, termina la reserva de la OC y lo escribe en el WMS: número de entrada, fecha y «Exportado ERP». Si a los 2 días hábiles de recibir no hay entrada, Compras recibe la tarea por Telegram con el id que debe poner en Referencia; si sigue sin hacerse, escala a quien aprueba ajustes. El 28/10 se ligó una entrada real del SIC (10104847, factura 2789) a una REC del clon por su OC, sin registrar nada de prueba en el ERP.</p>
+
+<h2 class="salto">3. Qué está construido, por fecha</h2>
+<table>
+<tr><th style="width:17%">Cuándo</th><th style="width:20%">Qué</th><th>Lo que hace</th></tr>
+<tr><td>Etapa 1 (sep–oct)</td><td>Investigación del inventario</td><td>Kardex, ajustes, cruces de códigos, sobreventa, cierre semanal simulado; el expediente de producto dentro del WMS. Es la base de las reglas.</td></tr>
+<tr><td>Corte 1 (14–16/10)</td><td>Turnos con QR y TV</td><td>El chofer escanea el QR de la puerta, registra su turno con foto; la cola vive en el servicio; la TV llama; horarios reales del almacén.</td></tr>
+<tr><td>16/10 · F0</td><td>Servicio sobre SQL Server</td><td>Base Recepcion (compatibilidad 120), respaldo diario, todo en esta PC.</td></tr>
+<tr><td>19/10 · F1</td><td>Identidad y bot de Telegram</td><td>Vínculo del usuario del WMS con Telegram por código; el bot es el único receptor; el despachador de avisos con recordatorio y escalamiento.</td></tr>
+<tr><td>19/10 · F2</td><td>Atención del turno y la REC</td><td>La REC nace en el servicio con lo que vino; el WMS la recibe como copia de solo lectura.</td></tr>
+<tr><td>19/10 · F3</td><td>Conteo de existencia a ciegas</td><td>Foto del SIC al iniciar, umbral RD$ 200, menores que se cierran solas, recuento para otra persona.</td></tr>
+<tr><td>19/10 · F4</td><td>Diferencias</td><td>Motivo obligatorio, ajuste (gerencia desde RD$ 5,000, referencia del SIC) o investigación (auditor, 3 días hábiles).</td></tr>
+<tr><td>19/10 · F5</td><td>Llegada a ciegas</td><td>Averías con foto, conduce, entrega completa / incompleta / con sobrante.</td></tr>
+<tr><td>20/10 · F6</td><td>Avisos y resumen diario</td><td>El catálogo completo de avisos con plazos; el resumen de las 18:30; el flujo de n8n.</td></tr>
+<tr><td>20–21/10 · F7</td><td>Pantallas de trabajo y navegación</td><td>El WMS en solo lectura con la insignia «mini app»; «Para usted ahora»; la ficha de la recepción; atrás siempre; claro y oscuro.</td></tr>
+<tr><td>28/10 · C1</td><td>La TV con citas</td><td>Agenda del día por proveedor (acordada, por OC, habitual) y el estado en tiempo real.</td></tr>
+<tr><td>28/10 · C2</td><td>OC con QR y «voy de camino»</td><td>La OC impresa desde el WMS; el viaje con varias OC; la hora estimada; el turno que cumple el viaje.</td></tr>
+<tr><td>28/10 · C3</td><td>Conteo provisional</td><td>Se cuenta antes de la llegada; se confirma si el stock del SIC no cambió; nunca viaja al WMS hasta confirmarse.</td></tr>
+<tr><td>28/10 · C4</td><td>Entrada del ERP ligada</td><td>Por Referencia o por OC única; fin de la reserva; tarea a Compras a los 2 días hábiles.</td></tr>
+<tr><td>28/10 · C5</td><td>Diferencias en el WMS</td><td>Pestaña Diferencias con lista, evidencia y acciones; la pestaña WMS_Diferencias la escribe el servicio.</td></tr>
+<tr><td>29/10 · C6</td><td>Recuento desacoplado; sin montos</td><td>El recuento no frena la recepción; su trazabilidad queda en la ficha y en su pantalla; ningún operario ve dinero.</td></tr>
+</table>
+
+<h2>4. Las reglas de control que el sistema aplica solo</h2>
+<table>
+<tr><th style="width:34%">Regla</th><th>Cómo la aplica</th></tr>
+<tr><td>Se cuenta a ciegas</td><td>Las pantallas de conteo, recuento y llegada nunca muestran el esperado, el stock del SIC, el costo ni el primer conteo.</td></tr>
+<tr><td>La foto del SIC se toma una sola vez</td><td>Al iniciar el conteo, no antes ni después; volver a iniciar no la cambia.</td></tr>
+<tr><td>El recuento lo hace otra persona</td><td>Quien contó no puede tomar el recuento (en producción; en desarrollo hay un parámetro para probar con un usuario).</td></tr>
+<tr><td>Diferencias menores: hasta RD$ 200</td><td>Se cierran solas, quedan registradas, y el auditor recibe aviso si un producto acumula RD$ 200 en 30 días.</td></tr>
+<tr><td>Gerencia aprueba desde RD$ 5,000</td><td>El ajuste queda «propuesto» hasta que gerencia lo aprueba o rechaza desde Telegram o el WMS.</td></tr>
+<tr><td>Sin referencia del SIC no hay cierre</td><td>El ajuste aprobado sigue abierto hasta que se registra el número del ajuste del SIC, con forma de documento.</td></tr>
+<tr><td>Investigación con plazo</td><td>3 días hábiles; aviso el día anterior al vencimiento; vencida, escala a quien aprueba ajustes y sigue abierta.</td></tr>
+<tr><td>Quien contó no decide</td><td>El servicio vuelve a comprobar el permiso con su copia de usuarios aunque la acción venga del WMS.</td></tr>
+<tr><td>El dinero no lo ve el piso</td><td>Desde el 29/10 la mini app, los textos y los avisos al almacén van en cantidades; el RD$ vive en el WMS y en el aviso a gerencia.</td></tr>
+<tr><td>El SIC solo se lee</td><td>Ninguna consulta escribe en el ERP; la entrada la registra Compras como siempre y el servicio la liga.</td></tr>
+<tr><td>Nada se pierde al cambiar de estado</td><td>Cada cambio queda en el historial del servicio con usuario, hora y origen (mini app, bot, WMS, sistema).</td></tr>
+<tr><td>Los plazos son días hábiles</td><td>Sábado, domingo y feriados no cuentan para Compras ni para la investigación.</td></tr>
+</table>
+
+<h2>5. El cambio de hoy: el recuento ya no frena la recepción</h2>
+<p>En la vida real el recuento se hace después de recibir la mercancía o al día siguiente; no es un requisito para terminar la recepción. Hasta ayer la mini app exigía terminar el recuento para poder contar la llegada. Desde hoy:</p>
+<table>
+<tr><th style="width:50%">Antes (hasta el 28/10)</th><th>Ahora (29/10)</th></tr>
+<tr><td>La llegada esperaba al último conteo de la cadena: con un recuento por tomar, el camión no se podía recibir.</td><td>La llegada se habilita al terminar el conteo del estante, cuadre o no. El camión manda.</td></tr>
+<tr><td>El recuento vivía dentro del paso «Conteo del estante» de la ficha.</td><td>El recuento es el paso 5 de la ficha (después de la salida del camión), con su estado, quién lo tiene y su botón.</td></tr>
+<tr><td>Si el recuento terminaba después de recibir, la REC volvía a «Existencia con diferencia».</td><td>Una REC recibida no retrocede: el cierre de existencia queda en el historial.</td></tr>
+<tr><td>La pantalla del recuento no decía de dónde venía.</td><td>«Por qué existe»: el conteo que lo originó y quién lo hizo, cuántos productos, cuándo nació, quién lo tomó, cuándo se inició y quién lo finalizó. Si la REC ya se recibió, avisa si la entrada del ERP está ligada (si no, lo que llegó puede no estar aún en el stock del SIC).</td></tr>
+<tr><td>El aviso del recuento recordaba a los 10 minutos y escalaba a los 30.</td><td>Recuerda a las 4 horas y escala al ADMIN a las 24 (parámetro editable).</td></tr>
+<tr><td>Las pantallas mostraban el RD$ de cada diferencia y el costo.</td><td>Ningún operario ve montos: cantidades en la mini app, en los textos al finalizar, en los motivos del Header del WMS y en los avisos al piso.</td></tr>
+</table>
+<div class="figs tres">
+  <figure><img src="informe-2026-10-29/vivo_ficha_hoy.jpg" alt=""><figcaption>Evidencia en vivo (servicio real, hoy): la REC-20261029-1027-001 del recorrido. El conteo del estante no cuadró, el recuento quedó finalizado con 7 diferencias por resolver, y la llegada está en curso: los siete pasos nuevos, con el recuento como paso 5.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/vivo_recuento_hoy.jpg" alt=""><figcaption>El recuento real de hoy con su trazabilidad: de qué conteo nació, cuántos productos, quién lo tomó y cuándo lo finalizó; el resultado en unidades, sin montos.</figcaption></figure>
+  <figure><img src="informe-2026-10-29/vivo_inicio.jpg" alt=""><figcaption>«Para usted ahora» en el servicio real: las tareas abiertas del recorrido de estos días.</figcaption></figure>
+</div>
+
+<h2 class="salto">6. Evidencia de pruebas</h2>
+<p>Cada etapa tiene un banco de pruebas que corre en esta PC contra una base de pruebas, con el SIC y Telegram simulados: nada sale de la PC ni toca producción. Los bancos se corren completos después de cada cambio. Resultado del 29/10, después del cambio del recuento:</p>
+<table>
+<tr><th>Banco</th><th style="width:16%">Comprobaciones</th><th>Qué cubre</th></tr>
+<tr><td>banco_conteos</td><td class="ok">125 en verde</td><td>Transiciones, captura a ciegas, umbral, foto del SIC, recuento para otra persona, copias al WMS, conteo provisional, y hoy: la REC se recibe con el recuento por tomar y el recuento tardío no la devuelve.</td></tr>
+<tr><td>banco_navegacion</td><td class="ok">111 en verde</td><td>«Para usted ahora», la ficha en cada paso (los siete pasos), atrás siempre, los botones del bot contra rutas.json.</td></tr>
+<tr><td>banco_avisos</td><td class="ok">107 en verde</td><td>El catálogo de avisos: destinatarios por rol y función, recordatorio, escalamiento, resumen diario.</td></tr>
+<tr><td>banco_recepcion</td><td class="ok">98 en verde</td><td>La atención del turno, la REC, lo que vino y lo no esperado, las copias al WMS.</td></tr>
+<tr><td>banco_corte11</td><td class="ok">80 en verde</td><td>Los turnos con QR, la cola, la TV, las citas.</td></tr>
+<tr><td>banco_llegada</td><td class="ok">77 en verde</td><td>La llegada a ciegas, averías con foto, conduce, la entrega y la regla del sobrante en la puerta.</td></tr>
+<tr><td>banco_diferencias</td><td class="ok">76 en verde</td><td>Motivos, ajuste con gerencia y referencia, investigación con plazo, la API que usa el WMS, los permisos.</td></tr>
+<tr><td>banco_viajes</td><td class="ok">63 en verde</td><td>La OC con QR, «voy de camino», la hora estimada, el viaje que vence, la OC impresa.</td></tr>
+<tr><td>banco_entradas</td><td class="ok">45 en verde</td><td>La entrada del ERP ligada por Referencia o por OC, la reserva, la tarea a Compras en días hábiles.</td></tr>
+<tr><td>banco_miniapp</td><td class="ok">42 en verde</td><td>Sesiones, enlaces de un solo uso, permisos por almacén.</td></tr>
+<tr><td>Node (pruebas del WMS)</td><td class="ok">75 en verde</td><td>La lógica del WMS: cómo aplica las copias, la fila de la diferencia, la OC para imprimir, el Header del recuento.</td></tr>
+<tr><td>banco_render.js</td><td class="ok">en verde</td><td>El módulo de captura de la mini app con un DOM simulado (evita subir código roto).</td></tr>
+</table>
+<p><b>En vivo.</b> El clon del WMS (implementación V40, versión 95) recibió cada etapa y se recorrió con el usuario: el turno real por QR llegó al clon en un minuto por el puente; la herencia del conteo provisional se verificó el 28/10 con la REC-20261028-1545-001 (heredó el PRV-20261028-1541-001); la entrada real 10104847 del SIC quedó ligada a su REC por la OC; las siete diferencias existentes se publicaron en la pestaña WMS_Diferencias. Hoy el servicio real tiene cuatro recepciones del recorrido, una de ellas con el recuento que motivó el cambio de la sección 5.</p>
+
+<h2>7. Lo que falta para producción</h2>
+<table>
+<tr><th style="width:26%">Pendiente</th><th style="width:16%">De quién</th><th>Detalle</th></tr>
+<tr><td>P1 · La OC antes del despacho</td><td>Compras</td><td>El proceso empieza con la OC impresa con QR: Compras la emite y la entrega (o la manda) al proveedor antes de que salga el camión.</td></tr>
+<tr><td>P2 · Nombre fijo y HTTPS</td><td>TI</td><td>Hoy el servicio corre en esta PC con una IP que cambia (hubo que reimprimir los QR tres veces). Con un nombre fijo y HTTPS el chofer puede abrir la página desde la calle y el celular entrega su ubicación.</td></tr>
+<tr><td>P3 · Quién es quién por almacén</td><td>Dirección</td><td>Las funciones encargado, supervisor de recepción, aprobador de ajustes, auditor y Compras por almacén, para activar los ocho ajustes de control en producción.</td></tr>
+<tr><td>Vínculos de Telegram</td><td>Cada persona</td><td>Cada usuario del WMS se vincula una vez con un código; hoy en desarrollo un solo usuario cumple todas las funciones.</td></tr>
+<tr><td>Coordenadas de los almacenes 202 y 203</td><td>Operaciones</td><td>El 101 ya tiene las suyas; sirven para la hora estimada de llegada.</td></tr>
+<tr><td>Recorrido final en el clon</td><td>Equipo + sistema</td><td>Los nueve pasos de la guía (OC, aviso, provisional, turno, llegada, entrada del ERP, tarea a Compras, diferencias en el WMS, viaje que no llega) con el personal real.</td></tr>
+<tr><td>Decisión pendiente</td><td>Dirección</td><td>Si lo no esperado y el sobrante retenido se deciden también desde el WMS (hoy Compras lo hace en la mini app).</td></tr>
+<tr><td>Subida al WMS original</td><td>Sistema</td><td>Después del recorrido, con el mismo procedimiento usado tres veces en octubre (carpeta producción + cambios, publicación en la implementación existente).</td></tr>
+</table>
+
+<h2>8. Qué medir a partir de ahora (propuesta para la optimización)</h2>
+<p>Todo lo que el proceso registra queda con hora y usuario en el servicio; estos indicadores salen de ahí sin trabajo manual:</p>
+<ul>
+  <li><b>Tiempo de camión en patio:</b> desde el turno por QR hasta «Camión salió». Hoy se mide por turno y por proveedor.</li>
+  <li><b>Aviso previo:</b> porcentaje de llegadas con «voy de camino» antes del turno, y el error de la hora estimada.</li>
+  <li><b>Conteo antes de la llegada:</b> porcentaje de recepciones cuyo conteo provisional se confirmó (stock del SIC sin cambios) frente a las que hubo que contar de nuevo.</li>
+  <li><b>Calidad del estante:</b> porcentaje de conteos que cuadran a la primera; renglones a recuento por cada 100; recuentos que cuadran.</li>
+  <li><b>Diferencias:</b> días entre el recuento y la decisión; porcentaje con ajuste frente a investigación; investigaciones vencidas.</li>
+  <li><b>Cierre con el ERP:</b> días entre «Recibida» y la entrada ligada en el SIC; recepciones sin entrada a los 2 días hábiles.</li>
+  <li><b>Entregas:</b> incompletas y con sobrante por proveedor; averías con foto por proveedor.</li>
+</ul>
+
+<h2>9. Cómo está armado (para quien lo tenga que mantener)</h2>
+<ul>
+  <li><b>Servicio de recepción</b> (Python, Flask/Waitress, SQL Server Express): el dueño de las reglas; corre en esta PC; API con clave; bot de Telegram; puente DRIVE hacia el clon.</li>
+  <li><b>Mini app</b> dentro de Telegram, con enlaces de un solo uso; también desde la PC.</li>
+  <li><b>WMS</b> (Google Sheets + Apps Script): recibe copias del servicio; módulos de Recepción (cola, REC manual, Diferencias, OC con QR); el clon es el banco de pruebas y la producción no se toca hasta la subida.</li>
+  <li><b>SIC (ERP, SQL Server 2014):</b> solo lectura, con sus restricciones de consulta.</li>
+  <li><b>Documentación:</b> <code>planificacion/etapa-02/README.md</code> (secciones 1–18), <code>contrato-api.md</code>, <code>resultados-pruebas.md</code>, <code>etapa-04/recorrido-y-pendientes.md</code> (la guía del recorrido) y <code>estado-del-proyecto.md</code>.</li>
+</ul>
+
+<div class="pie">Informe generado el 29/10/2026 a partir del repositorio del proyecto (rama corte-3, commit a78b8fa), los bancos de pruebas corridos ese día y capturas del servicio de pruebas (escenario del 20/10) y del servicio real. Las capturas del escenario usan nombres de prueba (Clara Inventada, Ana Reyes); las del servicio real, el usuario de desarrollo.</div>
+
+</body>
+</html>

@@ -1,0 +1,7 @@
+pandas>=2.0.0
+numpy>=1.24.0
+openpyxl>=3.1.0
+
+# Opcionales
+# duckdb>=0.10.0     # sustituto de sqlite3 si el volumen crece
+# pyodbc>=5.0.0      # Fase 3: conexion directa a SIC

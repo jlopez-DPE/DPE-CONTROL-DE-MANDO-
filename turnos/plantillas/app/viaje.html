@@ -1,0 +1,50 @@
+{% extends "app/base.html" %}
+{% block titulo %}Viaje · {{ v.proveedor_nombre }} · Recepción{% endblock %}
+{# L2 (05/11): una sola cabecera (antes: barra + franja «EN CAMINO» + tarjeta «Preparar la llegada»); la hora de llegada es lo que se resalta #}
+{% block modo %}rotulo camion{% endblock %}
+{% block icono %}<span class="ico" aria-hidden="true">🚚</span>{% endblock %}
+{% block cabecera %}En camino · {{ v.proveedor_nombre }}{% endblock %}
+{% block contexto %}<span class="ctx">avisó {{ v.avisado_hora }}{% if v.llegada_hora %} · llega ~{{ v.llegada_hora }}{% endif %}{% if v.distancia_km %} · {{ v.distancia_km }} km{% endif %}</span>{% endblock %}
+{% block cuerpo %}
+<div class="tarjeta" data-viaje="{{ v.viaje_id }}" data-estado="{{ v.estado }}">
+  {% if error %}<p class="aviso mal">{{ error }}</p>{% endif %}
+  {% if mensaje %}<p class="aviso ok">{{ mensaje }}</p>{% endif %}
+  <div class="fila" style="justify-content:space-between">
+    <span class="etiqueta{% if v.estado == 'llego' %} ok{% elif v.estado in ('vencido', 'cancelado') %} mal{% endif %}">{{ {'en_camino': 'en camino', 'llego': 'llegó', 'vencido': 'no llegó', 'cancelado': 'cancelado'}.get(v.estado, v.estado) }}</span>
+    <span class="sombra">{% if v.estimacion_fuente == 'ubicacion' %}hora por la ubicación del chofer{% elif v.estimacion_fuente == 'manual' %}hora dicha por el chofer{% else %}sin hora estimada{% endif %}</span>
+  </div>
+  {% if v.estado == 'llego' and v.turno_id %}<a class="boton sec" href="{{ url_for('app.turno', turno_id=v.turno_id) }}" style="margin-top:10px;width:100%">Ver el turno</a>{% endif %}
+</div>
+{% for o in v.ocs %}
+<div class="tarjeta" data-oc="{{ o.orden_id }}">
+  <h2>OC {{ o.orden_id }}</h2>
+  {% set pr = o.productos.productos if o.productos is mapping else o.productos %}
+  {% if pr %}
+  <table>{% for x in pr %}<tr><td><b>{{ x.nombre }}</b> <span class="sombra">#{{ x.articulo }}</span></td><td style="text-align:right;white-space:nowrap">{{ '%g'|format(x.cantidad) }} {{ x.umb }}</td></tr>{% endfor %}</table>
+  {% if o.productos is mapping and o.productos.mas %}<p class="sombra">+{{ o.productos.mas }} más</p>{% endif %}
+  {% else %}<p class="sombra">Sin detalle.</p>{% endif %}
+</div>
+{% endfor %}
+{% if v.conteo %}
+<div class="tarjeta" data-conteo-provisional="{{ v.conteo.conteo_id }}" data-conteo-estado="{{ v.conteo.estado }}">
+  <div class="fila" style="justify-content:space-between"><h2 style="margin:0">Estante antes de llegar</h2><span class="etiqueta">{{ piso_conteo(v.conteo.estado) }}</span></div>
+  <p class="sombra" style="margin:6px 0 0">{{ v.conteo.lineas }} producto{{ '' if v.conteo.lineas == 1 else 's' }}{% if v.conteo.estado in ('Iniciado', 'Finalizado') %} · {{ v.conteo.contadas }} contado{{ '' if v.conteo.contadas == 1 else 's' }}{% endif %}</p>
+  {% if v.conteo.estado == 'Confirmado' %}<p class="aviso ok" style="margin:8px 0 0">Ya es el conteo de la recepción: el SIC no cambió.</p>
+  {% elif v.conteo.estado == 'Cancelado' %}<p class="aviso mal" style="margin:8px 0 0">Descartado: {{ v.conteo.descartado_motivo }}.</p>
+  {% elif v.conteo.estado == 'Finalizado' %}<p class="sombra" style="margin:8px 0 0">Contado. Vale cuando llegue el camión, si el SIC no cambia.</p>
+  {% else %}<p class="sombra" style="margin:8px 0 0">Cuente el estante ahora: se usa cuando llegue el camión, si el SIC no cambia.</p>{% endif %}
+  {% if v.estado == 'en_camino' and v.conteo.estado in ('Por tomar', 'Tomado', 'Iniciado') and puede('contar', v.almacen) %}
+  <a class="boton grande" href="{{ url_for('app.conteo', conteo_id=v.conteo.conteo_id) }}" style="margin-top:10px" data-principal>{{ 'Contar ahora' if v.conteo.estado == 'Por tomar' else ('Continuar el conteo' if v.conteo.asignado_a == perfil.usuario_id else 'Ver el conteo') }}</a>
+  {% else %}<a class="boton sec" href="{{ url_for('app.conteo', conteo_id=v.conteo.conteo_id) }}" style="margin-top:10px">Ver el conteo</a>{% endif %}
+</div>
+{% elif v.estado == 'en_camino' %}
+<div class="tarjeta"><p class="sombra" style="margin:0">Sin conteo previo: el estante se cuenta cuando llegue.</p></div>
+{% endif %}
+{% if v.estado == 'en_camino' %}<p class="sombra" style="margin:0 0 12px">El turno nace cuando el chofer escanee el QR de la puerta.</p>{% endif %}
+{% if v.estado == 'en_camino' and puede('atender', v.almacen) %}
+<details class="mas" data-mas-acciones>
+  <summary>Más acciones</summary>
+  <div class="fila"><form method="post" action="{{ url_for('app.viaje_cancelar', viaje_id=v.viaje_id) }}" onsubmit="return confirm('¿Cancelar el aviso de este viaje?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="peligro">Cancelar el viaje</button></form></div>
+</details>
+{% endif %}
+{% endblock %}

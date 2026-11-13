@@ -1,0 +1,15 @@
+{% extends "app/base.html" %}
+{% block titulo %}Recepciones · Recepción{% endblock %}
+{% block cabecera %}Recepciones{% endblock %}
+{% block contexto %}<span class="ctx">almacén {{ almacen }} · hoy y las abiertas</span>{% endblock %}
+{% block cuerpo %}
+{# L2 (05/11): cada recepción es un botón entero: el proveedor, el turno y lo que le pasa; sin REC ni factura #}
+{% if not filas %}<div class="tarjeta"><p style="margin:0">Ninguna hoy.</p></div>{% endif %}
+{% for r in filas %}
+<a class="tarea" href="{{ url_for('app.recepcion', rec_id=r.rec_id) }}" data-rec="{{ r.rec_id }}">
+  <span class="hace">{{ r.creada_en.strftime('%H:%M') if r.creada_en and r.creada_en.date() == hoy else (r.creada_en.strftime('%d/%m') if r.creada_en else '') }}</span>
+  <div class="verbo">{{ r.proveedor_nombre }}</div>
+  <div class="contexto">{% if r.turno_numero %}Turno {{ r.turno_numero }} · {% endif %}{{ piso_rec(r.estado) }} · {{ r.n_lineas }} producto{{ '' if r.n_lineas == 1 else 's' }}</div>
+</a>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,604 @@
+<script>
+    /**
+     * ============================================================================
+     * LÓGICA DE EJECUCIÓN V15.5 (Soporte Inventario General + Estados Duales)
+     * ============================================================================
+     */
+
+    let currentExecItems = []; 
+    let conteoIniciado = false; 
+    let tareaFinalizada = false; 
+    let currentTaskType = ''; 
+
+    // --- CARGA DE DATOS (FUNCIÓN SOLICITADA) ---
+    async function cargarDatosEjecucion(id, ref, estadoOperativo, readOnly) {
+        currentTaskId = id;
+        currentTaskStatus = estadoOperativo; // Viene de Col F (Ej: "Conteo Iniciado")
+        currentTaskType = ''; 
+
+        // --- LÓGICA DE BLOQUEO INDEPENDIENTE ---
+        // El conteo solo se bloquea si el estado OPERATIVO (Almacén) está cerrado.
+        // No nos importa el estado logístico ("Exportado ERP") para bloquear la operación.
+        
+        const esEstadoCerrado = (estadoOperativo === 'Finalizado' || estadoOperativo === 'Cerrado' || estadoOperativo === 'Cerrado con Ajuste');
+        
+        conteoIniciado = !esEstadoCerrado; // Si no está cerrado, está activo (o abierto/iniciado)
+        tareaFinalizada = esEstadoCerrado || readOnly;
+
+        // 1. Renderizar Header Básico
+        const elRef = document.getElementById('exec-ref');
+        if(elRef) elRef.innerText = ref;
+        
+        const elId = document.getElementById('exec-id');
+        if(elId) elId.innerText = id;
+        
+        // 2. Gestionar Badge de Estado Operativo
+        const badgeContainer = document.getElementById('exec-status-badge').parentNode;
+        const badge = document.getElementById('exec-status-badge');
+        
+        // Limpiar badges anteriores (excepto el principal)
+        const oldLogBadge = document.getElementById('badge-log-status');
+        if(oldLogBadge) oldLogBadge.remove();
+        const oldW2WBadge = document.getElementById('badge-w2w');
+        if(oldW2WBadge) oldW2WBadge.remove();
+
+        if(badge) {
+            badge.innerText = estadoOperativo;
+            let colorClass = 'bg-blue-100 text-blue-600'; // Default Abierto
+            
+            if(tareaFinalizada) colorClass = 'bg-slate-100 text-slate-500';
+            else if(estadoOperativo === 'Conteo Iniciado') colorClass = 'bg-green-100 text-green-700';
+            else if(estadoOperativo === 'En Recuento') colorClass = 'bg-orange-100 text-orange-700';
+            
+            badge.className = `text-[10px] font-bold px-2 py-1 rounded uppercase ${colorClass}`;
+        }
+
+        // 3. Consultar Estado Logístico (Columna Q) en segundo plano
+        // Esto agrega el badge "SIC OK" si Compras ya terminó, sin bloquear nada aquí.
+        runGoogleScript('getEstadoLogistico', id).then(estadoLog => {
+            if(estadoLog === 'Exportado ERP') {
+                const logBadge = document.createElement('span');
+                logBadge.className = "text-[10px] font-bold px-2 py-1 rounded uppercase bg-purple-100 text-purple-700 border border-purple-200 ml-2 animate-fade-in";
+                logBadge.innerHTML = '<i class="fa-solid fa-check-double"></i> SIC OK';
+                logBadge.id = 'badge-log-status';
+                badgeContainer.appendChild(logBadge);
+            }
+        });
+
+        // 4. Configurar Botones según estado operativo
+        actualizarControlesUI(estadoOperativo);
+
+        // Corte 2, F7: una REC (o su recuento) que lleva el servicio de recepción se ve aquí en solo lectura, con su aviso.
+        const avisoSrvViejo = document.getElementById('exec-aviso-servicio');
+        if (avisoSrvViejo) avisoSrvViejo.remove();
+        if (window.currentTaskServicio) {
+            tareaFinalizada = true;
+            const avisoSrv = document.createElement('div');
+            avisoSrv.id = 'exec-aviso-servicio';
+            avisoSrv.className = 'bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-lg px-3 py-2 mt-2';
+            avisoSrv.innerHTML = '<i class="fa-brands fa-telegram mr-1"></i> Esta recepción la lleva el <b>servicio de recepción (mini app)</b>: aquí es de solo lectura. El conteo, las fotos, los cierres y la referencia del SIC se hacen allá y llegan como copias.';
+            if (badgeContainer && badgeContainer.parentNode) badgeContainer.parentNode.insertBefore(avisoSrv, badgeContainer.nextSibling);
+            if (typeof actualizarControlesUI === 'function') actualizarControlesUI('Cerrado');
+        }
+
+        // 5. Botón Cancelar: solo para Usuario ID 1, siempre visible (sin importar estado)
+        const btnCancelar = document.getElementById('btn-cancelar');
+        if (btnCancelar) {
+            btnCancelar.classList.toggle('hidden', String(currentUser.id) !== '1');
+        }
+
+        showLoader(true);
+        try {
+            // A. Obtener tipo de tarea (Header info extra)
+            const infoHeader = await runGoogleScript('getHeaderInfoRapido', id);
+            if(infoHeader && infoHeader.tipo) {
+                currentTaskType = infoHeader.tipo;
+                // Badge especial si es Wall-to-Wall
+                if(currentTaskType === 'Inventario General') {
+                    const typeLabel = document.createElement('span');
+                    typeLabel.className = "ml-2 text-[9px] bg-indigo-100 text-indigo-700 px-2 py-1 rounded font-bold border border-indigo-200";
+                    typeLabel.innerHTML = '<i class="fa-solid fa-layer-group"></i> WALL-TO-WALL';
+                    typeLabel.id = 'badge-w2w';
+                    badgeContainer.appendChild(typeLabel);
+                }
+            }
+
+            // B. Obtener Items del Conteo
+            const items = await runGoogleScript('obtenerDetalleConteo', id);
+            currentExecItems = items;
+            
+            // Renderizar Tabla (pasamos tareaFinalizada para bloquear inputs si es necesario)
+            renderEjecucion(items, tareaFinalizada);
+            
+            showLoader(false);
+        } catch (e) {
+            showLoader(false);
+            console.error(e);
+            alert("Error cargando detalle: " + e.message);
+        }
+    }
+
+    // --- CONTROL DE BOTONES (Gestión de Estados) ---
+    function actualizarControlesUI(estado) {
+        const btnAdd = document.getElementById('btn-add-item');
+        const btnFinalizar = document.getElementById('btn-finalizar');
+        const btnLinkSic = document.getElementById('btn-link-sic');
+        const btnVerDiff = document.getElementById('btn-ver-diff'); 
+        
+        const btnPrintRes = document.getElementById('btn-print-res');
+        const btnPrintDet = document.getElementById('btn-print-det');
+
+        // Definición de estados operativos
+        const esAbierto = (estado === 'Abierto' || estado === 'Alta');
+        // 'Conteo Iniciado' o 'En Recuento' son estados activos donde se puede contar y finalizar
+        const esIniciado = (estado === 'Conteo Iniciado' || estado === 'En Recuento');
+        const esCerrado = (estado === 'Finalizado' || estado === 'Cerrado' || estado === 'Cerrado con Ajuste');
+
+        // 1. Botón Agregar (Solo en Abierto)
+        if (btnAdd) {
+            if (esAbierto) {
+                habilitarBoton(btnAdd, true);
+                btnAdd.onclick = abrirModalExtraEjecucion;
+                btnAdd.title = "Agregar producto extra";
+            } else {
+                habilitarBoton(btnAdd, false);
+                btnAdd.onclick = null;
+                btnAdd.title = "Bloqueado: El conteo ya inició o finalizó.";
+            }
+        }
+
+        // 2. Botones Impresión (Solo en Abierto)
+        const togglePrint = (btn) => {
+            if(!btn) return;
+            if (esAbierto) {
+                habilitarBoton(btn, true);
+                btn.title = "Imprimir hoja de conteo (Inicia el conteo)";
+            } else {
+                habilitarBoton(btn, false);
+                btn.title = "Ya impreso. Reimpresión bloqueada por seguridad.";
+            }
+        };
+        togglePrint(btnPrintRes);
+        togglePrint(btnPrintDet);
+
+        // 3. Botón Finalizar (Solo si está iniciado y no cerrado)
+        if (btnFinalizar) {
+            if (esIniciado && !esCerrado) {
+                habilitarBoton(btnFinalizar, true);
+                btnFinalizar.title = "Finalizar tarea y guardar";
+            } else {
+                habilitarBoton(btnFinalizar, false);
+                if(esAbierto) btnFinalizar.title = "Debe imprimir la hoja primero.";
+                if(esCerrado) btnFinalizar.title = "Tarea ya finalizada.";
+            }
+        }
+
+        // 4. Botones Post-Cierre (SIC y Diferencias)
+        if (btnLinkSic) {
+            if (esCerrado) {
+                btnLinkSic.classList.remove('hidden');
+                habilitarBoton(btnLinkSic, true);
+            } else {
+                btnLinkSic.classList.add('hidden');
+            }
+        }
+
+        if (btnVerDiff) {
+            // Ver diferencias siempre disponible si está cerrado, o si es Admin (opcional)
+            if (esCerrado) {
+                btnVerDiff.classList.remove('hidden');
+            } else {
+                btnVerDiff.classList.add('hidden');
+            }
+        }
+    }
+
+    function habilitarBoton(btn, habilitar) {
+        if (!btn) return;
+        if (habilitar) {
+            btn.classList.remove('opacity-50', 'cursor-not-allowed', 'grayscale');
+            btn.disabled = false;
+        } else {
+            btn.classList.add('opacity-50', 'cursor-not-allowed', 'grayscale');
+            btn.disabled = true;
+        }
+    }
+
+    // --- NUEVA FUNCIÓN: VER REPORTE HISTÓRICO ---
+    async function abrirReporteDiferencias() {
+        showLoader(true);
+        try {
+            const res = await runGoogleScript('calcularDiferencias', currentTaskId);
+            showLoader(false);
+            
+            if(res.items && res.items.length > 0) {
+                 if(typeof mostrarModalDiferenciasAvanzado === 'function') {
+                     mostrarModalDiferenciasAvanzado(res);
+                 }
+            } else {
+                 alert("✅ No se registraron discrepancias en este conteo.");
+            }
+        } catch(e) {
+            showLoader(false);
+            alert("Error recuperando reporte: " + e.message);
+        }
+    }
+
+    // --- RENDERIZADO TABLA ---
+    function renderEjecucion(items, readOnly) {
+        const c = document.getElementById('exec-list');
+        if(!c) return;
+        c.innerHTML = '';
+
+        if(!items || items.length === 0) {
+            c.innerHTML = '<div class="p-8 text-center text-slate-400">Sin items asignados</div>';
+            return;
+        }
+
+        // Si readOnly es true (tarea cerrada), bloqueamos inputs.
+        // Si readOnly es false (tarea activa), inputs habilitados.
+        const disabledAttr = readOnly ? 'disabled' : '';
+        
+        // Renderizado optimizado con Buffer
+        let htmlBuffer = ''; 
+
+        items.forEach((item, idx) => {
+            const tieneHijos = item.dependientes && item.dependientes.length > 0;
+            
+            // Icono Toggle
+            const toggleIcon = tieneHijos 
+                ? `<i class="fa-solid fa-layer-group text-blue-500 cursor-pointer p-2 hover:bg-blue-100 rounded transition" onclick="toggleDetalle('${item.detalleId}')"></i>` 
+                : `<i class="fa-regular fa-square text-slate-200 opacity-0"></i>`;
+
+            // Valor Master
+            const valMaster = (item.conteoUnidades && item.conteoUnidades !== '0') ? item.conteoUnidades : '';
+            const bgInput = valMaster ? 'bg-blue-50 border-blue-300 font-bold text-blue-700' : 'bg-white border-slate-300';
+
+            // Master Row HTML
+            htmlBuffer += `<div class="group border-b border-slate-100 hover:bg-slate-50 transition relative">`;
+            htmlBuffer += `
+                <div class="grid grid-cols-12 gap-2 p-3 items-center min-h-[60px]">
+                    <div class="col-span-1 text-center text-xs text-slate-400 font-mono">${idx+1}</div>
+                    <div class="col-span-1 text-center flex justify-center items-center h-full">${toggleIcon}</div>
+                    <div class="col-span-4">
+                        <div class="font-bold text-slate-700 text-xs md:text-sm leading-tight">${item.descripcion}</div>
+                        <div class="text-[10px] text-slate-400 font-mono mt-0.5">${item.articuloId}</div>
+                    </div>
+                    <div class="col-span-2 text-center">
+                        <span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-1 rounded border border-slate-200 block truncate">${item.umb || 'UND'}</span>
+                    </div>
+                    <div class="col-span-2 relative">
+                        <input type="text" class="master-input input-qty w-full p-2 text-center rounded-lg border focus:border-blue-500 outline-none transition text-sm font-mono ${bgInput}"
+                               data-id="${item.detalleId}" data-factor="1" value="${valMaster}" placeholder="-"
+                               onchange="procesarInput(this); calcTotal('${item.detalleId}')" inputmode="decimal" ${disabledAttr}>
+                    </div>
+                    <div class="col-span-2 text-center font-black text-slate-800 text-sm total-cell" id="total-${item.detalleId}">
+                        ${formatNumber(item.totalMaster || 0)}
+                    </div>
+                </div>`;
+
+            // Child Rows HTML (Dependientes)
+            if(tieneHijos) {
+                // Si ya tiene conteo, mostrar desplegado por defecto? No, mejor colapsado para limpieza.
+                // Pero si el master tiene valor calculado, el subtotal debe estar bien.
+                const hiddenClass = item.totalMaster > 0 ? '' : 'hidden'; 
+                
+                htmlBuffer += `<div id="sub-${item.detalleId}" class="${hiddenClass} bg-slate-50/80 border-y border-slate-200 shadow-inner">`;
+                item.dependientes.forEach(dep => {
+                     const factor = parseFloat(dep.factor) || 1;
+                     const valHijo = dep.conteo || ''; 
+                     htmlBuffer += `
+                        <div class="grid grid-cols-12 gap-2 items-center py-2 px-3 border-b border-slate-200/50 last:border-0">
+                            <div class="col-span-2 text-right text-[10px] text-slate-400"><i class="fa-solid fa-turn-up rotate-90 mr-2"></i></div>
+                            <div class="col-span-5 text-xs text-slate-600 font-medium">
+                                ${dep.descripcion} <span class="text-[9px] text-blue-600 ml-1 font-bold bg-blue-50 px-1 rounded border border-blue-100">x${factor}</span>
+                            </div>
+                            <div class="col-span-2 text-center"><span class="text-[9px] text-slate-400 border border-slate-200 rounded px-1">${dep.umb}</span></div>
+                            <div class="col-span-2">
+                                <input type="text" class="child-input w-full p-1.5 text-center rounded border border-slate-300 text-xs focus:border-blue-400 outline-none font-mono bg-white focus:bg-blue-50 transition"
+                                   data-parent="${item.detalleId}" data-factor="${factor}" value="${valHijo}" placeholder="0"
+                                   onchange="procesarInput(this); calcTotal('${item.detalleId}')" inputmode="decimal" ${disabledAttr}>
+                            </div>
+                            <div class="col-span-1 text-[10px] text-slate-400 text-center font-mono">= <span class="child-subtotal">0</span></div>
+                        </div>`;
+                });
+                htmlBuffer += `</div>`;
+            }
+            htmlBuffer += `</div>`;
+        });
+
+        c.innerHTML = htmlBuffer;
+        
+        // Post-Render: Recalcular totales visuales si hay datos cargados
+        items.forEach(item => {
+            if(item.dependientes && item.dependientes.length > 0 && item.totalMaster > 0) {
+                calcTotal(item.detalleId, false); // false = no autoSave
+            }
+        });
+    }
+
+    // --- LÓGICA MATEMÁTICA ---
+    function procesarInput(input) {
+        let valRaw = input.value.replace(/,/g, '.').trim();
+        let resultado = 0;
+        
+        if (!valRaw) { 
+            input.value = ""; 
+            return; 
+        }
+        
+        try {
+            // Permitir operaciones matemáticas básicas (+ - * /)
+            if (/^[\d\.\+\-\*\/\(\)\s]+$/.test(valRaw)) {
+                resultado = Function('"use strict";return (' + valRaw + ')')();
+            } else {
+                resultado = parseFloat(valRaw) || 0;
+            }
+        } catch (e) { resultado = 0; }
+        
+        // Redondeo a 4 decimales para precisión interna
+        input.value = Math.round(resultado * 10000) / 10000;
+    }
+
+    function calcTotal(parentId, autoSave = true) {
+        const masterInput = document.querySelector(`.master-input[data-id="${parentId}"]`);
+        let total = 0;
+        let masterVal = 0;
+
+        // 1. Sumar valor del Master (Unidades sueltas)
+        if (masterInput) {
+            masterVal = parseFloat(masterInput.value) || 0;
+            total += masterVal;
+            
+            // Estilo activo
+            if(masterVal > 0) masterInput.classList.add('bg-blue-50', 'border-blue-300', 'text-blue-700', 'font-bold');
+            else masterInput.classList.remove('bg-blue-50', 'border-blue-300', 'text-blue-700', 'font-bold');
+        }
+
+        // 2. Sumar valor de los Hijos (Cajas * Factor)
+        document.querySelectorAll(`.child-input[data-parent="${parentId}"]`).forEach(h => {
+            const val = parseFloat(h.value) || 0;
+            const factor = parseFloat(h.dataset.factor) || 1;
+            const subtotal = val * factor;
+            total += subtotal;
+            
+            // Actualizar label subtotal visual
+            const row = h.closest('.grid'); 
+            if(row) {
+                const lbl = row.querySelector('.child-subtotal');
+                if(lbl) lbl.innerText = parseFloat(subtotal.toFixed(2));
+            }
+        });
+
+        // 3. Actualizar Total Visual
+        const totalEl = document.getElementById(`total-${parentId}`);
+        if(totalEl) totalEl.innerText = total.toLocaleString('en-US', {maximumFractionDigits: 2});
+
+        // 4. Auto-Guardado
+        if(autoSave) {
+            // Guardamos tanto lo digitado en master como el total calculado
+            runGoogleScript('guardarAvanceConteo', currentTaskId, [{
+                detalleId: parentId, 
+                cantidad: masterVal, // Lo que escribió el usuario en el campo principal
+                total: total         // El total real convertido
+            }]);
+        }
+    }
+
+    function toggleDetalle(id) {
+        const el = document.getElementById('sub-'+id);
+        if(el) {
+            el.classList.toggle('hidden');
+            const icon = document.querySelector(`i[onclick="toggleDetalle('${id}')"]`);
+            if(icon) icon.classList.toggle('text-blue-700');
+        }
+    }
+
+    // --- ACCIONES (IMPRESIÓN / FINALIZACIÓN / SIC) ---
+
+    async function imprimirHojaConteo(tipoReporte) {
+        // Bloqueo de reimpresión si ya inició (Estado: Conteo Iniciado o superior)
+        if (currentTaskStatus !== 'Abierto' && currentTaskStatus !== 'Alta') {
+            alert("⚠️ Acción Bloqueada: La hoja ya ha sido impresa.\nEl conteo está en curso.");
+            return;
+        }
+
+        const responsableInput = prompt("Ingrese el nombre del Responsable del Conteo:", "");
+        if (responsableInput === null) return; 
+        const responsable = responsableInput.trim() || "No definido";
+
+        // Preparar vista de impresión
+        const fecha = new Date().toLocaleString();
+        document.getElementById('print-fecha').innerText = fecha;
+        document.getElementById('print-user').innerText = responsable;
+        document.getElementById('print-ref').innerText = document.getElementById('exec-ref').innerText;
+        document.getElementById('print-id').innerText = currentTaskId;
+
+        const tbody = document.getElementById('print-body');
+        
+        // Ordenar items para impresión (Alfabetico si es Wall-to-Wall)
+        const esInventarioGeneral = (currentTaskType === 'Inventario General');
+        let itemsParaImprimir = [...currentExecItems]; 
+
+        if (esInventarioGeneral) {
+            itemsParaImprimir.sort((a, b) => a.descripcion.localeCompare(b.descripcion));
+        }
+
+        let htmlPrint = ''; 
+        let lastInitial = '';
+
+        itemsParaImprimir.forEach((item, i) => {
+            // Separadores alfabéticos
+            if (esInventarioGeneral) {
+                const currentInitial = item.descripcion.charAt(0).toUpperCase();
+                if (currentInitial !== lastInitial) {
+                    lastInitial = currentInitial;
+                    htmlPrint += `
+                        <tr class="bg-slate-200 border-y border-black font-bold text-xs break-inside-avoid">
+                            <td colspan="4" class="py-1 px-2 text-center uppercase tracking-widest text-slate-700">
+                                - ${lastInitial} -
+                            </td>
+                        </tr>
+                    `;
+                }
+            }
+
+            // Fila Item
+            htmlPrint += `
+                <tr class="border-b border-gray-300 break-inside-avoid">
+                    <td class="py-2 align-top text-left">${i+1}</td>
+                    <td class="py-2 align-top pr-2 text-left">
+                        <div class="font-bold text-sm leading-tight">${item.descripcion}</div>
+                        <div class="text-[10px] font-mono mt-1 text-gray-500">${item.articuloId}</div>
+                    </td>
+                    <td class="py-2 align-top text-center font-bold text-xs">${item.umb || 'UND'}</td>
+                    <td class="py-2 align-top border-l border-black"><div class="h-8"></div></td>
+                </tr>
+            `;
+            
+            // Filas Dependientes (Si es detallado)
+            if (tipoReporte === 'detallado' && item.dependientes && item.dependientes.length > 0) {
+                 item.dependientes.forEach(dep => {
+                     htmlPrint += `
+                        <tr class="border-b border-gray-200 bg-gray-50 break-inside-avoid">
+                            <td></td>
+                            <td class="py-1 pl-4 text-xs italic text-gray-600 text-left">↳ ${dep.descripcion} (${dep.umb})</td>
+                            <td class="text-center text-[10px] text-gray-400">x${parseFloat(dep.factor)}</td>
+                            <td class="border-l border-black bg-gray-100"></td>
+                        </tr>`;
+                 });
+            }
+        });
+        tbody.innerHTML = htmlPrint;
+
+        // Registrar impresión en backend (Toma Snapshot de Inventario)
+        showLoader(true);
+        const res = await runGoogleScript('registrarImpresionConteo', currentTaskId, responsable, currentUser.id);
+        
+        if(!res.success) {
+            showLoader(false);
+            alert(res.msg);
+            return;
+        }
+
+        // Cambiar estado local a Iniciado
+        conteoIniciado = true;
+        currentTaskStatus = 'Conteo Iniciado';
+        actualizarControlesUI('Conteo Iniciado');
+
+        // Actualizar Badge UI
+        const badge = document.getElementById('exec-status-badge');
+        if(badge) {
+            badge.innerText = 'Conteo Iniciado';
+            badge.className = 'text-[10px] font-bold px-2 py-1 rounded uppercase bg-green-100 text-green-700';
+        }
+
+        // Refrescar datos (por si hubo cambios en snapshot)
+        try {
+            const itemsFrescos = await runGoogleScript('obtenerDetalleConteo', currentTaskId);
+            showLoader(false);
+            currentExecItems = itemsFrescos; 
+            renderEjecucion(currentExecItems, false); // false = editable
+        } catch (e) {
+            showLoader(false);
+            console.error("Error refrescando tras impresión", e);
+        }
+
+        // Lanzar diálogo de impresión
+        setTimeout(() => window.print(), 500);
+    }
+
+    async function finalizarTarea() {
+        if(!confirm("¿Está seguro de finalizar el conteo?\nEsta acción es irreversible si no hay diferencias.")) return;
+        
+        showLoader(true);
+        const res = await runGoogleScript('guardarYFinalizar', currentTaskId, [], "Cierre Usuario", currentUser.id);
+        showLoader(false);
+
+        if (res.status === 'OK') {
+            alert("✅ " + res.msg);
+            nav('conteo'); 
+            if(typeof cargarMisTareas === 'function') cargarMisTareas();
+        } 
+        else if (res.status === 'DIFERENCIA') {
+            // Si hay diferencias, mostrar modal avanzado
+            if(typeof mostrarModalDiferenciasAvanzado === 'function') {
+                mostrarModalDiferenciasAvanzado(res); 
+            } else {
+                alert(res.msg + "\n(Modal de diferencias no disponible)");
+            }
+        } 
+        else {
+            alert("❌ Error: " + res.msg);
+        }
+    }
+
+    async function vincularAjusteSIC() {
+        const input = prompt("Ingrese el ID del Ajuste generado en el SIC (Ej: AJ-2024-001):");
+        if (!input) return; 
+        const refSic = input.trim();
+        
+        if(refSic.length < 3) return alert("Referencia muy corta.");
+
+        showLoader(true);
+        try {
+            const res = await runGoogleScript('guardarReferenciaSIC', currentTaskId, refSic);
+            showLoader(false);
+            
+            if(res.success) {
+                alert("✅ " + res.msg);
+            } else {
+                alert("❌ " + res.msg);
+            }
+        } catch (e) {
+            showLoader(false);
+            alert("Error: " + e.message);
+        }
+    }
+
+    // --- CANCELAR CONTEO (Solo Usuario ID 1) ---
+    async function cancelarConteoActual() {
+        const motivo = prompt("Motivo de cancelación (obligatorio):");
+        if (motivo === null) return;
+        if (!motivo.trim()) return alert("Debe ingresar un motivo para cancelar el conteo.");
+        if (!confirm(`¿Cancelar definitivamente el conteo ${currentTaskId}?\nEsta acción no se puede deshacer.`)) return;
+
+        showLoader(true);
+        try {
+            const res = await runGoogleScript('cancelarConteo', currentTaskId, motivo.trim(), currentUser.id);
+            showLoader(false);
+            if (res.success) {
+                alert("✅ " + res.msg);
+                nav('conteo');
+                if (typeof cargarMisTareas === 'function') cargarMisTareas();
+            } else {
+                alert("❌ " + res.msg);
+            }
+        } catch (e) {
+            showLoader(false);
+            alert("Error al cancelar: " + e.message);
+        }
+    }
+
+    async function enviarReporteEmailManual() {
+        const emailDefault = currentUser ? currentUser.email : "";
+        const destino = prompt("Ingrese el correo electrónico para enviar el reporte completo (con historial):", emailDefault);
+        
+        if(!destino || !destino.includes('@')) return; 
+
+        showLoader(true);
+        try {
+            const res = await runGoogleScript('enviarHojaConteoManual', currentTaskId, destino);
+            showLoader(false);
+            
+            if(res.success) {
+                alert("✅ Correo enviado con éxito.\nIncluye el historial de discrepancias.");
+            } else {
+                alert("❌ Error enviando correo.");
+            }
+        } catch(e) {
+            showLoader(false);
+            alert("Error: " + e.message);
+        }
+    }
+</script>

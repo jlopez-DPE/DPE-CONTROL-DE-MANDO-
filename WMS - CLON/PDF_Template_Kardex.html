@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    @page { size: A4 landscape; margin: 1.2cm 1cm 1.5cm 1cm; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Arial, Helvetica, sans-serif; font-size: 9px; color: #1e293b; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    .page-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: white; padding: 16px 20px 14px; border-radius: 5px; margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+    }
+    .page-header h1 { font-size: 16px; color: #fff; margin: 0; font-weight: 900; letter-spacing: 0.3px; text-transform: uppercase; }
+    .page-header .sub { font-size: 8.5px; color: #94a3b8; margin-top: 3px; }
+    .page-header .meta { text-align: right; font-size: 8px; color: #94a3b8; line-height: 1.6; }
+    .page-header .meta strong { color: #e2e8f0; }
+
+    .info-grid { display: flex; gap: 10px; margin-bottom: 14px; }
+    .info-card {
+      flex: 1; background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 12px; border-radius: 5px;
+    }
+    .info-card .ic-label { font-size: 7.5px; font-weight: bold; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; display: block; margin-bottom: 2px; }
+    .info-card .ic-value { font-size: 14px; font-weight: 900; color: #0f172a; line-height: 1.2; display: block; }
+    .info-card.ic-accent { border-left: 4px solid #3b82f6; }
+    .info-card.ic-green  { border-left: 4px solid #16a34a; }
+    .info-card.ic-red    { border-left: 4px solid #dc2626; }
+    .info-card.ic-purple { border-left: 4px solid #7c3aed; }
+
+    .section-label { font-size: 11px; font-weight: 900; color: #1e293b; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    table.summary-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 9px; }
+    table.summary-table thead th {
+      background: #e2e8f0; color: #475569; padding: 6px 8px; text-align: left; font-size: 8px;
+      text-transform: uppercase; letter-spacing: 0.3px; font-weight: bold;
+    }
+    table.summary-table thead th.r { text-align: right; }
+    table.summary-table tbody td { padding: 5px 8px; border-bottom: 1px solid #f1f5f9; text-align: right; }
+    table.summary-table tbody td:first-child { text-align: left; font-weight: bold; color: #334155; }
+
+    table.main { width: 100%; border-collapse: collapse; font-size: 8.5px; }
+    table.main thead th {
+      background: #1e293b; color: #f8fafc; padding: 7px 5px; text-align: left;
+      font-size: 7.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; white-space: nowrap;
+    }
+    table.main thead th.r { text-align: right; }
+    table.main tbody td { border-bottom: 1px solid #f1f5f9; padding: 5px; vertical-align: middle; }
+    table.main tbody tr:nth-child(even) { background: #f8fafc; }
+
+    .num { text-align: right; font-family: 'Courier New', monospace; font-weight: bold; color: #0f172a; }
+    .saldo-cell { background-color: #f1f5f9; font-weight: 900; }
+    .compra-row { background-color: #faf5ff !important; }
+    .ajuste-row { background-color: #fffbeb !important; }
+    .row-saldo-init td { background: #e2e8f0 !important; color: #475569 !important; font-weight: 700; font-size: 9px; }
+    .text-red   { color: #dc2626; }
+    .text-green { color: #16a34a; }
+    .text-muted { color: #94a3b8; }
+
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 7.5px; font-weight: bold; white-space: nowrap; }
+    .b-alert-red    { background: #fee2e2; color: #b91c1c; }
+    .b-alert-orange { background: #ffedd5; color: #c2410c; }
+    .b-alert-green  { background: #dcfce7; color: #15803d; }
+    .b-alert-amber  { background: #fef3c7; color: #b45309; }
+
+    .footer { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 7.5px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding: 4px 0; background: white; }
+  </style>
+</head>
+<body>
+
+  <div class="page-header">
+    <div>
+      <h1>Kardex de Inventario — <?= data.sku ?></h1>
+      <div class="sub">WMS DPE Unified V16 &nbsp;·&nbsp; <?= data.sucursal ?></div>
+    </div>
+    <div class="meta">
+      Periodo: <strong><?= data.rango.inicio ?></strong> al <strong><?= data.rango.fin ?></strong><br>
+      Emitido: <strong><?= new Date().toLocaleString('es-DO') ?></strong>
+    </div>
+  </div>
+
+  <div class="info-grid">
+    <div class="info-card ic-accent">
+      <span class="ic-label">Saldo Inicial</span>
+      <span class="ic-value"><?= new Intl.NumberFormat('en-US').format(data.saldoInicial) ?></span>
+    </div>
+    <div class="info-card ic-green">
+      <span class="ic-label">Entradas del Periodo</span>
+      <span class="ic-value" style="color:#16a34a"><?= new Intl.NumberFormat('en-US').format(data.totales.entradas) ?></span>
+    </div>
+    <div class="info-card ic-red">
+      <span class="ic-label">Salidas del Periodo</span>
+      <span class="ic-value" style="color:#dc2626"><?= new Intl.NumberFormat('en-US').format(data.totales.salidas) ?></span>
+    </div>
+    <? var saldoFinal = data.movimientos.length > 0 ? data.movimientos[data.movimientos.length - 1].saldo : data.saldoInicial; ?>
+    <div class="info-card ic-purple">
+      <span class="ic-label">Saldo Final</span>
+      <span class="ic-value" style="color:<?= saldoFinal < 0 ? '#dc2626' : '#7c3aed' ?>"><?= new Intl.NumberFormat('en-US').format(saldoFinal) ?></span>
+    </div>
+  </div>
+
+  <? if (data.resumenOperaciones && data.resumenOperaciones.length > 0) { ?>
+  <div class="section-label">Resumen por Tipo de Operación</div>
+  <table class="summary-table">
+    <thead>
+      <tr>
+        <th style="width:40%">Tipo Operación</th>
+        <th class="r">Entradas</th>
+        <th class="r">Salidas</th>
+        <th class="r" style="background:#1e293b;color:#f8fafc;">Neto</th>
+      </tr>
+    </thead>
+    <tbody>
+      <? for (var j = 0; j < data.resumenOperaciones.length; j++) { var op = data.resumenOperaciones[j]; ?>
+        <tr>
+          <td><?= op.tipo ?></td>
+          <td class="text-green"><?= new Intl.NumberFormat('en-US').format(op.entradas) ?></td>
+          <td class="text-red"><?= new Intl.NumberFormat('en-US').format(op.salidas) ?></td>
+          <td style="font-weight:900"><?= new Intl.NumberFormat('en-US').format(op.neto) ?></td>
+        </tr>
+      <? } ?>
+    </tbody>
+  </table>
+  <? } ?>
+
+  <div class="section-label">Detalle de Movimientos (<?= data.movimientos.length ?> registros)</div>
+  <table class="main">
+    <thead>
+      <tr>
+        <th width="12%">Fecha</th>
+        <th width="9%">ID Mov.</th>
+        <th width="16%">Tipo</th>
+        <th width="18%">Referencia</th>
+        <th width="10%" class="r">Entrada</th>
+        <th width="10%" class="r">Salida</th>
+        <th width="10%" class="r" style="background:#334155;">Saldo</th>
+        <th width="8%">Auditoría</th>
+        <th width="7%">Usuario</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="row-saldo-init">
+        <td colspan="6" style="text-align:right;text-transform:uppercase;letter-spacing:0.5px;">Saldo Inicial al <?= data.rango.inicio ?></td>
+        <td class="num saldo-cell"><?= new Intl.NumberFormat('en-US').format(data.saldoInicial) ?></td>
+        <td colspan="2"></td>
+      </tr>
+
+      <? if (data.movimientos.length === 0) { ?>
+        <tr><td colspan="9" style="text-align:center;padding:30px;color:#94a3b8;">Sin movimientos en el periodo seleccionado.</td></tr>
+      <? } else {
+         for (var i = 0; i < data.movimientos.length; i++) {
+           var m = data.movimientos[i];
+           var rowCls = (m.claseId === 2) ? 'compra-row' : (m.tipo === 'AJUSTE' ? 'ajuste-row' : '');
+           var saldoCls = m.saldo < 0 ? 'text-red' : '';
+
+           // Audit badge
+           var auditHtml = '';
+           if (m.auditVentas === 'ALERTA_ROJO') {
+             var pct = (m.margenPct !== null && m.margenPct !== undefined) ? ' (' + m.margenPct + '%)' : '';
+             auditHtml = '<span class="badge b-alert-red">Margen' + pct + '</span>';
+           } else if (m.auditVentas === 'ALERTA_NARANJA') {
+             var pct2 = (m.margenPct !== null && m.margenPct !== undefined) ? ' (' + m.margenPct + '%)' : '';
+             auditHtml = '<span class="badge b-alert-orange">Pérdida' + pct2 + '</span>';
+           } else if (m.auditVentas === 'NORMAL') {
+             var pct3 = (m.margenPct !== null && m.margenPct !== undefined) ? m.margenPct + '%' : '';
+             auditHtml = '<span class="badge b-alert-green">' + pct3 + '</span>';
+           } else if (m.auditTraslado === 'RECIBIDO') {
+             auditHtml = '<span class="badge b-alert-green">Recibido</span>';
+           } else if (m.auditTraslado === 'PENDIENTE') {
+             auditHtml = '<span class="badge b-alert-amber">En tránsito</span>';
+           }
+      ?>
+        <tr class="<?= rowCls ?>">
+          <td style="font-family:monospace;font-size:8px;color:#475569;"><?= m.fecha ?></td>
+          <td style="font-family:monospace;font-size:8px;color:#64748b;"><?= m.id ?></td>
+          <td style="font-weight:bold;color:#334155;"><?= m.tipoDesc ?></td>
+          <td style="font-family:monospace;font-size:8px;color:#475569;max-width:140px;word-break:break-word;"><?= m.referencia ?></td>
+          <td class="num text-green"><?= m.entrada > 0 ? new Intl.NumberFormat('en-US').format(m.entrada) : '—' ?></td>
+          <td class="num text-red"><?= m.salida > 0 ? new Intl.NumberFormat('en-US').format(m.salida) : '—' ?></td>
+          <td class="num saldo-cell <?= saldoCls ?>"><?= new Intl.NumberFormat('en-US').format(m.saldo) ?></td>
+          <td style="text-align:center;"><?!= auditHtml ?></td>
+          <td style="font-size:8px;color:#94a3b8;"><?= m.usuario ?></td>
+        </tr>
+      <? } } ?>
+    </tbody>
+  </table>
+
+  <div class="footer">
+    Reporte confidencial &nbsp;·&nbsp; WMS DPE Unified V16 &nbsp;·&nbsp; Kardex de Inventario &nbsp;·&nbsp; Uso exclusivo interno
+  </div>
+
+</body>
+</html>

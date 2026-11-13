@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>OC {{ p.orden }} · {{ p.proveedor_nombre }}</title>
+<style>
+  body { margin: 0; font-family: "Times New Roman", Times, serif; color: #111; background: #fff; font-size: 13px; }
+  main { max-width: 860px; margin: 0 auto; padding: 18px 24px; }
+  .caja { border: 1.5px solid #111; border-radius: 4px; padding: 8px 12px; margin-bottom: 8px; }
+  .titulo { text-align: center; font-weight: 700; font-size: 19px; padding: 10px; }
+  .cab { display: flex; gap: 0; padding: 0; }
+  .cab .emp { flex: 1; padding: 8px 12px; border-right: 1.5px solid #111; }
+  .cab .oc { flex: 0 0 300px; padding: 8px 12px; display: flex; gap: 10px; }
+  .cab .oc .d { flex: 1; } .cab .oc .d b { display: block; margin-top: 4px; }
+  .emp .n { font-size: 19px; margin: 0 0 4px; font-weight: 500; }
+  .emp div { margin: 2px 0; } .emp span.k { display: inline-block; min-width: 86px; font-weight: 700; }
+  .qr { text-align: center; flex: 0 0 150px; }
+  .qr img { width: 150px; height: 150px; display: block; }
+  .qr .t { font-weight: 700; font-size: 12px; margin-top: 2px; } .qr .u { font-size: 8px; color: #444; word-break: break-all; }
+  .prov { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; }
+  .prov span.k { display: inline-block; min-width: 86px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 2px; font-size: 12.5px; }
+  th { text-align: left; font-weight: 700; border-bottom: 1.5px solid #111; padding: 4px 5px; }
+  td { padding: 4px 5px; vertical-align: top; }
+  th.n, td.n { text-align: right; white-space: nowrap; }
+  .firmas { display: flex; justify-content: flex-end; gap: 40px; margin-top: 44px; font-weight: 700; }
+  .firmas div { border-top: 1.5px solid #111; min-width: 200px; text-align: center; padding-top: 4px; }
+  .chofer { margin-top: 18px; font-size: 12px; color: #222; border-top: 1px solid #999; padding-top: 8px; font-family: Arial, Helvetica, sans-serif; }
+  .acciones { margin: 0 0 12px; font-family: Arial, Helvetica, sans-serif; } .acciones button { font-size: 15px; padding: 9px 18px; border-radius: 8px; border: 1px solid #333; background: #fff; cursor: pointer; }
+  .acciones .sub { color: #555; font-size: 13px; }
+  @media print { .acciones { display: none; } main { padding: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="acciones"><button onclick="window.print()">🖨 Imprimir</button> <span class="sub">Impresa el {{ p.hoy }}{% if p.impreso_por %} por {{ p.impreso_por }}{% endif %}</span></div>
+  <div class="caja titulo">Formulario para recibir orden de compra</div>
+  <div class="caja cab">
+    <div class="emp">
+      <div class="n">{{ p.empresa.nombre or 'D PLASTICOS EDISON SRL' }}</div>
+      {% if p.empresa.direccion %}<div>{{ p.empresa.direccion }}</div>{% endif %}
+      {% if p.empresa.telefonos %}<div><span class="k">Teléfonos:</span> {{ p.empresa.telefonos }}</div>{% endif %}
+      {% if p.empresa.correo %}<div><span class="k">e-Mail:</span> {{ p.empresa.correo }}</div>{% endif %}
+      {% if p.empresa.rnc %}<div><span class="k">RNC</span> {{ p.empresa.rnc }}</div>{% endif %}
+    </div>
+    <div class="oc">
+      <div class="d">
+        <b>ORDEN NÚMERO:</b> <span style="font-size:16px">{{ p.orden }}</span>
+        <b>FECHA DE EMISIÓN:</b> {{ p.fecha_texto or '' }}
+        <b>ALMACÉN:</b> {{ p.almacen }}
+      </div>
+      <div class="qr"><img src="{{ p.qr }}" alt="QR para avisar que el camión va de camino"><div class="t">Chofer: al salir, escanee</div><div class="u">{{ p.url }}</div></div>
+    </div>
+  </div>
+  <div class="caja prov">
+    <div><span class="k">Proveedor:</span> {{ p.proveedor_id }} &nbsp; {{ p.proveedor_nombre }}</div>
+    <div><span class="k">RNC:</span> {{ p.rnc or '' }}</div>
+    <div><span class="k">Dirección:</span> {{ p.direccion or '' }}</div>
+    <div><span class="k">Teléfonos:</span> {{ p.telefonos or '' }}</div>
+  </div>
+  <table>
+    <tr><th>ID</th><th>Artículo ID</th><th>Descripción del artículo</th><th class="n">Cajas</th><th class="n">Ordenado</th><th class="n">Ya recibido</th><th class="n">Pendiente</th></tr>
+    {% for l in p.lineas %}
+    <tr>
+      <td>{{ loop.index }}</td><td>{{ l.articulo }}</td><td>{{ l.descripcion }}</td>
+      <td class="n">{{ '%g'|format(l.cajas) if l.cajas else '' }}</td>
+      <td class="n">{{ '%g'|format(l.cantidad) if l.cantidad is not none else '' }}</td>
+      <td class="n">{{ '%g'|format(l.recibido) if l.recibido else '' }}</td>
+      <td class="n"><b>{{ '%g'|format(l.pendiente) if l.pendiente is not none else '' }}</b></td>
+    </tr>
+    {% endfor %}
+    {% if not p.lineas %}<tr><td colspan="7">Sin detalle de líneas.</td></tr>{% endif %}
+  </table>
+  {% if p.fuente == 'esperadas' %}<div style="font-size:11px;color:#555">Líneas según lo esperado en el WMS (el SIC no estaba disponible al imprimir).</div>{% endif %}
+  <div class="firmas"><div>Recibido por:</div><div>Revisado por:</div></div>
+  <div class="chofer"><b>Para el chofer:</b> al salir hacia el almacén, escanee el código con el celular y marque «Voy de camino». Así el almacén sabe que viene y qué trae. <b>No asegura turno:</b> al llegar, escanee el QR de la puerta del almacén para tomar su turno.</div>
+</main>
+</body>
+</html>

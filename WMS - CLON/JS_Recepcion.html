@@ -1,0 +1,367 @@
+<script>
+    /**
+     * ============================================================================
+     * LÓGICA DE RECEPCIÓN (FRONTEND) V16.2
+     * ============================================================================
+     * Corrección: Carga segura de sucursales y texto de botón fijo.
+     */
+
+    let cacheSucursales = [];
+
+    // --- INICIALIZACIÓN SEGURA ---
+    // Esperamos a que todo el contenido cargue para llamar al backend
+    function initRecepcion() {
+        if (typeof runGoogleScript !== 'function') {
+            // Si Global_JS aun no carga, reintentar en 500ms
+            setTimeout(initRecepcion, 500);
+            return;
+        }
+        
+        runGoogleScript('getSucursalesVirtuales')
+            .then(res => {
+                cacheSucursales = res || [];
+                console.log("Sucursales cargadas:", cacheSucursales.length);
+            })
+            .catch(e => console.error("Error init recepcion:", e));
+    }
+
+    // Disparar inicialización
+    document.addEventListener('DOMContentLoaded', initRecepcion);
+
+    // --- BÚSQUEDA UNIFICADA (Proveedores + Sucursales) ---
+    function filtrarProveedoresUI() {
+        const txt = document.getElementById('inputProvRec').value.toLowerCase();
+        const list = document.getElementById('listProvRec');
+        list.innerHTML = '';
+
+        if(txt.length < 2) { 
+            list.classList.add('hidden'); 
+            return; 
+        }
+
+        // FUSIONAR: Sucursales + Proveedores (Global Cache)
+        // Nota: cacheProveedores viene de Global_JS
+        const fuenteDatos = [...cacheSucursales, ...cacheProveedores];
+
+        const matches = fuenteDatos.filter(p => 
+            p.nombre.toLowerCase().includes(txt) || 
+            String(p.id).includes(txt)
+        ).slice(0, 15); 
+        
+        if(matches.length > 0) list.classList.remove('hidden');
+        else list.classList.add('hidden');
+
+        matches.forEach(p => {
+            const d = document.createElement('div');
+            d.className = "p-3 hover:bg-slate-50 cursor-pointer border-b text-sm transition text-slate-700 flex items-center gap-3";
+            
+            // Iconografía para distinguir
+            const esSucursal = String(p.id).length <= 4 && !isNaN(p.id); 
+            const icon = esSucursal 
+                ? '<i class="fa-solid fa-building text-orange-500 bg-orange-100 p-1.5 rounded"></i>' 
+                : '<i class="fa-solid fa-truck text-blue-500 bg-blue-50 p-1.5 rounded"></i>';
+
+            d.innerHTML = `
+                ${icon}
+                <div>
+                    <div class="font-bold leading-tight">${p.nombre}</div>
+                    <div class="text-[10px] text-slate-400 font-mono">ID: ${p.id}</div>
+                </div>
+            `;
+            
+            d.onclick = () => { 
+                document.getElementById('inputProvRec').value = p.nombre; 
+                document.getElementById('inputProvRec').dataset.id = p.id; 
+                list.classList.add('hidden'); 
+                
+                const btn = document.getElementById('btnCargarOrdenes');
+                btn.disabled = false;
+                // Mantenemos el texto original fijo, no se cambia dinámicamente
+                btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-down mr-2"></i> Cargar OCs';
+                btn.focus();
+            };
+            list.appendChild(d);
+        });
+    }
+
+    // --- CARGA DE ÓRDENES / TRASLADOS (Backend Call) ---
+    async function cargarOrdenes() {
+        const pid = document.getElementById('inputProvRec').dataset.id;
+        const suc = document.getElementById('globalSucursal').value;
+        const btn = document.getElementById('btnCargarOrdenes');
+        
+        if(!pid || !suc) return alert("Seleccione proveedor/origen y su almacén de destino.");
+        
+        // Determinar si es sucursal solo para el mensaje de carga (UX temporal)
+        const esSucursal = String(pid).length <= 4 && !isNaN(pid);
+        const loadingText = esSucursal ? "Buscando Traslados..." : "Descargando OCs...";
+
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> ${loadingText}`;
+        
+        try {
+            // 1. Cargar productos del proveedor/origen en paralelo (para el buscador 'Extra')
+            runGoogleScript('getProductosProveedor', pid).then(res => cacheProductosProveedor = res);
+            
+            // 2. Cargar Órdenes o Traslados (El Backend decide qué buscar según el ID)
+            const res = await runGoogleScript('getOrdenesPendientes', pid, suc);
+            
+            itemsRecepcionRaw = res || [];
+            renderTablaRecepcionConsolidada(itemsRecepcionRaw, esSucursal);
+
+        } catch (e) {
+            console.error(e);
+            alert("Error cargando datos: " + e.message);
+        } finally {
+            btn.disabled = false;
+            // Restaurar texto original al finalizar
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-down mr-2"></i> Cargar OCs';
+        }
+    }
+
+    function renderTablaRecepcionConsolidada(raw, esModoTraslado) {
+        const tb = document.getElementById('tablaRecepcionBody');
+        tb.innerHTML = '';
+        
+        if(raw.length === 0) { 
+            const msg = esModoTraslado 
+                ? "No hay traslados en tránsito desde este origen (últimos 60 días)." 
+                : "No hay órdenes pendientes para este proveedor (últimos 90 días).";
+            
+            tb.innerHTML = `<tr><td colspan="5" class="p-10 text-center text-slate-400">
+                <i class="fa-regular fa-folder-open text-3xl mb-2 text-slate-200 block"></i>
+                ${msg}
+            </td></tr>`; 
+            return; 
+        }
+
+        // Agrupar por OrdenID (o TransaccionID)
+        const map = {};
+        raw.forEach(i => { 
+            if(!map[i.ordenId]) {
+                map[i.ordenId] = { 
+                    id: i.ordenId, 
+                    ref: i.referencia, 
+                    date: i.fecha, 
+                    tipo: i.tipo || 'PO', // 'PO' o 'TRASLADO'
+                    totalItems: 0 
+                }; 
+            }
+            map[i.ordenId].totalItems++;
+        });
+
+        Object.values(map).forEach(o => {
+            // Estilo diferente para Traslados (Badge TRF)
+            const badgeTipo = o.tipo === 'TRASLADO'
+                ? '<span class="bg-orange-100 text-orange-700 text-[10px] px-2 py-0.5 rounded border border-orange-200 font-bold ml-2">TRF</span>'
+                : '';
+
+            tb.innerHTML += `
+            <tr class="hover:bg-blue-50 border-b border-slate-100 transition group">
+                <td class="p-4 text-center">
+                    <input type="checkbox" value="${o.id}" class="chk-rec w-5 h-5 cursor-pointer accent-blue-600 rounded border-slate-300" onchange="calcSelRec()">
+                </td>
+                <td class="p-4">
+                    <span class="font-bold text-slate-800 group-hover:text-blue-700">${o.id}</span>
+                    ${badgeTipo}
+                </td>
+                <td class="p-4 text-sm text-slate-600 font-medium">${o.ref || '-'}</td>
+                <td class="p-4 text-sm text-slate-500 font-mono">${o.date}</td>
+                <td class="p-4 text-right">
+                    <span class="bg-slate-100 text-slate-600 py-1 px-3 rounded-full text-xs font-bold border border-slate-200">
+                        ${o.totalItems} Items
+                    </span>
+                </td>
+            </tr>`;
+        });
+    }
+
+    // --- SELECCIÓN Y MODAL ---
+    function calcSelRec() {
+        const c = document.querySelectorAll('.chk-rec:checked').length;
+        document.getElementById('count-sel-rec').innerText = c;
+        const btn = document.getElementById('btnProcesarRec');
+        
+        if(c > 0) { 
+            btn.disabled = false; 
+            btn.classList.remove('opacity-0', 'scale-50'); 
+        } else { 
+            btn.disabled = true; 
+            btn.classList.add('opacity-0', 'scale-50'); 
+        }
+    }
+
+    function toggleAllRec(master) { 
+        document.querySelectorAll('.chk-rec').forEach(c => c.checked = master.checked);
+        calcSelRec(); 
+    }
+    
+    // Abre el modal (definido en Modal_PreRecepcion.html)
+    function abrirModalPreRecepcion() {
+        const ids = Array.from(document.querySelectorAll('.chk-rec:checked')).map(c => c.value);
+        if(ids.length === 0) return;
+
+        itemsPreRecepcionSeleccionados = []; // Reset global
+        
+        // Consolidar items de las órdenes seleccionadas
+        itemsRecepcionRaw.forEach(i => {
+            if(ids.includes(i.ordenId)) {
+                // Buscar si ya existe el artículo en la lista (para sumar cantidades)
+                let ex = itemsPreRecepcionSeleccionados.find(x => x.articuloId === i.articuloId);
+                
+                if(ex) { 
+                    ex.cantidadEsperada += i.pendiente; 
+                    ex.ordenes.push({orden: i.ordenId}); 
+                } else { 
+                    itemsPreRecepcionSeleccionados.push({ 
+                        articuloId: i.articuloId, 
+                        descripcion: i.descripcion, 
+                        cantidadEsperada: i.pendiente, 
+                        tipo: i.tipo || 'PO', 
+                        ordenes: [{orden: i.ordenId}] 
+                    });
+                }
+            }
+        });
+        
+        renderPreRecepcion(); 
+        document.getElementById('modalPreRecepcion').classList.remove('hidden');
+    }
+
+    // Renderiza la tabla dentro del Modal
+    function renderPreRecepcion() {
+        const tb = document.getElementById('listaPreRecepcion');
+        tb.innerHTML = '';
+        
+        itemsPreRecepcionSeleccionados.forEach((i, idx) => {
+            let badge = '<span class="bg-blue-100 text-blue-800 text-[10px] px-2 py-0.5 rounded font-bold border border-blue-200">PO</span>';
+            if (i.tipo === 'EXTRA') badge = '<span class="bg-yellow-100 text-yellow-800 text-[10px] px-2 py-0.5 rounded font-bold border border-yellow-200">EXTRA</span>';
+            if (i.tipo === 'TRASLADO') badge = '<span class="bg-orange-100 text-orange-800 text-[10px] px-2 py-0.5 rounded font-bold border border-orange-200">TRF</span>';
+            
+            tb.innerHTML += `
+            <tr class="border-b hover:bg-slate-50 transition">
+                <td class="p-3 text-center">${badge}</td>
+                <td class="p-3 font-mono text-xs text-slate-500 font-bold">${i.articuloId}</td>
+                <td class="p-3 text-sm font-semibold text-slate-700">${i.descripcion}</td>
+                <td class="p-3 text-right font-mono font-bold text-slate-800">${formatNumber(i.cantidadEsperada)}</td>
+                <td class="p-3 text-center">
+                    <button onclick="borrarItemPre(${idx})" class="text-slate-400 hover:text-red-500 transition">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </td>
+            </tr>`;
+        });
+    }
+
+    function borrarItemPre(idx) { 
+        itemsPreRecepcionSeleccionados.splice(idx, 1); 
+        renderPreRecepcion();
+    }
+
+    // --- LÓGICA DE ITEMS "EXTRA" (Modal) ---
+    function filtrarExtra() {
+        const txt = document.getElementById('inputExtra').value.toLowerCase();
+        const list = document.getElementById('listExtra'); 
+        list.innerHTML = '';
+
+        if(txt.length < 3) { list.classList.add('hidden'); return; }
+
+        // Busca en cacheProductosProveedor (cargado al abrir órdenes)
+        const matches = cacheProductosProveedor.filter(p => 
+            p.descripcion.toLowerCase().includes(txt) || p.articuloId.toLowerCase().includes(txt)
+        ).slice(0, 10);
+        
+        if(matches.length > 0) list.classList.remove('hidden');
+
+        matches.forEach(p => {
+            const d = document.createElement('div'); 
+            d.className = "p-2.5 hover:bg-blue-50 cursor-pointer border-b text-sm transition"; 
+            d.innerHTML = `<span class="font-bold text-blue-600 font-mono text-xs">${p.articuloId}</span> <span class="text-slate-700">${p.descripcion}</span>`;
+            
+            d.onclick = () => { 
+                agregarExtra(p); 
+                document.getElementById('inputExtra').value = ''; 
+                list.classList.add('hidden'); 
+            }; 
+            list.appendChild(d);
+        });
+    }
+
+    function agregarExtra(p) {
+        if(itemsPreRecepcionSeleccionados.find(i => i.articuloId === p.articuloId)) {
+            return alert("El producto ya está en la lista.");
+        }
+        itemsPreRecepcionSeleccionados.unshift({ 
+            articuloId: p.articuloId, 
+            descripcion: p.descripcion, 
+            cantidadEsperada: 0, // Extra empieza en 0
+            tipo: 'EXTRA', 
+            ordenes: [] 
+        });
+        renderPreRecepcion();
+    }
+
+    // --- ACCIÓN FINAL: CREAR TAREA ---
+    async function crearTareaRecepcion() {
+        const prov = document.getElementById('inputProvRec').value;
+        const suc = document.getElementById('globalSucursal').value;
+        
+        if(itemsPreRecepcionSeleccionados.length === 0) return alert("Lista vacía");
+
+        showLoader(true);
+        try {
+            // Llamada al Backend (Controller_Recepcion.gs)
+            const r = await runGoogleScript('crearTareaRecepcion', itemsPreRecepcionSeleccionados, prov, suc, currentUser.id);
+            
+            showLoader(false);
+            if(r.success){ 
+                document.getElementById('modalPreRecepcion').classList.add('hidden');
+                
+                // Redirigir a "Mis Tareas"
+                nav('conteo'); 
+                
+                // Si la función cargarMisTareas existe (en JS_Tareas), la llamamos
+                if(typeof cargarMisTareas === 'function') cargarMisTareas();
+                
+            } else {
+                alert(r.msg);
+            }
+        } catch(e) {
+            showLoader(false);
+            alert("Error creando tarea: " + e.message);
+        }
+    }
+
+    // --- NUEVO: REPORTE DE TRÁNSITO ---
+    async function solicitarReporteTransito() {
+        // 1. Obtener almacén activo
+        const suc = document.getElementById('globalSucursal').value;
+        if (!suc) return alert("Error: No se ha detectado el almacén activo.");
+
+        // 2. Sugerir correo (si existe usuario logueado)
+        const emailDefault = currentUser ? currentUser.email : "";
+        
+        // 3. Pedir confirmación / destino
+        const destino = prompt("📧 Enviar Reporte de Tránsito (Incoming)\n\nIngrese el correo destino (deje vacío para cancelar):", emailDefault);
+        
+        if (destino === null) return; // Cancelado por usuario
+        if (!destino.trim()) return;  // Aceptó vacío
+
+        showLoader(true);
+        try {
+            // 4. Llamada al backend (Controller_Recepcion.gs)
+            const res = await runGoogleScript('enviarReporteTransito', suc, destino);
+            
+            showLoader(false);
+            if (res.success) {
+                alert("✅ " + res.msg);
+            } else {
+                alert("⚠️ " + res.msg);
+            }
+        } catch (e) {
+            showLoader(false);
+            console.error(e);
+            alert("Error enviando reporte: " + e.message);
+        }
+    }
+</script>

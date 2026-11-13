@@ -1,0 +1,20 @@
+{% extends "app/base.html" %}
+{% block titulo %}Conteos · Recepción{% endblock %}
+{% block cabecera %}Conteos del estante{% endblock %}
+{% block contexto %}<span class="ctx">almacén {{ almacen }} · por tomar o en curso</span>{% endblock %}
+{% block cuerpo %}
+{# L2 (05/11): una línea por conteo (qué es, de quién, el turno) con un solo botón; sin el número del conteo #}
+{% if not conteos %}<div class="tarjeta"><p style="margin:0">Nada por contar.</p></div>
+{% else %}
+<div class="tarjeta">
+  {% for c in conteos %}
+  {% set mio = c.asignado_a == perfil.usuario_id %}
+  <div class="linea" data-conteo="{{ c.conteo_id }}">
+    <div class="que">{% if c.rec_id %}<a href="{{ url_for('app.recepcion', rec_id=c.rec_id) }}" style="color:inherit;text-decoration:none">{% elif c.viaje_id %}<a href="{{ url_for('app.viaje', viaje_id=c.viaje_id) }}" style="color:inherit;text-decoration:none">{% endif %}<b>{{ 'Recuento' if c.tipo == 'recuento' else ('Conteo previo' if c.provisional else 'Estante') }} · {{ c.proveedor_nombre }}</b>{% if c.rec_id or c.viaje_id %}</a>{% endif %}
+      <span class="sombra">{% if c.turno_numero %}Turno {{ c.turno_numero }} · {% elif c.provisional %}viene de camino · {% endif %}{{ c.n_lineas }} producto{{ '' if c.n_lineas == 1 else 's' }} · {{ piso_conteo(c.estado) }}{% if c.asignado_nombre and not mio %} · {{ c.asignado_nombre.split(' ')[0] }}{% elif mio %} · usted{% endif %}</span></div>
+    <a class="boton{% if c.estado != 'Por tomar' and not mio %} sec{% endif %}" href="{{ url_for('app.conteo', conteo_id=c.conteo_id) }}">{{ 'Tomar' if c.estado == 'Por tomar' else ('Continuar' if mio else 'Ver') }}</a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

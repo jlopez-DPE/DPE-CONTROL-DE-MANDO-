@@ -1,0 +1,65 @@
+{% extends "app/base.html" %}
+{% block titulo %}Vínculos · Recepción{% endblock %}
+{% block cuerpo %}
+<div class="tarjeta">
+  <h1>Vínculos de Telegram y funciones</h1>
+  <p class="sombra">Los usuarios vienen del WMS. Aquí: el código para vincular Telegram y las funciones.</p>
+  {% if mensaje %}<p class="aviso ok">{{ mensaje }}</p>{% endif %}
+  {% if error %}<p class="aviso mal" data-error-funcion>{{ error }}</p>{% endif %}
+  {% if conflictos %}
+  {# 06/11: lo que ya estaba en la base y choca con la regla del auditor: se lista, no se quita solo #}
+  <div class="aviso mal" data-conflictos="{{ conflictos|length }}">
+    <b>Funciones que chocan con la regla</b> (el auditor no puede ser del almacén). No se quitan solas: quite la que sobra abajo.
+    {% for c in conflictos %}<div>{{ c.nombre }} <span class="sombra">#{{ c.usuario_id }} · {{ c.rol or 'sin rol' }}</span>: {{ c.motivo }} ({{ c.funciones }})</div>{% endfor %}
+  </div>
+  {% endif %}
+  {% if codigo %}
+    <div class="aviso ok">
+      <div>Código para <b>{{ para }}</b> · vale 15 minutos, una vez. Que lo mande al bot:</div>
+      <div class="codigo">{{ codigo }}</div>
+      <div class="sombra">o escriba <code>/vincular {{ codigo }}</code>{% if bot %}, o abra <code>https://t.me/{{ bot }}?start=v_{{ codigo }}</code>{% endif %}</div>
+    </div>
+  {% endif %}
+</div>
+{% for f in filas %}
+<div class="tarjeta" style="{% if not f.usuario.activo %}opacity:.6{% endif %}">
+  <div class="fila" style="justify-content:space-between">
+    <div><b>{{ f.usuario.nombre }}</b> <span class="sombra">#{{ f.usuario.usuario_id }} · {{ f.usuario.rol or 'sin rol' }} · {{ f.usuario.almacenes or 'sin almacenes' }}{% if not f.usuario.activo %} · INACTIVO{% endif %}</span></div>
+    <div>
+      {% if f.vinculo %}<span class="etiqueta">Telegram: {{ f.vinculo.telegram_nombre or f.vinculo.telegram_id }}</span>{% else %}<span class="etiqueta">sin Telegram</span>{% endif %}
+      {% if f.codigo %}<span class="etiqueta">código vigente {{ f.codigo.codigo }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="fila" style="margin-top:8px">
+    {% if f.usuario.activo %}
+    <form method="post" action="{{ url_for('app.vinculos_codigo') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="usuario_id" value="{{ f.usuario.usuario_id }}"><button class="sec">{{ 'Nuevo código' if f.vinculo else 'Generar código' }}</button></form>
+    {% endif %}
+    {% if f.vinculo %}
+    <form method="post" action="{{ url_for('app.vinculos_desvincular') }}" onsubmit="return confirm('¿Desvincular a {{ f.usuario.nombre }}? Pierde el acceso al bot y a la mini app.')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="usuario_id" value="{{ f.usuario.usuario_id }}"><button class="peligro">Desvincular</button></form>
+    {% endif %}
+  </div>
+  <div style="margin-top:8px">
+    <span class="sombra">Funciones:</span>
+    {% for fn in f.funciones %}
+      <form method="post" action="{{ url_for('app.vinculos_funcion') }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="usuario_id" value="{{ f.usuario.usuario_id }}"><input type="hidden" name="funcion" value="{{ fn.funcion }}"><input type="hidden" name="accion" value="quitar">
+        <span class="etiqueta">{{ fn.funcion }}{% if fn.almacenes %} ({{ fn.almacenes }}){% endif %} <button class="sec" style="padding:0 6px;font-size:12px" title="quitar">×</button></span></form>
+    {% else %}<span class="etiqueta">ninguna</span>{% endfor %}
+    {% if f.funciones | selectattr('funcion', 'equalto', 'encargado') | list %}
+    {# 07/11: el encargado ausente hasta una fecha; si faltan todos los del almacén, confirma quien contó la llegada #}
+    {% set aus = (ausentes or {}).get(f.usuario.usuario_id) %}
+    <form method="post" action="{{ url_for('app.ausencia') }}" class="fila" style="margin-top:6px" data-ausencia="{{ f.usuario.usuario_id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="usuario_id" value="{{ f.usuario.usuario_id }}"><input type="hidden" name="volver" value="vinculos">
+      {% if aus %}<span class="etiqueta mal">ausente hasta el {{ aus[8:10] }}/{{ aus[5:7] }}</span><input type="hidden" name="accion" value="quitar"><button class="sec">Quitar la ausencia</button>
+      {% else %}<span class="sombra">Ausente hasta</span><input type="date" name="hasta" min="{{ hoy }}" value="{{ hoy }}" required><button class="sec">Marcar ausente</button>{% endif %}
+    </form>
+    {% endif %}
+    {% if f.usuario.activo %}
+    <form method="post" action="{{ url_for('app.vinculos_funcion') }}" class="fila" style="margin-top:6px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="usuario_id" value="{{ f.usuario.usuario_id }}">
+      <select name="funcion">{% for fn in funciones %}<option value="{{ fn }}">{{ fn }}</option>{% endfor %}</select>
+      <input type="text" name="almacenes" placeholder="almacenes (vacío = todos)" size="18">
+      <button class="sec">Asignar</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

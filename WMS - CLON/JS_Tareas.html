@@ -1,0 +1,194 @@
+<script>
+    /**
+     * ============================================================================
+     * LÓGICA: MIS TAREAS (JS_Tareas.html) - VERSIÓN 4 COLUMNAS
+     * ============================================================================
+     */
+
+    let filtroTiempoActivo = '45dias';
+
+    function setFiltroTiempo(filtro) {
+        filtroTiempoActivo = filtro;
+        document.querySelectorAll('.chip-periodo').forEach(c => {
+            c.classList.remove('bg-blue-600', 'text-white', 'border-blue-500');
+            c.classList.add('bg-white', 'text-slate-600', 'border-slate-300');
+        });
+        const chip = document.getElementById('chip-' + filtro);
+        if (chip) {
+            chip.classList.remove('bg-white', 'text-slate-600', 'border-slate-300');
+            chip.classList.add('bg-blue-600', 'text-white', 'border-blue-500');
+        }
+        cargarMisTareas();
+    }
+
+    async function cargarMisTareas() {
+        // Leer el almacén activo del selector global del sidebar
+        const almacenActivo = document.getElementById('globalSucursal')?.value || '';
+
+        // Actualizar el indicador de filtro en el header de la vista
+        const indicador = document.getElementById('tareas-almacen-label');
+        if (indicador) {
+            indicador.innerText = almacenActivo
+                ? `Almacén ${almacenActivo} — Activos · Todos los finalizados`
+                : 'Todos los almacenes';
+        }
+
+        const cols = ['col-recepciones', 'col-ciclicos', 'col-recuentos', 'col-finalizados'];
+        cols.forEach(c => {
+            const el = document.getElementById(c);
+            if(el) el.innerHTML = '<div class="flex justify-center p-8"><div class="loader w-6 h-6 border-2"></div></div>';
+        });
+
+        try {
+            // Pasar el almacén activo: el backend filtra activos por almacén,
+            // pero siempre devuelve todos los finalizados/cancelados del usuario
+            const list = await runGoogleScript('obtenerMisConteos', currentUser.id, almacenActivo, filtroTiempoActivo);
+            renderTareas(list);
+        } catch (error) {
+            console.error("Error cargando tareas:", error);
+            cols.forEach(c => {
+                const el = document.getElementById(c);
+                if(el) el.innerHTML = '<div class="text-red-400 text-xs p-4 text-center">Error de conexión</div>';
+            });
+        }
+    }
+
+    function renderTareas(lista) {
+        // Referencias a las 4 columnas
+        const colRec = document.getElementById('col-recepciones');
+        const colCic = document.getElementById('col-ciclicos');
+        const colRct = document.getElementById('col-recuentos'); // Nueva
+        const colFin = document.getElementById('col-finalizados');
+        
+        if(!colRec || !colCic || !colRct || !colFin) return;
+
+        // Limpiar
+        colRec.innerHTML = ''; colCic.innerHTML = ''; colRct.innerHTML = ''; colFin.innerHTML = '';
+        
+        let cRec = 0, cCic = 0, cRct = 0, cFin = 0;
+
+        if (!lista || lista.length === 0) {
+            // Mensaje vacío en todas si no hay nada
+            [colRec, colCic, colRct, colFin].forEach(c => c.innerHTML = '<div class="text-center p-8 text-slate-300 text-[10px] italic">Vacío</div>');
+            updateBadges({r:0, c:0, t:0, f:0});
+            return;
+        }
+
+        lista.forEach(t => {
+            // Estados finalizados: todo lo que va a la columna FINALIZADOS
+            const ESTADOS_FINALES = new Set([
+                'Finalizado', 'Cerrado', 'Cerrado con Ajuste', 'Cancelado',
+                'Cancelado - No Cumplimiento', 'Exportado ERP', 'Completado', 'Ajustado'
+            ]);
+            const esCancelado = (t.estado === 'Cancelado' || t.estado === 'Cancelado - No Cumplimiento');
+            const esFinalizado = ESTADOS_FINALES.has(t.estado);
+
+            const card = document.createElement('div');
+
+            // Estilos de borde según tipo
+            let borderClass = 'border-l-emerald-500'; // Default Ciclico
+            if (t.tipo === 'Recepcion') borderClass = 'border-l-blue-500';
+            if (t.tipo === 'Recuento') borderClass = 'border-l-orange-500';
+
+            let opacityClass = '';
+            if (t.estado === 'Cancelado - No Cumplimiento') {
+                borderClass = 'border-l-red-600';
+                opacityClass = 'opacity-60 grayscale-[0.3]';
+            } else if (esCancelado) {
+                borderClass = 'border-l-red-400';
+                opacityClass = 'opacity-50 grayscale-[0.5]';
+            } else if (esFinalizado) {
+                borderClass = 'border-l-slate-400';
+                opacityClass = 'opacity-60 grayscale-[0.8]';
+            }
+
+            card.className = `bg-white p-3 rounded-lg shadow-sm border border-slate-200 border-l-4 cursor-pointer hover:shadow-md hover:translate-y-[-2px] transition group relative ${borderClass} ${opacityClass}`;
+
+            // Badge de tiempo transcurrido (solo tareas activas)
+            let tiempoBadge = '';
+            if (!esFinalizado && t.horasAbierto !== null && t.horasAbierto !== undefined) {
+                if (t.horasAbierto >= 96) {
+                    tiempoBadge = `<span class="absolute top-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-600 border border-red-200 animate-pulse">🔴 ${t.horasAbierto}h</span>`;
+                } else if (t.horasAbierto >= 72) {
+                    tiempoBadge = `<span class="absolute top-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-50 text-red-500 border border-red-200">🔴 ${t.horasAbierto}h</span>`;
+                } else if (t.horasAbierto >= 48) {
+                    tiempoBadge = `<span class="absolute top-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">⚠ ${t.horasAbierto}h</span>`;
+                }
+            }
+
+            // Badge de estado
+            let estadoLabel = t.estado;
+            if (t.estado === 'Cancelado - No Cumplimiento') estadoLabel = 'CANCELADO AUTOMÁTICO';
+            const estadoBadge = esCancelado
+                ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-red-100 text-red-600">${estadoLabel}</span>`
+                : `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider ${esFinalizado ? 'bg-slate-100 text-slate-500' : 'bg-slate-50 text-slate-700'}">${t.estado}</span>`;
+
+            // Corte 2, F7: la REC (o el recuento) que lleva el servicio de recepción: insignia y solo lectura.
+            const servicioBadge = t.servicio
+                ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-sky-100 text-sky-700 border border-sky-200 ml-1" title="La lleva el servicio de recepción (mini app): aquí es de solo lectura"><i class="fa-brands fa-telegram"></i> mini app</span>`
+                : '';
+
+            card.innerHTML = `
+                ${tiempoBadge}
+                <div class="flex justify-between items-start mb-1 ${tiempoBadge ? 'pr-16' : ''}">
+                    <span class="text-[9px] text-slate-400 font-mono tracking-tighter">${t.id}</span>
+                    <span class="text-[9px] text-slate-400">${t.fecha ? t.fecha.split(' ')[0] : ''}</span>
+                </div>
+
+                <h4 class="font-bold text-slate-800 text-xs mb-2 leading-tight group-hover:text-blue-700 transition line-clamp-2">
+                    ${t.referencia}
+                </h4>
+
+                <div class="flex justify-between items-center border-t border-slate-50 pt-2">
+                    <span class="text-[10px] font-medium text-slate-500">
+                        ${t.itemsCount || '0'} items
+                    </span>
+                    ${estadoBadge}${servicioBadge}
+                </div>
+            `;
+
+            card.onclick = () => {
+                window.currentTaskServicio = !!t.servicio;
+                if(esFinalizado || t.servicio) {
+                    abrirTarea(t.id, t.referencia, t.estado, true); 
+                } else {
+                    abrirTarea(t.id, t.referencia, t.estado, false);
+                }
+            };
+
+            // DISTRIBUCIÓN LÓGICA
+            if (esFinalizado) {
+                colFin.appendChild(card);
+                cFin++;
+            } else if (t.tipo === 'Recepcion') {
+                colRec.appendChild(card);
+                cRec++;
+            } else if (t.tipo === 'Recuento') {
+                colRct.appendChild(card);
+                cRct++;
+            } else {
+                colCic.appendChild(card);
+                cCic++;
+            }
+        });
+
+        updateBadges({ r: cRec, c: cCic, t: cRct, f: cFin });
+    }
+
+    function updateBadges(counts) {
+        const setTxt = (id, val) => { const el = document.getElementById(id); if(el) el.innerText = val; };
+        setTxt('count-rec', counts.r);
+        setTxt('count-cic', counts.c);
+        setTxt('count-rct', counts.t);
+        setTxt('count-fin', counts.f);
+    }
+
+    function abrirTarea(id, ref, estado, readOnly) {
+        currentTaskId = id;
+        currentTaskStatus = estado;
+        nav('ejecucion');
+        if (typeof cargarDatosEjecucion === 'function') {
+            cargarDatosEjecucion(id, ref, estado, readOnly);
+        }
+    }
+</script>

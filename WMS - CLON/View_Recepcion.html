@@ -1,0 +1,89 @@
+<section id="view-recepcion" class="view-section hidden-view">
+    
+    <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+        <h2 class="text-2xl font-bold text-slate-800">Recepción de Mercancía</h2>
+        
+        <button onclick="solicitarReporteTransito()" class="text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 px-4 py-2 rounded-lg transition text-xs font-bold flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-envelope"></i> Reporte Tránsito
+        </button>
+    </div>
+
+    <!-- Turnos de llegada (etapa 2): la cola va primero; la pantalla de siempre queda en «Recepción sin turno». -->
+    <style>
+        .rec-tab { padding: 8px 16px; border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 700; color: #64748b; border: 1px solid transparent; border-bottom: 0; }
+        .rec-tab-activa { color: #1e40af; background: #fff; border-color: #e2e8f0; }
+    </style>
+    <div class="flex gap-1 border-b border-slate-200 mb-4">
+        <button id="rec-tab-btn-cola" class="rec-tab rec-tab-activa" onclick="recMostrarTab('cola')"><i class="fa-solid fa-people-line mr-1"></i> Cola de llegadas</button>
+        <button id="rec-tab-btn-manual" class="rec-tab" onclick="recMostrarTab('manual')"><i class="fa-solid fa-dolly mr-1"></i> Recepción sin turno</button>
+        <button id="rec-tab-btn-diferencias" class="rec-tab" onclick="recMostrarTab('diferencias')"><i class="fa-solid fa-scale-unbalanced mr-1"></i> Diferencias</button>
+    </div>
+    <div id="rec-tab-cola">
+        <?!= include('View_Turnos'); ?>
+    </div>
+    <div id="rec-tab-diferencias" class="hidden">
+        <?!= include('View_Diferencias'); ?>
+    </div>
+
+    <div id="rec-tab-manual" class="hidden">
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-2">Buscar Proveedor</label>
+        <div class="flex flex-col md:flex-row gap-3">
+            <div class="relative flex-1">
+                <input id="inputProvRec" 
+                       class="w-full border-slate-300 border rounded-lg pl-10 p-3 text-sm focus:ring-2 focus:ring-blue-100 outline-none transition" 
+                       placeholder="Escriba el nombre del proveedor..." 
+                       oninput="filtrarProveedoresUI()"
+                       autocomplete="off">
+                <i class="fa-solid fa-search absolute left-3 top-3.5 text-slate-400"></i>
+                
+                <div id="listProvRec" class="hidden absolute z-50 w-full bg-white border border-slate-200 rounded-lg shadow-xl mt-1 max-h-60 overflow-y-auto custom-scroll">
+                    </div>
+            </div>
+            
+            <button onclick="cargarOrdenes()" id="btnCargarOrdenes" 
+                    class="bg-slate-800 hover:bg-slate-900 text-white px-6 py-3 rounded-lg font-bold text-sm disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm" 
+                    disabled>
+                <i class="fa-solid fa-cloud-arrow-down mr-2"></i> Cargar OCs
+            </button>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative min-h-[300px]">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 font-bold uppercase text-xs border-b border-slate-200">
+                    <tr>
+                        <th class="p-4 w-12 text-center">
+                            <input type="checkbox" class="w-4 h-4 rounded cursor-pointer accent-blue-600" onchange="toggleAllRec(this)">
+                        </th>
+                        <th class="p-4">Orden Compra</th>
+                        <th class="p-4">Referencia</th>
+                        <th class="p-4">Fecha</th>
+                        <th class="p-4 text-right">Items Pendientes</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaRecepcionBody" class="divide-y divide-slate-100">
+                    <tr>
+                        <td colspan="5" class="p-10 text-center text-slate-400 flex flex-col items-center gap-2">
+                            <i class="fa-solid fa-arrow-up text-2xl text-slate-300"></i>
+                            <span>Seleccione un proveedor para ver sus órdenes pendientes.</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div id="msgRecepcion" class="hidden absolute inset-0 bg-white/50 flex items-center justify-center font-bold text-slate-500"></div>
+    </div>
+
+    <button id="btnProcesarRec" onclick="abrirModalPreRecepcion()" 
+            class="fixed bottom-6 right-6 bg-green-600 text-white px-6 py-3 rounded-full shadow-lg shadow-green-200 font-bold hover:scale-105 hover:bg-green-700 transition disabled:opacity-0 disabled:scale-50 transform duration-300 z-30 flex items-center gap-2" 
+            disabled>
+        <span>Procesar</span>
+        <span id="count-sel-rec" class="bg-white text-green-700 px-2 py-0.5 rounded-full text-xs">0</span>
+    </button>
+    </div><!-- /rec-tab-manual -->
+</section>
+
+<?!= include('JS_Recepcion'); ?>

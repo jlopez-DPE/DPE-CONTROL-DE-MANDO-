@@ -1,0 +1,310 @@
+{
+  "nota": "Los casos del juicio del latido (etapa 6, F5). Los corren probar_salud.js (el código de los nodos del flujo) y banco_vigilante_salud.py (juez_salud.py), y el banco compara lo que deciden los dos. Las horas son de la empresa (-04:00). Un evento es un latido de la PC, un tic del reloj de n8n (modo empujado) o lo que contestó /salud (modo directo; null = no contestó). «espera» es lo que tiene que salir, en orden; sin «espera», nada. «mensaje» es el número del envío (m1, m2…) que se edita.",
+  "destinos": ["5551", "5552"],
+  "casos": [
+    {
+      "nombre": "ok: latidos y tics sin novedad",
+      "eventos": [
+        {"desde": "2026-11-11T10:00", "hasta": "2026-11-11T10:30", "cada_min": 5, "tipo": "latido", "cierre": {"completa": {"hace": 3}, "corta": {"hace": 2}}},
+        {"en": "2026-11-11T10:32", "tipo": "tic"}
+      ]
+    },
+    {
+      "nombre": "alerta: sale al segundo latido seguido, con sonido y a cada destino; la misma alerta tres veces seguidas sale una vez",
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "latido"},
+        {"en": "2026-11-11T10:05", "tipo": "latido", "alertas": ["Telegram sin señal desde hace 12 min"]},
+        {"en": "2026-11-11T10:10", "tipo": "latido", "alertas": ["Telegram sin señal desde hace 17 min"], "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["🔴 <b>Falla en recepción</b>", "Telegram sin señal desde hace 17 min", "desde las 10:05"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["Telegram sin señal desde hace 17 min"]}]},
+        {"en": "2026-11-11T10:15", "tipo": "latido", "alertas": ["Telegram sin señal desde hace 22 min"]},
+        {"en": "2026-11-11T10:20", "tipo": "latido", "alertas": ["Telegram sin señal desde hace 27 min"]}
+      ]
+    },
+    {
+      "nombre": "alerta resuelta: al segundo latido sin ella se edita el mismo mensaje, con cuánto duró",
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "latido"},
+        {"en": "2026-11-11T10:05", "tipo": "latido", "alertas": ["la base no responde"]},
+        {"en": "2026-11-11T10:10", "tipo": "latido", "alertas": ["la base no responde"], "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["la base no responde"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["la base no responde"]}]},
+        {"en": "2026-11-11T10:15", "tipo": "latido"},
+        {"en": "2026-11-11T10:20", "tipo": "latido", "espera": [
+          {"metodo": "editMessageText", "chat": "5551", "mensaje": "m1", "suena": false, "contiene": ["<b>Falla en recepción</b>", "la base no responde", "✓ resuelto · 10:20 · duró 15 min"], "no_contiene": ["🔴"]},
+          {"metodo": "editMessageText", "chat": "5552", "mensaje": "m2", "suena": false, "contiene": ["✓ resuelto · 10:20 · duró 15 min"]}]},
+        {"en": "2026-11-11T10:25", "tipo": "latido"}
+      ]
+    },
+    {
+      "nombre": "una alerta que dura un solo latido no sale",
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "latido"},
+        {"en": "2026-11-11T10:05", "tipo": "latido", "alertas": ["la base tarda 900 ms en responder"]},
+        {"en": "2026-11-11T10:10", "tipo": "latido"},
+        {"en": "2026-11-11T10:15", "tipo": "latido", "alertas": ["la base tarda 700 ms en responder"]},
+        {"en": "2026-11-11T10:20", "tipo": "latido"},
+        {"en": "2026-11-11T10:25", "tipo": "latido"}
+      ]
+    },
+    {
+      "nombre": "abierta, falta un latido y vuelve: no se repite, y no se resuelve hasta dos latidos seguidos sin ella",
+      "eventos": [
+        {"en": "2026-11-11T10:05", "tipo": "latido", "alertas": ["sin respaldo todavía"]},
+        {"en": "2026-11-11T10:10", "tipo": "latido", "alertas": ["sin respaldo todavía"], "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["sin respaldo todavía"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["sin respaldo todavía"]}]},
+        {"en": "2026-11-11T10:15", "tipo": "latido"},
+        {"en": "2026-11-11T10:20", "tipo": "latido", "alertas": ["sin respaldo todavía"]},
+        {"en": "2026-11-11T10:25", "tipo": "latido"},
+        {"en": "2026-11-11T10:30", "tipo": "latido", "espera": [
+          {"metodo": "editMessageText", "chat": "5551", "mensaje": "m1", "suena": false, "contiene": ["✓ resuelto · 10:30 · duró 25 min"]},
+          {"metodo": "editMessageText", "chat": "5552", "mensaje": "m2", "suena": false, "contiene": ["✓ resuelto · 10:30 · duró 25 min"]}]}
+      ]
+    },
+    {
+      "nombre": "silencio: sin latido por más de 15 minutos en horario; no se repite; al volver se edita con cuánto duró",
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "latido"},
+        {"en": "2026-11-11T10:05", "tipo": "tic"},
+        {"en": "2026-11-11T10:10", "tipo": "tic"},
+        {"en": "2026-11-11T10:15", "tipo": "tic"},
+        {"en": "2026-11-11T10:20", "tipo": "tic", "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["🔴 <b>Sin señal de recepción</b>", "El servicio no responde o la PC está apagada", "último latido a las 10:00"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["Sin señal de recepción"]}]},
+        {"en": "2026-11-11T10:25", "tipo": "tic"},
+        {"en": "2026-11-11T10:30", "tipo": "tic"},
+        {"en": "2026-11-11T10:42", "tipo": "latido", "espera": [
+          {"metodo": "editMessageText", "chat": "5551", "mensaje": "m1", "suena": false, "contiene": ["<b>Sin señal de recepción</b>", "✓ resuelto · 10:42 · duró 42 min"], "no_contiene": ["🔴"]},
+          {"metodo": "editMessageText", "chat": "5552", "mensaje": "m2", "suena": false, "contiene": ["✓ resuelto · 10:42 · duró 42 min"]}]},
+        {"en": "2026-11-11T10:45", "tipo": "tic"}
+      ]
+    },
+    {
+      "nombre": "silencio fuera de horario: no avisa de noche, ni el fin de semana, ni el feriado que la PC anunció; avisa cuando empieza el horario del próximo día hábil",
+      "eventos": [
+        {"en": "2026-11-06T16:50", "tipo": "latido", "proximo_habil": "2026-11-10"},
+        {"en": "2026-11-06T17:10", "tipo": "tic"},
+        {"en": "2026-11-07T10:00", "tipo": "tic"},
+        {"en": "2026-11-09T10:00", "tipo": "tic"},
+        {"en": "2026-11-10T08:55", "tipo": "tic"},
+        {"en": "2026-11-10T09:00", "tipo": "tic", "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["Sin señal de recepción", "último latido el 06/11 a las 16:50"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["último latido el 06/11 a las 16:50"]}]},
+        {"en": "2026-11-10T09:05", "tipo": "tic"},
+        {"en": "2026-11-10T10:05", "tipo": "latido", "espera": [
+          {"metodo": "editMessageText", "chat": "5551", "mensaje": "m1", "suena": false, "contiene": ["✓ resuelto · 10:05 · duró 3 d 17 h"]},
+          {"metodo": "editMessageText", "chat": "5552", "mensaje": "m2", "suena": false, "contiene": ["✓ resuelto · 10:05 · duró 3 d 17 h"]}]}
+      ]
+    },
+    {
+      "nombre": "el horario de la laptop (09:00 a 17:00): llega a las 08:40 y se va a las 17:40 sin que nadie reciba un «sin señal»",
+      "eventos": [
+        {"en": "2026-11-10T17:40", "tipo": "latido"},
+        {"en": "2026-11-10T17:45", "tipo": "tic"},
+        {"en": "2026-11-10T18:30", "tipo": "tic"},
+        {"en": "2026-11-11T07:00", "tipo": "tic"},
+        {"en": "2026-11-11T08:35", "tipo": "tic"},
+        {"en": "2026-11-11T08:40", "tipo": "latido"},
+        {"en": "2026-11-11T08:45", "tipo": "tic"}
+      ]
+    },
+    {
+      "nombre": "con el horario del servidor (07:00 a 19:00, parámetro) el silencio de las 07:00 sí avisa",
+      "parametros": {"horario": {"desde": "07:00", "hasta": "19:00"}},
+      "eventos": [
+        {"en": "2026-11-10T18:50", "tipo": "latido"},
+        {"en": "2026-11-10T19:10", "tipo": "tic"},
+        {"en": "2026-11-11T06:55", "tipo": "tic"},
+        {"en": "2026-11-11T07:00", "tipo": "tic", "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["Sin señal de recepción", "último latido el 10/11 a las 18:50"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["último latido el 10/11 a las 18:50"]}]}
+      ]
+    },
+    {
+      "nombre": "un día que la PC dice que no es hábil no se vigila",
+      "eventos": [
+        {"en": "2026-11-09T10:00", "tipo": "latido", "habil": false, "proximo_habil": "2026-11-10"},
+        {"en": "2026-11-09T10:30", "tipo": "tic"},
+        {"en": "2026-11-09T15:00", "tipo": "tic"}
+      ]
+    },
+    {
+      "nombre": "el cierre parado: la vuelta completa con más de 45 minutos; se resuelve cuando vuelve a correr",
+      "eventos": [
+        {"desde": "2026-11-11T10:00", "hasta": "2026-11-11T10:45", "cada_min": 5, "tipo": "latido", "cierre": {"completa": "2026-11-11T09:58", "corta": null}},
+        {"en": "2026-11-11T10:50", "tipo": "latido", "cierre": {"completa": "2026-11-11T09:58", "corta": null}, "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["🔴 <b>El cierre no está corriendo</b>", "la última vuelta completa terminó a las 09:58 (hace 52 min)"], "no_contiene": ["desde las"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["El cierre no está corriendo"]}]},
+        {"en": "2026-11-11T10:55", "tipo": "latido", "cierre": {"completa": "2026-11-11T09:58", "corta": null}},
+        {"en": "2026-11-11T11:00", "tipo": "latido", "cierre": {"completa": "2026-11-11T10:58", "corta": null}},
+        {"en": "2026-11-11T11:05", "tipo": "latido", "cierre": {"completa": "2026-11-11T10:58", "corta": null}, "espera": [
+          {"metodo": "editMessageText", "chat": "5551", "mensaje": "m1", "suena": false, "contiene": ["<b>El cierre no está corriendo</b>", "✓ resuelto · 11:05 · duró 20 min"]},
+          {"metodo": "editMessageText", "chat": "5552", "mensaje": "m2", "suena": false, "contiene": ["✓ resuelto · 11:05 · duró 20 min"]}]}
+      ]
+    },
+    {
+      "nombre": "la vuelta corta parada: más de 20 minutos",
+      "eventos": [
+        {"desde": "2026-11-11T10:00", "hasta": "2026-11-11T10:25", "cada_min": 5, "tipo": "latido", "cierre": {"completa": {"hace": 3}, "corta": "2026-11-11T10:01"}},
+        {"en": "2026-11-11T10:30", "tipo": "latido", "cierre": {"completa": {"hace": 3}, "corta": "2026-11-11T10:01"}, "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["El cierre no está corriendo", "la última vuelta corta terminó a las 10:01 (hace 29 min)"], "no_contiene": ["vuelta completa"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["la última vuelta corta terminó a las 10:01 (hace 29 min)"]}]}
+      ]
+    },
+    {
+      "nombre": "la vuelta corta sin programar (nunca corrió) no se vigila",
+      "eventos": [
+        {"desde": "2026-11-11T10:00", "hasta": "2026-11-11T11:30", "cada_min": 5, "tipo": "latido", "cierre": {"completa": {"hace": 3}, "corta": null}}
+      ]
+    },
+    {
+      "nombre": "la PC acaba de encender: el cierre no se juzga hasta que le toque correr",
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "latido", "cierre": {"completa": "2026-11-10T18:20", "corta": null}},
+        {"en": "2026-11-11T10:05", "tipo": "latido", "cierre": {"completa": "2026-11-10T18:20", "corta": null}},
+        {"desde": "2026-11-11T10:10", "hasta": "2026-11-11T11:10", "cada_min": 5, "tipo": "latido", "cierre": {"completa": {"hace": 4}, "corta": null}}
+      ]
+    },
+    {
+      "nombre": "el cierre fuera de su horario no se juzga",
+      "eventos": [
+        {"desde": "2026-11-11T18:20", "hasta": "2026-11-11T19:40", "cada_min": 5, "tipo": "latido", "cierre": {"completa": "2026-11-11T18:18", "corta": "2026-11-11T18:56"}}
+      ]
+    },
+    {
+      "nombre": "el cierre terminó con error: avisa, y se resuelve con la primera vuelta buena",
+      "eventos": [
+        {"en": "2026-11-11T18:25", "tipo": "latido", "cierre": {"completa": "2026-11-11T18:20", "corta": null, "codigo": 1}},
+        {"en": "2026-11-11T18:30", "tipo": "latido", "cierre": {"completa": "2026-11-11T18:20", "corta": null, "codigo": 1}, "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["🔴 <b>El cierre terminó con error</b>", "la vuelta completa que terminó a las 18:20 salió con código 1"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["salió con código 1"]}]},
+        {"en": "2026-11-11T18:35", "tipo": "latido", "cierre": {"completa": "2026-11-11T18:20", "corta": null, "codigo": 1}},
+        {"en": "2026-11-12T07:35", "tipo": "latido", "cierre": {"completa": "2026-11-12T07:33", "corta": null, "codigo": 0}},
+        {"en": "2026-11-12T07:40", "tipo": "latido", "cierre": {"completa": "2026-11-12T07:33", "corta": null, "codigo": 0}, "espera": [
+          {"metodo": "editMessageText", "chat": "5551", "mensaje": "m1", "suena": false, "contiene": ["✓ resuelto · 07:40 · duró 13 h 15 min"]},
+          {"metodo": "editMessageText", "chat": "5552", "mensaje": "m2", "suena": false, "contiene": ["✓ resuelto · 07:40 · duró 13 h 15 min"]}]}
+      ]
+    },
+    {
+      "nombre": "con cierre.avisar_error apagado, la vuelta con error no avisa",
+      "parametros": {"cierre": {"avisar_error": false}},
+      "eventos": [
+        {"desde": "2026-11-11T18:25", "hasta": "2026-11-11T18:40", "cada_min": 5, "tipo": "latido", "cierre": {"completa": "2026-11-11T18:20", "corta": null, "codigo": 1}}
+      ]
+    },
+    {
+      "nombre": "el servicio no responde y la PC sí: es una alerta, no un silencio",
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "latido", "ok": false, "alertas": ["El servicio de recepción no responde"]},
+        {"en": "2026-11-11T10:05", "tipo": "latido", "ok": false, "alertas": ["El servicio de recepción no responde"], "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["Falla en recepción", "El servicio de recepción no responde", "desde las 10:00"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["El servicio de recepción no responde"]}]},
+        {"en": "2026-11-11T10:07", "tipo": "tic"}
+      ]
+    },
+    {
+      "nombre": "ok en falso sin alertas: avisa igual",
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "latido", "ok": false},
+        {"en": "2026-11-11T10:05", "tipo": "latido", "ok": false, "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["El servicio avisa de una falla, sin detalle"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["sin detalle"]}]}
+      ]
+    },
+    {
+      "nombre": "nada de direcciones, claves ni el detalle del error",
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "latido", "alertas": ["el SIC falló en la última lectura: ('08001', '[08001] TCP Provider: 192.168.50.7,1433 no contesta')", "respaldo en http://10.1.2.3:8080/ruta/ABCDEFGHIJKLMNOPQRSTUVWXYZ012345 fallido con 123456789:AAEabcdefghijklmnopqrstu"]},
+        {"en": "2026-11-11T10:05", "tipo": "latido", "alertas": ["el SIC falló en la última lectura: ('08001', '[08001] TCP Provider: 192.168.50.7,1433 no contesta')", "respaldo en http://10.1.2.3:8080/ruta/ABCDEFGHIJKLMNOPQRSTUVWXYZ012345 fallido con 123456789:AAEabcdefghijklmnopqrstu"], "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["el SIC falló en la última lectura · desde las 10:00"], "no_contiene": ["192.168", "08001", "1433", "TCP"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["el SIC falló en la última lectura"], "no_contiene": ["192.168"]},
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m3", "suena": true, "contiene": ["respaldo en (dirección) fallido con (clave)"], "no_contiene": ["http", "10.1.2.3", "ABCDEFGH", "123456789", "AAEabc"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m4", "suena": true, "contiene": ["respaldo en (dirección) fallido con (clave)"], "no_contiene": ["http"]}]}
+      ]
+    },
+    {
+      "nombre": "con otros números y en plural, es la misma alerta",
+      "eventos": [
+        {"en": "2026-11-11T10:05", "tipo": "latido", "alertas": ["1 copia al WMS sin aplicar desde hace 6 min", "1 aviso fallido en 24 h"]},
+        {"en": "2026-11-11T10:10", "tipo": "latido", "alertas": ["2 copias al WMS sin aplicar desde hace 11 min", "3 avisos fallidos en 24 h"], "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["3 avisos fallidos en 24 h", "desde las 10:05"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["3 avisos fallidos en 24 h"]},
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m3", "suena": true, "contiene": ["2 copias al WMS sin aplicar desde hace 11 min", "desde las 10:05"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m4", "suena": true, "contiene": ["2 copias al WMS sin aplicar desde hace 11 min"]}]}
+      ]
+    },
+    {
+      "nombre": "sin destinos todavía: la alerta espera a saber a quién avisar",
+      "eventos": [
+        {"en": "2026-11-11T10:05", "tipo": "latido", "sin_destinos": true, "alertas": ["la base no responde"]},
+        {"en": "2026-11-11T10:10", "tipo": "latido", "sin_destinos": true, "alertas": ["la base no responde"]},
+        {"en": "2026-11-11T10:15", "tipo": "latido", "alertas": ["la base no responde"], "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["la base no responde", "desde las 10:05"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["la base no responde"]}]}
+      ]
+    },
+    {
+      "nombre": "Telegram no acepta el mensaje: se reintenta en el latido siguiente, y después se edita el que sí salió",
+      "eventos": [
+        {"en": "2026-11-11T10:05", "tipo": "latido", "alertas": ["la base no responde"]},
+        {"en": "2026-11-11T10:10", "tipo": "latido", "alertas": ["la base no responde"], "telegram": "falla", "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "suena": true, "contiene": ["la base no responde"]},
+          {"metodo": "sendMessage", "chat": "5552", "suena": true, "contiene": ["la base no responde"]}]},
+        {"en": "2026-11-11T10:15", "tipo": "latido", "alertas": ["la base no responde"], "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["la base no responde", "desde las 10:05"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["la base no responde"]}]},
+        {"en": "2026-11-11T10:20", "tipo": "latido", "alertas": ["la base no responde"]},
+        {"en": "2026-11-11T10:25", "tipo": "latido"},
+        {"en": "2026-11-11T10:30", "tipo": "latido", "espera": [
+          {"metodo": "editMessageText", "chat": "5551", "mensaje": "m1", "suena": false, "contiene": ["✓ resuelto · 10:30 · duró 25 min"]},
+          {"metodo": "editMessageText", "chat": "5552", "mensaje": "m2", "suena": false, "contiene": ["✓ resuelto · 10:30 · duró 25 min"]}]}
+      ]
+    },
+    {
+      "nombre": "el aviso de silencio que Telegram no acepta se reintenta en el tic siguiente",
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "latido"},
+        {"en": "2026-11-11T10:20", "tipo": "tic", "telegram": "falla", "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "suena": true, "contiene": ["Sin señal de recepción"]},
+          {"metodo": "sendMessage", "chat": "5552", "suena": true, "contiene": ["Sin señal de recepción"]}]},
+        {"en": "2026-11-11T10:25", "tipo": "tic", "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["Sin señal de recepción", "último latido a las 10:00"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["Sin señal de recepción"]}]},
+        {"en": "2026-11-11T10:30", "tipo": "tic"}
+      ]
+    },
+    {
+      "nombre": "modo directo: n8n consulta /salud; del latido de la PC solo cuentan el cierre y a quién avisar",
+      "parametros": {"modo": "directo", "destinos_respaldo": ["5551"]},
+      "eventos": [
+        {"en": "2026-11-11T10:00", "tipo": "salud", "salud": {"ok": true, "alertas": []}},
+        {"en": "2026-11-11T10:05", "tipo": "salud", "salud": {"ok": false, "alertas": ["Telegram sin señal desde hace 12 min"]}},
+        {"en": "2026-11-11T10:10", "tipo": "salud", "salud": {"ok": false, "alertas": ["Telegram sin señal desde hace 17 min"]}, "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["Falla en recepción", "Telegram sin señal desde hace 17 min", "desde las 10:05"]}]},
+        {"en": "2026-11-11T10:11", "tipo": "latido", "alertas": ["una alerta que en modo directo no cuenta"], "cierre": {"completa": {"hace": 3}, "corta": null}},
+        {"en": "2026-11-11T10:12", "tipo": "latido", "alertas": ["una alerta que en modo directo no cuenta"], "cierre": {"completa": {"hace": 4}, "corta": null}},
+        {"en": "2026-11-11T10:15", "tipo": "salud", "salud": null},
+        {"en": "2026-11-11T10:20", "tipo": "salud", "salud": null, "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m2", "suena": true, "contiene": ["Falla en recepción", "El servicio de recepción no responde", "desde las 10:15"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m3", "suena": true, "contiene": ["El servicio de recepción no responde"]},
+          {"metodo": "editMessageText", "chat": "5551", "mensaje": "m1", "suena": false, "contiene": ["Telegram sin señal", "✓ resuelto · 10:20 · duró 15 min"]}]},
+        {"en": "2026-11-11T10:25", "tipo": "salud", "salud": {"ok": true, "alertas": []}},
+        {"en": "2026-11-11T10:30", "tipo": "salud", "salud": {"ok": true, "alertas": []}, "espera": [
+          {"metodo": "editMessageText", "chat": "5551", "mensaje": "m2", "suena": false, "contiene": ["✓ resuelto · 10:30 · duró 15 min"]},
+          {"metodo": "editMessageText", "chat": "5552", "mensaje": "m3", "suena": false, "contiene": ["✓ resuelto · 10:30 · duró 15 min"]}]}
+      ]
+    },
+    {
+      "nombre": "modo directo: si la PC deja de mandar las horas del cierre, el cierre parado se avisa igual",
+      "parametros": {"modo": "directo"},
+      "eventos": [
+        {"desde": "2026-11-11T10:00", "hasta": "2026-11-11T10:10", "cada_min": 5, "tipo": "latido", "cierre": {"completa": {"hace": 2}, "corta": null}},
+        {"desde": "2026-11-11T10:02", "hasta": "2026-11-11T10:57", "cada_min": 5, "tipo": "salud", "salud": {"ok": true, "alertas": []}},
+        {"en": "2026-11-11T11:02", "tipo": "salud", "salud": {"ok": true, "alertas": []}, "espera": [
+          {"metodo": "sendMessage", "chat": "5551", "mensaje": "m1", "suena": true, "contiene": ["El cierre no está corriendo", "la última vuelta completa terminó a las 10:08 (hace 54 min)"]},
+          {"metodo": "sendMessage", "chat": "5552", "mensaje": "m2", "suena": true, "contiene": ["El cierre no está corriendo"]}]}
+      ]
+    }
+  ]
+}

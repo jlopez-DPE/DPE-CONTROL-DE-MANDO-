@@ -1,0 +1,182 @@
+{
+ "generado": "2026-10-15",
+ "fuente": "WMS_Logistica_Historial de la instantánea 20261015T093002",
+ "calidad": "arranque: horas tecleadas a mano por Logística, no son la atención del turno",
+ "n": 181,
+ "modelo_recomendado": "mediana general",
+ "minutos_general": {
+  "n": 181,
+  "mediana": 111.0,
+  "P25": 44.0,
+  "P75": 200.0,
+  "P90": 313.0,
+  "promedio": 136.8
+ },
+ "por_tramo_lineas": [
+  {
+   "tramo": "1 línea",
+   "n": 58,
+   "mediana": 85.0,
+   "P75": 167.0
+  },
+  {
+   "tramo": "2–3",
+   "n": 58,
+   "mediana": 95.5,
+   "P75": 178.8
+  },
+  {
+   "tramo": "4–6",
+   "n": 37,
+   "mediana": 120.0,
+   "P75": 300.0
+  },
+  {
+   "tramo": "7–10",
+   "n": 18,
+   "mediana": 156.5,
+   "P75": 236.2
+  },
+  {
+   "tramo": "11 o más",
+   "n": 10,
+   "mediana": 139.5,
+   "P75": 304.5
+  }
+ ],
+ "tramos": [
+  {
+   "desde": 1,
+   "hasta": 1,
+   "etiqueta": "1 línea"
+  },
+  {
+   "desde": 2,
+   "hasta": 3,
+   "etiqueta": "2–3"
+  },
+  {
+   "desde": 4,
+   "hasta": 6,
+   "etiqueta": "4–6"
+  },
+  {
+   "desde": 7,
+   "hasta": 10,
+   "etiqueta": "7–10"
+  },
+  {
+   "desde": 11,
+   "hasta": null,
+   "etiqueta": "11 o más"
+  }
+ ],
+ "por_tramo_unidades": [
+  {
+   "tramo": "≤50",
+   "n": 23,
+   "mediana": 30.0,
+   "P75": 63.0
+  },
+  {
+   "tramo": "51–150",
+   "n": 26,
+   "mediana": 61.5,
+   "P75": 114.0
+  },
+  {
+   "tramo": "151–400",
+   "n": 80,
+   "mediana": 106.0,
+   "P75": 163.8
+  },
+  {
+   "tramo": "401–1000",
+   "n": 49,
+   "mediana": 200.0,
+   "P75": 285.0
+  },
+  {
+   "tramo": ">1000",
+   "n": 3,
+   "mediana": 330.0,
+   "P75": 347.0
+  }
+ ],
+ "tramos_unidades": [
+  {
+   "desde": 0,
+   "hasta": 50,
+   "etiqueta": "≤50"
+  },
+  {
+   "desde": 51,
+   "hasta": 150,
+   "etiqueta": "51–150"
+  },
+  {
+   "desde": 151,
+   "hasta": 400,
+   "etiqueta": "151–400"
+  },
+  {
+   "desde": 401,
+   "hasta": 1000,
+   "etiqueta": "401–1000"
+  },
+  {
+   "desde": 1001,
+   "hasta": null,
+   "etiqueta": ">1000"
+  }
+ ],
+ "recta": {
+  "a": 104.6,
+  "b": 9.0,
+  "r2": 0.072
+ },
+ "por_proveedor": {
+  "PLASTIFAR SA": {
+   "n": 109,
+   "mediana": 133.0,
+   "P75": 257.0
+  },
+  "COMERCIAL MIDA": {
+   "n": 18,
+   "mediana": 89.5,
+   "P75": 142.5
+  },
+  "GRUPO PPF SRL": {
+   "n": 12,
+   "mediana": 42.0,
+   "P75": 62.2
+  },
+  "INDUSTRIAS NIGUA S A": {
+   "n": 7,
+   "mediana": 96.0,
+   "P75": 145.5
+  },
+  "MEGAPLAX , SRL": {
+   "n": 6,
+   "mediana": 76.0,
+   "P75": 116.5
+  }
+ },
+ "por_almacen": {
+  "101": {
+   "n": 139,
+   "mediana": 111.0,
+   "P75": 200.0
+  },
+  "202": {
+   "n": 14,
+   "mediana": 194.0,
+   "P75": 240.8
+  },
+  "203": {
+   "n": 28,
+   "mediana": 85.0,
+   "P75": 135.2
+  }
+ }
+}

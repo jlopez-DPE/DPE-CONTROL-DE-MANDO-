@@ -1,0 +1,160 @@
+<script>
+  // ==========================================================================
+  // Diferencias (corte 3, C5): se deciden en el WMS. Servidor: Controller_Diferencias.js.
+  // Las funciones difHtml* solo arman texto.
+  // ==========================================================================
+  const difEstado = { filas: [], motivos: [], transporte: 'HTTP', usuario: null, detalle: null, sondeo: null };
+  const DIF_ESTADOS_PENDIENTES = ['Persistente', 'Ajuste propuesto', 'Ajuste aprobado', 'En investigación', 'Vencida'];
+
+  function difEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function difNum(n) { return (n === '' || n === null || n === undefined || isNaN(n)) ? '—' : (Math.round(Number(n) * 100) / 100).toLocaleString('en-US'); }
+  function difFecha(iso) { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? String(iso).slice(0, 16) : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function difColorEstado(e) {
+    if (e === 'Persistente' || e === 'Vencida') return 'bg-red-50 text-red-700 border-red-200';
+    if (e === 'Ajuste propuesto' || e === 'Ajuste aprobado') return 'bg-amber-50 text-amber-700 border-amber-200';
+    if (e === 'En investigación') return 'bg-blue-50 text-blue-700 border-blue-200';
+    return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  }
+
+  async function difCargar() {
+    const alm = turnosAlmacen();
+    document.getElementById('dif-alm').textContent = alm || '—';
+    const lista = document.getElementById('dif-lista');
+    lista.innerHTML = '<div class="p-6 text-sm text-slate-400">Cargando…</div>';
+    try {
+      const r = await runGoogleScript('diferenciasListar', turnosToken(), alm, document.getElementById('dif-filtro').value);
+      difEstado.filas = r.filas || []; difEstado.motivos = r.motivos || []; difEstado.transporte = r.transporte; difEstado.usuario = r.usuario;
+      lista.innerHTML = difHtmlLista(difEstado.filas);
+      document.getElementById('dif-aviso').innerHTML = r.transporte === 'DRIVE'
+        ? '<div class="text-xs rounded-lg px-3 py-2 border bg-slate-50 border-slate-200 text-slate-600"><i class="fa-solid fa-circle-info mr-1"></i>Clon por el puente: cada decisión se confirma en la vuelta siguiente del servicio (hasta un minuto).</div>' : '';
+    } catch (e) { lista.innerHTML = '<div class="p-6 text-sm text-red-600">' + difEsc(e.message || e) + '</div>'; }
+  }
+
+  function difHtmlLista(filas) {
+    if (!filas.length) return '<div class="p-10 text-center text-slate-400"><i class="fa-solid fa-circle-check text-2xl mb-2"></i><div>No hay diferencias en este estado.</div></div>';
+    const fila = (f) => '<tr class="border-b border-slate-100 hover:bg-slate-50 cursor-pointer" onclick="difAbrir(' + JSON.stringify(String(f.DifID)) + ')">' +
+      '<td class="px-3 py-2 text-xs text-slate-500 whitespace-nowrap">' + difEsc(difFecha(f.FechaMedida)) + '</td>' +
+      '<td class="px-3 py-2 text-xs font-bold text-slate-700 whitespace-nowrap">' + difEsc(f.ConteoID) + '</td>' +
+      '<td class="px-3 py-2 text-xs text-slate-700">' + difEsc(f.Proveedor) + '</td>' +
+      '<td class="px-3 py-2 text-xs text-slate-800"><b>' + difEsc(f.Descripcion || f.ArticuloID) + '</b><div class="text-slate-400">#' + difEsc(f.ArticuloID) + '</div></td>' +
+      '<td class="px-3 py-2 text-xs text-right font-bold ' + (Number(f.Cantidad) < 0 ? 'text-red-600' : 'text-emerald-700') + '">' + (Number(f.Cantidad) > 0 ? '+' : '') + difNum(f.Cantidad) + '</td>' +
+      '<td class="px-3 py-2 text-xs text-right text-slate-700">RD$ ' + difNum(Math.abs(Number(f.ImpactoRD) || 0)) + '</td>' +
+      '<td class="px-3 py-2 text-xs"><span class="px-2 py-0.5 rounded-full border ' + difColorEstado(String(f.Estado)) + '">' + difEsc(f.Estado) + '</span></td>' +
+      '<td class="px-3 py-2 text-xs text-slate-500">' + difEsc(f.Motivo || '') + (f.Salida ? ' · ' + difEsc(f.Salida) : '') + '</td></tr>';
+    return '<table class="w-full text-left"><thead class="bg-slate-50 text-[11px] uppercase text-slate-500"><tr>' +
+      '<th class="px-3 py-2">Medida</th><th class="px-3 py-2">REC</th><th class="px-3 py-2">Proveedor</th><th class="px-3 py-2">Producto</th><th class="px-3 py-2 text-right">Cantidad</th><th class="px-3 py-2 text-right">RD$</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2">Motivo</th>' +
+      '</tr></thead><tbody>' + filas.map(fila).join('') + '</tbody></table>';
+  }
+
+  async function difAbrir(difId) {
+    const modal = document.getElementById('dif-modal'), cuerpo = document.getElementById('dif-modal-cuerpo');
+    modal.classList.remove('hidden');
+    cuerpo.innerHTML = '<div class="text-sm text-slate-400">Cargando…</div>';
+    try {
+      const r = await runGoogleScript('diferenciaDetalle', turnosToken(), difId);
+      difEstado.detalle = r; difEstado.motivos = r.motivos || difEstado.motivos;
+      const f = r.fila;
+      document.getElementById('dif-modal-titulo').textContent = (f.Descripcion || f.ArticuloID) + ' · ' + (Number(f.Cantidad) > 0 ? '+' : '') + difNum(f.Cantidad) + ' ' + (f.UMB || '');
+      document.getElementById('dif-modal-sub').textContent = f.ConteoID + ' · ' + f.Proveedor + ' · almacén ' + f.AlmacenID + ' · RD$ ' + difNum(Math.abs(Number(f.ImpactoRD) || 0));
+      cuerpo.innerHTML = difHtmlDetalle(f, r.evidencia || {}) + difHtmlAcciones(f);
+    } catch (e) { cuerpo.innerHTML = '<div class="text-sm text-red-600">' + difEsc(e.message || e) + '</div>'; }
+  }
+
+  function difHtmlDetalle(f, ev) {
+    const caja = (t, v, sub) => '<div class="border border-slate-200 rounded-lg p-3"><div class="text-[11px] uppercase text-slate-500">' + t + '</div><div class="text-lg font-bold text-slate-800">' + v + '</div>' + (sub ? '<div class="text-xs text-slate-500">' + sub + '</div>' : '') + '</div>';
+    const c = ev.conteo || {}, rc = ev.recuento || {};
+    let h = '<div class="grid grid-cols-2 md:grid-cols-4 gap-2">' +
+      caja('Stock en el SIC', difNum(f.StockSIC !== '' ? f.StockSIC : c.stock), 'al iniciar el conteo') +
+      caja('Primer conteo', difNum(c.fisico), c.conteoId ? difEsc(c.conteoId) : '') +
+      caja('Recuento', difNum(f.Fisico !== '' ? f.Fisico : rc.fisico), 'contó ' + difEsc(f.ContadoPor || '')) +
+      caja('Diferencia', (Number(f.Cantidad) > 0 ? '+' : '') + difNum(f.Cantidad) + ' ' + difEsc(f.UMB || ''), 'RD$ ' + difNum(Math.abs(Number(f.ImpactoRD) || 0))) +
+      (Number(f.RecibidoSinSIC) > 0 ? caja('Recibido sin entrada en el SIC', '+' + difNum(f.RecibidoSinSIC), 'teórico ' + difNum(Number(f.StockSIC || 0) + Number(f.RecibidoSinSIC))) : '') + '</div>';
+    h += '<div class="text-xs text-slate-600 space-y-1 mt-3">' +
+      '<div><b>Estado:</b> <span class="px-2 py-0.5 rounded-full border ' + difColorEstado(String(f.Estado)) + '">' + difEsc(f.Estado) + '</span>' + (f.FechaMedida ? ' · medida el ' + difEsc(difFecha(f.FechaMedida)) : '') + '</div>' +
+      (f.SinEntradaSIC ? '<div><b>Sin entrada en el SIC al recontar:</b> ' + difEsc(f.SinEntradaSIC) + '</div>' : '') +
+      (f.Motivo ? '<div><b>Motivo:</b> ' + difEsc(f.Motivo) + (f.MotivoTexto ? ' — ' + difEsc(f.MotivoTexto) : '') + ' · decidió ' + difEsc(f.DecididoPor) + ' el ' + difEsc(difFecha(f.FechaDecision)) + '</div>' : '') +
+      (f.AjusteID ? '<div><b>Ajuste:</b> ' + difEsc(f.EstadoAjuste) + (f.RequiereGerencia ? ' · pide gerencia' : '') + (f.AprobadoPor ? ' · aprobó ' + difEsc(f.AprobadoPor) + ' el ' + difEsc(difFecha(f.FechaAprobacion)) : '') + (f.RechazadoMotivo ? ' · rechazado: ' + difEsc(f.RechazadoMotivo) : '') + (f.ReferenciaSIC ? ' · referencia del SIC <b>' + difEsc(f.ReferenciaSIC) + '</b>' : '') + '</div>' : '') +
+      (f.InvID ? '<div><b>Investigación:</b> ' + difEsc(f.EstadoInvestigacion) + (f.Auditor ? ' · auditor ' + difEsc(f.Auditor) : '') + (f.VenceInvestigacion ? ' · vence el ' + difEsc(difFecha(f.VenceInvestigacion)) : '') + (f.Hallazgo ? '<div class="pl-3">Hallazgo: ' + difEsc(f.Hallazgo) + (f.AccionInvestigacion ? ' · acción: ' + difEsc(f.AccionInvestigacion) : '') + '</div>' : '') + '</div>' : '') +
+      '</div>';
+    return h;
+  }
+
+  function difHtmlAcciones(f) {
+    const e = String(f.Estado), inp = 'w-full border border-slate-300 rounded-lg p-2 text-sm', btn = 'px-4 py-2 rounded-lg text-sm font-bold text-white';
+    let h = '<div id="dif-resultado" class="text-sm"></div>';
+    const us = difEstado.usuario || {};                 // etapa 5 (E7, D1): los botones solo a quien puede; los demás consultan
+    const nota = (t) => '<div class="border-t border-slate-100 pt-3 text-sm text-slate-500">' + t + '</div>';
+    if (e === 'Persistente') {
+      if (!us.puedeDecidir) return h + nota('La diferencia la decide el auditor (o un ADMIN). Usted solo la consulta.');
+      const motivos = (difEstado.motivos || []).map((m) => '<option value="' + difEsc(m.motivo_id) + '">' + difEsc(m.nombre) + (m.exige_investigacion ? ' (exige investigación)' : '') + '</option>').join('');
+      h += '<div class="border-t border-slate-100 pt-3 space-y-2"><div class="font-bold text-slate-800">Decidir</div>' +
+        '<select id="dif-motivo" class="' + inp + '"><option value="">— motivo —</option>' + motivos + '</select>' +
+        '<input id="dif-texto" class="' + inp + '" placeholder="detalle (obligatorio si el motivo es «Otro», 10 caracteres o más)">' +
+        '<input id="dif-ref" class="' + inp + '" placeholder="referencia del ajuste en el SIC, si ya la tiene (solo hasta el tope de gerencia)">' +
+        '<div class="flex gap-2"><button class="' + btn + ' bg-blue-600" onclick="difEnviar(\'decidir\', ' + JSON.stringify(String(f.DifID)) + ', { motivo_id: difV(\'dif-motivo\'), salida: \'ajuste\', texto: difV(\'dif-texto\'), referencia: difV(\'dif-ref\') })">Ajustar en el SIC</button>' +
+        '<button class="' + btn + ' bg-slate-700" onclick="difEnviar(\'decidir\', ' + JSON.stringify(String(f.DifID)) + ', { motivo_id: difV(\'dif-motivo\'), salida: \'investigacion\', texto: difV(\'dif-texto\') })">Investigar</button></div></div>';
+    } else if (e === 'Ajuste propuesto') {
+      if (!us.puedeAprobar) return h + nota('El ajuste lo aprueba gerencia (o un ADMIN). Usted solo lo consulta.');
+      h += '<div class="border-t border-slate-100 pt-3 space-y-2"><div class="font-bold text-slate-800">Aprobación de gerencia</div>' +
+        '<div class="flex gap-2"><button class="' + btn + ' bg-emerald-600" onclick="difEnviar(\'aprobar\', ' + JSON.stringify(String(f.AjusteID)) + ', {})">Aprobar el ajuste</button>' +
+        '<button class="' + btn + ' bg-red-600" onclick="var m = prompt(\'Motivo del rechazo (5 caracteres o más):\'); if (m) difEnviar(\'rechazar\', ' + JSON.stringify(String(f.AjusteID)) + ', { motivo: m })">Rechazar</button></div></div>';
+    } else if (e === 'Ajuste aprobado') {
+      h += '<div class="border-t border-slate-100 pt-3 space-y-2"><div class="font-bold text-slate-800">Referencia del ajuste en el SIC</div>' +
+        '<div class="flex gap-2"><input id="dif-ref" class="' + inp + '" placeholder="número del ajuste en el SIC">' +
+        '<button class="' + btn + ' bg-blue-600 whitespace-nowrap" onclick="difEnviar(\'referencia\', ' + JSON.stringify(String(f.AjusteID)) + ', { referencia: difV(\'dif-ref\') })">Registrar</button></div></div>';
+    } else if ((e === 'En investigación' || e === 'Vencida') && f.InvID) {
+      if (!us.puedeInvestigar) return h + nota('La investigación es del auditor (o de un ADMIN). Usted solo la consulta.');
+      if (String(f.EstadoInvestigacion) === 'abierta') {
+        h += '<div class="border-t border-slate-100 pt-3"><button class="' + btn + ' bg-blue-600" onclick="difEnviar(\'tomar_investigacion\', ' + JSON.stringify(String(f.InvID)) + ', {})">Tomar la investigación</button></div>';
+      } else {
+        h += '<div class="border-t border-slate-100 pt-3 space-y-2"><div class="font-bold text-slate-800">Cerrar la investigación</div>' +
+          '<textarea id="dif-hallazgo" rows="3" class="' + inp + '" placeholder="hallazgo (10 caracteres o más)"></textarea>' +
+          '<div class="flex gap-2"><select id="dif-accion" class="' + inp + '"><option value="">— acción —</option><option value="ajuste">ajuste en el SIC</option><option value="traslado">traslado</option><option value="nada">nada</option></select>' +
+          '<input id="dif-ref" class="' + inp + '" placeholder="referencia del SIC (si es ajuste hasta el tope y ya la tiene)">' +
+          '<button class="' + btn + ' bg-blue-600 whitespace-nowrap" onclick="difEnviar(\'cerrar_investigacion\', ' + JSON.stringify(String(f.InvID)) + ', { hallazgo: difV(\'dif-hallazgo\'), accion_inv: difV(\'dif-accion\'), referencia: difV(\'dif-ref\') })">Cerrar</button></div></div>';
+      }
+    } else {
+      h += '<div class="border-t border-slate-100 pt-3 text-sm text-slate-500">Cerrada' + (f.FechaCierre ? ' el ' + difEsc(difFecha(f.FechaCierre)) : '') + '.</div>';
+    }
+    return h;
+  }
+
+  function difV(id) { const el = document.getElementById(id); return el ? el.value : ''; }
+
+  async function difEnviar(accion, id, campos) {
+    const caja = document.getElementById('dif-resultado');
+    caja.innerHTML = '<div class="text-slate-500">Enviando al servicio…</div>';
+    try {
+      const r = await runGoogleScript('diferenciaDecidir', turnosToken(), accion, id, campos);
+      if (r && r.enviada) { difSondear(r.clave); return; }
+      difMostrarResultado(r);
+    } catch (e) { caja.innerHTML = '<div class="text-red-600">' + difEsc(e.message || e) + '</div>'; }
+  }
+
+  function difMostrarResultado(r) {
+    const caja = document.getElementById('dif-resultado');
+    if (!caja) return;
+    if (r && r.ok) {
+      caja.innerHTML = '<div class="text-emerald-700 font-bold"><i class="fa-solid fa-check mr-1"></i>Hecho' + (r.fila && r.fila.Estado ? ': ' + difEsc(r.fila.Estado) : '') + '.</div>';
+      difCargar();
+      if (r.fila && r.fila.DifID) setTimeout(() => difAbrir(r.fila.DifID), 300);
+    } else {
+      caja.innerHTML = '<div class="text-red-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>' + difEsc((r && r.mensaje) || 'El servicio no aceptó la decisión.') + '</div>';
+    }
+  }
+
+  function difSondear(clave) {
+    clearInterval(difEstado.sondeo);
+    let intentos = 0;
+    const caja = document.getElementById('dif-resultado');
+    caja.innerHTML = '<div class="text-slate-500"><i class="fa-solid fa-hourglass-half mr-1"></i>Enviada por el puente; esperando la confirmación del servicio…</div>';
+    difEstado.sondeo = setInterval(async () => {
+      intentos++;
+      try {
+        const r = await runGoogleScript('diferenciasResultado', turnosToken(), clave);
+        if (r) { clearInterval(difEstado.sondeo); difMostrarResultado(r); return; }
+      } catch (e) { /* la próxima vuelta */ }
+      if (intentos >= 30) { clearInterval(difEstado.sondeo); caja.innerHTML = '<div class="text-amber-700">Todavía sin confirmación. Actualice la lista en un momento: la fila llega con la próxima recogida.</div>'; }
+    }, 5000);
+  }
+</script>

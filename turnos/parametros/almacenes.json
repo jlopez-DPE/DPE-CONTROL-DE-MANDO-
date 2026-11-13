@@ -1,0 +1,48 @@
+{
+ "_comentario": "Parametros del estimador de turnos. Se edita a mano; el servicio lo relee solo cuando cambia. Horas como HH:MM (24 h). almuerzo: [\"12:00\", \"13:00\"] o null si no hay. La apertura es el valor por omision: si aperturas.json (recalibracion) tiene la real de ese dia de la semana, manda esa. Validar con: python turnos/parametros.py",
+ "feriados": [
+  "2026-01-01",
+  "2026-01-05",
+  "2026-01-21",
+  "2026-01-26",
+  "2026-02-27",
+  "2026-04-03",
+  "2026-05-04",
+  "2026-06-04",
+  "2026-08-16",
+  "2026-09-24",
+  "2026-11-09",
+  "2026-12-25"
+ ],
+ "feriados_fuente": "Ministerio de Trabajo, Ley 139-97, calendario 2026. Los de 2027 se cargan cuando se publiquen.",
+ "dias_sin_recepcion": [
+  "S",
+  "D"
+ ],
+ "redondeo_min": 10,
+ "almacenes": {
+  "101": {
+   "apertura": "10:00",
+   "cierre": "17:00",
+   "almuerzo": null,
+   "capacidad": 1,
+   "negar_fuera_de_horario": false,
+   "atencion_en": "miniapp",
+   "ubicacion": [18.517247, -69.876614]
+  },
+  "202": {
+   "apertura": "10:00",
+   "cierre": "17:00",
+   "almuerzo": null,
+   "capacidad": 1,
+   "negar_fuera_de_horario": false
+  },
+  "203": {
+   "apertura": "10:00",
+   "cierre": "17:00",
+   "almuerzo": null,
+   "capacidad": 1,
+   "negar_fuera_de_horario": false
+  }
+ }
+}

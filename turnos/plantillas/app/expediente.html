@@ -1,0 +1,131 @@
+{% extends "app/base.html" %}
+{% block titulo %}Expediente {{ r.rec_id }} · Recepción{% endblock %}
+{% block cabecera %}Expediente · {{ r.proveedor_nombre }}{% endblock %}
+{% block contexto %}<span class="ctx">{% if turno and turno.numero %}Turno {{ turno.numero }} · {% endif %}almacén {{ r.almacen }}</span>{% endblock %}
+{% block cabeza %}
+<style>
+  /* etapa 5 (E5): el expediente: la línea de tiempo completa, las banderas, la evidencia plegada, los avisos con su tiempo de respuesta */
+  .lt { list-style: none; margin: 0; padding: 0; }
+  .lt li { display: grid; grid-template-columns: 82px 1fr; gap: 6px 10px; padding: 6px 0; border-top: 1px solid var(--borde); font-size: 15px; }
+  .lt li:first-child { border-top: 0; }
+  .lt .h { color: var(--sombra); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lt .q { font-weight: 600; } .lt .d { color: var(--sombra); font-size: 14px; }
+  .lt li[data-grupo="aviso"] .q { font-weight: 500; color: var(--sombra); }
+  .lt li[data-grupo="viaje"] .q, .lt li[data-grupo="turno"] .q { color: #1f4e9c; }
+  .lt li[data-grupo="recepcion"] .q { color: var(--azul); }
+  .lt li[data-grupo="diferencia"] .q, .lt li[data-grupo="ajuste"] .q, .lt li[data-grupo="investigacion"] .q { color: var(--ambar); }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  .evidencia-c { margin: 8px 0; }
+</style>
+{% endblock %}
+{% block cuerpo %}
+{# ── el expediente de la recepción (plan 9): lo lee el ADMIN, Gerencia y el auditor con sesión, o el bot de auditoría con el enlace de un solo uso ── #}
+<div class="tarjeta" data-expediente="{{ r.rec_id }}" data-acceso="{{ 'sesion' if perfil else 'enlace' }}">
+  {# L3: sin el nombre del proveedor otra vez; la REC y el estado en una línea, el resto debajo #}
+  <div class="fila" style="justify-content:space-between"><span style="font:700 18px/1.2 ui-monospace,Consolas,monospace">{{ r.rec_id }}</span><span class="etiqueta{% if r.estado == 'Recibida' %} ok{% elif r.estado == 'Cancelada' %} mal{% endif %}" data-estado-rec="{{ r.estado }}">{{ piso_rec(r.estado) }}</span></div>
+  <p class="sombra" style="margin:6px 0 0">factura {{ r.factura }}{% if ocs %} · OC {{ ocs|join(', ') }}{% endif %}{% if r.chofer %} · chofer {{ r.chofer }}{% endif %}{% if r.placa %} · placa {{ r.placa }}{% endif %}</p>
+  {% if not perfil %}<p class="sombra" style="margin:6px 0 0">Enlace de un solo uso · vale 30 minutos</p>{% endif %}
+  {% if x.banderas %}
+  <div style="margin-top:10px" data-banderas="{{ x.banderas|length }}">{% for b in x.banderas %}<span class="etiqueta{% if b.clave in ('cancelada', 'incompleta', 'diferencias', 'conteo_corregido') %} mal{% elif b.clave in ('sobrante', 'no_esperado', 'recuento', 'entrada_pendiente', 'fuera_de_horario', 'sin_oc') %} ojo{% endif %}" data-bandera="{{ b.clave }}">{{ b.texto }}</span>{% endfor %}</div>
+  {% else %}<p class="aviso ok" style="margin:10px 0 0" data-banderas="0">Sin banderas: recepción limpia.</p>{% endif %}
+  <p class="sombra" style="margin:8px 0 0" data-resumen>{{ x.resumen.movimientos }} movimientos · {{ x.resumen.avisos }} avisos{% if x.resumen.respuesta_media_min is not none %} · respuesta media {{ x.resumen.respuesta_media_min }} min{% endif %} · {{ x.resumen.conteos }} conteo{{ '' if x.resumen.conteos == 1 else 's' }} · {{ x.resumen.diferencias }} diferencia{{ '' if x.resumen.diferencias == 1 else 's' }}{% if x.resumen.copias_pendientes %} · <b>{{ x.resumen.copias_pendientes }} copia{{ '' if x.resumen.copias_pendientes == 1 else 's' }} al WMS sin aplicar</b>{% endif %}</p>
+</div>
+
+{% if x.correcciones %}
+{# 05/11: el conteo de la llegada se corrigió después de ver lo esperado: los dos valores por línea, con el motivo #}
+<div class="tarjeta" data-correcciones="{{ x.correcciones|length }}" style="border:2px solid var(--rojo)">
+  <h2 style="color:var(--rojo)">Conteo corregido después de ver lo esperado</h2>
+  {% for a in x.reaperturas %}<p class="sombra" style="margin:0 0 4px" data-reapertura>Reabrió {{ a.por }} el {{ a.en }} · {{ a.motivo }}{% if a.nota %} · «{{ a.nota }}»{% endif %}</p>{% endfor %}
+  {% for c in x.correcciones %}
+  <div data-correccion="{{ c.master_id }}" style="margin-top:12px">
+    <p style="margin:0"><b>{{ c.descripcion }}</b> <span class="sombra">#{{ c.master_id }} · {{ c.motivo }}{% if c.nota %} · {{ c.nota }}{% endif %}</span></p>
+    <div class="mosaico" style="margin-top:6px">
+      <div><span class="l">Original</span><span class="n" data-original>{{ '%g'|format(c.original.recibido) if c.original.recibido is not none else 'sin contar' }}</span>
+        <span class="d">a ciegas{% if c.original.por %} · {{ c.original.por }}{% endif %}{% if c.original.averiado %} · dañado {{ '%g'|format(c.original.averiado) }}{% endif %}</span></div>
+      <div><span class="l">Corregido</span><span class="n" data-corregido style="color:var(--rojo)">{{ '%g'|format(c.corregido.recibido) if c.corregido.recibido is not none else '—' }}</span>
+        <span class="d">{{ c.corregido.por }} · {{ c.corregido.en }}{% if c.corregido.averiado %} · dañado {{ '%g'|format(c.corregido.averiado) }}{% endif %}{% if c.versiones > 2 %} · {{ c.versiones - 1 }} cambios{% endif %}</span></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="tarjeta" data-linea-tiempo="{{ x.linea_tiempo|length }}">
+  <h2>Línea de tiempo</h2>
+  <ol class="lt">
+    {% for i in x.linea_tiempo %}
+    <li data-grupo="{{ i.grupo }}"><span class="h">{{ i.hora }}</span><span><span class="q">{{ i.que }}</span>{% if i.quien or i.desde or i.detalle %}<div class="d">{{ [i.quien, i.desde, i.detalle] | select | join(' · ') }}</div>{% endif %}</span></li>
+    {% endfor %}
+  </ol>
+</div>
+
+<details class="mas" data-evidencia="{{ x.evidencia.conteos|length }}">
+  <summary>Evidencia · {{ x.evidencia.conteos|length }} conteo{{ '' if x.evidencia.conteos|length == 1 else 's' }}{% if x.evidencia.diferencias %} · {{ x.evidencia.diferencias|length }} diferencia{{ '' if x.evidencia.diferencias|length == 1 else 's' }}{% endif %}</summary>
+  <div style="padding:0 0 12px">
+  {% for c in x.evidencia.conteos %}
+  <div class="evidencia-c" data-conteo="{{ c.conteo_id }}">
+    <p style="margin:0 0 4px"><b>{{ 'Recuento' if c.tipo == 'recuento' else 'Conteo del estante' }} {{ c.conteo_id }}</b> · {{ c.estado }}{% if c.contado_por %} · contó {{ c.contado_por }}{% endif %}{% if c.iniciado %} · foto del SIC {{ c.iniciado }}{% endif %}{% if c.finalizado %} · terminó {{ c.finalizado }}{% endif %}{% if c.heredado_de %} · heredó el provisional {{ c.heredado_de }}{% endif %}{% if c.motivo_cierre %} · {{ c.motivo_cierre }}{% endif %}{% if c.referencia_sic %} · ref. SIC {{ c.referencia_sic }}{% endif %}</p>
+    <table>
+      <tr><th>Producto</th><th class="n">Foto SIC</th><th class="n">Físico</th><th class="n">Dif.</th><th class="n">RD$</th><th>Quién</th></tr>
+      {% for l in c.lineas %}
+      <tr><td>{{ l.descripcion }} <span class="sombra">#{{ l.master_id }}</span>{% if l.recibido_sin_sic %}<div class="sombra">+{{ '%g'|format(l.recibido_sin_sic) }} recibido sin entrada en el SIC</div>{% endif %}</td>
+        <td class="n">{% if l.stock_foto is not none %}{{ '%g'|format(l.stock_foto) }}{% else %}—{% endif %}</td>
+        <td class="n">{% if l.fisico is not none %}{{ '%g'|format(l.fisico) }}{% else %}—{% endif %}</td>
+        <td class="n">{% if l.diferencia is not none %}{{ '%+g'|format(l.diferencia) }}{% endif %}</td>
+        <td class="n">{% if l.impacto_rd %}{{ '{:,.0f}'.format(l.impacto_rd) }}{% endif %}</td>
+        <td>{{ l.contado_por }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endfor %}
+  {% if x.evidencia.diferencias %}
+  <h3 style="font-size:16px;margin:10px 0 4px">Diferencias</h3>
+  <table>
+    <tr><th>Producto</th><th class="n">Unidades</th><th class="n">RD$</th><th>Estado</th><th>Salida</th><th>Quién</th></tr>
+    {% for d in x.evidencia.diferencias %}
+    <tr data-diferencia="{{ d.dif_id }}"><td>{{ d.descripcion }} <span class="sombra">#{{ d.master_id }}</span></td><td class="n">{{ '%+g'|format(d.cantidad) if d.cantidad is not none else '' }}</td><td class="n">{{ '{:,.0f}'.format(d.impacto_rd) if d.impacto_rd else '' }}</td>
+      <td>{{ d.estado }}</td><td>{{ d.salida }}{% if d.motivo %} · {{ d.motivo }}{% endif %}{% for a in d.ajustes %}<div class="sombra">ajuste {{ a.estado }}{% if a.monto_rd %} · RD$ {{ '{:,.0f}'.format(a.monto_rd) }}{% endif %}{% if a.referencia_sic %} · ref. {{ a.referencia_sic }}{% endif %}</div>{% endfor %}{% for i in d.investigaciones %}<div class="sombra">investigación {{ i.estado }}{% if i.auditor %} · {{ i.auditor }}{% endif %}{% if i.vence %} · vence {{ i.vence }}{% endif %}</div>{% endfor %}</td>
+      <td>{{ d.decidida_por }}{% if d.decidida %}<div class="sombra">{{ d.decidida }}</div>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if fotos_turno or x.evidencia.fotos %}
+  <h3 style="font-size:16px;margin:10px 0 4px">Fotos</h3>
+  <div class="fila" data-fotos="{{ (fotos_turno|length) + (x.evidencia.fotos|length) }}">
+    {% for f in fotos_turno %}<a href="{{ url_for('app.turno_foto', turno_id=turno.id, foto_id=f.id) }}" target="_blank"><img src="{{ url_for('app.turno_foto', turno_id=turno.id, foto_id=f.id) }}" alt="factura" title="factura (foto de la puerta)" style="height:90px;border-radius:8px;border:1px solid var(--borde)"></a>{% endfor %}
+    {% for f in x.evidencia.fotos %}<a href="{{ url_for('app.rec_foto', rec_id=r.rec_id, foto_id=f.foto_id) }}" target="_blank"><img src="{{ url_for('app.rec_foto', rec_id=r.rec_id, foto_id=f.foto_id) }}" alt="{{ f.uso }}" title="{{ f.uso }}" style="height:90px;border-radius:8px;border:1px solid var(--borde)"></a>{% endfor %}
+  </div>
+  {% endif %}
+  {% if x.evidencia.documentos %}
+  <div class="fila" style="margin-top:8px" data-documentos="{{ x.evidencia.documentos|length }}">{% for d in x.evidencia.documentos %}<a class="boton sec" href="{{ url_for('app.rec_documento', rec_id=r.rec_id, documento_id=d.documento_id) }}" target="_blank">Conduce {{ d.folio or (r.rec_id ~ ' / ' ~ d.numero) }} · PDF</a>{% endfor %}</div>
+  {% endif %}
+  </div>
+</details>
+
+<details class="mas" data-avisos="{{ x.avisos|length }}">
+  <summary>Avisos · {{ x.avisos|length }}{% if x.resumen.respuesta_media_min is not none %} · respuesta media {{ x.resumen.respuesta_media_min }} min{% endif %}</summary>
+  <div style="padding:0 0 12px">
+  <table>
+    <tr><th>Aviso</th><th>Salió</th><th class="n">A</th><th>Atendido</th><th class="n">Min</th></tr>
+    {% for a in x.avisos %}
+    <tr data-aviso="{{ a.tipo }}"><td>{{ a.nombre or a.tipo }}<div class="sombra">{{ a.canales }}{% if a.recordatorios %} · {{ a.recordatorios }} recordatorio{{ '' if a.recordatorios == 1 else 's' }}{% endif %}{% if a.escalamientos %} · {{ a.escalamientos }} escalamiento{{ '' if a.escalamientos == 1 else 's' }}{% endif %}{% if a.fallidos %} · <b>{{ a.fallidos }} fallido{{ '' if a.fallidos == 1 else 's' }}</b>{% endif %}</div></td>
+      <td>{{ a.enviado or a.creado }}</td><td class="n">{{ a.destinatarios }}</td><td>{{ a.atendido_por }}{% if a.atendido %}<div class="sombra">{{ a.atendido }} · {{ a.atendido_con }}</div>{% endif %}</td><td class="n">{% if a.respuesta_min is not none %}{{ a.respuesta_min }}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</details>
+
+<details class="mas" data-copias="{{ x.copias|length }}">
+  <summary>Copias al WMS · {{ x.copias|length }}{% if x.resumen.copias_pendientes %} · {{ x.resumen.copias_pendientes }} sin aplicar{% endif %}</summary>
+  <div style="padding:0 0 12px">
+    {% for c in x.copias %}<div class="sombra" style="border-top:1px solid var(--borde);padding:5px 0">#{{ c.seq }} · {{ c.tipo }} · {% if c.pendiente %}<b>sin aplicar</b>{% else %}aplicada {{ c.aplicado }}{% endif %}</div>{% endfor %}
+  </div>
+</details>
+
+<div class="tarjeta" data-erp="{{ x.erp.estado }}">
+  <h2>Entrada en el SIC</h2>
+  {% if x.erp.estado == 'ligada' %}<p class="aviso ok" style="margin:0">Entrada <b>{{ x.erp.id }}</b>{% if x.erp.base %} ({{ x.erp.base }}){% endif %}{% if x.erp.fecha %} del {{ x.erp.fecha }}{% endif %} · ligada por {{ 'referencia' if x.erp.fuente == 'referencia' else 'OC' }}{% if x.erp.en %} el {{ x.erp.en }}{% endif %}.</p>
+  {% elif r.estado == 'Recibida' %}<p class="aviso" style="margin:0">Pendiente{% if x.erp.estado == 'avisada' %} · Compras ya fue avisada{% endif %} · en Referencia va <b>{{ r.rec_id }}</b></p>
+  {% else %}<p class="sombra" style="margin:0">Todavía no: falta recibir.</p>{% endif %}
+</div>
+{% endblock %}

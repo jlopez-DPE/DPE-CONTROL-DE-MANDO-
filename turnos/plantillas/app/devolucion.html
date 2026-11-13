@@ -1,0 +1,27 @@
+{% extends "app/base.html" %}
+{% from "app/_devolucion.html" import filas_vuelve %}
+{% block titulo %}Conduce de devolución · {{ r.rec_id }} · Recepción{% endblock %}
+{% block cabecera %}Conduce de devolución{% endblock %}
+{% block contexto %}<span class="ctx">{{ r.proveedor_nombre }}</span>{% endblock %}
+{% block cuerpo %}
+{# 04/11/2026: después de confirmar, mientras el camión siga en el patio, el encargado decide qué vuelve (plan-conduce-devolucion.md). #}
+{% if error %}<p class="aviso mal">{{ error }}</p>{% endif %}
+{% if mensaje %}<p class="aviso ok">{{ mensaje }}</p>{% endif %}
+{% if motivo_no %}
+<div class="tarjeta" data-devolucion-cerrada><p style="margin:0">{{ motivo_no }}</p>
+  <a class="boton sec" style="margin-top:10px;width:100%" href="{{ url_for('app.recepcion', rec_id=r.rec_id) }}">‹ Volver a la ficha</a></div>
+{% else %}
+<form method="post" action="{{ url_for('app.devolucion_crear', rec_id=r.rec_id) }}" data-devolucion-form>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="tarjeta" data-vuelve-tarjeta>
+  <h2>¿Qué vuelve en el camión?</h2>
+  <p class="sombra">Cuántos vuelven y por qué. Sale en un conduce para que lo firme el chofer.</p>
+  {{ filas_vuelve(lineas, motivos, forzadas, disponible) }}
+</div>
+<div class="tarjeta">
+  <button class="grande" data-principal>Crear el conduce de devolución</button>
+  <a class="boton sec" style="margin-top:8px;width:100%" href="{{ url_for('app.recepcion', rec_id=r.rec_id) }}">‹ Volver a la ficha</a>
+</div>
+</form>
+{% endif %}
+{% endblock %}

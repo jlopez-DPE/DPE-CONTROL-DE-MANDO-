@@ -1,0 +1,376 @@
+<script>
+    /**
+     * ============================================================================
+     * WMS UNIFIED V15.4 - LÓGICA CLIENTE LOGÍSTICA (FINAL)
+     * ============================================================================
+     */
+
+    let currentRecepcionId = null;
+    let currentLogItems = []; 
+    let documentsList = [];
+    let currentLogFiles = [];
+    let sicFilesMap = {};
+
+    // --- CARGA Y ROLES ---
+    async function cargarTareasLogistica() {
+        const sel = document.getElementById('selectTareaLog');
+        sel.innerHTML = '<option>Buscando...</option>';
+        document.getElementById('panel-logistica').classList.add('hidden');
+
+        const almacenActivo = document.getElementById('globalSucursal')?.value || '';
+
+        try {
+            const list = await runGoogleScript('getRecepcionesPendientesLogistica', (currentUser ? currentUser.id : ''), almacenActivo);
+            sel.innerHTML = '<option value="">-- Seleccione Recepción --</option>';
+            
+            if (!list || list.length === 0) {
+                sel.innerHTML = '<option value="">No hay recepciones pendientes</option>';
+                return;
+            }
+
+            list.forEach(function(t) {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                const icon = t.servicio ? '📱 ' : (t.tieneTransporte ? '🚚 ' : '⏳ ');
+                const docs = t.docsCount > 0 ? (' [' + t.docsCount + ' Docs]') : '';
+                opt.text = icon + t.ref + docs + ' (' + t.estado + ')' + (t.servicio ? ' · mini app' : '');
+                opt.dataset.json = JSON.stringify(t);
+                sel.appendChild(opt);
+            });
+        } catch(e) { 
+            console.error(e); sel.innerHTML = '<option>Error de conexión</option>'; 
+        }
+    }
+
+    async function cargarDetalleLogistica() {
+        const sel = document.getElementById('selectTareaLog');
+        if(!sel.value) return;
+        
+        currentRecepcionId = sel.value;
+        showLoader(true);
+        const data = JSON.parse(sel.options[sel.selectedIndex].dataset.json);
+
+        const panel = document.getElementById('panel-logistica');
+        panel.classList.remove('hidden');
+        panel.classList.remove('opacity-0'); 
+        panel.classList.add('opacity-100');
+        
+        document.getElementById('badge-estado-log').innerText = data.estado;
+        document.getElementById('info-status-log').classList.remove('hidden');
+        document.getElementById('txt-almacen-log').innerText = "Almacén " + data.almacen;
+
+        aplicarPermisosRol();
+        // Corte 2, F7: la parte de almacén de una REC del servicio es de solo lectura aquí (lo recibido, las averías y el conduce llegan como copias).
+        if (data.servicio) { const ovSrv = document.getElementById('overlay-almacen'); if (ovSrv) ovSrv.classList.remove('hidden'); }
+
+        // Transporte
+        try {
+            const t = JSON.parse(data.transporteRaw);
+            document.getElementById('logPlaca').value = t.placa || '';
+            document.getElementById('logChofer').value = t.chofer || '';
+            documentsList = (t.docs && Array.isArray(t.docs)) ? t.docs : [];
+        } catch(e) { documentsList = []; }
+
+        document.getElementById('logLlegada').value = data.horaLlegada || '';
+        document.getElementById('logSalida').value = data.horaSalida || '';
+        logAplicarTurno(data.turno || null);
+        document.getElementById('logFotos').value = '';
+        document.getElementById('log-file-preview').innerText = 'Sin archivos nuevos';
+        currentLogFiles = [];
+
+        renderDocumentList();
+        
+        // Carga Items
+        try {
+            const res = await runGoogleScript('obtenerDetalleCierreLogistico', currentRecepcionId);
+            currentLogItems = res.items;
+            renderTablaValidacion();
+            renderConciliacionTable();
+        } catch(e) { alert("Error: " + e.message); }
+        
+        showLoader(false);
+    }
+
+    function aplicarPermisosRol() {
+        const user = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : { rol: 'OPERADOR' };
+        const rol = (user.rol || 'OPERADOR').toUpperCase();
+        
+        const ovA = document.getElementById('overlay-almacen');
+        const ovC = document.getElementById('overlay-compras');
+        const badge = document.getElementById('badge-rol-activo');
+        
+        if(badge) { badge.classList.remove('hidden'); document.getElementById('txt-rol-activo').innerText = rol; }
+        if(ovA) ovA.classList.add('hidden');
+        if(ovC) ovC.classList.add('hidden');
+
+        if (rol === 'ADMIN') return;
+        if (rol === 'COMPRAS') { if(ovA) ovA.classList.remove('hidden'); }
+        else { if(ovC) ovC.classList.remove('hidden'); }
+    }
+
+    // --- TABLA ALMACÉN (CORREGIDO CHECKBOX) ---
+    function renderTablaValidacion() {
+        const tbody = document.getElementById('tbody-resumen-log');
+        tbody.innerHTML = '';
+        
+        currentLogItems.forEach(function(i, idx) {
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-slate-50 transition border-b border-slate-100 group";
+            
+            const valRec = i.recibido > 0 ? i.recibido : '';
+            const valAve = i.averiado > 0 ? i.averiado : '';
+            const diff = (parseFloat(valRec)||0) - (i.esperado||0);
+            
+            let html = '<td class="p-2 text-center text-xs text-slate-400 font-mono">' + (idx + 1) + '</td>';
+            
+            html += '<td class="p-2 align-middle">';
+            html += '<div class="font-bold text-slate-700 text-xs leading-tight">' + i.descripcion + '</div>';
+            html += '<div class="text-[9px] text-slate-400 font-mono mt-0.5">' + i.articuloId + '</div></td>';
+            
+            html += '<td class="p-2 text-center text-xs text-slate-500 font-mono border-r border-slate-100 bg-slate-50/50">' + formatNumber(i.esperado) + '</td>';
+            
+            // Input Recibido
+            html += '<td class="p-2 bg-blue-50/30 align-middle w-28 border-r border-slate-100 relative">';
+            html += '<input type="text" class="inp-qty text-blue-700 font-bold w-full" value="' + valRec + '" placeholder="' + (i.auditado||0) + '" onchange="procesarInputMatematico(this, \'' + i.articuloId + '\', \'recibido\')">';
+            if(valRec !== '' && diff !== 0) {
+                const color = diff < 0 ? 'text-red-500' : 'text-blue-600';
+                const sign = diff > 0 ? '+' : '';
+                html += '<div class="absolute right-1 top-1 text-[8px] font-bold ' + color + '">' + sign + formatNumber(diff) + '</div>';
+            }
+            html += '</td>';
+
+            // Check Avería (ID único para manipularlo)
+            const chk = i.averiado > 0 ? 'checked' : '';
+            html += '<td class="p-2 text-center border-r border-slate-100"><input type="checkbox" id="chk-av-'+i.articuloId+'" class="accent-red-500 w-4 h-4 cursor-pointer" ' + chk + ' onchange="toggleAveria(this, \'' + i.articuloId + '\')"></td>';
+            
+            // Input Avería
+            const dis = i.averiado > 0 ? '' : 'disabled';
+            // Importante: ID inp-av-... para encontrarlo
+            html += '<td class="p-2 w-24"><input type="text" id="inp-av-' + i.articuloId + '" class="inp-qty averia w-full" value="' + valAve + '" ' + dis + ' onchange="procesarInputMatematico(this, \'' + i.articuloId + '\', \'averiado\')"></td>';
+
+            tr.innerHTML = html;
+            tbody.appendChild(tr);
+        });
+        updateGlobalTotals();
+    }
+
+    function procesarInputMatematico(input, artId, campo) {
+        let val = input.value.replace(/,/g, '.').trim();
+        let res = 0;
+        try { if(val) res = eval(val.replace(/[^-+*/.0-9]/g, '')); } catch(e) { res = parseFloat(val) || 0; }
+        res = Math.round(res * 100) / 100;
+        input.value = res > 0 ? res : '';
+        
+        const item = currentLogItems.find(x => x.articuloId === artId);
+        if(item) item[campo] = res;
+        renderTablaValidacion();
+    }
+
+    // CORRECCIÓN CHECKBOX
+    function toggleAveria(chk, artId) {
+        const item = currentLogItems.find(x => x.articuloId === artId);
+        const inputAveria = document.getElementById('inp-av-' + artId);
+        
+        if(item && inputAveria) {
+            // 1. Habilitar/Deshabilitar visualmente
+            inputAveria.disabled = !chk.checked;
+            
+            // 2. Si se desmarca, limpiar valor y modelo
+            if(!chk.checked) {
+                item.averiado = 0;
+                inputAveria.value = '';
+                // Forzar actualización de totales sin redibujar toda la tabla (para no perder foco)
+                updateGlobalTotals(); 
+            } else {
+                // Si se marca, poner foco
+                setTimeout(() => inputAveria.focus(), 50);
+            }
+        }
+    }
+
+    function updateGlobalTotals() {
+        let r=0, a=0;
+        currentLogItems.forEach(x => { r += (x.recibido||0); a += (x.averiado||0); });
+        document.getElementById('top-total-recibido').innerText = formatNumber(r);
+        document.getElementById('top-total-averia').innerText = formatNumber(a);
+        if(document.getElementById('lbl-total-recibido-final')) 
+            document.getElementById('lbl-total-recibido-final').innerText = formatNumber(r);
+    }
+
+    // --- DOCUMENTOS ---
+    async function previewFilesLog(input) {
+        if(input.files && input.files.length > 0) {
+            currentLogFiles = [];
+            let n = [];
+            for(let i=0; i<input.files.length; i++) {
+                const f = input.files[i];
+                n.push(f.name);
+                try {
+                    const b64 = await toBase64(f);
+                    currentLogFiles.push({fileName: f.name, mimeType: f.type, data: b64});
+                } catch(e) {}
+            }
+            document.getElementById('log-file-preview').innerText = n.length + " archivo(s)";
+        }
+    }
+
+    // REC que viene de un turno de llegada (Controller_Turnos.js): placa, chofer, hora de llegada y
+    // documentos los registró el turno. Se ven en solo lectura; el servidor tampoco los pisa.
+    let currentLogTurno = null;
+    function logAplicarTurno(turno) {
+        currentLogTurno = turno;
+        const placa = document.getElementById('logPlaca');
+        let aviso = document.getElementById('log-turno-aviso');
+        if (!aviso) {
+            aviso = document.createElement('div');
+            aviso.id = 'log-turno-aviso';
+            placa.closest('.grid').insertAdjacentElement('beforebegin', aviso);
+        }
+        if (turno) {
+            placa.value = turno.placa || ('Sin placa · ' + (turno.placaMotivo || '') + (turno.placaMotivoTexto ? ': ' + turno.placaMotivoTexto : ''));
+            document.getElementById('logChofer').value = turno.chofer || '';
+            document.getElementById('logLlegada').value = turno.llegada || '';
+            // Corte 1.1: la salida la registra el chofer por el QR o el encargado con «Camión salió» en la cola.
+            document.getElementById('logSalida').value = turno.horaSalida || '';
+            aviso.className = 'bg-blue-50 border border-blue-200 text-blue-800 text-xs rounded-lg px-3 py-2 mb-3';
+            aviso.innerHTML = '<i class="fa-solid fa-ticket mr-1"></i> Turno ' + turno.numero + ' · ' + (turno.origen === 'Encargado' ? 'registrado sin QR' : 'QR') +
+                (turno.atendidoEn === 'Servicio' ? ' · <b>atendido en la mini app de recepción</b>' : '') +
+                ': placa, chofer, hora de llegada, documentos y hora de salida vienen del turno y no se cambian aquí' +
+                (turno.horaSalida ? ' (salida ' + turno.horaSalida + (turno.salidaOrigen === 'QR' ? ', registrada por el chofer' : ', marcada en la cola') + ').' : '. La salida todavía no está registrada: se marca con «Camión salió» en la cola de llegadas.');
+        } else {
+            aviso.className = 'hidden';
+            aviso.innerHTML = '';
+        }
+        ['logPlaca', 'logChofer', 'logLlegada', 'logSalida', 'newDocRef'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) { el.disabled = !!turno; el.classList.toggle('bg-slate-100', !!turno); }
+        });
+        renderDocumentList();
+    }
+
+    function agregarDocumento() {
+        if (currentLogTurno) return;
+        const val = document.getElementById('newDocRef').value.trim().toUpperCase();
+        if(val && !documentsList.includes(val)) {
+            documentsList.push(val);
+            document.getElementById('newDocRef').value = '';
+            renderDocumentList();
+            renderConciliacionTable();
+        }
+    }
+
+    function removeDocument(idx) {
+        if (currentLogTurno) return;
+        if(confirm('¿Eliminar?')) {
+            documentsList.splice(idx, 1);
+            renderDocumentList();
+            renderConciliacionTable();
+        }
+    }
+
+    function renderDocumentList() {
+        const c = document.getElementById('lista-docs-almacen');
+        c.innerHTML = '';
+        documentsList.forEach((d, i) => {
+            const quitar = currentLogTurno ? '' : '<button onclick="removeDocument('+i+')"><i class="fa-solid fa-times text-red-400"></i></button>';
+            c.innerHTML += '<div class="inline-flex items-center gap-2 bg-indigo-50 px-3 py-1.5 rounded-full border border-indigo-100 text-xs shadow-sm"><span class="font-bold text-indigo-700">'+d+'</span>'+quitar+'</div>';
+        });
+    }
+
+    // --- COMPRAS / SIC ---
+    function renderConciliacionTable() {
+        const tbody = document.getElementById('tbody-conciliacion');
+        tbody.innerHTML = '';
+        if(documentsList.length === 0) {
+            document.getElementById('msg-no-docs').classList.remove('hidden');
+            return;
+        }
+        document.getElementById('msg-no-docs').classList.add('hidden');
+
+        documentsList.forEach((d, idx) => {
+            const hasFile = !!sicFilesMap[d];
+            const icon = hasFile ? 'fa-circle-check text-green-600' : 'fa-paperclip text-slate-300';
+            
+            let html = '<tr class="border-b border-slate-50">';
+            html += '<td class="p-3"><div class="font-bold text-xs text-slate-700 mb-1">'+d+'</div>';
+            html += '<input type="text" class="erp-entry-input w-full border border-slate-300 rounded p-1.5 text-xs font-mono font-bold text-green-700" placeholder="ID Entrada SIC" data-doc="'+d+'" oninput="validarCierre()"></td>';
+            html += '<td class="p-2 text-center"><label class="cursor-pointer p-2"><i id="icon-file-'+idx+'" class="fa-solid '+icon+' text-lg"></i>';
+            html += '<input type="file" class="hidden" accept=".pdf,image/*" onchange="handleSicFileUpload(this, \''+d+'\', '+idx+')"></label></td></tr>';
+            
+            tbody.innerHTML += html;
+        });
+        validarCierre();
+    }
+
+    async function handleSicFileUpload(input, doc, idx) {
+        if(input.files[0]) {
+            document.getElementById('icon-file-'+idx).className = "fa-solid fa-spinner fa-spin text-green-500";
+            try {
+                const b64 = await toBase64(input.files[0]);
+                sicFilesMap[doc] = {fileName: input.files[0].name, mimeType: input.files[0].type, data: b64};
+                document.getElementById('icon-file-'+idx).className = "fa-solid fa-circle-check text-green-600";
+                validarCierre();
+            } catch(e) { alert("Error archivo"); }
+        }
+    }
+
+    function validarCierre() {
+        const inps = document.querySelectorAll('.erp-entry-input');
+        const btn = document.getElementById('btn-cierre-final');
+        if(!btn) return;
+        
+        let ok = inps.length > 0;
+        inps.forEach(i => { if(i.value.trim().length < 2) ok = false; });
+        btn.disabled = !ok;
+        if(ok) { btn.classList.remove('opacity-50'); } else { btn.classList.add('opacity-50'); }
+    }
+
+    // --- GUARDADO ---
+    async function guardarTodoAlmacen() {
+        const p = document.getElementById('logPlaca').value;
+        // En una REC de turno la placa (o el motivo de que no haya) ya la registró el turno.
+        if(!currentLogTurno && p.length < 3) return alert("Falta Placa");
+        
+        const items = currentLogItems.map(i => ({articuloId: i.articuloId, recibido: i.recibido, averiado: i.averiado, descripcion: i.descripcion, esperado: i.esperado})); // Agregamos descripción para reporte
+        const transp = {
+            placa: p, chofer: document.getElementById('logChofer').value,
+            horaLlegada: document.getElementById('logLlegada').value, horaSalida: document.getElementById('logSalida').value
+        };
+
+        showLoader(true);
+        try {
+            const r = await runGoogleScript('guardarLogisticaAlmacen', 
+                currentRecepcionId, 
+                transp, 
+                documentsList, 
+                items, 
+                currentLogFiles, 
+                (currentUser?currentUser.id:'Anon')
+            );
+            if(r.success) { alert("Guardado OK"); currentLogFiles=[]; } else { alert(r.msg); }
+        } catch(e) { alert(e.message); }
+        showLoader(false);
+    }
+
+    async function confirmarCierreCompras() {
+        if(!confirm("¿Cerrar Recepción?")) return;
+        const conc = [];
+        document.querySelectorAll('.erp-entry-input').forEach(i => {
+            conc.push({doc: i.dataset.doc, entryID: i.value, file: sicFilesMap[i.dataset.doc]||null});
+        });
+        
+        showLoader(true);
+        try {
+            const r = await runGoogleScript('cerrarConciliacionCompras', currentRecepcionId, conc, (currentUser?currentUser.id:'Anon'));
+            if(r.success) { alert("Cierre Exitoso"); nav('dashboard'); } else { alert(r.msg); }
+        } catch(e) { alert(e.message); }
+        showLoader(false);
+    }
+
+    const toBase64 = file => new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.readAsDataURL(file);
+        r.onload = () => resolve(r.result.split(',')[1]);
+        r.onerror = error => reject(error);
+    });
+</script>

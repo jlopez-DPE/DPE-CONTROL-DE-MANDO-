@@ -1,0 +1,21 @@
+{% extends "app/base.html" %}
+{% block titulo %}Diferencias · Recepción{% endblock %}
+{% block cabecera %}Diferencias{% endblock %}
+{% block contexto %}<span class="ctx">almacén {{ almacen }} · se deciden en el WMS</span>{% endblock %}
+{% block cuerpo %}
+{# ── etapa 5: solo consulta, por recepción: producto, cantidad, estado y quién la tiene. Sin montos ni botones para decidir.
+      L2 (05/11): una línea por producto con la cantidad a la derecha (antes, una tabla de cuatro columnas) ── #}
+{% if not filas %}<div class="tarjeta"><p style="margin:0">Ninguna pendiente.</p></div>{% endif %}
+{% for gr in grupos %}
+<div class="tarjeta" data-rec-diferencias="{{ gr.rec_id }}">
+  <div class="fila" style="justify-content:space-between"><h2 style="margin:0">{{ gr.proveedor_nombre }}</h2><a class="boton sec" href="{{ url_for('app.recepcion', rec_id=gr.rec_id) }}">Ficha</a></div>
+  {% for d in gr.filas %}
+  <div class="linea">
+    <div class="que"><a href="{{ url_for('app.diferencia', dif_id=d.dif_id) }}" style="color:var(--azul);text-decoration:none"><b>{{ d.descripcion or d.master_id }}</b></a>
+      <span class="sombra">{{ piso_dif(d.estado) }}{% if d.tiene %} · {{ d.tiene.split(' ')[0] }}{% endif %}</span></div>
+    <b style="white-space:nowrap;font-size:18px;color:var(--ambar)">{{ '%+g'|format(d.cantidad) }} <span style="font-size:14px">{{ d.umb }}</span></b>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

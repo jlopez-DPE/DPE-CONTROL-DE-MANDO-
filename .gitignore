@@ -1,0 +1,79 @@
+# Datos: NUNCA versionar. El export del WMS contiene credenciales en texto plano.
+data/
+*.xlsx
+*.db
+*.sqlite
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Sistema
+Thumbs.db
+desktop.ini
+
+# Codigo fuente del WMS: se versiona aparte, no aqui
+16-Recepción y Conteo Ciclicos/
+*.zip
+kardex_cache.db
+
+# Apps Script: el ID del script no se versiona
+.clasp.json
+apps_script/.clasp.json
+
+# Token del tablero: se copia a mano y se borra
+TOKEN_PARA_APPS_SCRIPT.txt
+
+# Salida de cada vuelta del ciclo: trae nombres de productos
+cierre_semanal/logs/
+
+# Servicio de turnos: base SQLite con fotos de facturas y QR con los codigos de puerta
+turnos/datos/
+turnos/qr/
+
+# Bot de auditoria (F3): los chats de Telegram de cada persona no se versionan (va destinatarios.ejemplo.json)
+cierre_semanal/parametros/destinatarios.json
+
+# --- Revision antes de subir a GitHub (10/11/2026) ---------------------------
+# Variables de entorno: ninguna va al repositorio, salvo los ejemplos sin valores.
+.env.*
+*.env
+!.env.example
+!.env.ejemplo
+# El inventario del servidor (nombres de equipo, IP, usuarios).
+inventario_*.txt
+# Bases y respaldos.
+*.sqlite3
+*.mdf
+*.ldf
+*.ndf
+*.bak
+# Registros de cualquier programa (ademas de data/, turnos/datos/ y cierre_semanal/logs/).
+logs/
+# Los PDF generados (reportes, conduces, informes) y lo sacado del SIC (proveedores, montos).
+*.pdf
+*.csv
+# Lo local de Claude Code y los prompts de trabajo.
+.claude/
+prompt-*.md
+# Las copias que deja el servicio al regenerar sus parametros.
+turnos/parametros/*.anterior.json
+# La conexion del clon al SIC (la IP y el puerto del servicio web del ERP). Va Setup_Conexion.ejemplo.txt.
+WMS - CLON/Setup_Conexion.js
+# Los parametros que el servicio regenera con datos del SIC (proveedores, horarios, recalibracion).
+turnos/parametros/citas.json
+turnos/parametros/aperturas.json
+turnos/parametros/recalibracion.json
+turnos/parametros/recalibracion.md
+
+# Los encargados de cada almacén (usuario_id reales): no se versiona; va encargados.ejemplo.json (13/11/2026)
+turnos/parametros/encargados.json
+
+# Las imágenes de la planificación (capturas y maquetas) se quedan en la PC: no van a GitHub (revisión de secretos del 13/11/2026)
+planificacion/**/*.png
+planificacion/**/*.jpg
+planificacion/**/*.jpeg
+planificacion/**/*.gif

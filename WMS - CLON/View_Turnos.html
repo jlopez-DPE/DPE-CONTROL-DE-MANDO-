@@ -1,0 +1,124 @@
+<!-- Turnos de llegada (etapa 2, corte 1): cola y atención. Va dentro de la vista Recepción. -->
+<div id="turnos-panel">
+    <div class="flex flex-col md:flex-row justify-between md:items-center gap-3 mb-4">
+        <div>
+            <h3 class="font-bold text-slate-800 text-lg">Cola de llegadas · Almacén <span id="turnos-alm">—</span></h3>
+            <p class="text-xs text-slate-500">Choferes que registraron su llegada con el QR de la puerta, en orden de llegada.</p>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="turnosAbrirImpresionOC()" class="border border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-700 px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2" title="La OC con el QR que el chofer escanea al salir para avisar que viene">
+                <i class="fa-solid fa-qrcode"></i> Imprimir OC con QR
+            </button>
+            <button onclick="turnosAbrirRegistro()" class="border border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-700 px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2">
+                <i class="fa-solid fa-user-plus"></i> Registrar llegada sin QR
+            </button>
+            <button onclick="turnosCargarCola()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2">
+                <i class="fa-solid fa-rotate"></i> Actualizar
+            </button>
+        </div>
+    </div>
+    <div id="turnos-servicio" class="mb-3"></div>
+    <div id="turnos-cola" class="space-y-2"></div>
+</div>
+
+<!-- Atención del turno -->
+<div id="turnos-modal" class="fixed inset-0 bg-black/60 z-40 hidden flex items-center justify-center backdrop-blur-sm p-2 md:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl flex flex-col max-h-[94vh] overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+            <div>
+                <h3 class="font-bold text-lg text-slate-800" id="turnos-modal-titulo">Turno</h3>
+                <p class="text-xs text-slate-500">Identifique al proveedor por la factura, elija la OC y marque lo que trae.</p>
+            </div>
+            <button onclick="turnosCerrarModal()" title="Cerrar (el turno sigue a su nombre)" class="text-slate-400 hover:text-slate-600 rounded-full p-2 hover:bg-slate-200">
+                <i class="fa-solid fa-times text-xl"></i>
+            </button>
+        </div>
+        <div class="flex-1 overflow-y-auto custom-scroll grid md:grid-cols-5 gap-0">
+            <div class="md:col-span-2 p-4 border-r border-slate-100 bg-slate-50/50 space-y-4">
+                <div id="turnos-datos"></div>
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-500 mb-2">Foto de la factura</div>
+                    <div id="turnos-fotos" class="grid grid-cols-2 gap-2"></div>
+                </div>
+            </div>
+            <div class="md:col-span-3 p-4 space-y-5">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-500 mb-1">1 · Proveedor</div>
+                    <div class="relative">
+                        <input id="turnos-prov-input" class="w-full border-slate-300 border rounded-lg pl-9 p-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-100" placeholder="Nombre o código del proveedor de la factura…" autocomplete="off" oninput="turnosFiltrarProveedores()">
+                        <i class="fa-solid fa-search absolute left-3 top-3 text-slate-400"></i>
+                        <div id="turnos-prov-lista" class="hidden absolute z-50 w-full bg-white border border-slate-200 rounded-lg shadow-xl mt-1 max-h-60 overflow-y-auto custom-scroll"></div>
+                    </div>
+                    <div id="turnos-prov-elegido" class="text-xs text-slate-600 mt-1"></div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-500 mb-1">2 · Órdenes de compra abiertas</div>
+                    <div id="turnos-ocs" class="text-sm text-slate-400">Elija el proveedor.</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-500 mb-1">3 · ¿Qué trae la factura? <span class="normal-case font-normal">(lo que no marque queda como «no vino»)</span></div>
+                    <div id="turnos-productos" class="text-sm text-slate-400">Elija una o más OC.</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-500 mb-1">Productos que vienen en la factura y no en la OC</div>
+                    <div class="relative">
+                        <input id="turnos-ne-input" class="w-full border-amber-200 border rounded-lg pl-9 p-2.5 text-sm outline-none focus:ring-2 focus:ring-amber-100" placeholder="Buscar producto no esperado (nombre o código, 3 letras o más)…" autocomplete="off" oninput="turnosBuscarNoEsperado()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); turnosBuscarNoEsperado(true); }">
+                        <i class="fa-solid fa-triangle-exclamation absolute left-3 top-3 text-amber-400"></i>
+                    </div>
+                    <div id="turnos-ne-lista" class="hidden mt-1 bg-white border border-slate-200 rounded-lg max-h-56 overflow-y-auto custom-scroll"></div>
+                    <div id="turnos-ne-sel" class="flex flex-wrap gap-2 mt-2"></div>
+                    <p class="text-[11px] text-slate-500 mt-1">Entran a la REC como línea extra con el comentario «No esperado – pendiente de autorización de Compras».</p>
+                </div>
+                <div id="turnos-error" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm"></div>
+            </div>
+        </div>
+        <div class="p-4 border-t border-slate-100 bg-white flex flex-wrap gap-2 justify-between">
+            <div class="flex gap-2">
+                <button onclick="turnosSoltar()" class="border border-slate-300 text-slate-600 px-4 py-2 rounded-lg text-sm hover:bg-slate-50">Soltar</button>
+                <button onclick="turnosCancelar()" class="border border-slate-300 text-slate-600 px-4 py-2 rounded-lg text-sm hover:bg-slate-50">Cancelar turno</button>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="turnosRechazar()" class="border border-red-300 text-red-700 px-4 py-2 rounded-lg text-sm font-bold hover:bg-red-50">Rechazar: sin OC</button>
+                <button onclick="turnosCrearREC()" id="turnos-btn-rec" class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg text-sm font-bold shadow">Crear REC</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Llegada sin QR (chofer sin celular) -->
+<!-- Corte 3, C2: imprimir la OC con el QR que el chofer escanea al salir («voy de camino»). La impresión la sirve el servicio. -->
+<div id="turnos-modal-oc" class="fixed inset-0 bg-black/60 z-40 hidden flex items-center justify-center backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-3">
+        <h3 class="font-bold text-lg text-slate-800">Imprimir OC con QR</h3>
+        <p class="text-xs text-slate-500">Busque el proveedor y elija la orden. La OC sale con un código QR: el chofer lo escanea al salir y avisa que va de camino (no le asegura turno).</p>
+        <input id="turnos-oc-q" oninput="turnosBuscarOcs()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm" placeholder="proveedor (3 letras o más)">
+        <div id="turnos-oc-lista" class="max-h-72 overflow-y-auto custom-scroll text-sm text-slate-400">Escriba el proveedor (3 letras o más).</div>
+        <div class="flex justify-end gap-2 pt-2">
+            <button onclick="document.getElementById('turnos-modal-oc').classList.add('hidden')" class="border border-slate-300 px-4 py-2 rounded-lg text-sm">Cerrar</button>
+        </div>
+    </div>
+</div>
+<div id="turnos-modal-registro" class="fixed inset-0 bg-black/60 z-40 hidden flex items-center justify-center backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-3">
+        <h3 class="font-bold text-lg text-slate-800">Registrar llegada sin QR</h3>
+        <div><label class="text-xs font-bold text-slate-600">Chofer</label><input id="tr-chofer" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"><div class="text-xs text-red-600" id="tr-e-chofer"></div></div>
+        <div><label class="text-xs font-bold text-slate-600">Placa</label><input id="tr-placa" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm uppercase"><div class="text-xs text-red-600" id="tr-e-placa"></div></div>
+        <div><label class="text-xs font-bold text-slate-600">¿Sin placa?</label>
+            <select id="tr-motivo" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm" onchange="turnosMotivoCambio()">
+                <option value="">Tiene placa</option><option value="NO_TIENE">No tiene placa</option><option value="NO_SE_VE">No se ve la placa</option><option value="OTRO">Otro</option>
+            </select><div class="text-xs text-red-600" id="tr-e-placa_motivo"></div></div>
+        <div id="tr-caja-texto" class="hidden"><label class="text-xs font-bold text-slate-600">Explique el motivo</label><input id="tr-motivo-texto" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"><div class="text-xs text-red-600" id="tr-e-placa_motivo_texto"></div></div>
+        <div><label class="text-xs font-bold text-slate-600">Número (documento) de la factura</label><input id="tr-factura" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm uppercase" placeholder="Ej. 90541310"><div class="text-xs text-red-600" id="tr-e-factura"></div></div>
+        <div class="flex justify-end gap-2 pt-2">
+            <button onclick="document.getElementById('turnos-modal-registro').classList.add('hidden')" class="border border-slate-300 px-4 py-2 rounded-lg text-sm">Cerrar</button>
+            <button onclick="turnosGuardarRegistro()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Registrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Visor de la foto -->
+<div id="turnos-visor" class="fixed inset-0 bg-black/85 z-50 hidden flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+    <img id="turnos-visor-img" class="max-w-full max-h-full rounded shadow-2xl" alt="Foto de la factura">
+</div>
+
+<?!= include('JS_Turnos'); ?>

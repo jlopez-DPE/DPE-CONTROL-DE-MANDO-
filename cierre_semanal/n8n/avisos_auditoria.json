@@ -1,0 +1,276 @@
+{
+  "name": "Bot de auditoría · los nodos que se pegan en el flujo del cierre (sin disparador propio)",
+  "nodes": [
+    {
+      "name": "Auditoría · webhook de la PC",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        200,
+        1300
+      ],
+      "webhookId": "avisos-auditoria",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "avisos-auditoria",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      }
+    },
+    {
+      "name": "Auditoría · validar token y armar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        1300
+      ],
+      "parameters": {
+        "jsCode": "// Auditoría · validar token y armar (etapa 6, F3; el prefijo «aud:» es del 11/11/2026). Es el código del nodo del mismo nombre.\n// Valida el token de la PC y arma lo que toca. No decide, no recuerda, no escala: todo eso vive en la PC (cierre_semanal/bot_auditoria.py).\n// Entra {tipo: enviar|editar|borrar|buzon, chat, texto, botones: [{texto, url} | {texto, accion, datos}], suena, mensaje_id}.\n// Sale {ok, accion: 'telegram', metodo, cuerpo} (sendMessage | editMessageText | deleteMessage), o {ok, accion: 'buzon', revisados}\n// (lo que guardó la rama del disparador de Telegram al tocar [Revisado]; se vacía al entregarlo), o {ok: false, accion: 'rechazo', error}.\n//\n// UN BOT, UN DISPARADOR (decisión del 11/11/2026): el bot de auditoría es el mismo «Cierre Diario DPE», y este nodo vive DENTRO del\n// flujo del cierre. Por eso todo botón de auditoría sale con callback_data «aud:<accion>:<datos>»: el filtro «Solo lo del cierre»\n// aparta lo que empieza por «aud:» y la rama del paquete del cierre recibe exactamente lo mismo que antes.\n// El buzón vive en los datos del flujo con su propia llave (aud_buzon): no toca lo que el flujo del cierre guarda ahí.\nconst PREFIJO = 'aud:';\nconst esperado = $env.N8N_AUDITORIA_TOKEN || '';\nconst salida = [];\nfor (const item of $input.all()) {\n  const cab = item.json.headers || {};\n  const p = item.json.body || {};\n  const token = cab['x-cierre-token'] || cab['X-Cierre-Token'] || '';\n  if (!esperado || token !== esperado) {\n    salida.push({ json: { ok: false, accion: 'rechazo', error: 'token' } });\n    continue;\n  }\n  if (p.tipo === 'buzon') {\n    const datos = $getWorkflowStaticData('global');\n    const revisados = Array.isArray(datos.aud_buzon) ? datos.aud_buzon : [];\n    datos.aud_buzon = [];\n    salida.push({ json: { ok: true, accion: 'buzon', revisados } });\n    continue;\n  }\n  const chat_id = String(p.chat || '');\n  if (!/^-?\\d{3,20}$/.test(chat_id)) {\n    salida.push({ json: { ok: false, accion: 'rechazo', error: 'chat' } });\n    continue;\n  }\n  const teclado = (p.botones || []).map(b => [b.url\n    ? { text: b.texto, url: b.url }\n    : { text: b.texto, callback_data: (PREFIJO + String(b.accion || '') + ':' + String(b.datos || '')).replace(/:$/, '').slice(0, 64) }]);\n  if (p.tipo === 'borrar') {\n    salida.push({ json: { ok: true, accion: 'telegram', metodo: 'deleteMessage', cuerpo: { chat_id, message_id: Number(p.mensaje_id) } } });\n    continue;\n  }\n  if (p.tipo === 'editar') {\n    salida.push({ json: { ok: true, accion: 'telegram', metodo: 'editMessageText', cuerpo: { chat_id, message_id: Number(p.mensaje_id), text: p.texto || '', parse_mode: 'HTML', reply_markup: { inline_keyboard: teclado } } } });\n    continue;\n  }\n  if (p.tipo === 'enviar') {\n    salida.push({ json: { ok: true, accion: 'telegram', metodo: 'sendMessage', cuerpo: { chat_id, text: p.texto || '', parse_mode: 'HTML', reply_markup: { inline_keyboard: teclado }, disable_notification: p.suena === false, disable_web_page_preview: true } } });\n    continue;\n  }\n  salida.push({ json: { ok: false, accion: 'rechazo', error: 'tipo' } });\n}\nreturn salida;"
+      }
+    },
+    {
+      "name": "Auditoría · ¿token válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        640,
+        1300
+      ],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.ok }}",
+              "value2": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Auditoría · ¿Telegram o buzón?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        860,
+        1240
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.accion }}",
+              "value2": "telegram"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Auditoría · Telegram (enviar / editar / borrar)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1080,
+        1180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.AUDITORIA_BOT_TOKEN }}/{{ $json.metodo }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Auditoría · responder con el ID del mensaje",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        1180
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: $json.ok !== false, mensaje_id: String(($json.result && $json.result.message_id) || ''), error_code: $json.error_code || null, description: $json.description || null }) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Auditoría · responder el buzón",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        1320
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, revisados: $json.revisados || [] }) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Auditoría · rechazar (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        860,
+        1420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "name": "Auditoría · Revisado o /start",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        1620
+      ],
+      "parameters": {
+        "jsCode": "// Auditoría · Revisado o /start (etapa 6, F3; un bot, un disparador: 11/11/2026). Es el código del nodo del mismo nombre.\n// Cuelga del disparador de Telegram QUE YA TIENE el flujo del cierre (el bot «Cierre Diario DPE»), en paralelo con la rama del paquete.\n// Solo atiende dos cosas y lo demás lo deja pasar sin contestar nada:\n//   - los botones de auditoría, que son los que traen callback_data «aud:…». [Revisado] es «aud:revisado:<hallazgo>»: el toque queda\n//     en el buzón (los datos del flujo, llave aud_buzon) y la PC lo recoge en cada vuelta con {tipo: 'buzon'};\n//   - /start: contesta con el número de chat, para el alta en destinatarios.json.\n// Los botones del paquete del cierre (compras, ventas, «Más», los almacenes…) no empiezan por «aud:»: aquí no se tocan.\nconst PREFIJO = 'aud:';\nconst salida = [];\nconst datos = $getWorkflowStaticData('global');\nif (!Array.isArray(datos.aud_buzon)) datos.aud_buzon = [];\nfor (const item of $input.all()) {\n  const u = item.json || {};\n  const cq = u.callback_query;\n  if (cq && String(cq.data || '').startsWith(PREFIJO)) {\n    const m = /^aud:revisado:(\\d+)$/.exec(String(cq.data));\n    if (!m) {\n      // Un botón de auditoría que este flujo no conoce (un mensaje viejo): se contesta el toque para que no se quede girando.\n      salida.push({ json: { metodo: 'answerCallbackQuery', cuerpo: { callback_query_id: cq.id, text: 'Ese botón ya no está en uso.' } } });\n      continue;\n    }\n    const de = cq.from || {};\n    const nombre = [de.first_name, de.last_name].filter(Boolean).join(' ') || de.username || String(de.id || '');\n    const chat = String((cq.message && cq.message.chat && cq.message.chat.id) || de.id || '');\n    if (!datos.aud_buzon.some(x => x.callback_id === cq.id)) {\n      datos.aud_buzon.push({ hallazgo_id: Number(m[1]), usuario: nombre, chat, ts: new Date().toISOString(), callback_id: cq.id });\n      datos.aud_buzon = datos.aud_buzon.slice(-500);\n    }\n    salida.push({ json: { metodo: 'answerCallbackQuery', cuerpo: { callback_query_id: cq.id, text: 'Anotado: revisado. El mensaje se actualiza en la próxima vuelta.' } } });\n    continue;\n  }\n  const m = u.message;\n  if (m && /^\\/start\\b/.test(String(m.text || ''))) {\n    const chat_id = m.chat && m.chat.id;\n    salida.push({ json: { metodo: 'sendMessage', cuerpo: { chat_id, text: 'Su número de chat es ' + chat_id + '. Páselo al Admin para que lo agregue a destinatarios.json.' } } });\n  }\n}\nreturn salida;"
+      }
+    },
+    {
+      "name": "Auditoría · contestar el toque",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        640,
+        1620
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.AUDITORIA_BOT_TOKEN }}/{{ $json.metodo }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Solo lo del cierre",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        1800
+      ],
+      "parameters": {
+        "jsCode": "// Solo lo del cierre (un bot, un disparador: decisión del 11/11/2026). Es el código del nodo del mismo nombre.\n// Va ENTRE el disparador de Telegram y el primer nodo de la rama que hoy contesta los botones del paquete del cierre.\n// Deja pasar todo TAL CUAL (los mismos items, sin tocarlos), menos los toques de los botones de auditoría, que son los que traen\n// callback_data «aud:…» y los contesta «Auditoría · Revisado o /start». Si no queda nada, la rama del cierre no corre.\n// Así esa rama recibe exactamente lo mismo que recibía antes de pegar los nodos de auditoría.\nreturn $input.all().filter(item => {\n  const cq = (item.json || {}).callback_query;\n  return !(cq && String(cq.data || '').startsWith('aud:'));\n});"
+      }
+    }
+  ],
+  "connections": {
+    "Auditoría · webhook de la PC": {
+      "main": [
+        [
+          {
+            "node": "Auditoría · validar token y armar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auditoría · validar token y armar": {
+      "main": [
+        [
+          {
+            "node": "Auditoría · ¿token válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auditoría · ¿token válido?": {
+      "main": [
+        [
+          {
+            "node": "Auditoría · ¿Telegram o buzón?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Auditoría · rechazar (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auditoría · ¿Telegram o buzón?": {
+      "main": [
+        [
+          {
+            "node": "Auditoría · Telegram (enviar / editar / borrar)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Auditoría · responder el buzón",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auditoría · Telegram (enviar / editar / borrar)": {
+      "main": [
+        [
+          {
+            "node": "Auditoría · responder con el ID del mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auditoría · Revisado o /start": {
+      "main": [
+        [
+          {
+            "node": "Auditoría · contestar el toque",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "pinData": {}
+}

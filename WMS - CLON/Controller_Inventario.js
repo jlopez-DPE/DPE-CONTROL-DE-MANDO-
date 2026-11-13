@@ -1,0 +1,863 @@
+/**
+ * ============================================================================
+ * WMS UNIFIED V16.7 - MOTOR DE INVENTARIO (Controller_Inventario.gs)
+ * ============================================================================
+ * Responsabilidad: Lógica core de conteos, snapshots, stock y cierres.
+ * MIGRACIÓN API SOAP: Integración total.
+ * BLINDAJE SQL: Se añadió WITH (NOLOCK) en todas las lecturas a tablas 
+ * maestras (TinvArticulos, TinvArticulosDependientes, TinvArticulosAlmacenes) 
+ * para garantizar 0% de bloqueos en la base de datos principal.
+ */
+
+const SHEET_HEADER = 'WMS_Conteos_Header';
+const SHEET_DETALLE = 'WMS_Conteos_Detalle';
+
+// Helper local para normalizar IDs
+function cleanID(id) {
+  return String(id || "").replace(/['"]/g, '').trim().toUpperCase();
+}
+
+/**
+ * ============================================================================
+ * #REGION 1: CREACIÓN DE TAREAS (WRITE)
+ * ============================================================================
+ */
+
+function crearTareaCiclico(descripcion, items, almacen, usuarioId) {
+  try {
+    const ss = getWmsSheet();
+    const sheetHeader = ss.getSheetByName(SHEET_HEADER);
+    const sheetDetalle = ss.getSheetByName(SHEET_DETALLE);
+    
+    const now = new Date();
+    const id = 'CIC-' + Utilities.formatDate(now, SCRIPT_TIMEZONE, 'yyyyMMdd-HHmm');
+    
+    sheetHeader.appendRow([id, formatDateISO(now), 'Ciclico', descripcion, almacen, 'Abierto', usuarioId, 'Media', '', '', '']);
+    
+    const artIds = items.map(i => i.articuloId);
+    const datosMaestros = getDatosArticulosBatch(artIds, almacen); 
+
+    const filasDetalle = items.map(i => {
+      const artIdLimpio = cleanID(i.articuloId);
+      const info = datosMaestros[artIdLimpio] || {};
+      const umbReal = info.umb || i.umb || 'UNIDAD'; 
+
+      return [
+        Utilities.getUuid(), id, "'" + i.articuloId, i.descripcion, umbReal, 
+        0, '', '', '', '', 0, '', '', 1, 0, '[]'
+      ];
+    });
+    
+    if(filasDetalle.length > 0) {
+      sheetDetalle.getRange(sheetDetalle.getLastRow() + 1, 1, filasDetalle.length, filasDetalle[0].length).setValues(filasDetalle);
+    }
+
+    notificarCreacionTarea('Conteo Cíclico', id, descripcion, almacen, usuarioId);
+    
+    return { success: true, id: id };
+  } catch (e) {
+    return { success: false, msg: e.message };
+  }
+}
+
+/**
+ * ----------------------------------------------------------------------------
+ * INVENTARIO POR CLASE
+ * Crea un conteo cíclico con todos los productos Masters de una clase.
+ * V17: lee el catálogo EN VIVO (Controller_Maestros) en vez del snapshot de la
+ * hoja, para que un producto nuevo en SIC quede incluido sin sincronizar antes.
+ * ----------------------------------------------------------------------------
+ */
+function crearInventarioPorClase(clase, linea, almacen, usuarioId) {
+  try {
+    if (!clase) return { success: false, msg: 'Debe seleccionar una Clase.' };
+    const ss = getWmsSheet();
+
+    const cat = getCatalogoProductos(false);
+    if (!cat.items || cat.items.length === 0) {
+      return { success: false, msg: 'No se pudo obtener el catálogo de productos. ' + (cat.error || '') };
+    }
+
+    const claseU = clase.toUpperCase().trim();
+    const lineaU = (linea || '').toUpperCase().trim();
+
+    const items = cat.items.filter(function(p) {
+      if (!p.activo || !p.esMaster) return false;
+      if (String(p.clase).toUpperCase().trim() !== claseU) return false;
+      if (lineaU && String(p.linea).toUpperCase().trim() !== lineaU) return false;
+      return true;
+    }).map(function(p) {
+      return { articuloId: p.articuloId, descripcion: p.descripcion, umb: p.umb || 'UNIDAD' };
+    });
+
+    if (items.length === 0) return { success: false, msg: 'No se encontraron productos Masters activos para la clase: ' + clase };
+
+    const now  = new Date();
+    const id   = 'CIC-' + Utilities.formatDate(now, SCRIPT_TIMEZONE, 'yyyyMMdd-HHmmss') + '-' + Math.floor(Math.random() * 99);
+    const desc = 'Inventario Clase: ' + clase;
+
+    const shH = ss.getSheetByName(SHEET_HEADER);
+    const shD = ss.getSheetByName(SHEET_DETALLE);
+
+    shH.appendRow([id, formatDateISO(now), 'Ciclico', desc, almacen, 'Abierto', usuarioId, 'Media', '', '', '']);
+
+    const filas = items.map(function(i) {
+      return [Utilities.getUuid(), id, "'" + i.articuloId, i.descripcion, i.umb, 0, '', '', '', '', 0, '', '', 1, 0, '[]'];
+    });
+    if (filas.length > 0) shD.getRange(shD.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
+
+    notificarCreacionTarea('Conteo por Clase', id, desc, almacen, usuarioId);
+    return { success: true, id: id, totalItems: items.length };
+
+  } catch(e) { return { success: false, msg: e.message }; }
+}
+
+
+/**
+ * ----------------------------------------------------------------------------
+ * INVENTARIO GENERAL
+ * Crea un conteo Master (tipo "General") + un conteo hijo CIC por cada Clase.
+ * Opcionalmente filtrado por Línea.
+ * V17: lee el catálogo EN VIVO (Controller_Maestros) en vez del snapshot.
+ * ----------------------------------------------------------------------------
+ */
+function crearInventarioGeneral(linea, almacen, usuarioId) {
+  try {
+    const ss = getWmsSheet();
+
+    const cat = getCatalogoProductos(false);
+    if (!cat.items || cat.items.length === 0) {
+      return { success: false, msg: 'No se pudo obtener el catálogo de productos. ' + (cat.error || '') };
+    }
+
+    const lineaU = (linea || '').toUpperCase().trim();
+
+    // Agrupar Masters activos por Clase
+    const porClase = {};
+    cat.items.forEach(function(p) {
+      if (!p.activo || !p.esMaster) return;
+      if (lineaU && String(p.linea).toUpperCase().trim() !== lineaU) return;
+
+      const clase = String(p.clase || 'SIN CLASE').trim();
+      if (!porClase[clase]) porClase[clase] = [];
+      porClase[clase].push({ articuloId: p.articuloId, descripcion: p.descripcion, umb: p.umb || 'UNIDAD' });
+    });
+
+    const clases = Object.keys(porClase).sort();
+    if (clases.length === 0) return { success: false, msg: 'No se encontraron clases con productos Masters activos.' };
+
+    const now      = new Date();
+    const masterId = 'GEN-' + Utilities.formatDate(now, SCRIPT_TIMEZONE, 'yyyyMMdd-HHmm');
+    const descMaster = (linea ? 'Inventario General · ' + linea : 'Inventario General') +
+                       ' — ' + Utilities.formatDate(now, SCRIPT_TIMEZONE, 'dd/MM/yyyy HH:mm');
+
+    const shH = ss.getSheetByName(SHEET_HEADER);
+    const shD = ss.getSheetByName(SHEET_DETALLE);
+
+    // Fila master (col 15 = parentId, vacío porque es el master)
+    shH.appendRow([masterId, formatDateISO(now), 'General', descMaster, almacen, 'Abierto', usuarioId, 'Alta', '', '', '', '', '', '', '']);
+
+    let totalItems = 0;
+
+    clases.forEach(function(clase, idx) {
+      const items = porClase[clase];
+      if (!items || items.length === 0) return;
+
+      // Pequeña pausa cada 10 clases para no timeout en Sheets con muchos writes
+      if (idx > 0 && idx % 10 === 0) Utilities.sleep(150);
+
+      const childId   = 'CIC-' + Utilities.formatDate(now, SCRIPT_TIMEZONE, 'yyyyMMdd-HHmmss') + '-' + String(idx + 1).padStart(3, '0');
+      const descChild = 'Clase: ' + clase;
+
+      shH.appendRow([childId, formatDateISO(now), 'Ciclico', descChild, almacen, 'Abierto', usuarioId, 'Media', '', '', '', '', '', '', masterId]);
+
+      const filas = items.map(function(i) {
+        return [Utilities.getUuid(), childId, "'" + i.articuloId, i.descripcion, i.umb, 0, '', '', '', '', 0, '', '', 1, 0, '[]'];
+      });
+      if (filas.length > 0) shD.getRange(shD.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
+
+      totalItems += items.length;
+    });
+
+    notificarCreacionTarea('Inventario General', masterId, descMaster, almacen, usuarioId);
+    return { success: true, id: masterId, clases: clases.length, totalItems: totalItems };
+
+  } catch(e) { return { success: false, msg: e.message }; }
+}
+
+
+function crearTareaConteo(tipo, ref, items, suc, uid, parentId) {
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  const shD = ss.getSheetByName(SHEET_DETALLE);
+  
+  const prefix = (tipo === 'Recepcion') ? 'REC-' : (tipo === 'Recuento' ? 'RCT-' : 'CNT-');
+  const id = prefix + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd-HHmm") + "-" + Math.floor(Math.random() * 999);
+  
+  shH.appendRow([id, new Date(), tipo, ref, suc, 'Abierto', uid, 'Alta', '', '', '', '', '', '', parentId || '']);
+  
+  const artIds = items.map(i => i.articuloId);
+  const masterData = getDatosArticulosBatch(artIds, suc);
+  const rows = [];
+  const consolidados = {}; 
+  
+  items.forEach(i => {
+    const artIdLimpio = cleanID(i.articuloId);
+    const info = masterData[artIdLimpio];
+    const masterId = (info && info.masterId) ? cleanID(info.masterId) : artIdLimpio;
+    
+    if (!consolidados[masterId]) {
+      consolidados[masterId] = {
+        desc: (info && info.masterDesc) ? info.masterDesc : i.descripcion,
+        umb: (info && info.masterUmb) ? info.masterUmb : 'UNIDAD',
+        esperado: 0,
+        ordenes: [] 
+      };
+    }
+    
+    const factorItem = (info && info.factor) ? info.factor : 1;
+    consolidados[masterId].esperado += (i.cantidadEsperada || 0) * factorItem;
+    if (i.ordenes) consolidados[masterId].ordenes.push(...i.ordenes);
+  });
+  
+  Object.keys(consolidados).forEach(k => {
+    const m = consolidados[k];
+    rows.push([
+      Utilities.getUuid(), id, "'" + k, m.desc, m.umb, m.esperado, 
+      '', '', '', '', 0, '', '', 1, 0, JSON.stringify(m.ordenes)
+    ]);
+  });
+  
+  if (rows.length > 0) shD.getRange(shD.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+
+  notificarCreacionTarea(tipo, id, ref, suc, uid);
+  return { success: true, conteoId: id };
+}
+
+/**
+ * ============================================================================
+ * #REGION 2: LECTURA DE DETALLE Y DEPENDENCIAS (READ)
+ * ============================================================================
+ */
+
+function obtenerDetalleConteo(conteoId) {
+  const ss = getWmsSheet();
+  const sh = ss.getSheetByName(SHEET_DETALLE);
+  
+  const data = sh.getDataRange().getValues(); 
+  const targetKey = cleanID(conteoId);
+  
+  const masters = [];
+  const masterIds = [];
+
+  for(let i=1; i<data.length; i++) {
+    const rowId = cleanID(data[i][1]); 
+    
+    if(rowId === targetKey) {
+      const artIdRaw = String(data[i][2]);
+      const artId = artIdRaw.replace(/'/g,'').trim(); 
+      const artIdKey = cleanID(artId);
+      
+      masterIds.push(artIdKey);
+      
+      masters.push({
+        detalleId: data[i][0], 
+        articuloId: artId,
+        articuloIdKey: artIdKey,
+        descripcion: data[i][3], 
+        umb: data[i][4],
+        cantidadEsperada: safeFloat(data[i][5]),
+        snapshot: safeFloat(data[i][6]),
+        conteoUnidades: data[i][9], 
+        cantidadAveriada: safeFloat(data[i][10]),
+        totalMaster: safeFloat(data[i][12]),
+        dependientes: []
+      });
+    }
+  }
+
+  if (masters.length > 0) {
+    const deps = getDependientesDeMasters(masterIds);
+    masters.forEach(m => { 
+      if (deps[m.articuloIdKey]) {
+        m.dependientes = deps[m.articuloIdKey];
+      }
+    });
+  }
+  
+  masters.sort((a, b) => {
+     if (a.cantidadEsperada > 0 && b.cantidadEsperada === 0) return -1;
+     if (a.cantidadEsperada === 0 && b.cantidadEsperada > 0) return 1;
+     return 0;
+  });
+
+  return masters;
+}
+
+function getDependientesDeMasters(masterIds) {
+  if (!masterIds || masterIds.length === 0) return {};
+
+  const config = getDbConfig();
+  const map = {};
+
+  try {
+    const uniqueIds = [...new Set(masterIds)].map(function(i) { return "'" + cleanID(i) + "'"; }).join(',');
+
+    const q =
+      "SELECT d.MasterID, d.ArticuloID, a.Nombre, m.Nombre as UMB, d.Factor " +
+      "FROM " + config.dbDpe + ".dbo.TinvArticulosDependientes d WITH (NOLOCK) " +
+      "INNER JOIN " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) ON d.ArticuloID = a.ArticuloID " +
+      "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas m WITH (NOLOCK) ON a.MedidaID = m.MedidaID " +
+      "WHERE d.MasterID IN (" + uniqueIds + ") AND d.ArticuloID <> d.MasterID " +
+      "ORDER BY d.Factor DESC";
+
+    const rows = ejecutarConsultaSQL(q);
+
+    rows.forEach(function(row) {
+      const mid = cleanID(row['MasterID']);
+      if (!map[mid]) map[mid] = [];
+
+      map[mid].push({
+        articuloId: String(row['ArticuloID'] || '').trim(),
+        descripcion: row['Nombre'] || '',
+        umb: row['UMB'] || 'UNIDAD',
+        factor: parseFloat(row['Factor']) || 1
+      });
+    });
+    return map;
+  } catch (e) {
+    Logger.log("Error Dependientes WS: " + e.message);
+    return {};
+  }
+}
+
+function getDatosArticulosBatch(ids, suc) {
+  if (!ids || ids.length === 0) return {};
+  const config = getDbConfig();
+  const res = {};
+
+  try {
+    const uniqueIds = [...new Set(ids)].map(function(i) { return "'" + cleanID(i) + "'"; }).join(',');
+
+    const q =
+      "SELECT " +
+        "a.ArticuloID, a.Nombre, " +
+        "ISNULL(m.Nombre, 'UNIDAD') as UMB_Real, " +
+        "ISNULL(d.Factor, 1) as FactorReal, " +
+        "ISNULL(d.MasterID, a.ArticuloID) as MasterID, " +
+        "master.Nombre as MasterNombre, " +
+        "ISNULL(masterMed.Nombre, 'UNIDAD') as MasterUMB " +
+      "FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) " +
+      "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas m WITH (NOLOCK) ON a.MedidaID = m.MedidaID " +
+      "LEFT JOIN (SELECT ArticuloID, MIN(MasterID) AS MasterID, MIN(Factor) AS Factor FROM " + config.dbDpe + ".dbo.TinvArticulosDependientes WITH (NOLOCK) GROUP BY ArticuloID) d ON a.ArticuloID = d.ArticuloID " +
+      "LEFT JOIN " + config.dbDpe + ".dbo.TinvArticulos master WITH (NOLOCK) ON master.ArticuloID = ISNULL(d.MasterID, a.ArticuloID) " +
+      "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas masterMed WITH (NOLOCK) ON master.MedidaID = masterMed.MedidaID " +
+      "WHERE a.ArticuloID IN (" + uniqueIds + ")";
+
+    const rows = ejecutarConsultaSQL(q);
+    rows.forEach(function(row) {
+      res[cleanID(row['ArticuloID'])] = {
+        umb: row['UMB_Real'] || 'UNIDAD',
+        factor: parseFloat(row['FactorReal']) || 1,
+        masterId: cleanID(row['MasterID']),
+        masterDesc: row['MasterNombre'] || '',
+        masterUmb: row['MasterUMB'] || 'UNIDAD'
+      };
+    });
+    return res;
+  } catch (e) { return {}; }
+}
+
+/**
+ * ============================================================================
+ * #REGION 3: STOCK ENGINE Y SNAPSHOTS
+ * ============================================================================
+ */
+
+function capturarSnapshotSiNoExiste(conteoId) {
+  const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  const shD = ss.getSheetByName(SHEET_DETALLE);
+  
+  const dataH = shH.getDataRange().getValues();
+  const key = cleanID(conteoId);
+  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === key);
+  
+  if (rowIdx === -1) return { success: false, msg: "Header no encontrado" };
+  
+  const rowHeader = dataH[rowIdx];
+  const estadoActual = String(rowHeader[5]);
+  const almacenId = String(rowHeader[4]).trim(); 
+  
+  if (estadoActual === 'Conteo Iniciado' || estadoActual === 'Finalizado' || estadoActual === 'Cerrado' || estadoActual === 'Cerrado con Ajuste') {
+      return { success: false, msg: "La hoja ya fue impresa previamente. Acción bloqueada.", isBlocked: true };
+  }
+
+  const dataD = shD.getDataRange().getValues();
+  const itemsToUpdate = [];
+  const artIds = [];
+
+  for (let i = 1; i < dataD.length; i++) {
+    const valSnap = dataD[i][6];
+    if (cleanID(dataD[i][1]) === key && (valSnap === "" || valSnap == null)) {
+        let artId = String(dataD[i][2]).replace(/'/g,'');
+        if(artId) {
+            artIds.push(artId);
+            itemsToUpdate.push({ rowIndex: i + 1, artIdKey: cleanID(artId) });
+        }
+    }
+  }
+
+  if (itemsToUpdate.length > 0) {
+      const stocks = getStocksBatch(artIds, almacenId);
+      itemsToUpdate.forEach(item => {
+        const data = stocks[item.artIdKey];
+        const stk = (data && data.stock !== undefined) ? data.stock : 0; 
+        const cst = (data && data.costo !== undefined) ? data.costo : 0; 
+        shD.getRange(item.rowIndex, 7).setValue(stk); 
+        shD.getRange(item.rowIndex, 8).setValue(cst); 
+      });
+  }
+  
+  shH.getRange(rowIdx + 1, 6).setValue('Conteo Iniciado');
+  SpreadsheetApp.flush(); 
+
+  return { success: true, count: itemsToUpdate.length };
+}
+
+function registrarImpresionConteo(conteoId, responsable, usuarioId) {
+  const snapRes = capturarSnapshotSiNoExiste(conteoId);
+  if (!snapRes.success) {
+      if (snapRes.isBlocked) return { success: false, msg: snapRes.msg };
+      return { success: false, msg: "Error al capturar inventario: " + snapRes.msg };
+  }
+
+  try {
+    const config = getDbConfig();
+    const emailDestino = config.emailRecipients;
+    if (emailDestino) {
+      MailApp.sendEmail({
+        to: emailDestino,
+        subject: `[WMS] Inicio Conteo - ${conteoId}`,
+        htmlBody: `<h3>Hoja de Conteo Impresa</h3><p>Tarea: ${conteoId}<br>Responsable: ${responsable}<br>Usuario: ${usuarioId}</p>`
+      });
+    }
+  } catch (e) {
+    Logger.log("Fallo envío correo (no crítico): " + e.message);
+  }
+
+  return { success: true, msg: "Listo" };
+}
+
+function getStocksBatch(ids, almacenTarget) {
+  if (!ids || ids.length === 0) return {};
+  const config = getDbConfig();
+  const res = {};
+
+  try {
+    const uniqueIds = [...new Set(ids)].map(function(i) { return "'" + cleanID(i) + "'"; }).join(',');
+
+    const q =
+      "WITH " +
+        "ArticuloCostosConsolidados AS ( " +
+          "SELECT art_opt.ArticuloID, art_opt.CostoUltimo FROM " + config.dbSic + ".dbo.TinvArticulos art_opt WITH (NOLOCK) " +
+          "WHERE EXISTS (SELECT 1 FROM " + config.dbSic + ".dbo.TsupLiquidacionMercanciasDetalle li WITH (NOLOCK) WHERE li.ArticuloID = art_opt.ArticuloID) " +
+          "UNION ALL " +
+          "SELECT art_dpe.ArticuloID, art_dpe.CostoUltimo FROM " + config.dbDpe + ".dbo.TinvArticulos art_dpe WITH (NOLOCK) " +
+          "WHERE NOT EXISTS (SELECT 1 FROM " + config.dbSic + ".dbo.TsupLiquidacionMercanciasDetalle li_opt WITH (NOLOCK) WHERE li_opt.ArticuloID = art_dpe.ArticuloID) " +
+        "), " +
+        "InventarioBruto AS ( " +
+          "SELECT ArticuloID, AlmacenID, Exist FROM " + config.dbDpe + ".dbo.TinvArticulosAlmacenes WITH (NOLOCK) WHERE Exist <> 0 AND AlmacenID NOT IN (204, 102) " +
+          "UNION ALL " +
+          "SELECT ArticuloID, AlmacenID, Exist FROM " + config.dbSic + ".dbo.TinvArticulosAlmacenes WITH (NOLOCK) WHERE Exist <> 0 AND AlmacenID = 102 " +
+        ") " +
+      "SELECT " +
+        "COALESCE(dep.MasterID, ib.ArticuloID) AS MasterArticuloID, " +
+        "SUM(CASE WHEN ib.AlmacenID IN (101, 102) THEN ib.Exist / COALESCE(dep.Factor, 1) ELSE 0 END) AS Stock101_102, " +
+        "SUM(CASE WHEN ib.AlmacenID = 202 THEN ib.Exist / COALESCE(dep.Factor, 1) ELSE 0 END) AS Stock202, " +
+        "SUM(CASE WHEN ib.AlmacenID = 203 THEN ib.Exist / COALESCE(dep.Factor, 1) ELSE 0 END) AS Stock203, " +
+        "MAX(acc.CostoUltimo) AS CostoConsolidado " +
+      "FROM InventarioBruto ib " +
+      "INNER JOIN ArticuloCostosConsolidados acc ON ib.ArticuloID = acc.ArticuloID " +
+      "LEFT JOIN " + config.dbDpe + ".dbo.TinvArticulos art WITH (NOLOCK) ON ib.ArticuloID = art.ArticuloID " +
+      "LEFT JOIN (SELECT ArticuloID, MIN(MasterID) AS MasterID, MIN(Factor) AS Factor FROM " + config.dbDpe + ".dbo.TinvArticulosDependientes WITH (NOLOCK) GROUP BY ArticuloID) dep ON art.ArticuloID = dep.ArticuloID " +
+      "WHERE art.Activo = 1 " +
+        "AND (ib.ArticuloID IN (" + uniqueIds + ") OR dep.MasterID IN (" + uniqueIds + ")) " +
+      "GROUP BY COALESCE(dep.MasterID, ib.ArticuloID)";
+
+    const rows = ejecutarConsultaSQL(q);
+    const target = String(almacenTarget).trim();
+
+    rows.forEach(function(row) {
+      const id = cleanID(row['MasterArticuloID']);
+      const s101 = parseFloat(row['Stock101_102']) || 0;
+      const s202 = parseFloat(row['Stock202']) || 0;
+      const s203 = parseFloat(row['Stock203']) || 0;
+
+      var finalStock = 0;
+      if (target === '101' || target === '102') finalStock = s101;
+      else if (target === '202') finalStock = s202;
+      else if (target === '203') finalStock = s203;
+      else finalStock = s101;
+
+      res[id] = { stock: finalStock, costo: parseFloat(row['CostoConsolidado']) || 0 };
+    });
+    return res;
+  } catch (e) {
+    Logger.log("Error Stock WS: " + e.message);
+    return {};
+  }
+}
+
+/**
+ * ============================================================================
+ * #REGION 4: CIERRE Y ACTUALIZACIÓN (WRITE)
+ * ============================================================================
+ */
+
+function guardarAvanceConteo(conteoId, updates) {
+  const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  const dataH = shH.getDataRange().getValues();
+  const key = cleanID(conteoId);
+  const rowHeader = dataH.find(r => cleanID(r[0]) === key);
+  
+  if (rowHeader) {
+      const estado = String(rowHeader[5]);
+      if (estado === 'Finalizado' || estado === 'Cerrado' || estado === 'Cerrado con Ajuste') {
+          return { success: false, msg: "Tarea cerrada. No se pueden guardar cambios." };
+      }
+  }
+
+  const shD = ss.getSheetByName(SHEET_DETALLE);
+  const data = shD.getDataRange().getValues();
+  const map = {};
+  
+  for(let i=1; i<data.length; i++) map[String(data[i][0]).trim()] = i + 1;
+  
+  updates.forEach(u => {
+    const row = map[u.detalleId];
+    if(row) { 
+      shD.getRange(row, 10).setValue(u.cantidad); 
+      shD.getRange(row, 13).setValue(u.total); 
+    }
+  });
+  return { success: true };
+}
+
+function agregarProductoExtraConteo(conteoId, prod) {
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  
+  const dataH = shH.getDataRange().getValues();
+  const rowHeader = dataH.find(r => cleanID(r[0]) === cleanID(conteoId));
+  if (rowHeader) {
+      const estado = String(rowHeader[5]);
+      if (estado !== 'Abierto' && estado !== 'Alta') {
+          return { success: false, msg: "No se pueden agregar items después de imprimir o cerrar." };
+      }
+  }
+
+  const shD = ss.getSheetByName(SHEET_DETALLE);
+  const targetId = String(prod.articuloId).trim();
+  const data = shD.getDataRange().getValues();
+  
+  if(data.some(r => cleanID(r[1]) === cleanID(conteoId) && String(r[2]).includes(targetId))) {
+      return { success: false, msg: "El producto ya está en la lista." };
+  }
+  
+  shD.appendRow([
+    Utilities.getUuid(), conteoId, "'" + targetId, prod.descripcion, prod.umb || 'UNIDAD', 
+    0, '', '', '', '', 0, 'Extra Manual', '', 1, 0, '[]'
+  ]);
+  return { success: true, msg: "Producto agregado." };
+}
+
+function calcularDiferencias(conteoId) {
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  const shD = ss.getSheetByName(SHEET_DETALLE);
+  const key = cleanID(conteoId);
+  
+  const dataH = shH.getDataRange().getValues();
+  const headerRow = dataH.find(r => cleanID(r[0]) === key);
+  const padreId = headerRow ? headerRow[14] : null; 
+  
+  const mapPrevDiff = {};
+  if (padreId) {
+    const dataPadre = shD.getDataRange().getValues().filter(r => cleanID(r[1]) === cleanID(padreId));
+    dataPadre.forEach(r => { mapPrevDiff[cleanID(r[2])] = parseFloat(r[14]) || 0; });
+  }
+
+  const data = shD.getDataRange().getValues();
+  const diffs = [];
+  let hayDiff = false;
+  
+  for (let i = 1; i < data.length; i++) {
+    if (cleanID(data[i][1]) === key) {
+      const artId = String(data[i][2]).replace(/'/g,'');
+      const artIdKey = cleanID(artId);
+      
+      const teorico = parseFloat(data[i][6]) || 0;
+      const fisico = parseFloat(data[i][12]) || 0;
+      const costo = parseFloat(data[i][7]) || 0;
+      const diff = fisico - teorico;
+      
+      shD.getRange(i+1, 15).setValue(diff);
+      const tiene = Math.abs(diff) > 0.001;
+      if(tiene) hayDiff = true;
+
+      diffs.push({
+        articuloId: artId, 
+        descripcion: data[i][3], 
+        umb: data[i][4],
+        teorico: teorico, 
+        fisico: fisico, 
+        diferencia: diff, 
+        diferenciaAnterior: mapPrevDiff[artIdKey],
+        costoUnitario: costo, 
+        impactoFinanciero: diff * costo, 
+        tieneDiferencia: tiene
+      });
+    }
+  }
+  diffs.sort((a,b) => Math.abs(b.impactoFinanciero) - Math.abs(a.impactoFinanciero));
+  return { hayDiferencias: hayDiff, items: diffs, esPrimerConteo: !padreId };
+}
+
+function guardarYFinalizar(conteoId, updates, cierreData, uid) {
+  const saveRes = guardarAvanceConteo(conteoId, updates);
+  if (!saveRes.success) return saveRes;
+
+  const diffRes = calcularDiferencias(conteoId);
+
+  if (diffRes.hayDiferencias) {
+    // Incluir el contador de reenvíos actual para que el modal lo muestre
+    const shH2 = getWmsSheet().getSheetByName(SHEET_HEADER);
+    const rowH2 = shH2.getDataRange().getValues().find(r => cleanID(r[0]) === cleanID(conteoId));
+    const numReenvios = rowH2 ? (parseInt(rowH2[11]) || 0) : 0;
+    return {
+      success: true, status: 'DIFERENCIA',
+      items: diffRes.items, esPrimerConteo: diffRes.esPrimerConteo,
+      numReenvios: numReenvios,
+      msg: "Diferencias encontradas."
+    };
+  }
+  
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  const rowIdx = shH.getDataRange().getValues().findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+  
+  if(rowIdx > -1) {
+    shH.getRange(rowIdx + 1, 6).setValue('Finalizado');
+    shH.getRange(rowIdx + 1, 9).setValue(new Date());
+    const dataH = shH.getDataRange().getValues(); 
+    const almacen = dataH[rowIdx][4]; 
+    notificarCierreConteo(conteoId, almacen, true); 
+    return { success: true, status: 'OK', msg: 'Conteo Finalizado' };
+  }
+  return { success: false, msg: 'Error al finalizar' };
+}
+
+/**
+ * Reenviar a Recuento — máximo 3 veces.
+ * Col 12 (index 11) = contador de reenvíos.
+ * Al alcanzar el límite obliga a usar cerrarConAjuste().
+ */
+function cerrarConRecuento(conteoId, motivo, uid, itemsParaRecuento) {
+  const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
+  const MAX_REENVIOS = 3;
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  const dataH = shH.getDataRange().getValues();
+  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+
+  if (rowIdx === -1) return { success: false, msg: "Tarea no encontrada." };
+
+  // -- Leer y validar contador de reenvíos (col 12, índice 11) --
+  const numReenvios = parseInt(dataH[rowIdx][11]) || 0;
+
+  if (numReenvios >= MAX_REENVIOS) {
+    return {
+      success: false,
+      limitAlcanzado: true,
+      reenvios: numReenvios,
+      msg: `Este conteo ya fue reenviado a recuento ${numReenvios} veces (límite: ${MAX_REENVIOS}). ` +
+           `Debe proceder con "Cerrar con Ajuste" para registrar las diferencias.`
+    };
+  }
+
+  const nuevoContador = numReenvios + 1;
+
+  // -- Actualizar estado, nota y contador --
+  shH.getRange(rowIdx + 1, 6).setValue('Cerrado');
+  shH.getRange(rowIdx + 1, 10).setValue(`Reenvío ${nuevoContador}/${MAX_REENVIOS}: ${motivo}`);
+  shH.getRange(rowIdx + 1, 12).setValue(nuevoContador);  // contador en col 12
+
+  const suc = dataH[rowIdx][4];
+  crearTareaRecuentoInterno(conteoId, itemsParaRecuento, uid, suc);
+
+  try {
+    notificarCierreConteo(conteoId, suc, false);
+  } catch(e) { Logger.log("Error notificación recuento: " + e.message); }
+
+  return {
+    success: true,
+    reenvios: nuevoContador,
+    restantes: MAX_REENVIOS - nuevoContador,
+    msg: `Recuento ${nuevoContador}/${MAX_REENVIOS} generado. ` +
+         (nuevoContador === MAX_REENVIOS
+           ? '⚠️ Esta fue la última oportunidad de recuento. El próximo cierre debe ser con Ajuste.'
+           : `Reenvíos restantes: ${MAX_REENVIOS - nuevoContador}.`)
+  };
+}
+
+function cerrarConAjuste(conteoId, motivo, uid) {
+  const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  
+  const dataH = shH.getDataRange().getValues();
+  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+  
+  if(rowIdx > -1) {
+    shH.getRange(rowIdx + 1, 6).setValue('Cerrado con Ajuste');
+    shH.getRange(rowIdx + 1, 10).setValue(motivo);
+
+    const almacen = dataH[rowIdx][4];
+    try {
+        notificarCierreConteo(conteoId, almacen, true);
+    } catch(e) { Logger.log("Error notificación ajuste: " + e.message); }
+
+    return { success: true, msg: "Ajuste registrado y reporte enviado." };
+  }
+  return { success: false, msg: "Error al cerrar tarea." };
+}
+
+function guardarReferenciaSIC(conteoId, referenciaSic) {
+  const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  const dataH = shH.getDataRange().getValues();
+  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+
+  if (rowIdx > -1) {
+    shH.getRange(rowIdx + 1, 11).setValue(referenciaSic);
+    return { success: true, msg: "Referencia SIC guardada correctamente." };
+  }
+  return { success: false, msg: "Error: Tarea no encontrada." };
+}
+
+/**
+ * ============================================================================
+ * CANCELAR CONTEO — EXCLUSIVO USUARIO ID 1
+ * ============================================================================
+ * Permite cancelar cualquier conteo independientemente de su estado.
+ * Solo el usuario con ID "1" tiene este permiso.
+ */
+function cancelarConteo(conteoId, motivo, uid) {
+  const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
+  if (String(uid).trim() !== '1') {
+    return { success: false, msg: "No autorizado. Solo el administrador principal puede cancelar conteos." };
+  }
+
+  const ss = getWmsSheet();
+  const shH = ss.getSheetByName(SHEET_HEADER);
+  const dataH = shH.getDataRange().getValues();
+  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+
+  if (rowIdx === -1) {
+    return { success: false, msg: "Tarea no encontrada." };
+  }
+
+  const estadoAnterior = String(dataH[rowIdx][5]);
+  const ts = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+
+  shH.getRange(rowIdx + 1, 6).setValue('Cancelado');
+  shH.getRange(rowIdx + 1, 9).setValue(new Date());
+  shH.getRange(rowIdx + 1, 10).setValue('CANCELADO [' + ts + ']: ' + (motivo || 'Sin motivo') + ' (Estado previo: ' + estadoAnterior + ')');
+
+  Logger.log('⚠️ Conteo ' + conteoId + ' CANCELADO por UID=' + uid + '. Motivo: ' + motivo);
+  return { success: true, msg: "Conteo " + conteoId + " cancelado exitosamente." };
+}
+
+function crearTareaRecuentoInterno(padreId, itemsDiff, uid, suc) {
+  const items = itemsDiff.map(i => ({ articuloId: i.articuloId, descripcion: i.descripcion, cantidadEsperada: 0, ordenes: [] }));
+  crearTareaConteo('Recuento', `Recuento de ${padreId}`, items, suc, uid, padreId);
+}
+
+function crearTareaInventarioGeneral(almacen, descripcion, usuarioId) {
+  const config = getDbConfig();
+  try {
+    const almacenSafe = parseInt(almacen) || 0;
+
+    const q =
+      "SELECT DISTINCT a.ArticuloID, a.Nombre, m.Nombre as UMB " +
+      "FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) " +
+      "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas m WITH (NOLOCK) ON a.MedidaID = m.MedidaID " +
+      "INNER JOIN " + config.dbDpe + ".dbo.TinvArticulosAlmacenes st WITH (NOLOCK) ON a.ArticuloID = st.ArticuloID " +
+      "WHERE a.Activo = 1 AND st.AlmacenID = " + almacenSafe + " " +
+      "ORDER BY a.Nombre";
+
+    const rows = ejecutarConsultaSQL(q);
+    const items = rows.map(function(row) {
+      return {
+        articuloId: String(row['ArticuloID'] || '').trim(),
+        descripcion: row['Nombre'] || '',
+        umb: row['UMB'] || 'UNIDAD',
+        cantidadEsperada: 0
+      };
+    });
+
+    if (items.length === 0) return { success: false, msg: "No se encontraron productos en este almacén." };
+
+    const resultado = crearTareaConteo('Inventario General', descripcion, items, almacen, usuarioId);
+    return resultado;
+
+  } catch (e) {
+    Logger.log("Error Inventario General: " + e.message);
+    return { success: false, msg: e.message };
+  }
+}
+
+function getEstadoLogistico(conteoId) {
+  const ss = getWmsSheet();
+  const sh = ss.getSheetByName('WMS_Conteos_Header');
+  const data = sh.getDataRange().getValues();
+  const row = data.find(r => String(r[0]).trim() === String(conteoId).trim());
+  
+  if (row && row.length > 16) {
+    return row[16]; 
+  }
+  return '';
+}
+
+/**
+ * ============================================================================
+ * PRUEBA UNITARIA: Controller_Inventario
+ * ============================================================================
+ */
+function TEST_Controller_Inventario() {
+  Logger.log("=== INICIANDO PRUEBA DE CONTROLLER_INVENTARIO ===");
+  try {
+    Logger.log("Probando getDependientesDeMasters (Buscando factores de conversión)...");
+    const testIds = ["002026010004", "002001010016"]; // Ajusta con IDs reales de tu BD
+    const dependientes = getDependientesDeMasters(testIds);
+    Logger.log("✅ Dependencias obtenidas. Resultado de las llaves: " + Object.keys(dependientes).join(", "));
+    
+    Logger.log("Probando getStocksBatch (Destino: 101)...");
+    const stocks = getStocksBatch(testIds, "101");
+    Logger.log("✅ Stocks obtenidos exitosamente.");
+    if(Object.keys(stocks).length > 0) {
+      const sampleKey = Object.keys(stocks)[0];
+      Logger.log("📦 Muestra de Stock para " + sampleKey + ": " + JSON.stringify(stocks[sampleKey]));
+    }
+
+    Logger.log("=== PRUEBA FINALIZADA CON ÉXITO ===");
+  } catch (error) {
+    Logger.log("❌ ERROR DURANTE LA PRUEBA:");
+    Logger.log(error.message);
+  }
+}

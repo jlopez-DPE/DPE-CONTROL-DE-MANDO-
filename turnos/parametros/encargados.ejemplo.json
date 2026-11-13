@@ -1,0 +1,9 @@
+{
+ "_comentario": "Ejemplo sin datos reales. Copie este archivo a encargados.json (que no se versiona) y ponga, por almacén, los usuario_id de WMS_Usuarios que tienen la función encargado. preparar_funciones.py lo lee.",
+ "encargados": {
+  "101": [
+   "100",
+   "101"
+  ]
+ }
+}
