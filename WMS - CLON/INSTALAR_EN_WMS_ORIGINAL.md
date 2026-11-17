@@ -1941,3 +1941,89 @@ Plásticos Edison y lo avisa arriba.
   la factura a medio guardar sin efecto, la devolución que no correspondía, el
   contado, la transacción que no llegó al kardex, y el SIC caído). Corre con las
   demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`: 131).
+
+---
+
+## 🚨 Auditoría Packing List: carga, choferes, facturación y conteo (17/11/2026)
+
+El reporte de packing ya no abre con la tabla de líneas. Abre con cuatro tarjetas
+y cuatro vistas, y lo que se quedó sin cargar se puede marcar y mandar a contar.
+
+### Qué mide
+
+Una **línea** es un producto dentro de un pedido. Solo se juzgan los packing
+cerrados (`Completado`); los abiertos y los anulados no entran en los porcentajes.
+
+| Tarjeta | Qué es |
+|---|---|
+| No cargado | líneas de las que no se cargó nada, sobre las líneas de packing cerrados |
+| Packing completos | packing cerrados sin ninguna línea incompleta |
+| Facturado a tiempo | pedidos facturados en 2 días hábiles o menos, con la mediana |
+| Verificados con conteo | productos que se quedaron y ya se contaron después; cuántos con diferencia |
+
+- **«No cargó» es cargar cero.** Lo cargado a medias va aparte, con su filtro.
+  Cargado es lo mayor entre lo confirmado y lo facturado.
+- **Existencia ese día:** la de la capa de sobreventa (existía + entradas del día,
+  el 101 y el 102 juntos). «Había» es que alcanzaba para lo pedido en la línea.
+- **Conteo:** el último conteo cerrado del producto (su master o un dependiente) en
+  el mismo edificio, posterior al primer packing del período en que se quedó. Los
+  conteos de recepción no cuentan. Una diferencia es de una unidad o más.
+- **Días hábiles:** sin sábados, domingos ni los feriados de `CARGA_FERIADOS`
+  (los de 2026, copiados del calendario del cierre; falta cargar 2027).
+
+### Las vistas
+
+- **Productos:** una fila por producto y almacén, con casilla. «Mandar a contar»
+  crea un conteo cíclico a ciegas por almacén con `crearCiclicoDesdeConteosCierre`
+  (el de «Conteos y cómo se cerró»), que deja fuera lo que ya está en un conteo
+  abierto. Al tocar la fila sale cada packing en que se quedó, con su pregunta.
+- **Packing list:** una fila por packing. Al tocarla sale la tabla de siempre
+  (pedido, factura, cantidades, existía, quedó, sobreventa, auditoría) en una
+  ventana, con la carga de cada línea.
+- **Choferes:** packing, cuántos completos, líneas, % no cargado y las últimas
+  semanas. Con menos de 5 packing dice «muestra chica». Al tocar uno salen sus packing.
+- **Facturación:** el reparto en días hábiles y dos listas: fuera de plazo y
+  cargado sin factura. Un pedido sin factura que no cargó nada no se lista.
+
+### Qué se instala
+
+No hay archivo nuevo. Cambian tres:
+
+1. **`Controller_Reportes.js`**, solo `getReportePackingList`:
+   - el bloque devuelve `env.SucursalID AS Alm`;
+   - la consulta va sin CTE (el bloque como subconsulta en el `FROM`) y devuelve
+     además `Alm`, `FechaPedido` y `FechaFactura`;
+   - cada fila lleva cuatro columnas más: `ALM`, `ESTADO_RUTA`, `F_PEDIDO`, `F_FACTURA`;
+   - detrás de la capa de sobreventa se llama a `_packingCarga(data, config)`,
+     dentro de un `try`: si falla, el reporte sale igual y lo dice en un aviso.
+2. **`Controller_Sobreventa.js`**: al final, el bloque «CAPA DE CARGA»
+   (`_packingCarga` y sus ayudantes `_carga…`). Agrega a cada fila `REPETIDA`,
+   `CARGA`, `EXIST`, `DIAS_HAB`, `PLAZO`, `MASTER`, `MASTER_NOMBRE`, `UMB`,
+   `CONTADO`, `CONTEO`, `CONTEO_FECHA` y `CONTEO_DIF`, y cinco tarjetas. Usa, si
+   están, `getDatosArticulosBatch` y `_ccLeerWMS`; sin ellos dice «SIN DATO».
+   No escribe nada.
+3. **`JS_Monitor.html`**:
+   - el bloque `// --- RENDERIZADO PACKING LIST (V17 …) ---` entero, hasta el del
+     Stock físico (funciones `pk…` y `renderTablaPacking`);
+   - doce columnas más en `REPORT_COL_DEFS.packing`, para el Excel.
+
+Las columnas de siempre no cambian de nombre ni de valor: el correo automático
+de alertas de packing (`Controller_Automation.js`) sigue igual. Ningún nombre de
+columna nuevo cae en `_stripMoney`, y los que identifican algo (`ALM`, `MASTER`,
+`MASTER_NOMBRE`, `CONTEO`) usan el vocabulario que la barrera de la IA ya enmascara.
+Si el servidor no trae la capa, la pantalla dibuja la tabla de antes.
+
+### Cómo se prueba
+
+- `node pruebas_wms/banco_packing.js [desde] [hasta] [--cache] [--json salida.json]`:
+  corre el reporte de verdad contra el SIC (puente de solo lectura) y los conteos
+  de la última instantánea del WMS. 48 comprobaciones: el vocabulario de cada
+  columna, las tarjetas contra las filas, «no cargó» igual a lo que el reporte ya
+  llamaba DESCARTADO, los días hábiles (fin de semana y el feriado del 09/11),
+  `_stripMoney`, el mismo conteo con celdas `Date` que con texto, y el reporte sin
+  el lector de conteos. Es en vivo: necesita el `.env`. Seis consultas, 5 s.
+- `node pruebas_wms/banco_render_packing.js [--datos salida.json]`: ejecuta el
+  bloque de dibujo con un `document` de mentira por todos sus caminos —tarjetas,
+  las cuatro vistas, cada filtro, marcar, mandar a contar (creado, con omitidos,
+  rechazado, sin sesión, cancelado), las dos ventanas, la ayuda, «ver todos», sin
+  datos y un servidor sin la capa—. 110 comprobaciones; 124 con datos reales.

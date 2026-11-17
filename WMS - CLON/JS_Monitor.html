@@ -2768,45 +2768,592 @@
         container.innerHTML = html;
     }
 
-// --- RENDERIZADO PACKING LIST (V16.13 - FINAL LAYOUT) ---
+// --- RENDERIZADO PACKING LIST (V17 · 17/11/2026: carga, choferes, facturación y conteo) ---
+    // El reporte abre con cuatro tarjetas y cuatro vistas, no con la tabla de líneas:
+    //   Productos     lo que no se cargó o se cargó a medias, por producto y almacén; se marca y se manda a contar
+    //   Packing list  una fila por packing; al tocarla sale su detalle (la tabla de siempre) en una ventana
+    //   Choferes      cuántos packing llevó cada chofer y cuántos se montaron completos
+    //   Facturación   días hábiles de pedido a factura y los pedidos fuera de plazo
+    // Una línea es un producto dentro de un pedido. «No cargó» es cargar cero; lo cargado a medias va aparte.
+    // Las columnas las pone el servidor (capa de carga de Controller_Sobreventa.js); aquí solo se suman.
+    // Si el servidor no trae esa capa, sale la tabla de antes.
+    let pkVista = null;
+    let pkSel = {};
+    let pkTeclaPuesta = false;
+    const PK_PLAZO_DIAS = 2;       // el plazo del servidor (CARGA_PLAZO_FACTURA); aquí solo para los textos
+    const PK_MUESTRA_CHICA = 5;    // un chofer con menos packing que esto no lleva porcentaje
+    const PK_TOPE_LISTA = 150;     // filas de una lista antes de «Ver todos»
+    const PK_VISTAS = [['productos', 'Productos', 'fa-box-open'], ['packings', 'Packing list', 'fa-truck-fast'],
+        ['choferes', 'Choferes', 'fa-user-tie'], ['facturacion', 'Facturación', 'fa-file-invoice']];
+    const PK_EXIST = {
+        'HABIA':          ['Había y no se cargó', 'bg-amber-100 text-amber-800', '¿No cupo en el camión o no estaba en físico?'],
+        'NO ALCANZABA':   ['No alcanzaba', 'bg-slate-100 text-slate-600', 'Había menos de lo pedido: revisar en físico.'],
+        'SIN EXISTENCIA': ['Sin existencia', 'bg-slate-100 text-slate-600', 'Sin existencia en el sistema: revisar en físico.'],
+        'SIN DATO':       ['Sin dato', 'bg-slate-50 text-slate-400', '']
+    };
+    const PK_CONTADO = {
+        'SIN CONTAR': ['Sin contar', 'bg-slate-100 text-slate-600'],
+        'EN CONTEO':  ['En conteo', 'bg-blue-100 text-blue-700'],
+        'CUADRO':     ['Cuadró', 'bg-emerald-100 text-emerald-700'],
+        'DIFERENCIA': ['Diferencia', 'bg-red-100 text-red-700'],
+        'SIN DATO':   ['Sin dato', 'bg-slate-50 text-slate-400']
+    };
+    const PK_CARGA = {
+        'NO CARGO': ['No cargó', 'bg-red-50 text-red-700'],
+        'A MEDIAS': ['A medias', 'bg-blue-50 text-blue-700'],
+        'COMPLETA': ['Completa', 'bg-emerald-50 text-emerald-700'],
+        'ABIERTO':  ['Abierto', 'bg-slate-100 text-slate-500'],
+        'ANULADA':  ['Anulada', 'bg-slate-100 text-slate-400']
+    };
+    const PK_FILTROS_PROD = [
+        ['todos', 'Todos', x => true],
+        ['nada', 'No cargó', x => x.nada > 0],
+        ['medias', 'Cargado a medias', x => x.medias > 0],
+        ['habia', 'Había existencia', x => !!x.exist['HABIA']],
+        ['repiten', 'Se repiten', x => x.n >= 2],
+        ['sincontar', 'Sin contar', x => x.contado === 'SIN CONTAR'],
+        ['enconteo', 'En conteo', x => x.contado === 'EN CONTEO'],
+        ['contados', 'Contados', x => x.contado === 'CUADRO' || x.contado === 'DIFERENCIA'],
+        ['dif', 'Con diferencia', x => x.contado === 'DIFERENCIA']
+    ];
+    const PK_FILTROS_PK = [
+        ['todos', 'Todos', p => true],
+        ['incompletos', 'Incompletos', p => p.cerrado && (p.nada > 0 || p.medias > 0)],
+        ['alertas', 'Con alerta', p => p.alertas > 0],
+        ['sobre', 'Con sobreventa', p => p.sobre > 0],
+        ['abiertos', 'Abiertos', p => !p.cerrado && !p.anulado]
+    ];
+    const pkEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const pkNum = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+    const pkCant = v => pkNum(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const pkPct = (a, b) => b ? Math.round(1000 * a / b) / 10 : 0;
+    const pkDdMm = f => { const s = String(f || ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.substring(8, 10) + '/' + s.substring(5, 7) : s; };
+    const pkJuzgada = r => r['CARGA'] === 'COMPLETA' || r['CARGA'] === 'NO CARGO' || r['CARGA'] === 'A MEDIAS';
+    const pkQuedo = r => r['CARGA'] === 'NO CARGO' || r['CARGA'] === 'A MEDIAS';
+    const pkCodigo = r => String(r['MASTER'] || r['CODIGO'] || '').trim().toUpperCase();
+    const pkRaya = '<span class="text-slate-300">—</span>';
+    const pkBadge = par => `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${par[1]}">${pkEsc(par[0])}</span>`;
+    const pkChip = (activo, onclick, texto, n) => `<button onclick="${onclick}" class="text-[11px] px-2.5 py-1 rounded-full border font-bold whitespace-nowrap transition ${activo
+        ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}">${pkEsc(texto)}${n === undefined ? '' : ` <span class="font-mono ${activo ? '' : 'text-slate-400'}">${n}</span>`}</button>`;
+    const pkBarra = (pct, color) => `<div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-1.5 rounded-full ${color}" style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
+    const PK_BTN_ON = 'text-[11px] px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition bg-blue-600 text-white hover:bg-blue-500 shadow';
+    const PK_BTN_OFF = 'text-[11px] px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition bg-slate-100 text-slate-400';
+    const PK_BTN = 'text-[11px] px-2.5 py-1 rounded-full border font-bold whitespace-nowrap transition bg-white text-slate-600 border-slate-300 hover:bg-slate-50';
+
+    // El lunes de la semana de una fecha 'YYYY-MM-DD'.
+    function pkLunes(f) {
+        const s = String(f || '').substring(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+        const d = new Date(s + 'T00:00:00Z');
+        d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+        return d.toISOString().substring(0, 10);
+    }
+
+    // Todo lo que muestran las tarjetas y las vistas sale de aquí, de las filas del reporte.
+    function pkAgregar(data) {
+        const A = { lineas: 0, nada: 0, medias: 0, packings: {}, productos: {}, choferes: {}, pedidos: {}, semanas: {} };
+        const semana = f => { const k = pkLunes(f) || 'sin fecha'; return A.semanas[k] = A.semanas[k] || { lineas: 0, nada: 0, pk: {}, ped: {} }; };
+        data.forEach(r => {
+            if (r['REPETIDA']) return;
+            const id = String(r['PACKING']);
+            const p = A.packings[id] = A.packings[id] || { id: id, fecha: String(r['FECHA'] || ''), alm: String(r['ALM'] || ''), chofer: r['CHOFER'] || 'Sin asignar',
+                vehiculo: r['VEHICULO'] || '', ruta: r['ESTADO_RUTA'] || '', cerrado: false, anulado: r['CARGA'] === 'ANULADA', pedidos: {}, lineas: 0, nada: 0, medias: 0, sobre: 0, alertas: 0 };
+            p.pedidos[r['PEDIDO']] = 1;
+            p.lineas++;
+            if (r['SOBREVENTA'] === 'SÍ') p.sobre++;
+            if (String(r['AUDIT'] || '').indexOf('ALERTA') >= 0) p.alertas++;
+            if (!pkJuzgada(r)) return;
+            p.cerrado = true;
+            A.lineas++;
+            const s = semana(r['FECHA']);
+            s.lineas++;
+            s.pk[id] = s.pk[id] || 0;
+            if (r['CARGA'] === 'NO CARGO') { p.nada++; A.nada++; s.nada++; }
+            if (r['CARGA'] === 'A MEDIAS') { p.medias++; A.medias++; }
+            if (pkQuedo(r)) {
+                s.pk[id] = 1;
+                const k = pkCodigo(r) + '|' + String(r['ALM'] || '');
+                const x = A.productos[k] = A.productos[k] || { clave: k, codigo: pkCodigo(r), nombre: r['MASTER_NOMBRE'] || r['DESC'] || '', umb: r['UMB'] || '', alm: String(r['ALM'] || ''),
+                    nada: 0, medias: 0, packings: {}, exist: {}, contado: r['CONTADO'] || 'SIN DATO', conteo: r['CONTEO'] || '', conteoFecha: r['CONTEO_FECHA'] || '',
+                    conteoDif: r['CONTEO_DIF'], lineas: [] };
+                if (r['CARGA'] === 'NO CARGO') x.nada++; else x.medias++;
+                x.packings[id] = 1;
+                x.exist[r['EXIST']] = (x.exist[r['EXIST']] || 0) + 1;
+                x.lineas.push(r);
+            }
+            if (r['PLAZO']) {
+                const q = A.pedidos[r['PEDIDO']] = A.pedidos[r['PEDIDO']] || { pedido: String(r['PEDIDO']), alm: String(r['ALM'] || ''), fPedido: r['F_PEDIDO'] || '', fFactura: r['F_FACTURA'] || '',
+                    plazo: r['PLAZO'], dias: pkNum(r['DIAS_HAB']), packing: id, cargo: false };
+                if (Math.max(pkNum(r['CNF']), pkNum(r['FAC'])) > 0.0005) q.cargo = true;
+                if (r['PLAZO'] === 'A TIEMPO' || r['PLAZO'] === 'TARDE') s.ped[r['PEDIDO']] = r['PLAZO'] === 'A TIEMPO' ? 1 : 0;
+            }
+        });
+
+        A.listaPk = Object.keys(A.packings).map(k => { const p = A.packings[k]; p.nPedidos = Object.keys(p.pedidos).length; return p; })
+            .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.id).localeCompare(String(a.id)));
+        const cerrados = A.listaPk.filter(p => p.cerrado);
+        A.cerrados = cerrados.length;
+        A.completos = cerrados.filter(p => !p.nada && !p.medias).length;
+
+        A.listaProd = Object.keys(A.productos).map(k => {
+            const x = A.productos[k];
+            x.n = Object.keys(x.packings).length;
+            x.existe = x.exist['HABIA'] ? 'HABIA' : x.exist['NO ALCANZABA'] ? 'NO ALCANZABA' : x.exist['SIN EXISTENCIA'] ? 'SIN EXISTENCIA' : 'SIN DATO';
+            x.lineas.sort((a, b) => String(a['FECHA']).localeCompare(String(b['FECHA'])) || String(a['PACKING']).localeCompare(String(b['PACKING'])));
+            return x;
+        }).sort((a, b) => b.n - a.n || (b.nada + b.medias) - (a.nada + a.medias) || String(a.nombre).localeCompare(String(b.nombre)));
+
+        cerrados.forEach(p => {
+            const c = A.choferes[p.chofer] = A.choferes[p.chofer] || { nombre: p.chofer, packings: 0, completos: 0, lineas: 0, nada: 0, medias: 0, semanas: {} };
+            const completo = !p.nada && !p.medias;
+            c.packings++;
+            if (completo) c.completos++;
+            c.lineas += p.lineas; c.nada += p.nada; c.medias += p.medias;
+            const w = pkLunes(p.fecha) || 'sin fecha';
+            const s = c.semanas[w] = c.semanas[w] || [0, 0];
+            s[1]++;
+            if (completo) s[0]++;
+        });
+        A.listaChof = Object.keys(A.choferes).map(k => A.choferes[k]).sort((a, b) => b.packings - a.packings || String(a.nombre).localeCompare(String(b.nombre)));
+
+        const peds = Object.keys(A.pedidos).map(k => A.pedidos[k]);
+        const fact = peds.filter(q => q.plazo === 'A TIEMPO' || q.plazo === 'TARDE');
+        A.facturados = fact.length;
+        A.aTiempo = fact.filter(q => q.plazo === 'A TIEMPO').length;
+        const ds = fact.map(q => q.dias).sort((a, b) => a - b);
+        A.mediana = !ds.length ? null : ds.length % 2 ? ds[(ds.length - 1) / 2] : (ds[ds.length / 2 - 1] + ds[ds.length / 2]) / 2;
+        A.reparto = [0, 0, 0, 0, 0];   // el mismo día, 1, 2, 3 y más de 3 días hábiles
+        fact.forEach(q => { A.reparto[Math.min(4, Math.max(0, Math.round(q.dias)))]++; });
+        const viejos = (a, b) => b.dias - a.dias || String(a.fPedido).localeCompare(String(b.fPedido)) || String(a.pedido).localeCompare(String(b.pedido));
+        A.tarde = fact.filter(q => q.plazo === 'TARDE').sort(viejos);
+        // Un pedido sin factura solo es una alerta si cargó algo: el que no cargó nada no tenía qué facturar.
+        A.sinFactura = peds.filter(q => q.plazo === 'SIN FACTURA' && q.cargo).sort(viejos);
+        A.sinFacturaSinCarga = peds.filter(q => q.plazo === 'SIN FACTURA' && !q.cargo).length;
+
+        A.listaSem = Object.keys(A.semanas).filter(k => k !== 'sin fecha').sort().map(k => {
+            const s = A.semanas[k], pk = Object.keys(s.pk), pd = Object.keys(s.ped);
+            return { lunes: k, noCargado: pkPct(s.nada, s.lineas), completos: pkPct(pk.filter(i => !s.pk[i]).length, pk.length),
+                aTiempo: pd.length ? pkPct(pd.filter(i => s.ped[i]).length, pd.length) : null };
+        });
+
+        A.contados = A.listaProd.filter(x => x.contado === 'CUADRO' || x.contado === 'DIFERENCIA').length;
+        A.conDif = A.listaProd.filter(x => x.contado === 'DIFERENCIA').length;
+        A.enConteo = A.listaProd.filter(x => x.contado === 'EN CONTEO').length;
+        return A;
+    }
+
     function renderTablaPacking(data) {
         const container = document.getElementById('reporte-result-container');
+        pkCerrar();
         if (!data || data.length === 0) {
+            pkVista = null;
             container.innerHTML = '<div class="flex flex-col items-center justify-center h-40 text-slate-400 gap-2"><i class="fa-solid fa-truck-fast text-3xl"></i><p class="text-xs">Sin rutas encontradas.</p></div>';
             return;
         }
+        // Un servidor sin la capa de carga: la tabla de antes, agrupada por chofer y packing.
+        if (!data.some(r => r['CARGA'] !== undefined)) {
+            pkVista = null;
+            container.innerHTML = pkTablaDetalle(data, true);
+            return;
+        }
+        // Volver a dibujar las mismas filas (un reordenamiento) conserva la vista y lo marcado.
+        if (!pkVista || pkVista.data !== data) {
+            pkVista = { data: data, agg: pkAgregar(data), vista: 'productos', filtro: 'todos', filtroPk: 'todos', filtroFac: 'tarde', chofer: '', ayuda: false, abierto: null, todo: false };
+            pkSel = {};
+        }
+        if (!pkTeclaPuesta) {
+            pkTeclaPuesta = true;
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') pkCerrar(); });
+        }
+        pkPintar();
+    }
 
-        // Definición de Columnas (Coinciden con Backend Keys para PDF)
+    function pkIr(vista, filtro) {
+        if (!pkVista) return;
+        pkVista.vista = vista; pkVista.todo = false;
+        if (vista !== 'packings') pkVista.chofer = '';
+        if (filtro) {
+            if (vista === 'productos') pkVista.filtro = filtro;
+            if (vista === 'packings') pkVista.filtroPk = filtro;
+            if (vista === 'facturacion') pkVista.filtroFac = filtro;
+        }
+        pkPintar();
+    }
+    function pkFiltro(f) { pkVista.filtro = f; pkVista.todo = false; pkPintar(); }
+    function pkFiltroPk(f) { pkVista.filtroPk = f; pkVista.todo = false; pkPintar(); }
+    function pkFiltroFac(f) { pkVista.filtroFac = f; pkVista.todo = false; pkPintar(); }
+    function pkChofer(i) { const c = pkVista.agg.listaChof[i]; if (!c) return; pkVista.chofer = c.nombre; pkVista.vista = 'packings'; pkVista.filtroPk = 'todos'; pkVista.todo = false; pkPintar(); }
+    function pkSinChofer() { pkVista.chofer = ''; pkPintar(); }
+    function pkAyuda() { pkVista.ayuda = !pkVista.ayuda; pkPintar(); }
+    function pkVerTodo() { pkVista.todo = true; pkPintar(); }
+    function pkAbrir(tipo, i) { if (!pkVista) return; pkVista.abierto = { tipo: tipo, i: i }; pkVentana(); }
+    function pkAbrirPacking(id) {
+        if (!pkVista) return;
+        const i = pkVista.agg.listaPk.map(p => p.id).indexOf(String(id));
+        if (i >= 0) pkAbrir('packing', i);
+    }
+    function pkCerrar() {
+        const v = document.getElementById('pk-ventana');
+        if (v) v.remove();
+        if (pkVista) pkVista.abierto = null;
+    }
+
+    function pkPintar() {
+        const container = document.getElementById('reporte-result-container');
+        const kp = document.getElementById('report-kpis');
+        if (kp) kp.innerHTML = '';
+        const v = pkVista, A = v.agg;
+        const tend = campo => { const ult = A.listaSem.slice(-6); return ult.length < 2 ? '' : ult.map(s => s[campo] === null ? '—' : s[campo]).join(' · '); };
+        const tarjeta = (rotulo, valor, pie, tendencia, onclick) => `<button type="button" onclick="${onclick}" class="flex flex-col justify-start text-left bg-white rounded-lg border border-slate-200 shadow-sm p-3 hover:border-slate-400 transition">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${pkEsc(rotulo)}</p>
+            <p class="text-2xl font-black text-slate-800 leading-tight mt-1">${valor}</p>
+            <p class="text-[11px] text-slate-500 leading-snug mt-1">${pie}</p>
+            ${tendencia ? `<p class="text-[10px] text-slate-400 mt-1" title="Por semana, de la más vieja a la más nueva">Por semana: ${pkEsc(tendencia)}</p>` : ''}</button>`;
+        const mediana = A.mediana === null ? '' : ' · mediana ' + pkCant(A.mediana) + (A.mediana === 1 ? ' día' : ' días');
+        let html = `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 p-4 bg-slate-50 border-b border-slate-200">
+            ${tarjeta('No cargado', A.lineas ? pkPct(A.nada, A.lineas) + '%' : '—', `${formatNumber(A.nada)} de ${formatNumber(A.lineas)} líneas`, tend('noCargado'), "pkIr('productos','nada')")}
+            ${tarjeta('Packing completos', A.cerrados ? pkPct(A.completos, A.cerrados) + '%' : '—', `${formatNumber(A.completos)} de ${formatNumber(A.cerrados)} packing`, tend('completos'), "pkIr('packings','incompletos')")}
+            ${tarjeta('Facturado a tiempo', A.facturados ? pkPct(A.aTiempo, A.facturados) + '%' : '—', `${PK_PLAZO_DIAS} días hábiles o menos${mediana}`, tend('aTiempo'), "pkIr('facturacion','tarde')")}
+            ${tarjeta('Verificados con conteo', `${A.contados} <span class="text-sm font-bold text-slate-400">de ${A.listaProd.length}</span>`,
+                `<span class="${A.conDif ? 'text-red-600 font-bold' : ''}">${A.conDif} con diferencia</span>${A.enConteo ? ' · ' + A.enConteo + ' en conteo abierto' : ''}`, '', "pkIr('productos','contados')")}
+        </div>`;
+        html += `<div class="px-4 pt-3 flex flex-wrap items-center gap-2">
+            ${PK_VISTAS.map(x => `<button onclick="pkIr('${x[0]}')" class="text-xs px-3 py-1.5 rounded-lg border font-bold ${v.vista === x[0]
+                ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}"><i class="fa-solid ${x[2]} mr-1.5"></i>${x[1]}</button>`).join('')}
+            <button onclick="pkAyuda()" class="ml-auto text-xs text-slate-500 hover:underline"><i class="fa-regular fa-circle-question mr-1"></i>¿Cómo se lee?</button>
+        </div>`;
+        if (v.ayuda) html += `<div class="mx-4 mt-3 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
+            <p>Una línea es un producto dentro de un pedido. Solo se juzgan los packing cerrados; los abiertos y los anulados no entran en los porcentajes.</p>
+            <p>«No cargó» es que no se cargó nada de lo pedido. Lo que se cargó a medias va aparte, con su filtro.</p>
+            <p>«Existencia ese día» es lo que el sistema tenía en el edificio al empezar el día del packing más lo que entró ese día (el 101 y el 102 juntos).</p>
+            <p>El conteo es el último conteo cerrado del producto en ese almacén, hecho después del primer packing en que se quedó. Una diferencia es de una unidad o más. Los conteos de recepción no cuentan.</p>
+            <p>Los días de pedido a factura son hábiles: sin sábados, domingos ni feriados. A tiempo es ${PK_PLAZO_DIAS} días hábiles o menos.</p>
+            ${A.sinFacturaSinCarga ? `<p>No se listan ${A.sinFacturaSinCarga} pedidos sin factura que no cargaron nada: no tenían qué facturar y ya salen como «no cargó».</p>` : ''}
+        </div>`;
+        html += `<div class="p-4 pt-3">${v.vista === 'packings' ? pkVistaPackings() : v.vista === 'choferes' ? pkVistaChoferes() : v.vista === 'facturacion' ? pkVistaFacturacion() : pkVistaProductos()}</div>`;
+        container.innerHTML = html;
+    }
+
+    const pkTabla = (cab, filas, vacio) => `<div class="border border-slate-200 rounded-xl overflow-hidden bg-white">
+        <table class="w-full text-left border-collapse"><thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr>${cab}</tr></thead><tbody>${filas}</tbody></table>
+        ${filas ? '' : `<div class="p-6 text-center text-sm text-slate-400">${pkEsc(vacio)}</div>`}</div>`;
+    const pkTh = (t, der) => `<th class="py-2 px-2 font-bold ${der ? 'text-right' : ''}">${t}</th>`;
+    const pkPie = (ver, total, que) => `<p class="mt-2 text-[11px] text-slate-400">${ver} de ${total} ${que}.${ver < total ? ` <button onclick="pkVerTodo()" class="text-blue-600 hover:underline font-bold">Ver los ${total}</button>` : ''}</p>`;
+
+    // ── Productos: lo que se quedó, para marcarlo y mandarlo a contar ──
+    function pkVistaProductos() {
+        const v = pkVista, A = v.agg;
+        const f = PK_FILTROS_PROD.filter(x => x[0] === v.filtro)[0] || PK_FILTROS_PROD[0];
+        const lista = A.listaProd.filter(f[2]);
+        const chips = PK_FILTROS_PROD.map(x => {
+            const n = A.listaProd.filter(x[2]).length;
+            return (n || x[0] === 'todos' || x[0] === f[0]) ? pkChip(f[0] === x[0], `pkFiltro('${x[0]}')`, x[1], n) : '';
+        }).join(' ');
+        const nSug = A.listaProd.filter(x => x.exist['HABIA'] && x.contado === 'SIN CONTAR').length;
+        const nSel = Object.keys(pkSel).length;
+        const ver = v.todo ? lista : lista.slice(0, PK_TOPE_LISTA);
+        const filas = ver.map(x => {
+            const i = A.listaProd.indexOf(x), en = x.contado === 'EN CONTEO';
+            const dif = x.contado === 'DIFERENCIA' && x.conteoDif !== '' && x.conteoDif !== undefined && x.conteoDif !== null
+                ? ` <span class="text-[11px] font-mono text-red-600">${pkNum(x.conteoDif) > 0 ? '+' : '−'}${pkCant(Math.abs(pkNum(x.conteoDif)))}</span>` : '';
+            return `<tr class="border-t border-slate-100 hover:bg-slate-50 cursor-pointer" onclick="pkAbrir('producto',${i})" title="Ver cada packing en que se quedó">
+                <td class="pl-3 py-2 w-8" onclick="event.stopPropagation()"><input type="checkbox" data-pk="${i}" ${pkSel[x.clave] ? 'checked' : ''} ${en
+                    ? 'disabled title="Ya está en un conteo abierto"' : ''} onchange="pkMarcar(${i}, this.checked)"></td>
+                <td class="py-2 pr-2"><div class="text-sm font-semibold text-slate-800">${pkEsc(x.nombre)}</div><div class="text-[11px] text-slate-400 font-mono">${pkEsc(x.codigo)}</div></td>
+                <td class="py-2 px-2 text-xs text-slate-500">${pkEsc(x.alm)}</td>
+                <td class="py-2 px-2 text-right text-sm font-mono text-slate-700">${x.nada || pkRaya}</td>
+                <td class="py-2 px-2 text-right text-sm font-mono text-slate-700">${x.medias || pkRaya}</td>
+                <td class="py-2 px-2 text-right text-sm font-mono text-slate-500">${x.n}</td>
+                <td class="py-2 px-2">${pkBadge(PK_EXIST[x.existe] || PK_EXIST['SIN DATO'])}</td>
+                <td class="py-2 px-2 pr-3 whitespace-nowrap">${pkBadge(PK_CONTADO[x.contado] || PK_CONTADO['SIN DATO'])}${dif}</td>
+            </tr>`;
+        }).join('');
+        return `<div class="flex flex-wrap items-center gap-1.5 mb-2">${chips}</div>
+            <div class="flex flex-wrap items-center gap-2 mb-3" id="pk-barra">
+                <button onclick="pkMarcarSugeridos()" class="${PK_BTN}"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Marcar los que tenían existencia y no se han contado <span class="font-mono text-slate-400">${nSug}</span></button>
+                <button onclick="pkLimpiar()" class="${PK_BTN}"><i class="fa-solid fa-eraser mr-1"></i>Limpiar</button>
+                <button id="pk-crear" onclick="pkMandarAContar()" class="${nSel ? PK_BTN_ON : PK_BTN_OFF}"><i class="fa-solid fa-clipboard-check mr-1"></i>Mandar a contar <span id="pk-n">${nSel}</span></button>
+                <span id="pk-msg" class="text-[11px] text-slate-400">Sale un conteo cíclico a ciegas por almacén. Lo que ya está en un conteo abierto se deja fuera.</span>
+            </div>
+            ${pkTabla(pkTh('') + pkTh('Producto') + pkTh('Alm') + pkTh('No cargó', 1) + pkTh('A medias', 1) + pkTh('Packing', 1) + pkTh('Existencia ese día') + pkTh('Conteo'),
+                filas, 'Ningún producto en este filtro.')}
+            ${pkPie(ver.length, lista.length, 'productos')}`;
+    }
+    const pkItem = x => ({ codigo: x.codigo, producto: x.nombre, umb: x.umb, alm: x.alm });
+    function pkContador() {
+        const n = Object.keys(pkSel).length;
+        const s = document.getElementById('pk-n'); if (s) s.innerText = n;
+        const b = document.getElementById('pk-crear'); if (b) b.className = n ? PK_BTN_ON : PK_BTN_OFF;
+        const m = document.getElementById('pk-msg'); if (m) { m.className = 'text-[11px] text-slate-400'; m.innerText = 'Sale un conteo cíclico a ciegas por almacén. Lo que ya está en un conteo abierto se deja fuera.'; }
+    }
+    // Una casilla: se actualiza el contador sin volver a pintar, para no perder el scroll.
+    function pkMarcar(i, on) {
+        const x = pkVista.agg.listaProd[i];
+        if (!x || x.contado === 'EN CONTEO') return;
+        if (on) pkSel[x.clave] = pkItem(x); else delete pkSel[x.clave];
+        pkContador();
+    }
+    function pkMarcarSugeridos() {
+        pkVista.agg.listaProd.forEach(x => { if (x.exist['HABIA'] && x.contado === 'SIN CONTAR') pkSel[x.clave] = pkItem(x); });
+        pkPintar();
+    }
+    function pkLimpiar() { pkSel = {}; pkPintar(); }
+    function pkAlternar(i) {
+        const x = pkVista.agg.listaProd[i];
+        if (!x || x.contado === 'EN CONTEO') return;
+        if (pkSel[x.clave]) delete pkSel[x.clave]; else pkSel[x.clave] = pkItem(x);
+        pkPintar();
+        pkVentana();
+    }
+    // Crea el conteo cíclico con lo marcado: uno por almacén. El servidor deja fuera lo que ya está en un conteo abierto y lo dice.
+    async function pkMandarAContar() {
+        const items = Object.keys(pkSel).map(k => pkSel[k]);
+        if (!items.length) {
+            const m = document.getElementById('pk-msg');
+            if (m) { m.className = 'text-[11px] text-red-600 font-bold'; m.innerText = 'Marca al menos un producto.'; }
+            return;
+        }
+        if (!currentUser || !currentUser.id) { alert('Hay que iniciar sesión para crear un conteo.'); return; }
+        const porAlm = {};
+        items.forEach(i => { porAlm[i.alm] = (porAlm[i.alm] || 0) + 1; });
+        const alms = Object.keys(porAlm).sort();
+        const hoy = new Date();
+        const dd = ('0' + hoy.getDate()).slice(-2), mm = ('0' + (hoy.getMonth() + 1)).slice(-2);
+        const nombre = prompt('Nombre para el conteo (' + items.length + ' producto' + (items.length === 1 ? '' : 's') +
+            (alms.length > 1 ? '; sale uno por almacén: ' + alms.join(', ') : '') + '):', 'Packing · no cargado · ' + dd + '/' + mm + '/' + hoy.getFullYear());
+        if (!nombre) return;
+        const detalle = alms.map(a => a + ': ' + porAlm[a] + ' producto' + (porAlm[a] === 1 ? '' : 's')).join(' · ');
+        if (!confirm('Se va a crear ' + (alms.length === 1 ? 'un conteo cíclico' : alms.length + ' conteos cíclicos, uno por almacén') +
+            ' (' + detalle + '). Los productos que ya estén en un conteo abierto se dejan fuera. ¿Continuar?')) return;
+        showLoader(true);
+        try {
+            const r = await runGoogleScript('crearCiclicoDesdeConteosCierre', items, currentUser.id, nombre);
+            showLoader(false);
+            const omitidos = (r && r.omitidos) || [];
+            const fecha = hoy.getFullYear() + '-' + mm + '-' + dd;
+            omitidos.forEach(o => pkPonerEnConteo(o.codigo, o.alm, o.conteo, ''));
+            if (!r || !r.success) {
+                if (omitidos.length) { pkSel = {}; pkVista.agg = pkAgregar(pkVista.data); pkPintar(); }
+                alert('No se creó el conteo: ' + ((r && r.msg) || 'sin respuesta del servidor'));
+                return;
+            }
+            r.tareas.forEach(t => items.filter(i => String(i.alm) === String(t.alm)).forEach(i => {
+                if (!omitidos.some(o => String(o.codigo).toUpperCase() === String(i.codigo).toUpperCase() && String(o.alm) === String(i.alm))) pkPonerEnConteo(i.codigo, i.alm, t.id, fecha);
+            }));
+            const creados = r.tareas.map(t => t.id + ' · almacén ' + t.alm + ' · ' + t.productos + ' producto' + (t.productos === 1 ? '' : 's')).join('\n');
+            const fuera = omitidos.length ? '\n\nQuedaron fuera porque ya están en un conteo abierto:\n' + omitidos.map(o => o.codigo + ' · alm ' + o.alm + ' · en ' + o.conteo).join('\n') : '';
+            pkSel = {};
+            pkVista.agg = pkAgregar(pkVista.data);
+            pkPintar();
+            alert('Conteo creado, en «Abierto»:\n' + creados + fuera + '\n\nCuando se cierre, el resultado aparece en este reporte.');
+        } catch (e) {
+            showLoader(false);
+            alert('Error creando el conteo: ' + e.message);
+        }
+    }
+    // Lo que se acaba de mandar a contar queda «En conteo» en las filas, sin volver a consultar.
+    function pkPonerEnConteo(codigo, alm, conteo, fecha) {
+        const c = String(codigo || '').trim().toUpperCase();
+        pkVista.data.forEach(r => {
+            if (pkQuedo(r) && pkCodigo(r) === c && String(r['ALM'] || '') === String(alm)) { r['CONTADO'] = 'EN CONTEO'; r['CONTEO'] = conteo; r['CONTEO_FECHA'] = fecha; r['CONTEO_DIF'] = ''; }
+        });
+    }
+
+    // ── Packing list: una fila por packing ──
+    function pkVistaPackings() {
+        const v = pkVista, A = v.agg;
+        const f = PK_FILTROS_PK.filter(x => x[0] === v.filtroPk)[0] || PK_FILTROS_PK[0];
+        const base = v.chofer ? A.listaPk.filter(p => p.chofer === v.chofer) : A.listaPk;
+        const lista = base.filter(f[2]);
+        const chips = PK_FILTROS_PK.map(x => {
+            const n = base.filter(x[2]).length;
+            return (n || x[0] === 'todos' || x[0] === f[0]) ? pkChip(f[0] === x[0], `pkFiltroPk('${x[0]}')`, x[1], n) : '';
+        }).join(' ');
+        const deChofer = v.chofer ? `<span class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-white font-bold whitespace-nowrap"><i class="fa-solid fa-user-tie mr-1"></i>${pkEsc(v.chofer)}
+            <button onclick="pkSinChofer()" class="ml-1 text-slate-300 hover:text-white" title="Ver todos los choferes"><i class="fa-solid fa-xmark"></i></button></span>` : '';
+        const ver = v.todo ? lista : lista.slice(0, PK_TOPE_LISTA);
+        const filas = ver.map(p => {
+            const i = A.listaPk.indexOf(p), pct = pkPct(p.nada, p.lineas), incompletas = pkPct(p.nada + p.medias, p.lineas);
+            const carga = !p.cerrado ? pkBadge(p.anulado ? PK_CARGA['ANULADA'] : PK_CARGA['ABIERTO'])
+                : (!p.nada && !p.medias) ? pkBadge(PK_CARGA['COMPLETA'])
+                : `<div class="flex items-center gap-2">${pkBarra(incompletas, 'bg-amber-400')}<span class="text-[11px] text-slate-600 whitespace-nowrap">${p.nada ? pct + '% · ' + p.nada + ' sin cargar' : ''}${p.nada && p.medias ? ' · ' : ''}${p.medias ? p.medias + ' a medias' : ''}</span></div>`;
+            return `<tr class="border-t border-slate-100 hover:bg-slate-50 cursor-pointer" onclick="pkAbrir('packing',${i})" title="Ver sus pedidos y líneas">
+                <td class="pl-3 py-2 text-xs text-slate-500 whitespace-nowrap">${pkEsc(pkDdMm(p.fecha))}</td>
+                <td class="py-2 px-2 text-sm font-semibold text-slate-800 font-mono">#${pkEsc(p.id)}</td>
+                <td class="py-2 px-2 text-xs text-slate-500">${pkEsc(p.alm)}</td>
+                <td class="py-2 px-2"><div class="text-xs text-slate-700">${pkEsc(p.chofer)}</div><div class="text-[10px] text-slate-400 uppercase">${pkEsc(p.vehiculo)}</div></td>
+                <td class="py-2 px-2 text-right text-sm font-mono text-slate-500">${p.nPedidos}</td>
+                <td class="py-2 px-2 text-right text-sm font-mono text-slate-500">${p.lineas}</td>
+                <td class="py-2 px-2" style="min-width:210px">${carga}</td>
+                <td class="py-2 px-2 pr-3 whitespace-nowrap">${p.sobre ? pkBadge([p.sobre + ' sobreventa' + (p.sobre > 1 ? 's' : ''), 'bg-red-600 text-white']) : ''}
+                    ${p.alertas ? pkBadge([p.alertas + ' alerta' + (p.alertas > 1 ? 's' : ''), 'bg-red-50 text-red-700']) : ''}</td>
+            </tr>`;
+        }).join('');
+        return `<div class="flex flex-wrap items-center gap-1.5 mb-3">${deChofer}${chips}</div>
+            ${pkTabla(pkTh('Fecha') + pkTh('Packing') + pkTh('Alm') + pkTh('Chofer') + pkTh('Pedidos', 1) + pkTh('Líneas', 1) + pkTh('Carga') + pkTh(''), filas, 'Ningún packing en este filtro.')}
+            ${pkPie(ver.length, lista.length, 'packing')}`;
+    }
+
+    // ── Choferes: cuántos packing llevó cada uno y cuántos se montaron completos ──
+    function pkVistaChoferes() {
+        const A = pkVista.agg;
+        const semanas = A.listaSem.slice(-6).map(s => s.lunes);
+        const filas = A.listaChof.map((c, i) => {
+            const pct = pkPct(c.completos, c.packings), chica = c.packings < PK_MUESTRA_CHICA;
+            const barras = semanas.map(w => {
+                const s = c.semanas[w];
+                return s ? `<div title="Semana del ${pkDdMm(w)}: ${s[0]} de ${s[1]} completos" class="w-3 ${s[0] === s[1] ? 'bg-emerald-400' : 'bg-amber-400'}" style="height:${Math.max(2, Math.round(18 * s[0] / s[1]))}px"></div>`
+                    : `<div title="Semana del ${pkDdMm(w)}: sin packing" class="w-3 bg-slate-200" style="height:2px"></div>`;
+            }).join('');
+            return `<tr class="border-t border-slate-100 hover:bg-slate-50 cursor-pointer" onclick="pkChofer(${i})" title="Ver sus packing">
+                <td class="pl-3 py-2 text-sm font-semibold text-slate-800">${pkEsc(c.nombre)}</td>
+                <td class="py-2 px-2 text-right text-sm font-mono text-slate-700">${c.packings}</td>
+                <td class="py-2 px-2" style="min-width:220px"><div class="flex items-center gap-2">${pkBarra(chica ? 0 : pct, pct >= 90 ? 'bg-emerald-400' : 'bg-amber-400')}
+                    <span class="text-[11px] text-slate-600 whitespace-nowrap">${chica ? 'muestra chica (' + c.completos + ' de ' + c.packings + ')' : pct + '% · ' + c.completos + ' de ' + c.packings}</span></div></td>
+                <td class="py-2 px-2 text-right text-sm font-mono text-slate-500">${formatNumber(c.lineas)}</td>
+                <td class="py-2 px-2 text-right text-sm font-mono text-slate-700">${c.lineas ? pkPct(c.nada, c.lineas) + '%' : pkRaya}</td>
+                <td class="py-2 px-2 pr-3"><div class="flex items-end gap-0.5" style="height:20px">${barras}</div></td>
+            </tr>`;
+        }).join('');
+        return `${pkTabla(pkTh('Chofer') + pkTh('Packing', 1) + pkTh('Completos') + pkTh('Líneas', 1) + pkTh('No cargado', 1) + pkTh(semanas.length > 1 ? 'Por semana' : ''), filas, 'Ningún packing cerrado en el período.')}
+            <p class="mt-2 text-[11px] text-slate-400">${A.listaChof.length} choferes · ${A.cerrados} packing cerrados. El dato dice qué pasó con los packing que llevó cada chofer; con menos de ${PK_MUESTRA_CHICA} packing no se da porcentaje.</p>`;
+    }
+
+    // ── Facturación: días hábiles de pedido a factura ──
+    function pkVistaFacturacion() {
+        const v = pkVista, A = v.agg;
+        const sf = v.filtroFac === 'sinfactura';
+        const lista = sf ? A.sinFactura : A.tarde;
+        const ROT = ['El mismo día', '1 día', '2 días', '3 días', 'Más de 3 días'];
+        const COL = ['bg-emerald-400', 'bg-emerald-400', 'bg-emerald-400', 'bg-amber-400', 'bg-red-400'];
+        const reparto = !A.facturados ? '' : `<div class="flex gap-0.5 h-2.5 mb-1.5">${A.reparto.map((n, i) => n ? `<div class="${COL[i]} rounded-sm" style="flex:${n}" title="${ROT[i]}: ${n} pedidos"></div>` : '').join('')}</div>
+            <p class="text-[11px] text-slate-500 mb-3">${A.reparto.map((n, i) => ROT[i] + ' ' + pkPct(n, A.facturados) + '%').join(' · ')} · ${formatNumber(A.facturados)} pedidos facturados</p>`;
+        const ver = v.todo ? lista : lista.slice(0, PK_TOPE_LISTA);
+        const filas = ver.map(q => `<tr class="border-t border-slate-100 hover:bg-slate-50 cursor-pointer" onclick="pkAbrirPacking('${pkEsc(q.packing)}')" title="Ver el packing">
+                <td class="pl-3 py-2 text-sm font-semibold text-slate-800 font-mono">${pkEsc(q.pedido)}</td>
+                <td class="py-2 px-2 text-xs text-slate-500">${pkEsc(q.alm)}</td>
+                <td class="py-2 px-2 text-xs text-slate-500 whitespace-nowrap">${pkEsc(pkDdMm(q.fPedido))}</td>
+                <td class="py-2 px-2 text-xs text-slate-500 whitespace-nowrap">${sf ? pkBadge(['Sin factura', 'bg-red-100 text-red-700']) : pkEsc(pkDdMm(q.fFactura))}</td>
+                <td class="py-2 px-2 text-right text-sm font-mono ${q.dias > 3 ? 'text-red-600 font-bold' : 'text-slate-700'}">${pkCant(q.dias)}</td>
+                <td class="py-2 px-2 pr-3 text-xs text-slate-500 font-mono">#${pkEsc(q.packing)}</td>
+            </tr>`).join('');
+        return `${reparto}
+            <div class="flex flex-wrap items-center gap-1.5 mb-3">
+                ${pkChip(!sf, "pkFiltroFac('tarde')", 'Fuera de plazo', A.tarde.length)}
+                ${pkChip(sf, "pkFiltroFac('sinfactura')", 'Cargado sin factura', A.sinFactura.length)}
+            </div>
+            ${pkTabla(pkTh('Pedido') + pkTh('Alm') + pkTh('Pedido el') + pkTh(sf ? '' : 'Facturado') + pkTh(sf ? 'Días hábiles hasta hoy' : 'Días hábiles', 1) + pkTh('Packing'),
+                filas, sf ? 'Ningún pedido cargado sin factura.' : 'Ningún pedido fuera de plazo.')}
+            ${pkPie(ver.length, lista.length, 'pedidos, los más viejos primero')}`;
+    }
+
+    // ── La ventana: el detalle de un producto o de un packing ──
+    function pkVentana() {
+        const viejo = document.getElementById('pk-ventana');
+        if (viejo) viejo.remove();
+        const v = pkVista;
+        if (!v || !v.abierto) return;
+        const A = v.agg;
+        let icono, titulo, sub, cuerpo, ancho;
+        if (v.abierto.tipo === 'producto') {
+            const x = A.listaProd[v.abierto.i];
+            if (!x) return;
+            icono = 'fa-box-open'; ancho = 'max-w-3xl';
+            titulo = pkEsc(x.nombre);
+            sub = `${pkEsc(x.codigo)} · almacén ${pkEsc(x.alm)} · ${x.n} packing · ${x.nada} línea${x.nada === 1 ? '' : 's'} sin cargar · ${x.medias} a medias`;
+            const filas = x.lineas.map(r => {
+                const e = PK_EXIST[r['EXIST']] || PK_EXIST['SIN DATO'];
+                const habia = r['DISP'] === '' || r['DISP'] === undefined || r['DISP'] === null ? pkRaya
+                    : `<span title="Existía ${pkCant(r['EXIST_GEN'])} al empezar el día · entró ${pkCant(r['ENTR_DIA'])} ese día">${pkCant(r['DISP'])}</span>`;
+                return `<tr class="border-t border-slate-100 hover:bg-slate-50 cursor-pointer" onclick="pkAbrirPacking('${pkEsc(r['PACKING'])}')" title="Ver el packing">
+                    <td class="py-1.5 pr-2 text-xs text-slate-500 whitespace-nowrap">${pkEsc(pkDdMm(r['FECHA']))}</td>
+                    <td class="py-1.5 px-2 text-xs font-mono text-slate-700">#${pkEsc(r['PACKING'])}</td>
+                    <td class="py-1.5 px-2 text-xs font-mono text-slate-400">${pkEsc(r['PEDIDO'])}</td>
+                    <td class="py-1.5 px-2 text-right text-xs font-mono">${pkCant(r['PED'])}</td>
+                    <td class="py-1.5 px-2 text-right text-xs font-mono">${pkCant(Math.max(pkNum(r['CNF']), pkNum(r['FAC'])))}</td>
+                    <td class="py-1.5 px-2 text-right text-xs font-mono">${habia}</td>
+                    <td class="py-1.5 px-2">${pkBadge(PK_CARGA[r['CARGA']] || PK_CARGA['ABIERTO'])}</td>
+                    <td class="py-1.5 pl-2 text-[11px] text-slate-500">${pkEsc(e[2])}</td>
+                </tr>`;
+            }).join('');
+            const dif = pkNum(x.conteoDif);
+            const conteo = x.contado === 'EN CONTEO' ? `Está en el conteo abierto <span class="font-mono">${pkEsc(x.conteo)}</span>. El resultado aparece aquí al cerrarlo.`
+                : x.contado === 'CUADRO' ? `Contado el ${pkEsc(pkDdMm(x.conteoFecha))} en <span class="font-mono">${pkEsc(x.conteo)}</span>: <b class="text-emerald-700">cuadró</b>.`
+                : x.contado === 'DIFERENCIA' ? `Contado el ${pkEsc(pkDdMm(x.conteoFecha))} en <span class="font-mono">${pkEsc(x.conteo)}</span>: <b class="text-red-600">diferencia de ${dif > 0 ? '+' : '−'}${pkCant(Math.abs(dif))}</b>.`
+                : x.contado === 'SIN CONTAR' ? 'Todavía no se ha contado desde que se quedó.' : 'No se pudo leer si se contó.';
+            const boton = x.contado === 'EN CONTEO' ? '' : `<button onclick="pkAlternar(${v.abierto.i})" class="${pkSel[x.clave] ? PK_BTN : PK_BTN_ON}">
+                <i class="fa-solid ${pkSel[x.clave] ? 'fa-xmark' : 'fa-clipboard-check'} mr-1"></i>${pkSel[x.clave] ? 'Quitar de lo marcado' : 'Marcar para conteo'}</button>`;
+            cuerpo = `<table class="w-full text-left border-collapse mt-4"><thead class="text-[10px] uppercase tracking-wider text-slate-400"><tr>
+                    <th class="py-1 pr-2">Fecha</th><th class="py-1 px-2">Packing</th><th class="py-1 px-2">Pedido</th><th class="py-1 px-2 text-right">Pidió</th>
+                    <th class="py-1 px-2 text-right">Cargó</th><th class="py-1 px-2 text-right">Había</th><th class="py-1 px-2">Qué pasó</th><th class="py-1 pl-2">Pregunta</th></tr></thead>
+                <tbody>${filas}</tbody></table>
+                <div class="border-t border-slate-200 mt-3 pt-3 flex flex-wrap items-center gap-3">
+                    <p class="text-sm text-slate-700 flex-1"><i class="fa-solid fa-clipboard-check text-slate-400 mr-1.5"></i>${conteo}</p>${boton}
+                </div>`;
+        } else {
+            const p = A.listaPk[v.abierto.i];
+            if (!p) return;
+            icono = 'fa-truck-fast'; ancho = 'max-w-6xl';
+            titulo = 'Packing #' + pkEsc(p.id);
+            sub = `${pkEsc(pkDdMm(p.fecha))} · almacén ${pkEsc(p.alm)} · ${pkEsc(p.chofer)}${p.vehiculo ? ' · ' + pkEsc(p.vehiculo) : ''} · ${p.nPedidos} pedido${p.nPedidos === 1 ? '' : 's'} · ${p.lineas} línea${p.lineas === 1 ? '' : 's'}`;
+            const orden = { 'NO CARGO': 0, 'A MEDIAS': 1 };
+            const filas = v.data.filter(r => String(r['PACKING']) === p.id).slice().sort((a, b) =>
+                (orden[a['CARGA']] === undefined ? 2 : orden[a['CARGA']]) - (orden[b['CARGA']] === undefined ? 2 : orden[b['CARGA']]) ||
+                String(a['PEDIDO']).localeCompare(String(b['PEDIDO'])) || String(a['DESC']).localeCompare(String(b['DESC'])));
+            const resumen = !p.cerrado ? pkBadge(p.anulado ? PK_CARGA['ANULADA'] : PK_CARGA['ABIERTO'])
+                : (!p.nada && !p.medias) ? pkBadge(PK_CARGA['COMPLETA'])
+                : (p.nada ? pkBadge([p.nada + ' sin cargar', PK_CARGA['NO CARGO'][1]]) + ' ' : '') + (p.medias ? pkBadge([p.medias + ' a medias', PK_CARGA['A MEDIAS'][1]]) : '');
+            cuerpo = `<div class="flex flex-wrap items-center gap-1.5 mt-2">${resumen}${p.sobre ? ' ' + pkBadge([p.sobre + ' sobreventa' + (p.sobre > 1 ? 's' : ''), 'bg-red-600 text-white']) : ''}
+                ${p.alertas ? ' ' + pkBadge([p.alertas + ' alerta' + (p.alertas > 1 ? 's' : ''), 'bg-red-50 text-red-700']) : ''}</div>
+                <div class="mt-3 overflow-x-auto border border-slate-200 rounded-lg">${pkTablaDetalle(filas, false)}</div>`;
+        }
+        const caja = document.createElement('div');
+        caja.id = 'pk-ventana';
+        caja.className = 'fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4';
+        caja.onclick = e => { if (e.target === caja) pkCerrar(); };
+        caja.innerHTML = `<div class="bg-white rounded-xl shadow-xl w-full ${ancho} max-h-[90vh] overflow-y-auto p-5">
+            <div class="flex items-start gap-3">
+                <i class="fa-solid ${icono} text-blue-600 text-lg mt-0.5"></i>
+                <div class="flex-1 min-w-0">
+                    <div class="text-base font-bold text-slate-800 leading-tight">${titulo}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">${sub}</div>
+                </div>
+                <button onclick="pkCerrar()" class="text-slate-400 hover:text-slate-700 text-lg leading-none" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            ${cuerpo}
+        </div>`;
+        document.body.appendChild(caja);
+    }
+
+    // La tabla de líneas de siempre. `agrupar` la parte por chofer y por packing (un servidor sin la capa de carga);
+    // sin agrupar es el detalle de un packing dentro de su ventana, con la carga de cada línea.
+    function pkTablaDetalle(data, agrupar) {
         const columns = [
             { key: 'PEDIDO', label: 'PEDIDO', width: '8%' },
             { key: 'FACTURA', label: 'FACTURA', width: '8%' },
             { key: 'CODIGO', label: 'CÓDIGO', width: '9%' },
-            { key: 'DESC', label: 'DESCRIPCIÓN', width: '16%' }, // Ajustado
+            { key: 'DESC', label: 'DESCRIPCIÓN', width: '16%' },
             { key: 'PED', label: 'PED', width: '4%', num: true },
             { key: 'CNF', label: 'CNF', width: '4%', num: true, bg: 'bg-blue-50 text-blue-800' },
             { key: 'FAC', label: 'FAC', width: '4%', num: true },
-            // Capa de sobreventa (Controller_Sobreventa.gs): lo que había en el
-            // edificio al generar el packing (101+102 juntos), lo que quedó tras
-            // este despacho, y si se despachó por encima.
+            // Capa de sobreventa: lo que había en el edificio al generar el packing (101+102 juntos),
+            // lo que quedó tras este despacho, y si se despachó por encima.
             { key: 'DISP', label: 'EXISTÍA', width: '5%', num: true, disp: true },
             { key: 'DIF', label: 'QUEDÓ', width: '5%', num: true, quedo: true },
             { key: 'SOBREVENTA', label: 'SOBREVENTA', width: '6%', center: true, badgeSobre: true },
-            { key: 'DIAS', label: 'DÍAS', width: '5%', center: true },
+            agrupar ? { key: 'DIAS', label: 'DÍAS', width: '5%', center: true } : { key: 'DIAS_HAB', label: 'DÍAS HÁB.', width: '5%', center: true },
+            agrupar ? { key: 'CALIDAD', label: 'CALIDAD', width: '10%', center: true, badge: true } : { key: 'CARGA', label: 'CARGA', width: '8%', center: true, carga: true },
             { key: 'AUDIT', label: 'AUDITORÍA', width: '10%', center: true, badge: true },
-            { key: 'CALIDAD', label: 'CALIDAD', width: '10%', center: true, badge: true },
             { key: 'ESTADO', label: 'ESTADO', width: '8%', center: true, badgeState: true }
         ];
 
-        let html = '<table class="w-full text-left border-collapse text-[10px]">'; 
-        
-        html += '<thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0 z-10 shadow-sm">';
-        html += '<tr>';
-        columns.forEach(c => html += `<th class="p-2 border-b border-slate-200 ${c.num?'text-right':(c.center?'text-center':'text-left')}" width="${c.width}">${c.label}</th>`);
+        let html = '<table class="w-full text-left border-collapse text-[10px]">';
+        html += '<thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0 z-10 shadow-sm"><tr>';
+        columns.forEach(c => html += `<th class="p-2 border-b border-slate-200 ${c.num ? 'text-right' : (c.center ? 'text-center' : 'text-left')}" width="${c.width}">${c.label}</th>`);
         html += '</tr></thead><tbody>';
 
         let lastChofer = null;
         let lastRuta = null;
-
         // Cuántas líneas sobrevendidas trae cada packing, para avisarlo en su cabecera.
         const sobrePorPacking = {};
         data.forEach(r => { if (r['SOBREVENTA'] === 'SÍ') { const k = String(r['PACKING']); sobrePorPacking[k] = (sobrePorPacking[k] || 0) + 1; } });
@@ -2818,94 +3365,81 @@
             const fh = row['FECHA'] || "-";
             const veh = row['VEHICULO'] || "";
             const nSobre = sobrePorPacking[String(rt)] || 0;
-
-            // Clave única para agrupar ruta (Packing + Fecha)
             const rutaKey = String(rt) + String(fh);
 
-            // NIVEL 1: CHOFER (Agrupador Principal)
-            if (ch !== lastChofer) {
-                html += `<tr class="bg-slate-800 text-white font-bold text-xs"><td colspan="${columns.length}" class="p-2 pl-4"><i class="fa-solid fa-user-tie mr-2 text-blue-400"></i> ${ch}</td></tr>`;
+            if (agrupar && ch !== lastChofer) {
+                html += `<tr class="bg-slate-800 text-white font-bold text-xs"><td colspan="${columns.length}" class="p-2 pl-4"><i class="fa-solid fa-user-tie mr-2 text-blue-400"></i> ${pkEsc(ch)}</td></tr>`;
                 lastChofer = ch;
-                lastRuta = null; 
+                lastRuta = null;
             }
-
-            // NIVEL 2: RUTA / PACKING LIST
-            if (rutaKey !== lastRuta) {
+            if (agrupar && rutaKey !== lastRuta) {
                 html += `<tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200 text-[11px]">
                     <td colspan="${columns.length}" class="p-1.5 pl-8 flex gap-6 items-center">
-                        <span class="bg-white border border-slate-300 px-2 rounded shadow-sm text-slate-800">PACKING #${rt}</span>
-                        <span class="font-mono"><i class="fa-regular fa-calendar mr-1"></i>${fh}</span>
-                        <span class="text-slate-400 uppercase text-[9px] tracking-wider">${veh}</span>
+                        <span class="bg-white border border-slate-300 px-2 rounded shadow-sm text-slate-800">PACKING #${pkEsc(rt)}</span>
+                        <span class="font-mono"><i class="fa-regular fa-calendar mr-1"></i>${pkEsc(fh)}</span>
+                        <span class="text-slate-400 uppercase text-[9px] tracking-wider">${pkEsc(veh)}</span>
                         ${nSobre ? `<span class="bg-red-600 text-white px-2 py-0.5 rounded text-[10px] font-black"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${nSobre} sobreventa${nSobre > 1 ? 's' : ''}</span>` : ''}
                     </td>
                 </tr>`;
                 lastRuta = rutaKey;
             }
 
-            // NIVEL 3: DETALLE ITEM
             const esDescartado = st.includes('DESCARTADO');
             const esSobre = row['SOBREVENTA'] === 'SÍ';
             const rowClass = esDescartado ? 'bg-red-50/40 text-slate-400' : esSobre ? 'bg-red-50 text-slate-700 hover:bg-red-100' : 'hover:bg-blue-50 bg-white text-slate-600';
-            
             html += `<tr class="${rowClass} border-b border-slate-100 transition group">`;
-            
-            columns.forEach(col => {
-                let val = row[col.key];
-                let content = (val !== null && val !== undefined) ? val : '-';
-                let css = "p-1.5 border-r border-transparent group-hover:border-slate-200 "; 
-                
-                if(col.num) { css += "text-right font-mono "; content = (val === '' || val === null || val === undefined) ? '<span class="text-slate-300">—</span>' : formatNumber(val); }
-                else if(col.center) css += "text-center ";
 
-                if(col.bg && !esDescartado) css += col.bg;
+            columns.forEach(col => {
+                const val = row[col.key];
+                let content = (val !== null && val !== undefined && val !== '') ? pkEsc(val) : '-';
+                let css = "p-1.5 border-r border-transparent group-hover:border-slate-200 ";
+
+                if (col.num) { css += "text-right font-mono "; content = (val === '' || val === null || val === undefined) ? pkRaya : formatNumber(val); }
+                else if (col.center) css += "text-center ";
+                if (col.bg && !esDescartado) css += col.bg;
 
                 // Existía al generar: la cifra del edificio, y en el tooltip de qué libro salió.
-                if(col.disp && row['EXIST_GEN'] !== '' && row['EXIST_GEN'] !== undefined) {
+                if (col.disp && row['EXIST_GEN'] !== '' && row['EXIST_GEN'] !== undefined) {
                     css += esSobre ? "text-red-700 font-bold " : "text-slate-500 ";
                     const desglose = row['ALM_PAR']
-                        ? `en el almacén del packing: ${formatNumber(row['EXIST_PROPIO'])} · en el ${row['ALM_PAR']} (mismo edificio): ${formatNumber(row['EXIST_PAR'])}`
+                        ? `en el almacén del packing: ${formatNumber(row['EXIST_PROPIO'])} · en el ${pkEsc(row['ALM_PAR'])} (mismo edificio): ${formatNumber(row['EXIST_PAR'])}`
                         : `en el almacén del packing: ${formatNumber(row['EXIST_PROPIO'])}`;
                     content = `<span title="Existía al inicio del día ${formatNumber(row['EXIST_GEN'])} — ${desglose} · entradas ese día: ${formatNumber(row['ENTR_DIA'])}">${formatNumber(val)}</span>`;
                 }
                 // Quedó tras este despacho: disponible − despachado. Rojo si negativo.
-                if(col.quedo && val !== '' && val !== undefined && val !== null) {
+                if (col.quedo && val !== '' && val !== undefined && val !== null) {
                     const n = parseFloat(val) || 0;
                     css += n < 0 ? "text-red-700 font-bold " : "text-slate-600 ";
                     content = `<span title="Existía + entradas del día − despachado en esta línea. Coincide con el balance final del SIC cuando este despacho fue lo único del día.">${formatNumber(n)}</span>`;
                 }
-                // Marca de sobreventa
-                if(col.badgeSobre) {
+                if (col.badgeSobre) {
                     if (val === 'SÍ') content = '<span class="bg-red-600 text-white px-1.5 py-0.5 rounded text-[8px] font-black whitespace-nowrap shadow-sm">SOBREVENTA</span>';
                     else if (val === 'sin dato') content = '<span class="text-slate-300 text-[8px]" title="Sin reconstrucción para este artículo">sin dato</span>';
-                    else content = '<span class="text-slate-300">—</span>';
+                    else content = pkRaya;
                 }
-
-                // Badges (Calidad/Audit)
-                if(col.badge) {
+                if (col.carga) content = pkBadge(PK_CARGA[val] || PK_CARGA['ABIERTO']);
+                if (col.badge) {
                     let color = 'bg-slate-100 text-slate-500';
-                    const sVal = String(content);
-                    if(sVal.includes('ERROR') || sVal.includes('NO ENTREGADO') || sVal.includes('CORTE') || sVal.includes('ALERTA')) color = 'bg-red-50 text-red-600 border border-red-100';
-                    else if(sVal.includes('100%') || sVal.includes('OK')) color = 'bg-green-50 text-green-700 border border-green-100';
-                    else if(sVal.includes('PENDIENTE')) color = 'bg-blue-50 text-blue-600 border border-blue-100';
+                    const sVal = String(val == null ? '' : val);
+                    if (sVal.includes('ERROR') || sVal.includes('NO ENTREGADO') || sVal.includes('CORTE') || sVal.includes('ALERTA')) color = 'bg-red-50 text-red-600 border border-red-100';
+                    else if (sVal.includes('100%') || sVal.includes('OK')) color = 'bg-green-50 text-green-700 border border-green-100';
+                    else if (sVal.includes('PENDIENTE')) color = 'bg-blue-50 text-blue-600 border border-blue-100';
                     content = `<span class="${color} px-1.5 py-0.5 rounded text-[8px] font-bold whitespace-nowrap shadow-sm border">${content}</span>`;
                 }
-
-                // Badge Estado
-                if(col.badgeState) {
+                if (col.badgeState) {
                     let color = 'text-slate-400';
-                    if(st.includes('EN RUTA')) color = 'text-blue-600 font-bold bg-blue-50 px-1 rounded';
-                    if(st.includes('DESCARTADO')) color = 'text-red-500 font-bold bg-red-50 px-1 rounded';
-                    if(st.includes('PROCESADO')) color = 'text-green-600 font-bold';
+                    if (st.includes('EN RUTA')) color = 'text-blue-600 font-bold bg-blue-50 px-1 rounded';
+                    if (st.includes('DESCARTADO')) color = 'text-red-500 font-bold bg-red-50 px-1 rounded';
+                    if (st.includes('PROCESADO')) color = 'text-green-600 font-bold';
                     content = `<span class="${color} text-[9px]">${content}</span>`;
                 }
-
                 html += `<td class="${css}">${content}</td>`;
             });
             html += `</tr>`;
         });
 
         html += '</tbody></table>';
-        container.innerHTML = html;
+        return html;
     }
 
     // --- RENDERIZADO STOCK FÍSICO (AGRUPADO) ---
@@ -4797,7 +5331,19 @@
         {k:'SOBREVENTA',    l:'Sobreventa'},
         {k:'AUDIT',         l:'Auditoría'},
         {k:'CALIDAD',       l:'Calidad'},
-        {k:'ESTADO',        l:'Estado'}
+        {k:'ESTADO',        l:'Estado'},
+        {k:'ALM',           l:'Almacén'},
+        {k:'CARGA',         l:'Carga'},
+        {k:'EXIST',         l:'Existencia ese día'},
+        {k:'F_PEDIDO',      l:'Fecha del pedido'},
+        {k:'F_FACTURA',     l:'Fecha de la factura'},
+        {k:'DIAS_HAB',      l:'Días hábiles'},
+        {k:'PLAZO',         l:'Plazo de la factura'},
+        {k:'MASTER',        l:'Código master'},
+        {k:'CONTADO',       l:'Conteo después'},
+        {k:'CONTEO',        l:'Conteo'},
+        {k:'CONTEO_FECHA',  l:'Fecha del conteo'},
+        {k:'CONTEO_DIF',    l:'Diferencia del conteo'}
       ],
       // ── Huesos (Inventario Inmóvil) ───────────────────────────────
       huesos: [

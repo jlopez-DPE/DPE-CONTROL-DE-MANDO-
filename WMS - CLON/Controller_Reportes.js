@@ -609,7 +609,7 @@ function getReportePackingList(filtros) {
     }
 
     function buildPackingBlock(db, fechaIni, fechaFin, filtroSuc) {
-      return "SELECT '" + db + "' AS OrigenDB, env.EnvioID, CONVERT(varchar(10), env.Fecha, 120) AS FechaRuta, env.Estado AS EstadoRuta, " +
+      return "SELECT '" + db + "' AS OrigenDB, env.EnvioID, env.SucursalID AS Alm, CONVERT(varchar(10), env.Fecha, 120) AS FechaRuta, env.Estado AS EstadoRuta, " +
         "COALESCE(ch.Nombre, 'Sin Chofer Asignado') AS Chofer, COALESCE(veh.Nombre, '-') AS Vehiculo, " +
         "ed.DocumentoID AS PedidoID, CONVERT(varchar(10), p.Fecha, 120) AS FechaPedido, " +
         "pd.ArticuloID, art.Nombre AS Descripcion, f.DocumentoID AS FacturaID, CONVERT(varchar(10), f.Fecha, 120) AS FechaFactura, " +
@@ -629,13 +629,9 @@ function getReportePackingList(filtros) {
           "AND env.Fecha <= CONVERT(DATETIME, '" + fechaFin + " 23:59:59', 120) " + filtroSuc + " ";
     }
 
+    // Sin CTE: el bloque va como subconsulta en el FROM (mismo resultado).
     const q =
-      "WITH AuditoriaRuta AS ( " +
-        buildPackingBlock(config.dbDpe, fIni, fFin, filtroSucursalSQL) +
-        "UNION ALL " +
-        buildPackingBlock(config.dbSic, fIni, fFin, filtroSucursalSQL) +
-      ") " +
-      "SELECT EnvioID, FechaRuta, EstadoRuta, Chofer, Vehiculo, PedidoID, " +
+      "SELECT EnvioID, Alm, FechaRuta, EstadoRuta, Chofer, Vehiculo, PedidoID, FechaPedido, FechaFactura, " +
         "COALESCE(CAST(FacturaID AS VARCHAR), '-') AS FacturaID, " +
         "ArticuloID, COALESCE(Descripcion, 'Articulo Desconocido') AS Descripcion, " +
         "CASE WHEN FechaFactura IS NOT NULL THEN DATEDIFF(DAY, FechaPedido, FechaFactura) ELSE DATEDIFF(DAY, FechaPedido, GETDATE()) END AS Dias_Ciclo, " +
@@ -650,7 +646,11 @@ function getReportePackingList(filtros) {
         "CASE WHEN EstadoRuta = 'Completado' AND Cant_Confirmada = 0 AND Cant_Facturada = 0 THEN 'DESCARTADO' " +
           "WHEN EstadoRuta = 'Anulada' THEN 'ANULADA' WHEN FacturaID IS NULL THEN 'EN RUTA' ELSE 'PROCESADO' END AS Estatus, " +
         "CASE WHEN (EstadoRuta = 'Completado' AND Cant_Confirmada = 0 AND Cant_Facturada = 0) THEN 9 ELSE 1 END AS Sort_Index " +
-      "FROM AuditoriaRuta " +
+      "FROM ( " +
+        buildPackingBlock(config.dbDpe, fIni, fFin, filtroSucursalSQL) +
+        "UNION ALL " +
+        buildPackingBlock(config.dbSic, fIni, fFin, filtroSucursalSQL) +
+      ") AS AuditoriaRuta " +
       "ORDER BY Chofer ASC, FechaRuta DESC, EnvioID DESC, Sort_Index ASC, Descripcion ASC";
 
     const rows = ejecutarConsultaSQL(q);
@@ -681,7 +681,12 @@ function getReportePackingList(filtros) {
         "CNF": parseFloat(row['Cant_Confirmada']) || 0,
         "FAC": parseFloat(row['Cant_Facturada']) || 0,
         "AUDIT": row['Audit'] || "-",
-        "CALIDAD": row['Calidad'] || "-"
+        "CALIDAD": row['Calidad'] || "-",
+        // Para la capa de carga (Controller_Sobreventa.js): almacén del packing, estado de la ruta y las dos fechas.
+        "ALM": row['Alm'] !== undefined && row['Alm'] !== null ? String(row['Alm']).trim() : "",
+        "ESTADO_RUTA": row['EstadoRuta'] || "",
+        "F_PEDIDO": row['FechaPedido'] ? String(row['FechaPedido']).substring(0, 10) : "",
+        "F_FACTURA": row['FechaFactura'] ? String(row['FechaFactura']).substring(0, 10) : ""
       });
     });
 
@@ -691,7 +696,15 @@ function getReportePackingList(filtros) {
     var kpis = { "En Ruta": kpiEnRuta, "Alertas Audit": kpiAlertas, "Descartados": kpiDescartados };
     var sobre = (typeof _sobreventaEnriquecer === 'function') ? _sobreventaEnriquecer(data, fIni, fFin, suc, config) : null;
     if (sobre) { kpis['Packings con sobreventa'] = sobre.packings; kpis['Líneas sobrevendidas'] = sobre.lineas; }
-    return { kpis: kpis, data: data, avisos: avisosRango.concat(sobre ? sobre.avisos : []) };
+    // Capa de carga (Controller_Sobreventa.js): qué se cargó de cada línea, cuánto tardó la factura y si el producto que se
+    // quedó se contó después. Si la capa no está o falla, el reporte sale igual que antes y lo dice.
+    var carga = null;
+    if (typeof _packingCarga === 'function') {
+      try { carga = _packingCarga(data, config); }
+      catch (eCarga) { carga = { kpis: {}, avisos: ['La capa de carga no se pudo calcular (' + eCarga.message + '). El resto del reporte es válido.'] }; }
+    }
+    if (carga) Object.keys(carga.kpis || {}).forEach(function (k) { kpis[k] = carga.kpis[k]; });
+    return { kpis: kpis, data: data, avisos: avisosRango.concat(sobre ? sobre.avisos : [], carga ? carga.avisos : []) };
 
   } catch (e) { throw new Error("Error Packing: " + e.message); }
 }

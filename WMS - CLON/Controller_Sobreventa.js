@@ -342,3 +342,239 @@ function _sobreventaSQLMovimientos(cab, desde, config, presentes) {
     "GROUP BY u.MasterID, u.Alm, CONVERT(varchar(10), u.FMov, 120), cm.Accion, " +
       "CASE WHEN u.ClaseMovimientoID IN (" + SOBREVENTA_CLASES_INTERNAS + ") THEN 1 ELSE 0 END";
 }
+
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CAPA DE CARGA (17/11/2026)
+// El packing dice qué se pidió y qué se cargó. Esta capa lo lee línea por línea
+// (una línea es un producto dentro de un pedido) y contesta tres preguntas:
+//
+//   1. ¿Se cargó?  Solo en un packing cerrado («Completado»). Cargado es lo
+//      mayor entre lo confirmado y lo facturado.
+//        NO CARGO   no se cargó nada de lo pedido
+//        A MEDIAS   se cargó menos de lo pedido
+//        COMPLETA   se cargó todo
+//      Un packing abierto o anulado no se juzga (ABIERTO / ANULADA).
+//   2. ¿Había?  Con lo que la capa de sobreventa reconstruyó para ese día
+//      (existía + entradas, en el edificio):
+//        HABIA           alcanzaba para lo pedido en la línea: ¿no cupo o no estaba?
+//        NO ALCANZABA    había, pero menos de lo pedido
+//        SIN EXISTENCIA  el sistema ya estaba en cero
+//   3. ¿Se contó después?  Con los conteos del WMS (no las recepciones) del
+//      producto —su código master o cualquiera de sus dependientes— en el mismo
+//      edificio, desde el primer packing del período en que se quedó:
+//        EN CONTEO   está en un conteo abierto
+//        DIFERENCIA  el último conteo cerrado dio una unidad o más de diferencia
+//        CUADRO      el último conteo cerrado cuadró
+//        SIN CONTAR  nadie lo ha contado desde entonces
+//
+// Además, los días hábiles de pedido a factura (DIAS_HAB) y si llegó en plazo
+// (PLAZO: A TIEMPO / TARDE / SIN FACTURA).
+//
+// No escribe nada: agrega columnas a las filas y cinco tarjetas. El conteo se
+// crea desde la pantalla con crearCiclicoDesdeConteosCierre, que ya existe.
+//
+// INSTALACIÓN: este bloque, cuatro columnas en la consulta de
+// getReportePackingList (ALM, ESTADO_RUTA, F_PEDIDO, F_FACTURA) y su llamada.
+// Usa, si están, getDatosArticulosBatch (Controller_Inventario) y _ccLeerWMS
+// (Controller_ConteosCierre); sin ellos esas columnas dicen «SIN DATO» y el
+// resto sale igual.
+// ═══════════════════════════════════════════════════════════════════════════
+
+var CARGA_TOL = 0.0005;
+var CARGA_PLAZO_FACTURA = 2;      // días hábiles de pedido a factura para «a tiempo»
+var CARGA_DIF_MINIMA = 1;         // menos de una unidad en un conteo es residuo de decimales
+var CARGA_CONTEO_ABIERTO = { 'Abierto': 1, 'Conteo Iniciado': 1 };
+// Días no laborables además del sábado y el domingo: los del calendario del cierre. Falta cargar 2027.
+var CARGA_FERIADOS = { '2026-01-01': 1, '2026-01-05': 1, '2026-01-21': 1, '2026-01-26': 1, '2026-02-27': 1, '2026-04-03': 1,
+                       '2026-05-04': 1, '2026-06-04': 1, '2026-08-16': 1, '2026-09-24': 1, '2026-11-09': 1, '2026-12-25': 1 };
+
+function _cargaNum(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function _cargaFecha(v) { var m = /^\d{4}-\d{2}-\d{2}/.exec(String(v === null || v === undefined ? '' : v)); return m ? m[0] : ''; }
+function _cargaEdificio(alm) { return (String(alm) === '101' || String(alm) === '102') ? ['101', '102'] : [String(alm)]; }
+
+/**
+ * Días hábiles de `a` a `b` ('YYYY-MM-DD'): cada día después de `a` hasta `b`
+ * inclusive, sin sábados, domingos ni feriados. El mismo día da 0; de viernes
+ * a lunes da 1.
+ */
+function _cargaHabiles(a, b) {
+  a = _cargaFecha(a); b = _cargaFecha(b);
+  if (!a || !b || b <= a) return 0;
+  var d = new Date(a + 'T00:00:00Z'), fin = new Date(b + 'T00:00:00Z'), n = 0, vueltas = 0;
+  while (d < fin && vueltas < 3660) {
+    d.setUTCDate(d.getUTCDate() + 1); vueltas++;
+    var dia = d.getUTCDay();
+    if (dia !== 0 && dia !== 6 && !CARGA_FERIADOS[d.toISOString().substring(0, 10)]) n++;
+  }
+  return n;
+}
+
+/** Los dependientes de una lista de masters: para reconocer un conteo hecho con otro código del mismo producto. */
+function _cargaSqlFamilia(masters, config) {
+  var lm = masters.map(function (m) { return "'" + String(m).replace(/'/g, "''") + "'"; }).join(',');
+  return "SELECT ArticuloID AS Art, MasterID AS Master FROM " + config.dbDpe +
+         ".dbo.TinvArticulosDependientes WITH (NOLOCK) WHERE MasterID IN (" + lm + ")";
+}
+
+/**
+ * Enriquece las filas del reporte de packing con la carga, la existencia, el
+ * plazo de la factura y el conteo. Devuelve {kpis, avisos}.
+ */
+function _packingCarga(data, config) {
+  var res = { kpis: {}, avisos: [] };
+  if (!data || !data.length) return res;
+  var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
+
+  // 1. Cada línea (packing, pedido, código) una vez. Un pedido con dos facturas
+  //    llega en dos filas: lo facturado se suma por factura y solo la primera
+  //    fila cuenta (las demás van con REPETIDA = 1).
+  var lineas = {}, orden = [];
+  data.forEach(function (row) {
+    var k = String(row['PACKING']).trim() + '|' + String(row['PEDIDO']).trim() + '|' + cleanID(row['CODIGO']);
+    var l = lineas[k];
+    if (!l) { l = lineas[k] = { filas: [], ped: 0, cnf: 0, fac: 0, facturas: {} }; orden.push(k); }
+    l.filas.push(row);
+    l.ped = Math.max(l.ped, _cargaNum(row['PED']));
+    l.cnf = Math.max(l.cnf, _cargaNum(row['CNF']));
+    var f = String(row['FACTURA'] || '-');
+    if (!l.facturas[f]) { l.facturas[f] = 1; l.fac += _cargaNum(row['FAC']); }
+  });
+
+  var cuenta = { lineas: 0, nada: 0, medias: 0 };
+  var packings = {}, pedidos = {}, pendientes = [];
+  orden.forEach(function (k) {
+    var l = lineas[k], r0 = l.filas[0];
+    var ruta = String(r0['ESTADO_RUTA'] || '').trim();
+    var cargado = Math.max(l.cnf, l.fac);
+    var carga = ruta === 'Completado'
+      ? ((l.ped <= CARGA_TOL || cargado >= l.ped - CARGA_TOL) ? 'COMPLETA' : (cargado <= CARGA_TOL ? 'NO CARGO' : 'A MEDIAS'))
+      : (/^Anulad/i.test(ruta) ? 'ANULADA' : 'ABIERTO');
+    var juzgada = carga === 'COMPLETA' || carga === 'NO CARGO' || carga === 'A MEDIAS';
+    var incompleta = carga === 'NO CARGO' || carga === 'A MEDIAS';
+
+    var exist = '';
+    if (incompleta) {
+      var disp = r0['DISP'];
+      exist = (disp === '' || disp === undefined || disp === null) ? 'SIN DATO'
+            : (_cargaNum(disp) <= CARGA_TOL ? 'SIN EXISTENCIA' : (_cargaNum(disp) >= l.ped - CARGA_TOL ? 'HABIA' : 'NO ALCANZABA'));
+    }
+
+    var fp = _cargaFecha(r0['F_PEDIDO']), ff = _cargaFecha(r0['F_FACTURA']);
+    var facturado = String(r0['FACTURA'] || '-') !== '-' && ff !== '';
+    var dias = '', plazo = '';
+    if (fp && carga !== 'ANULADA') {
+      if (facturado) { dias = _cargaHabiles(fp, ff); plazo = dias <= CARGA_PLAZO_FACTURA ? 'A TIEMPO' : 'TARDE'; }
+      else if (juzgada) { dias = _cargaHabiles(fp, hoy); plazo = 'SIN FACTURA'; }
+    }
+
+    l.filas.forEach(function (row, i) {
+      row['REPETIDA'] = i ? 1 : 0;
+      row['CARGA'] = carga; row['EXIST'] = exist; row['DIAS_HAB'] = dias; row['PLAZO'] = plazo;
+      row['MASTER'] = ''; row['MASTER_NOMBRE'] = ''; row['UMB'] = '';
+      row['CONTADO'] = ''; row['CONTEO'] = ''; row['CONTEO_FECHA'] = ''; row['CONTEO_DIF'] = '';
+    });
+
+    if (juzgada) {
+      cuenta.lineas++;
+      if (carga === 'NO CARGO') cuenta.nada++;
+      if (carga === 'A MEDIAS') cuenta.medias++;
+      var pk = String(r0['PACKING']).trim();
+      if (!packings[pk]) packings[pk] = { incompleto: false };
+      if (incompleta) packings[pk].incompleto = true;
+      var pd = String(r0['PEDIDO']).trim();
+      if (plazo === 'A TIEMPO' || plazo === 'TARDE') pedidos[pd] = plazo;
+    }
+    if (incompleta) pendientes.push(l);
+  });
+
+  var cerrados = Object.keys(packings).length;
+  var completos = Object.keys(packings).filter(function (p) { return !packings[p].incompleto; }).length;
+  var facturados = Object.keys(pedidos).length;
+  var aTiempo = Object.keys(pedidos).filter(function (p) { return pedidos[p] === 'A TIEMPO'; }).length;
+  res.kpis['% No cargado'] = cuenta.lineas ? Math.round(1000 * cuenta.nada / cuenta.lineas) / 10 : 0;
+  res.kpis['Líneas no cargadas'] = cuenta.nada;
+  res.kpis['Cargadas a medias'] = cuenta.medias;
+  res.kpis['Packing completos'] = completos + ' de ' + cerrados;
+  res.kpis['Facturado a tiempo'] = aTiempo + ' de ' + facturados;
+  if (!pendientes.length) return res;
+
+  // 2. El producto de cada línea que se quedó: su master, con su nombre y su unidad.
+  var codigos = {};
+  pendientes.forEach(function (l) { codigos[cleanID(l.filas[0]['CODIGO'])] = 1; });
+  var info = {};
+  if (typeof getDatosArticulosBatch === 'function') {
+    try { info = getDatosArticulosBatch(Object.keys(codigos), '') || {}; } catch (e) { info = {}; }
+  }
+  if (!Object.keys(info).length) res.avisos.push('No se pudo leer el catálogo de artículos: cada producto que se quedó sale con el código del pedido.');
+  var productos = {};
+  pendientes.forEach(function (l) {
+    var r0 = l.filas[0], cod = cleanID(r0['CODIGO']), x = info[cod] || {};
+    var master = x.masterId || cod, alm = String(r0['ALM'] || '').trim();
+    var k = master + '|' + alm, p = productos[k];
+    if (!p) p = productos[k] = { master: master, alm: alm, primera: '', lineas: [] };
+    var f = _cargaFecha(r0['FECHA']);
+    if (f && (!p.primera || f < p.primera)) p.primera = f;
+    p.lineas.push(l);
+    l.filas.forEach(function (row) {
+      row['MASTER'] = master;
+      row['MASTER_NOMBRE'] = x.masterDesc || row['DESC'] || '';
+      row['UMB'] = x.masterUmb || '';
+    });
+  });
+
+  // 3. ¿Se contó después? Los conteos del WMS, por el master de cada código contado.
+  var conteos = null;
+  if (typeof _ccLeerWMS === 'function') {
+    try { conteos = _ccLeerWMS(); }
+    catch (e2) { res.avisos.push('No se pudieron leer los conteos del WMS (' + e2.message + '): la columna de conteo queda sin dato.'); }
+  } else {
+    res.avisos.push('Este WMS no tiene el lector de conteos (Controller_ConteosCierre): la columna de conteo queda sin dato.');
+  }
+  var porMaster = {};
+  if (conteos && conteos.lineas && conteos.lineas.length) {
+    var familia = {}, masters = {};
+    Object.keys(productos).forEach(function (k) { masters[productos[k].master] = 1; familia[productos[k].master] = productos[k].master; });
+    try {
+      (ejecutarConsultaSQL(_cargaSqlFamilia(Object.keys(masters), config)) || []).forEach(function (r) {
+        familia[cleanID(r['Art'])] = cleanID(r['Master']);
+      });
+    } catch (e3) {
+      res.avisos.push('No se pudieron leer los códigos dependientes: un conteo hecho con otro código del mismo producto no se reconoce.');
+    }
+    conteos.lineas.forEach(function (l) {
+      var m = familia[l.codigo];
+      if (!m || !l.cab || l.cab.origen !== 'conteo' || /^Cancelad/i.test(String(l.cab.estado))) return;
+      (porMaster[m] = porMaster[m] || []).push(l);
+    });
+  }
+  Object.keys(productos).forEach(function (k) {
+    var p = productos[k], estado = 'SIN DATO', id = '', fecha = '', dif = '';
+    if (conteos) {
+      var edificio = _cargaEdificio(p.alm);
+      var cand = (porMaster[p.master] || []).filter(function (l) { return edificio.indexOf(String(l.cab.alm)) >= 0; });
+      var abierto = cand.filter(function (l) { return CARGA_CONTEO_ABIERTO[l.cab.estado]; })[0];
+      var hechos = cand.filter(function (l) {
+        return !CARGA_CONTEO_ABIERTO[l.cab.estado] && l.contado && String(l.cab.momento || '').substring(0, 10) >= p.primera;
+      }).sort(function (a, b) { return String(a.cab.momento) < String(b.cab.momento) ? -1 : (String(a.cab.momento) > String(b.cab.momento) ? 1 : 0); });
+      if (abierto) {
+        estado = 'EN CONTEO'; id = abierto.conteo; fecha = String(abierto.cab.creado || '').substring(0, 10);
+      } else if (hechos.length) {
+        var ult = hechos[hechos.length - 1], suma = 0, mayor = 0;
+        hechos.forEach(function (l) {
+          if (l.conteo !== ult.conteo) return;
+          suma += _cargaNum(l.diferencia); mayor = Math.max(mayor, Math.abs(_cargaNum(l.diferencia)));
+        });
+        estado = mayor >= CARGA_DIF_MINIMA ? 'DIFERENCIA' : 'CUADRO';
+        id = ult.conteo; fecha = String(ult.cab.momento || '').substring(0, 10); dif = Math.round(suma * 1000) / 1000;
+      } else {
+        estado = 'SIN CONTAR';
+      }
+    }
+    p.lineas.forEach(function (l) {
+      l.filas.forEach(function (row) { row['CONTADO'] = estado; row['CONTEO'] = id; row['CONTEO_FECHA'] = fecha; row['CONTEO_DIF'] = dif; });
+    });
+  });
+  return res;
+}
