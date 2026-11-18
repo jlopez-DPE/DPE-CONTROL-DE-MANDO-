@@ -101,14 +101,15 @@
                     <!-- Lo que contesta el servidor al pedir el código ocupa el lugar del renglón de arriba -->
                     <p id="accesoAviso" role="status" class="hidden mt-2 font-bold text-blue-800"></p>
                     <!-- Con el código ya pedido: qué hacer si no llega (no dice si el usuario existe) -->
-                    <p id="accesoPista" class="hidden mt-1 text-xs text-slate-500">¿No llega? Mira en «no deseado» o pídelo con tu usuario.</p>
+                    <p id="accesoPista" class="hidden mt-1 text-xs text-slate-500">¿No llega? Mira en «no deseado» o avisa a tu encargado.</p>
 
                     <form onsubmit="accesoPedirCodigo(event)" class="mt-4 space-y-4">
                         <div>
-                            <label for="accesoQuien" class="block text-sm font-bold text-slate-700 mb-1.5">Usuario o correo</label>
+                            <!-- Quien llega nuevo solo tiene su correo: con eso basta. Quien ya tiene usuario puede escribirlo también. -->
+                            <label for="accesoQuien" class="block text-sm font-bold text-slate-700 mb-1.5">Tu correo</label>
                             <input id="accesoQuien" name="usuario" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-                                   placeholder="Tu usuario o tu correo">
+                                   placeholder="El correo que diste en la empresa">
                         </div>
                         <button id="accesoPedirBtn" type="submit"
                                 class="w-full rounded-xl bg-blue-700 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-800 active:scale-[0.99] disabled:opacity-70 disabled:cursor-wait">Enviar código</button>
@@ -208,7 +209,7 @@
         const conCodigo = !document.getElementById('accesoConCodigo').classList.contains('hidden');
         if (conCodigo && !otro) { if (campoCodigo && campoCodigo.focus) campoCodigo.focus(); return; }
         const quien = String(document.getElementById('accesoQuien').value || '').trim();
-        if (!quien) { accesoMensaje('Escribe tu usuario o tu correo.', true); return; }
+        if (!quien) { accesoMensaje('Escribe tu correo.', true); return; }
         const boton = document.getElementById('accesoPedirBtn'), botonOtro = document.getElementById('accesoOtro');
         const listo = () => { boton.disabled = false; boton.innerText = 'Enviar código'; botonOtro.disabled = false; };
         boton.disabled = true; boton.innerText = 'Enviando…'; botonOtro.disabled = true;
@@ -234,7 +235,7 @@
         const quien = String(document.getElementById('accesoQuien').value || '').trim();
         const codigo = String(document.getElementById('accesoCodigo').value || '').replace(/\D/g, '');
         const clave = String(document.getElementById('accesoClave').value || '');
-        if (!quien) { accesoMensaje('Escribe tu usuario o tu correo.', true); return; }
+        if (!quien) { accesoMensaje('Escribe tu correo.', true); return; }
         if (codigo.length !== 6) { accesoMensaje('El código tiene seis números.', true); return; }
         const boton = document.getElementById('accesoGuardarBtn');
         const listo = () => { boton.disabled = false; boton.innerText = 'Guardar y entrar'; };

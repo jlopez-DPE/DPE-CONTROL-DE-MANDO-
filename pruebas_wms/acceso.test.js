@@ -19,7 +19,7 @@ const { crearGas } = require('./gas_falso');
 
 const CABECERA = ['UsuarioID', 'NombreCompleto', 'Password', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion'];
 const FALLO = 'Usuario o clave incorrectos.';
-const CODIGO_GENERICO = 'Si el usuario está registrado, le llegará un código a su correo.';
+const CODIGO_GENERICO = 'Si tu correo está registrado, te llegará un código.';
 const CODIGO_MALO = 'El código no es válido o ya venció. Pide uno nuevo.';
 const T0 = Date.parse('2026-11-18T14:00:00Z');
 const MIN = 60000;
@@ -34,13 +34,42 @@ function wms(props) {
     ['7', 'Encargado Uno', 'clave-vieja-7', '101,102', 'ALMACEN', true, 'recepcion,conteo', 'uno@prueba.test'],
     ['ADM', 'Admin Dos', 'Adm1n-texto', '101,102,202,203', 'ADMIN', true, '', 'dos@prueba.test'],
     ['9', 'Inactivo Tres', 'x9-inactivo', '101', 'ALMACEN', false, '', 'tres@prueba.test'],
-    ['20', 'Compartido A', 'a20-texto', '202', 'ALMACEN', true, '', 'compartido@prueba.test'],
-    ['21', 'Compartido B', 'b21-texto', '203', 'ALMACEN', true, '', 'compartido@prueba.test'],
+    ['20', 'Compartido Alfa Ruiz', 'a20-texto', '202', 'ALMACEN', true, '', 'compartido@prueba.test'],
+    ['21', 'Compartido Beta Sosa', 'b21-texto', '203', 'ALMACEN', true, '', 'compartido@prueba.test'],
     ['30', 'Nueva Sin Clave', '', '101', 'ALMACEN', true, '', 'nueva@prueba.test'],
     ['40', 'Clave De Numeros', '482913', '101', 'ALMACEN', true, '', 'numeros@prueba.test'],
   ]);
+  gas.props.set('WS_URL_DPE', 'ws-dpe');
+  gas.props.set('WS_URL_SIC', 'ws-opt');
+  gas.props.set('DB_NAME_DPE', 'baseDPE');
+  gas.props.set('DB_NAME_SIC', 'baseOPT');
   Object.entries(props || {}).forEach(([k, v]) => gas.props.set(k, v));
-  const w = { gas, hoja, ahora: T0 };
+  const w = { gas, hoja, ahora: T0, consultas: [], sicCaido: [] };
+  // Las fichas de empleado del SIC, inventadas, como las devuelve el servicio: todo en texto, una lista por empresa.
+  w.fichas = {
+    DPE: [
+      { EmpleadoID: '30', SucursalID: '101', Nombre: 'ANA  NUEVA PEREZ', Correo: 'Ana.Nueva@prueba.test ' },
+      { EmpleadoID: '31', SucursalID: '203', Nombre: 'LUIS OTRO GOMEZ', Correo: 'luis.otro@prueba.test' },
+      { EmpleadoID: '7', SucursalID: '202', Nombre: 'ENCARGADO UNO', Correo: 'uno@prueba.test' },
+      { EmpleadoID: '20', SucursalID: '203', Nombre: 'BETA SOSA COMPARTIDO', Correo: 'compartido@prueba.test' },
+      { EmpleadoID: '40', SucursalID: '999', Nombre: 'SIN ALMACEN CONOCIDO', Correo: 'raro@prueba.test' },
+      { EmpleadoID: '41', SucursalID: '101', Nombre: 'CORREO SIN TERMINAR', Correo: 'malo@sin-punto' },
+      { EmpleadoID: '50', SucursalID: '101', Nombre: 'ALGUIEN MUY DIFERENTE', Correo: 'duplicado@prueba.test' },
+      { EmpleadoID: '60', SucursalID: '202', Nombre: 'UNO ENCARGADO SEGUNDO', Correo: 'otro.uno@prueba.test' },
+    ],
+    OPT: [
+      { EmpleadoID: '30', SucursalID: '102', Nombre: 'CARLOS DE OPTIMAR', Correo: 'carlos@prueba.test' },
+      { EmpleadoID: '5', SucursalID: '102', Nombre: 'ANA NUEVA PÉREZ', Correo: 'ana.nueva@prueba.test' },
+      { EmpleadoID: '6', SucursalID: '102', Nombre: 'OTRA PERSONA DISTINTA', Correo: 'duplicado@prueba.test' },
+    ],
+  };
+  gas.sql = (sql, url) => {
+    // Como los reportes: todo va por el servicio de DPE (sin dirección aparte) y la empresa se dice nombrando su base.
+    const empresa = /baseOPT\.dbo\./.test(sql) ? 'OPT' : 'DPE';
+    w.consultas.push({ sql, empresa, url });
+    if (w.sicCaido.includes(empresa)) throw new Error('[WS-HTTP-500] sin respuesta');
+    return w.fichas[empresa].map((f) => ({ ...f }));
+  };
   gas.reloj = () => w.ahora;
   gas.ctx.__ahora = () => w.ahora;
   gas.correr('_accesoAhora_ = function () { return __ahora(); };');
@@ -57,6 +86,8 @@ function wms(props) {
   return w;
 }
 const CON_CODIGO = { ACCESO_CODIGO_ACTIVO: 'SI' };
+const CON_ALTA = { ACCESO_CODIGO_ACTIVO: 'SI', ACCESO_ALTA_ACTIVA: 'SI' };
+const eventos = (w) => w.log().map((r) => [r[1], String(r[2]), r[3]]);
 
 // ── La clave ─────────────────────────────────────────────────────────────────
 
@@ -152,7 +183,7 @@ test('una hoja con las columnas vacías recortadas: se le hace sitio y se entra'
   const w = wms();
   w.hoja.maxCols = CABECERA.length;
   assert.ok(w.entrar('7', 'clave-vieja-7').success);
-  assert.strictEqual(w.hoja.maxCols, CABECERA.length + 6);
+  assert.strictEqual(w.hoja.maxCols, CABECERA.length + 8);
   assert.match(String(w.celda('7', 'ClaveHashV1')), /^v1\$500\$/);
 });
 
@@ -342,7 +373,7 @@ test('quien olvidó la clave la cambia con el código, y la vieja deja de servir
 test('pedir un código contesta lo mismo si el usuario no existe, está inactivo o no tiene correo; y no sale correo', () => {
   const w = wms(CON_CODIGO);
   w.poner('ADM', 'EmailNotificacion', 'sin arroba');
-  for (const quien of ['no-existe', '9', 'ADM', 'compartido@prueba.test', 'nadie@prueba.test']) {
+  for (const quien of ['no-existe', '9', 'ADM', 'tres@prueba.test', 'nadie@prueba.test']) {
     igual(w.gas.ctx.accesoSolicitarCodigo(quien), { success: true, msg: CODIGO_GENERICO }, quien);
   }
   assert.strictEqual(w.gas.correos.length, 0);
@@ -460,16 +491,33 @@ test('quince intentos de código al día para lo mismo que se escribió', () => 
 
 // ── Por qué no salió un código: la pantalla no lo dice, la bitácora sí ───────
 
-test('pedir el código con un correo compartido: la pantalla contesta igual y la bitácora dice quiénes lo comparten', () => {
+test('quien escribe un correo recibe su código aunque ese correo lo tengan dos usuarios: va al primero y el correo queda para él', () => {
   const w = wms(CON_CODIGO);
   igual(w.gas.ctx.accesoSolicitarCodigo('Compartido@Prueba.test'), { success: true, msg: CODIGO_GENERICO });
-  assert.strictEqual(w.gas.correos.length, 0, 'no se sabe para cuál de los dos es: no sale nada');
-  igual(w.log().map((r) => [r[1], String(r[2]), r[3]]), [
-    ['CODIGO_SIN_ENVIAR', '', 'el correo que se escribió lo comparten los usuarios 20 y 21: se pide con el usuario'],
-  ]);
+  assert.strictEqual(w.gas.correos.length, 1, 'el correo basta: el código sale');
+  assert.strictEqual(w.gas.correos[0].to, 'compartido@prueba.test');
+  igual(eventos(w), [['CODIGO_ENVIADO', '20', 'a su correo · ese correo lo tienen los usuarios 20 y 21: al usar el código queda para el 20']]);
+  assert.strictEqual(w.consultas.length, 0, 'sin el alta por correo encendida no se consulta el SIC');
+  assert.strictEqual(w.celda('20', 'CorreoAcceso'), '', 'todavía no demostró que el correo es suyo');
+  const r = w.gas.ctx.accesoRestablecerClave(' compartido@prueba.test ', w.codigoDelCorreo(), 'ClaveNueva20x');
+  assert.strictEqual(r.success, true);
+  assert.strictEqual(r.user.id, '20');
+  assert.strictEqual(w.celda('20', 'CorreoAcceso'), 'compartido@prueba.test', 'al usar el código, el correo queda como suyo');
+  assert.strictEqual(w.entrar('compartido@prueba.test', 'ClaveNueva20x').user.id, '20', 'y desde entonces entra con su correo');
+  assert.strictEqual(w.celda('21', 'ClaveHashV1'), '', 'al otro usuario no se le toca la clave');
+  assert.strictEqual(w.entrar('21', 'b21-texto').user.id, '21', 'el otro sigue entrando con su usuario');
   w.pasan(1.1);
-  igual(w.gas.ctx.accesoSolicitarCodigo('20'), { success: true, msg: CODIGO_GENERICO });
-  assert.strictEqual(w.gas.correos.length, 1, 'con el usuario sí sale');
+  w.gas.ctx.accesoSolicitarCodigo('compartido@prueba.test');
+  igual(eventos(w).slice(-1), [['CODIGO_ENVIADO', '20', 'a su correo']], 'el correo ya identifica a un solo usuario');
+});
+
+test('si el código de un correo compartido no se usa, el correo no queda de nadie', () => {
+  const w = wms(CON_CODIGO);
+  w.gas.ctx.accesoSolicitarCodigo('compartido@prueba.test');
+  igual(w.gas.ctx.accesoRestablecerClave('compartido@prueba.test', w.codigoDelCorreo() === '000000' ? '000001' : '000000', 'ClaveNueva20x'), { success: false, msg: CODIGO_MALO });
+  assert.strictEqual(w.celda('20', 'CorreoAcceso'), '');
+  assert.strictEqual(w.celda('20', 'CodigoIntentos'), 1, 'el intento se le cuenta al usuario al que iba');
+  assert.strictEqual(w.entrar('compartido@prueba.test', 'a20-texto').msg, FALLO, 'para entrar, el correo compartido sigue sin decir quién es');
 });
 
 test('cada pedido que no envía deja su motivo en la bitácora, sin lo que se escribió', () => {
@@ -509,6 +557,270 @@ test('un correo que tienen un usuario activo y otro inactivo es del activo', () 
   assert.strictEqual(w.celda('21', 'CodigoHash'), '');
 });
 
+// ── El alta por correo: quien llega nuevo no tiene usuario, solo su correo ───
+
+test('quien llega nuevo escribe su correo, recibe el código y al usarlo nace su usuario con lo de su ficha de empleado', () => {
+  const w = wms(CON_ALTA);
+  const usuariosAntes = w.hoja.getLastRow();
+  igual(w.gas.ctx.accesoSolicitarCodigo(' ANA.Nueva@Prueba.test '), { success: true, msg: CODIGO_GENERICO });
+  assert.strictEqual(w.gas.correos.length, 1);
+  assert.strictEqual(w.gas.correos[0].to, 'ana.nueva@prueba.test');
+  assert.match(w.gas.correos[0].body, /^Hola, ANA NUEVA PEREZ\./, 'la saluda con el nombre de su ficha');
+  assert.strictEqual(w.hoja.getLastRow(), usuariosAntes, 'pedir el código no crea ningún usuario');
+  const codigo = w.codigoDelCorreo();
+  assert.ok(!w.todoElLibro().includes(codigo), 'el código pendiente no se escribe en ninguna hoja');
+  igual(eventos(w), [['ALTA_PEDIDA', '', 'ficha DPE-30: código enviado a su correo para crear su usuario']]);
+
+  igual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', codigo, 'corta'), { success: false, msg: 'La clave debe tener 8 caracteres o más, con letras y números.' });
+  igual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', codigo === '000000' ? '000001' : '000000', 'ClaveDeAna123'), { success: false, msg: CODIGO_MALO });
+  assert.strictEqual(w.hoja.getLastRow(), usuariosAntes, 'un código malo tampoco');
+
+  const r = w.gas.ctx.accesoRestablecerClave('Ana.Nueva@prueba.test', codigo, 'ClaveDeAna123');
+  assert.strictEqual(r.success, true);
+  igual({ id: r.user.id, name: r.user.name, almacenes: r.user.almacenes, rol: r.user.rol, vistas: r.user.vistas, email: r.user.email, verMoneda: r.user.verMoneda, verIA: r.user.verIA },
+    { id: 'DPE30', name: 'ANA NUEVA PEREZ', almacenes: ['101', '102'], rol: 'ALMACEN', vistas: ['recepcion', 'conteo'], email: 'ana.nueva@prueba.test', verMoneda: false, verIA: false });
+  assert.strictEqual(w.gas.ctx.accesoVerificarSesion(r.user.token).success, true, 'y queda dentro');
+  assert.strictEqual(w.hoja.getLastRow(), usuariosAntes + 1);
+  igual(['UsuarioID', 'NombreCompleto', 'Password', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion', 'CorreoAcceso', 'EmpleadoSIC'].map((c) => w.celda('DPE30', c)),
+    ['DPE30', 'ANA NUEVA PEREZ', '', '101,102', 'ALMACEN', true, 'recepcion,conteo', '', 'ana.nueva@prueba.test', 'DPE-30']);
+  assert.match(String(w.celda('DPE30', 'ClaveHashV1')), /^v1\$500\$/);
+  assert.ok(!w.todoElLibro().includes('ClaveDeAna123'), 'su clave no toca la hoja');
+  igual(eventos(w).slice(-1), [['USUARIO_CREADO', 'DPE30', 'desde la ficha DPE-30 · almacén 101,102 · rol ALMACEN']]);
+
+  assert.strictEqual(w.entrar('ana.nueva@prueba.test', 'ClaveDeAna123').user.id, 'DPE30', 'después entra con su correo');
+  assert.strictEqual(w.entrar('dpe30', 'ClaveDeAna123').user.id, 'DPE30', 'o con su usuario');
+  igual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', codigo, 'OtraClave456'), { success: false, msg: CODIGO_MALO }, 'el código no sirve dos veces');
+  assert.ok(!w.gas.ctx.getEmailsPorAlmacen('101').includes('ana.nueva@prueba.test'), 'no empieza a recibir los avisos del almacén');
+  igual(w.gas.ctx.getPermisosUsuario('DPE30'), ['101', '102']);
+});
+
+test('quien ya nació por correo pide después su código como cualquiera', () => {
+  const w = wms(CON_ALTA);
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', w.codigoDelCorreo(), 'ClaveDeAna123');
+  w.pasan(1.1);
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  igual(eventos(w).slice(-1), [['CODIGO_ENVIADO', 'DPE30', 'a su correo']]);
+  assert.ok(w.gas.ctx.accesoRestablecerClave('DPE30', w.codigoDelCorreo(), 'ClaveNuevaDeAna9').success);
+  assert.strictEqual(w.hoja.v.filter((f) => f[0] === 'DPE30').length, 1, 'sigue habiendo un solo usuario');
+});
+
+test('apagada (como viene): un correo que no está en la hoja no consulta el SIC ni crea nada', () => {
+  const w = wms(CON_CODIGO);
+  igual(w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test'), { success: true, msg: CODIGO_GENERICO });
+  assert.strictEqual(w.consultas.length, 0);
+  assert.strictEqual(w.gas.correos.length, 0);
+  igual(eventos(w), [['CODIGO_SIN_ENVIAR', '', 'no se reconoció el usuario o el correo que se escribió']]);
+});
+
+test('la consulta al SIC es fija: lo que la persona escribe nunca entra en el SQL, y solo se piden cuatro columnas de la ficha', () => {
+  const w = wms(CON_ALTA);
+  w.gas.ctx.accesoSolicitarCodigo("x'--;DROP@prueba.test");
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  w.gas.ctx.accesoSolicitarCodigo('carlos@prueba.test');
+  igual(w.consultas.map((c) => c.empresa), ['DPE', 'OPT'], 'una consulta por empresa, y la lista se guarda diez minutos');
+  igual(w.consultas.map((c) => c.sql), ['baseDPE', 'baseOPT'].map((base) =>
+    'SELECT e.EmpleadoID, e.SucursalID, e.Nombre, e.Correo FROM ' + base + ".dbo.TrhnEmpleadosMaestra e WHERE e.Activo = 1 AND e.Correo LIKE '%@%'"),
+  'lo único que cambia es el nombre de la base, que sale de la configuración');
+  assert.ok(w.consultas.every((c) => c.url === undefined), 'por el servicio de siempre (el de DPE), como los reportes');
+  for (const c of w.consultas) assert.doesNotMatch(c.sql, /--|;|\bWITH\b|Cedula|Salario|Password|Clave|Llave|Huella|\*/i, 'ni comentarios, ni CTE, ni cédulas, ni salarios, ni claves');
+  w.pasan(10.1);
+  w.gas.ctx.accesoSolicitarCodigo('luis.otro@prueba.test');
+  assert.strictEqual(w.consultas.length, 4, 'pasados los diez minutos se vuelve a leer');
+});
+
+test('un correo que no está en ninguna ficha: no sale nada y la bitácora lo dice', () => {
+  const w = wms(CON_ALTA);
+  igual(w.gas.ctx.accesoSolicitarCodigo('nadie@prueba.test'), { success: true, msg: CODIGO_GENERICO });
+  igual(w.gas.ctx.accesoSolicitarCodigo('malo@sin-punto'), { success: true, msg: CODIGO_GENERICO });
+  assert.strictEqual(w.gas.correos.length, 0);
+  igual(eventos(w), [
+    ['CODIGO_SIN_ENVIAR', '', 'ese correo no está en WMS_Usuarios ni en ninguna ficha de empleado activa del SIC'],
+    ['CODIGO_SIN_ENVIAR', '', 'no se reconoció el usuario o el correo que se escribió'],
+  ]);
+  assert.ok(!JSON.stringify(w.log()).includes('nadie@prueba.test'));
+});
+
+test('si una empresa del SIC no contesta: lo que se encuentra en la otra sigue, lo demás espera y se dice', () => {
+  const w = wms(CON_ALTA);
+  w.sicCaido = ['OPT'];
+  w.gas.ctx.accesoSolicitarCodigo('carlos@prueba.test');
+  assert.strictEqual(w.gas.correos.length, 0, 'su ficha está en la empresa que no contestó');
+  igual(eventos(w), [['CODIGO_SIN_ENVIAR', '', 'no se pudieron consultar las fichas de empleado del SIC (OPT: [WS-HTTP-500] sin respuesta)']]);
+  w.gas.ctx.accesoSolicitarCodigo('luis.otro@prueba.test');
+  assert.strictEqual(w.gas.correos.length, 1, 'el que está en la empresa que sí contestó recibe su código');
+  assert.strictEqual(w.consultas.length, 2, 'y un SIC caído no se golpea en cada pedido');
+  w.sicCaido = [];
+  w.pasan(1.1);
+  w.gas.ctx.accesoSolicitarCodigo('carlos@prueba.test');
+  assert.strictEqual(w.gas.correos.length, 2, 'al minuto se vuelve a preguntar y ya sale');
+  assert.strictEqual(w.gas.correos[1].to, 'carlos@prueba.test');
+});
+
+test('sin las direcciones del SIC en las propiedades, el alta no rompe nada: solo no encuentra', () => {
+  const w = wms(CON_ALTA);
+  w.gas.props.delete('WS_URL_SIC');
+  igual(w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test'), { success: true, msg: CODIGO_GENERICO });
+  assert.strictEqual(w.gas.correos.length, 0);
+  assert.match(eventos(w)[0][2], /^no se pudieron consultar las fichas de empleado del SIC \(DPE y OPT: /);
+  assert.ok(w.entrar('7', 'clave-vieja-7').success, 'y entrar sigue igual');
+});
+
+test('un nombre de base raro en la configuración no llega al SIC', () => {
+  const w = wms(Object.assign({ DB_NAME_SIC: 'baseOPT; DROP TABLE x' }, CON_ALTA));
+  w.gas.ctx.accesoSolicitarCodigo('carlos@prueba.test');
+  igual(w.consultas.map((c) => c.empresa), ['DPE'], 'solo se pregunta por la base que tiene un nombre normal');
+  igual(eventos(w), [['CODIGO_SIN_ENVIAR', '', 'no se pudieron consultar las fichas de empleado del SIC (OPT: el nombre de la base de OPT no es válido)']]);
+});
+
+test('la misma persona en las dos empresas con el mismo correo es una sola; dos personas con el mismo correo, ninguna', () => {
+  const w = wms(CON_ALTA);
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  igual(eventos(w), [['ALTA_PEDIDA', '', 'ficha DPE-30: código enviado a su correo para crear su usuario']]);
+  w.gas.ctx.accesoSolicitarCodigo('duplicado@prueba.test');
+  assert.strictEqual(w.gas.correos.length, 1);
+  igual(eventos(w).slice(-1), [['CODIGO_SIN_ENVIAR', '', 'ese correo está en más de una ficha de empleado del SIC']]);
+});
+
+test('el mismo número de empleado en la otra empresa es otra persona y otro usuario', () => {
+  const w = wms(CON_ALTA);
+  for (const correo of ['ana.nueva@prueba.test', 'carlos@prueba.test']) {
+    w.gas.ctx.accesoSolicitarCodigo(correo);
+    assert.ok(w.gas.ctx.accesoRestablecerClave(correo, w.codigoDelCorreo(), 'ClaveBuena123').success);
+  }
+  igual([w.celda('DPE30', 'EmpleadoSIC'), w.celda('DPE30', 'Almacenes'), w.celda('OPT30', 'EmpleadoSIC'), w.celda('OPT30', 'Almacenes'), w.celda('OPT30', 'NombreCompleto')],
+    ['DPE-30', '101,102', 'OPT-30', '101,102', 'CARLOS DE OPTIMAR']);
+});
+
+test('una ficha sin un almacén conocido no crea usuario', () => {
+  const w = wms(CON_ALTA);
+  w.gas.ctx.accesoSolicitarCodigo('raro@prueba.test');
+  assert.strictEqual(w.gas.correos.length, 0);
+  igual(eventos(w), [['CODIGO_SIN_ENVIAR', '', 'la ficha DPE-40 no dice un almacén conocido']]);
+});
+
+test('el código del alta vale quince minutos y cinco intentos, y no deja nada creado', () => {
+  const w = wms(CON_ALTA);
+  const antes = w.hoja.getLastRow();
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  const codigo = w.codigoDelCorreo(), otro = codigo === '000000' ? '000001' : '000000';
+  for (let i = 0; i < 5; i++) igual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', otro, 'ClaveDeAna123'), { success: false, msg: CODIGO_MALO });
+  igual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', codigo, 'ClaveDeAna123'), { success: false, msg: CODIGO_MALO }, 'al quinto malo, ni el bueno');
+  igual(eventos(w).slice(-1), [['CODIGO_MALO', '', 'alta de la ficha DPE-30: intento 5 de 5']]);
+  w.pasan(1.1);
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  w.pasan(15.1);
+  igual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', w.codigoDelCorreo(), 'ClaveDeAna123'), { success: false, msg: CODIGO_MALO }, 'vencido');
+  assert.strictEqual(w.hoja.getLastRow(), antes);
+});
+
+test('el alta respeta los topes: tres códigos por ficha al día', () => {
+  const w = wms(CON_ALTA);
+  for (let i = 0; i < 4; i++) { w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test'); w.pasan(1.1); }
+  assert.strictEqual(w.gas.correos.length, 3);
+  igual(eventos(w).slice(-1), [['CODIGO_SIN_ENVIAR', '', 'tope del día de la ficha DPE-30']]);
+});
+
+test('quien fue desactivado en el WMS no vuelve a entrar creándose otro usuario', () => {
+  const w = wms(CON_ALTA);
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', w.codigoDelCorreo(), 'ClaveDeAna123');
+  w.poner('DPE30', 'Activo', false);
+  const filas = w.hoja.getLastRow();
+  w.pasan(1.1);
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  igual(eventos(w).slice(-1), [['CODIGO_SIN_ENVIAR', 'DPE30', 'el usuario está inactivo']]);
+  // Aunque le hayan quitado el correo de acceso, sigue ligada a su ficha.
+  w.poner('DPE30', 'CorreoAcceso', '');
+  w.pasan(1.1);
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  igual(eventos(w).slice(-1), [['CODIGO_SIN_ENVIAR', 'DPE30', 'el usuario de la ficha DPE-30 está inactivo']]);
+  assert.strictEqual(w.gas.correos.length, 1, 'solo salió el primer código');
+  assert.strictEqual(w.hoja.getLastRow(), filas);
+  assert.strictEqual(w.entrar('DPE30', 'ClaveDeAna123').msg, FALLO);
+});
+
+test('si un administrador liga una ficha a un usuario que ya existía, el correo de la ficha lleva a ese usuario', () => {
+  const w = wms(CON_ALTA);
+  w.entrar('ADM', 'Adm1n-texto');                       // con esto ya están las columnas del acceso
+  w.poner('ADM', 'EmpleadoSIC', 'DPE-31');
+  const filas = w.hoja.getLastRow();
+  w.gas.ctx.accesoSolicitarCodigo('luis.otro@prueba.test');
+  assert.strictEqual(w.gas.correos[0].to, 'luis.otro@prueba.test');
+  igual(eventos(w).slice(-1), [['CODIGO_ENVIADO', 'ADM', 'a su correo']]);
+  const r = w.gas.ctx.accesoRestablecerClave('luis.otro@prueba.test', w.codigoDelCorreo(), 'ClaveNuevaAdm1');
+  assert.strictEqual(r.user.id, 'ADM');
+  assert.strictEqual(r.user.rol, 'ADMIN', 'conserva lo que ya tenía');
+  assert.strictEqual(w.hoja.getLastRow(), filas, 'no nace otro usuario');
+  assert.strictEqual(w.celda('ADM', 'CorreoAcceso'), 'luis.otro@prueba.test');
+  assert.strictEqual(w.celda('ADM', 'EmailNotificacion'), 'dos@prueba.test', 'el correo de avisos no cambia');
+});
+
+test('un correo que tienen dos usuarios va al que se llama como la ficha, y queda ligado a ella', () => {
+  const w = wms(CON_ALTA);
+  w.gas.ctx.accesoSolicitarCodigo('compartido@prueba.test');
+  igual(eventos(w), [['CODIGO_ENVIADO', '21', 'a su correo · ese correo lo tienen los usuarios 20 y 21: al usar el código queda para el 21']]);
+  const r = w.gas.ctx.accesoRestablecerClave('compartido@prueba.test', w.codigoDelCorreo(), 'ClaveNueva21x');
+  assert.strictEqual(r.user.id, '21');
+  igual([w.celda('21', 'CorreoAcceso'), w.celda('21', 'EmpleadoSIC'), w.celda('20', 'CorreoAcceso'), w.celda('20', 'EmpleadoSIC')],
+    ['compartido@prueba.test', 'DPE-20', '', '']);
+  assert.strictEqual(w.hoja.v.length, 8, 'no se crea ningún usuario: ya había a quién darle el correo');
+});
+
+test('un nombre parecido nunca da el usuario de otro: nace uno nuevo y la bitácora avisa del posible duplicado', () => {
+  const w = wms(CON_ALTA);
+  w.gas.ctx.accesoSolicitarCodigo('otro.uno@prueba.test');
+  const r = w.gas.ctx.accesoRestablecerClave('otro.uno@prueba.test', w.codigoDelCorreo(), 'ClaveBuena123');
+  assert.strictEqual(r.user.id, 'DPE60');
+  assert.strictEqual(r.user.rol, 'ALMACEN');
+  assert.strictEqual(w.celda('7', 'ClaveHashV1'), '', 'al usuario que se llama parecido no se le toca nada');
+  igual(eventos(w).slice(-1), [['USUARIO_CREADO', 'DPE60', 'desde la ficha DPE-60 · almacén 202 · rol ALMACEN · OJO: se llama parecido al usuario 7 (¿la misma persona?)']]);
+});
+
+test('si el usuario que tocaría ya existe con otro dueño, el nuevo recibe otro', () => {
+  const w = wms(CON_ALTA);
+  w.hoja.appendRow(['OPT30', 'Otra Persona Vieja', 'x-opt30', '102', 'ALMACEN', true, '', 'vieja@prueba.test']);
+  w.gas.ctx.accesoSolicitarCodigo('carlos@prueba.test');
+  const r = w.gas.ctx.accesoRestablecerClave('carlos@prueba.test', w.codigoDelCorreo(), 'ClaveBuena123');
+  assert.strictEqual(r.user.id, 'OPT30-2');
+  assert.strictEqual(w.entrar('OPT30', 'x-opt30').user.name, 'Otra Persona Vieja');
+});
+
+test('dos altas de la misma ficha no crean dos usuarios', () => {
+  const w = wms(CON_ALTA);
+  const ficha = { e: 'DPE', i: 31, s: '203', n: 'LUIS OTRO GOMEZ', c: 'luis.otro@prueba.test' };
+  const a = w.gas.ctx._accesoCrearUsuario_(ficha, ficha.c), b = w.gas.ctx._accesoCrearUsuario_(ficha, ficha.c);
+  igual([a.creado, b.creado, a.fila, b.fila], [true, false, a.fila, a.fila]);
+  assert.strictEqual(w.hoja.v.filter((f) => f[0] === 'DPE31').length, 1);
+});
+
+test('si la hoja no se deja escribir al crear el usuario, se dice y el código se conserva', () => {
+  const w = wms(CON_ALTA);
+  w.entrar('7', 'clave-vieja-7');                       // las columnas ya existen
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  const codigo = w.codigoDelCorreo(), anexar = w.hoja.appendRow.bind(w.hoja);
+  w.hoja.appendRow = () => { throw new Error('hoja protegida'); };
+  igual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', codigo, 'ClaveDeAna123'), { success: false, msg: 'No se pudo crear tu usuario. Avisa a un administrador.' });
+  igual(eventos(w).slice(-1), [['ALTA_ERROR', '', 'ficha DPE-30: hoja protegida']]);
+  w.hoja.appendRow = anexar;
+  assert.strictEqual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', codigo, 'ClaveDeAna123').user.id, 'DPE30', 'con el mismo código, cuando la hoja se deja');
+});
+
+test('las pantallas del usuario nuevo se pueden cambiar con ACCESO_ALTA_VISTAS; el rol y la moneda, no', () => {
+  const w = wms(Object.assign({ ACCESO_ALTA_VISTAS: 'recepcion,ciclico,conteo,monitor,logistica' }, CON_ALTA));
+  w.gas.ctx.accesoSolicitarCodigo('luis.otro@prueba.test');
+  const r = w.gas.ctx.accesoRestablecerClave('luis.otro@prueba.test', w.codigoDelCorreo(), 'ClaveBuena123');
+  igual([r.user.vistas, r.user.rol, r.user.almacenes, r.user.verMoneda], [['recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'], 'ALMACEN', ['203'], false]);
+});
+
+test('ACCESO_CORREO_PRUEBA también desvía los códigos de quienes todavía no tienen usuario', () => {
+  const w = wms(Object.assign({ ACCESO_CORREO_PRUEBA: 'pruebas@prueba.test' }, CON_ALTA));
+  w.gas.ctx.accesoSolicitarCodigo('ana.nueva@prueba.test');
+  igual([w.gas.correos[0].to, w.gas.correos[0].subject], ['pruebas@prueba.test', '[prueba · ficha DPE-30] Tu código para entrar al WMS']);
+  assert.strictEqual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', w.codigoDelCorreo(), 'ClaveDeAna123').user.id, 'DPE30');
+  assert.strictEqual(w.celda('DPE30', 'CorreoAcceso'), 'ana.nueva@prueba.test', 'su correo de acceso es el de su ficha, no el de prueba');
+});
+
 // ── Lo que no sale ───────────────────────────────────────────────────────────
 
 test('la instantánea de Drive no lleva nada del acceso', () => {
@@ -517,7 +829,8 @@ test('la instantánea de Drive no lleva nada del acceso', () => {
   for (let i = 0; i < 6; i++) w.entrar('ADM', 'mala');
   w.gas.ctx.accesoSolicitarCodigo('30');
   const foto = w.gas.ctx._expoLeerHoja(w.hoja);
-  igual(foto.columnas, ['UsuarioID', 'NombreCompleto', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion']);
+  igual(foto.columnas, ['UsuarioID', 'NombreCompleto', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion', 'CorreoAcceso', 'EmpleadoSIC'],
+    'el correo de acceso y la ficha de empleado no son secretos: sirven para saber quién es quién');
   const texto = JSON.stringify(foto);
   for (const secreto of ['clave-vieja-7', 'Adm1n-texto', 'v1$', 'c1$', String(w.celda('7', 'ClaveSalV1')), String(w.celda('ADM', 'BloqueoHasta'))]) {
     assert.ok(secreto && !texto.includes(secreto), secreto);
@@ -550,7 +863,7 @@ test('las columnas del acceso se agregan una sola vez, al final, sin mover las q
   w.entrar('7', 'clave-vieja-7');
   w.entrar('ADM', 'Adm1n-texto');
   w.gas.ctx.accesoSolicitarCodigo('30');
-  igual(w.hoja.v[0], CABECERA.concat(['ClaveSalV1', 'ClaveHashV1', 'CodigoHash', 'CodigoExpira', 'CodigoIntentos', 'BloqueoHasta']));
+  igual(w.hoja.v[0], CABECERA.concat(['ClaveSalV1', 'ClaveHashV1', 'CodigoHash', 'CodigoExpira', 'CodigoIntentos', 'BloqueoHasta', 'CorreoAcceso', 'EmpleadoSIC']));
   igual(w.gas.ctx.getPermisosUsuario('7'), ['101', '102'], 'lo que lee la hoja por posición sigue igual');
   igual(w.gas.ctx.getEmailsPorAlmacen('202').sort(), ['compartido@prueba.test', 'dos@prueba.test']);
 });

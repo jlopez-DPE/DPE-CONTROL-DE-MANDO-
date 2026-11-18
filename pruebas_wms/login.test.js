@@ -324,10 +324,10 @@ test('pedir el código: llama al servidor con lo escrito y enseña dónde poner 
   assert.deepStrictEqual(n.servidor, [['accesoSolicitarCodigo', '30']]);
   assert.strictEqual(n.el('accesoPedirBtn').disabled, true);
   assert.strictEqual(n.el('accesoPedirBtn').innerText, 'Enviando…');
-  n.responder({ success: true, msg: 'Si el usuario está registrado, le llegará un código a su correo.' });
+  n.responder({ success: true, msg: 'Si tu correo está registrado, te llegará un código.' });
   assert.strictEqual(n.el('accesoPedirBtn').disabled, false);
   assert.ok(!n.oculto('accesoConCodigo') && n.oculto('accesoPedirBtn') && n.oculto('accesoYaTengo') && !n.oculto('accesoOtro'));
-  assert.strictEqual(n.el('accesoAviso').innerText, 'Si el usuario está registrado, le llegará un código a su correo.');
+  assert.strictEqual(n.el('accesoAviso').innerText, 'Si tu correo está registrado, te llegará un código.');
   assert.ok(!n.oculto('accesoAviso') && n.oculto('loginError'), 'es un aviso, no un error');
   assert.strictEqual(n.el('accesoCodigo').enfocado, 1, 'el cursor queda en el código');
   assert.ok(!n.oculto('accesoPista') && n.oculto('accesoSub'), 'y se dice qué hacer si no llega');
@@ -338,7 +338,7 @@ test('pedir el código sin escribir quién, o con el servidor diciendo que no: s
   n.correr('accesoPanel', 'clave');
   n.correr('accesoPedirCodigo', evento());
   assert.deepStrictEqual(n.servidor, [], 'sin usuario no se llama al servidor');
-  assert.strictEqual(n.el('loginError').innerText, 'Escribe tu usuario o tu correo.');
+  assert.strictEqual(n.el('loginError').innerText, 'Escribe tu correo.');
   n.el('accesoQuien').value = '30';
   n.correr('accesoPedirCodigo', evento());
   n.responder({ success: false, msg: 'Espera un minuto antes de pedir otro código.' });
@@ -435,5 +435,7 @@ test('«Volver» regresa a «Iniciar sesión» y borra el código y la clave que
 });
 
 test('la pista de «¿No llega?» no dice si el usuario existe: es la misma para todos y no trae cifras', () => {
-  assert.ok(modal.includes('<p id="accesoPista" class="hidden mt-1 text-xs text-slate-500">¿No llega? Mira en «no deseado» o pídelo con tu usuario.</p>'));
+  assert.ok(modal.includes('<p id="accesoPista" class="hidden mt-1 text-xs text-slate-500">¿No llega? Mira en «no deseado» o avisa a tu encargado.</p>'));
+  assert.ok(!modal.includes('pídelo con tu usuario'), 'quien llega nuevo no tiene usuario: el correo tiene que bastar');
+  assert.match(modal, /<label for="accesoQuien"[^>]*>Tu correo<\/label>/);
 });

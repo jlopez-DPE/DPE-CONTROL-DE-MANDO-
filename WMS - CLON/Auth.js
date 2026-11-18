@@ -21,7 +21,14 @@
  *   - CÓDIGO POR CORREO para crear o recuperar la clave: 6 dígitos, 15 minutos, 5 intentos, guardado como huella. Un usuario
  *     nuevo nace sin clave y la crea él mismo; nadie escribe claves ajenas. Solo existe si ACCESO_CODIGO_ACTIVO = SI.
  *
- * Se entra con el usuario o con el correo. Un correo que comparten dos usuarios no dice quién es: ese se entra con el usuario.
+ *   - ALTA POR CORREO (19/11/2026): quien llega nuevo no tiene usuario, solo su correo. Lo escribe, el WMS lo busca en las
+ *     fichas de empleado del SIC y le manda el código; al usarlo nace su usuario con el nombre y el almacén de su ficha,
+ *     rol de almacén y lo mínimo de pantallas. Solo si ACCESO_ALTA_ACTIVA = SI. Ver «EL ALTA POR CORREO», abajo.
+ *
+ * Se entra con el usuario o con el correo. Cada persona tiene un correo de acceso (columna CorreoAcceso), que es solo suyo.
+ * El correo de avisos (EmailNotificacion) lo pueden compartir varios usuarios: para ENTRAR, un correo compartido no dice
+ * quién es; para PEDIR EL CÓDIGO sí se resuelve (va a uno de ellos) y al usar el código queda como el correo de acceso de ese.
+ * La columna EmpleadoSIC dice de qué ficha de empleado es cada usuario (empresa y número: DPE-30).
  *
  * Script Properties (todas opcionales):
  *   CLAVE_PEPPER           el secreto del proyecto; se crea solo. Si se borra o se cambia, ninguna clave guardada sirve.
@@ -29,6 +36,8 @@
  *   ACCESO_BORRAR_TEXTO    SI = al guardar la huella de una clave, quita su texto de la hoja (por defecto NO).
  *   ACCESO_CODIGO_ACTIVO   SI = el código por correo funciona y su enlace se ve en la pantalla (por defecto NO: no sale ningún correo).
  *   ACCESO_CORREO_PRUEBA   un correo: todos los códigos van a esa dirección (para probar en el clon sin escribirle al personal).
+ *   ACCESO_ALTA_ACTIVA     SI = quien tiene su correo en su ficha de empleado del SIC puede crearse el usuario (por defecto NO).
+ *   ACCESO_ALTA_VISTAS     las pantallas con las que nace ese usuario (por defecto: recepcion,conteo).
  *
  * Nunca se guarda ni se anota la clave, el código ni el token. En la bitácora (WMS_Log_Accesos) va el usuario y lo que pasó.
  * Las funciones que terminan en «_» no se pueden llamar desde el navegador.
@@ -53,11 +62,26 @@ var ACCESO_CUOTA_RESERVA = 30;         // correos del día que se dejan para los
 var ACCESO_LOG_SIN_USUARIO_HORA = 30;  // renglones por hora en la bitácora de pedidos que no se reconocieron
 var ACCESO_CLAVE_MIN = 8;
 var ACCESO_MSG_FALLO = 'Usuario o clave incorrectos.';
-var ACCESO_MSG_CODIGO = 'Si el usuario está registrado, le llegará un código a su correo.';
+var ACCESO_MSG_CODIGO = 'Si tu correo está registrado, te llegará un código.';
 var ACCESO_MSG_CODIGO_MALO = 'El código no es válido o ya venció. Pide uno nuevo.';
 var ACCESO_MSG_CODIGO_APAGADO = 'El código por correo todavía no está activo. Pide ayuda a un administrador.';
-var ACCESO_COLUMNAS = ['ClaveSalV1', 'ClaveHashV1', 'CodigoHash', 'CodigoExpira', 'CodigoIntentos', 'BloqueoHasta'];
+var ACCESO_COLUMNAS = ['ClaveSalV1', 'ClaveHashV1', 'CodigoHash', 'CodigoExpira', 'CodigoIntentos', 'BloqueoHasta', 'CorreoAcceso', 'EmpleadoSIC'];
 var ACCESO_HOJA_LOG = 'WMS_Log_Accesos';
+var ACCESO_RE_CORREO = /^[^@\s,;]+@[^@\s,;]+\.[A-Za-z]{2,}$/;
+
+// EL ALTA POR CORREO (19/11/2026). Quien llega nuevo no tiene usuario: escribe su correo, el WMS lo busca en las fichas de
+// empleado del SIC (Recursos Humanos) de las dos empresas y, si está, le manda el código; al usarlo se crea su usuario con el
+// nombre y el almacén de la ficha, el rol de almacén y lo mínimo de pantallas. Solo si ACCESO_ALTA_ACTIVA = SI.
+// La consulta es FIJA: lo que la persona escribe nunca entra en el SQL (se compara aquí, contra la lista que devuelve).
+// De la ficha solo se leen estas cuatro columnas; la tabla trae también cédula y salario, y no se tocan.
+// Va una vez por empresa, por el mismo servicio que usan los reportes (el de DPE), nombrando la base: %BASE% es el nombre
+// de la base de esa empresa, que sale de la configuración del proyecto y nunca de lo que alguien escribe.
+var ACCESO_SQL_FICHAS = "SELECT e.EmpleadoID, e.SucursalID, e.Nombre, e.Correo FROM %BASE%.dbo.TrhnEmpleadosMaestra e WHERE e.Activo = 1 AND e.Correo LIKE '%@%'";
+var ACCESO_FICHAS_CACHE_S = 600;       // la lista de fichas se guarda diez minutos
+var ACCESO_ALTA_ROL = 'ALMACEN';       // el rol con el que nace un usuario creado por correo (sin montos)
+var ACCESO_ALTA_VISTAS = 'recepcion,conteo';   // sus pantallas (o las de la Script Property ACCESO_ALTA_VISTAS)
+// La sucursal de la ficha dice el almacén. El 101 y el 102 son el mismo edificio: quien es de uno trabaja los dos libros.
+var ACCESO_ALTA_ALMACENES = { '101': '101,102', '102': '101,102', '202': '202', '203': '203' };
 
 function _accesoAhora_() { return Date.now(); }
 function _accesoProp_(k) { return String(PropertiesService.getScriptProperties().getProperty(k) || '').trim(); }
@@ -125,9 +149,13 @@ function _accesoCelda_(L, fila, nombre) {
   return c >= 0 && L.data[fila][c] != null ? L.data[fila][c] : '';
 }
 
-/** Las filas de los usuarios que tienen ese correo (ninguna si lo escrito no es un correo). */
-function _accesoFilasDeCorreo_(L, entrada) {
-  var T = String(entrada == null ? '' : entrada).toUpperCase().trim(), iCorreo = L.col('EMAILNOTIFICACION'), filas = [];
+/**
+ * Las filas de los usuarios que tienen ese correo en una columna (ninguna si lo escrito no es un correo).
+ * Hay dos columnas: CorreoAcceso (el correo con el que esa persona entra; es de una sola fila) y EmailNotificacion
+ * (a donde le llegan los avisos del WMS; la pueden compartir varios usuarios).
+ */
+function _accesoFilasDeCorreo_(L, entrada, columna) {
+  var T = String(entrada == null ? '' : entrada).toUpperCase().trim(), iCorreo = L.col(columna || 'EMAILNOTIFICACION'), filas = [];
   if (iCorreo < 0 || T.indexOf('@') < 1) return filas;
   for (var i = 1; i < L.data.length; i++) {
     if (String(L.data[i][iCorreo] || '').toUpperCase().trim() === T) filas.push(i);
@@ -135,9 +163,15 @@ function _accesoFilasDeCorreo_(L, entrada) {
   return filas;
 }
 
+/** El correo al que se le escribe a un usuario por el acceso: el suyo de acceso o, si no tiene, el de avisos. */
+function _accesoCorreoDeFila_(L, fila) {
+  return String(_accesoCelda_(L, fila, 'CorreoAcceso') || _accesoCelda_(L, fila, 'EMAILNOTIFICACION') || '').trim();
+}
+
 /**
  * La fila del usuario que alguien escribió en el acceso: por su usuario o por su correo. Devuelve -1 si no está.
- * Un correo que comparten dos usuarios activos no identifica a ninguno (si solo uno de ellos está activo, es ese).
+ * El correo de acceso manda. Un correo de avisos que comparten dos usuarios activos no identifica a ninguno al entrar
+ * (si solo uno de ellos está activo, es ese); al pedir el código sí se resuelve: ver _accesoDestino_.
  */
 function _accesoBuscar_(L, entrada) {
   var T = String(entrada == null ? '' : entrada).toUpperCase().trim();
@@ -146,9 +180,12 @@ function _accesoBuscar_(L, entrada) {
     var id = String(L.data[i][0] == null ? '' : L.data[i][0]).toUpperCase().trim();
     if (id !== '' && id === T) return i;
   }
-  var porCorreo = _accesoFilasDeCorreo_(L, T);
+  var esActiva = function (f) { return _accesoActivo_(L.data[f][5]); };
+  var propio = _accesoFilasDeCorreo_(L, T, 'CORREOACCESO');
+  if (propio.length) return propio.filter(esActiva)[0] || propio[0];
+  var porCorreo = _accesoFilasDeCorreo_(L, T, 'EMAILNOTIFICACION');
   if (porCorreo.length === 1) return porCorreo[0];
-  var activos = porCorreo.filter(function (f) { return _accesoActivo_(L.data[f][5]); });
+  var activos = porCorreo.filter(esActiva);
   return activos.length === 1 ? activos[0] : -1;
 }
 
@@ -320,7 +357,7 @@ function _accesoUsuario_(L, fila, token) {
     almacenes: almacenes,
     rol: rol,
     vistas: vistas,
-    email: String(_accesoCelda_(L, fila, 'EMAILNOTIFICACION') || ''),
+    email: String(_accesoCelda_(L, fila, 'EMAILNOTIFICACION') || _accesoCelda_(L, fila, 'CorreoAcceso') || ''),
     verMoneda: _calcularVerMoneda(rol, L.data[0] || [], r),   // ¿puede ver valores en moneda?
     verIA: _calcularVerIA(rol, L.data[0] || [], r),           // ¿puede usar Sugerencias IA? (el permiso real se mira en el servidor)
     token: token
@@ -401,18 +438,149 @@ function accesoCerrarSesion(token) {
   return { success: true };
 }
 
+// ── Las fichas de empleado del SIC ───────────────────────────────────────────
+
+function _accesoJson_(raw) {
+  try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+
+/** Las palabras de un nombre, sin acentos y en mayúsculas, para comparar dos nombres. */
+function _accesoPalabras_(s) {
+  var t = String(s == null ? '' : s).toUpperCase();
+  try { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) {}
+  return t.split(/[^A-Z]+/).filter(function (p) { return p.length >= 3; });
+}
+
+/** ¿Dos nombres parecen de la misma persona? (dos palabras en común). Solo desempata; nunca da acceso por sí sola. */
+function _accesoMismoNombre_(a, b) {
+  var pa = _accesoPalabras_(a), pb = _accesoPalabras_(b), n = 0;
+  pa.forEach(function (p) { if (pb.indexOf(p) >= 0) n++; });
+  return n >= 2;
+}
+
+/**
+ * Las fichas de empleado activas que tienen correo, de las dos empresas: { fichas: [{e, i, s, n, c}], fallas: [], detalle }.
+ * e = empresa (DPE u OPT), i = número de empleado, s = sucursal (almacén), n = nombre, c = correo.
+ * Se guarda diez minutos; si alguna empresa no contestó, un minuto (para no golpear un SIC caído).
+ */
+function _accesoFichas_() {
+  var cache = CacheService.getScriptCache(), guardado = _accesoJson_(cache.get('acc_fichas'));
+  if (guardado && guardado.fichas) return guardado;
+  var r = { fichas: [], fallas: [], detalle: '' }, empresas = [];
+  try {
+    var cfg = getDbConfig();
+    empresas = [['DPE', cfg.dbDpe], ['OPT', cfg.dbSic]];
+  } catch (e) {
+    r.fallas = ['DPE', 'OPT'];
+    r.detalle = String(e && e.message || e).substring(0, 100);
+  }
+  empresas.forEach(function (par) {
+    try {
+      if (!/^[A-Za-z0-9_]+$/.test(String(par[1] || ''))) throw new Error('el nombre de la base de ' + par[0] + ' no es válido');
+      ejecutarConsultaSQL(ACCESO_SQL_FICHAS.replace('%BASE%', par[1])).forEach(function (f) {
+        var correo = String(f.Correo || '').trim().toLowerCase(), numero = parseInt(String(f.EmpleadoID), 10);
+        if (!ACCESO_RE_CORREO.test(correo) || isNaN(numero)) return;
+        r.fichas.push({ e: par[0], i: numero, s: String(parseInt(String(f.SucursalID), 10) || ''), n: String(f.Nombre || '').replace(/\s+/g, ' ').trim(), c: correo });
+      });
+    } catch (e) {
+      r.fallas.push(par[0]);
+      if (!r.detalle) r.detalle = String(e && e.message || e).substring(0, 100);
+    }
+  });
+  try { cache.put('acc_fichas', JSON.stringify(r), r.fallas.length ? 60 : ACCESO_FICHAS_CACHE_S); } catch (e) {}
+  return r;
+}
+
+/**
+ * La ficha de empleado que tiene ese correo: { estado: 'una', ficha } | 'ninguna' | 'varias' | 'error'.
+ * La misma persona puede estar en las dos empresas con el mismo correo: si los nombres coinciden, vale la primera (DPE).
+ */
+function _accesoFichaDeCorreo_(correo) {
+  var r = _accesoFichas_(), T = String(correo).toLowerCase();
+  var m = r.fichas.filter(function (f) { return f.c === T; });
+  if (m.length > 1 && m.every(function (f) { return _accesoMismoNombre_(f.n, m[0].n); })) m = [m[0]];
+  if (m.length === 1) return { estado: 'una', ficha: m[0] };
+  if (m.length > 1) return { estado: 'varias' };
+  if (r.fallas.length) return { estado: 'error', detalle: r.fallas.join(' y ') + (r.detalle ? ': ' + r.detalle : '') };
+  return { estado: 'ninguna' };
+}
+
 // ── El código por correo ─────────────────────────────────────────────────────
+
+/** Seis dígitos sacados de un valor al azar del servidor. */
+function _accesoCodigoNuevo_() {
+  var azar = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, _accesoBytes_(Utilities.getUuid() + Utilities.getUuid())), num = 0;
+  for (var i = 0; i < 6; i++) num = (num * 256 + (azar[i] & 255)) % 1000000;
+  return ('000000' + num).slice(-6);
+}
+
+/**
+ * A quién va el código de lo que alguien escribió. Devuelve una de tres cosas:
+ *   { fila, correo }            un usuario que ya existe (`resuelto` si hizo falta decidir cuál; `ficha` si se supo su ficha)
+ *   { alta: ficha, correo }     alguien que todavía no tiene usuario y sí tiene ficha de empleado: se le creará al usar el código
+ *   { motivo, id }              no sale código; el motivo va a la bitácora (nunca a la pantalla)
+ *
+ * Un correo es de una sola persona. Si en la hoja lo tienen varios usuarios, el código va al que esté ligado a la ficha de
+ * ese correo; si no, al que se llame como la ficha; si no, al primero. Al usar el código, el correo queda para ese usuario.
+ */
+function _accesoDestino_(L, t) {
+  var T = String(t).toLowerCase(), esCorreo = ACCESO_RE_CORREO.test(T);
+  var esActiva = function (f) { return _accesoActivo_(L.data[f][5]); };
+  var idDe = function (f) { return String(L.data[f][0]).trim(); };
+
+  var fila = _accesoBuscar_(L, t);
+  if (fila > 0) {
+    if (!esActiva(fila)) return { motivo: 'el usuario está inactivo', id: idDe(fila) };
+    return { fila: fila, correo: esCorreo ? T : _accesoCorreoDeFila_(L, fila).toLowerCase() };
+  }
+  if (!esCorreo) return { motivo: 'no se reconoció el usuario o el correo que se escribió' };
+
+  // Un correo que no identifica a una fila: o lo comparten varios usuarios, o no está en la hoja.
+  var todas = _accesoFilasDeCorreo_(L, T, 'EMAILNOTIFICACION'), varios = todas.filter(esActiva);
+  if (todas.length && !varios.length) return { motivo: 'los usuarios que tienen ese correo están inactivos' };
+
+  var f = _accesoSi_('ACCESO_ALTA_ACTIVA', false) ? _accesoFichaDeCorreo_(T) : { estado: 'apagada' };
+  var clave = f.estado === 'una' ? f.ficha.e + '-' + f.ficha.i : '';
+  if (clave) {
+    var iFicha = L.col('EMPLEADOSIC'), ligadas = [];
+    for (var i = 1; iFicha >= 0 && i < L.data.length; i++) {
+      if (String(L.data[i][iFicha] || '').trim().toUpperCase() === clave) ligadas.push(i);
+    }
+    if (ligadas.length) {
+      var activas = ligadas.filter(esActiva);
+      // Quien fue desactivado en el WMS no vuelve a entrar creándose otro usuario.
+      if (!activas.length) return { motivo: 'el usuario de la ficha ' + clave + ' está inactivo', id: idDe(ligadas[0]) };
+      return { fila: activas[0], correo: T, ficha: clave, resuelto: true };
+    }
+  }
+  if (varios.length) {
+    var porNombre = clave ? varios.filter(function (x) { return _accesoMismoNombre_(L.data[x][1], f.ficha.n); }) : [];
+    var elegida = porNombre.length === 1 ? porNombre[0] : varios[0];
+    return { fila: elegida, correo: T, ficha: clave, resuelto: true,
+             nota: 'ese correo lo tienen los usuarios ' + varios.map(idDe).join(' y ') + ': al usar el código queda para el ' + idDe(elegida) };
+  }
+  if (clave) {
+    if (!ACCESO_ALTA_ALMACENES[f.ficha.s]) return { motivo: 'la ficha ' + clave + ' no dice un almacén conocido' };
+    return { alta: f.ficha, correo: T };
+  }
+  if (f.estado === 'varias') return { motivo: 'ese correo está en más de una ficha de empleado del SIC' };
+  if (f.estado === 'error') return { motivo: 'no se pudieron consultar las fichas de empleado del SIC (' + f.detalle + ')' };
+  if (f.estado === 'ninguna') return { motivo: 'ese correo no está en WMS_Usuarios ni en ninguna ficha de empleado activa del SIC' };
+  return { motivo: 'no se reconoció el usuario o el correo que se escribió' };
+}
 
 /**
  * Pide un código para crear o recuperar la clave. La respuesta no dice si el usuario existe.
- * Solo funciona si ACCESO_CODIGO_ACTIVO = SI.
+ * Solo funciona si ACCESO_CODIGO_ACTIVO = SI. Con ACCESO_ALTA_ACTIVA = SI, también sirve a quien todavía no tiene usuario
+ * y tiene su correo en su ficha de empleado del SIC.
  * @return {Object} { success, msg }
  */
 function accesoSolicitarCodigo(entrada) {
   if (!_accesoSi_('ACCESO_CODIGO_ACTIVO', false)) return { success: false, msg: ACCESO_MSG_CODIGO_APAGADO };
   var resp = { success: true, msg: ACCESO_MSG_CODIGO };
   var t = String(entrada == null ? '' : entrada).trim();
-  if (!t || t.length > 120) return { success: false, msg: 'Escribe tu usuario o tu correo.' };
+  if (!t || t.length > 120) return { success: false, msg: 'Escribe tu correo.' };
+  var id = '';
   try {
     // Un pedido por minuto para lo mismo que se escribió, exista o no.
     var cache = CacheService.getScriptCache(), k = _accesoLlave_('cod|' + t);
@@ -420,39 +588,40 @@ function accesoSolicitarCodigo(entrada) {
     cache.put('acc_c1_' + k, '1', ACCESO_CODIGO_ESPERA_S);
 
     var L = _accesoLibro_();
-    var fila = L ? _accesoBuscar_(L, t) : -1;
+    if (!L) return resp;
     // En la pantalla se contesta lo mismo, pero en la bitácora queda por qué no salió el código (nunca lo que se escribió).
-    if (fila < 1) {
-      var deEseCorreo = L ? _accesoFilasDeCorreo_(L, t).filter(function (f) { return _accesoActivo_(L.data[f][5]); }) : [];
-      if (_accesoCupo_('acc_lg', ACCESO_LOG_SIN_USUARIO_HORA, 3600)) {
-        _accesoLog_('CODIGO_SIN_ENVIAR', '', deEseCorreo.length > 1
-          ? 'el correo que se escribió lo comparten los usuarios ' + deEseCorreo.map(function (f) { return String(L.data[f][0]).trim(); }).join(' y ') + ': se pide con el usuario'
-          : 'no se reconoció el usuario o el correo que se escribió');
-      }
+    var d = _accesoDestino_(L, t);
+    if (d.motivo) {
+      if (d.id || _accesoCupo_('acc_lg', ACCESO_LOG_SIN_USUARIO_HORA, 3600)) _accesoLog_('CODIGO_SIN_ENVIAR', d.id || '', d.motivo);
       return resp;
     }
-    var id = String(L.data[fila][0]).trim();
-    if (!_accesoActivo_(L.data[fila][5])) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'el usuario está inactivo'); return resp; }
-    var correo = String(_accesoCelda_(L, fila, 'EMAILNOTIFICACION') || '').trim();
-    if (!/^[^@\s,;]+@[^@\s,;]+\.[A-Za-z]{2,}$/.test(correo)) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'sin un correo válido'); return resp; }
+    var ficha = d.alta ? d.alta.e + '-' + d.alta.i : '';
+    id = d.alta ? '' : String(L.data[d.fila][0]).trim();
+    var quien = d.alta ? 'f:' + ficha : 'u:' + id, deQuien = d.alta ? 'la ficha ' + ficha : 'el usuario';
+    if (!ACCESO_RE_CORREO.test(d.correo)) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'sin un correo válido'); return resp; }
     var dia = _accesoDia_();
-    if (!_accesoCupo_('acc_cd_' + dia + _accesoLlave_('u:' + id), ACCESO_CODIGOS_USUARIO_DIA, ACCESO_CACHE_S)) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'tope del día del usuario'); return resp; }
+    if (!_accesoCupo_('acc_cd_' + dia + _accesoLlave_(quien), ACCESO_CODIGOS_USUARIO_DIA, ACCESO_CACHE_S)) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'tope del día de ' + deQuien); return resp; }
     if (!_accesoCupo_('acc_ch', ACCESO_CODIGOS_HORA, 3600) || !_accesoCupo_('acc_cdia_' + dia, ACCESO_CODIGOS_DIA, ACCESO_CACHE_S)) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'tope del WMS'); return resp; }
     if (MailApp.getRemainingDailyQuota() <= ACCESO_CUOTA_RESERVA) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'queda poca cuota de correo'); return resp; }
 
-    // Seis dígitos sacados de un valor al azar del servidor.
-    var azar = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, _accesoBytes_(Utilities.getUuid() + Utilities.getUuid())), num = 0;
-    for (var i = 0; i < 6; i++) num = (num * 256 + (azar[i] & 255)) % 1000000;
-    var codigo = ('000000' + num).slice(-6);
-    _accesoEscribir_(L, fila, {
-      CodigoHash: _accesoEnvolver_(codigo, 'cod|' + id, ACCESO_ITER_CODIGO, 'c1'),
-      CodigoExpira: _accesoIso_(_accesoAhora_() + ACCESO_CODIGO_MIN * 60000),
-      CodigoIntentos: 0
-    });
+    var codigo = _accesoCodigoNuevo_(), vence = _accesoAhora_() + ACCESO_CODIGO_MIN * 60000, guardar = ACCESO_CODIGO_MIN * 60 + 60;
+    if (d.alta) {
+      // Todavía no hay fila donde guardarlo: el código pendiente vive en la caché, con su ficha, hasta que se use o venza.
+      cache.put('acc_alta_' + _accesoLlave_('alta|' + d.correo), JSON.stringify({
+        h: _accesoEnvolver_(codigo, 'alta|' + d.correo, ACCESO_ITER_CODIGO, 'c1'), x: vence, n: 0, f: d.alta }), guardar);
+    } else {
+      _accesoEscribir_(L, d.fila, {
+        CodigoHash: _accesoEnvolver_(codigo, 'cod|' + id, ACCESO_ITER_CODIGO, 'c1'), CodigoExpira: _accesoIso_(vence), CodigoIntentos: 0 });
+      // Si hubo que decidir a qué usuario iba, se recuerda (solo el usuario, no el código) para cuando lo use.
+      if (d.resuelto) cache.put('acc_dest_' + _accesoLlave_('dst|' + t), JSON.stringify({ id: id, c: d.correo, f: d.ficha || '' }), guardar);
+    }
     var prueba = _accesoProp_('ACCESO_CORREO_PRUEBA');
-    var m = _accesoCorreoCodigo_(String(L.data[fila][1] || ''), codigo);
-    MailApp.sendEmail({ to: prueba || correo, subject: (prueba ? '[prueba · usuario ' + id + '] ' : '') + m.asunto, body: m.texto, htmlBody: m.html, name: 'WMS' });
-    _accesoLog_('CODIGO_ENVIADO', id, prueba ? 'a la dirección de prueba' : 'a su correo');
+    var m = _accesoCorreoCodigo_(d.alta ? d.alta.n : String(L.data[d.fila][1] || ''), codigo);
+    MailApp.sendEmail({ to: prueba || d.correo, subject: (prueba ? '[prueba · ' + (d.alta ? 'ficha ' + ficha : 'usuario ' + id) + '] ' : '') + m.asunto,
+                        body: m.texto, htmlBody: m.html, name: 'WMS' });
+    var aDonde = prueba ? 'a la dirección de prueba' : 'a su correo';
+    if (d.alta) _accesoLog_('ALTA_PEDIDA', '', 'ficha ' + ficha + ': código enviado ' + aDonde + ' para crear su usuario');
+    else _accesoLog_('CODIGO_ENVIADO', id, aDonde + (d.nota ? ' · ' + d.nota : ''));
   } catch (e) {
     _accesoLog_('CODIGO_ERROR', String(id || ''), String(e && e.message || e).substring(0, 120));
   }
@@ -476,6 +645,7 @@ function _accesoCorreoCodigo_(nombre, codigo) {
 
 /**
  * Crea o cambia la clave con el código que llegó por correo y, si todo está bien, abre la sesión.
+ * Si el código era de alguien que todavía no tenía usuario, aquí se le crea (con lo de su ficha de empleado).
  * @return {Object} { success, msg, user }
  */
 function accesoRestablecerClave(entrada, codigo, claveNueva) {
@@ -488,8 +658,19 @@ function accesoRestablecerClave(entrada, codigo, claveNueva) {
   if (!_accesoCupo_('acc_ri_' + _accesoDia_() + _accesoLlave_('rst|' + t), ACCESO_CODIGO_INTENTOS_DIA, ACCESO_CACHE_S)) {
     return { success: false, msg: 'Demasiados intentos. Vuelve a probar más tarde o pide ayuda a un administrador.' };
   }
-  var L = _accesoLibro_();
-  var fila = L ? _accesoBuscar_(L, t) : -1;
+  var L = _accesoLibro_(), cache = CacheService.getScriptCache();
+  var fila = L ? _accesoBuscar_(L, t) : -1, destino = null, llaveDestino = 'acc_dest_' + _accesoLlave_('dst|' + t);
+  if (L && fila < 1) {
+    // Lo que se escribió no identifica a una fila: ¿se decidió al pedir el código a qué usuario iba?
+    destino = _accesoJson_(cache.get(llaveDestino));
+    fila = destino && destino.id ? _accesoFilaDeId_(L, destino.id) : -1;
+    if (fila < 1) destino = null;
+  }
+  if (L && fila < 1 && ACCESO_RE_CORREO.test(t.toLowerCase())) {
+    // ¿O es de alguien que todavía no tiene usuario?
+    var alta = _accesoCanjearAlta_(t.toLowerCase(), cod, clave);
+    if (alta) return alta;
+  }
   var hash = fila > 0 ? String(_accesoCelda_(L, fila, 'CodigoHash')) : '';
   if (fila < 1 || !_accesoActivo_(L.data[fila][5]) || cod.length !== 6 || !hash) {
     _accesoEnvolver_(cod, 'relleno', ACCESO_ITER_CODIGO, 'c1');   // que tarde lo mismo
@@ -510,9 +691,95 @@ function accesoRestablecerClave(entrada, codigo, claveNueva) {
   }
   _accesoGuardarClave_(L, fila, clave);
   _accesoEscribir_(L, fila, sinCodigo);
+  if (destino) {
+    // Quien usó el código demostró que ese correo es suyo: desde ahora el correo es de este usuario (y se anota su ficha).
+    var suyo = {};
+    if (destino.c) suyo.CorreoAcceso = destino.c;
+    if (destino.f && !String(_accesoCelda_(L, fila, 'EmpleadoSIC') || '')) suyo.EmpleadoSIC = destino.f;
+    try { _accesoEscribir_(L, fila, suyo); } catch (e) {}
+    cache.remove(llaveDestino);
+  }
   _accesoLimpiar_(L, fila, 'u:' + id);
-  _accesoLog_('CLAVE_CREADA', id, 'con el código del correo');
+  _accesoLog_('CLAVE_CREADA', id, 'con el código del correo' + (destino && destino.c ? ' · ese correo queda como su correo de acceso' : ''));
   return { success: true, user: _accesoAbrirSesion_(L, fila) };
+}
+
+/**
+ * Usa el código de alguien que todavía no tiene usuario. Devuelve null si para ese correo no hay un alta pendiente.
+ * El usuario se crea aquí, y no al pedir el código: solo nace el usuario de quien demostró que el correo es suyo.
+ */
+function _accesoCanjearAlta_(correo, cod, clave) {
+  var cache = CacheService.getScriptCache(), k = 'acc_alta_' + _accesoLlave_('alta|' + correo), p = _accesoJson_(cache.get(k));
+  if (!p || !p.h || !p.f) return null;
+  var malo = { success: false, msg: ACCESO_MSG_CODIGO_MALO }, ficha = p.f.e + '-' + p.f.i;
+  var falta = Math.floor((Number(p.x) - _accesoAhora_()) / 1000);
+  if (falta <= 0 || Number(p.n) >= ACCESO_CODIGO_INTENTOS) { cache.remove(k); return malo; }
+  if (cod.length !== 6 || !_accesoIgual_(_accesoEnvolver_(cod, 'alta|' + correo, ACCESO_ITER_CODIGO, 'c1'), p.h)) {
+    p.n = (Number(p.n) || 0) + 1;
+    if (p.n >= ACCESO_CODIGO_INTENTOS) cache.remove(k); else cache.put(k, JSON.stringify(p), Math.min(falta + 60, ACCESO_CACHE_S));
+    _accesoLog_('CODIGO_MALO', '', 'alta de la ficha ' + ficha + ': intento ' + p.n + ' de ' + ACCESO_CODIGO_INTENTOS);
+    return malo;
+  }
+  var nuevo;
+  try {
+    nuevo = _accesoCrearUsuario_(p.f, correo);
+    _accesoGuardarClave_(nuevo.L, nuevo.fila, clave);
+  } catch (e) {
+    // El código era bueno y se conserva: la persona puede volver a intentarlo cuando la hoja se deje escribir.
+    _accesoLog_('ALTA_ERROR', '', 'ficha ' + ficha + ': ' + String(e && e.message || e).substring(0, 100));
+    return { success: false, msg: 'No se pudo crear tu usuario. Avisa a un administrador.' };
+  }
+  cache.remove(k);
+  var id = String(nuevo.L.data[nuevo.fila][0]).trim();
+  if (nuevo.creado) {
+    _accesoLog_('USUARIO_CREADO', id, 'desde la ficha ' + ficha + ' · almacén ' + ACCESO_ALTA_ALMACENES[p.f.s] + ' · rol ' + ACCESO_ALTA_ROL +
+      (nuevo.parecido ? ' · OJO: se llama parecido al usuario ' + nuevo.parecido + ' (¿la misma persona?)' : ''));
+  } else {
+    _accesoLog_('CLAVE_CREADA', id, 'con el código del correo (su ficha ' + ficha + ' ya tenía usuario)');
+  }
+  return { success: true, user: _accesoAbrirSesion_(nuevo.L, nuevo.fila) };
+}
+
+/**
+ * Crea en WMS_Usuarios el usuario de una ficha de empleado: su nombre, su almacén, el rol de almacén, lo mínimo de
+ * pantallas, sin clave en texto. El usuario es la empresa y el número de empleado (DPE30): el del ERP no se puede saber
+ * todavía, porque en el SIC los usuarios no están ligados a su ficha. Si la ficha ya tiene usuario, devuelve ese.
+ * @return {Object} { L, fila, creado, parecido }
+ */
+function _accesoCrearUsuario_(ficha, correo) {
+  var clave = ficha.e + '-' + ficha.i;
+  // Las columnas se aseguran antes de tomar el candado (hacerlo dentro lo soltaría).
+  var antes = _accesoLibro_();
+  ['CorreoAcceso', 'EmpleadoSIC', 'ClaveHashV1'].forEach(function (c) { _accesoColumna_(antes, c); });
+  var candado = LockService.getScriptLock();
+  try { candado.waitLock(15000); } catch (e) {}
+  try {
+    var L = _accesoLibro_(), iFicha = L.col('EMPLEADOSIC'), iCorreo = L.col('CORREOACCESO'), i;
+    if (iFicha < 0 || iCorreo < 0) throw new Error('faltan las columnas del acceso en ' + SHEET_USUARIOS);
+    var usados = {}, parecido = '';
+    for (i = 1; i < L.data.length; i++) {
+      if (String(L.data[i][iFicha] || '').trim().toUpperCase() === clave) return { L: L, fila: i, creado: false };
+      usados[String(L.data[i][0] == null ? '' : L.data[i][0]).trim().toUpperCase()] = true;
+      if (!parecido && _accesoMismoNombre_(L.data[i][1], ficha.n)) parecido = String(L.data[i][0]).trim();
+    }
+    var id = ficha.e + ficha.i, n = 2;
+    while (usados[id.toUpperCase()]) { id = ficha.e + ficha.i + '-' + n; n++; }
+    var nueva = [];
+    for (i = 0; i < L.enc.length; i++) nueva.push('');
+    nueva[0] = id;                                                   // UsuarioID
+    nueva[1] = ficha.n;                                              // NombreCompleto
+    nueva[3] = ACCESO_ALTA_ALMACENES[ficha.s];                       // Almacenes (la clave en texto, columna 2, queda vacía)
+    nueva[4] = ACCESO_ALTA_ROL;                                      // Rol
+    nueva[5] = true;                                                 // Activo
+    nueva[6] = _accesoProp_('ACCESO_ALTA_VISTAS') || ACCESO_ALTA_VISTAS;   // PermisosVista
+    nueva[iCorreo] = correo;                                         // su correo de acceso (el de avisos queda vacío: no recibe avisos)
+    nueva[iFicha] = clave;
+    L.hoja.appendRow(nueva);
+    var filaHoja = L.hoja.getLastRow();
+    while (L.data.length < filaHoja) L.data.push(nueva.map(function () { return ''; }));
+    L.data[filaHoja - 1] = nueva;
+    return { L: L, fila: filaHoja - 1, creado: true, parecido: parecido };
+  } finally { try { candado.releaseLock(); } catch (e) {} }
 }
 
 /**

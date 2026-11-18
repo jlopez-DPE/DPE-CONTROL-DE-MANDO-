@@ -2083,7 +2083,7 @@ intentos. Eso lo hacen los pasos 2 y 3, abajo.
 
 ---
 
-## 🔐 Acceso del WMS, pasos 2 y 3: la clave, la sesión y el código por correo (18/11/2026)
+## 🔐 Acceso del WMS, pasos 2 y 3: la clave, la sesión, el código por correo y el alta por correo (18–19/11/2026)
 
 Sigue el modelo del acceso de la Plataforma Comercial. **Al instalarlo, nadie nota
 nada:** cada quien entra con el usuario y la clave que ya tiene. Lo demás se
@@ -2105,12 +2105,64 @@ enciende después, con interruptores.
   (se va al cerrarla) y al cargar se le pregunta al servidor si la sesión sigue
   viva. «Cerrar sesión» ahora también la cierra en el servidor. La sesión dura lo
   mismo que antes: 6 horas.
-- **Se entra con el usuario o con el correo.** Un correo que comparten dos
-  usuarios no identifica a ninguno: esos entran con su usuario.
+- **Se entra con el usuario o con el correo.**
 - **Código por correo para crear o recuperar la clave** (apagado al instalar).
   Seis dígitos, vale 15 minutos, cinco intentos, y en la hoja solo queda su
-  huella. Un usuario nuevo nace con la celda `Password` vacía y crea su clave él
-  mismo: **nadie escribe claves ajenas.** El correo no trae enlaces.
+  huella. **Nadie escribe claves ajenas.** El correo no trae enlaces.
+- **Alta por correo** (apagada al instalar). Quien llega nuevo no tiene usuario,
+  solo su correo. Lo escribe en «Crea tu clave», el WMS lo busca en las **fichas
+  de empleado del SIC** (Recursos Humanos, las dos empresas) y le manda el código.
+  Al usar el código nace su usuario con el nombre y el almacén de su ficha.
+
+### El correo: de quién es
+
+- **El correo es de una sola persona.** Cada usuario tiene su **correo de acceso**
+  (columna `CorreoAcceso`). El correo de avisos (`EmailNotificacion`) puede seguir
+  compartido entre varios usuarios, como hoy.
+- **Quien escribe un correo recibe su código.** Si ese correo de avisos lo tienen
+  varios usuarios, el código va al que esté ligado a la ficha de ese correo; si
+  no, al que se llame como la ficha; si no, al primero de la hoja. **Al usar el
+  código, el correo queda como el correo de acceso de ese usuario** y desde
+  entonces lo identifica también para entrar. Los otros siguen entrando con su
+  usuario.
+- **Un nombre parecido nunca da el usuario de otro.** El nombre solo desempata
+  entre usuarios que ya tienen ese mismo correo. (En una empresa familiar hay
+  hermanos con los dos apellidos iguales.)
+
+### El alta por correo, paso a paso
+
+1. La persona abre «¿Primera vez o se te olvidó la clave?» y escribe su correo.
+2. El WMS lee del SIC las fichas de empleado **activas que tienen correo** (una
+   consulta fija por empresa, por el mismo servicio de los reportes; lo que la
+   persona escribe **nunca entra en el SQL**; la lista se guarda diez minutos). De
+   la ficha solo se piden cuatro columnas: número de empleado, sucursal, nombre y
+   correo. La tabla trae cédula y salario, y no se tocan.
+3. Si el correo es de una ficha y esa persona todavía no tiene usuario, se le
+   envía el código. **El usuario no nace todavía.**
+4. Al escribir el código y su clave, nace su usuario:
+
+   | Dato | Valor |
+   |---|---|
+   | `UsuarioID` | la empresa y el número de empleado: `DPE30`, `OPT12` |
+   | `NombreCompleto` | el de la ficha |
+   | `Almacenes` | el de la ficha; el 101 y el 102 son el mismo edificio: quien es de uno recibe los dos |
+   | `Rol` | `ALMACEN` (sin montos) |
+   | `PermisosVista` | `recepcion,conteo` (o lo que diga `ACCESO_ALTA_VISTAS`) |
+   | `CorreoAcceso` | su correo |
+   | `EmailNotificacion` | vacío: **no empieza a recibir los avisos del almacén** |
+   | `EmpleadoSIC` | su ficha: `DPE-30` |
+   | `Password` | vacío; la clave queda como huella |
+
+   Un administrador le sube el rol, las pantallas o los avisos después, en la hoja.
+5. **Quien fue desactivado no vuelve a entrar creándose otro usuario:** si su fila
+   está inactiva (por su correo de acceso o por su ficha), no sale código.
+
+**El usuario del ERP todavía no se puede tomar.** En el SIC los usuarios no están
+ligados a su ficha (en DPE, 25 de 36 usuarios activos apuntan a la ficha 1), así
+que del correo se llega al empleado y no a su usuario. Por eso el usuario nuevo se
+llama por su número de empleado y guarda su ficha en `EmpleadoSIC`. Cuando en el
+SIC cada usuario apunte a su propia ficha, se podrá agregar el usuario del ERP sin
+cambiar nada de esto.
 
 ### Qué se instala
 
@@ -2131,12 +2183,15 @@ No hay archivo nuevo. Cambian cuatro:
 
 ### Qué aparece en el libro (solo, al primer uso)
 
-- **Seis columnas al final de `WMS_Usuarios`:** `ClaveSalV1`, `ClaveHashV1`,
-  `CodigoHash`, `CodigoExpira`, `CodigoIntentos`, `BloqueoHasta`. No se mueve
-  ninguna de las que había. Ninguna sale en la instantánea de Drive.
+- **Ocho columnas al final de `WMS_Usuarios`:** `ClaveSalV1`, `ClaveHashV1`,
+  `CodigoHash`, `CodigoExpira`, `CodigoIntentos`, `BloqueoHasta`, `CorreoAcceso`
+  y `EmpleadoSIC`. No se mueve ninguna de las que había. Las seis primeras no
+  salen en la instantánea de Drive; `CorreoAcceso` y `EmpleadoSIC` sí (no son
+  secretos: dicen quién es quién).
 - **La hoja `WMS_Log_Accesos`:** fecha, evento, usuario y detalle (quién entró,
   a quién se le convirtió la clave, quién quedó en espera, a quién se le envió un
-  código). Nunca la clave, el código ni el token.
+  código, qué usuario se creó y de qué ficha). Nunca la clave, el código ni el
+  token, ni lo que alguien escribió en la pantalla.
 - **La Script Property `CLAVE_PEPPER`:** el secreto del proyecto. Se crea sola.
   **No se borra ni se cambia:** sin ella ninguna huella guardada sirve y todos
   tendrían que crear su clave otra vez con el código. No se copia a ningún lado.
@@ -2146,7 +2201,9 @@ No hay archivo nuevo. Cambian cuatro:
 | Propiedad | Al instalar | Para qué |
 |---|---|---|
 | `ACCESO_CODIGO_ACTIVO` | (vacía = NO) | `SI` enciende el código por correo y hace visible el enlace «¿Primera vez o se te olvidó la clave?». Mientras esté apagado no sale ningún correo. |
-| `ACCESO_CORREO_PRUEBA` | (vacía) | Un correo: **todos** los códigos van a esa dirección, con el usuario en el asunto. Para probar en el clon sin escribirle al personal. |
+| `ACCESO_ALTA_ACTIVA` | (vacía = NO) | `SI` enciende el alta por correo: quien tiene su correo en su ficha de empleado puede crearse el usuario. Necesita también `ACCESO_CODIGO_ACTIVO`. Apagada, el WMS no consulta las fichas del SIC. |
+| `ACCESO_ALTA_VISTAS` | (vacía) | Las pantallas con las que nace un usuario creado por correo. Vacía: `recepcion,conteo`. Los de almacén de hoy tienen `recepcion,ciclico,conteo,monitor,logistica`. |
+| `ACCESO_CORREO_PRUEBA` | (vacía) | Un correo: **todos** los códigos van a esa dirección, con el usuario o la ficha en el asunto. Para probar en el clon sin escribirle al personal. |
 | `ACCESO_ACEPTAR_TEXTO` | (vacía = SI) | `NO` deja de aceptar la clave en texto de quien todavía no se convirtió: tendrá que crear su clave con el código. |
 | `ACCESO_BORRAR_TEXTO` | (vacía = NO) | `SI` quita el texto de `Password` cada vez que se guarda una huella. En la celda queda un valor al azar (`sin-texto-…`), no un vacío. |
 
@@ -2157,21 +2214,32 @@ No hay archivo nuevo. Cambian cuatro:
    deja todo como estaba, porque el texto sigue en la hoja.
 2. **Probar el código** con `ACCESO_CODIGO_ACTIVO = SI` y `ACCESO_CORREO_PRUEBA`
    con un correo propio. Antes de este paso se aprueba el texto del correo.
-3. **Abrir el código al personal:** quitar `ACCESO_CORREO_PRUEBA`.
-4. **Cerrar el texto,** cuando la mayoría ya entró al menos una vez:
+3. **Probar el alta** con `ACCESO_ALTA_ACTIVA = SI`, todavía con el correo de
+   prueba: escribir el correo de un empleado que no tenga usuario y ver que nace
+   con su nombre y su almacén.
+4. **Abrir al personal:** quitar `ACCESO_CORREO_PRUEBA`.
+5. **Cerrar el texto,** cuando la mayoría ya entró al menos una vez:
    `ACCESO_BORRAR_TEXTO = SI` y, al final, `ACCESO_ACEPTAR_TEXTO = NO`.
    **Desde aquí ya no se vuelve a una versión anterior a esta:** la versión vieja
    compara contra el texto de la hoja, y ese texto ya no está.
 
 ### Cuidados
 
-- **Un usuario nuevo:** se agrega su fila con `Password` vacío y su correo en
-  `EmailNotificacion`, y él crea su clave con el código. Hasta que el código esté
-  encendido, se le sigue escribiendo una clave como hoy.
-- **Dos usuarios con el mismo correo** reciben el código en ese buzón, pero lo
-  tienen que pedir **con su usuario**: si escriben el correo, el WMS no sabe para
-  cuál de los dos es y no envía nada. Además, quien comparte buzón puede cambiarle
-  la clave al otro; lo sano es un correo por persona.
+- **Quién puede darse de alta:** cualquier empleado **activo** en el SIC cuya
+  ficha tenga un correo bien escrito y un almacén conocido (101, 102, 202 o 203).
+  Al 19/11/2026 son 33 personas. A los demás (26 fichas activas sin correo o con
+  el correo sin arroba) hay que escribirles el correo en su ficha, en el SIC.
+- **Para que alguien deje de poder entrar** hay que desactivarlo en el WMS
+  (`Activo`) o en su ficha del SIC. Si solo se desactiva una fila vieja que no
+  está ligada a su ficha (`EmpleadoSIC` vacío), podría darse de alta de nuevo con
+  el correo de su ficha, con el rol mínimo: conviene ligar la fila antes
+  (escribir su ficha en `EmpleadoSIC`, por ejemplo `DPE-30`).
+- **Duplicados.** Quien ya tiene usuario con un correo y en su ficha tiene otro
+  puede acabar con dos usuarios si escribe el de la ficha. La bitácora lo avisa
+  («OJO: se llama parecido al usuario …»). Se arregla ligando el usuario viejo a
+  la ficha (`EmpleadoSIC`) y desactivando el nuevo.
+- **Hay correos personales** en las fichas (Gmail, Hotmail): el código va a esa
+  dirección, que es la que la persona dio en la empresa.
 - **El clon tiene su propio secreto.** Si se vuelve a copiar `WMS_Usuarios` del
   original al clon, las huellas copiadas no sirven en el clon: se entra con la
   clave en texto (si la fila no trae huella) o se crea una con el código.
@@ -2180,21 +2248,27 @@ No hay archivo nuevo. Cambian cuatro:
 
 ### Si a alguien no le llega el código
 
-La pantalla contesta siempre lo mismo («Si el usuario está registrado, le llegará
-un código a su correo») para no decir quién existe; debajo trae la pista «¿No
-llega? Mira en "no deseado" o pídelo con tu usuario». **El motivo de verdad queda
-en la hoja `WMS_Log_Accesos`,** en el último renglón de esa hora:
+La pantalla contesta siempre lo mismo («Si tu correo está registrado, te llegará
+un código») para no decir quién existe; debajo trae la pista «¿No llega? Mira en
+"no deseado" o avisa a tu encargado». **El motivo de verdad queda en la hoja
+`WMS_Log_Accesos`,** en el último renglón de esa hora:
 
 | Evento | Detalle | Qué hacer |
 |---|---|---|
 | `CODIGO_ENVIADO` | a su correo / a la dirección de prueba | Salió. Mirar «no deseado», o a qué dirección apunta `ACCESO_CORREO_PRUEBA`. El correo lo envía la cuenta que publica el WMS. |
-| `CODIGO_SIN_ENVIAR` | el correo que se escribió lo comparten los usuarios … | Pedirlo con el usuario, no con el correo. |
-| `CODIGO_SIN_ENVIAR` | no se reconoció el usuario o el correo que se escribió | Está mal escrito, o ese usuario no está en `WMS_Usuarios`. |
-| `CODIGO_SIN_ENVIAR` | el usuario está inactivo | Activarlo en la hoja. |
-| `CODIGO_SIN_ENVIAR` | sin un correo válido | Corregir su `EmailNotificacion` (una sola dirección). |
-| `CODIGO_SIN_ENVIAR` | tope del día del usuario / tope del WMS | Esperar: son 3 por persona y 20 por hora en total. |
+| `CODIGO_ENVIADO` | … ese correo lo tienen los usuarios … : al usar el código queda para el … | Salió, y dice a cuál de los usuarios le quedará el correo. |
+| `ALTA_PEDIDA` | ficha DPE-30: código enviado … para crear su usuario | Salió, para alguien que todavía no tiene usuario. |
+| `USUARIO_CREADO` | desde la ficha … · almacén … · rol … | Nació el usuario. Si dice «OJO: se llama parecido al usuario …», revisar si es un duplicado. |
+| `CODIGO_SIN_ENVIAR` | ese correo no está en WMS_Usuarios ni en ninguna ficha de empleado activa del SIC | Escribir su correo en su ficha de empleado, en el SIC (o está mal escrito). |
+| `CODIGO_SIN_ENVIAR` | no se pudieron consultar las fichas de empleado del SIC (…) | El SIC no contestó; el detalle dice qué empresa y por qué. Al minuto se vuelve a preguntar. |
+| `CODIGO_SIN_ENVIAR` | ese correo está en más de una ficha de empleado del SIC | Dos personas distintas con el mismo correo en sus fichas: corregirlo en el SIC. |
+| `CODIGO_SIN_ENVIAR` | la ficha … no dice un almacén conocido | Corregir la sucursal de la ficha en el SIC. |
+| `CODIGO_SIN_ENVIAR` | el usuario está inactivo / el usuario de la ficha … está inactivo | Activarlo en la hoja, si corresponde. |
+| `CODIGO_SIN_ENVIAR` | no se reconoció el usuario o el correo que se escribió | Está mal escrito, o no está en la hoja y el alta por correo está apagada. |
+| `CODIGO_SIN_ENVIAR` | sin un correo válido | Ese usuario no tiene correo: escribir su `CorreoAcceso` (una sola dirección). |
+| `CODIGO_SIN_ENVIAR` | tope del día … / tope del WMS | Esperar: son 3 por persona y 20 por hora en total. |
 | `CODIGO_SIN_ENVIAR` | queda poca cuota de correo | La cuenta agotó sus correos del día; mañana vuelve. |
-| `CODIGO_ERROR` | (el error) | Falló el envío; el detalle dice por qué. |
+| `CODIGO_ERROR` / `ALTA_ERROR` | (el error) | Falló el envío o la creación del usuario; el detalle dice por qué. |
 
 Si no hay ningún renglón, el pedido no llegó al servidor o el código está apagado
 (`ACCESO_CODIGO_ACTIVO` debe decir `SI`). Lo que la persona escribió no se anota
@@ -2202,15 +2276,23 @@ nunca: podría ser su clave, por error.
 
 ### Cómo se prueba
 
-- `node --test pruebas_wms/acceso.test.js`: 46 pruebas que corren el `Auth.js`
-  de verdad con un Apps Script de mentira y una hoja de usuarios inventada (nunca
-  la real). Cuidan la huella y la conversión, el mensaje único, la espera, la
-  sesión, el código con sus topes, que un tropiezo de la hoja no deje a nadie
-  fuera, y que ni la instantánea de Drive ni la bitácora lleven secretos.
+- `node --test pruebas_wms/acceso.test.js`: 69 pruebas que corren el `Auth.js`
+  de verdad con un Apps Script de mentira, una hoja de usuarios inventada (nunca
+  la real) y fichas de empleado inventadas. Cuidan la huella y la conversión, el
+  mensaje único, la espera, la sesión, el código con sus topes, el alta por correo
+  (que el usuario nace al usar el código y no antes, con lo de su ficha; que la
+  consulta al SIC es fija; que un desactivado no vuelve; que un nombre parecido no
+  da el usuario de otro), que un tropiezo de la hoja no deje a nadie fuera, y que
+  ni la instantánea de Drive ni la bitácora lleven secretos.
 - `node --test pruebas_wms/login.test.js`: 27 pruebas del cliente (la pantalla,
   entrar, retomar la sesión al refrescar, el panel «Crea tu clave»).
-- Con las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`): 204.
+- Con las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`): 227.
+- La consulta de las fichas se corrió contra el SIC de verdad tal como la manda
+  el WMS (desde la base de DPE, nombrando la de cada empresa): 18 fichas en DPE y
+  15 en Optimar, en menos de un segundo cada una.
 - **Lo que las pruebas no ven** y hay que mirar en el clon: que entrar siga
-  funcionando con una clave de verdad, que aparezcan las seis columnas y la huella
-  en la fila de quien entró, que refrescar no saque al usuario, y cuánto tarda
-  entrar (la huella son 500 vueltas de HMAC).
+  funcionando con una clave de verdad, que aparezcan las columnas y la huella en
+  la fila de quien entró, que refrescar no saque al usuario, cuánto tarda entrar
+  (la huella son 500 vueltas de HMAC), y **que el servicio del SIC deje leer la
+  tabla de fichas de empleado** (los reportes nunca la habían consultado). Si no
+  deja, la bitácora lo dice.
