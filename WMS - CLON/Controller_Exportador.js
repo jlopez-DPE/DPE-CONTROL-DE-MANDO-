@@ -31,12 +31,16 @@
  */
 
 var EXPORT_PREFIJO = 'WMS_';
-var EXPORT_HOJAS_FUERA = { 'WMS_Dashboard_Cache': true };
+// La bitácora del acceso (quién entró, quién pidió un código) tampoco es dato del WMS.
+var EXPORT_HOJAS_FUERA = { 'WMS_Dashboard_Cache': true, 'WMS_Log_Accesos': true };
 // Lo que el motor local publica en el libro (indicadores, productos, UOM,
 // calibracion, bitacora) no es dato del WMS: es su propia salida. Copiarlo de
 // vuelta seria darle la vuelta al circulo, y ademas ninguna regla lo lee.
 var EXPORT_PREFIJOS_FUERA = ['WMS_Motor_'];
-var EXPORT_COLUMNAS_FUERA = { 'WMS_Usuarios': { 'Password': true } };
+// De los usuarios no sale nada del acceso: ni la clave, ni su huella, ni el código, ni la espera (ver Auth.js).
+var EXPORT_COLUMNAS_FUERA = { 'WMS_Usuarios': {
+  'Password': true, 'ClaveSalV1': true, 'ClaveHashV1': true, 'CodigoHash': true, 'CodigoExpira': true, 'CodigoIntentos': true, 'BloqueoHasta': true
+} };
 var EXPORT_PROP_CARPETA = 'EXPORT_FOLDER_ID';   // carpeta de Drive donde se deja el archivo
 var EXPORT_COPIAS = 14;                          // instantáneas que se conservan
 var EXPORT_HORA = 19;                            // la hora de la foto del cierre

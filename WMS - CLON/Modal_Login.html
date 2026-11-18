@@ -1,10 +1,12 @@
 <!--
-  ACCESO DEL WMS (18/11/2026, paso 1: solo la pantalla).
+  ACCESO DEL WMS (18/11/2026: paso 1 la pantalla; pasos 2 y 3 la clave con huella, la sesión que se retoma y el código por correo).
   A la izquierda, el panel de la plataforma (en celular se recoge en una franja); a la derecha, la tarjeta para entrar.
-  Se entra igual que antes: doLogin(event) -> verificarCredenciales(usuario, clave). Los id que usa Global_JS no cambian:
-  modalLogin, user, pass, loginError; se agrega loginBtn (el botón, para decir «Entrando…»).
+  La tarjeta tiene dos paneles: «Iniciar sesión» y «Crea tu clave» (el código que llega por correo).
+  Entrar: doLogin(event) -> verificarCredenciales(usuario o correo, clave). Los id que usa Global_JS no cambian:
+  modalLogin, user, pass, loginError, loginBtn.
+  El enlace a «Crea tu clave» solo se ve si el servidor lo enciende (Script Property ACCESO_CODIGO_ACTIVO = SI): llega en data-codigo.
 -->
-<div id="modalLogin" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-50">
+<div id="modalLogin" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-50" data-codigo="<?= typeof _accesoCodigoActivo_ === 'function' ? _accesoCodigoActivo_() : 'no' ?>">
     <div class="min-h-full lg:flex">
 
         <!-- El panel de la plataforma (pantallas grandes) -->
@@ -46,7 +48,7 @@
         </aside>
 
         <!-- El acceso -->
-        <div class="flex-1 flex flex-col items-center justify-center px-5 py-8 sm:p-10">
+        <div class="flex-1 flex flex-col items-center justify-center px-5 py-6 sm:px-10">
 
             <!-- La marca, recogida, en celular y tableta -->
             <div class="lg:hidden w-full max-w-md mb-6 flex items-center gap-3">
@@ -57,49 +59,203 @@
                 </div>
             </div>
 
-            <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 p-7 sm:p-10">
-                <h2 class="text-3xl font-extrabold text-slate-800 tracking-tight">Iniciar sesión</h2>
-                <p class="mt-2 text-slate-500">Entra con tu usuario y tu clave.</p>
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 p-7 sm:p-8">
 
-                <form onsubmit="doLogin(event)" class="mt-7 space-y-5">
-                    <div>
-                        <label for="user" class="block text-sm font-bold text-slate-700 mb-1.5">Usuario</label>
-                        <input id="user" name="usuario" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
-                               class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-                               placeholder="Tu usuario">
-                    </div>
+                <!-- Panel 1: entrar -->
+                <div id="loginPanelEntrar">
+                    <h2 class="text-3xl font-extrabold text-slate-800 tracking-tight">Iniciar sesión</h2>
+                    <p class="mt-2 text-slate-500">Entra con tu usuario o tu correo, y tu clave.</p>
 
-                    <div>
-                        <label for="pass" class="block text-sm font-bold text-slate-700 mb-1.5">Clave</label>
-                        <div class="relative">
-                            <input id="pass" name="clave" type="password" required autocomplete="current-password"
-                                   class="w-full rounded-xl border border-slate-300 bg-white pl-4 pr-24 py-3.5 text-base text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
-                            <button type="button" id="loginVer" onclick="loginVerClave()" aria-controls="pass"
-                                    class="absolute inset-y-0 right-0 px-4 text-sm font-bold text-blue-700 hover:text-blue-900 rounded-r-xl">Mostrar</button>
+                    <form onsubmit="doLogin(event)" class="mt-7 space-y-5">
+                        <div>
+                            <label for="user" class="block text-sm font-bold text-slate-700 mb-1.5">Usuario o correo</label>
+                            <input id="user" name="usuario" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                                   placeholder="Tu usuario o tu correo">
                         </div>
-                    </div>
 
-                    <button id="loginBtn" type="submit"
-                            class="w-full rounded-xl bg-blue-700 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-800 active:scale-[0.99] disabled:opacity-70 disabled:cursor-wait">Entrar</button>
-                </form>
+                        <div>
+                            <label for="pass" class="block text-sm font-bold text-slate-700 mb-1.5">Clave</label>
+                            <div class="relative">
+                                <input id="pass" name="clave" type="password" required autocomplete="current-password"
+                                       class="w-full rounded-xl border border-slate-300 bg-white pl-4 pr-24 py-3.5 text-base text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
+                                <button type="button" id="loginVer" onclick="loginVerClave()" aria-controls="pass"
+                                        class="absolute inset-y-0 right-0 px-4 text-sm font-bold text-blue-700 hover:text-blue-900 rounded-r-xl">Mostrar</button>
+                            </div>
+                        </div>
+
+                        <button id="loginBtn" type="submit"
+                                class="w-full rounded-xl bg-blue-700 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-800 active:scale-[0.99] disabled:opacity-70 disabled:cursor-wait">Entrar</button>
+                    </form>
+
+                    <!-- Solo se ve cuando el código por correo está encendido -->
+                    <p id="accesoLink" class="hidden mt-5 text-center">
+                        <button type="button" onclick="accesoPanel('clave')" class="text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline">¿Primera vez o se te olvidó la clave?</button>
+                    </p>
+                </div>
+
+                <!-- Panel 2: crear o cambiar la clave con el código que llega por correo -->
+                <div id="loginPanelClave" class="hidden">
+                    <h2 class="text-3xl font-extrabold text-slate-800 tracking-tight">Crea tu clave</h2>
+                    <p id="accesoSub" class="mt-2 text-slate-500">Te mandamos un código a tu correo.</p>
+                    <!-- Lo que contesta el servidor al pedir el código ocupa el lugar del renglón de arriba -->
+                    <p id="accesoAviso" role="status" class="hidden mt-2 font-bold text-blue-800"></p>
+
+                    <form onsubmit="accesoPedirCodigo(event)" class="mt-5 space-y-4">
+                        <div>
+                            <label for="accesoQuien" class="block text-sm font-bold text-slate-700 mb-1.5">Usuario o correo</label>
+                            <input id="accesoQuien" name="usuario" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                                   placeholder="Tu usuario o tu correo">
+                        </div>
+                        <button id="accesoPedirBtn" type="submit"
+                                class="w-full rounded-xl bg-blue-700 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-800 active:scale-[0.99] disabled:opacity-70 disabled:cursor-wait">Enviar código</button>
+                    </form>
+
+                    <!-- Aparece cuando el código ya se pidió (o con «Ya tengo un código») -->
+                    <form id="accesoConCodigo" onsubmit="accesoGuardarClave(event)" class="hidden mt-3 space-y-3">
+                        <div>
+                            <label for="accesoCodigo" class="block text-sm font-bold text-slate-700 mb-1.5">Código del correo</label>
+                            <input id="accesoCodigo" name="codigo" type="text" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-center text-lg font-bold tracking-[0.4em] text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
+                        </div>
+                        <div>
+                            <div class="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2">
+                                <label for="accesoClave" class="block text-sm font-bold text-slate-700">Clave nueva</label>
+                                <span class="text-xs text-slate-500">Ocho o más, con letras y números</span>
+                            </div>
+                            <div class="relative">
+                                <input id="accesoClave" name="clave-nueva" type="password" required autocomplete="new-password"
+                                       class="w-full rounded-xl border border-slate-300 bg-white pl-4 pr-24 py-2.5 text-base text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
+                                <button type="button" id="accesoVer" onclick="accesoVerClave()" aria-controls="accesoClave"
+                                        class="absolute inset-y-0 right-0 px-4 text-sm font-bold text-blue-700 hover:text-blue-900 rounded-r-xl">Mostrar</button>
+                            </div>
+                        </div>
+                        <button id="accesoGuardarBtn" type="submit"
+                                class="w-full rounded-xl bg-blue-700 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-800 active:scale-[0.99] disabled:opacity-70 disabled:cursor-wait">Guardar y entrar</button>
+                    </form>
+
+                    <p class="mt-4 flex items-center justify-between gap-4 text-sm">
+                        <button type="button" onclick="accesoPanel('entrar')" class="font-bold text-slate-600 hover:text-slate-900 hover:underline"><i class="fa-solid fa-arrow-left mr-1"></i>Volver</button>
+                        <button type="button" id="accesoYaTengo" onclick="accesoEtapa(true)" class="font-bold text-blue-700 hover:text-blue-900 hover:underline">Ya tengo un código</button>
+                        <button type="button" id="accesoOtro" onclick="accesoPedirCodigo(null, true)" class="hidden font-bold text-blue-700 hover:text-blue-900 hover:underline disabled:opacity-60">Enviar otro código</button>
+                    </p>
+                </div>
 
                 <p id="loginError" role="alert" class="hidden mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700"></p>
 
-                <p class="mt-6 text-center text-xs text-slate-500">Nadie de la empresa te pedirá tu clave.</p>
+                <p class="mt-5 text-center text-xs text-slate-500">Nadie de la empresa te pedirá tu clave ni tu código.</p>
             </div>
 
-            <p class="mt-6 text-[11px] text-slate-400">WMS · Optimar Importaciones · D' Plásticos Edison</p>
+            <p class="mt-4 text-[11px] text-slate-400">WMS · Optimar Importaciones · D' Plásticos Edison</p>
         </div>
     </div>
 </div>
 
 <script>
-    // «Mostrar / Ocultar» la clave. Al volver al acceso (cerrar sesión) la clave queda oculta otra vez.
-    function loginVerClave(ocultar) {
-        const campo = document.getElementById('pass'), boton = document.getElementById('loginVer');
+    // «Mostrar / Ocultar» una clave. Al volver al acceso (cerrar sesión) la clave queda oculta otra vez.
+    function _accesoVer(campoId, botonId, ocultar) {
+        const campo = document.getElementById(campoId), boton = document.getElementById(botonId);
         if (!campo || !boton) return;
         const mostrar = ocultar === true ? false : campo.type === 'password';
         campo.type = mostrar ? 'text' : 'password';
         boton.innerText = mostrar ? 'Ocultar' : 'Mostrar';
     }
+    function loginVerClave(ocultar) { _accesoVer('pass', 'loginVer', ocultar); }
+    function accesoVerClave(ocultar) { _accesoVer('accesoClave', 'accesoVer', ocultar); }
+
+    // Un solo mensaje a la vez en la tarjeta: un error (rojo, abajo) o un aviso (azul, bajo el título de «Crea tu clave»,
+    // en el lugar del renglón «Te mandamos un código…»). Sin texto, se quitan los dos.
+    function accesoMensaje(texto, esError) {
+        const error = document.getElementById('loginError'), aviso = document.getElementById('accesoAviso'), sub = document.getElementById('accesoSub');
+        const conAviso = !esError && !!texto;
+        if (error) { error.innerText = esError ? (texto || '') : ''; error.classList.toggle('hidden', !(esError && texto)); }
+        if (aviso && (conAviso || !esError)) { aviso.innerText = conAviso ? texto : ''; aviso.classList.toggle('hidden', !conAviso); }
+        if (sub && aviso) sub.classList.toggle('hidden', !aviso.classList.contains('hidden'));
+    }
+
+    // Cambia de panel: 'entrar' (iniciar sesión) o 'clave' (crear o cambiar la clave con el código del correo).
+    function accesoPanel(cual) {
+        const clave = cual === 'clave';
+        document.getElementById('loginPanelEntrar').classList.toggle('hidden', clave);
+        document.getElementById('loginPanelClave').classList.toggle('hidden', !clave);
+        accesoMensaje('');
+        accesoEtapa(false);
+        const quien = document.getElementById('accesoQuien'), usuario = document.getElementById('user');
+        if (clave) {
+            if (quien && usuario && !quien.value) quien.value = usuario.value;   // lo que ya escribió en «Usuario o correo»
+        } else {
+            ['accesoCodigo', 'accesoClave'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            accesoVerClave(true);
+        }
+    }
+
+    // Con el código ya pedido (o con «Ya tengo un código») aparecen el código y la clave nueva.
+    function accesoEtapa(conCodigo) {
+        document.getElementById('accesoConCodigo').classList.toggle('hidden', !conCodigo);
+        document.getElementById('accesoPedirBtn').classList.toggle('hidden', !!conCodigo);
+        document.getElementById('accesoYaTengo').classList.toggle('hidden', !!conCodigo);
+        document.getElementById('accesoOtro').classList.toggle('hidden', !conCodigo);
+    }
+
+    // Pide el código. Con el código ya pedido, «Entrar» en el campo del usuario no pide otro: solo lo hace «Enviar otro código».
+    function accesoPedirCodigo(e, otro) {
+        if (e && e.preventDefault) e.preventDefault();
+        const campoCodigo = document.getElementById('accesoCodigo');
+        const conCodigo = !document.getElementById('accesoConCodigo').classList.contains('hidden');
+        if (conCodigo && !otro) { if (campoCodigo && campoCodigo.focus) campoCodigo.focus(); return; }
+        const quien = String(document.getElementById('accesoQuien').value || '').trim();
+        if (!quien) { accesoMensaje('Escribe tu usuario o tu correo.', true); return; }
+        const boton = document.getElementById('accesoPedirBtn'), botonOtro = document.getElementById('accesoOtro');
+        const listo = () => { boton.disabled = false; boton.innerText = 'Enviar código'; botonOtro.disabled = false; };
+        boton.disabled = true; boton.innerText = 'Enviando…'; botonOtro.disabled = true;
+        accesoMensaje('');
+        google.script.run.withFailureHandler(() => {
+            listo();
+            accesoMensaje('No se pudo conectar. Intenta de nuevo.', true);
+        }).withSuccessHandler(r => {
+            listo();
+            if (r && r.success) {
+                accesoEtapa(true);
+                accesoMensaje(r.msg || '');
+                if (campoCodigo && campoCodigo.focus) campoCodigo.focus();
+            } else {
+                accesoMensaje((r && r.msg) || 'No se pudo pedir el código.', true);
+            }
+        }).accesoSolicitarCodigo(quien);
+    }
+
+    // Guarda la clave nueva con el código del correo. Si todo está bien, entra de una vez.
+    function accesoGuardarClave(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        const quien = String(document.getElementById('accesoQuien').value || '').trim();
+        const codigo = String(document.getElementById('accesoCodigo').value || '').replace(/\D/g, '');
+        const clave = String(document.getElementById('accesoClave').value || '');
+        if (!quien) { accesoMensaje('Escribe tu usuario o tu correo.', true); return; }
+        if (codigo.length !== 6) { accesoMensaje('El código tiene seis números.', true); return; }
+        const boton = document.getElementById('accesoGuardarBtn');
+        const listo = () => { boton.disabled = false; boton.innerText = 'Guardar y entrar'; };
+        boton.disabled = true; boton.innerText = 'Guardando…';
+        accesoMensaje('', true);   // se quita el error anterior; el aviso de dónde llegó el código se queda
+        google.script.run.withFailureHandler(() => {
+            listo();
+            accesoMensaje('No se pudo conectar. Intenta de nuevo.', true);
+        }).withSuccessHandler(r => {
+            listo();
+            if (r && r.success && r.user) {
+                accesoPanel('entrar');
+                document.getElementById('accesoQuien').value = '';
+                accesoEntrar(r.user);
+            } else {
+                accesoMensaje((r && r.msg) || 'No se pudo guardar la clave.', true);
+            }
+        }).accesoRestablecerClave(quien, codigo, clave);
+    }
+
+    // Al cargar: el enlace «¿Primera vez o se te olvidó la clave?» solo se ve si el servidor dijo que el código está encendido.
+    function accesoArranque() {
+        const modal = document.getElementById('modalLogin'), enlace = document.getElementById('accesoLink');
+        if (modal && enlace) enlace.classList.toggle('hidden', !(modal.dataset && modal.dataset.codigo === 'si'));
+    }
+    accesoArranque();
 </script>

@@ -23,10 +23,37 @@
     document.addEventListener('DOMContentLoaded', () => {
         const modal = document.getElementById('modalLogin');
         if(modal) modal.classList.remove('hidden');
+        accesoRetomar();   // si esta pestaña ya tenía sesión, se retoma sin pedir la clave otra vez
     });
 
+    // --- LA SESIÓN EN ESTA PESTAÑA ---
+    // El token se guarda en sessionStorage: sobrevive a refrescar la página y se va al cerrar la pestaña.
+    // accesoToken() lo lee; accesoToken(t) lo guarda; accesoToken('') lo borra.
+    const ACCESO_LLAVE = 'wms_sesion';
+    function accesoToken(t) {
+        try {
+            if (t === undefined) return sessionStorage.getItem(ACCESO_LLAVE) || '';
+            if (t) sessionStorage.setItem(ACCESO_LLAVE, t); else sessionStorage.removeItem(ACCESO_LLAVE);
+        } catch (e) { /* sin almacenamiento en el navegador solo se pierde el «refrescar sin salir» */ }
+        return t || '';
+    }
+
+    // Al cargar la página: si hay un token guardado, se le pregunta al servidor si la sesión sigue viva.
+    function accesoRetomar() {
+        const t = accesoToken();
+        if (!t) return;
+        const btnLogin = document.getElementById('loginBtn');
+        const listo = () => { if (btnLogin) { btnLogin.disabled = false; btnLogin.innerText = 'Entrar'; } };
+        if (btnLogin) { btnLogin.disabled = true; btnLogin.innerText = 'Comprobando tu sesión…'; }
+        google.script.run.withFailureHandler(listo).withSuccessHandler(r => {
+            listo();
+            if (currentUser) return;
+            if (r && r.success && r.user) accesoEntrar(r.user); else accesoToken('');
+        }).accesoVerificarSesion(t);
+    }
+
     // --- AUTENTICACIÓN ---
-    function doLogin(e) { 
+    function doLogin(e) {
         e.preventDefault();
         const u = document.getElementById('user').value;
         const p = document.getElementById('pass').value;
@@ -45,8 +72,19 @@
         }).withSuccessHandler(r => {
             showLoader(false);
             loginListo();
-            if(r.success){
-                currentUser = r.user;
+            if (r && r.success) {
+                accesoEntrar(r.user);
+            } else {
+                document.getElementById('loginError').innerText = (r && r.msg) || 'No se pudo entrar. Intenta de nuevo.';
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        }).verificarCredenciales(u, p);
+    }
+
+    // Deja al usuario dentro. Lo usan «Entrar», «Guardar y entrar» (clave nueva) y la sesión que se retoma al refrescar.
+    function accesoEntrar(user) {
+                currentUser = user;
+                accesoToken(currentUser.token);
                 document.getElementById('userName').innerText = currentUser.name;
                 document.getElementById('userRole').innerText = (currentUser.rol || 'Operador') + ' · ID:' + currentUser.id;
                 const avatarEl = document.getElementById('userAvatar');
@@ -101,15 +139,14 @@
                     if (btn) btn.classList.toggle('hidden', !currentUser.vistas.includes(perm));
                 });
                 initData();
-                nav('dashboard'); 
-            } else {
-                document.getElementById('loginError').innerText = r.msg; 
-                document.getElementById('loginError').classList.remove('hidden');
-            } 
-        }).verificarCredenciales(u, p);
+                nav('dashboard');
     }
 
-    function logout() { 
+    function logout() {
+        // La sesión se cierra también en el servidor: el token deja de servir.
+        const tokenSesion = (currentUser && currentUser.token) || accesoToken();
+        if (tokenSesion) { try { google.script.run.accesoCerrarSesion(tokenSesion); } catch (e) {} }
+        accesoToken('');
         currentUser = null; currentTaskId = null;
         document.getElementById('sidebar').classList.add('hidden');
         document.getElementById('sidebar').classList.remove('flex'); 
@@ -121,6 +158,7 @@
         document.getElementById('pass').value = '';
         document.getElementById('loginError').classList.add('hidden');
         if (typeof loginVerClave === 'function') loginVerClave(true);   // la clave vuelve a quedar oculta
+        if (typeof accesoPanel === 'function') accesoPanel('entrar');   // y el acceso vuelve a «Iniciar sesión»
         document.getElementById('modalLogin').classList.remove('hidden');
         cacheProveedores = []; cacheProductosCiclico = [];
     }

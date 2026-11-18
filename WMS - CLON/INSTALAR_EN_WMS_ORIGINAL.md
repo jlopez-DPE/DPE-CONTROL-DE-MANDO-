@@ -2068,15 +2068,125 @@ comprueba al publicar.
 
 ### Cómo se prueba
 
-- `node --test pruebas_wms/login.test.js`: nueve pruebas que ejecutan el cliente
+- `node --test pruebas_wms/login.test.js`: pruebas que ejecutan el cliente
   de verdad con un navegador de mentira. Cuidan que la pantalla conserve sus id y
   no traiga dependencias nuevas, que entrar siga llamando
   `verificarCredenciales(usuario, clave)`, el botón «Entrando…», la clave mala,
   el fallo de red, la entrada buena, «Mostrar» y el cierre de sesión. Corre con
-  las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`: 140).
+  las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`).
 
-### Lo que sigue (sin programar)
+### Lo que sigue
 
 El paso 1 no arregla la seguridad del acceso: la contraseña sigue en texto en la
 hoja de usuarios, los mensajes dicen si un usuario existe y no hay límite de
-intentos. Eso es el paso 2 en adelante.
+intentos. Eso lo hacen los pasos 2 y 3, abajo.
+
+---
+
+## 🔐 Acceso del WMS, pasos 2 y 3: la clave, la sesión y el código por correo (18/11/2026)
+
+Sigue el modelo del acceso de la Plataforma Comercial. **Al instalarlo, nadie nota
+nada:** cada quien entra con el usuario y la clave que ya tiene. Lo demás se
+enciende después, con interruptores.
+
+### Qué cambia
+
+- **La clave deja de vivir en texto.** Se guarda su huella (HMAC-SHA256 con 500
+  vueltas, una sal por usuario y un secreto del proyecto). La clave que hoy está
+  escrita en la columna `Password` se convierte sola la primera vez que su dueño
+  entra con ella. El texto no se borra todavía (ver «Los interruptores»).
+- **Un solo mensaje cuando algo falla:** «Usuario o clave incorrectos.» Ya no
+  dice si el usuario existe, si está inactivo o si la clave es la mala.
+- **Espera por intentos.** Cinco fallos no cuestan; desde el sexto hay que
+  esperar 1, 2, 4… hasta 60 minutos. La hoja solo se escribe cuando empieza una
+  espera (columna `BloqueoHasta`), no en cada fallo.
+  **Para quitarle la espera a alguien, se borra su celda `BloqueoHasta`.**
+- **Refrescar la página ya no saca al usuario.** El token se guarda en la pestaña
+  (se va al cerrarla) y al cargar se le pregunta al servidor si la sesión sigue
+  viva. «Cerrar sesión» ahora también la cierra en el servidor. La sesión dura lo
+  mismo que antes: 6 horas.
+- **Se entra con el usuario o con el correo.** Un correo que comparten dos
+  usuarios no identifica a ninguno: esos entran con su usuario.
+- **Código por correo para crear o recuperar la clave** (apagado al instalar).
+  Seis dígitos, vale 15 minutos, cinco intentos, y en la hoja solo queda su
+  huella. Un usuario nuevo nace con la celda `Password` vacía y crea su clave él
+  mismo: **nadie escribe claves ajenas.** El correo no trae enlaces.
+
+### Qué se instala
+
+No hay archivo nuevo. Cambian cuatro:
+
+1. **`Auth.js`**: la parte de arriba, hasta `_calcularVerMoneda`, es nueva
+   (`verificarCredenciales` conserva nombre, argumentos y respuesta; se agregan
+   `accesoVerificarSesion`, `accesoCerrarSesion`, `accesoSolicitarCodigo` y
+   `accesoRestablecerClave`; lo demás termina en `_` y no se puede llamar desde
+   el navegador). De `_calcularVerMoneda` hacia abajo no cambia nada.
+2. **`Modal_Login.html`**, entero: el panel «Crea tu clave» y la etiqueta
+   «Usuario o correo».
+3. **`Global_JS.html`**: `accesoToken`, `accesoRetomar`, `accesoEntrar` (lo que
+   antes hacía `doLogin` al entrar, ahora en una función que usan tres caminos) y
+   dos líneas en `logout`.
+4. **`Controller_Exportador.js`**: las columnas del acceso y la hoja
+   `WMS_Log_Accesos` quedan fuera de la instantánea de Drive.
+
+### Qué aparece en el libro (solo, al primer uso)
+
+- **Seis columnas al final de `WMS_Usuarios`:** `ClaveSalV1`, `ClaveHashV1`,
+  `CodigoHash`, `CodigoExpira`, `CodigoIntentos`, `BloqueoHasta`. No se mueve
+  ninguna de las que había. Ninguna sale en la instantánea de Drive.
+- **La hoja `WMS_Log_Accesos`:** fecha, evento, usuario y detalle (quién entró,
+  a quién se le convirtió la clave, quién quedó en espera, a quién se le envió un
+  código). Nunca la clave, el código ni el token.
+- **La Script Property `CLAVE_PEPPER`:** el secreto del proyecto. Se crea sola.
+  **No se borra ni se cambia:** sin ella ninguna huella guardada sirve y todos
+  tendrían que crear su clave otra vez con el código. No se copia a ningún lado.
+
+### Los interruptores (Script Properties; todas opcionales)
+
+| Propiedad | Al instalar | Para qué |
+|---|---|---|
+| `ACCESO_CODIGO_ACTIVO` | (vacía = NO) | `SI` enciende el código por correo y hace visible el enlace «¿Primera vez o se te olvidó la clave?». Mientras esté apagado no sale ningún correo. |
+| `ACCESO_CORREO_PRUEBA` | (vacía) | Un correo: **todos** los códigos van a esa dirección, con el usuario en el asunto. Para probar en el clon sin escribirle al personal. |
+| `ACCESO_ACEPTAR_TEXTO` | (vacía = SI) | `NO` deja de aceptar la clave en texto de quien todavía no se convirtió: tendrá que crear su clave con el código. |
+| `ACCESO_BORRAR_TEXTO` | (vacía = NO) | `SI` quita el texto de `Password` cada vez que se guarda una huella. En la celda queda un valor al azar (`sin-texto-…`), no un vacío. |
+
+### El orden para encenderlo
+
+1. **Instalar con todo apagado.** Se entra como siempre; las claves se van
+   convirtiendo solas. **Con vuelta atrás completa:** publicar la versión anterior
+   deja todo como estaba, porque el texto sigue en la hoja.
+2. **Probar el código** con `ACCESO_CODIGO_ACTIVO = SI` y `ACCESO_CORREO_PRUEBA`
+   con un correo propio. Antes de este paso se aprueba el texto del correo.
+3. **Abrir el código al personal:** quitar `ACCESO_CORREO_PRUEBA`.
+4. **Cerrar el texto,** cuando la mayoría ya entró al menos una vez:
+   `ACCESO_BORRAR_TEXTO = SI` y, al final, `ACCESO_ACEPTAR_TEXTO = NO`.
+   **Desde aquí ya no se vuelve a una versión anterior a esta:** la versión vieja
+   compara contra el texto de la hoja, y ese texto ya no está.
+
+### Cuidados
+
+- **Un usuario nuevo:** se agrega su fila con `Password` vacío y su correo en
+  `EmailNotificacion`, y él crea su clave con el código. Hasta que el código esté
+  encendido, se le sigue escribiendo una clave como hoy.
+- **Dos usuarios con el mismo correo** reciben el código en ese buzón: lo piden
+  con su usuario.
+- **El clon tiene su propio secreto.** Si se vuelve a copiar `WMS_Usuarios` del
+  original al clon, las huellas copiadas no sirven en el clon: se entra con la
+  clave en texto (si la fila no trae huella) o se crea una con el código.
+- **Lo que no cambia todavía** (pasos 4 y 5): la sesión no vence por inactividad
+  ni tiene latido, y la mayoría de las funciones del servidor no piden el token.
+
+### Cómo se prueba
+
+- `node --test pruebas_wms/acceso.test.js`: 41 pruebas que corren el `Auth.js`
+  de verdad con un Apps Script de mentira y una hoja de usuarios inventada (nunca
+  la real). Cuidan la huella y la conversión, el mensaje único, la espera, la
+  sesión, el código con sus topes, que un tropiezo de la hoja no deje a nadie
+  fuera, y que ni la instantánea de Drive ni la bitácora lleven secretos.
+- `node --test pruebas_wms/login.test.js`: 26 pruebas del cliente (la pantalla,
+  entrar, retomar la sesión al refrescar, el panel «Crea tu clave»).
+- Con las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`): 198.
+- **Lo que las pruebas no ven** y hay que mirar en el clon: que entrar siga
+  funcionando con una clave de verdad, que aparezcan las seis columnas y la huella
+  en la fila de quien entró, que refrescar no saque al usuario, y cuánto tarda
+  entrar (la huella son 500 vueltas de HMAC).

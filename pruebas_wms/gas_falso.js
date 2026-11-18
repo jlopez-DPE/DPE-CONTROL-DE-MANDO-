@@ -41,6 +41,10 @@ class Rango {
   getDisplayValues() { return this.getValues().map((r) => r.map((v) => (Object.prototype.toString.call(v) === '[object Date]' ? v.toISOString() : String(v)))); }
   getValue() { return this.getValues()[0][0]; }
   setValues(vals) {
+    // Como Sheets: no se puede escribir más allá de las columnas que tiene la hoja (solo si la prueba le puso un ancho: maxCols).
+    if (this.hoja.maxCols && this.c - 1 + Math.max(...vals.map((f) => f.length)) > this.hoja.maxCols) {
+      throw new Error('Las coordenadas del intervalo están fuera de las dimensiones de la hoja.');
+    }
     vals.forEach((fila, r) => fila.forEach((v, k) => {
       const i = this.f - 1 + r;
       while (this.hoja.v.length <= i) this.hoja.v.push([]);
@@ -56,6 +60,8 @@ class Hoja {
   getName() { return this.nombre; }
   getLastRow() { let n = this.v.length; while (n > 0 && (this.v[n - 1] || []).every((x) => x === '' || x === undefined)) n--; return n; }
   getLastColumn() { return this.v.reduce((m, r) => Math.max(m, r.length), 0); }
+  getMaxColumns() { return this.maxCols || Math.max(26, this.getLastColumn()); }
+  insertColumnsAfter(_pos, cuantas) { if (this.maxCols) this.maxCols += cuantas; return this; }
   getDataRange() { return new Rango(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(f, c, nf, nc) { return new Rango(this, f, c, nf, nc); }
   appendRow(vals) { this.v.splice(this.getLastRow(), 0, vals.map(celda)); return this; }
@@ -147,6 +153,15 @@ function httpReal(metodo, url, cabeceras, cuerpo) {
 function crearGas(opciones) {
   opciones = opciones || {};
   const gas = { hojas: new Map(), props: new Map(), cache: new Map(), correos: [], disparadores: [], http: null, llamadasHttp: [], sql: null, log: [] };
+  // La caché vence como en Apps Script cuando se guarda con segundos. `gas.reloj` es la hora que mira (la prueba puede adelantarla).
+  gas.cacheVence = new Map();
+  gas.reloj = () => Date.now();
+  gas.cuotaCorreo = 100;
+  const cacheViva = (k) => {
+    const vence = gas.cacheVence.get(k);
+    if (vence !== undefined && vence <= gas.reloj()) { gas.cache.delete(k); gas.cacheVence.delete(k); }
+    return gas.cache.has(k);
+  };
   const drive = crearDrive(gas);
   gas.drive = drive;
   const libro = {
@@ -164,7 +179,13 @@ function crearGas(opciones) {
     SpreadsheetApp: { getActiveSpreadsheet: () => libro, flush: () => {} },
     LockService: { getScriptLock: candado, getDocumentLock: candado, getUserLock: candado },
     CacheService: { getScriptCache: () => ({
-      get: (k) => (gas.cache.has(k) ? gas.cache.get(k) : null), put: (k, v) => gas.cache.set(k, String(v)), remove: (k) => gas.cache.delete(k) }) },
+      get: (k) => (cacheViva(k) ? gas.cache.get(k) : null),
+      put: (k, v, segundos) => {
+        if (segundos > 21600) throw new Error('CacheService: lo más que guarda son 21600 segundos');
+        gas.cache.set(k, String(v));
+        if (segundos) gas.cacheVence.set(k, gas.reloj() + segundos * 1000); else gas.cacheVence.delete(k);
+      },
+      remove: (k) => { gas.cache.delete(k); gas.cacheVence.delete(k); } }) },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: (k) => (gas.props.has(k) ? gas.props.get(k) : null), setProperty: (k, v) => gas.props.set(k, String(v)),
       deleteProperty: (k) => gas.props.delete(k), getProperties: () => Object.fromEntries(gas.props) }) },
@@ -177,6 +198,11 @@ function crearGas(opciones) {
       newBlob: (d, t, n) => new Blob(typeof d === 'string' ? Buffer.from(d) : Buffer.from((d || []).map((x) => x & 255)), t, n),
       DigestAlgorithm: { SHA_256: 'sha256' },
       computeDigest: (alg, bytes) => Array.from(crypto.createHash(alg).update(Buffer.from(bytes.map((x) => x & 255))).digest()).map((x) => (x > 127 ? x - 256 : x)),
+      // Como en Apps Script: valor y llave en texto o en bytes; devuelve bytes con signo.
+      computeHmacSha256Signature: (valor, llave) => {
+        const b = (x) => (typeof x === 'string' ? Buffer.from(x, 'utf8') : Buffer.from(Array.from(x).map((n) => n & 255)));
+        return Array.from(crypto.createHmac('sha256', b(llave)).update(b(valor)).digest()).map((x) => (x > 127 ? x - 256 : x));
+      },
       sleep: () => {},
     },
     UrlFetchApp: {
@@ -191,7 +217,7 @@ function crearGas(opciones) {
       },
     },
     DriveApp: drive.servicio,
-    MailApp: { sendEmail: (o) => gas.correos.push(o), getRemainingDailyQuota: () => 100 },
+    MailApp: { sendEmail: (o) => gas.correos.push(o), getRemainingDailyQuota: () => gas.cuotaCorreo },
     ScriptApp: {
       getProjectTriggers: () => gas.disparadores.slice(),
       newTrigger: (fn) => ({ timeBased: () => ({ everyMinutes: (n) => ({ create: () => { const t = { fn, n, getHandlerFunction: () => fn }; gas.disparadores.push(t); return t; } }),

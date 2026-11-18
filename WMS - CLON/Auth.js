@@ -2,101 +2,495 @@
  * ============================================================================
  * WMS UNIFIED V10.1 - MÓDULO DE AUTENTICACIÓN Y USUARIOS (Auth.gs)
  * ============================================================================
- * Responsabilidad: Validar credenciales, leer roles y gestionar permisos.
+ * Responsabilidad: validar a quien entra, abrir y comprobar su sesión, leer roles y permisos.
+ *
+ * EL ACCESO (pasos 2 y 3, 18/11/2026), con las reglas del acceso de la Plataforma Comercial:
+ *
+ *   - LA CLAVE NO SE GUARDA EN TEXTO. Se guarda su huella: HMAC-SHA256 dado ACCESO_ITER vueltas, con una sal propia de cada
+ *     usuario (columna ClaveSalV1) y un secreto del proyecto (la Script Property CLAVE_PEPPER, que se crea sola la primera
+ *     vez). Formato: v1$vueltas$base64, en la columna ClaveHashV1.
+ *   - La clave que hoy está en texto en la columna Password se convierte sola la primera vez que su dueño entra con ella.
+ *     El texto se deja (para poder volver a la versión anterior) hasta que ACCESO_BORRAR_TEXTO = SI.
+ *   - UN SOLO MENSAJE para todo lo que falle (usuario que no existe, inactivo, sin clave o clave mala): no dice si el usuario
+ *     existe, y tarda lo mismo.
+ *   - ESPERA POR INTENTOS: los primeros 5 fallos no cuestan; desde el sexto hay que esperar 1, 2, 4… hasta 60 minutos.
+ *     Los contadores van en CacheService; la hoja solo se escribe cuando empieza una espera (columna BloqueoHasta).
+ *     Para quitarle la espera a alguien, se borra su celda BloqueoHasta.
+ *   - LA SESIÓN es la de siempre (token en CacheService, 6 horas), y ahora se puede comprobar y cerrar: refrescar la página
+ *     ya no saca al usuario.
+ *   - CÓDIGO POR CORREO para crear o recuperar la clave: 6 dígitos, 15 minutos, 5 intentos, guardado como huella. Un usuario
+ *     nuevo nace sin clave y la crea él mismo; nadie escribe claves ajenas. Solo existe si ACCESO_CODIGO_ACTIVO = SI.
+ *
+ * Se entra con el usuario o con el correo. Un correo que comparten dos usuarios no dice quién es: ese se entra con el usuario.
+ *
+ * Script Properties (todas opcionales):
+ *   CLAVE_PEPPER           el secreto del proyecto; se crea solo. Si se borra o se cambia, ninguna clave guardada sirve.
+ *   ACCESO_ACEPTAR_TEXTO   NO = deja de aceptar la clave en texto de la columna Password (por defecto SI, mientras dure el cambio).
+ *   ACCESO_BORRAR_TEXTO    SI = al guardar la huella de una clave, quita su texto de la hoja (por defecto NO).
+ *   ACCESO_CODIGO_ACTIVO   SI = el código por correo funciona y su enlace se ve en la pantalla (por defecto NO: no sale ningún correo).
+ *   ACCESO_CORREO_PRUEBA   un correo: todos los códigos van a esa dirección (para probar en el clon sin escribirle al personal).
+ *
+ * Nunca se guarda ni se anota la clave, el código ni el token. En la bitácora (WMS_Log_Accesos) va el usuario y lo que pasó.
+ * Las funciones que terminan en «_» no se pueden llamar desde el navegador.
  */
 
 const SHEET_USUARIOS = 'WMS_Usuarios';
 
+var ACCESO_ITER = 500;                 // vueltas de la huella de la clave
+var ACCESO_ITER_CODIGO = 50;           // vueltas de la huella del código
+var ACCESO_FALLOS_LIBRES = 5;          // fallos que no cuestan
+var ACCESO_ESPERA_MAX_MIN = 60;        // la espera más larga
+var ACCESO_SESION_S = 21600;           // la sesión dura 6 horas, como antes
+var ACCESO_CACHE_S = 21600;            // lo más que CacheService guarda algo (6 horas)
+var ACCESO_CODIGO_MIN = 15;            // minutos que vale un código
+var ACCESO_CODIGO_INTENTOS = 5;        // intentos de un mismo código
+var ACCESO_CODIGO_INTENTOS_DIA = 15;   // intentos de código por persona al día
+var ACCESO_CODIGO_ESPERA_S = 60;       // un pedido por persona cada minuto
+var ACCESO_CODIGOS_USUARIO_DIA = 3;    // pedidos por usuario al día
+var ACCESO_CODIGOS_HORA = 20;          // pedidos por hora en todo el WMS
+var ACCESO_CODIGOS_DIA = 100;          // pedidos por día en todo el WMS
+var ACCESO_CUOTA_RESERVA = 30;         // correos del día que se dejan para los avisos del WMS
+var ACCESO_CLAVE_MIN = 8;
+var ACCESO_MSG_FALLO = 'Usuario o clave incorrectos.';
+var ACCESO_MSG_CODIGO = 'Si el usuario está registrado, le llegará un código a su correo.';
+var ACCESO_MSG_CODIGO_MALO = 'El código no es válido o ya venció. Pide uno nuevo.';
+var ACCESO_MSG_CODIGO_APAGADO = 'El código por correo todavía no está activo. Pide ayuda a un administrador.';
+var ACCESO_COLUMNAS = ['ClaveSalV1', 'ClaveHashV1', 'CodigoHash', 'CodigoExpira', 'CodigoIntentos', 'BloqueoHasta'];
+var ACCESO_HOJA_LOG = 'WMS_Log_Accesos';
+
+function _accesoAhora_() { return Date.now(); }
+function _accesoProp_(k) { return String(PropertiesService.getScriptProperties().getProperty(k) || '').trim(); }
+function _accesoSi_(k, porDefecto) {
+  var v = _accesoProp_(k).toUpperCase();
+  return v === '' ? porDefecto : (v === 'SI' || v === 'SÍ' || v === 'TRUE' || v === '1');
+}
+/** Para la pantalla de acceso: 'si' cuando el código por correo está encendido (entonces se ve su enlace). */
+function _accesoCodigoActivo_() { return _accesoSi_('ACCESO_CODIGO_ACTIVO', false) ? 'si' : 'no'; }
+
+/** Activo es lo de siempre (la casilla marcada); una casilla vacía o un «FALSE», «NO», «0» escritos como texto es inactivo. */
+function _accesoActivo_(v) {
+  if (!v) return false;
+  return !/^(FALSE|FALSO|NO|0|INACTIVO)$/i.test(String(v).trim());
+}
+
+/** La hoja de usuarios leída una vez: sus filas, su cabecera y dónde está cada columna por nombre. */
+function _accesoLibro_() {
+  var hoja = getWmsSheet().getSheetByName(SHEET_USUARIOS);
+  if (!hoja) return null;
+  var data = hoja.getDataRange().getValues();
+  var L = { hoja: hoja, data: data, enc: (data[0] || []).map(function (h) { return String(h).toUpperCase().trim(); }) };
+  L.col = function (n) { return L.enc.indexOf(String(n).toUpperCase()); };
+  return L;
+}
+
+/** La columna de un dato del acceso. Si la hoja todavía no la tiene, se agregan al final las que falten (una vez). */
+function _accesoColumna_(L, nombre) {
+  var i = L.col(nombre);
+  if (i >= 0) return i;
+  var candado = LockService.getScriptLock();
+  try { candado.waitLock(10000); } catch (e) {}
+  try {
+    var ancho = Math.max(L.hoja.getLastColumn(), 1);
+    L.enc = L.hoja.getRange(1, 1, 1, ancho).getValues()[0].map(function (h) { return String(h).toUpperCase().trim(); });
+    var faltan = ACCESO_COLUMNAS.filter(function (c) { return L.enc.indexOf(c.toUpperCase()) < 0; });
+    if (faltan.length) {
+      // Si a la hoja le recortaron las columnas vacías, primero se le hace sitio (escribir fuera de la hoja da error).
+      var sitio = L.hoja.getMaxColumns();
+      if (sitio < ancho + faltan.length) L.hoja.insertColumnsAfter(sitio, ancho + faltan.length - sitio);
+      L.hoja.getRange(1, ancho + 1, 1, faltan.length).setValues([faltan]);
+      faltan.forEach(function (c) { L.enc.push(c.toUpperCase()); });
+    }
+    L.data.forEach(function (r) { while (r.length < L.enc.length) r.push(''); });
+  } finally { try { candado.releaseLock(); } catch (e) {} }
+  return L.col(nombre);
+}
+
 /**
- * Valida usuario y contraseña contra la hoja de configuración.
- * Usado por el Modal de Login en Frontend.
- * * @param {string} u - Usuario (ID)
- * @param {string} p - Contraseña
+ * Escribe unas celdas de la fila de un usuario (nunca la fila entera) y las deja también en lo leído.
+ * Los textos van con apóstrofo delante para que la hoja no los convierta en fecha, número ni fórmula.
+ */
+function _accesoEscribir_(L, fila, cambios) {
+  Object.keys(cambios).forEach(function (nombre) {
+    var c = nombre === 'Password' ? 2 : _accesoColumna_(L, nombre);
+    if (c < 0) return;
+    var v = cambios[nombre];
+    L.hoja.getRange(fila + 1, c + 1).setValue(typeof v === 'string' && v !== '' ? "'" + v : v);
+    L.data[fila][c] = v;
+  });
+}
+
+function _accesoCelda_(L, fila, nombre) {
+  var c = L.col(nombre);
+  return c >= 0 && L.data[fila][c] != null ? L.data[fila][c] : '';
+}
+
+/**
+ * La fila del usuario que alguien escribió en el acceso: por su usuario o por su correo. Devuelve -1 si no está.
+ * Un correo que comparten dos usuarios no identifica a ninguno.
+ */
+function _accesoBuscar_(L, entrada) {
+  var T = String(entrada == null ? '' : entrada).toUpperCase().trim();
+  if (!T) return -1;
+  var iCorreo = L.col('EMAILNOTIFICACION'), porCorreo = [];
+  for (var i = 1; i < L.data.length; i++) {
+    var id = String(L.data[i][0] == null ? '' : L.data[i][0]).toUpperCase().trim();
+    if (id !== '' && id === T) return i;
+    if (iCorreo >= 0 && T.indexOf('@') > 0 && String(L.data[i][iCorreo] || '').toUpperCase().trim() === T) porCorreo.push(i);
+  }
+  return porCorreo.length === 1 ? porCorreo[0] : -1;
+}
+
+function _accesoFilaDeId_(L, id) {
+  var T = String(id == null ? '' : id).toUpperCase().trim();
+  if (!T) return -1;
+  for (var i = 1; i < L.data.length; i++) {
+    if (String(L.data[i][0] == null ? '' : L.data[i][0]).toUpperCase().trim() === T) return i;
+  }
+  return -1;
+}
+
+// ── Huellas ──────────────────────────────────────────────────────────────────
+
+/** El secreto del proyecto. Se crea solo la primera vez y no se imprime nunca. */
+function _accesoPepper_() {
+  var p = PropertiesService.getScriptProperties(), v = p.getProperty('CLAVE_PEPPER');
+  if (v) return v;
+  var candado = LockService.getScriptLock();
+  try { candado.waitLock(10000); } catch (e) {}
+  try {
+    v = p.getProperty('CLAVE_PEPPER');
+    if (!v) { v = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('CLAVE_PEPPER', v); }
+  } finally { try { candado.releaseLock(); } catch (e) {} }
+  return v;
+}
+
+function _accesoBytes_(s) { return Utilities.newBlob(String(s)).getBytes(); }
+
+/** La huella de un secreto (clave o código): HMAC-SHA256 con el secreto del proyecto, dado `vueltas` vueltas. */
+function _accesoEnvolver_(secreto, sal, vueltas, prefijo) {
+  var llave = _accesoBytes_(_accesoPepper_());
+  var h = Utilities.computeHmacSha256Signature(_accesoBytes_(String(secreto) + '|' + String(sal)), llave);
+  for (var i = 1; i < vueltas; i++) h = Utilities.computeHmacSha256Signature(h, llave);
+  return (prefijo || 'v1') + '$' + vueltas + '$' + Utilities.base64Encode(h);
+}
+
+/** Compara dos textos sin salir antes en la primera letra distinta. */
+function _accesoIgual_(a, b) {
+  a = String(a); b = String(b);
+  var d = a.length ^ b.length, n = Math.max(a.length, b.length);
+  for (var i = 0; i < n; i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+
+/** Una huella corta de un texto, para las llaves de la caché (nunca el texto mismo). */
+function _accesoHuella_(s) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, _accesoBytes_(s))).replace(/[^A-Za-z0-9]/g, '').substring(0, 24);
+}
+
+/** Un momento guardado en la hoja (texto ISO; o fecha, si la hoja lo convirtió), en milisegundos. 0 si no hay. */
+function _accesoMs_(v) {
+  if (v && typeof v.getTime === 'function') return v.getTime() || 0;
+  if (typeof v === 'number') return v;
+  var n = Date.parse(String(v == null ? '' : v).replace(/^'/, '').trim());
+  return isNaN(n) ? 0 : n;
+}
+function _accesoIso_(ms) { return new Date(ms).toISOString(); }
+function _accesoDia_() { return Utilities.formatDate(new Date(_accesoAhora_()), SCRIPT_TIMEZONE, 'yyyyMMdd'); }
+
+// ── La clave ─────────────────────────────────────────────────────────────────
+
+/** ¿Es esta la clave de ese usuario? Si la clave todavía estaba en texto y es la buena, guarda su huella. */
+function _accesoClaveBuena_(L, fila, clave) {
+  var hash = String(_accesoCelda_(L, fila, 'ClaveHashV1')), sal = String(_accesoCelda_(L, fila, 'ClaveSalV1'));
+  if (hash) {
+    var vueltas = parseInt(hash.split('$')[1], 10) || ACCESO_ITER;
+    return clave !== '' && _accesoIgual_(_accesoEnvolver_(clave, sal, vueltas), hash);
+  }
+  var texto = String(L.data[fila][2] == null ? '' : L.data[fila][2]);
+  _accesoRelleno_(clave);                                          // el mismo trabajo que cuando hay huella
+  if (texto === '' || clave === '' || !_accesoSi_('ACCESO_ACEPTAR_TEXTO', true)) return false;
+  if (!_accesoIgual_(clave, texto)) return false;
+  // La clave es la buena: entra aunque su huella no se pueda guardar ahora (se intentará otra vez la próxima vez que entre).
+  try {
+    _accesoGuardarClave_(L, fila, clave);
+    _accesoLog_('CLAVE_CONVERTIDA', String(L.data[fila][0]).trim(), 'la clave en texto pasó a huella');
+  } catch (e) {
+    _accesoLog_('CLAVE_SIN_CONVERTIR', String(L.data[fila][0]).trim(), String(e && e.message || e).substring(0, 120));
+  }
+  return true;
+}
+
+/** El trabajo de una huella, sin guardar nada: para que una respuesta no tarde menos cuando no hay huella que comparar. */
+function _accesoRelleno_(clave) {
+  try { _accesoEnvolver_(clave, 'relleno', ACCESO_ITER); } catch (e) {}
+}
+
+/**
+ * Guarda la huella de una clave. El texto de la columna Password solo se quita si ACCESO_BORRAR_TEXTO = SI, y en su lugar
+ * queda un valor al azar que nadie conoce: una celda vacía sería una puerta abierta si algún día se vuelve a la versión vieja.
+ */
+function _accesoGuardarClave_(L, fila, clave) {
+  var sal = Utilities.getUuid();
+  var cambios = { ClaveSalV1: sal, ClaveHashV1: _accesoEnvolver_(clave, sal, ACCESO_ITER) };
+  if (_accesoSi_('ACCESO_BORRAR_TEXTO', false)) cambios.Password = 'sin-texto-' + Utilities.getUuid();
+  _accesoEscribir_(L, fila, cambios);
+}
+
+function _accesoReglaClave_(clave) {
+  if (clave.length < ACCESO_CLAVE_MIN || clave.length > 100 || !/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(clave) || !/\d/.test(clave)) {
+    return 'La clave debe tener ' + ACCESO_CLAVE_MIN + ' caracteres o más, con letras y números.';
+  }
+  return '';
+}
+
+// ── La espera por intentos ───────────────────────────────────────────────────
+
+function _accesoLlave_(quien) { return _accesoHuella_('acc|' + String(quien).toUpperCase().trim()); }
+
+/**
+ * Minutos que le faltan por esperar a `quien`; 0 si puede probar.
+ * La espera de un usuario que existe está en su fila (así un administrador la quita borrando la celda);
+ * la de un nombre que no existe, en la caché. Desde fuera se ven iguales.
+ */
+function _accesoEspera_(L, fila, quien) {
+  var hasta = parseInt(CacheService.getScriptCache().get('acc_b_' + _accesoLlave_(quien)) || '0', 10) || 0;
+  if (fila > 0) hasta = Math.max(hasta, _accesoMs_(_accesoCelda_(L, fila, 'BloqueoHasta')));
+  var falta = hasta - _accesoAhora_();
+  return falta > 0 ? Math.ceil(falta / 60000) : 0;
+}
+
+/** Anota un fallo. Devuelve los minutos de la espera que empieza, o 0 si todavía no cuesta. */
+function _accesoFallo_(L, fila, quien) {
+  var cache = CacheService.getScriptCache(), k = _accesoLlave_(quien);
+  var n = (parseInt(cache.get('acc_f_' + k) || '0', 10) || 0) + 1;
+  cache.put('acc_f_' + k, String(n), ACCESO_CACHE_S);
+  if (n <= ACCESO_FALLOS_LIBRES) return 0;
+  var min = Math.min(ACCESO_ESPERA_MAX_MIN, Math.pow(2, n - ACCESO_FALLOS_LIBRES - 1));
+  var hasta = _accesoAhora_() + min * 60000, enLaHoja = false;
+  if (fila > 0) {
+    try { _accesoEscribir_(L, fila, { BloqueoHasta: _accesoIso_(hasta) }); enLaHoja = true; } catch (e) {}
+  }
+  if (!enLaHoja) cache.put('acc_b_' + k, String(hasta), min * 60 + 60);   // sin fila (o si la hoja no se dejó escribir), en la caché
+  return min;
+}
+
+function _accesoLimpiar_(L, fila, quien) {
+  var cache = CacheService.getScriptCache(), k = _accesoLlave_(quien);
+  cache.remove('acc_f_' + k);
+  cache.remove('acc_b_' + k);
+  if (fila > 0 && String(_accesoCelda_(L, fila, 'BloqueoHasta')) !== '') _accesoEscribir_(L, fila, { BloqueoHasta: '' });
+}
+
+/** Un contador con tope: true si todavía cabe uno más (y lo cuenta). La caché lo olvida a las 6 horas sin uso. */
+function _accesoCupo_(llave, tope, segundos) {
+  var cache = CacheService.getScriptCache(), n = parseInt(cache.get(llave) || '0', 10) || 0;
+  if (n >= tope) return false;
+  cache.put(llave, String(n + 1), Math.min(segundos, ACCESO_CACHE_S));
+  return true;
+}
+
+// ── La sesión ────────────────────────────────────────────────────────────────
+
+/** El usuario como lo recibe el navegador: sin clave ni huellas. */
+function _accesoUsuario_(L, fila, token) {
+  var r = L.data[fila];
+  // Almacenes: «101, 102» (texto con comas) o 101102 (un número que Sheets guardó pegado; todos son de 3 dígitos).
+  var rawAlm = String(r[3] == null ? '' : r[3]).trim(), almacenes;
+  if (rawAlm.indexOf(',') >= 0) almacenes = rawAlm.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  else almacenes = rawAlm.match(/\d{3}/g) || (rawAlm ? [rawAlm] : []);
+  // Vistas: «dashboard,conteo»; vacío = las de siempre.
+  var vistasRaw = String(r[6] || '').toLowerCase().split(',').map(function (s) { return s.trim(); });
+  var vistas = (vistasRaw.length > 0 && vistasRaw[0] !== '') ? vistasRaw : ['dashboard', 'recepcion', 'conteo', 'ciclico', 'logistica'];
+  var rol = String(r[4] || '').trim();
+  return {
+    id: String(r[0]).trim(),                 // siempre texto, para comparar igual en todos lados
+    name: r[1],
+    almacenes: almacenes,
+    rol: rol,
+    vistas: vistas,
+    email: String(_accesoCelda_(L, fila, 'EMAILNOTIFICACION') || ''),
+    verMoneda: _calcularVerMoneda(rol, L.data[0] || [], r),   // ¿puede ver valores en moneda?
+    verIA: _calcularVerIA(rol, L.data[0] || [], r),           // ¿puede usar Sugerencias IA? (el permiso real se mira en el servidor)
+    token: token
+  };
+}
+
+/** Abre la sesión: un token nuevo que vive en la caché del servidor. El permiso no se confía del navegador. */
+function _accesoAbrirSesion_(L, fila) {
+  var token = Utilities.getUuid(), u = _accesoUsuario_(L, fila, token);
+  try {
+    CacheService.getScriptCache().put('wms_tok_' + token,
+      JSON.stringify({ id: u.id, verMoneda: u.verMoneda, verIA: u.verIA, almacenes: u.almacenes }), ACCESO_SESION_S);
+  } catch (e) {}
+  return u;
+}
+
+/** La bitácora del acceso: quién y qué pasó. Nunca la clave, el código ni el token. */
+function _accesoLog_(evento, usuarioId, detalle) {
+  try {
+    var ss = getWmsSheet(), h = ss.getSheetByName(ACCESO_HOJA_LOG);
+    if (!h) { h = ss.insertSheet(ACCESO_HOJA_LOG); h.appendRow(['Fecha', 'Evento', 'UsuarioID', 'Detalle']); }
+    h.appendRow(["'" + Utilities.formatDate(new Date(_accesoAhora_()), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'), String(evento), "'" + String(usuarioId || ''), String(detalle || '')]);
+  } catch (e) { /* la bitácora nunca tumba un acceso */ }
+}
+
+/**
+ * Valida usuario (o correo) y clave. La usa la pantalla de acceso.
+ * @param {string} u - Usuario o correo
+ * @param {string} p - Clave
  * @return {Object} { success: boolean, msg: string, user: Object }
  */
 function verificarCredenciales(u, p) {
-  const ss = getWmsSheet(); // De Config.gs
-  const hoja = ss.getSheetByName(SHEET_USUARIOS);
-  
-  if (!hoja) {
-    return { success: false, msg: "Error Crítico: No existe la hoja " + SHEET_USUARIOS };
-  }
-  
-  // Obtener datos (evitando cabecera)
-  const data = hoja.getDataRange().getValues();
-  // Estructura Hoja: [0]ID, [1]Nombre, [2]Pass, [3]Almacenes, [4]Rol, [5]Activo, [6]Vistas
-  
-  // Búsqueda insensible a mayúsculas
-  const targetUser = String(u).toUpperCase().trim();
-  const userRow = data.find(r => String(r[0]).toUpperCase().trim() === targetUser);
-  
-  if (!userRow) {
-    return { success: false, msg: "Usuario no encontrado." };
-  }
-  
-  const isActive = userRow[5]; // Col F
-  const storedPass = String(userRow[2]); // Col C
-  
-  if (!isActive) {
-    return { success: false, msg: "El usuario está inactivo. Contacte al administrador." };
-  }
-  
-  if (storedPass !== String(p)) {
-    return { success: false, msg: "Contraseña incorrecta." };
-  }
+  var L = _accesoLibro_();
+  if (!L) return { success: false, msg: 'Error Crítico: No existe la hoja ' + SHEET_USUARIOS };
+  var clave = String(p == null ? '' : p);
+  var fila = _accesoBuscar_(L, u);
+  var id = fila > 0 ? String(L.data[fila][0]).trim() : '';
+  var quien = fila > 0 ? 'u:' + id : 't:' + String(u == null ? '' : u).trim();
 
-  // Parseo de Almacenes (CSV a Array)
-  // Soporta dos formatos:
-  //   Texto:  "101, 102, 202, 203"  → split por coma
-  //   Número: 101102  (Sheets lo guarda como número con separador de miles) → regex /\d{3}/g
-  const rawAlm = String(userRow[3] || '').trim();
-  let almacenes;
-  if (rawAlm.includes(',')) {
-    // Formato texto con comas: "101,102,202,203"
-    almacenes = rawAlm.split(',').map(s => s.trim()).filter(Boolean);
-  } else {
-    // Número concatenado (p.ej. 101102 → ["101","102"])
-    // Todos los IDs de almacén son 3 dígitos (101,102,202,203)
-    almacenes = rawAlm.match(/\d{3}/g) || (rawAlm ? [rawAlm] : []);
+  // La cuenta de los intentos nunca decide sola: si la caché o la hoja fallan, manda la clave.
+  var espera = 0;
+  try { espera = _accesoEspera_(L, fila, quien); } catch (e) { espera = 0; }
+  if (espera > 0) return { success: false, msg: 'Demasiados intentos. Espera ' + espera + ' min y vuelve a probar.' };
+
+  var bien = false;
+  if (fila > 0 && _accesoActivo_(L.data[fila][5])) bien = _accesoClaveBuena_(L, fila, clave);
+  else _accesoRelleno_(clave);                                     // que tarde lo mismo cuando el usuario no existe
+
+  if (!bien) {
+    var min = 0;
+    try { min = _accesoFallo_(L, fila, quien); } catch (e) { min = 0; }
+    if (!min) return { success: false, msg: ACCESO_MSG_FALLO };
+    _accesoLog_('ESPERA', id, 'demasiados intentos: ' + min + ' min');
+    return { success: false, msg: 'Demasiados intentos. Espera ' + min + ' min y vuelve a probar.' };
   }
+  try { _accesoLimpiar_(L, fila, quien); } catch (e) {}
+  _accesoLog_('ENTRO', id, '');
+  return { success: true, user: _accesoAbrirSesion_(L, fila) };
+}
 
-  // Parseo de Vistas/Permisos
-  // Ejemplo: "dashboard,conteo"
-  const vistasRaw = String(userRow[6] || '').toLowerCase().split(',').map(s => s.trim());
-  const vistas = (vistasRaw.length > 0 && vistasRaw[0] !== '')
-                 ? vistasRaw
-                 : ['dashboard', 'recepcion', 'conteo', 'ciclico', 'logistica']; // Default fallback
+/** ¿Sigue viva esta sesión? La usa la pantalla al cargar, para no pedir la clave otra vez al refrescar. */
+function accesoVerificarSesion(token) {
+  token = String(token == null ? '' : token);
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return { success: false };
+  var cache = CacheService.getScriptCache(), raw = cache.get('wms_tok_' + token), s = null;
+  try { s = raw ? JSON.parse(raw) : null; } catch (e) { s = null; }
+  if (!s || !s.id) return { success: false };
+  var L = _accesoLibro_();
+  var fila = L ? _accesoFilaDeId_(L, s.id) : -1;
+  if (fila < 1 || !_accesoActivo_(L.data[fila][5])) { cache.remove('wms_tok_' + token); return { success: false }; }
+  return { success: true, user: _accesoUsuario_(L, fila, token) };
+}
 
-  // Email + VerMoneda: buscar dinámicamente por cabecera
-  const headerRow = data[0] || [];
-  const emailIdx = headerRow.findIndex(h => String(h).toUpperCase().trim() === 'EMAILNOTIFICACION');
-  const email = emailIdx >= 0 ? String(userRow[emailIdx] || '') : '';
-  const rolU = String(userRow[4] || '').trim();
-  const verMoneda = _calcularVerMoneda(rolU, headerRow, userRow);
-  const verIA     = _calcularVerIA(rolU, headerRow, userRow);   // C6: ¿puede usar Sugerencias IA?
+/** Cierra la sesión en el servidor: el token deja de servir. */
+function accesoCerrarSesion(token) {
+  token = String(token == null ? '' : token);
+  if (/^[0-9a-f-]{36}$/i.test(token)) CacheService.getScriptCache().remove('wms_tok_' + token);
+  return { success: true };
+}
 
-  // Token de sesión (server-side): mapea token → {id, verMoneda, verIA} en caché (6h).
-  // El cliente lo envía en cada llamada de reporte; el permiso NO se confía del cliente.
-  const token = Utilities.getUuid();
+// ── El código por correo ─────────────────────────────────────────────────────
+
+/**
+ * Pide un código para crear o recuperar la clave. La respuesta no dice si el usuario existe.
+ * Solo funciona si ACCESO_CODIGO_ACTIVO = SI.
+ * @return {Object} { success, msg }
+ */
+function accesoSolicitarCodigo(entrada) {
+  if (!_accesoSi_('ACCESO_CODIGO_ACTIVO', false)) return { success: false, msg: ACCESO_MSG_CODIGO_APAGADO };
+  var resp = { success: true, msg: ACCESO_MSG_CODIGO };
+  var t = String(entrada == null ? '' : entrada).trim();
+  if (!t || t.length > 120) return { success: false, msg: 'Escribe tu usuario o tu correo.' };
   try {
-    CacheService.getScriptCache().put('wms_tok_' + token,
-      JSON.stringify({ id: String(userRow[0]).trim(), verMoneda: verMoneda, verIA: verIA, almacenes: almacenes }), 21600);
-  } catch (e) {}
+    // Un pedido por minuto para lo mismo que se escribió, exista o no.
+    var cache = CacheService.getScriptCache(), k = _accesoLlave_('cod|' + t);
+    if (cache.get('acc_c1_' + k)) return { success: false, msg: 'Espera un minuto antes de pedir otro código.' };
+    cache.put('acc_c1_' + k, '1', ACCESO_CODIGO_ESPERA_S);
 
-  return {
-    success: true,
-    user: {
-      id: String(userRow[0]).trim(),         // Siempre string para comparaciones consistentes
-      name: userRow[1],
-      almacenes: almacenes,
-      rol: rolU,                             // Trimmed; comparaciones usan .toUpperCase()
-      vistas: vistas,
-      email: email,
-      verMoneda: verMoneda,                  // ¿puede ver valores en moneda?
-      verIA: verIA,                          // C6: ¿puede usar Sugerencias IA? (UX; el gate real es server-side)
-      token: token
-    }
-  };
+    var L = _accesoLibro_();
+    var fila = L ? _accesoBuscar_(L, t) : -1;
+    if (fila < 1 || !_accesoActivo_(L.data[fila][5])) return resp;
+    var id = String(L.data[fila][0]).trim();
+    var correo = String(_accesoCelda_(L, fila, 'EMAILNOTIFICACION') || '').trim();
+    if (!/^[^@\s,;]+@[^@\s,;]+\.[A-Za-z]{2,}$/.test(correo)) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'sin un correo válido'); return resp; }
+    var dia = _accesoDia_();
+    if (!_accesoCupo_('acc_cd_' + dia + _accesoLlave_('u:' + id), ACCESO_CODIGOS_USUARIO_DIA, ACCESO_CACHE_S)) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'tope del día del usuario'); return resp; }
+    if (!_accesoCupo_('acc_ch', ACCESO_CODIGOS_HORA, 3600) || !_accesoCupo_('acc_cdia_' + dia, ACCESO_CODIGOS_DIA, ACCESO_CACHE_S)) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'tope del WMS'); return resp; }
+    if (MailApp.getRemainingDailyQuota() <= ACCESO_CUOTA_RESERVA) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'queda poca cuota de correo'); return resp; }
+
+    // Seis dígitos sacados de un valor al azar del servidor.
+    var azar = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, _accesoBytes_(Utilities.getUuid() + Utilities.getUuid())), num = 0;
+    for (var i = 0; i < 6; i++) num = (num * 256 + (azar[i] & 255)) % 1000000;
+    var codigo = ('000000' + num).slice(-6);
+    _accesoEscribir_(L, fila, {
+      CodigoHash: _accesoEnvolver_(codigo, 'cod|' + id, ACCESO_ITER_CODIGO, 'c1'),
+      CodigoExpira: _accesoIso_(_accesoAhora_() + ACCESO_CODIGO_MIN * 60000),
+      CodigoIntentos: 0
+    });
+    var prueba = _accesoProp_('ACCESO_CORREO_PRUEBA');
+    var m = _accesoCorreoCodigo_(String(L.data[fila][1] || ''), codigo);
+    MailApp.sendEmail({ to: prueba || correo, subject: (prueba ? '[prueba · usuario ' + id + '] ' : '') + m.asunto, body: m.texto, htmlBody: m.html, name: 'WMS' });
+    _accesoLog_('CODIGO_ENVIADO', id, prueba ? 'a la dirección de prueba' : 'a su correo');
+  } catch (e) {
+    _accesoLog_('CODIGO_ERROR', '', String(e && e.message || e).substring(0, 120));
+  }
+  return resp;
+}
+
+/** El correo del código: asunto, texto y HTML. Sin enlaces: el código se escribe en la pantalla donde se pidió. */
+function _accesoCorreoCodigo_(nombre, codigo) {
+  var saludo = nombre ? 'Hola, ' + nombre + '.' : 'Hola.';
+  var texto = saludo + '\n\nTu código para crear o cambiar tu clave del WMS es:\n\n    ' + codigo +
+    '\n\nEscríbelo en la pantalla del WMS donde lo pediste. Vale ' + ACCESO_CODIGO_MIN + ' minutos y sirve una sola vez.' +
+    '\n\nSi no lo pediste, no hagas nada: tu clave sigue igual.\nNadie de la empresa te pedirá este código.';
+  var e = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var html = '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1e293b;line-height:1.5">' +
+    '<p>' + e(saludo) + '</p><p>Tu código para crear o cambiar tu clave del WMS es:</p>' +
+    '<p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:16px 0">' + e(codigo) + '</p>' +
+    '<p>Escríbelo en la pantalla del WMS donde lo pediste. Vale ' + ACCESO_CODIGO_MIN + ' minutos y sirve una sola vez.</p>' +
+    '<p style="color:#64748b;font-size:13px">Si no lo pediste, no hagas nada: tu clave sigue igual.<br>Nadie de la empresa te pedirá este código.</p></div>';
+  return { asunto: 'Tu código para entrar al WMS', texto: texto, html: html };
+}
+
+/**
+ * Crea o cambia la clave con el código que llegó por correo y, si todo está bien, abre la sesión.
+ * @return {Object} { success, msg, user }
+ */
+function accesoRestablecerClave(entrada, codigo, claveNueva) {
+  if (!_accesoSi_('ACCESO_CODIGO_ACTIVO', false)) return { success: false, msg: ACCESO_MSG_CODIGO_APAGADO };
+  var clave = String(claveNueva == null ? '' : claveNueva);
+  var regla = _accesoReglaClave_(clave);
+  if (regla) return { success: false, msg: regla };
+  var malo = { success: false, msg: ACCESO_MSG_CODIGO_MALO };
+  var t = String(entrada == null ? '' : entrada).trim(), cod = String(codigo == null ? '' : codigo).replace(/\D/g, '');
+  if (!_accesoCupo_('acc_ri_' + _accesoDia_() + _accesoLlave_('rst|' + t), ACCESO_CODIGO_INTENTOS_DIA, ACCESO_CACHE_S)) {
+    return { success: false, msg: 'Demasiados intentos. Vuelve a probar más tarde o pide ayuda a un administrador.' };
+  }
+  var L = _accesoLibro_();
+  var fila = L ? _accesoBuscar_(L, t) : -1;
+  var hash = fila > 0 ? String(_accesoCelda_(L, fila, 'CodigoHash')) : '';
+  if (fila < 1 || !_accesoActivo_(L.data[fila][5]) || cod.length !== 6 || !hash) {
+    _accesoEnvolver_(cod, 'relleno', ACCESO_ITER_CODIGO, 'c1');   // que tarde lo mismo
+    return malo;
+  }
+  var id = String(L.data[fila][0]).trim();
+  var intentos = parseInt(_accesoCelda_(L, fila, 'CodigoIntentos'), 10) || 0;
+  var sinCodigo = { CodigoHash: '', CodigoExpira: '', CodigoIntentos: '' };
+  if (!(_accesoMs_(_accesoCelda_(L, fila, 'CodigoExpira')) > _accesoAhora_()) || intentos >= ACCESO_CODIGO_INTENTOS) {
+    _accesoEscribir_(L, fila, sinCodigo);
+    return malo;
+  }
+  if (!_accesoIgual_(_accesoEnvolver_(cod, 'cod|' + id, ACCESO_ITER_CODIGO, 'c1'), hash)) {
+    intentos += 1;
+    _accesoEscribir_(L, fila, intentos >= ACCESO_CODIGO_INTENTOS ? sinCodigo : { CodigoIntentos: intentos });
+    _accesoLog_('CODIGO_MALO', id, 'intento ' + intentos + ' de ' + ACCESO_CODIGO_INTENTOS);
+    return malo;
+  }
+  _accesoGuardarClave_(L, fila, clave);
+  _accesoEscribir_(L, fila, sinCodigo);
+  _accesoLimpiar_(L, fila, 'u:' + id);
+  _accesoLog_('CLAVE_CREADA', id, 'con el código del correo');
+  return { success: true, user: _accesoAbrirSesion_(L, fila) };
 }
 
 /**
