@@ -21,7 +21,7 @@
  *   - CÓDIGO POR CORREO para crear o recuperar la clave: 6 dígitos, 15 minutos, 5 intentos, guardado como huella. Un usuario
  *     nuevo nace sin clave y la crea él mismo; nadie escribe claves ajenas. Solo existe si ACCESO_CODIGO_ACTIVO = SI.
  *
- *   - ALTA POR CORREO (19/11/2026): quien llega nuevo no tiene usuario, solo su correo. Lo escribe, el WMS lo busca en las
+ *   - ALTA POR CORREO (18/11/2026): quien llega nuevo no tiene usuario, solo su correo. Lo escribe, el WMS lo busca en las
  *     fichas de empleado del SIC y le manda el código; al usarlo nace su usuario con el nombre y el almacén de su ficha,
  *     rol de almacén y lo mínimo de pantallas. Solo si ACCESO_ALTA_ACTIVA = SI. Ver «EL ALTA POR CORREO», abajo.
  *
@@ -69,7 +69,7 @@ var ACCESO_COLUMNAS = ['ClaveSalV1', 'ClaveHashV1', 'CodigoHash', 'CodigoExpira'
 var ACCESO_HOJA_LOG = 'WMS_Log_Accesos';
 var ACCESO_RE_CORREO = /^[^@\s,;]+@[^@\s,;]+\.[A-Za-z]{2,}$/;
 
-// EL ALTA POR CORREO (19/11/2026). Quien llega nuevo no tiene usuario: escribe su correo, el WMS lo busca en las fichas de
+// EL ALTA POR CORREO (18/11/2026). Quien llega nuevo no tiene usuario: escribe su correo, el WMS lo busca en las fichas de
 // empleado del SIC (Recursos Humanos) de las dos empresas y, si está, le manda el código; al usarlo se crea su usuario con el
 // nombre y el almacén de la ficha, el rol de almacén y lo mínimo de pantallas. Solo si ACCESO_ALTA_ACTIVA = SI.
 // La consulta es FIJA: lo que la persona escribe nunca entra en el SQL (se compara aquí, contra la lista que devuelve).

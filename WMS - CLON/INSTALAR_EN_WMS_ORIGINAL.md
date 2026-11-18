@@ -2083,7 +2083,7 @@ intentos. Eso lo hacen los pasos 2 y 3, abajo.
 
 ---
 
-## 🔐 Acceso del WMS, pasos 2 y 3: la clave, la sesión, el código por correo y el alta por correo (18–19/11/2026)
+## 🔐 Acceso del WMS, pasos 2 y 3: la clave, la sesión, el código por correo y el alta por correo (18/11/2026)
 
 Sigue el modelo del acceso de la Plataforma Comercial. **Al instalarlo, nadie nota
 nada:** cada quien entra con el usuario y la clave que ya tiene. Lo demás se
@@ -2227,7 +2227,7 @@ No hay archivo nuevo. Cambian cuatro:
 
 - **Quién puede darse de alta:** cualquier empleado **activo** en el SIC cuya
   ficha tenga un correo bien escrito y un almacén conocido (101, 102, 202 o 203).
-  Al 19/11/2026 son 33 personas. A los demás (26 fichas activas sin correo o con
+  Al 18/11/2026 son 33 personas. A los demás (26 fichas activas sin correo o con
   el correo sin arroba) hay que escribirles el correo en su ficha, en el SIC.
 - **Para que alguien deje de poder entrar** hay que desactivarlo en el WMS
   (`Activo`) o en su ficha del SIC. Si solo se desactiva una fila vieja que no
