@@ -157,6 +157,7 @@ function crearGas(opciones) {
   gas.cacheVence = new Map();
   gas.reloj = () => Date.now();
   gas.cuotaCorreo = 100;
+  gas.html = [];
   const cacheViva = (k) => {
     const vence = gas.cacheVence.get(k);
     if (vence !== undefined && vence <= gas.reloj()) { gas.cache.delete(k); gas.cacheVence.delete(k); }
@@ -217,6 +218,14 @@ function crearGas(opciones) {
       },
     },
     DriveApp: drive.servicio,
+    // Como en Apps Script: entrega el .html del proyecto tal cual (y falla si no existe). `gas.html` anota cuáles se pidieron.
+    HtmlService: { createHtmlOutputFromFile: (nombre) => {
+      const archivo = path.join(opciones.origen || WMS, String(nombre) + '.html');
+      if (!/^[A-Za-z0-9_]+$/.test(String(nombre)) || !fs.existsSync(archivo)) throw new Error('No se encontró ningún archivo HTML llamado ' + nombre + '.');
+      gas.html.push(String(nombre));
+      const texto = fs.readFileSync(archivo, 'utf8');
+      return { getContent: () => texto };
+    } },
     MailApp: { sendEmail: (o) => gas.correos.push(o), getRemainingDailyQuota: () => gas.cuotaCorreo },
     ScriptApp: {
       getProjectTriggers: () => gas.disparadores.slice(),

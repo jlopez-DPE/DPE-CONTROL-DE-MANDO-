@@ -48,6 +48,8 @@
 <button onclick="nav('monitor');" id="nav-monitor" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-desktop w-5 text-center group-hover:text-blue-400 transition"></i><span>Monitor Global</span></button>
                 <button onclick="nav('logistica'); cargarTareasLogistica();" id="nav-logistica" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-truck-fast w-5 text-center group-hover:text-blue-400 transition"></i><span>Logística & Cierre</span></button>
             </div>
+            <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">Ayuda</p>
+            <button onclick="nav('manual'); VistaManual.render();" id="nav-manual" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-book-open w-5 text-center group-hover:text-blue-400 transition"></i><span>Manual</span></button>
         </nav>
 
         <div class="p-4 border-t border-slate-800 bg-slate-950 flex justify-between items-center">
@@ -92,6 +94,9 @@
             <script>console.log('Cargando Logistica...');</script>
             <?!= include('View_Logistica'); ?>
             
+            <script>console.log('Cargando Manual...');</script>
+            <?!= include('View_Manual'); ?>
+
             <script>console.log('Carga Vistas Completa.');</script>
         </div>
     </main>

@@ -2296,3 +2296,101 @@ nunca: podría ser su clave, por error.
   (la huella son 500 vueltas de HMAC), y **que el servicio del SIC deje leer la
   tabla de fichas de empleado** (los reportes nunca la habían consultado). Si no
   deja, la bitácora lo dice.
+
+---
+
+## 📖 Manual de uso del WMS (18/11/2026)
+
+El mismo manual de la Plataforma Comercial, puesto en el WMS: una pestaña «Manual»
+para todos, con lecciones cortas, fotos de las pantallas reales con números rojos,
+casos prácticos, una prueba final y el avance de cada persona. **Está en el clon;
+en el original no hay nada.** Primera entrega: lo de almacén (conocer la pantalla,
+Mis Tareas y contar una tarea). Faltan Recepción, Conteo Cíclico, Logística,
+Monitor, Compras y «cómo entrar».
+
+### Qué se ve
+
+- En el menú, bajo «Ayuda», el botón **Manual**. Lo ve todo el que entra.
+- Cada quien ve las lecciones de las pantallas que su usuario puede abrir
+  (su columna `PermisosVista`). Quien no tiene «Mis Tareas» no ve esas dos lecciones
+  ni le cuentan para su avance.
+- Al final de cada lección, **✓ Ya lo aprendí**. Los casos y la prueba guardan el
+  puntaje; la prueba se aprueba con 80 %.
+- Quien tiene rol `ADMIN` ve además **el avance del equipo**, del que menos lleva
+  al que más.
+- Las fotos usan personas y proveedores inventados y cantidades de mentira. Los
+  productos son del catálogo.
+
+### Qué se instala
+
+| Archivo | Qué es |
+|---|---|
+| `Controller_Manual.js` | El servidor: `webApp_manualInicio`, `webApp_manualMarcar`, `webApp_manualImagen`, `webApp_manualEquipo`. Solo lee y escribe su hoja; no consulta el SIC. |
+| `View_Manual.html` | Las lecciones (texto fijo) y el motor: índice, búsqueda, fotos, casos, prueba, avance. |
+| `ManImg_pantalla.html`, `ManImg_tareas.html`, `ManImg_tarea.html`, `ManImg_conteo.html` | Las fotos (WebP dentro del archivo). Se piden una por una, cuando se van a ver. |
+| `Manual_Capturas.html` | Dónde va cada número en cada foto. |
+| `Index.html` | Dos renglones: el botón del menú y `<?!= include('View_Manual'); ?>`. |
+| `Controller_Exportador.js` | Un renglón: `WMS_Capacitacion` queda fuera de la instantánea de Drive. |
+
+Pesa 270 KB entre todo. No trae nada de internet ni agrega librerías.
+
+**No depende del acceso nuevo (pasos 2 y 3).** El manual reconoce a la persona por
+el token de sesión que da `Auth.js` (`wms_tok_…`), y ese token ya existe en el
+original (versión 135): `verificarCredenciales` lo entrega y el navegador lo guarda
+en `currentUser.token`. Puede subir solo. En el original, el renglón de
+`Controller_Exportador.js` es agregar `'WMS_Capacitacion': true` a
+`EXPORT_HOJAS_FUERA` (allá esa lista todavía no tiene `WMS_Log_Accesos`).
+Lo que sí es del clon: el simulador de las fotos entra con `accesoEntrar`, que es
+del acceso nuevo; es una herramienta de esta PC y no se sube.
+
+### Qué aparece en el libro (sola, al primer uso)
+
+La hoja **`WMS_Capacitacion`**: una fila por persona y lección
+(`Llave`, `UsuarioID`, `Leccion`, `Estado`, `Puntaje`, `Intentos`, `Fecha`).
+La llave es el usuario, no el correo (hay correos que comparten dos personas).
+El manual no lee nunca la columna de la clave de `WMS_Usuarios`.
+
+### Las fotos no se hacen a mano
+
+Las saca un capturador: arma el WMS de verdad en esta PC con un servidor de mentira
+y datos inventados, lo abre en un Edge sin ventana, mide en la pantalla dónde cae
+cada cosa y escribe la foto y sus marcas. **Si una pantalla cambia, se vuelve a
+correr y los números quedan otra vez en su sitio.**
+
+```
+node pruebas_wms/manual/capturas.js            # todas las fotos
+node pruebas_wms/manual/capturas.js conteo     # solo esa
+```
+
+- `pruebas_wms/manual/pantallas.js`: la lista de fotos. Cada una dice quién entra,
+  qué contesta el servidor de mentira y qué marcas lleva: qué se señala, el texto,
+  en qué esquina va el número (para que no tape lo que señala) y un margen para las
+  cosas pequeñas.
+- `pruebas_wms/manual/simulador.js`: el WMS con sus inclusiones resueltas y el
+  servidor de mentira. `edge.js`: el Edge sin ventana (no instala nada).
+
+Para agregar una lección: su `<section data-sec="…" data-leccion>` en
+`View_Manual.html`, su renglón en `MANUAL_LECCIONES` de `Controller_Manual.js`
+(mismo id, mismo orden, misma pantalla) y, si lleva foto, su entrada en
+`pantallas.js` y correr el capturador. La prueba avisa si algo no coincide.
+
+### Cómo se prueba
+
+- `node --test pruebas_wms/manual.test.js`: 21 pruebas. Corren el servidor de
+  verdad con un Apps Script de mentira y usuarios inventados (nunca la hoja real).
+  Cuidan: las lecciones por pantalla; que ver otra vez no deshaga lo aprendido y que
+  quede el mejor puntaje; que sin sesión no se entregue nada (se entra con el
+  `verificarCredenciales` de verdad y al salir el manual deja de contestar); que
+  solo salgan fotos de la lista y ningún otro archivo; que nunca se lea la clave;
+  que el equipo lo vea solo quien administra; que la vista y el servidor tengan las
+  mismas lecciones; que cada foto tenga su archivo y sus marcas quepan; y que la
+  respuesta buena no caiga siempre en el mismo lugar.
+- `node pruebas_wms/manual/vista_local.js && node pruebas_wms/manual/revisar.js`:
+  abre el manual dentro del WMS en un Edge sin ventana con tres roles (almacén,
+  administrador, compras) y lo usa: carga cada foto, marca una lección, responde
+  los casos y la prueba, vuelve a abrir, busca, mira el equipo y lo ve en tamaño de
+  celular. 32 comprobaciones y capturas en `pruebas_wms/manual/salida/capturas`.
+- Con las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`): 248.
+- **Lo que las pruebas no ven** y hay que mirar en el clon: que el avance se guarde
+  en la hoja `WMS_Capacitacion` de verdad, que las fotos lleguen (cada una es una
+  llamada al servidor) y cuánto tarda en abrir.

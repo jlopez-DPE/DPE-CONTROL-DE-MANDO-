@@ -1,0 +1,697 @@
+<section id="view-manual" class="view-section hidden-view">
+    <div id="manualContenido"></div>
+</section>
+
+<script>
+/* ===========================================================
+   VISTA MANUAL DE USO DEL WMS (Controller_Manual.gs)
+   El mismo manual de la Plataforma Comercial, puesto en el WMS:
+   - Lecciones por pantalla (cada persona ve las de las pantallas
+     que su usuario puede abrir), fotos numeradas de las pantallas
+     REALES (las genera el capturador con datos inventados), casos
+     prácticos, prueba final y avance.
+   - Modo estático (window.MANUAL_ESTATICO): la misma vista en un
+     archivo suelto para imprimir o compartir, sin llamadas al
+     servidor.
+   El motor (índice, búsqueda, fotos, casos, prueba, avance) es el
+   de la Comercial, sin cambios. Lo propio del WMS es: los colores,
+   las cuatro ayudas de abajo y el contenido.
+   =========================================================== */
+
+const VistaManual = (function() {
+  let D = null;                 // webApp_manualInicio (o el modo estático)
+  const IMG = {};               // id -> data URI
+  const est = function() { return (typeof window !== 'undefined' && window.MANUAL_ESTATICO) || null; };
+
+  // ------------------------------------------------------------------ lo que la Comercial trae en su aplicación y el WMS llama de otra forma
+  const runGS = function() { return runGoogleScript.apply(null, arguments); };
+  const getToken = function() { return (typeof currentUser !== 'undefined' && currentUser && currentUser.token) || ''; };
+  const escapeHtml = function(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  const toast = function(msg, tipo) {
+    const t = document.createElement('div');
+    t.className = 'mn-toast' + (tipo === 'error' ? ' error' : '');
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(function() { t.remove(); }, 2600);
+  };
+
+  // ------------------------------------------------------------------ estilos (se inyectan una vez)
+  const CSS = `
+  /* -- Propio del WMS: los colores que la Comercial toma de su aplicación, y lo que Tailwind le quita a los títulos, párrafos y listas -- */
+  .mn, .mn-zoom, .mn-toast { --surface: #ffffff; --surface-2: #f8fafc; --border: #e2e8f0; --text: #1e293b; --text-muted: #64748b; --text-subtle: #94a3b8;
+    --accent: #3b82f6; --accent-strong: #1d4ed8; --accent-tint: #eff6ff; --brand-primary: #2563eb;
+    --success: #16a34a; --success-bg: #f0fdf4; --success-text: #15803d; --warning-bg: #fffbeb; --danger: #dc2626; --danger-bg: #fef2f2; --danger-text: #b91c1c;
+    --purple-bg: #f5f3ff; --info-bg: #f0f9ff; --thead-bg: #f1f5f9; --thead-text: #475569; --radius-lg: 14px;
+    --shadow-md: 0 4px 14px rgba(15,23,42,.08); --shadow-sm: 0 1px 3px rgba(15,23,42,.06); }
+  .mn { color: var(--text); }
+  :where(.mn) h1, :where(.mn) h2, :where(.mn) h3 { font-weight: 800; letter-spacing: -.01em; }
+  :where(.mn-sec) p { margin: 10px 0; }
+  :where(.mn-sec) ul { list-style: disc; } :where(.mn-sec) ol { list-style: decimal; }
+  .mn .btn, .mn-zoom .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 10px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .mn .btn-sm, .mn-zoom .btn-sm { padding: 6px 12px; font-size: 12.5px; }
+  .mn .btn-outline { color: var(--accent-strong); border-color: var(--accent); } .mn .btn-outline:hover { background: var(--accent-tint); }
+  .mn .btn-primary { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; } .mn .btn-primary:hover { background: var(--accent-strong); }
+  .mn .form-input { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13.5px; background: var(--surface); color: var(--text); outline: none; }
+  .mn .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+  .mn .alert { border-radius: 12px; padding: 11px 14px; margin: 0 0 14px; font-size: 13.5px; }
+  .mn .alert-info { background: var(--info-bg); } .mn .alert-danger { background: var(--danger-bg); color: var(--danger-text); }
+  .mn .text-muted { color: var(--text-muted); }
+  .mn .spinner { width: 26px; height: 26px; border: 3px solid var(--border); border-top-color: var(--brand-primary); border-radius: 50%; animation: mnGira 1s linear infinite; margin: 10px 0; }
+  @keyframes mnGira { to { transform: rotate(360deg); } }
+  .mn-toast { position: fixed; right: 18px; bottom: 18px; z-index: 95; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13.5px; font-weight: 700;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .mn-toast.error { background: #b91c1c; }
+  /* -- De aquí en adelante, los estilos de la Comercial -- */
+  .mn { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 22px; align-items: start; }
+  .mn-nav { position: sticky; top: 12px; max-height: calc(100vh - 80px); overflow: auto; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 12px; box-shadow: var(--shadow-md); }
+  .mn-nav input { width: 100%; margin-bottom: 8px; }
+  .mn-nav a { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 13px; line-height: 1.25; }
+  .mn-nav a:hover { background: var(--surface-2); }
+  .mn-nav a.on { background: var(--accent-tint); color: var(--accent-strong); font-weight: 700; }
+  .mn-nav a .i { width: 22px; text-align: center; flex: none; } .mn-nav a .t { flex: 1; min-width: 0; }
+  .mn-nav .mn-ok { color: var(--success); font-weight: 800; }
+  .mn-nav .grupo { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-subtle); margin: 10px 8px 4px; }
+  .mn-nav .pie { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+  .mn-avance { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; font-size: 12.5px; }
+  .mn-av-t { display: flex; justify-content: space-between; margin-bottom: 6px; } .mn-av-t span { color: var(--text-muted); }
+  .mn-barra { height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; } .mn-barra i { display: block; height: 100%; background: var(--brand-primary); }
+  .mn-sig { display: block; margin-top: 6px; font-size: 12px; } .mn-sig.ok { color: var(--success-text); }
+  .mn-movil { display: none; margin-bottom: 14px; gap: 8px; }
+  .mn-cuerpo { max-width: 960px; min-width: 0; }
+  .mn-sec { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px 28px; margin-bottom: 20px; box-shadow: var(--shadow-sm); scroll-margin-top: 12px; }   /* el WMS no tiene barra fija arriba */
+  .mn-sec h2 { font-size: 22px; display: flex; gap: 10px; align-items: center; margin: 0 0 4px; }
+  .mn-sec h2 .i { font-size: 24px; }
+  .mn-sec .bajada { color: var(--text-muted); font-size: 14px; margin: 0 0 16px; }
+  .mn-sec h3 { font-size: 16px; margin: 22px 0 8px; color: var(--accent-strong); }
+  .mn-sec p, .mn-sec li { font-size: 14px; line-height: 1.65; }
+  .mn-sec ul, .mn-sec ol { padding-left: 22px; }
+  .mn-portada { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%); color: #fff; border: 0; }
+  .mn-portada h1 { font-size: 30px; line-height: 1.15; margin: 8px 0 10px; color: #fff; }
+  .mn-portada p { font-size: 15px; opacity: .93; max-width: 700px; color: #fff; }
+  .mn-portada .eyebrow { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.14); }
+  .mn-rutas { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 18px; }
+  .mn-rutas a { display: block; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.22); border-radius: 12px; padding: 12px 14px; color: #fff; text-decoration: none; font-size: 13px; line-height: 1.4; }
+  .mn-rutas a:hover { background: rgba(255,255,255,.18); } .mn-rutas b { display: block; font-size: 14px; margin-bottom: 2px; }
+  .mn-nota { border-radius: 12px; padding: 11px 14px 11px 44px; margin: 14px 0; font-size: 13.5px; line-height: 1.6; position: relative; }
+  .mn-nota::before { position: absolute; left: 13px; top: 10px; font-size: 18px; }
+  .mn-nota.truco { background: var(--accent-tint); } .mn-nota.truco::before { content: '💡'; }
+  .mn-nota.ojo { background: var(--warning-bg); } .mn-nota.ojo::before { content: '⚠️'; }
+  .mn-nota.facil { background: var(--success-bg); } .mn-nota.facil::before { content: '🧒'; }
+  .mn-nota.recuerda { background: var(--purple-bg); } .mn-nota.recuerda::before { content: '⭐'; }
+  .mn-nota.regla { background: var(--info-bg); } .mn-nota.regla::before { content: '📏'; }
+  .mn-pasos { list-style: none; counter-reset: p; padding: 0 !important; margin: 12px 0; }
+  .mn-pasos > li { counter-increment: p; position: relative; padding: 2px 0 12px 44px; }
+  .mn-pasos > li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-strong); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 13.5px; }
+  .mn-pasos > li:not(:last-child)::after { content: ''; position: absolute; left: 14px; top: 32px; bottom: 0; width: 2px; background: var(--border); }
+  .mn-tabla { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; table-layout: fixed; }
+  .mn-tabla th { background: var(--thead-bg); color: var(--thead-text); text-align: left; padding: 8px 10px; font-size: 11.5px; letter-spacing: .3px; }
+  .mn-tabla th:first-child { border-top-left-radius: 8px; } .mn-tabla th:last-child { border-top-right-radius: 8px; }
+  .mn-tabla td { border-bottom: 1px solid var(--border); padding: 8px 10px; vertical-align: top; line-height: 1.5; overflow-wrap: anywhere; }
+  .mn-glosario { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .mn-glosario div { border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; background: var(--surface-2); font-size: 13px; line-height: 1.5; }
+  .mn-glosario b { display: block; font-size: 14px; color: var(--accent-strong); margin-bottom: 2px; }
+  .mn-flujo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+  .mn-flujo div { background: var(--surface-2); border-radius: 14px; padding: 14px 10px; text-align: center; font-size: 12.5px; line-height: 1.45; position: relative; }
+  .mn-flujo div b { display: block; font-size: 13.5px; margin: 6px 0 2px; } .mn-flujo div .e { font-size: 26px; }
+  .mn-flujo div:not(:last-child)::after { content: '➜'; position: absolute; right: -11px; top: 40%; color: var(--text-subtle); }
+  .mn-cap { margin: 16px 0 20px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface); }
+  .mn-cap-tit { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+  .mn-cap-tit .esp { flex: 1; } .mn-cap-tit button { border: 0; background: none; color: var(--accent-strong); font-weight: 700; padding: 0; font-size: 12px; cursor: pointer; }
+  .mn-cap-img { position: relative; background: var(--surface-2); }
+  .mn-cap-img img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .mn-cap-img .cargando-img { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-muted); font-size: 13px; }
+  .mn-caja { position: absolute; border: 2.5px solid rgba(211,47,47,.85); border-radius: 8px; pointer-events: none; }
+  .mn-caja.on { background: rgba(242,165,22,.18); border-color: #F2A516; }
+  .mn-num { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #d32f2f; color: #fff; font-weight: 800; font-size: 12.5px;
+    display: grid; place-items: center; box-shadow: 0 0 0 3px #fff, 0 4px 12px rgba(0,0,0,.3); cursor: pointer; z-index: 2; }
+  .mn-num.on { background: #F2A516; color: #3b2a00; transform: scale(1.15); }
+  .mn-leyenda { list-style: none; margin: 0; padding: 12px 16px 14px !important; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; }
+  .mn-leyenda li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; padding: 4px 6px; border-radius: 8px; }
+  .mn-leyenda li.on { background: var(--purple-bg); }
+  .mn-leyenda li b { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #d32f2f; color: #fff; display: grid; place-items: center; font-size: 11.5px; }
+  .mn-cap.angosta .mn-cap-img { max-width: 390px; margin: 0 auto; } .mn-cap.angosta { max-width: 420px; margin-left: auto; margin-right: auto; }
+  .mn-cap.media .mn-cap-img { max-width: 520px; margin: 0 auto; }
+  .mn-cap.chica { max-width: 440px; margin-left: auto; margin-right: auto; } .mn-cap.chica .mn-leyenda { grid-template-columns: 1fr; }
+  .mn-zoom { position: fixed; inset: 0; z-index: 90; background: rgba(9,12,22,.85); overflow: auto; padding: 24px; }
+  .mn-zoom .mn-cap { max-width: 1500px; margin: 0 auto; } .mn-zoom .cerrar { position: fixed; top: 14px; right: 18px; z-index: 91; }
+  .mn-casos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 12px 0; }
+  .mn-caso { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; cursor: pointer; font: inherit; }
+  .mn-caso:hover { background: var(--accent-tint); border-color: var(--accent); } .mn-caso.on { outline: 2px solid var(--accent); }
+  .mn-caso.bien { border-color: var(--success); } .mn-caso.mal { border-color: var(--danger); }
+  .mn-caso .e { font-size: 22px; } .mn-caso b { font-size: 13.5px; } .mn-caso span { font-size: 12px; color: var(--text-muted); }
+  .mn-jugar { border: 2px solid var(--accent-tint); border-radius: 14px; padding: 14px 16px; background: var(--surface-2); }
+  .mn-ops { display: grid; gap: 6px; margin-top: 8px; }
+  .mn-ops button { text-align: left; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 13.5px; cursor: pointer; }
+  .mn-ops button:hover:not(:disabled) { background: var(--accent-tint); border-color: var(--accent); }
+  .mn-ops button.bien { background: var(--success-bg); border-color: var(--success); color: var(--success-text); }
+  .mn-ops button.mal { background: var(--danger-bg); border-color: var(--danger); color: var(--danger-text); }
+  .mn-porque { margin-top: 10px; font-size: 13.5px; line-height: 1.55; }
+  .mn-quiz .q { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+  .mn-quiz .q p { margin: 0 0 8px; font-weight: 600; }
+  .mn-quiz label { display: block; padding: 6px 8px; border-radius: 8px; font-size: 13.5px; cursor: pointer; }
+  .mn-quiz label:hover { background: var(--surface-2); }
+  .mn-quiz label.bien { background: var(--success-bg); } .mn-quiz label.mal { background: var(--danger-bg); }
+  details.mn-faq { border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; margin: 8px 0; background: var(--surface); }
+  details.mn-faq summary { cursor: pointer; padding: 11px 0; font-weight: 700; font-size: 14px; }
+  details.mn-faq div { padding: 0 0 12px; font-size: 13.5px; line-height: 1.6; }
+  .mn-fin { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-top: 1px dashed var(--border); margin-top: 22px; padding-top: 14px; font-size: 13px; color: var(--text-muted); }
+  .mn-fin.hecha button { color: var(--success-text); border-color: var(--success); }
+  .mn-lista-av { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; }
+  .mn-lista-av a { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border: 1px solid var(--border); border-radius: 10px; text-decoration: none; color: var(--text); font-size: 13px; }
+  .mn-lista-av a.ok { border-color: var(--success); } .mn-lista-av a span { width: 16px; color: var(--success); font-weight: 800; }
+  .mn-rutina { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .mn-rutina > div { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface-2); }
+  .mn-rutina > div.tuyo { border-color: var(--brand-primary); background: var(--accent-tint); }
+  .mn-rutina b { display: block; margin-bottom: 4px; } .mn-rutina ul { margin: 4px 0 0; padding-left: 18px; } .mn-rutina li { font-size: 13px; line-height: 1.5; }
+  .mn-sec[hidden], .mn-fuera, .mn-sinresultados[hidden], .mn [data-equipo][hidden], .mn-cap[hidden], .mn-jugar[hidden] { display: none !important; }
+  @media (max-width: 1000px) { .mn { grid-template-columns: 1fr; } .mn-nav { display: none; } .mn-movil { display: flex; } .mn-flujo { grid-template-columns: 1fr 1fr; } .mn-flujo div::after { display: none; } }
+  @media (max-width: 720px) {
+    .mn-sec { padding: 18px 14px; border-radius: 14px; } .mn-sec h2 { font-size: 19px; } .mn-portada h1 { font-size: 24px; }
+    .mn-leyenda { grid-template-columns: 1fr; } .mn-num { width: 20px; height: 20px; margin: -10px 0 0 -10px; font-size: 10.5px; }
+    .mn-tabla thead { display: none; } .mn-tabla, .mn-tabla tbody, .mn-tabla tr, .mn-tabla td { display: block; width: 100%; }
+    .mn-tabla tr { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; padding: 4px 0; } .mn-tabla td { border: 0; padding: 4px 10px; }
+    .mn-tabla td:first-child { font-weight: 700; } .mn-movil { flex-direction: column; }
+  }
+  @media print {
+    .mn-nav, .mn-movil, .mn-cap-tit button, .mn-casos, .mn-jugar, .mn-quiz, .mn-fin, [data-equipo] { display: none !important; }
+    .mn { display: block; } .mn-cuerpo { max-width: none; } .mn-sec { box-shadow: none; border: 0; padding: 0 0 16px; }
+    .mn-cap { page-break-inside: avoid; } .mn-portada { color: #000; background: none; } .mn-portada h1, .mn-portada p { color: #000; } .mn-rutas { display: none; }
+  }`;
+
+  function _estilos() {
+    if (document.getElementById('mnEstilos')) return;
+    const s = document.createElement('style');
+    s.id = 'mnEstilos';
+    s.textContent = CSS;
+    document.head.appendChild(s);
+  }
+
+  // ------------------------------------------------------------------ contenido
+  // data-pagina: solo para quien puede abrir esa pagina. data-roles: ademas, solo esos roles. data-leccion: cuenta para el avance.
+  const NOTA = function(tipo, titulo, texto) { return '<div class="mn-nota ' + tipo + '"><b>' + titulo + '</b> ' + texto + '</div>'; };
+  const FIG = function(id, clase) { return '<figure class="mn-cap' + (clase ? ' ' + clase : '') + '" data-cap="' + id + '"></figure>'; };
+  // v127: una foto prevista (su id ya esta en tools/manual/pantallas.js): no se pinta hasta que capturas.js la genere y pase a FIG
+  const FIG_PREVISTA = function(id) { return ''; };
+
+  const CONTENIDO = [
+    // ============================================================ EMPIEZA AQUÍ
+    '<section class="mn-sec mn-portada" data-sec="inicio" data-ico="🏠" data-corto="Inicio" data-grupo="Empieza aquí">',
+    '<span class="eyebrow">Manual de uso · WMS · Optimar y D\' Plásticos Edison</span>',
+    '<h1>Hola, <span data-nombre></span>. El WMS, explicado fácil.</h1>',
+    '<p>Aquí recibes la mercancía, cuentas el inventario y despachas los pedidos. El WMS te dice <b>qué te toca hoy</b> y guarda ',
+    'lo que hiciste a tu nombre. Este manual te enseña a usarlo con fotos numeradas de las pantallas reales, casos prácticos y una prueba final.</p>',
+    '<div class="mn-rutas">',
+    '<a href="#" data-ir="idea"><b>🧭 Es mi primera vez</b>Empieza por «El WMS en 1 minuto» y sigue en orden.</a>',
+    '<a href="#" data-ir="tareas" data-si="conteo"><b>🔢 Cuento el inventario</b>Mis tareas y cómo se anota un conteo para que cuadre a la primera.</a>',
+    '<a href="#" data-ir="casos"><b>🎯 Practicar</b>Casos reales para decidir como en el día a día.</a>',
+    '<a href="#" data-ir="prueba"><b>🏅 Prueba final</b>Comprueba lo que aprendiste.</a>',
+    '</div></section>',
+
+    '<section class="mn-sec" data-sec="como-usar" data-leccion data-ico="📖" data-corto="Cómo usar este manual" data-grupo="Empieza aquí">',
+    '<h2><span class="i">📖</span>Cómo usar este manual</h2><p class="bajada">Tres tipos de ayuda te van a acompañar.</p>',
+    '<ul><li><b>Fotos con números rojos.</b> Cada número señala un botón o un dato; abajo está la lista que explica cada uno. Pasa el ratón (o el dedo) por la lista ',
+    'y el número se ilumina. Si la foto se ve pequeña, pulsa <b>🔍 Ampliar</b>.</li>',
+    '<li><b>Casos prácticos.</b> Situaciones reales donde eliges qué hacer y el manual te dice si acertaste y por qué.</li>',
+    '<li><b>Notas de colores:</b></li></ul>',
+    NOTA('facil', 'Dicho fácil:', 'la idea explicada como para un niño de 10 años.'),
+    NOTA('truco', 'Truco:', 'una forma más rápida de hacerlo.'),
+    NOTA('ojo', 'Cuidado:', 'algo que conviene revisar para no equivocarse.'),
+    NOTA('recuerda', 'Recuerda:', 'una regla importante del WMS.'),
+    NOTA('regla', 'Regla de la casa:', 'cómo se hace algo aquí (recibir, contar, despachar).'),
+    '<h3>Tu avance</h3><p>Al final de cada lección hay un botón <b>✓ Ya lo aprendí</b>. Arriba a la izquierda ves cuántas llevas y cuál sigue. ',
+    'Los casos prácticos y la prueba final guardan tu puntaje. Solo ves las lecciones de las pantallas que tu usuario puede abrir.</p>',
+    '<p>Las fotos usan <b>nombres de personas y de proveedores inventados</b>, y cantidades de mentira. La búsqueda 🔎 encuentra cualquier palabra del manual.</p>',
+    '</section>',
+
+    '<section class="mn-sec" data-sec="idea" data-leccion data-ico="🧭" data-corto="El WMS en 1 minuto" data-grupo="Empieza aquí">',
+    '<h2><span class="i">🧭</span>El WMS en 1 minuto</h2><p class="bajada">Qué se anota aquí y qué pasa con lo que anotas.</p>',
+    NOTA('facil', 'Dicho fácil:', 'es el cuaderno del almacén. Ahí se anota lo que llega y lo que se cuenta, y cada cosa queda a nombre de quien la hizo.'),
+    '<div class="mn-flujo">',
+    '<div><span class="e">🚚</span><b>Llega mercancía</b>Se abre una recepción y se cuenta lo que llegó.</div>',
+    '<div><span class="e">🔢</span><b>Se cuenta</b>Los conteos cíclicos revisan lo que hay en los estantes.</div>',
+    '<div><span class="e">⚖️</span><b>Se compara</b>El WMS compara lo contado con lo que dice el SIC.</div>',
+    '<div><span class="e">🔁</span><b>Si no cuadra</b>Se manda a recontar.</div>',
+    '<div><span class="e">✅</span><b>Se cierra</b>Cuadró, o quedó una diferencia que se ajusta en el SIC.</div>',
+    '</div>',
+    '<h3>Las partes del WMS</h3>',
+    '<table class="mn-tabla"><thead><tr><th style="width:30%">En el menú</th><th>Para qué sirve</th></tr></thead><tbody>',
+    '<tr><td>Recepción</td><td>Recibir la mercancía que llega.</td></tr>',
+    '<tr><td>Conteo Cíclico</td><td>Crear un conteo de inventario.</td></tr>',
+    '<tr><td>Mis Tareas</td><td>Lo que te toca: recepciones, conteos y recuentos.</td></tr>',
+    '<tr><td>Monitor Global</td><td>Los reportes.</td></tr>',
+    '<tr><td>Logística &amp; Cierre</td><td>Cerrar las recepciones.</td></tr>',
+    '</tbody></table>',
+    NOTA('recuerda', 'Recuerda:', 'el WMS <b>lee</b> el SIC pero no lo cambia. Los ajustes se hacen en el SIC; aquí solo se anota su número.'),
+    NOTA('regla', 'Regla de la casa:', 'una tarea tiene <b>5 días</b>. A los 3 días el WMS avisa por correo a todo el almacén; a los 5 días la cancela sola.'),
+    '</section>',
+
+    // ============================================================ LO BÁSICO
+    '<section class="mn-sec" data-sec="pantalla" data-leccion data-ico="🖥️" data-corto="Conoce la pantalla" data-grupo="Lo básico">',
+    '<h2><span class="i">🖥️</span>Conoce la pantalla</h2><p class="bajada">El menú a la izquierda; tu trabajo, a la derecha.</p>',
+    FIG('pantalla'),
+    NOTA('ojo', 'Cuidado:', 'antes de empezar, mira el <b>Almacén Activo</b>. Lo que ves y lo que creas es de ese almacén.'),
+    NOTA('truco', 'Truco:', 'en el celular el menú está escondido. Ábrelo con las tres rayas ☰ de arriba a la derecha.'),
+    NOTA('recuerda', 'Recuerda:', 'tu usuario es personal. Lo que recibes y cuentas queda a tu nombre: cierra la sesión al terminar tu turno.'),
+    '</section>',
+
+    // ============================================================ MI TRABAJO DE CADA DÍA
+    '<section class="mn-sec" data-sec="tareas" data-leccion data-pagina="conteo" data-ico="📋" data-corto="Mis tareas" data-grupo="Mi trabajo de cada día">',
+    '<h2><span class="i">📋</span>Mis tareas</h2><p class="bajada">Todo lo que te toca, en cuatro columnas.</p>',
+    NOTA('facil', 'Dicho fácil:', 'es tu lista de pendientes. Lo que está a la izquierda falta por hacer; lo de la última columna ya se cerró.'),
+    FIG('tareas'),
+    '<ol class="mn-pasos"><li>Abre <b>Mis Tareas</b> en el menú.</li>',
+    '<li>Busca tu tarea en su columna: recepción, cíclico o recuento.</li>',
+    '<li>Tócala para abrirla y empezar a contar.</li>',
+    '<li>Si acabas de recibir una tarea y no aparece, pulsa las flechas de <b>actualizar</b>, arriba a la derecha.</li></ol>',
+    '<h3>Lo que dice cada tarea</h3>',
+    FIG('tarea', 'chica'),
+    '<h3>El reloj de cada tarea</h3>',
+    '<table class="mn-tabla"><thead><tr><th style="width:34%">Lo que ves en la tarea</th><th>Qué quiere decir</th></tr></thead><tbody>',
+    '<tr><td>Sin aviso</td><td>Tiene menos de 2 días abierta.</td></tr>',
+    '<tr><td>⚠ 48h o más</td><td>Ya lleva 2 días. Hazla pronto.</td></tr>',
+    '<tr><td>🔴 72h o más</td><td>Lleva 3 días. El WMS ya avisó por correo a todo el almacén.</td></tr>',
+    '<tr><td>CANCELADO AUTOMÁTICO</td><td>Pasó de 5 días sin cerrarse y el WMS la canceló sola.</td></tr>',
+    '</tbody></table>',
+    NOTA('ojo', 'Cuidado:', 'si no ves tu tarea, mira el <b>Almacén Activo</b> del menú. Las tareas pendientes son solo las de ese almacén.'),
+    NOTA('recuerda', 'Recuerda:', 'un <b>recuento</b> no es un castigo. Aparece cuando algo no cuadró y hay que contarlo otra vez para estar seguros.'),
+    '</section>',
+
+    '<section class="mn-sec" data-sec="contar" data-leccion data-pagina="conteo" data-ico="🔢" data-corto="Contar una tarea" data-grupo="Mi trabajo de cada día">',
+    '<h2><span class="i">🔢</span>Contar una tarea</h2><p class="bajada">Cómo se anota un conteo para que cuadre a la primera.</p>',
+    NOTA('facil', 'Dicho fácil:', 'cuentas lo que ves, lo anotas en la unidad correcta y el WMS hace la suma.'),
+    FIG('conteo'),
+    '<ol class="mn-pasos"><li>Abre <b>Mis Tareas</b> y toca el conteo que te asignaron.</li>',
+    '<li><b>Imprime la hoja</b> (Resumen o Detallado). Con eso el conteo queda iniciado.</li>',
+    '<li>Cuenta en el almacén y anota en la hoja.</li>',
+    '<li>En la pantalla, escribe <b>arriba los fardos o cajas completos</b> y <b>abajo los paquetes sueltos</b>.</li>',
+    '<li>Mira el <b>TOTAL</b> de cada renglón. Se guarda solo.</li>',
+    '<li>Cuando termines todos los renglones, pulsa <b>Finalizar</b>.</li></ol>',
+    '<h3>¿Dónde lo escribo?</h3>',
+    '<table class="mn-tabla"><thead><tr><th>Lo que ves en el estante</th><th>Dónde lo escribes</th><th style="width:22%">Lo que suma</th></tr></thead><tbody>',
+    '<tr><td>3 fardos cerrados</td><td>Arriba, en el renglón de FARDOS: <b>3</b></td><td>3</td></tr>',
+    '<tr><td>8 paquetes sueltos</td><td>Abajo, en el renglón de PAQUETES: <b>8</b></td><td>0.8</td></tr>',
+    '<tr><td>Un fardo abierto al que le quedan 4 paquetes</td><td>Abajo, en PAQUETES: <b>4</b></td><td>0.4</td></tr>',
+    '</tbody></table>',
+    NOTA('ojo', 'Cuidado:', '<b>8 paquetes no son 8 fardos.</b> Si un fardo trae 10 paquetes, 8 paquetes son 0.8 fardos. Escríbelos en el renglón de PAQUETES y el WMS hace la cuenta.'),
+    NOTA('truco', 'Truco:', 'puedes escribir una suma. Si hay 12 cajas en un estante y 5 en otro, escribe <b>12+5</b> y el WMS pone 17.'),
+    NOTA('recuerda', 'Recuerda:', 'cuenta lo que hay, no lo que debería haber. Si algo no cuadra, se manda a recontar y no pasa nada.'),
+    NOTA('regla', 'Regla de la casa:', 'la hoja se imprime <b>una sola vez</b>. Imprimirla inicia el conteo, y desde ahí ya no se pueden agregar productos a esa tarea.'),
+    '</section>',
+
+    // ============================================================ PRÁCTICA
+    '<section class="mn-sec" data-sec="casos" data-leccion="auto" data-ico="🎯" data-corto="Casos prácticos" data-grupo="Práctica">',
+    '<h2><span class="i">🎯</span>Casos prácticos</h2><p class="bajada">Elige qué harías. Cuenta tu primera respuesta; puedes repetir el caso para repasar.</p>',
+    '<div data-casos></div></section>',
+
+    '<section class="mn-sec" data-sec="prueba" data-leccion="auto" data-ico="🏅" data-corto="Prueba final" data-grupo="Práctica">',
+    '<h2><span class="i">🏅</span>Prueba final</h2><p class="bajada">Ocho preguntas. Con <span data-aprobada>80</span> % o más, la apruebas.</p>',
+    '<div class="mn-quiz" data-prueba></div></section>',
+
+    '<section class="mn-sec" data-sec="avance-mio" data-ico="📊" data-corto="Mi avance" data-grupo="Práctica">',
+    '<h2><span class="i">📊</span>Mi avance</h2><div id="mnMiAvance"></div>',
+    '<div data-equipo hidden><h3>El avance del equipo</h3><p class="bajada">Del que menos lleva al que más (para ayudarle).</p>',
+    '<button type="button" class="btn btn-sm btn-outline" data-accion="equipo">Ver el avance del equipo</button><div id="mnEquipo"></div></div>',
+    '</section>'
+  ].join('');
+
+  // ------------------------------------------------------------------ casos y prueba
+  const CASOS = [
+    { e: '📦', t: 'Ocho paquetes sueltos', p: 'En el estante hay 3 fardos cerrados y 8 paquetes sueltos de la misma tapa.',
+      o: ['Escribes 11 arriba.', 'Escribes 3 arriba y 8 abajo, en el renglón de paquetes.', 'Escribes 8 arriba, porque es lo último que contaste.'],
+      ok: 1, r: 'Arriba van los fardos completos y abajo los paquetes. El total queda en 3.8, no en 11.' },
+    { e: '🔁', t: 'Me parece poco', p: 'Contaste 7 cajas y recuerdas haber visto más de esa tapa en otro pasillo.',
+      o: ['Vas al otro pasillo, cuentas y sumas antes de finalizar.', 'Finalizas igual: ya contaste.', 'Pones lo que crees que debería haber.'],
+      ok: 0, r: 'Se cuenta todo lo que hay del producto, esté donde esté. Poner lo que «debería haber» esconde el problema.' },
+    { e: '🖨️', t: 'Falta un producto en la hoja', p: 'Ya imprimiste la hoja y en el estante hay una tapa que no está en la lista.',
+      o: ['Lo anotas a mano y no dices nada.', 'Borras otro producto y pones ese.', 'Avisas a tu encargado: con el conteo iniciado ya no se agregan productos.'],
+      ok: 2, r: '«Agregar Item» solo sirve antes de imprimir. Después, avisa para que se cuente en otra tarea.' },
+    { e: '🔴', t: 'Setenta y seis horas', p: 'Una tarea tuya tiene el aviso «🔴 76h».',
+      o: ['La haces hoy: a los 5 días el WMS la cancela sola.', 'La dejas: todavía no se cancela.', 'Pides que la borren.'],
+      ok: 0, r: 'A los 3 días el WMS ya avisó a todo el almacén. A los 5 días (120 horas) la cancela y queda como no cumplida.' },
+    { e: '🏬', t: 'No veo mi tarea', p: 'Te dijeron que tienes un conteo, pero en Mis Tareas no aparece.',
+      o: ['Avisas que el WMS se dañó.', 'Creas tú la tarea otra vez.', 'Miras el Almacén Activo del menú y pulsas actualizar.'],
+      ok: 2, r: 'Las tareas pendientes son las del almacén que tienes elegido. Casi siempre es eso, o que falta actualizar la lista.' }
+  ];
+  const PRUEBA = [
+    { p: 'Los paquetes sueltos se escriben…', o: ['arriba, con los fardos.', 'abajo, en el renglón de paquetes.', 'no se cuentan.'], ok: 1 },
+    { p: 'Si un fardo trae 10 paquetes, 8 paquetes son…', o: ['0.8 fardos.', '8 fardos.', '80 fardos.'], ok: 0 },
+    { p: 'El conteo queda iniciado cuando…', o: ['abres la tarea.', 'pulsas Finalizar.', 'imprimes la hoja.'], ok: 2 },
+    { p: 'Si lo que contaste no cuadra con lo que esperabas…', o: ['pones lo que debería haber.', 'cuentas otra vez y anotas lo que hay.', 'lo dejas en blanco.'], ok: 1 },
+    { p: 'Una tarea que pasa de 5 días abierta…', o: ['el WMS la cancela sola.', 'se queda igual.', 'se cierra como buena.'], ok: 0 },
+    { p: 'El WMS y el SIC…', o: ['son lo mismo.', 'el WMS corrige el SIC.', 'el WMS lee el SIC pero no lo cambia.'], ok: 2 },
+    { p: 'Las tareas pendientes que ves son…', o: ['las de todos los almacenes.', 'solo las de hoy.', 'las del Almacén Activo del menú.'], ok: 2 },
+    { p: 'Un recuento aparece cuando…', o: ['algo no cuadró y hay que contarlo otra vez.', 'terminaste muy rápido.', 'el WMS se cayó.'], ok: 0 }
+  ];
+
+  // ------------------------------------------------------------------ puras (las prueba Node)
+  function mnSinAcentos(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+
+  /** ¿Se muestra la seccion a quien puede abrir `paginas` con el rol `rol`? */
+  function mnVisible(pagina, roles, paginas, rol) {
+    if (pagina && (paginas || []).indexOf(pagina) < 0) return false;
+    if (!roles) return true;
+    return String(roles).split(',').map(function(x) { return x.trim().toUpperCase(); }).indexOf(String(rol || '').toUpperCase()) >= 0;
+  }
+
+  /** % de aciertos (entero) de las respuestas {i: opcion} contra las preguntas [{ok}]. */
+  function mnPuntaje(resp, preguntas) {
+    const n = (preguntas || []).length;
+    if (!n) return 0;
+    let bien = 0;
+    preguntas.forEach(function(q, i) { if (resp && Number(resp[i]) === q.ok) bien++; });
+    return Math.round(100 * bien / n);
+  }
+
+  // ------------------------------------------------------------------ armado
+  function render() {
+    _estilos();
+    const c = document.getElementById('manualContenido');
+    c.innerHTML = '<div class="mn"><aside class="mn-nav"><div class="mn-avance" id="mnAvance"><span class="text-muted">Cargando tu avance…</span></div>' +
+      '<input type="search" class="form-input mn-q" placeholder="🔎 Buscar en el manual…" aria-label="Buscar en el manual">' +
+      '<nav class="mn-indice" aria-label="Lecciones"></nav><div class="pie"><button type="button" class="btn btn-sm btn-outline" data-accion="imprimir">🖨 Imprimir o guardar PDF</button></div></aside>' +
+      '<div class="mn-cuerpo"><div class="mn-movil"><select class="form-input mn-saltar" aria-label="Ir a la lección"></select>' +
+      '<input type="search" class="form-input mn-q" placeholder="🔎 Buscar…" aria-label="Buscar en el manual"></div>' +
+      '<div class="mn-sinresultados alert alert-info" hidden>No encontré nada con esa palabra. Prueba con otra: «conteo», «paquete», «recepción», «diferencia»…</div>' +
+      CONTENIDO + '</div></div>';
+    const e = est();
+    if (e) { D = e.datos; Object.assign(IMG, e.imagenes || {}); _armar(); return; }
+    runGS('webApp_manualInicio', getToken()).then(function(r) {
+      if (typeof hidePageLoading === 'function') hidePageLoading();
+      if (!document.querySelector('.mn')) return;
+      if (!r || !r.ok) { c.insertAdjacentHTML('afterbegin', '<div class="alert alert-danger">' + escapeHtml((r && r.error) || 'Error') + '</div>'); return; }
+      D = r;
+      _armar();
+    }).catch(function(err) {
+      if (typeof hidePageLoading === 'function') hidePageLoading();
+      c.insertAdjacentHTML('afterbegin', '<div class="alert alert-danger">' + escapeHtml(err.message || String(err)) + '</div>');
+    });
+  }
+
+  function _secciones() { return Array.prototype.slice.call(document.querySelectorAll('.mn-sec')).filter(function(s) { return !s.classList.contains('mn-fuera'); }); }
+
+  function _armar() {
+    document.querySelectorAll('.mn-sec').forEach(function(s) {
+      if (!mnVisible(s.getAttribute('data-pagina'), s.getAttribute('data-roles'), D.paginas, D.rol)) s.classList.add('mn-fuera');
+    });
+    document.querySelectorAll('.mn-rutas [data-si]').forEach(function(a) { if ((D.paginas || []).indexOf(a.getAttribute('data-si')) < 0) a.remove(); });
+    document.querySelectorAll('[data-nombre]').forEach(function(x) { x.textContent = String(D.nombre || '').split(/[\s@]/)[0] || 'equipo'; });
+    document.querySelectorAll('[data-aprobada]').forEach(function(x) { x.textContent = D.aprobada || 80; });
+    document.querySelectorAll('.mn-rutina [data-rol]').forEach(function(x) {
+      const r = x.getAttribute('data-rol');
+      if (r === D.rol || (r === 'GERENTE_CANAL' && D.rol === 'GERENTE_CANAL')) x.classList.add('tuyo');
+    });
+    const eq = document.querySelector('[data-equipo]');
+    if (eq) eq.hidden = !D.verEquipo || !!est();
+    // Publicado como pagina (exportar.js --artefacto) no se puede imprimir desde la pagina: sin el boton.
+    if (est() && est().sinImprimir) document.querySelectorAll('[data-accion="imprimir"]').forEach(function(b) { b.remove(); });
+    _indice();
+    _figuras();
+    _finales();
+    _casos();
+    _prueba();
+    _pintarAvance();
+    _eventos();
+  }
+
+  function _indice() {
+    let h = '', grupo = '', opts = '';
+    _secciones().forEach(function(s) {
+      const id = s.getAttribute('data-sec'), g = s.getAttribute('data-grupo');
+      if (g !== grupo) { h += '<div class="grupo">' + escapeHtml(g) + '</div>'; opts += (grupo ? '</optgroup>' : '') + '<optgroup label="' + escapeHtml(g) + '">'; grupo = g; }
+      h += '<a href="#" data-ir="' + id + '"><span class="i">' + s.getAttribute('data-ico') + '</span><span class="t">' + escapeHtml(s.getAttribute('data-corto')) + '</span>' +
+        (s.hasAttribute('data-leccion') ? '<span class="mn-ok" data-ok="' + id + '"></span>' : '') + '</a>';
+      opts += '<option value="' + id + '">' + escapeHtml(s.getAttribute('data-corto')) + '</option>';
+    });
+    const nav = document.querySelector('.mn-indice');
+    if (nav) nav.innerHTML = h;
+    const sel = document.querySelector('.mn-saltar');
+    if (sel) sel.innerHTML = opts + '</optgroup>';
+  }
+
+  function ir(id) {
+    const s = document.querySelector('.mn-sec[data-sec="' + id + '"]');
+    if (!s) return;
+    _limpiarBusqueda();
+    s.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.querySelectorAll('.mn-indice a').forEach(function(a) { a.classList.toggle('on', a.getAttribute('data-ir') === id); });
+  }
+
+  // -- fotos numeradas -------------------------------------------------
+  const clamp = function(v, a, b) { return Math.max(a, Math.min(b, v)); };
+  // Dónde va el número de una marca: en una esquina de su recuadro. m.e = 'tl' (arriba a la izquierda, lo normal), 'tr', 'tc',
+  // 'bl', 'br' o 'bc'. Se elige la esquina que no tape lo que la marca señala.
+  function _esquina(m) {
+    const e = String(m.e || 'tl'), h = e.charAt(1), v = e.charAt(0);
+    return { x: m.x + (h === 'r' ? m.w : h === 'c' ? m.w / 2 : 0), y: m.y + (v === 'b' ? m.h : 0) };
+  }
+  function _figuras() {
+    const caps = D.capturas || {};
+    document.querySelectorAll('figure.mn-cap[data-cap]').forEach(function(fig) {
+      const id = fig.getAttribute('data-cap'), cap = caps[id];
+      if (!cap) { fig.hidden = true; return; }
+      fig.innerHTML = '<div class="mn-cap-tit"><span>📷 ' + escapeHtml(cap.titulo) + '</span><span class="esp"></span><button type="button" data-accion="ampliar">🔍 Ampliar</button></div>' +
+        '<div class="mn-cap-img" style="padding-top:' + (Math.round(cap.h / cap.w * 10000) / 100) + '%"><span class="cargando-img">Cargando la imagen…</span>' +
+        '<img alt="' + escapeHtml(cap.titulo) + '" hidden>' +
+        cap.marcas.map(function(m) { return '<span class="mn-caja" data-n="' + m.n + '" style="left:' + m.x + '%;top:' + m.y + '%;width:' + m.w + '%;height:' + m.h + '%"></span>'; }).join('') +
+        cap.marcas.map(function(m) { return '<span class="mn-num" data-n="' + m.n + '" title="' + escapeHtml(m.t) + '" style="left:' + clamp(_esquina(m).x, 1.5, 98.5) + '%;top:' + clamp(_esquina(m).y, 2.5, 97.5) + '%">' + m.n + '</span>'; }).join('') +
+        '</div>' + (cap.marcas.length ? '<ol class="mn-leyenda">' + cap.marcas.map(function(m) { return '<li data-n="' + m.n + '"><b>' + m.n + '</b><span>' + escapeHtml(m.t) + '</span></li>'; }).join('') + '</ol>' : '');
+    });
+    const figs = Array.prototype.slice.call(document.querySelectorAll('figure.mn-cap[data-cap]:not([hidden])'));
+    if (typeof IntersectionObserver === 'undefined') { figs.forEach(_cargarImagen); return; }
+    const obs = new IntersectionObserver(function(es) { es.forEach(function(x) { if (x.isIntersecting) { _cargarImagen(x.target); obs.unobserve(x.target); } }); }, { rootMargin: '500px 0px' });
+    figs.forEach(function(f) { obs.observe(f); });
+  }
+
+  function _cargarImagen(fig) {
+    const id = fig.getAttribute('data-cap'), img = fig.querySelector('img');
+    if (!img) return;
+    const poner = function(src) { img.src = src; img.hidden = false; const c = fig.querySelector('.cargando-img'); if (c) c.remove(); };
+    if (IMG[id]) { poner(IMG[id]); return; }
+    if (est()) return;
+    runGS('webApp_manualImagen', getToken(), id).then(function(r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || 'sin imagen');
+      IMG[id] = r.src;
+      poner(r.src);
+    }).catch(function() { const c = fig.querySelector('.cargando-img'); if (c) c.textContent = 'No se pudo cargar la imagen.'; });
+  }
+
+  function _ampliar(fig) {
+    const cap = document.createElement('div');
+    cap.className = 'mn-zoom';
+    cap.innerHTML = '<button type="button" class="btn btn-sm btn-secondary cerrar">✕ Cerrar</button>';
+    const copia = fig.cloneNode(true);
+    const b = copia.querySelector('[data-accion="ampliar"]');
+    if (b) b.remove();
+    cap.appendChild(copia);
+    document.body.appendChild(cap);
+    const cerrar = function() { cap.remove(); document.removeEventListener('keydown', tecla); };
+    const tecla = function(e) { if (e.key === 'Escape') cerrar(); };
+    cap.querySelector('.cerrar').onclick = cerrar;
+    cap.addEventListener('click', function(e) { if (e.target === cap) cerrar(); });
+    document.addEventListener('keydown', tecla);
+  }
+
+  // -- lecciones y avance ----------------------------------------------
+  function _estado(id) { return ((D && D.avance && D.avance.porLeccion) || {})[id] || {}; }
+
+  function _finales() {
+    if (est()) return;
+    _secciones().forEach(function(s) {
+      if (s.getAttribute('data-leccion') !== '') return;
+      const id = s.getAttribute('data-sec');
+      const fin = document.createElement('div');
+      fin.className = 'mn-fin';
+      fin.setAttribute('data-fin', id);
+      fin.innerHTML = '<button type="button" class="btn btn-sm btn-outline" data-accion="aprendi" data-id="' + id + '">✓ Ya lo aprendí</button><span></span>';
+      s.appendChild(fin);
+    });
+  }
+
+  function _marcar(id, d) {
+    if (est()) return Promise.resolve(null);
+    return runGS('webApp_manualMarcar', getToken(), id, d).then(function(r) {
+      if (!r || !r.ok) { toast((r && r.error) || 'No se pudo guardar', 'error'); return null; }
+      if (r.avance) { D.avance = r.avance; _pintarAvance(); }
+      return r;
+    });
+  }
+
+  function _pintarAvance() {
+    const av = (D && D.avance) || { total: 0, hechas: 0, pct: 0, siguiente: '' };
+    const lec = (D && D.lecciones) || [];
+    const sig = lec.filter(function(l) { return l.id === av.siguiente; })[0];
+    const el = document.getElementById('mnAvance');
+    if (el) {
+      el.innerHTML = est() ? '<b>Manual completo</b><div class="text-muted">Todas las lecciones, de todos los roles.</div>' :
+        '<div class="mn-av-t"><b>Tu avance</b><span>' + av.hechas + ' de ' + av.total + '</span></div><div class="mn-barra"><i style="width:' + av.pct + '%"></i></div>' +
+        (sig ? '<a href="#" class="mn-sig" data-ir="' + sig.id + '">Sigue: ' + escapeHtml(sig.titulo) + ' →</a>' : '<span class="mn-sig ok">✓ ¡Completaste el manual!</span>');
+    }
+    document.querySelectorAll('[data-ok]').forEach(function(x) { x.textContent = _estado(x.getAttribute('data-ok')).estado === 'hecha' ? '✓' : ''; });
+    document.querySelectorAll('[data-fin]').forEach(function(f) {
+      const e = _estado(f.getAttribute('data-fin')), hecha = e.estado === 'hecha';
+      f.classList.toggle('hecha', hecha);
+      const b = f.querySelector('button');
+      if (b) b.textContent = hecha ? '✓ Aprendida' : '✓ Ya lo aprendí';
+      const t = f.querySelector('span');
+      if (t) t.textContent = hecha && e.fecha ? 'el ' + e.fecha.split('-').reverse().join('/') : '';
+    });
+    const mio = document.getElementById('mnMiAvance');
+    if (mio) {
+      mio.innerHTML = est() ? '' : '<p class="bajada">' + av.hechas + ' de ' + av.total + ' lecciones (' + av.pct + ' %)' +
+        (av.prueba !== null && av.prueba !== undefined ? ' · prueba final: ' + av.prueba + ' %' : '') + '</p><div class="mn-lista-av">' +
+        lec.map(function(l) {
+          const ok = _estado(l.id).estado === 'hecha';
+          return '<a href="#" data-ir="' + l.id + '" class="' + (ok ? 'ok' : '') + '"><span>' + (ok ? '✓' : '') + '</span>' + escapeHtml(l.titulo) + '</a>';
+        }).join('') + '</div>';
+    }
+  }
+
+  function _equipo() {
+    const el = document.getElementById('mnEquipo');
+    if (!el) return;
+    el.innerHTML = '<div class="spinner"></div>';
+    runGS('webApp_manualEquipo', getToken()).then(function(r) {
+      if (!r || !r.ok) { el.innerHTML = '<div class="alert alert-danger">' + escapeHtml((r && r.error) || 'Error') + '</div>'; return; }
+      el.innerHTML = '<table class="mn-tabla"><thead><tr><th>Persona</th><th style="width:18%">Rol</th><th style="width:22%">Lecciones</th><th style="width:16%">Prueba</th><th style="width:16%">Última</th></tr></thead><tbody>' +
+        r.usuarios.map(function(u) {
+          return '<tr><td>' + escapeHtml(u.nombre || u.id) + '<div class="text-muted" style="font-size:11.5px">Usuario ' + escapeHtml(u.id) + '</div></td><td>' + escapeHtml(u.rol) + '</td>' +
+            '<td>' + u.hechas + ' de ' + u.total + ' (' + u.pct + ' %)</td><td>' + (u.prueba === null ? '—' : u.prueba + ' %' + (u.prueba >= r.aprobada ? ' ✓' : '')) + '</td>' +
+            '<td>' + escapeHtml(u.ultima ? u.ultima.split('-').reverse().join('/') : '—') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }).catch(function(e) { el.innerHTML = '<div class="alert alert-danger">' + escapeHtml(e.message || String(e)) + '</div>'; });
+  }
+
+  // -- casos practicos ---------------------------------------------------
+  const RESP_CASOS = {};
+  function _casos() {
+    const cont = document.querySelector('[data-casos]');
+    if (!cont) return;
+    cont.innerHTML = '<div class="mn-casos">' + CASOS.map(function(c, i) {
+      return '<button type="button" class="mn-caso" data-caso="' + i + '"><span class="e">' + c.e + '</span><b>' + escapeHtml(c.t) + '</b><span>Caso ' + (i + 1) + ' de ' + CASOS.length + '</span></button>';
+    }).join('') + '</div><div class="mn-jugar" data-jugar hidden></div>';
+  }
+
+  function _abrirCaso(i) {
+    const c = CASOS[i], j = document.querySelector('[data-jugar]');
+    if (!c || !j) return;
+    document.querySelectorAll('[data-caso]').forEach(function(b) { b.classList.toggle('on', Number(b.getAttribute('data-caso')) === i); });
+    j.hidden = false;
+    j.innerHTML = '<p><b>' + c.e + ' ' + escapeHtml(c.t) + '.</b> ' + escapeHtml(c.p) + '</p><div class="mn-ops">' +
+      c.o.map(function(o, k) { return '<button type="button" data-op="' + k + '" data-caso-i="' + i + '">' + escapeHtml(o) + '</button>'; }).join('') + '</div><div class="mn-porque" aria-live="polite"></div>';
+  }
+
+  function _responderCaso(i, k) {
+    const c = CASOS[i], j = document.querySelector('[data-jugar]');
+    if (!c || !j) return;
+    if (RESP_CASOS[i] === undefined) RESP_CASOS[i] = k;   // cuenta la primera respuesta; repetir el caso es para repasar
+    j.querySelectorAll('[data-op]').forEach(function(b) {
+      const n = Number(b.getAttribute('data-op'));
+      b.disabled = true;
+      if (n === c.ok) b.classList.add('bien'); else if (n === k) b.classList.add('mal');
+    });
+    j.querySelector('.mn-porque').innerHTML = (k === c.ok ? '✅ <b>Bien.</b> ' : '❌ <b>No es así.</b> ') + escapeHtml(c.r);
+    const boton = document.querySelector('[data-caso="' + i + '"]');
+    if (boton) boton.classList.add(RESP_CASOS[i] === c.ok ? 'bien' : 'mal');
+    const hechos = CASOS.filter(function(x, n) { return RESP_CASOS[n] !== undefined; }).length;
+    if (hechos === CASOS.length) {
+      const resp = {};
+      CASOS.forEach(function(x, n) { resp[n] = RESP_CASOS[n]; });
+      const p = mnPuntaje(resp, CASOS);
+      j.querySelector('.mn-porque').insertAdjacentHTML('beforeend', '<p><b>Terminaste los casos: ' + p + ' % de aciertos.</b></p>');
+      _marcar('casos', { estado: 'hecha', puntaje: p });
+    }
+  }
+
+  // -- prueba final -------------------------------------------------------
+  function _prueba() {
+    const cont = document.querySelector('[data-prueba]');
+    if (!cont) return;
+    cont.innerHTML = PRUEBA.map(function(q, i) {
+      return '<div class="q"><p>' + (i + 1) + '. ' + escapeHtml(q.p) + '</p>' + q.o.map(function(o, k) {
+        return '<label><input type="radio" name="mnP' + i + '" value="' + k + '"> ' + escapeHtml(o) + '</label>';
+      }).join('') + '</div>';
+    }).join('') + '<button type="button" class="btn btn-primary" data-accion="calificar">Calificar</button><div class="mn-porque" data-resultado aria-live="polite"></div>';
+  }
+
+  function _calificar() {
+    const resp = {};
+    let faltan = 0;
+    PRUEBA.forEach(function(q, i) {
+      const x = document.querySelector('input[name="mnP' + i + '"]:checked');
+      if (x) resp[i] = Number(x.value); else faltan++;
+    });
+    const res = document.querySelector('[data-resultado]');
+    if (faltan) { if (res) res.textContent = 'Te faltan ' + faltan + ' pregunta(s).'; return; }
+    PRUEBA.forEach(function(q, i) {
+      document.querySelectorAll('input[name="mnP' + i + '"]').forEach(function(x) {
+        const l = x.closest('label');
+        if (!l) return;
+        l.classList.toggle('bien', Number(x.value) === q.ok);
+        l.classList.toggle('mal', x.checked && Number(x.value) !== q.ok);
+      });
+    });
+    const p = mnPuntaje(resp, PRUEBA), ok = p >= (D.aprobada || 80);
+    if (res) res.innerHTML = (ok ? '🏅 <b>¡Aprobada!</b> ' : '📚 <b>Casi.</b> ') + p + ' % de aciertos. ' + (ok ? '' : 'Repasa las lecciones marcadas en rojo y vuelve a intentarlo.');
+    _marcar('prueba', { estado: ok ? 'hecha' : 'vista', puntaje: p });
+  }
+
+  // -- busqueda y eventos ----------------------------------------------------
+  function _limpiarBusqueda() {
+    document.querySelectorAll('.mn-q').forEach(function(q) { q.value = ''; });
+    document.querySelectorAll('.mn-sec').forEach(function(s) { s.hidden = false; });
+    const nada = document.querySelector('.mn-sinresultados');
+    if (nada) nada.hidden = true;
+  }
+
+  function _buscar(txt) {
+    const p = mnSinAcentos(txt).split(/\s+/).filter(function(w) { return w.length > 1; });
+    document.querySelectorAll('.mn-q').forEach(function(q) { if (q.value !== txt) q.value = txt; });
+    let n = 0;
+    _secciones().forEach(function(s) {
+      const ok = !p.length || p.every(function(w) { return mnSinAcentos(s.textContent).indexOf(w) >= 0; });
+      s.hidden = !ok;
+      if (ok) n++;
+    });
+    const nada = document.querySelector('.mn-sinresultados');
+    if (nada) nada.hidden = n > 0;
+  }
+
+  function _eventos() {
+    const raiz = document.querySelector('.mn');
+    if (!raiz || raiz.__mn) return;
+    raiz.__mn = true;
+    raiz.addEventListener('click', function(e) {
+      const t = e.target;
+      const a = t.closest ? t.closest('[data-ir]') : null;
+      if (a) { e.preventDefault(); ir(a.getAttribute('data-ir')); return; }
+      const b = t.closest ? t.closest('[data-accion],[data-caso],[data-op]') : null;
+      if (!b) return;
+      if (b.hasAttribute('data-caso')) { _abrirCaso(Number(b.getAttribute('data-caso'))); return; }
+      if (b.hasAttribute('data-op')) { _responderCaso(Number(b.getAttribute('data-caso-i')), Number(b.getAttribute('data-op'))); return; }
+      const acc = b.getAttribute('data-accion');
+      if (acc === 'ampliar') _ampliar(b.closest('figure'));
+      else if (acc === 'aprendi') _marcar(b.getAttribute('data-id'), { estado: 'hecha' }).then(function(r) { if (r) toast('¡Lección aprendida!', 'success'); });
+      else if (acc === 'calificar') _calificar();
+      else if (acc === 'equipo') _equipo();
+      else if (acc === 'imprimir') { _limpiarBusqueda(); window.print(); }
+    });
+    raiz.addEventListener('mouseover', function(e) {
+      const x = e.target.closest ? e.target.closest('[data-n]') : null;
+      const fig = x && x.closest('figure');
+      if (!fig) return;
+      fig.querySelectorAll('.on').forEach(function(y) { y.classList.remove('on'); });
+      fig.querySelectorAll('[data-n="' + x.getAttribute('data-n') + '"]').forEach(function(y) { y.classList.add('on'); });
+    });
+    raiz.addEventListener('input', function(e) { if (e.target.classList && e.target.classList.contains('mn-q')) _buscar(e.target.value); });
+    raiz.addEventListener('change', function(e) { if (e.target.classList && e.target.classList.contains('mn-saltar')) ir(e.target.value); });
+  }
+
+  return { render: render, ir: ir, mnVisible: mnVisible, mnPuntaje: mnPuntaje, mnSinAcentos: mnSinAcentos, CASOS: CASOS, PRUEBA: PRUEBA };
+})();
+</script>

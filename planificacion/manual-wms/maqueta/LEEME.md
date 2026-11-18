@@ -1,5 +1,9 @@
 # Maqueta del Manual de uso del WMS
 
+> **Aprobada el 18/11/2026 y ya programada en el clon.** Desde entonces el manual de verdad vive en `WMS - CLON/`
+> (`Controller_Manual.js`, `View_Manual.html`, `ManImg_*.html`, `Manual_Capturas.html`) y sus herramientas en
+> `pruebas_wms/manual/`. Esta carpeta queda como constancia de lo que se aprobó: no se edita ni se arma de nuevo.
+
 Propuesta del 18/11/2026: poner en el WMS el mismo manual de la Plataforma Comercial (lecciones con fotos numeradas,
 casos prácticos, prueba final y avance). **Nada de esto está instalado en el WMS**: es la maqueta para aprobar cómo se
 ve y el tono, con una sola lección completa («Contar una tarea»).
