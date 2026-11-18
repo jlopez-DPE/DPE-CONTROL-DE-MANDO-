@@ -2305,15 +2305,16 @@ El mismo manual de la Plataforma Comercial, puesto en el WMS: una pestaña «Man
 para todos, con lecciones cortas, fotos de las pantallas reales con números rojos,
 casos prácticos, una prueba final y el avance de cada persona. **Está en el clon;
 en el original no hay nada.** Primera entrega: lo de almacén (conocer la pantalla,
-Mis Tareas y contar una tarea). Faltan Recepción, Conteo Cíclico, Logística,
+Mis Tareas, contar una tarea, recibir mercancía y crear un conteo). Faltan
+Logística & Cierre, qué hacer cuando un conteo no cuadra (discrepancias y recuento),
 Monitor, Compras y «cómo entrar».
 
 ### Qué se ve
 
 - En el menú, bajo «Ayuda», el botón **Manual**. Lo ve todo el que entra.
 - Cada quien ve las lecciones de las pantallas que su usuario puede abrir
-  (su columna `PermisosVista`). Quien no tiene «Mis Tareas» no ve esas dos lecciones
-  ni le cuentan para su avance.
+  (su columna `PermisosVista`): Mis Tareas y contar piden `conteo`; recibir mercancía,
+  `recepcion`; crear un conteo, `ciclico`. Lo que no ve tampoco le cuenta para su avance.
 - Al final de cada lección, **✓ Ya lo aprendí**. Los casos y la prueba guardan el
   puntaje; la prueba se aprueba con 80 %.
 - Quien tiene rol `ADMIN` ve además **el avance del equipo**, del que menos lleva
@@ -2327,12 +2328,12 @@ Monitor, Compras y «cómo entrar».
 |---|---|
 | `Controller_Manual.js` | El servidor: `webApp_manualInicio`, `webApp_manualMarcar`, `webApp_manualImagen`, `webApp_manualEquipo`. Solo lee y escribe su hoja; no consulta el SIC. |
 | `View_Manual.html` | Las lecciones (texto fijo) y el motor: índice, búsqueda, fotos, casos, prueba, avance. |
-| `ManImg_pantalla.html`, `ManImg_tareas.html`, `ManImg_tarea.html`, `ManImg_conteo.html` | Las fotos (WebP dentro del archivo). Se piden una por una, cuando se van a ver. |
+| `ManImg_pantalla.html`, `ManImg_tareas.html`, `ManImg_tarea.html`, `ManImg_conteo.html`, `ManImg_recepcion.html`, `ManImg_recepcion_confirmar.html`, `ManImg_ciclico.html` | Las fotos (WebP dentro del archivo). Se piden una por una, cuando se van a ver. |
 | `Manual_Capturas.html` | Dónde va cada número en cada foto. |
 | `Index.html` | Dos renglones: el botón del menú y `<?!= include('View_Manual'); ?>`. |
 | `Controller_Exportador.js` | Un renglón: `WMS_Capacitacion` queda fuera de la instantánea de Drive. |
 
-Pesa 270 KB entre todo. No trae nada de internet ni agrega librerías.
+Pesa unos 400 KB entre todo. No trae nada de internet ni agrega librerías.
 
 **No depende del acceso nuevo (pasos 2 y 3).** El manual reconoce a la persona por
 el token de sesión que da `Auth.js` (`wms_tok_…`), y ese token ya existe en el
@@ -2349,6 +2350,14 @@ La hoja **`WMS_Capacitacion`**: una fila por persona y lección
 (`Llave`, `UsuarioID`, `Leccion`, `Estado`, `Puntaje`, `Intentos`, `Fecha`).
 La llave es el usuario, no el correo (hay correos que comparten dos personas).
 El manual no lee nunca la columna de la clave de `WMS_Usuarios`.
+
+### La recepción del manual es la de siempre
+
+En el clon, la pantalla de Recepción tiene pestañas (cola de llegadas, recepción sin
+turno, diferencias) que el original no tiene. La lección y sus fotos enseñan la
+pantalla de siempre, **como se ve hoy en el original**: para la foto se quitan las
+pestañas. Quien pruebe en el clon la encuentra dentro de «Recepción sin turno».
+Cuando los turnos lleguen al original, esa lección se amplía.
 
 ### Las fotos no se hacen a mano
 

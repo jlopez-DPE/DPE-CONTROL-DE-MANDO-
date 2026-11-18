@@ -24,7 +24,9 @@ const WMS = path.resolve(__dirname, '..', 'WMS - CLON');
 const plano = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 const igual = (real, esperado, mensaje) => assert.deepStrictEqual(plano(real), plano(esperado), mensaje);
 const CABECERA = ['UsuarioID', 'NombreCompleto', 'Password', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion'];
-const TODAS = ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'casos', 'prueba'];
+const TODAS = ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'recibir', 'ciclico', 'casos', 'prueba'];   // con todas las pantallas
+const DEL_7 = ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'recibir', 'casos', 'prueba'];             // recepción y conteo
+const SOLO_CONTEO = ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'casos', 'prueba'];
 const SIN_CONTEO = ['como-usar', 'idea', 'pantalla', 'casos', 'prueba'];
 
 /** Un WMS de mentira con usuarios inventados; `sesion(id)` deja un token como el que da el acceso. */
@@ -60,7 +62,10 @@ const fotosUsadas = (vista.match(/FIG\('([a-z0-9_]+)'/g) || []).map((s) => /'([^
 // ── Puras del servidor ───────────────────────────────────────────────────────────────────────────────────────────
 test('lecciones: cada quien ve las de las pantallas que puede abrir', () => {
   const { c } = wms();
-  igual(c.manualLeccionesDe(['recepcion', 'conteo'], 'ALMACEN').map((l) => l.id), TODAS);
+  igual(c.manualLeccionesDe(['recepcion', 'conteo'], 'ALMACEN').map((l) => l.id), DEL_7);
+  igual(c.manualLeccionesDe(['conteo'], 'ALMACEN').map((l) => l.id), SOLO_CONTEO);
+  igual(c.manualLeccionesDe(['recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'], 'ALMACEN').map((l) => l.id), TODAS);
+  igual(c.manualLeccionesDe(['ciclico'], 'ALMACEN').map((l) => l.id), ['como-usar', 'idea', 'pantalla', 'ciclico', 'casos', 'prueba']);
   igual(c.manualLeccionesDe(['dashboard', 'monitor'], 'COMPRAS').map((l) => l.id), SIN_CONTEO);
   igual(c.manualLeccionesDe([], '').map((l) => l.id), SIN_CONTEO);
   igual(c.manualLeccionesDe(null, null).map((l) => l.id), SIN_CONTEO);
@@ -163,16 +168,17 @@ test('inicio: tus lecciones, tu avance y las marcas de las fotos, sin las imáge
   const r = w.c.webApp_manualInicio(w.sesion('7'));
   assert.strictEqual(r.ok, true);
   igual([r.rol, r.nombre, r.verEquipo, r.aprobada], ['ALMACEN', 'Persona Siete', false, 80]);
-  igual(r.lecciones.map((l) => l.id), TODAS);
+  igual(r.lecciones.map((l) => l.id), DEL_7);
   igual(r.paginas, ['recepcion', 'conteo']);
-  igual([r.avance.total, r.avance.hechas, r.avance.siguiente], [7, 0, 'como-usar']);
+  igual([r.avance.total, r.avance.hechas, r.avance.siguiente], [8, 0, 'como-usar']);
   igual(Object.keys(r.capturas), Object.keys(capturas));
   assert.ok(JSON.stringify(r).length < 30000, 'el inicio no trae las imágenes');
   assert.ok(!/data:image/.test(JSON.stringify(r)));
   const compras = w.c.webApp_manualInicio(w.sesion('21'));
   igual(compras.lecciones.map((l) => l.id), SIN_CONTEO);
   igual(w.c.webApp_manualInicio(w.sesion('ADM')).verEquipo, true);
-  // Sin pantallas anotadas vale el mismo respaldo del acceso (que incluye conteo).
+  igual(w.c.webApp_manualInicio(w.sesion('ADM')).lecciones.map((l) => l.id), TODAS);
+  // Sin pantallas anotadas vale el mismo respaldo del acceso (dashboard, recepción, conteo, cíclico y logística).
   igual(w.c.webApp_manualInicio(w.sesion('30')).lecciones.map((l) => l.id), TODAS);
   // El token trae el usuario como lo escribió la persona: se compara igual que el acceso.
   w.gas.cache.set('wms_tok_minusculas', JSON.stringify({ id: ' adm ' }));
@@ -207,6 +213,7 @@ test('marcar: guarda una fila por persona y lección, y devuelve el avance', () 
 test('marcar: no acepta lecciones que no son tuyas ni estados inventados', () => {
   const w = wms();
   igual(w.c.webApp_manualMarcar(w.sesion('21'), 'contar', { estado: 'hecha' }), { ok: false, error: 'Lección inexistente' }, 'Compras no tiene la pantalla de conteo');
+  igual(w.c.webApp_manualMarcar(w.sesion('7'), 'ciclico', { estado: 'hecha' }), { ok: false, error: 'Lección inexistente' }, 'el usuario 7 no tiene Conteo Cíclico');
   igual(w.c.webApp_manualMarcar(w.sesion('7'), 'no-existe', { estado: 'hecha' }), { ok: false, error: 'Lección inexistente' });
   igual(w.c.webApp_manualMarcar(w.sesion('7'), '=HYPERLINK("x")', { estado: 'hecha' }), { ok: false, error: 'Lección inexistente' });
   igual(w.c.webApp_manualMarcar(w.sesion('7'), 'idea', { estado: 'aprobada' }), { ok: false, error: 'Estado inválido' });
@@ -234,12 +241,12 @@ test('equipo: solo quien administra; salen los usuarios activos, del que menos l
   igual(w.c.webApp_manualEquipo(w.sesion('7')), { ok: false, error: 'Solo quien administra el WMS' });
   igual(w.c.webApp_manualEquipo(w.sesion('21')), { ok: false, error: 'Solo quien administra el WMS' });
   const t7 = w.sesion('7');
-  TODAS.slice(0, 5).forEach((l) => w.c.webApp_manualMarcar(t7, l, { estado: 'hecha' }));
+  DEL_7.slice(0, 5).forEach((l) => w.c.webApp_manualMarcar(t7, l, { estado: 'hecha' }));
   w.c.webApp_manualMarcar(t7, 'prueba', { estado: 'hecha', puntaje: 100 });
   w.c.webApp_manualMarcar(w.sesion('21'), 'idea', { estado: 'hecha' });
   const r = w.c.webApp_manualEquipo(w.sesion('ADM'));
   assert.strictEqual(r.ok, true);
-  igual(r.usuarios.map((u) => [u.id, u.hechas, u.total, u.pct, u.prueba]), [['ADM', 0, 7, 0, null], ['30', 0, 7, 0, null], ['21', 1, 5, 20, null], ['7', 6, 7, 86, 100]]);
+  igual(r.usuarios.map((u) => [u.id, u.hechas, u.total, u.pct, u.prueba]), [['ADM', 0, 9, 0, null], ['30', 0, 9, 0, null], ['21', 1, 5, 20, null], ['7', 6, 8, 75, 100]]);
   assert.ok(!r.usuarios.some((u) => u.id === '9'), 'el usuario apagado no sale');
   igual(Object.keys(r.usuarios[0]).sort(), ['hechas', 'id', 'nombre', 'pct', 'prueba', 'rol', 'total', 'ultima'], 'del usuario sale lo justo');
 });
@@ -313,7 +320,7 @@ test('cada lección de la vista existe en el servidor, con la misma pantalla, y 
 });
 
 test('cada foto usada tiene su archivo y sus marcas, y no sobra ninguna', () => {
-  assert.ok(fotosUsadas.length >= 4);
+  assert.ok(fotosUsadas.length >= 7);
   igual([...new Set(fotosUsadas)].sort(), Object.keys(capturas).sort(), 'las fotos del manual y la lista de capturas');
   const enCarpeta = fs.readdirSync(WMS).filter((n) => /^ManImg_.*\.html$/.test(n)).map((n) => n.slice(7, -5)).sort();
   igual(enCarpeta, Object.keys(capturas).sort(), 'los archivos ManImg_ de la carpeta');

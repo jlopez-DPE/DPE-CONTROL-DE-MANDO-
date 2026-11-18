@@ -33,6 +33,8 @@ var MANUAL_LECCIONES = [
   { id: 'pantalla', titulo: 'Conoce la pantalla', pagina: '' },
   { id: 'tareas', titulo: 'Mis tareas', pagina: 'conteo' },
   { id: 'contar', titulo: 'Contar una tarea', pagina: 'conteo' },
+  { id: 'recibir', titulo: 'Recibir mercancía', pagina: 'recepcion' },
+  { id: 'ciclico', titulo: 'Crear un conteo', pagina: 'ciclico' },
   { id: 'casos', titulo: 'Casos prácticos', pagina: '' },
   { id: 'prueba', titulo: 'Prueba final', pagina: '' }
 ];

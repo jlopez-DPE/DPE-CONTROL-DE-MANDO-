@@ -31,7 +31,34 @@ const CONTEO = [
   { detalleId: 'd5', descripcion: 'TAPAS DOMO C/H LION (PD640)(DLR640) 10/100 CAJAS', articuloId: '001018020028', umb: 'CAJAS', conteoUnidades: '', totalMaster: 0, dependientes: [] },
 ];
 
-const ABRIR_TAREAS = "nav('conteo'); await cargarMisTareas(); document.getElementById('nav-conteo').classList.add('nav-active');";
+// Recepción: un proveedor inventado con dos órdenes de compra inventadas (los productos son del catálogo).
+const PROVEEDORES = [{ id: '100412', nombre: 'PROVEEDOR DE PRUEBA SRL' }, { id: '100518', nombre: 'OTRO PROVEEDOR DE PRUEBA SRL' }];
+const ORDENES = [
+  { ordenId: '20418', referencia: 'REPOSICION TAPAS', fecha: '2026-10-16', tipo: 'PO', articuloId: '001018020016', descripcion: 'TAPAS PET C/R LION (PL12H16) 10X100 PF - CAJAS', pendiente: 40 },
+  { ordenId: '20418', referencia: 'REPOSICION TAPAS', fecha: '2026-10-16', tipo: 'PO', articuloId: '001018020014', descripcion: 'TAPAS PET S/R LION (PL12H16) 10X100 PF - FARDOS', pendiente: 25 },
+  { ordenId: '20418', referencia: 'REPOSICION TAPAS', fecha: '2026-10-16', tipo: 'PO', articuloId: '1629', descripcion: 'TAPAS #12 10X100 PF - CAJAS', pendiente: 150 },
+  { ordenId: '20431', referencia: 'PEDIDO DOMOS', fecha: '2026-10-18', tipo: 'PO', articuloId: '001018020028', descripcion: 'TAPAS DOMO C/H LION (PD640)(DLR640) 10/100 CAJAS', pendiente: 30 },
+];
+// La pantalla de recepción de siempre. En el clon vive dentro de la pestaña «Recepción sin turno» (los turnos de llegada no
+// están en el original): para la foto se quitan las pestañas y queda la pantalla tal como se ve en el original.
+const ABRIR_RECEPCION = "nav('recepcion'); document.getElementById('nav-recepcion').classList.add('nav-active');" +
+  " const pestanas = document.getElementById('rec-tab-btn-cola');" +
+  " if (pestanas) { pestanas.parentElement.remove(); document.getElementById('rec-tab-cola').remove(); document.getElementById('rec-tab-diferencias').remove(); document.getElementById('rec-tab-manual').classList.remove('hidden'); }" +
+  " const prov = document.getElementById('inputProvRec'); prov.value = 'PROVEEDOR DE PRUEBA SRL'; prov.dataset.id = '100412'; document.getElementById('btnCargarOrdenes').disabled = false;" +
+  " await cargarOrdenes(); document.querySelector('.chk-rec').checked = true; calcSelRec();";
+const RESPUESTAS_RECEPCION = { getProveedoresCache: PROVEEDORES, getOrdenesPendientes: ORDENES, getProductosProveedor: [] };
+
+// Conteo cíclico: lo que devuelve buscar «TAPAS» (línea y clase como están en el catálogo).
+const TAPA = (articuloId, descripcion, umb) => ({ articuloId, descripcion, umb, linea: 'PLASTIFAR', clase: 'TAPAS DESECHABLES', activo: true, esMaster: true });
+const CATALOGO = { fuente: 'VIVO', total: 1643, actualizado: '19/10/2026 08:30', items: [
+  TAPA('001018020016', 'TAPAS PET C/R LION (PL12H16) 10X100 PF - CAJAS', 'CAJAS'),
+  TAPA('001018020014', 'TAPAS PET S/R LION (PL12H16) 10X100 PF - FARDOS', 'FARDOS'),
+  TAPA('1629', 'TAPAS #12 10X100 PF - CAJAS', 'CAJAS'),
+  TAPA('1631', 'TAPAS #16 10X100 PF - CAJAS', 'CAJAS'),
+  TAPA('001018020028', 'TAPAS DOMO C/H LION (PD640)(DLR640) 10/100 CAJAS', 'CAJAS'),
+] };
+
+const ABRIR_TAREAS ="nav('conteo'); await cargarMisTareas(); document.getElementById('nav-conteo').classList.add('nav-active');";
 
 module.exports = [
   // ── Conoce la pantalla: el WMS entero, con el menú ──────────────────────────────────────────────────────────────
@@ -82,5 +109,44 @@ module.exports = [
       ['q("#exec-list .child-input")[1]', 'Abajo: los paquetes sueltos, en su propio renglón.'],
       ['q("#exec-list .total-cell")[1]', 'El total ya convertido: 3 fardos y 8 paquetes son 3.8.'],
       ['q("#btn-finalizar")[0]', 'Cuando terminaste de contar todo.', 'bl'],
+    ] },
+
+  // ── Recibir mercancía: el proveedor, sus órdenes y la que llegó ──────────────────────────────────────────────────
+  { id: 'recepcion', titulo: 'Recepción de Mercancía', usuario: ALMACEN, respuestas: RESPUESTAS_RECEPCION, arranque: ABRIR_RECEPCION,
+    ancho: 1180, alto: 600, recorte: 'q("main")[0]',
+    marcas: [
+      ['q("#inputProvRec")[0]', 'El proveedor. Escribe parte de su nombre y elígelo de la lista.', 'bc'],
+      ['q("#btnCargarOrdenes")[0]', 'Trae las órdenes de compra pendientes de ese proveedor.', 'tr'],
+      ['q(".chk-rec")[0]', 'Marca la orden que llegó. Si el camión trae varias, márcalas todas.', 'tl', 12],
+      ['q("#tablaRecepcionBody tr")[0].children[4].querySelector("span")', 'Cuántos productos de esa orden faltan por llegar.', 'tr', 5],
+      ['q("#btnProcesarRec")[0]', 'Procesar: pasa a confirmar lo que vas a recibir. El número dice cuántas órdenes marcaste.', 'tl'],
+    ] },
+
+  // ── La ventana que confirma lo que se va a recibir ───────────────────────────────────────────────────────────────
+  { id: 'recepcion_confirmar', titulo: 'Confirmar lo que se recibe', usuario: ALMACEN, respuestas: RESPUESTAS_RECEPCION,
+    arranque: ABRIR_RECEPCION + " abrirModalPreRecepcion(); agregarExtra({ articuloId: '1631', descripcion: 'TAPAS #16 10X100 PF - CAJAS' });",
+    ancho: 1180, alto: 600, recorte: 'q("#modalPreRecepcion > div")[0]',
+    marcas: [
+      ['q("#inputExtra")[0]', 'Si llegó un producto que no está en la orden, búscalo aquí y agrégalo.', 'tr'],
+      ['q("#listaPreRecepcion tr")[0].children[0].querySelector("span")', 'La etiqueta. EXTRA: lo agregaste tú. PO: viene de la orden de compra.', 'tr', 10],
+      ['q("#listaPreRecepcion tr")[1].children[3]', 'Lo que se espera de ese producto según la orden.'],
+      ['q("#listaPreRecepcion tr")[3].querySelector("button")', 'La papelera quita el producto de la lista.', 'bl', 9],
+      ['txt("Crear Tarea (REC)", q("#modalPreRecepcion")[0])', 'Crea la tarea. Aparece en Mis Tareas, en la columna Recepciones.', 'tl'],
+    ] },
+
+  // ── Crear un conteo cíclico ──────────────────────────────────────────────────────────────────────────────────────
+  { id: 'ciclico', titulo: 'Conteo Cíclico', usuario: ALMACEN,
+    respuestas: { getFiltrosDisponibles: [{ linea: 'PLASTIFAR', clase: 'TAPAS DESECHABLES' }], buscarProductosAvanzadoEx: CATALOGO },
+    arranque: "nav('ciclico'); document.getElementById('nav-ciclico').classList.add('nav-active'); document.getElementById('filtroTexto').value = 'TAPAS';" +
+      " await buscarProductosCiclico(); [0, 1, 3].forEach(function (i) { const c = document.querySelectorAll('.chk-cic')[i]; c.checked = true; toggleSelCic(c); });",
+    ancho: 1180, alto: 780, recorte: 'q("main")[0]',
+    marcas: [
+      ['q("#tab-cic-manual")[0].parentElement', 'Tres formas de crear un conteo. La de todos los días es «Manual».', 'tr'],
+      ['q("#filtroLinea")[0].parentElement.parentElement', 'Busca por línea, por clase, o escribiendo parte del nombre o del código.', 'tr'],
+      ['txt("Buscar Productos", q("#panel-cic-manual")[0])', 'Trae los productos que cumplen lo que pediste.'],
+      ['q(".chk-cic")[0]', 'Marca cada producto que se va a contar.', 'tl', 12],
+      ['q("#icon-sort")[0].parentElement.parentElement', 'Ordenar la lista, marcar todos los resultados o quitar las marcas.', 'tr', 10],
+      ['q("#count-sel-cic")[0].parentElement', 'Cuántos productos llevas marcados.', 'tr', 13],
+      ['txt("Crear Tarea", q("#bar-ciclico")[0])', 'Crea la tarea. Te pide un nombre para el conteo.', 'tl'],
     ] },
 ];

@@ -42,8 +42,8 @@ const ESTADO = `(async function () {
   const ir = (id) => edge.evaluar(`document.querySelector('.mn-sec[data-sec="${id}"]').scrollIntoView({ block: 'start' }); true`);
   try {
     const esperado = {
-      ALMACEN: { lecciones: ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'casos', 'prueba'], equipo: false },
-      ADMIN: { lecciones: ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'casos', 'prueba'], equipo: true },
+      ALMACEN: { lecciones: ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'recibir', 'ciclico', 'casos', 'prueba'], equipo: false },
+      ADMIN: { lecciones: ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'recibir', 'ciclico', 'casos', 'prueba'], equipo: true },
       COMPRAS: { lecciones: ['como-usar', 'idea', 'pantalla', 'casos', 'prueba'], equipo: false },
     };
     for (const rol of Object.keys(esperado)) {
@@ -63,7 +63,7 @@ const ESTADO = `(async function () {
       comprobar(rol + ': nada raro escrito ni desbordado', !e.raro && !e.desborda);
       if (rol === 'ALMACEN') {
         for (const id of ['inicio', 'idea', 'pantalla', 'tareas', 'contar']) { await ir(id); await espera(500); await foto('almacen-' + id); }
-        await fig('tarea'); await espera(400); await foto('almacen-tarea');
+        for (const id of ['tarea', 'recepcion', 'recepcion_confirmar', 'ciclico']) { await fig(id); await espera(450); await foto('almacen-' + id); }
         // Aprender una lección, responder los cinco casos y la prueba
         await edge.evaluar(`document.querySelector('[data-accion="aprendi"][data-id="como-usar"]').click(); true`);
         await espera(400);
@@ -71,7 +71,7 @@ const ESTADO = `(async function () {
         await edge.evaluar(`${JSON.stringify(BUENAS_PRUEBA)}.forEach((v, i) => document.querySelector('input[name="mnP' + i + '"][value="' + v + '"]').click()); document.querySelector('[data-accion="calificar"]').click(); true`);
         await espera(500);
         const f = await edge.evaluar(`({ avance: document.getElementById('mnAvance').innerText, resultado: document.querySelector('[data-resultado]').innerText, mio: document.getElementById('mnMiAvance').innerText, palomitas: document.querySelectorAll('[data-ok]').length })`);
-        comprobar('aprender, casos y prueba: el avance sube a 3 de 7', /3 de 7/.test(f.avance), f.avance);
+        comprobar('aprender, casos y prueba: el avance sube a 3 de 9', /3 de 9/.test(f.avance), f.avance);
         comprobar('la prueba con todo bien queda aprobada', /Aprobada/.test(f.resultado) && /100 %/.test(f.resultado), f.resultado);
         comprobar('Mi avance dice el puntaje de la prueba', /prueba final: 100 %/.test(f.mio), f.mio.slice(0, 80));
         await ir('casos'); await espera(300); await foto('almacen-casos');
@@ -79,7 +79,7 @@ const ESTADO = `(async function () {
         // Al volver a abrir, el avance sigue (lo guardó el servidor de mentira)
         await edge.abrir(PAGINA + '?rol=' + rol);
         const g = await edge.evaluar(`document.getElementById('mnAvance').innerText`);
-        comprobar('al volver a abrir, el avance sigue', /3 de 7/.test(g), g);
+        comprobar('al volver a abrir, el avance sigue', /3 de 9/.test(g), g);
         // Buscar
         const b = await edge.evaluar(`(function () { const q = document.querySelector('.mn-q'); q.value = 'paquetes'; q.dispatchEvent(new Event('input', { bubbles: true })); return Array.prototype.slice.call(document.querySelectorAll('.mn-sec')).filter((s) => !s.hidden && !s.classList.contains('mn-fuera')).map((s) => s.getAttribute('data-sec')); })()`);
         comprobar('buscar «paquetes» encuentra la lección de contar', b.indexOf('contar') >= 0 && b.indexOf('pantalla') < 0, b.join(','));
@@ -88,7 +88,7 @@ const ESTADO = `(async function () {
         await edge.abrir(PAGINA + '?rol=' + rol);
         const m = await edge.evaluar(ESTADO);
         comprobar('celular: no desborda a lo ancho y las fotos cargan', !m.desborda && m.figuras.filter((x) => !x.oculta).every((x) => x.cargada), JSON.stringify(m.figuras));
-        for (const id of ['pantalla', 'tareas', 'tarea', 'conteo']) { await fig(id); await espera(500); await foto('celular-' + id); }
+        for (const id of ['pantalla', 'tareas', 'tarea', 'conteo', 'recepcion', 'recepcion_confirmar', 'ciclico']) { await fig(id); await espera(500); await foto('celular-' + id); }
       }
       if (rol === 'ADMIN') {
         await ir('avance-mio');
