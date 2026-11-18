@@ -103,7 +103,7 @@ const evento = () => ({ preventDefault() {} });
 test('la pantalla conserva lo que el cliente busca por id', () => {
   const ids = ['modalLogin', 'user', 'pass', 'loginError', 'loginBtn', 'loginVer',
     'loginPanelEntrar', 'loginPanelClave', 'accesoLink', 'accesoQuien', 'accesoPedirBtn', 'accesoConCodigo', 'accesoCodigo', 'accesoClave',
-    'accesoVer', 'accesoGuardarBtn', 'accesoYaTengo', 'accesoOtro', 'accesoAviso'];
+    'accesoVer', 'accesoGuardarBtn', 'accesoYaTengo', 'accesoOtro', 'accesoAviso', 'accesoSub', 'accesoPista'];
   for (const id of ids) {
     assert.strictEqual((modal.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1, 'id ' + id);
   }
@@ -313,6 +313,7 @@ test('«¿Primera vez o se te olvidó la clave?» abre el panel con el usuario q
   assert.strictEqual(n.el('accesoQuien').value, 'uno@prueba.test');
   assert.ok(n.oculto('loginError'), 'el error de antes no se arrastra');
   assert.ok(n.oculto('accesoConCodigo') && !n.oculto('accesoPedirBtn') && !n.oculto('accesoYaTengo') && n.oculto('accesoOtro'), 'primero solo se pide el código');
+  assert.ok(n.oculto('accesoPista') && !n.oculto('accesoSub'));
 });
 
 test('pedir el código: llama al servidor con lo escrito y enseña dónde poner el código y la clave nueva', () => {
@@ -329,6 +330,7 @@ test('pedir el código: llama al servidor con lo escrito y enseña dónde poner 
   assert.strictEqual(n.el('accesoAviso').innerText, 'Si el usuario está registrado, le llegará un código a su correo.');
   assert.ok(!n.oculto('accesoAviso') && n.oculto('loginError'), 'es un aviso, no un error');
   assert.strictEqual(n.el('accesoCodigo').enfocado, 1, 'el cursor queda en el código');
+  assert.ok(!n.oculto('accesoPista') && n.oculto('accesoSub'), 'y se dice qué hacer si no llega');
 });
 
 test('pedir el código sin escribir quién, o con el servidor diciendo que no: se dice en rojo y no se avanza', () => {
@@ -429,5 +431,9 @@ test('«Volver» regresa a «Iniciar sesión» y borra el código y la clave que
   assert.strictEqual(n.el('accesoCodigo').value, '');
   assert.strictEqual(n.el('accesoClave').value, '');
   assert.strictEqual(n.el('accesoClave').type, 'password');
-  assert.ok(n.oculto('accesoAviso') && n.oculto('loginError'));
+  assert.ok(n.oculto('accesoAviso') && n.oculto('loginError') && n.oculto('accesoPista'));
+});
+
+test('la pista de «¿No llega?» no dice si el usuario existe: es la misma para todos y no trae cifras', () => {
+  assert.ok(modal.includes('<p id="accesoPista" class="hidden mt-1 text-xs text-slate-500">¿No llega? Mira en «no deseado» o pídelo con tu usuario.</p>'));
 });

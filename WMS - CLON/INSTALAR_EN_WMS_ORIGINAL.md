@@ -2168,24 +2168,48 @@ No hay archivo nuevo. Cambian cuatro:
 - **Un usuario nuevo:** se agrega su fila con `Password` vacío y su correo en
   `EmailNotificacion`, y él crea su clave con el código. Hasta que el código esté
   encendido, se le sigue escribiendo una clave como hoy.
-- **Dos usuarios con el mismo correo** reciben el código en ese buzón: lo piden
-  con su usuario.
+- **Dos usuarios con el mismo correo** reciben el código en ese buzón, pero lo
+  tienen que pedir **con su usuario**: si escriben el correo, el WMS no sabe para
+  cuál de los dos es y no envía nada. Además, quien comparte buzón puede cambiarle
+  la clave al otro; lo sano es un correo por persona.
 - **El clon tiene su propio secreto.** Si se vuelve a copiar `WMS_Usuarios` del
   original al clon, las huellas copiadas no sirven en el clon: se entra con la
   clave en texto (si la fila no trae huella) o se crea una con el código.
 - **Lo que no cambia todavía** (pasos 4 y 5): la sesión no vence por inactividad
   ni tiene latido, y la mayoría de las funciones del servidor no piden el token.
 
+### Si a alguien no le llega el código
+
+La pantalla contesta siempre lo mismo («Si el usuario está registrado, le llegará
+un código a su correo») para no decir quién existe; debajo trae la pista «¿No
+llega? Mira en "no deseado" o pídelo con tu usuario». **El motivo de verdad queda
+en la hoja `WMS_Log_Accesos`,** en el último renglón de esa hora:
+
+| Evento | Detalle | Qué hacer |
+|---|---|---|
+| `CODIGO_ENVIADO` | a su correo / a la dirección de prueba | Salió. Mirar «no deseado», o a qué dirección apunta `ACCESO_CORREO_PRUEBA`. El correo lo envía la cuenta que publica el WMS. |
+| `CODIGO_SIN_ENVIAR` | el correo que se escribió lo comparten los usuarios … | Pedirlo con el usuario, no con el correo. |
+| `CODIGO_SIN_ENVIAR` | no se reconoció el usuario o el correo que se escribió | Está mal escrito, o ese usuario no está en `WMS_Usuarios`. |
+| `CODIGO_SIN_ENVIAR` | el usuario está inactivo | Activarlo en la hoja. |
+| `CODIGO_SIN_ENVIAR` | sin un correo válido | Corregir su `EmailNotificacion` (una sola dirección). |
+| `CODIGO_SIN_ENVIAR` | tope del día del usuario / tope del WMS | Esperar: son 3 por persona y 20 por hora en total. |
+| `CODIGO_SIN_ENVIAR` | queda poca cuota de correo | La cuenta agotó sus correos del día; mañana vuelve. |
+| `CODIGO_ERROR` | (el error) | Falló el envío; el detalle dice por qué. |
+
+Si no hay ningún renglón, el pedido no llegó al servidor o el código está apagado
+(`ACCESO_CODIGO_ACTIVO` debe decir `SI`). Lo que la persona escribió no se anota
+nunca: podría ser su clave, por error.
+
 ### Cómo se prueba
 
-- `node --test pruebas_wms/acceso.test.js`: 41 pruebas que corren el `Auth.js`
+- `node --test pruebas_wms/acceso.test.js`: 46 pruebas que corren el `Auth.js`
   de verdad con un Apps Script de mentira y una hoja de usuarios inventada (nunca
   la real). Cuidan la huella y la conversión, el mensaje único, la espera, la
   sesión, el código con sus topes, que un tropiezo de la hoja no deje a nadie
   fuera, y que ni la instantánea de Drive ni la bitácora lleven secretos.
-- `node --test pruebas_wms/login.test.js`: 26 pruebas del cliente (la pantalla,
+- `node --test pruebas_wms/login.test.js`: 27 pruebas del cliente (la pantalla,
   entrar, retomar la sesión al refrescar, el panel «Crea tu clave»).
-- Con las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`): 198.
+- Con las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`): 204.
 - **Lo que las pruebas no ven** y hay que mirar en el clon: que entrar siga
   funcionando con una clave de verdad, que aparezcan las seis columnas y la huella
   en la fila de quien entró, que refrescar no saque al usuario, y cuánto tarda

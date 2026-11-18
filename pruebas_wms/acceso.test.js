@@ -458,6 +458,57 @@ test('quince intentos de código al día para lo mismo que se escribió', () => 
   assert.match(w.gas.ctx.accesoRestablecerClave('no-existe', '111111', 'Buena1234').msg, /^Demasiados intentos/);
 });
 
+// ── Por qué no salió un código: la pantalla no lo dice, la bitácora sí ───────
+
+test('pedir el código con un correo compartido: la pantalla contesta igual y la bitácora dice quiénes lo comparten', () => {
+  const w = wms(CON_CODIGO);
+  igual(w.gas.ctx.accesoSolicitarCodigo('Compartido@Prueba.test'), { success: true, msg: CODIGO_GENERICO });
+  assert.strictEqual(w.gas.correos.length, 0, 'no se sabe para cuál de los dos es: no sale nada');
+  igual(w.log().map((r) => [r[1], String(r[2]), r[3]]), [
+    ['CODIGO_SIN_ENVIAR', '', 'el correo que se escribió lo comparten los usuarios 20 y 21: se pide con el usuario'],
+  ]);
+  w.pasan(1.1);
+  igual(w.gas.ctx.accesoSolicitarCodigo('20'), { success: true, msg: CODIGO_GENERICO });
+  assert.strictEqual(w.gas.correos.length, 1, 'con el usuario sí sale');
+});
+
+test('cada pedido que no envía deja su motivo en la bitácora, sin lo que se escribió', () => {
+  const w = wms(CON_CODIGO);
+  w.poner('ADM', 'EmailNotificacion', 'sin arroba');
+  for (const quien of ['alguien-que-no-existe', 'nadie@prueba.test', '9', 'ADM']) w.gas.ctx.accesoSolicitarCodigo(quien);
+  igual(w.log().map((r) => [r[1], String(r[2]), r[3]]), [
+    ['CODIGO_SIN_ENVIAR', '', 'no se reconoció el usuario o el correo que se escribió'],
+    ['CODIGO_SIN_ENVIAR', '', 'no se reconoció el usuario o el correo que se escribió'],
+    ['CODIGO_SIN_ENVIAR', '9', 'el usuario está inactivo'],
+    ['CODIGO_SIN_ENVIAR', 'ADM', 'sin un correo válido'],
+  ]);
+  const texto = JSON.stringify(w.log());
+  assert.ok(!texto.includes('alguien-que-no-existe') && !texto.includes('nadie@prueba.test'), 'lo que alguien escribió (podría ser su clave, por error) no se anota');
+});
+
+test('si el correo no se pudo enviar, la bitácora dice a quién y por qué; la pantalla contesta igual', () => {
+  const w = wms(CON_CODIGO);
+  w.gas.ctx.MailApp.sendEmail = () => { throw new Error('Servicio no disponible: Correo'); };
+  igual(w.gas.ctx.accesoSolicitarCodigo('30'), { success: true, msg: CODIGO_GENERICO });
+  igual(w.log().map((r) => [r[1], String(r[2]), r[3]]), [['CODIGO_ERROR', '30', 'Servicio no disponible: Correo']]);
+});
+
+test('los pedidos que no se reconocen no llenan la bitácora: treinta renglones por hora', () => {
+  const w = wms(CON_CODIGO);
+  for (let i = 0; i < 45; i++) w.gas.ctx.accesoSolicitarCodigo('inventado-' + i);
+  assert.strictEqual(w.log().length, 30);
+});
+
+test('un correo que tienen un usuario activo y otro inactivo es del activo', () => {
+  const w = wms(CON_CODIGO);
+  w.poner('21', 'Activo', false);
+  assert.strictEqual(w.entrar('compartido@prueba.test', 'a20-texto').user.id, '20');
+  igual(w.gas.ctx.accesoSolicitarCodigo('compartido@prueba.test'), { success: true, msg: CODIGO_GENERICO });
+  assert.strictEqual(w.gas.correos.length, 1);
+  assert.match(String(w.celda('20', 'CodigoHash')), /^c1\$50\$/);
+  assert.strictEqual(w.celda('21', 'CodigoHash'), '');
+});
+
 // ── Lo que no sale ───────────────────────────────────────────────────────────
 
 test('la instantánea de Drive no lleva nada del acceso', () => {

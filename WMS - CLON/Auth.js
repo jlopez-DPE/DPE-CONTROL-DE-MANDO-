@@ -50,6 +50,7 @@ var ACCESO_CODIGOS_USUARIO_DIA = 3;    // pedidos por usuario al día
 var ACCESO_CODIGOS_HORA = 20;          // pedidos por hora en todo el WMS
 var ACCESO_CODIGOS_DIA = 100;          // pedidos por día en todo el WMS
 var ACCESO_CUOTA_RESERVA = 30;         // correos del día que se dejan para los avisos del WMS
+var ACCESO_LOG_SIN_USUARIO_HORA = 30;  // renglones por hora en la bitácora de pedidos que no se reconocieron
 var ACCESO_CLAVE_MIN = 8;
 var ACCESO_MSG_FALLO = 'Usuario o clave incorrectos.';
 var ACCESO_MSG_CODIGO = 'Si el usuario está registrado, le llegará un código a su correo.';
@@ -124,20 +125,31 @@ function _accesoCelda_(L, fila, nombre) {
   return c >= 0 && L.data[fila][c] != null ? L.data[fila][c] : '';
 }
 
+/** Las filas de los usuarios que tienen ese correo (ninguna si lo escrito no es un correo). */
+function _accesoFilasDeCorreo_(L, entrada) {
+  var T = String(entrada == null ? '' : entrada).toUpperCase().trim(), iCorreo = L.col('EMAILNOTIFICACION'), filas = [];
+  if (iCorreo < 0 || T.indexOf('@') < 1) return filas;
+  for (var i = 1; i < L.data.length; i++) {
+    if (String(L.data[i][iCorreo] || '').toUpperCase().trim() === T) filas.push(i);
+  }
+  return filas;
+}
+
 /**
  * La fila del usuario que alguien escribió en el acceso: por su usuario o por su correo. Devuelve -1 si no está.
- * Un correo que comparten dos usuarios no identifica a ninguno.
+ * Un correo que comparten dos usuarios activos no identifica a ninguno (si solo uno de ellos está activo, es ese).
  */
 function _accesoBuscar_(L, entrada) {
   var T = String(entrada == null ? '' : entrada).toUpperCase().trim();
   if (!T) return -1;
-  var iCorreo = L.col('EMAILNOTIFICACION'), porCorreo = [];
   for (var i = 1; i < L.data.length; i++) {
     var id = String(L.data[i][0] == null ? '' : L.data[i][0]).toUpperCase().trim();
     if (id !== '' && id === T) return i;
-    if (iCorreo >= 0 && T.indexOf('@') > 0 && String(L.data[i][iCorreo] || '').toUpperCase().trim() === T) porCorreo.push(i);
   }
-  return porCorreo.length === 1 ? porCorreo[0] : -1;
+  var porCorreo = _accesoFilasDeCorreo_(L, T);
+  if (porCorreo.length === 1) return porCorreo[0];
+  var activos = porCorreo.filter(function (f) { return _accesoActivo_(L.data[f][5]); });
+  return activos.length === 1 ? activos[0] : -1;
 }
 
 function _accesoFilaDeId_(L, id) {
@@ -409,8 +421,18 @@ function accesoSolicitarCodigo(entrada) {
 
     var L = _accesoLibro_();
     var fila = L ? _accesoBuscar_(L, t) : -1;
-    if (fila < 1 || !_accesoActivo_(L.data[fila][5])) return resp;
+    // En la pantalla se contesta lo mismo, pero en la bitácora queda por qué no salió el código (nunca lo que se escribió).
+    if (fila < 1) {
+      var deEseCorreo = L ? _accesoFilasDeCorreo_(L, t).filter(function (f) { return _accesoActivo_(L.data[f][5]); }) : [];
+      if (_accesoCupo_('acc_lg', ACCESO_LOG_SIN_USUARIO_HORA, 3600)) {
+        _accesoLog_('CODIGO_SIN_ENVIAR', '', deEseCorreo.length > 1
+          ? 'el correo que se escribió lo comparten los usuarios ' + deEseCorreo.map(function (f) { return String(L.data[f][0]).trim(); }).join(' y ') + ': se pide con el usuario'
+          : 'no se reconoció el usuario o el correo que se escribió');
+      }
+      return resp;
+    }
     var id = String(L.data[fila][0]).trim();
+    if (!_accesoActivo_(L.data[fila][5])) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'el usuario está inactivo'); return resp; }
     var correo = String(_accesoCelda_(L, fila, 'EMAILNOTIFICACION') || '').trim();
     if (!/^[^@\s,;]+@[^@\s,;]+\.[A-Za-z]{2,}$/.test(correo)) { _accesoLog_('CODIGO_SIN_ENVIAR', id, 'sin un correo válido'); return resp; }
     var dia = _accesoDia_();
@@ -432,7 +454,7 @@ function accesoSolicitarCodigo(entrada) {
     MailApp.sendEmail({ to: prueba || correo, subject: (prueba ? '[prueba · usuario ' + id + '] ' : '') + m.asunto, body: m.texto, htmlBody: m.html, name: 'WMS' });
     _accesoLog_('CODIGO_ENVIADO', id, prueba ? 'a la dirección de prueba' : 'a su correo');
   } catch (e) {
-    _accesoLog_('CODIGO_ERROR', '', String(e && e.message || e).substring(0, 120));
+    _accesoLog_('CODIGO_ERROR', String(id || ''), String(e && e.message || e).substring(0, 120));
   }
   return resp;
 }

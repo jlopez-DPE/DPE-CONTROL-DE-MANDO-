@@ -59,7 +59,7 @@
                 </div>
             </div>
 
-            <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 p-7 sm:p-8">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 p-7 sm:px-8">
 
                 <!-- Panel 1: entrar -->
                 <div id="loginPanelEntrar">
@@ -100,8 +100,10 @@
                     <p id="accesoSub" class="mt-2 text-slate-500">Te mandamos un código a tu correo.</p>
                     <!-- Lo que contesta el servidor al pedir el código ocupa el lugar del renglón de arriba -->
                     <p id="accesoAviso" role="status" class="hidden mt-2 font-bold text-blue-800"></p>
+                    <!-- Con el código ya pedido: qué hacer si no llega (no dice si el usuario existe) -->
+                    <p id="accesoPista" class="hidden mt-1 text-xs text-slate-500">¿No llega? Mira en «no deseado» o pídelo con tu usuario.</p>
 
-                    <form onsubmit="accesoPedirCodigo(event)" class="mt-5 space-y-4">
+                    <form onsubmit="accesoPedirCodigo(event)" class="mt-4 space-y-4">
                         <div>
                             <label for="accesoQuien" class="block text-sm font-bold text-slate-700 mb-1.5">Usuario o correo</label>
                             <input id="accesoQuien" name="usuario" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
@@ -135,7 +137,7 @@
                                 class="w-full rounded-xl bg-blue-700 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-800 active:scale-[0.99] disabled:opacity-70 disabled:cursor-wait">Guardar y entrar</button>
                     </form>
 
-                    <p class="mt-4 flex items-center justify-between gap-4 text-sm">
+                    <p class="mt-3 flex items-center justify-between gap-4 text-sm">
                         <button type="button" onclick="accesoPanel('entrar')" class="font-bold text-slate-600 hover:text-slate-900 hover:underline"><i class="fa-solid fa-arrow-left mr-1"></i>Volver</button>
                         <button type="button" id="accesoYaTengo" onclick="accesoEtapa(true)" class="font-bold text-blue-700 hover:text-blue-900 hover:underline">Ya tengo un código</button>
                         <button type="button" id="accesoOtro" onclick="accesoPedirCodigo(null, true)" class="hidden font-bold text-blue-700 hover:text-blue-900 hover:underline disabled:opacity-60">Enviar otro código</button>
@@ -144,7 +146,7 @@
 
                 <p id="loginError" role="alert" class="hidden mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700"></p>
 
-                <p class="mt-5 text-center text-xs text-slate-500">Nadie de la empresa te pedirá tu clave ni tu código.</p>
+                <p class="mt-4 text-center text-xs text-slate-500">Nadie de la empresa te pedirá tu clave ni tu código.</p>
             </div>
 
             <p class="mt-4 text-[11px] text-slate-400">WMS · Optimar Importaciones · D' Plásticos Edison</p>
@@ -196,6 +198,7 @@
         document.getElementById('accesoPedirBtn').classList.toggle('hidden', !!conCodigo);
         document.getElementById('accesoYaTengo').classList.toggle('hidden', !!conCodigo);
         document.getElementById('accesoOtro').classList.toggle('hidden', !conCodigo);
+        document.getElementById('accesoPista').classList.toggle('hidden', !conCodigo);
     }
 
     // Pide el código. Con el código ya pedido, «Entrar» en el campo del usuario no pide otro: solo lo hace «Enviar otro código».
