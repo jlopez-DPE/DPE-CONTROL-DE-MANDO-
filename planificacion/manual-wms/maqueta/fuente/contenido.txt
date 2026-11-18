@@ -1,0 +1,88 @@
+  const CONTENIDO = [
+    // ============================================================ EMPIEZA AQUÍ
+    '<section class="mn-sec mn-portada" data-sec="inicio" data-ico="🏠" data-corto="Inicio" data-grupo="Empieza aquí">',
+    '<span class="eyebrow">Manual de uso · WMS · Optimar y D\' Plásticos Edison</span>',
+    '<h1>Hola, <span data-nombre></span>. El WMS, explicado fácil.</h1>',
+    '<p>Aquí recibes la mercancía, cuentas el inventario y despachas los pedidos. El WMS te dice <b>qué te toca hoy</b> y guarda ',
+    'lo que hiciste a tu nombre. Este manual te enseña a usarlo con fotos numeradas de las pantallas reales, casos prácticos y una prueba final.</p>',
+    '<div class="mn-rutas">',
+    '<a href="#" data-ir="como-usar"><b>🧭 Es mi primera vez</b>Empieza por «Cómo usar este manual» y sigue en orden.</a>',
+    '<a href="#" data-ir="contar" data-si="conteo"><b>🔢 Cuento el inventario</b>Cómo se anota un conteo para que cuadre a la primera.</a>',
+    '<a href="#" data-ir="casos"><b>🎯 Practicar</b>Casos reales para decidir como en el día a día.</a>',
+    '<a href="#" data-ir="prueba"><b>🏅 Prueba final</b>Comprueba lo que aprendiste.</a>',
+    '</div></section>',
+
+    '<section class="mn-sec" data-sec="como-usar" data-leccion data-ico="📖" data-corto="Cómo usar este manual" data-grupo="Empieza aquí">',
+    '<h2><span class="i">📖</span>Cómo usar este manual</h2><p class="bajada">Tres tipos de ayuda te van a acompañar.</p>',
+    '<ul><li><b>Fotos con números rojos.</b> Cada número señala un botón o un dato; abajo está la lista que explica cada uno. Pasa el ratón (o el dedo) por la lista ',
+    'y el número se ilumina. Si la foto se ve pequeña, pulsa <b>🔍 Ampliar</b>.</li>',
+    '<li><b>Casos prácticos.</b> Situaciones reales donde eliges qué hacer y el manual te dice si acertaste y por qué.</li>',
+    '<li><b>Notas de colores:</b></li></ul>',
+    NOTA('facil', 'Dicho fácil:', 'la idea explicada como para un niño de 10 años.'),
+    NOTA('truco', 'Truco:', 'una forma más rápida de hacerlo.'),
+    NOTA('ojo', 'Cuidado:', 'algo que conviene revisar para no equivocarse.'),
+    NOTA('recuerda', 'Recuerda:', 'una regla importante del WMS.'),
+    NOTA('regla', 'Regla de la casa:', 'cómo se hace algo aquí (recibir, contar, despachar).'),
+    '<h3>Tu avance</h3><p>Al final de cada lección hay un botón <b>✓ Ya lo aprendí</b>. Arriba a la izquierda ves cuántas llevas y cuál sigue. ',
+    'Los casos prácticos y la prueba final guardan tu puntaje. Solo ves las lecciones de las pantallas que tu usuario puede abrir.</p>',
+    '<p>Las fotos usan <b>nombres de personas inventados</b> y cantidades de mentira. La búsqueda 🔎 encuentra cualquier palabra del manual.</p>',
+    '</section>',
+
+    // ============================================================ MI TRABAJO DE CADA DÍA
+    '<section class="mn-sec" data-sec="contar" data-leccion data-pagina="conteo" data-ico="🔢" data-corto="Contar una tarea" data-grupo="Mi trabajo de cada día">',
+    '<h2><span class="i">🔢</span>Contar una tarea</h2><p class="bajada">Cómo se anota un conteo para que cuadre a la primera.</p>',
+    NOTA('facil', 'Dicho fácil:', 'cuentas lo que ves, lo anotas en la unidad correcta y el WMS hace la suma.'),
+    FIG('conteo'),
+    '<ol class="mn-pasos"><li>Abre <b>Mis Tareas</b> y toca el conteo que te asignaron.</li>',
+    '<li><b>Imprime la hoja</b> (Resumen o Detallado). Con eso el conteo queda iniciado.</li>',
+    '<li>Cuenta en el almacén y anota en la hoja.</li>',
+    '<li>En la pantalla, escribe <b>arriba los fardos o cajas completos</b> y <b>abajo los paquetes sueltos</b>.</li>',
+    '<li>Mira el <b>TOTAL</b> de cada renglón. Se guarda solo.</li>',
+    '<li>Cuando termines todos los renglones, pulsa <b>Finalizar</b>.</li></ol>',
+    '<h3>¿Dónde lo escribo?</h3>',
+    '<table class="mn-tabla"><thead><tr><th>Lo que ves en el estante</th><th>Dónde lo escribes</th><th style="width:22%">Lo que suma</th></tr></thead><tbody>',
+    '<tr><td>3 fardos cerrados</td><td>Arriba, en el renglón de FARDOS: <b>3</b></td><td>3</td></tr>',
+    '<tr><td>8 paquetes sueltos</td><td>Abajo, en el renglón de PAQUETES: <b>8</b></td><td>0.8</td></tr>',
+    '<tr><td>Un fardo abierto al que le quedan 4 paquetes</td><td>Abajo, en PAQUETES: <b>4</b></td><td>0.4</td></tr>',
+    '</tbody></table>',
+    NOTA('ojo', 'Cuidado:', '<b>8 paquetes no son 8 fardos.</b> Si un fardo trae 10 paquetes, 8 paquetes son 0.8 fardos. Escríbelos en el renglón de PAQUETES y el WMS hace la cuenta.'),
+    NOTA('truco', 'Truco:', 'puedes escribir una suma. Si hay 12 cajas en un estante y 5 en otro, escribe <b>12+5</b> y el WMS pone 17.'),
+    NOTA('recuerda', 'Recuerda:', 'cuenta lo que hay, no lo que debería haber. Si algo no cuadra, se manda a recontar y no pasa nada.'),
+    NOTA('regla', 'Regla de la casa:', 'la hoja se imprime <b>una sola vez</b>. Imprimirla inicia el conteo, y desde ahí ya no se pueden agregar productos a esa tarea.'),
+    '</section>',
+
+    // ============================================================ PRÁCTICA
+    '<section class="mn-sec" data-sec="casos" data-leccion="auto" data-ico="🎯" data-corto="Casos prácticos" data-grupo="Práctica">',
+    '<h2><span class="i">🎯</span>Casos prácticos</h2><p class="bajada">Elige qué harías. Cuenta tu primera respuesta; puedes repetir el caso para repasar.</p>',
+    '<div data-casos></div></section>',
+
+    '<section class="mn-sec" data-sec="prueba" data-leccion="auto" data-ico="🏅" data-corto="Prueba final" data-grupo="Práctica">',
+    '<h2><span class="i">🏅</span>Prueba final</h2><p class="bajada">Cuatro preguntas. Con <span data-aprobada>80</span> % o más, la apruebas.</p>',
+    '<div class="mn-quiz" data-prueba></div></section>',
+
+    '<section class="mn-sec" data-sec="avance-mio" data-ico="📊" data-corto="Mi avance" data-grupo="Práctica">',
+    '<h2><span class="i">📊</span>Mi avance</h2><div id="mnMiAvance"></div>',
+    '<div data-equipo hidden><h3>El avance del equipo</h3><p class="bajada">Del que menos lleva al que más (para ayudarle).</p>',
+    '<button type="button" class="btn btn-sm btn-outline" data-accion="equipo">Ver el avance del equipo</button><div id="mnEquipo"></div></div>',
+    '</section>'
+  ].join('');
+
+  // ------------------------------------------------------------------ casos y prueba
+  const CASOS = [
+    { e: '📦', t: 'Ocho paquetes sueltos', p: 'En el estante hay 3 fardos cerrados y 8 paquetes sueltos de la misma tapa.',
+      o: ['Escribes 11 arriba.', 'Escribes 3 arriba y 8 abajo, en el renglón de paquetes.', 'Escribes 8 arriba, porque es lo último que contaste.'],
+      ok: 1, r: 'Arriba van los fardos completos y abajo los paquetes. El total queda en 3.8, no en 11.' },
+    { e: '🔁', t: 'Me parece poco', p: 'Contaste 7 cajas y recuerdas haber visto más de esa tapa en otro pasillo.',
+      o: ['Finalizas igual: ya contaste.', 'Vas al otro pasillo, cuentas y sumas antes de finalizar.', 'Pones lo que crees que debería haber.'],
+      ok: 1, r: 'Se cuenta todo lo que hay del producto, esté donde esté. Poner lo que «debería haber» esconde el problema.' },
+    { e: '🖨️', t: 'Falta un producto en la hoja', p: 'Ya imprimiste la hoja y en el estante hay una tapa que no está en la lista.',
+      o: ['Lo anotas a mano y no dices nada.', 'Avisas a tu encargado: con el conteo iniciado ya no se agregan productos.', 'Borras otro producto y pones ese.'],
+      ok: 1, r: '«Agregar Item» solo sirve antes de imprimir. Después, avisa para que se cuente en otra tarea.' }
+  ];
+  const PRUEBA = [
+    { p: 'Los paquetes sueltos se escriben…', o: ['arriba, con los fardos.', 'abajo, en el renglón de paquetes.', 'no se cuentan.'], ok: 1 },
+    { p: 'Si un fardo trae 10 paquetes, 8 paquetes son…', o: ['8 fardos.', '0.8 fardos.', '80 fardos.'], ok: 1 },
+    { p: 'El conteo queda iniciado cuando…', o: ['abres la tarea.', 'imprimes la hoja.', 'pulsas Finalizar.'], ok: 1 },
+    { p: 'Si lo que contaste no cuadra con lo que esperabas…', o: ['pones lo que debería haber.', 'cuentas otra vez y anotas lo que hay.', 'lo dejas en blanco.'], ok: 1 }
+  ];
+

@@ -1,0 +1,35 @@
+<script>
+/* ===========================================================
+   VISTA MANUAL DE USO DEL WMS (Controller_Manual.gs)
+   El mismo manual de la Plataforma Comercial, puesto en el WMS:
+   - Lecciones por pantalla (cada persona ve las de las pantallas
+     que su usuario puede abrir), fotos numeradas de las pantallas
+     REALES (las genera el capturador con datos inventados), casos
+     prácticos, prueba final y avance.
+   - Modo estático (window.MANUAL_ESTATICO): la misma vista en un
+     archivo suelto para imprimir o compartir, sin llamadas al
+     servidor.
+   El motor (índice, búsqueda, fotos, casos, prueba, avance) es el
+   de la Comercial, sin cambios. Lo propio del WMS es: los colores,
+   las cuatro ayudas de abajo y el contenido.
+   =========================================================== */
+
+const VistaManual = (function() {
+  let D = null;                 // webApp_manualInicio (o el modo estático)
+  const IMG = {};               // id -> data URI
+  const est = function() { return (typeof window !== 'undefined' && window.MANUAL_ESTATICO) || null; };
+
+  // ------------------------------------------------------------------ lo que la Comercial trae en su aplicación y el WMS llama de otra forma
+  const runGS = function() { return runGoogleScript.apply(null, arguments); };
+  const getToken = function() { return (typeof currentUser !== 'undefined' && currentUser && currentUser.token) || ''; };
+  const escapeHtml = function(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  const toast = function(msg, tipo) {
+    const t = document.createElement('div');
+    t.className = 'mn-toast' + (tipo === 'error' ? ' error' : '');
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(function() { t.remove(); }, 2600);
+  };
+

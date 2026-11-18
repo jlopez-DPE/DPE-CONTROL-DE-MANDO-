@@ -1,0 +1,26 @@
+  /* -- Propio del WMS: los colores que la Comercial toma de su aplicación, y lo que Tailwind le quita a los títulos, párrafos y listas -- */
+  .mn, .mn-zoom, .mn-toast { --surface: #ffffff; --surface-2: #f8fafc; --border: #e2e8f0; --text: #1e293b; --text-muted: #64748b; --text-subtle: #94a3b8;
+    --accent: #3b82f6; --accent-strong: #1d4ed8; --accent-tint: #eff6ff; --brand-primary: #2563eb;
+    --success: #16a34a; --success-bg: #f0fdf4; --success-text: #15803d; --warning-bg: #fffbeb; --danger: #dc2626; --danger-bg: #fef2f2; --danger-text: #b91c1c;
+    --purple-bg: #f5f3ff; --info-bg: #f0f9ff; --thead-bg: #f1f5f9; --thead-text: #475569; --radius-lg: 14px;
+    --shadow-md: 0 4px 14px rgba(15,23,42,.08); --shadow-sm: 0 1px 3px rgba(15,23,42,.06); }
+  .mn { color: var(--text); }
+  :where(.mn) h1, :where(.mn) h2, :where(.mn) h3 { font-weight: 800; letter-spacing: -.01em; }
+  :where(.mn-sec) p { margin: 10px 0; }
+  :where(.mn-sec) ul { list-style: disc; } :where(.mn-sec) ol { list-style: decimal; }
+  .mn .btn, .mn-zoom .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 10px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .mn .btn-sm, .mn-zoom .btn-sm { padding: 6px 12px; font-size: 12.5px; }
+  .mn .btn-outline { color: var(--accent-strong); border-color: var(--accent); } .mn .btn-outline:hover { background: var(--accent-tint); }
+  .mn .btn-primary { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; } .mn .btn-primary:hover { background: var(--accent-strong); }
+  .mn .form-input { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13.5px; background: var(--surface); color: var(--text); outline: none; }
+  .mn .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+  .mn .alert { border-radius: 12px; padding: 11px 14px; margin: 0 0 14px; font-size: 13.5px; }
+  .mn .alert-info { background: var(--info-bg); } .mn .alert-danger { background: var(--danger-bg); color: var(--danger-text); }
+  .mn .text-muted { color: var(--text-muted); }
+  .mn .spinner { width: 26px; height: 26px; border: 3px solid var(--border); border-top-color: var(--brand-primary); border-radius: 50%; animation: mnGira 1s linear infinite; margin: 10px 0; }
+  @keyframes mnGira { to { transform: rotate(360deg); } }
+  .mn-toast { position: fixed; right: 18px; bottom: 18px; z-index: 95; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13.5px; font-weight: 700;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .mn-toast.error { background: #b91c1c; }
+  /* -- De aquí en adelante, los estilos de la Comercial -- */
