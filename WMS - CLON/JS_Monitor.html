@@ -2836,6 +2836,13 @@
     const pkChip = (activo, onclick, texto, n) => `<button onclick="${onclick}" class="text-[11px] px-2.5 py-1 rounded-full border font-bold whitespace-nowrap transition ${activo
         ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}">${pkEsc(texto)}${n === undefined ? '' : ` <span class="font-mono ${activo ? '' : 'text-slate-400'}">${n}</span>`}</button>`;
     const pkBarra = (pct, color) => `<div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-1.5 rounded-full ${color}" style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
+    // La barra de carga de un packing: se llena hasta donde se cargó. Verde = líneas cargadas completas; azul = cargadas
+    // a medias; lo que queda vacío = líneas que no se cargaron.
+    const pkBarraCarga = (lineas, medias, nada) => {
+        const completas = Math.max(0, lineas - medias - nada), ancho = n => lineas ? Math.max(0, Math.min(100, Math.round(1000 * n / lineas) / 10)) : 0;
+        return `<div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden flex" title="${lineas - nada} de ${lineas} líneas cargadas: ${completas} completa${completas === 1 ? '' : 's'}${medias ? ' y ' + medias + ' a medias' : ''}${nada ? ' · ' + nada + ' sin cargar' : ''}">` +
+            `<div class="h-2 bg-emerald-500" style="width:${ancho(completas)}%"></div>${medias ? `<div class="h-2 bg-blue-400" style="width:${ancho(medias)}%"></div>` : ''}</div>`;
+    };
     const PK_BTN_ON = 'text-[11px] px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition bg-blue-600 text-white hover:bg-blue-500 shadow';
     const PK_BTN_OFF = 'text-[11px] px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition bg-slate-100 text-slate-400';
     const PK_BTN = 'text-[11px] px-2.5 py-1 rounded-full border font-bold whitespace-nowrap transition bg-white text-slate-600 border-slate-300 hover:bg-slate-50';
@@ -3173,10 +3180,12 @@
             <button onclick="pkSinChofer()" class="ml-1 text-slate-300 hover:text-white" title="Ver todos los choferes"><i class="fa-solid fa-xmark"></i></button></span>` : '';
         const ver = v.todo ? lista : lista.slice(0, PK_TOPE_LISTA);
         const filas = ver.map(p => {
-            const i = A.listaPk.indexOf(p), pct = pkPct(p.nada, p.lineas), incompletas = pkPct(p.nada + p.medias, p.lineas);
+            // La barra se llena hasta donde se cargó y el porcentaje dice lo mismo: las líneas en las que se cargó algo
+            // (es el inverso de «no cargado», que es cargar cero). Lo cargado a medias va dentro, en azul, y se dice al lado.
+            const i = A.listaPk.indexOf(p), pct = pkPct(Math.max(0, p.lineas - p.nada), p.lineas);
             const carga = !p.cerrado ? pkBadge(p.anulado ? PK_CARGA['ANULADA'] : PK_CARGA['ABIERTO'])
-                : (!p.nada && !p.medias) ? pkBadge(PK_CARGA['COMPLETA'])
-                : `<div class="flex items-center gap-2">${pkBarra(incompletas, 'bg-amber-400')}<span class="text-[11px] text-slate-600 whitespace-nowrap">${p.nada ? pct + '% · ' + p.nada + ' sin cargar' : ''}${p.nada && p.medias ? ' · ' : ''}${p.medias ? p.medias + ' a medias' : ''}</span></div>`;
+                : !p.lineas ? pkRaya
+                : `<div class="flex items-center gap-2">${pkBarraCarga(p.lineas, p.medias, p.nada)}<span class="text-[11px] text-slate-600 whitespace-nowrap"><span class="font-bold text-slate-800">${pct}%</span>${p.nada ? ' · ' + p.nada + ' sin cargar' : ''}${p.medias ? ' · ' + p.medias + ' a medias' : ''}</span></div>`;
             return `<tr class="border-t border-slate-100 hover:bg-slate-50 cursor-pointer" onclick="pkAbrir('packing',${i})" title="Ver sus pedidos y líneas">
                 <td class="pl-3 py-2 text-xs text-slate-500 whitespace-nowrap">${pkEsc(pkDdMm(p.fecha))}</td>
                 <td class="py-2 px-2 text-sm font-semibold text-slate-800 font-mono">#${pkEsc(p.id)}</td>
@@ -3190,7 +3199,7 @@
             </tr>`;
         }).join('');
         return `<div class="flex flex-wrap items-center gap-1.5 mb-3">${deChofer}${chips}</div>
-            ${pkTabla(pkTh('Fecha') + pkTh('Packing') + pkTh('Alm') + pkTh('Chofer') + pkTh('Pedidos', 1) + pkTh('Líneas', 1) + pkTh('Carga') + pkTh(''), filas, 'Ningún packing en este filtro.')}
+            ${pkTabla(pkTh('Fecha') + pkTh('Packing') + pkTh('Alm') + pkTh('Chofer') + pkTh('Pedidos', 1) + pkTh('Líneas', 1) + pkTh('Cargado') + pkTh(''), filas, 'Ningún packing en este filtro.')}
             ${pkPie(ver.length, lista.length, 'packing')}`;
     }
 

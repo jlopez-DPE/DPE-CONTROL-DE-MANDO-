@@ -229,7 +229,16 @@ const idx = (codigo) => m.api.vista().agg.listaProd.findIndex((x) => x.codigo ==
   m.api.ir('packings'); h = m.html();
   comprobar('packing list: seis packing, el más nuevo primero', filasDe(h, 'pkAbrir') === 6 && h.indexOf('#1006') < h.indexOf('#1003') && limpio(h));
   comprobar('packing list: lleva chofer y camión, escapados', /CHOFER UNO/.test(h) && /CAMION A/.test(h));
-  comprobar('packing list: dice lo que no se cargó y lo que fue a medias', /33\.3% · 1 sin cargar · 1 a medias/.test(texto(h)) && /66\.7% · 2 sin cargar/.test(texto(h)), texto(h).match(/\d[\d.]*% · [^#]{5,40}/g) + '');
+  // La barra se llena hasta donde se cargó y el porcentaje dice lo mismo: líneas con algo cargado (lo contrario de cargar cero).
+  comprobar('packing list: el porcentaje dice cuánto se cargó, y al lado lo que no se cargó y lo que fue a medias',
+    /66\.7% · 1 sin cargar · 1 a medias/.test(texto(h)) && /33\.3% · 2 sin cargar /.test(texto(h)), texto(h).match(/\d[\d.]*% · [^#]{5,40}/g) + '');
+  comprobar('packing list: la barra va en verde lo cargado completo y en azul lo que fue a medias, y termina donde dice el porcentaje',
+    /title="2 de 3 líneas cargadas: 1 completa y 1 a medias · 1 sin cargar"><div class="h-2 bg-emerald-500" style="width:33\.3%"><\/div><div class="h-2 bg-blue-400" style="width:33\.3%"><\/div><\/div>/.test(h), (h.match(/title="2 de 3[^>]*>.{0,160}/) || [''])[0]);
+  comprobar('packing list: sin líneas a medias no hay tramo azul',
+    /title="1 de 3 líneas cargadas: 1 completa · 2 sin cargar"><div class="h-2 bg-emerald-500" style="width:33\.3%"><\/div><\/div>/.test(h));
+  comprobar('packing list: el que se cargó completo lleva la barra llena y dice 100%',
+    /líneas cargadas: \d+ completas?"><div class="h-2 bg-emerald-500" style="width:100%"><\/div><\/div><span[^>]*><span[^>]*>100%<\/span><\/span>/.test(h), (h.match(/style="width:100%">.{0,120}/) || ['ninguna barra llena'])[0]);
+  comprobar('packing list: la columna se llama «Cargado»', />Cargado<\/th>/.test(h) && !/>Carga<\/th>/.test(h));
   comprobar('packing list: marca el abierto, el anulado, la sobreventa y la alerta', />Abierto</.test(h) && />Anulada</.test(h) && /1 sobreventa</.test(h) && /1 alerta</.test(h));
   [['todos', 6], ['incompletos', 3], ['alertas', 1], ['sobre', 1], ['abiertos', 1]].forEach(([f, n]) => {
     m.api.filtroPk(f);
