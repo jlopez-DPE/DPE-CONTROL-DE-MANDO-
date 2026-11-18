@@ -1,43 +1,105 @@
-<div id="modalLogin" class="fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4 backdrop-blur-sm hidden">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-8 text-center border border-slate-200 relative overflow-hidden">
-        
-        <div class="absolute top-0 left-0 w-full h-2 bg-blue-600"></div>
+<!--
+  ACCESO DEL WMS (18/11/2026, paso 1: solo la pantalla).
+  A la izquierda, el panel de la plataforma (en celular se recoge en una franja); a la derecha, la tarjeta para entrar.
+  Se entra igual que antes: doLogin(event) -> verificarCredenciales(usuario, clave). Los id que usa Global_JS no cambian:
+  modalLogin, user, pass, loginError; se agrega loginBtn (el botón, para decir «Entrando…»).
+-->
+<div id="modalLogin" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-50">
+    <div class="min-h-full lg:flex">
 
-        <div class="bg-blue-600 text-white w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6 text-2xl shadow-lg ring-4 ring-blue-50">
-            <i class="fa-solid fa-user-lock"></i>
-        </div>
-        
-        <h2 class="text-2xl font-bold text-slate-800 mb-2">Acceso WMS V10</h2>
-        <p class="text-slate-500 text-xs mb-8">Ingrese sus credenciales operativas</p>
-        
-        <form onsubmit="doLogin(event)" class="space-y-4 text-left">
-            <div>
-                <label class="text-[10px] uppercase font-bold text-slate-400 ml-1">Usuario ID</label>
-                <div class="relative">
-                    <input id="user" class="w-full border-slate-200 border bg-slate-50 rounded-xl p-3.5 pl-10 outline-none focus:border-blue-500 focus:bg-white transition text-sm font-bold text-slate-700" placeholder="Ej: admin" required>
-                    <i class="fa-solid fa-user absolute left-3.5 top-4 text-slate-400"></i>
+        <!-- El panel de la plataforma (pantallas grandes) -->
+        <aside class="hidden lg:flex lg:w-[52%] flex-col justify-center text-white px-12 xl:px-16 py-8 2xl:py-12"
+               style="background-color:#1e2350; background-image: radial-gradient(circle at 100% 0%, rgba(140,35,62,.85), transparent 44%), radial-gradient(circle at 0% 100%, rgba(38,112,72,.6), transparent 40%), radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px); background-size: auto, auto, 18px 18px;">
+            <div class="max-w-xl">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-indigo-600 ring-1 ring-white/20 shadow-lg flex items-center justify-center text-xl 2xl:text-2xl"><i class="fa-solid fa-warehouse"></i></div>
+                    <span class="text-xs font-bold tracking-[0.2em] text-indigo-100">OPTIMAR IMPORTACIONES · D PLÁSTICOS EDISON</span>
+                </div>
+
+                <span class="inline-block mt-6 2xl:mt-9 text-xs font-bold tracking-widest border border-white/30 rounded-full px-4 py-2">OPERACIONES · RECEPCIÓN, CONTEOS Y DESPACHO</span>
+                <h1 class="mt-4 2xl:mt-5 text-4xl 2xl:text-5xl font-extrabold tracking-tight leading-tight">Plataforma Operativa WMS</h1>
+                <p class="mt-3 2xl:mt-4 text-base 2xl:text-lg text-indigo-100 leading-relaxed">Cada día, lo que toca: qué recibir, qué contar, qué despachar y qué revisar.</p>
+
+                <ul class="mt-6 2xl:mt-9 space-y-3.5 2xl:space-y-5">
+                    <li class="flex items-start gap-4">
+                        <span class="w-10 h-10 2xl:w-11 2xl:h-11 shrink-0 rounded-xl border border-white/25 bg-white/5 flex items-center justify-center"><i class="fa-solid fa-truck-ramp-box"></i></span>
+                        <span><span class="block font-bold">Recepción</span><span class="block text-sm text-indigo-100">Camiones, conteo a ciegas y diferencias.</span></span>
+                    </li>
+                    <li class="flex items-start gap-4">
+                        <span class="w-10 h-10 2xl:w-11 2xl:h-11 shrink-0 rounded-xl border border-white/25 bg-white/5 flex items-center justify-center"><i class="fa-solid fa-clipboard-check"></i></span>
+                        <span><span class="block font-bold">Conteos</span><span class="block text-sm text-indigo-100">Cíclicos, recuentos y lo que quedó sin cerrar.</span></span>
+                    </li>
+                    <li class="flex items-start gap-4">
+                        <span class="w-10 h-10 2xl:w-11 2xl:h-11 shrink-0 rounded-xl border border-white/25 bg-white/5 flex items-center justify-center"><i class="fa-solid fa-truck-fast"></i></span>
+                        <span><span class="block font-bold">Logística y despacho</span><span class="block text-sm text-indigo-100">Packing list, lo no cargado y lo por facturar.</span></span>
+                    </li>
+                    <li class="flex items-start gap-4">
+                        <span class="w-10 h-10 2xl:w-11 2xl:h-11 shrink-0 rounded-xl border border-white/25 bg-white/5 flex items-center justify-center"><i class="fa-solid fa-chart-line"></i></span>
+                        <span><span class="block font-bold">Monitor y auditoría</span><span class="block text-sm text-indigo-100">Reportes, expediente de producto y documentos.</span></span>
+                    </li>
+                </ul>
+
+                <p class="mt-6 2xl:mt-10 rounded-2xl border border-white/25 bg-white/5 px-5 py-3.5 text-sm leading-relaxed">
+                    <span class="font-bold text-amber-300">Recuerda:</span> tu usuario es personal. Lo que recibes, cuentas y ajustas queda a tu nombre.
+                </p>
+            </div>
+        </aside>
+
+        <!-- El acceso -->
+        <div class="flex-1 flex flex-col items-center justify-center px-5 py-8 sm:p-10">
+
+            <!-- La marca, recogida, en celular y tableta -->
+            <div class="lg:hidden w-full max-w-md mb-6 flex items-center gap-3">
+                <div class="w-12 h-12 shrink-0 rounded-2xl bg-indigo-700 text-white shadow flex items-center justify-center text-xl"><i class="fa-solid fa-warehouse"></i></div>
+                <div>
+                    <p class="text-lg font-extrabold text-slate-800 leading-tight">Plataforma Operativa WMS</p>
+                    <p class="text-xs text-slate-500">Recepción, conteos y despacho</p>
                 </div>
             </div>
-            
-            <div>
-                <label class="text-[10px] uppercase font-bold text-slate-400 ml-1">Contraseña</label>
-                <div class="relative">
-                    <input id="pass" type="password" class="w-full border-slate-200 border bg-slate-50 rounded-xl p-3.5 pl-10 outline-none focus:border-blue-500 focus:bg-white transition text-sm font-bold text-slate-700" placeholder="••••••" required>
-                    <i class="fa-solid fa-key absolute left-3.5 top-4 text-slate-400"></i>
-                </div>
+
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 p-7 sm:p-10">
+                <h2 class="text-3xl font-extrabold text-slate-800 tracking-tight">Iniciar sesión</h2>
+                <p class="mt-2 text-slate-500">Entra con tu usuario y tu clave.</p>
+
+                <form onsubmit="doLogin(event)" class="mt-7 space-y-5">
+                    <div>
+                        <label for="user" class="block text-sm font-bold text-slate-700 mb-1.5">Usuario</label>
+                        <input id="user" name="usuario" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
+                               class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                               placeholder="Tu usuario">
+                    </div>
+
+                    <div>
+                        <label for="pass" class="block text-sm font-bold text-slate-700 mb-1.5">Clave</label>
+                        <div class="relative">
+                            <input id="pass" name="clave" type="password" required autocomplete="current-password"
+                                   class="w-full rounded-xl border border-slate-300 bg-white pl-4 pr-24 py-3.5 text-base text-slate-800 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
+                            <button type="button" id="loginVer" onclick="loginVerClave()" aria-controls="pass"
+                                    class="absolute inset-y-0 right-0 px-4 text-sm font-bold text-blue-700 hover:text-blue-900 rounded-r-xl">Mostrar</button>
+                        </div>
+                    </div>
+
+                    <button id="loginBtn" type="submit"
+                            class="w-full rounded-xl bg-blue-700 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-800 active:scale-[0.99] disabled:opacity-70 disabled:cursor-wait">Entrar</button>
+                </form>
+
+                <p id="loginError" role="alert" class="hidden mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700"></p>
+
+                <p class="mt-6 text-center text-xs text-slate-500">Nadie de la empresa te pedirá tu clave.</p>
             </div>
 
-            <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl hover:bg-blue-700 active:scale-95 transition shadow-lg shadow-blue-200">
-                Ingresar al Sistema
-            </button>
-        </form>
-        
-        <p id="loginError" class="text-red-500 text-xs font-bold mt-4 bg-red-50 p-2 rounded-lg hidden border border-red-100 flex items-center justify-center gap-2">
-            <i class="fa-solid fa-circle-exclamation"></i> <span>Error</span>
-        </p>
-        
-        <div class="mt-6 pt-6 border-t border-slate-100">
-            <p class="text-[10px] text-slate-400">WMS Unified System &copy; 2024</p>
+            <p class="mt-6 text-[11px] text-slate-400">WMS · Optimar Importaciones · D' Plásticos Edison</p>
         </div>
     </div>
 </div>
+
+<script>
+    // «Mostrar / Ocultar» la clave. Al volver al acceso (cerrar sesión) la clave queda oculta otra vez.
+    function loginVerClave(ocultar) {
+        const campo = document.getElementById('pass'), boton = document.getElementById('loginVer');
+        if (!campo || !boton) return;
+        const mostrar = ocultar === true ? false : campo.type === 'password';
+        campo.type = mostrar ? 'text' : 'password';
+        boton.innerText = mostrar ? 'Ocultar' : 'Mostrar';
+    }
+</script>

@@ -30,9 +30,21 @@
         e.preventDefault();
         const u = document.getElementById('user').value;
         const p = document.getElementById('pass').value;
-        showLoader(true); 
-        google.script.run.withSuccessHandler(r => { 
-            showLoader(false); 
+        // Mientras el servidor contesta, el botón lo dice y no se puede pulsar dos veces.
+        const btnLogin = document.getElementById('loginBtn');
+        const errLogin = document.getElementById('loginError');
+        const loginListo = () => { if (btnLogin) { btnLogin.disabled = false; btnLogin.innerText = 'Entrar'; } };
+        if (btnLogin) { btnLogin.disabled = true; btnLogin.innerText = 'Entrando…'; }
+        if (errLogin) errLogin.classList.add('hidden');
+        showLoader(true);
+        google.script.run.withFailureHandler(() => {
+            // Sin esto, un fallo del servidor o de la red dejaba la pantalla esperando para siempre.
+            showLoader(false);
+            loginListo();
+            if (errLogin) { errLogin.innerText = 'No se pudo conectar. Intenta de nuevo.'; errLogin.classList.remove('hidden'); }
+        }).withSuccessHandler(r => {
+            showLoader(false);
+            loginListo();
             if(r.success){
                 currentUser = r.user;
                 document.getElementById('userName').innerText = currentUser.name;
@@ -108,6 +120,7 @@
         document.getElementById('user').value = '';
         document.getElementById('pass').value = '';
         document.getElementById('loginError').classList.add('hidden');
+        if (typeof loginVerClave === 'function') loginVerClave(true);   // la clave vuelve a quedar oculta
         document.getElementById('modalLogin').classList.remove('hidden');
         cacheProveedores = []; cacheProductosCiclico = [];
     }

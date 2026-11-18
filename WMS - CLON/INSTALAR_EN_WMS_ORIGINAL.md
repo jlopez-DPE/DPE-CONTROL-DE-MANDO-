@@ -2027,3 +2027,56 @@ Si el servidor no trae la capa, la pantalla dibuja la tabla de antes.
   las cuatro vistas, cada filtro, marcar, mandar a contar (creado, con omitidos,
   rechazado, sin sesión, cancelado), las dos ventanas, la ayuda, «ver todos», sin
   datos y un servidor sin la capa—. 110 comprobaciones; 124 con datos reales.
+
+---
+
+## 🔐 Acceso del WMS, paso 1: la pantalla (18/11/2026)
+
+La pantalla de acceso cambia de diseño. **Se entra igual que antes:** usuario y
+clave, validados por `verificarCredenciales`. No cambia la hoja de usuarios, ni
+los permisos, ni ninguna función del servidor.
+
+### Qué se ve
+
+- **En computadora,** la pantalla va partida: a la izquierda un panel oscuro con
+  la marca, el nombre «Plataforma Operativa WMS» y sus cuatro partes (Recepción,
+  Conteos, Logística y despacho, Monitor y auditoría); a la derecha la tarjeta
+  «Iniciar sesión». Cabe entera en una laptop de 1366 × 768.
+- **En celular y tableta,** el panel se recoge en una franja con la marca y queda
+  la tarjeta.
+- **La clave se puede ver** con «Mostrar» y vuelve a ocultarse al cerrar sesión.
+- **El botón dice «Entrando…»** y no se puede pulsar dos veces mientras el
+  servidor contesta.
+- **Si el servidor o la red fallan, se dice** («No se pudo conectar. Intenta de
+  nuevo.»). Antes la pantalla se quedaba esperando para siempre.
+- **Antes de entrar no se muestra ninguna cifra del negocio.**
+
+### Qué se instala
+
+No hay archivo nuevo. Cambian dos:
+
+1. **`Modal_Login.html`**, entero. Conserva los id que busca el cliente
+   (`modalLogin`, `user`, `pass`, `loginError`) y agrega `loginBtn`, `loginVer` y
+   la función `loginVerClave`.
+2. **`Global_JS.html`**:
+   - en `doLogin`, el estado del botón, el `withFailureHandler` y quitar el error
+     anterior al volver a intentar;
+   - en `logout`, una línea que deja la clave oculta otra vez.
+
+El título de la página (`WMS DPE Unified v10.1`) no cambia: es el que se
+comprueba al publicar.
+
+### Cómo se prueba
+
+- `node --test pruebas_wms/login.test.js`: nueve pruebas que ejecutan el cliente
+  de verdad con un navegador de mentira. Cuidan que la pantalla conserve sus id y
+  no traiga dependencias nuevas, que entrar siga llamando
+  `verificarCredenciales(usuario, clave)`, el botón «Entrando…», la clave mala,
+  el fallo de red, la entrada buena, «Mostrar» y el cierre de sesión. Corre con
+  las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`: 140).
+
+### Lo que sigue (sin programar)
+
+El paso 1 no arregla la seguridad del acceso: la contraseña sigue en texto en la
+hoja de usuarios, los mensajes dicen si un usuario existe y no hay límite de
+intentos. Eso es el paso 2 en adelante.
