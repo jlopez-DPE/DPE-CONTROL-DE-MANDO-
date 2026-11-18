@@ -31,6 +31,7 @@ const DE_SIEMPRE = { getProveedoresCache: [], getFiltrosDisponibles: [], getSucu
  *   p.usuario      quien entra (id, name, almacenes, rol, vistas…)
  *   p.respuestas   {función del servidor: lo que contesta}
  *   p.arranque     código que corre ya dentro del WMS; al terminar la página pone window.__lista = true
+ *   p.sinEntrar    true = se queda en la pantalla de entrada (para la foto de «Entrar y salir»)
  *   opciones.extra código que corre dentro del servidor falso y puede agregar funciones a RESPUESTAS (lo usa la vista local del manual)
  *   opciones.origen la carpeta del WMS (por defecto, WMS - CLON)
  */
@@ -69,7 +70,7 @@ function pagina(p, opciones) {
 // Entra con el usuario de mentira y hace lo que pida la pantalla. Al terminar, window.__lista = true (lo espera el capturador).
 window.addEventListener('load', function () {
   window.cargarDashboard = function () {};
-  accesoEntrar(${JSON.stringify(usuario)});
+  ${p.sinEntrar ? '// (esta pantalla es la de entrada: no se entra)' : 'accesoEntrar(' + JSON.stringify(usuario) + ');'}
   setTimeout(async function () {
     try { ${p.arranque || ''} } catch (e) { console.error('arranque: ' + e.message); }
     setTimeout(function () { window.__lista = true; }, ${p.reposo || 500});

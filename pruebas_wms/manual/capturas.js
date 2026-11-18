@@ -67,9 +67,11 @@ async function capturar(edge, p) {
   try { capturas = JSON.parse(/<script[^>]*>([\s\S]*?)<\/script>/.exec(fs.readFileSync(archivo, 'utf8'))[1]); } catch (e) { capturas = {}; }
   const edge = await abrirEdge();
   let total = 0;
+  const fallas = [];   // una pantalla que falla no bota las que sí salieron: se anota y se sigue
   try {
     for (const p of lista) {
-      const c = await capturar(edge, p);
+      let c = null;
+      try { c = await capturar(edge, p); } catch (e) { fallas.push(e.message); console.log('ERROR: ' + e.message); continue; }
       console.log(p.id + ': ' + c.w + '×' + c.h + ' · ' + c.marcas.length + ' marcas · ' + c.kb + ' KB');
       total += c.kb;
       delete c.kb;
@@ -87,5 +89,6 @@ async function capturar(edge, p) {
   PANTALLAS.forEach((p) => { if (capturas[p.id]) ordenadas[p.id] = capturas[p.id]; });
   Object.keys(capturas).filter((id) => !ordenadas[id]).forEach((id) => { try { fs.unlinkSync(path.join(WMS, 'ManImg_' + id + '.html')); } catch (e) {} console.log('quitada (ya no está en pantallas.js): ' + id); });
   fs.writeFileSync(archivo, '<script type="application/json" id="manual-capturas">\n' + JSON.stringify(ordenadas, null, 1) + '\n</script>\n');
-  console.log(Object.keys(ordenadas).length + ' fotos en el manual · estas ' + lista.length + ' pesan ' + total + ' KB');
+  console.log(Object.keys(ordenadas).length + ' fotos en el manual · estas ' + (lista.length - fallas.length) + ' pesan ' + total + ' KB');
+  if (fallas.length) { console.log(fallas.length + ' pantalla(s) no salieron: su foto anterior, si la había, sigue igual.'); process.exit(1); }
 })().catch((e) => { console.error('ERROR: ' + e.message); process.exit(1); });

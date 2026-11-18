@@ -24,10 +24,16 @@ const WMS = path.resolve(__dirname, '..', 'WMS - CLON');
 const plano = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 const igual = (real, esperado, mensaje) => assert.deepStrictEqual(plano(real), plano(esperado), mensaje);
 const CABECERA = ['UsuarioID', 'NombreCompleto', 'Password', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion'];
-const TODAS = ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'recibir', 'ciclico', 'casos', 'prueba'];   // con todas las pantallas
-const DEL_7 = ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'recibir', 'casos', 'prueba'];             // recepción y conteo
-const SOLO_CONTEO = ['como-usar', 'idea', 'pantalla', 'tareas', 'contar', 'casos', 'prueba'];
-const SIN_CONTEO = ['como-usar', 'idea', 'pantalla', 'casos', 'prueba'];
+// Las lecciones que le tocan a cada quien, según sus pantallas y su rol.
+const BASE = ['como-usar', 'idea', 'pantalla', 'entrar'], FIN = ['casos', 'prueba'];
+const CONTEO = ['tareas', 'contar', 'nocuadra'];
+const TODAS = BASE.concat(CONTEO, ['recibir', 'ciclico', 'logistica', 'cierre-compras', 'monitor'], FIN);           // todas las pantallas, rol ADMIN
+const ALMACEN_TODO = BASE.concat(CONTEO, ['recibir', 'ciclico', 'logistica', 'monitor'], FIN);                     // todas las pantallas, rol ALMACEN
+const DEL_7 = BASE.concat(CONTEO, ['recibir'], FIN);                                                               // recepción y conteo
+const DEL_30 = BASE.concat(CONTEO, ['recibir', 'ciclico', 'logistica'], FIN);                                      // el respaldo del acceso
+const DEL_21 = BASE.concat(['monitor'], FIN);                                                                      // dashboard y monitor
+const SOLO_CONTEO = BASE.concat(CONTEO, FIN);
+const SIN_PANTALLAS = BASE.concat(FIN);
 
 /** Un WMS de mentira con usuarios inventados; `sesion(id)` deja un token como el que da el acceso. */
 function wms() {
@@ -56,7 +62,7 @@ const motor = vm.runInNewContext(guion(vista) + '\n;VistaManual', { window: {}, 
 const datos = (archivo) => /<script[^>]*>([\s\S]*?)<\/script>/.exec(fs.readFileSync(path.join(WMS, archivo), 'utf8'))[1].trim();
 const capturas = JSON.parse(datos('Manual_Capturas.html'));
 const secciones = (vista.match(/<section class="mn-sec[^>]*>/g) || []).map((s) => ({
-  id: /data-sec="([^"]+)"/.exec(s)[1], leccion: /data-leccion/.test(s), pagina: (/data-pagina="([^"]+)"/.exec(s) || [])[1] || '' }));
+  id: /data-sec="([^"]+)"/.exec(s)[1], leccion: /data-leccion/.test(s), pagina: (/data-pagina="([^"]+)"/.exec(s) || [])[1] || '', roles: (/data-roles="([^"]+)"/.exec(s) || [])[1] || '' }));
 const fotosUsadas = (vista.match(/FIG\('([a-z0-9_]+)'/g) || []).map((s) => /'([^']+)'/.exec(s)[1]);
 
 // ── Puras del servidor ───────────────────────────────────────────────────────────────────────────────────────────
@@ -64,12 +70,17 @@ test('lecciones: cada quien ve las de las pantallas que puede abrir', () => {
   const { c } = wms();
   igual(c.manualLeccionesDe(['recepcion', 'conteo'], 'ALMACEN').map((l) => l.id), DEL_7);
   igual(c.manualLeccionesDe(['conteo'], 'ALMACEN').map((l) => l.id), SOLO_CONTEO);
-  igual(c.manualLeccionesDe(['recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'], 'ALMACEN').map((l) => l.id), TODAS);
-  igual(c.manualLeccionesDe(['ciclico'], 'ALMACEN').map((l) => l.id), ['como-usar', 'idea', 'pantalla', 'ciclico', 'casos', 'prueba']);
-  igual(c.manualLeccionesDe(['dashboard', 'monitor'], 'COMPRAS').map((l) => l.id), SIN_CONTEO);
-  igual(c.manualLeccionesDe([], '').map((l) => l.id), SIN_CONTEO);
-  igual(c.manualLeccionesDe(null, null).map((l) => l.id), SIN_CONTEO);
-  igual(c.manualLeccionesDe(['conteo'], 'ALMACEN')[3], { id: 'tareas', titulo: 'Mis tareas' }, 'solo sale el id y el título');
+  igual(c.manualLeccionesDe(['recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'], 'ALMACEN').map((l) => l.id), ALMACEN_TODO);
+  igual(c.manualLeccionesDe(['dashboard', 'recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'], 'admin').map((l) => l.id), TODAS);
+  igual(c.manualLeccionesDe(['ciclico'], 'ALMACEN').map((l) => l.id), BASE.concat(['ciclico'], FIN));
+  // El cierre de Compras pide la pantalla Y el rol
+  igual(c.manualLeccionesDe(['logistica'], 'COMPRAS').map((l) => l.id), BASE.concat(['logistica', 'cierre-compras'], FIN));
+  igual(c.manualLeccionesDe(['logistica'], 'ALMACEN').map((l) => l.id), BASE.concat(['logistica'], FIN));
+  igual(c.manualLeccionesDe(['conteo'], 'COMPRAS').map((l) => l.id), SOLO_CONTEO, 'el rol sin la pantalla no alcanza');
+  igual(c.manualLeccionesDe(['dashboard', 'monitor'], 'COMPRAS').map((l) => l.id), DEL_21);
+  igual(c.manualLeccionesDe([], '').map((l) => l.id), SIN_PANTALLAS);
+  igual(c.manualLeccionesDe(null, null).map((l) => l.id), SIN_PANTALLAS);
+  igual(c.manualLeccionesDe(['conteo'], 'ALMACEN')[4], { id: 'tareas', titulo: 'Mis tareas' }, 'solo sale el id y el título (ni la pantalla ni los roles)');
 });
 
 test('el avance del equipo lo ve solo quien administra', () => {
@@ -90,15 +101,15 @@ test('avance: cuenta solo lo de la persona y solo sus lecciones', () => {
     { UsuarioID: 'ADM', Leccion: 'idea', Estado: 'hecha', Puntaje: '', Intentos: 0, Fecha: '2026-11-18 11:00:00' },
   ];
   const a = c.manualAvance(lec, filas, '7');
-  assert.strictEqual(a.total, 7);
+  assert.strictEqual(a.total, 9);
   assert.strictEqual(a.hechas, 2, 'una lección que ya no existe no cuenta, ni las de otra persona');
-  assert.strictEqual(a.pct, 29);
+  assert.strictEqual(a.pct, 22);
   assert.strictEqual(a.siguiente, 'idea', 'la primera que no está hecha');
   assert.strictEqual(a.prueba, 88);
   assert.strictEqual(a.ultima, '2026-11-18');
   assert.strictEqual(a.porLeccion.idea.estado, 'vista');
   const vacio = c.manualAvance(lec, [], '7');
-  igual([vacio.total, vacio.hechas, vacio.pct, vacio.siguiente, vacio.prueba, vacio.ultima], [7, 0, 0, 'como-usar', null, '']);
+  igual([vacio.total, vacio.hechas, vacio.pct, vacio.siguiente, vacio.prueba, vacio.ultima], [9, 0, 0, 'como-usar', null, '']);
   igual(c.manualAvance([], filas, '7').pct, 0, 'sin lecciones no divide entre cero');
   assert.strictEqual(c.manualAvance(lec, filas, ' adm ').hechas, 1, 'el usuario se compara sin espacios ni mayúsculas');
 });
@@ -170,16 +181,16 @@ test('inicio: tus lecciones, tu avance y las marcas de las fotos, sin las imáge
   igual([r.rol, r.nombre, r.verEquipo, r.aprobada], ['ALMACEN', 'Persona Siete', false, 80]);
   igual(r.lecciones.map((l) => l.id), DEL_7);
   igual(r.paginas, ['recepcion', 'conteo']);
-  igual([r.avance.total, r.avance.hechas, r.avance.siguiente], [8, 0, 'como-usar']);
+  igual([r.avance.total, r.avance.hechas, r.avance.siguiente], [10, 0, 'como-usar']);
   igual(Object.keys(r.capturas), Object.keys(capturas));
   assert.ok(JSON.stringify(r).length < 30000, 'el inicio no trae las imágenes');
   assert.ok(!/data:image/.test(JSON.stringify(r)));
   const compras = w.c.webApp_manualInicio(w.sesion('21'));
-  igual(compras.lecciones.map((l) => l.id), SIN_CONTEO);
+  igual(compras.lecciones.map((l) => l.id), DEL_21);
   igual(w.c.webApp_manualInicio(w.sesion('ADM')).verEquipo, true);
   igual(w.c.webApp_manualInicio(w.sesion('ADM')).lecciones.map((l) => l.id), TODAS);
   // Sin pantallas anotadas vale el mismo respaldo del acceso (dashboard, recepción, conteo, cíclico y logística).
-  igual(w.c.webApp_manualInicio(w.sesion('30')).lecciones.map((l) => l.id), TODAS);
+  igual(w.c.webApp_manualInicio(w.sesion('30')).lecciones.map((l) => l.id), DEL_30);
   // El token trae el usuario como lo escribió la persona: se compara igual que el acceso.
   w.gas.cache.set('wms_tok_minusculas', JSON.stringify({ id: ' adm ' }));
   igual(w.c.webApp_manualInicio('minusculas').nombre, 'Persona Admin');
@@ -246,7 +257,7 @@ test('equipo: solo quien administra; salen los usuarios activos, del que menos l
   w.c.webApp_manualMarcar(w.sesion('21'), 'idea', { estado: 'hecha' });
   const r = w.c.webApp_manualEquipo(w.sesion('ADM'));
   assert.strictEqual(r.ok, true);
-  igual(r.usuarios.map((u) => [u.id, u.hechas, u.total, u.pct, u.prueba]), [['ADM', 0, 9, 0, null], ['30', 0, 9, 0, null], ['21', 1, 5, 20, null], ['7', 6, 8, 75, 100]]);
+  igual(r.usuarios.map((u) => [u.id, u.hechas, u.total, u.pct, u.prueba]), [['ADM', 0, 14, 0, null], ['30', 0, 12, 0, null], ['21', 1, 7, 14, null], ['7', 6, 10, 60, 100]]);
   assert.ok(!r.usuarios.some((u) => u.id === '9'), 'el usuario apagado no sale');
   igual(Object.keys(r.usuarios[0]).sort(), ['hechas', 'id', 'nombre', 'pct', 'prueba', 'rol', 'total', 'ultima'], 'del usuario sale lo justo');
 });
@@ -308,8 +319,10 @@ test('cada lección de la vista existe en el servidor, con la misma pantalla, y 
   const deLaVista = secciones.filter((s) => s.leccion);
   igual(deLaVista.map((s) => s.id), servidor.map((l) => l.id), 'las mismas y en el mismo orden');
   deLaVista.forEach((s) => assert.strictEqual(s.pagina, servidor.filter((l) => l.id === s.id)[0].pagina, s.id + ': la pantalla que exige'));
+  deLaVista.forEach((s) => assert.strictEqual(s.roles, (servidor.filter((l) => l.id === s.id)[0].roles || []).join(','), s.id + ': los roles que exige'));
+  assert.ok(deLaVista.some((s) => s.roles), 'hay al menos una lección por rol (el cierre de Compras)');
   assert.strictEqual(new Set(secciones.map((s) => s.id)).size, secciones.length, 'ninguna sección repetida');
-  secciones.filter((s) => !s.leccion).forEach((s) => assert.strictEqual(s.pagina, '', s.id + ': lo que no es lección lo ve todo el mundo'));
+  secciones.filter((s) => !s.leccion).forEach((s) => assert.strictEqual(s.pagina + s.roles, '', s.id + ': lo que no es lección lo ve todo el mundo'));
   // Las pantallas que exige el manual son pantallas que el WMS conoce
   const conocidas = ['dashboard', 'recepcion', 'ciclico', 'conteo', 'monitor', 'logistica', 'compras'];
   servidor.forEach((l) => assert.ok(!l.pagina || conocidas.includes(l.pagina), l.id + ' pide la pantalla ' + l.pagina));
@@ -320,7 +333,7 @@ test('cada lección de la vista existe en el servidor, con la misma pantalla, y 
 });
 
 test('cada foto usada tiene su archivo y sus marcas, y no sobra ninguna', () => {
-  assert.ok(fotosUsadas.length >= 7);
+  assert.ok(fotosUsadas.length >= 14);
   igual([...new Set(fotosUsadas)].sort(), Object.keys(capturas).sort(), 'las fotos del manual y la lista de capturas');
   const enCarpeta = fs.readdirSync(WMS).filter((n) => /^ManImg_.*\.html$/.test(n)).map((n) => n.slice(7, -5)).sort();
   igual(enCarpeta, Object.keys(capturas).sort(), 'los archivos ManImg_ de la carpeta');
@@ -356,7 +369,22 @@ test('casos y prueba: bien formados, y la respuesta buena no cae siempre en el m
   revisar(motor.CASOS, 'casos');
   revisar(motor.PRUEBA, 'prueba');
   motor.CASOS.forEach((q, i) => assert.ok(q.t && q.r && q.e, 'caso ' + i + ': título, emoji y explicación'));
-  assert.strictEqual(motor.PRUEBA.length, 8, 'la vista dice «Ocho preguntas»');
+  // Cada caso y cada pregunta es de una pantalla que el WMS conoce (o de todos) y, si pide rol, de roles de verdad
+  const paginas = ['dashboard', 'recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'];
+  motor.CASOS.concat(motor.PRUEBA).forEach((q) => {
+    assert.ok(!q.si || paginas.includes(q.si), 'pantalla ' + q.si);
+    assert.ok(!q.roles || q.roles.split(',').every((r) => ['ADMIN', 'COMPRAS', 'ALMACEN'].includes(r)), 'roles ' + q.roles);
+  });
+  // A cada quien le tocan los suyos, y a nadie le toca una prueba vacía
+  const n = (lista, pags, rol) => motor.mnParaMi(lista, pags, rol).length;
+  igual([n(motor.CASOS, [], ''), n(motor.PRUEBA, [], '')], [2, 5], 'sin pantallas: solo lo general');
+  igual([n(motor.CASOS, null, null), n(motor.PRUEBA, undefined, undefined)], [2, 5]);
+  igual([n(motor.CASOS, ['conteo'], 'ALMACEN'), n(motor.PRUEBA, ['conteo'], 'ALMACEN')], [8, 13]);
+  igual([n(motor.CASOS, ['dashboard', 'monitor'], 'COMPRAS'), n(motor.PRUEBA, ['dashboard', 'monitor'], 'COMPRAS')], [3, 6]);
+  igual([n(motor.CASOS, ['logistica'], 'ALMACEN'), n(motor.CASOS, ['logistica'], 'COMPRAS')], [3, 4], 'el caso del cierre es solo de Compras y de quien administra');
+  igual([n(motor.CASOS, paginas, 'ADMIN'), n(motor.PRUEBA, paginas, 'ADMIN')], [motor.CASOS.length, motor.PRUEBA.length], 'quien administra, con todas las pantallas, ve todo');
+  assert.ok(!motor.mnParaMi(motor.CASOS, ['dashboard', 'monitor'], 'COMPRAS').some((q) => q.si === 'conteo'), 'a Compras no le salen casos de contar');
+  assert.match(vista, /data-preguntas/, 'la vista dice cuántas preguntas le tocan a cada quien');
 });
 
 test('el manual está puesto en el WMS: su botón en el menú y su vista incluida una sola vez', () => {

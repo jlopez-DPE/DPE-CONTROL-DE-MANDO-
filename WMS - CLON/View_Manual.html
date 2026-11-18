@@ -137,6 +137,7 @@ const VistaManual = (function() {
   .mn-cap.angosta .mn-cap-img { max-width: 390px; margin: 0 auto; } .mn-cap.angosta { max-width: 420px; margin-left: auto; margin-right: auto; }
   .mn-cap.media .mn-cap-img { max-width: 520px; margin: 0 auto; }
   .mn-cap.chica { max-width: 440px; margin-left: auto; margin-right: auto; } .mn-cap.chica .mn-leyenda { grid-template-columns: 1fr; }
+  .mn-cap.mediana { max-width: 620px; margin-left: auto; margin-right: auto; }
   .mn-zoom { position: fixed; inset: 0; z-index: 90; background: rgba(9,12,22,.85); overflow: auto; padding: 24px; }
   .mn-zoom .mn-cap { max-width: 1500px; margin: 0 auto; } .mn-zoom .cerrar { position: fixed; top: 14px; right: 18px; z-index: 91; }
   .mn-casos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 12px 0; }
@@ -210,6 +211,8 @@ const VistaManual = (function() {
     '<a href="#" data-ir="idea"><b>🧭 Es mi primera vez</b>Empieza por «El WMS en 1 minuto» y sigue en orden.</a>',
     '<a href="#" data-ir="tareas" data-si="conteo"><b>🔢 Cuento el inventario</b>Mis tareas y cómo se anota un conteo para que cuadre a la primera.</a>',
     '<a href="#" data-ir="recibir" data-si="recepcion"><b>🚚 Recibo mercancía</b>Cómo se abre la recepción de un camión.</a>',
+    '<a href="#" data-ir="logistica" data-si="logistica"><b>📑 Cierro recepciones</b>Lo del camión, las facturas y el número del SIC.</a>',
+    '<a href="#" data-ir="monitor" data-si="monitor"><b>📈 Veo reportes</b>Cómo se genera un reporte en el Monitor.</a>',
     '<a href="#" data-ir="casos"><b>🎯 Practicar</b>Casos reales para decidir como en el día a día.</a>',
     '<a href="#" data-ir="prueba"><b>🏅 Prueba final</b>Comprueba lo que aprendiste.</a>',
     '</div></section>',
@@ -261,6 +264,22 @@ const VistaManual = (function() {
     NOTA('recuerda', 'Recuerda:', 'tu usuario es personal. Lo que recibes y cuentas queda a tu nombre: cierra la sesión al terminar tu turno.'),
     '</section>',
 
+    '<section class="mn-sec" data-sec="entrar" data-leccion data-ico="🔑" data-corto="Entrar y salir" data-grupo="Lo básico">',
+    '<h2><span class="i">🔑</span>Entrar y salir</h2><p class="bajada">Tu usuario, tu clave y cómo cerrar al terminar.</p>',
+    FIG('entrar'),
+    '<ol class="mn-pasos"><li>Escribe tu <b>usuario</b> (o tu correo) y tu <b>clave</b>.</li>',
+    '<li>Si dudas de lo que escribiste, toca <b>Mostrar</b> para ver la clave.</li>',
+    '<li>Pulsa <b>Entrar</b>.</li>',
+    '<li>Al terminar tu turno, pulsa el botón de <b>apagar</b>: está abajo en el menú, al lado de tu nombre.</li></ol>',
+    '<table class="mn-tabla"><thead><tr><th style="width:44%">Lo que dice la pantalla</th><th>Qué hacer</th></tr></thead><tbody>',
+    '<tr><td>Usuario o clave incorrectos.</td><td>Revisa las mayúsculas y vuelve a escribir. El WMS no dice cuál de los dos está mal.</td></tr>',
+    '<tr><td>Demasiados intentos. Espera … min y vuelve a probar.</td><td>Fallaste varias veces seguidas. Espera lo que dice. Cada vez la espera es más larga.</td></tr>',
+    '</tbody></table>',
+    NOTA('truco', 'Truco:', 'si en la entrada sale <b>¿Primera vez o se te olvidó la clave?</b>, tócalo. Escribes tu correo, te llega un código de 6 números y con él pones tu clave nueva. El código vale 15 minutos y sirve una sola vez.'),
+    NOTA('ojo', 'Cuidado:', 'no prestes tu usuario ni entres con el de otro. Lo que se recibe y se cuenta queda a nombre del usuario que entró.'),
+    NOTA('recuerda', 'Recuerda:', 'la sesión dura 6 horas. Si actualizas la página, sigues dentro. Pasadas las 6 horas, el WMS te pide entrar otra vez.'),
+    '</section>',
+
     // ============================================================ MI TRABAJO DE CADA DÍA
     '<section class="mn-sec" data-sec="tareas" data-leccion data-pagina="conteo" data-ico="📋" data-corto="Mis tareas" data-grupo="Mi trabajo de cada día">',
     '<h2><span class="i">📋</span>Mis tareas</h2><p class="bajada">Todo lo que te toca, en cuatro columnas.</p>',
@@ -303,6 +322,26 @@ const VistaManual = (function() {
     NOTA('truco', 'Truco:', 'puedes escribir una suma. Si hay 12 cajas en un estante y 5 en otro, escribe <b>12+5</b> y el WMS pone 17.'),
     NOTA('recuerda', 'Recuerda:', 'cuenta lo que hay, no lo que debería haber. Si algo no cuadra, se manda a recontar y no pasa nada.'),
     NOTA('regla', 'Regla de la casa:', 'la hoja se imprime <b>una sola vez</b>. Imprimirla inicia el conteo, y desde ahí ya no se pueden agregar productos a esa tarea.'),
+    '</section>',
+
+    '<section class="mn-sec" data-sec="nocuadra" data-leccion data-pagina="conteo" data-ico="⚖️" data-corto="Cuando no cuadra" data-grupo="Mi trabajo de cada día">',
+    '<h2><span class="i">⚖️</span>Cuando no cuadra</h2><p class="bajada">Lo que pasa al finalizar si lo contado no es lo que dice el SIC.</p>',
+    NOTA('facil', 'Dicho fácil:', 'el WMS compara tu conteo con el SIC. Si son iguales, cierra la tarea. Si no, te enseña la diferencia y se decide: contar otra vez o dejarla como ajuste.'),
+    FIG('discrepancias'),
+    '<ol class="mn-pasos"><li>Pulsa <b>Finalizar</b>. Si todo cuadra, la tarea se cierra y pasa a Finalizados.</li>',
+    '<li>Si algo no cuadra, sale el <b>Reporte de Discrepancias</b>.</li>',
+    '<li>Mira cada renglón: <b>Teórico</b> es lo que dice el SIC; <b>Físico</b>, lo que contaste.</li>',
+    '<li>Marca lo que quieres revisar y pulsa <b>Enviar a Recuento</b>. Esos productos vuelven a Mis Tareas, en la columna Recuentos.</li>',
+    '<li>Si ya se está seguro de lo contado, <b>Ajustar Todo</b> cierra la tarea como «Cerrado con Ajuste».</li></ol>',
+    '<h3>Los avisos de esa ventana</h3>',
+    '<table class="mn-tabla"><thead><tr><th style="width:44%">Lo que dice</th><th>Qué quiere decir</th></tr></thead><tbody>',
+    '<tr><td>Reenvío 1/3 — Restantes: 2</td><td>Ya se mandó a recontar una vez. Se puede hasta 3 veces.</td></tr>',
+    '<tr><td>Límite de reenvíos alcanzado (3/3)</td><td>Ya no se puede recontar. Solo queda cerrar con ajuste.</td></tr>',
+    '<tr><td>Diferencias altas detectadas. "Ajustar Todo" bloqueado</td><td>En el primer conteo hay una diferencia que vale mucho. Primero hay que recontar.</td></tr>',
+    '</tbody></table>',
+    NOTA('ojo', 'Cuidado:', '<b>«Cerrado con Ajuste» no cambia el SIC.</b> El ajuste hay que hacerlo en el SIC y anotar su número aquí, con el botón <b>Ref. SIC</b> de la tarea cerrada. Si no se hace, el SIC sigue diciendo la cantidad vieja.'),
+    NOTA('recuerda', 'Recuerda:', 'primero se recuenta y después se ajusta. Un ajuste tapa la diferencia; no dice por qué pasó.'),
+    NOTA('truco', 'Truco:', 'en una tarea ya cerrada, el botón <b>Discrepancias</b> vuelve a enseñar el reporte, solo para mirarlo.'),
     '</section>',
 
     '<section class="mn-sec" data-sec="recibir" data-leccion data-pagina="recepcion" data-ico="🚚" data-corto="Recibir mercancía" data-grupo="Mi trabajo de cada día">',
@@ -354,13 +393,90 @@ const VistaManual = (function() {
     NOTA('recuerda', 'Recuerda:', 'el conteo es a ciegas: no dice cuánto debería haber. Así se cuenta lo que hay de verdad.'),
     '</section>',
 
+    // ============================================================ CERRAR LA RECEPCIÓN
+    '<section class="mn-sec" data-sec="logistica" data-leccion data-pagina="logistica" data-ico="📑" data-corto="Cerrar la recepción" data-grupo="Cerrar la recepción">',
+    '<h2><span class="i">📑</span>Cerrar la recepción</h2><p class="bajada">Después de contar: lo del camión, las facturas y lo que entró de verdad.</p>',
+    NOTA('facil', 'Dicho fácil:', 'aquí se anota quién trajo la mercancía, con qué papeles y cuánto se recibe. Almacén llena su parte; Compras cierra con el número del SIC.'),
+    FIG('logistica'),
+    '<ol class="mn-pasos"><li>Abre <b>Logística &amp; Cierre</b> en el menú.</li>',
+    '<li>Elige la <b>recepción</b> en la lista.</li>',
+    '<li>Anota la <b>hora de llegada</b>, la <b>hora de salida</b>, la <b>placa</b> y el <b>chofer</b>.</li>',
+    '<li>Adjunta las <b>fotos</b> o el PDF de la factura.</li>',
+    '<li>Escribe el número de cada <b>factura o conduce</b> y pulsa el botón <b>+</b>. Uno por uno.</li></ol>',
+    '<h3>Lo que se recibió de verdad</h3>',
+    FIG('logistica_recibido', 'mediana'),
+    '<ol class="mn-pasos"><li>En <b>Recibido (Q)</b> escribe lo que se bajó del camión, producto por producto.</li>',
+    '<li>Si algo llegó dañado, marca su casilla y escribe cuántos en <b>Avería (K)</b>.</li>',
+    '<li>Baja hasta el final y pulsa <b>Guardar y Notificar</b>.</li></ol>',
+    '<table class="mn-tabla"><thead><tr><th style="width:44%">Lo que ves</th><th>Qué quiere decir</th></tr></thead><tbody>',
+    '<tr><td>⏳ en la lista</td><td>A esa recepción le falta lo del camión.</td></tr>',
+    '<tr><td>🚚 en la lista</td><td>Ya tiene lo del camión.</td></tr>',
+    '<tr><td>Un número pequeño en rojo</td><td>Se recibió menos que la orden.</td></tr>',
+    '<tr><td>Un número pequeño en azul</td><td>Se recibió más que la orden.</td></tr>',
+    '<tr><td>Zona de Compras · Acceso Restringido</td><td>Esa parte la llena Compras. Tú no puedes cambiarla.</td></tr>',
+    '</tbody></table>',
+    NOTA('truco', 'Truco:', 'en Recibido puedes escribir una suma, como <b>100+48</b>.'),
+    NOTA('ojo', 'Cuidado:', '<b>sin placa no deja guardar.</b> Y sin documentos, Compras no puede cerrar: cada factura que anotes es un renglón que Compras tiene que completar.'),
+    NOTA('recuerda', 'Recuerda:', 'lo que escribes en Recibido es lo que entra, aunque el conteo diga otra cosa. Escribe lo que se bajó de verdad.'),
+    '</section>',
+
+    '<section class="mn-sec" data-sec="cierre-compras" data-leccion data-pagina="logistica" data-roles="COMPRAS,ADMIN" data-ico="🧾" data-corto="El cierre de Compras" data-grupo="Cerrar la recepción">',
+    '<h2><span class="i">🧾</span>El cierre de Compras</h2><p class="bajada">Cada documento con su entrada del SIC, y se cierra.</p>',
+    NOTA('facil', 'Dicho fácil:', 'Almacén dijo qué papeles llegaron. Tú dices con qué entrada del SIC quedó cada uno.'),
+    FIG('cierre_compras', 'chica'),
+    '<ol class="mn-pasos"><li>Abre <b>Logística &amp; Cierre</b> y elige la recepción.</li>',
+    '<li>Haz la <b>entrada en el SIC</b>, como siempre.</li>',
+    '<li>Aquí, debajo de cada documento, escribe el <b>número de esa entrada</b>.</li>',
+    '<li>Con el <b>clip</b> puedes adjuntar la entrada, en PDF o en foto.</li>',
+    '<li>Cuando todos los documentos tienen su número, se enciende <b>Cerrar Recepción &amp; Validar</b>. Púlsalo.</li></ol>',
+    FIG('cierre_compras_boton', 'chica'),
+    '<table class="mn-tabla"><thead><tr><th style="width:44%">Lo que ves</th><th>Qué quiere decir</th></tr></thead><tbody>',
+    '<tr><td>Esperando que Almacén registre los documentos...</td><td>Almacén todavía no anotó ninguna factura. No hay nada que cerrar.</td></tr>',
+    '<tr><td>El botón de cerrar, apagado</td><td>A algún documento le falta su número de entrada.</td></tr>',
+    '<tr><td>Zona de Almacén · Solo Lectura</td><td>Esa parte la llena Almacén. La ves, pero no la cambias.</td></tr>',
+    '</tbody></table>',
+    NOTA('ojo', 'Cuidado:', '<b>el WMS no comprueba el número.</b> Acepta lo que escribas. Copia el número tal como salió en el SIC: si va mal, después nadie encuentra esa recepción en el SIC.'),
+    NOTA('recuerda', 'Recuerda:', 'el total de abajo es lo que recibió Almacén. Es lo que debe decir tu entrada.'),
+    '</section>',
+
+    // ============================================================ REPORTES
+    '<section class="mn-sec" data-sec="monitor" data-leccion data-pagina="monitor" data-ico="📈" data-corto="Los reportes" data-grupo="Reportes">',
+    '<h2><span class="i">📈</span>Los reportes</h2><p class="bajada">El Monitor: dónde se ve lo que pasó con el inventario.</p>',
+    NOTA('facil', 'Dicho fácil:', 'eliges un reporte, dices de qué fechas y de cuál almacén, y pulsas Generar.'),
+    FIG('monitor'),
+    '<ol class="mn-pasos"><li>Abre <b>Monitor Global</b> en el menú.</li>',
+    '<li>Toca <b>Centro de Reportes</b>.</li>',
+    '<li>Elige el <b>reporte</b>.</li>',
+    '<li>Pon las <b>fechas</b> y el <b>almacén</b>.</li>',
+    '<li>Pulsa <b>Generar</b> y espera. Algunos reportes tardan.</li>',
+    '<li>Para llevártelo, usa el botón de exportar: a Excel o en PDF por correo.</li></ol>',
+    '<h3>Las cuatro partes del Monitor</h3>',
+    '<table class="mn-tabla"><thead><tr><th style="width:34%">Pestaña</th><th>Qué enseña</th></tr></thead><tbody>',
+    '<tr><td>Trazabilidad</td><td>El seguimiento de lo que se hizo en el WMS, por año, mes, semana y almacén.</td></tr>',
+    '<tr><td>Fugas ABC (Calidad)</td><td>Las diferencias por línea, clase y producto, mes a mes.</td></tr>',
+    '<tr><td>Kardex Histórico</td><td>Todos los movimientos de un producto, con su saldo.</td></tr>',
+    '<tr><td>Centro de Reportes</td><td>Todos los reportes, por grupos.</td></tr>',
+    '</tbody></table>',
+    '<h3>Los grupos de reportes</h3>',
+    '<table class="mn-tabla"><thead><tr><th style="width:34%">Grupo</th><th>Para qué</th></tr></thead><tbody>',
+    '<tr><td>Inventario</td><td>Lo que hay: existencias, lo que no se mueve y la rotación.</td></tr>',
+    '<tr><td>Ajustes &amp; Merma</td><td>Los ajustes, la merma, las averías y los préstamos.</td></tr>',
+    '<tr><td>Conteos WMS</td><td>Cómo salieron los conteos y cómo se cerró cada diferencia.</td></tr>',
+    '<tr><td>Kardex</td><td>Los movimientos de un producto, por día o por semana.</td></tr>',
+    '<tr><td>Auditoría</td><td>Lo que hay que revisar: fugas, facturación y documentos.</td></tr>',
+    '</tbody></table>',
+    NOTA('truco', 'Truco:', 'el <b>Filtro Rápido</b> busca dentro del resultado sin volver a generar el reporte.'),
+    NOTA('ojo', 'Cuidado:', 'el reporte sale del almacén y de las fechas que pediste. Si un número no te cuadra, mira primero esos dos filtros.'),
+    NOTA('recuerda', 'Recuerda:', 'los reportes <b>leen</b> el SIC; no cambian nada. Puedes generarlos las veces que haga falta.'),
+    '</section>',
+
     // ============================================================ PRÁCTICA
     '<section class="mn-sec" data-sec="casos" data-leccion="auto" data-ico="🎯" data-corto="Casos prácticos" data-grupo="Práctica">',
     '<h2><span class="i">🎯</span>Casos prácticos</h2><p class="bajada">Elige qué harías. Cuenta tu primera respuesta; puedes repetir el caso para repasar.</p>',
     '<div data-casos></div></section>',
 
     '<section class="mn-sec" data-sec="prueba" data-leccion="auto" data-ico="🏅" data-corto="Prueba final" data-grupo="Práctica">',
-    '<h2><span class="i">🏅</span>Prueba final</h2><p class="bajada">Ocho preguntas. Con <span data-aprobada>80</span> % o más, la apruebas.</p>',
+    '<h2><span class="i">🏅</span>Prueba final</h2><p class="bajada">Son <span data-preguntas>varias</span> preguntas. Con <span data-aprobada>80</span> % o más, la apruebas.</p>',
     '<div class="mn-quiz" data-prueba></div></section>',
 
     '<section class="mn-sec" data-sec="avance-mio" data-ico="📊" data-corto="Mi avance" data-grupo="Práctica">',
@@ -371,33 +487,71 @@ const VistaManual = (function() {
   ].join('');
 
   // ------------------------------------------------------------------ casos y prueba
-  const CASOS = [
-    { e: '📦', t: 'Ocho paquetes sueltos', p: 'En el estante hay 3 fardos cerrados y 8 paquetes sueltos de la misma tapa.',
+  // Cada caso y cada pregunta dice para quién es: si = la pantalla que hay que tener; roles = además, solo esos roles.
+  // Sin «si» es para todos. La respuesta buena (ok) no cae siempre en el mismo lugar: el manual no baraja las opciones.
+  const CASOS_TODOS = [
+    { si: 'conteo', e: '📦', t: 'Ocho paquetes sueltos', p: 'En el estante hay 3 fardos cerrados y 8 paquetes sueltos de la misma tapa.',
       o: ['Escribes 11 arriba.', 'Escribes 3 arriba y 8 abajo, en el renglón de paquetes.', 'Escribes 8 arriba, porque es lo último que contaste.'],
       ok: 1, r: 'Arriba van los fardos completos y abajo los paquetes. El total queda en 3.8, no en 11.' },
-    { e: '🔁', t: 'Me parece poco', p: 'Contaste 7 cajas y recuerdas haber visto más de esa tapa en otro pasillo.',
+    { si: 'conteo', e: '🔁', t: 'Me parece poco', p: 'Contaste 7 cajas y recuerdas haber visto más de esa tapa en otro pasillo.',
       o: ['Vas al otro pasillo, cuentas y sumas antes de finalizar.', 'Finalizas igual: ya contaste.', 'Pones lo que crees que debería haber.'],
       ok: 0, r: 'Se cuenta todo lo que hay del producto, esté donde esté. Poner lo que «debería haber» esconde el problema.' },
-    { e: '🖨️', t: 'Falta un producto en la hoja', p: 'Ya imprimiste la hoja y en el estante hay una tapa que no está en la lista.',
+    { si: 'conteo', e: '🖨️', t: 'Falta un producto en la hoja', p: 'Ya imprimiste la hoja y en el estante hay una tapa que no está en la lista.',
       o: ['Lo anotas a mano y no dices nada.', 'Borras otro producto y pones ese.', 'Avisas a tu encargado: con el conteo iniciado ya no se agregan productos.'],
       ok: 2, r: '«Agregar Item» solo sirve antes de imprimir. Después, avisa para que se cuente en otra tarea.' },
-    { e: '🔴', t: 'Setenta y seis horas', p: 'Una tarea tuya tiene el aviso «🔴 76h».',
+    { si: 'conteo', e: '🔴', t: 'Setenta y seis horas', p: 'Una tarea tuya tiene el aviso «🔴 76h».',
       o: ['La haces hoy: a los 5 días el WMS la cancela sola.', 'La dejas: todavía no se cancela.', 'Pides que la borren.'],
       ok: 0, r: 'A los 3 días el WMS ya avisó a todo el almacén. A los 5 días (120 horas) la cancela y queda como no cumplida.' },
-    { e: '🏬', t: 'No veo mi tarea', p: 'Te dijeron que tienes un conteo, pero en Mis Tareas no aparece.',
+    { si: 'conteo', e: '🏬', t: 'No veo mi tarea', p: 'Te dijeron que tienes un conteo, pero en Mis Tareas no aparece.',
       o: ['Avisas que el WMS se dañó.', 'Creas tú la tarea otra vez.', 'Miras el Almacén Activo del menú y pulsas actualizar.'],
-      ok: 2, r: 'Las tareas pendientes son las del almacén que tienes elegido. Casi siempre es eso, o que falta actualizar la lista.' }
+      ok: 2, r: 'Las tareas pendientes son las del almacén que tienes elegido. Casi siempre es eso, o que falta actualizar la lista.' },
+    { si: 'conteo', e: '⚖️', t: 'No cuadra y contaste rápido', p: 'Finalizaste y el WMS dice que faltan 2 cajas. Sabes que contaste con prisa.',
+      o: ['Pulsas Ajustar Todo para cerrar de una vez.', 'Marcas ese producto y lo mandas a recuento.', 'Cierras la ventana y dejas la tarea así.'],
+      ok: 1, r: 'Si dudas del conteo, primero se recuenta. El ajuste es para cuando ya se está seguro de lo que hay.' },
+    { si: 'recepcion', e: '🚚', t: 'Llegó algo de más', p: 'El camión trajo un producto que no está en la orden de compra.',
+      o: ['Lo agregas en la ventana de confirmar. Queda como EXTRA.', 'No lo anotas en el WMS.', 'Lo anotas en otro producto parecido.'],
+      ok: 0, r: 'Lo que llega se anota como lo que es. EXTRA dice que eso no estaba en la orden.' },
+    { si: 'recepcion', e: '🔎', t: 'No sale la orden', p: 'Buscas al proveedor, pulsas Cargar OCs y la orden del camión no aparece.',
+      o: ['Recibes con otra orden del mismo proveedor.', 'Eliges otro proveedor que sí tenga órdenes.', 'Avisas a tu encargado o a Compras antes de recibir.'],
+      ok: 2, r: 'Recibir con otra orden descuadra las dos. Si la orden no sale, primero hay que averiguar por qué.' },
+    { si: 'logistica', e: '💥', t: 'Fardos rotos', p: 'Al bajar la mercancía, 2 fardos de un producto vienen rotos.',
+      o: ['No dices nada: igual llegaron.', 'Marcas la casilla de avería de ese producto y escribes 2.', 'Los botas y no los anotas.'],
+      ok: 1, r: 'Lo dañado se anota en Avería. Así queda dicho cuánto llegó malo.' },
+    { si: 'logistica', roles: 'COMPRAS,ADMIN', e: '🧾', t: 'El botón no enciende', p: 'Quieres cerrar la recepción y el botón de cerrar está apagado.',
+      o: ['A algún documento le falta su número de entrada del SIC.', 'El WMS está dañado.', 'Falta que Almacén cuente otra vez.'],
+      ok: 0, r: 'El botón se enciende cuando cada documento tiene su número de entrada.' },
+    { si: 'monitor', e: '📈', t: 'El número no me cuadra', p: 'Generaste un reporte y el total te parece raro.',
+      o: ['Lo copias así.', 'Lo generas muchas veces más.', 'Miras primero el almacén y las fechas que pediste.'],
+      ok: 2, r: 'Casi siempre es el filtro: otro almacén u otras fechas.' },
+    { e: '🔑', t: 'Préstame tu usuario', p: 'Un compañero olvidó su clave y te pide entrar con tu usuario.',
+      o: ['Se lo prestas un momento.', 'No: lo que haga queda a tu nombre. Que pida su clave.', 'Le dices tu clave para después.'],
+      ok: 1, r: 'Cada quien entra con su usuario. Lo que se recibe y se cuenta queda a nombre de quien entró.' },
+    { e: '🏬', t: 'El almacén de arriba', p: 'Vas a empezar y el Almacén Activo dice un almacén que no es donde estás.',
+      o: ['Lo cambias antes de hacer nada.', 'Trabajas igual: después se arregla.', 'Cierras el WMS.'],
+      ok: 0, r: 'Lo que ves y lo que creas es del Almacén Activo. Primero se pone el correcto.' }
   ];
-  const PRUEBA = [
-    { p: 'Los paquetes sueltos se escriben…', o: ['arriba, con los fardos.', 'abajo, en el renglón de paquetes.', 'no se cuentan.'], ok: 1 },
-    { p: 'Si un fardo trae 10 paquetes, 8 paquetes son…', o: ['0.8 fardos.', '8 fardos.', '80 fardos.'], ok: 0 },
-    { p: 'El conteo queda iniciado cuando…', o: ['abres la tarea.', 'pulsas Finalizar.', 'imprimes la hoja.'], ok: 2 },
-    { p: 'Si lo que contaste no cuadra con lo que esperabas…', o: ['pones lo que debería haber.', 'cuentas otra vez y anotas lo que hay.', 'lo dejas en blanco.'], ok: 1 },
-    { p: 'Una tarea que pasa de 5 días abierta…', o: ['el WMS la cancela sola.', 'se queda igual.', 'se cierra como buena.'], ok: 0 },
+  const PRUEBA_TODAS = [
     { p: 'El WMS y el SIC…', o: ['son lo mismo.', 'el WMS corrige el SIC.', 'el WMS lee el SIC pero no lo cambia.'], ok: 2 },
-    { p: 'Las tareas pendientes que ves son…', o: ['las de todos los almacenes.', 'solo las de hoy.', 'las del Almacén Activo del menú.'], ok: 2 },
-    { p: 'Un recuento aparece cuando…', o: ['algo no cuadró y hay que contarlo otra vez.', 'terminaste muy rápido.', 'el WMS se cayó.'], ok: 0 }
+    { p: 'Lo que haces en el WMS queda…', o: ['a nombre del usuario que entró.', 'sin nombre.', 'a nombre del encargado.'], ok: 0 },
+    { p: 'Antes de empezar a trabajar miras…', o: ['la hora.', 'el Almacén Activo.', 'el reporte de ayer.'], ok: 1 },
+    { p: 'Al terminar tu turno…', o: ['dejas el WMS abierto.', 'cierras la sesión.', 'le das tu clave al que sigue.'], ok: 1 },
+    { p: 'Si fallas la clave varias veces seguidas…', o: ['el WMS te hace esperar unos minutos.', 'se borra tu usuario.', 'no pasa nada.'], ok: 0 },
+    { si: 'conteo', p: 'Los paquetes sueltos se escriben…', o: ['arriba, con los fardos.', 'abajo, en el renglón de paquetes.', 'no se cuentan.'], ok: 1 },
+    { si: 'conteo', p: 'Si un fardo trae 10 paquetes, 8 paquetes son…', o: ['0.8 fardos.', '8 fardos.', '80 fardos.'], ok: 0 },
+    { si: 'conteo', p: 'El conteo queda iniciado cuando…', o: ['abres la tarea.', 'pulsas Finalizar.', 'imprimes la hoja.'], ok: 2 },
+    { si: 'conteo', p: 'Si lo que contaste no cuadra con lo que esperabas…', o: ['pones lo que debería haber.', 'cuentas otra vez y anotas lo que hay.', 'lo dejas en blanco.'], ok: 1 },
+    { si: 'conteo', p: 'Una tarea que pasa de 5 días abierta…', o: ['el WMS la cancela sola.', 'se queda igual.', 'se cierra como buena.'], ok: 0 },
+    { si: 'conteo', p: 'Las tareas pendientes que ves son…', o: ['las de todos los almacenes.', 'solo las de hoy.', 'las del Almacén Activo del menú.'], ok: 2 },
+    { si: 'conteo', p: 'Un recuento aparece cuando…', o: ['algo no cuadró y hay que contarlo otra vez.', 'terminaste muy rápido.', 'el WMS se cayó.'], ok: 0 },
+    { si: 'conteo', p: '«Cerrado con Ajuste» en el WMS…', o: ['ya cambió el SIC.', 'no cambia el SIC: el ajuste se hace allá.', 'borra la diferencia.'], ok: 1 },
+    { si: 'recepcion', p: 'Un producto que llegó y no está en la orden…', o: ['no se anota.', 'se anota en otro producto.', 'se agrega como EXTRA.'], ok: 2 },
+    { si: 'recepcion', p: 'Si la mercancía viene de otro almacén…', o: ['buscas ese almacén donde va el proveedor.', 'no se recibe en el WMS.', 'creas un conteo cíclico.'], ok: 0 },
+    { si: 'logistica', p: 'En Recibido (Q) se escribe…', o: ['lo que decía la orden.', 'lo que de verdad se bajó del camión.', 'lo que diga el chofer.'], ok: 1 },
+    { si: 'logistica', roles: 'COMPRAS,ADMIN', p: 'La recepción se puede cerrar cuando…', o: ['Almacén guarda.', 'pasan cinco días.', 'cada documento tiene su número de entrada del SIC.'], ok: 2 },
+    { si: 'monitor', p: 'Para ver un reporte…', o: ['eliges el reporte y los filtros, y pulsas Generar.', 'se lo pides al SIC.', 'esperas a que llegue por correo.'], ok: 0 }
   ];
+  // Los que le tocan a quien abrió el manual (se calculan al armar, con sus pantallas y su rol).
+  let CASOS = CASOS_TODOS, PRUEBA = PRUEBA_TODAS;
 
   // ------------------------------------------------------------------ puras (las prueba Node)
   function mnSinAcentos(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -407,6 +561,11 @@ const VistaManual = (function() {
     if (pagina && (paginas || []).indexOf(pagina) < 0) return false;
     if (!roles) return true;
     return String(roles).split(',').map(function(x) { return x.trim().toUpperCase(); }).indexOf(String(rol || '').toUpperCase()) >= 0;
+  }
+
+  /** Los casos o las preguntas que le tocan a quien puede abrir `paginas` con el rol `rol`. */
+  function mnParaMi(lista, paginas, rol) {
+    return (lista || []).filter(function(q) { return mnVisible(q.si || '', q.roles || '', paginas, rol); });
   }
 
   /** % de aciertos (entero) de las respuestas {i: opcion} contra las preguntas [{ok}]. */
@@ -452,6 +611,9 @@ const VistaManual = (function() {
     document.querySelectorAll('.mn-rutas [data-si]').forEach(function(a) { if ((D.paginas || []).indexOf(a.getAttribute('data-si')) < 0) a.remove(); });
     document.querySelectorAll('[data-nombre]').forEach(function(x) { x.textContent = String(D.nombre || '').split(/[\s@]/)[0] || 'equipo'; });
     document.querySelectorAll('[data-aprobada]').forEach(function(x) { x.textContent = D.aprobada || 80; });
+    CASOS = mnParaMi(CASOS_TODOS, D.paginas, D.rol);
+    PRUEBA = mnParaMi(PRUEBA_TODAS, D.paginas, D.rol);
+    document.querySelectorAll('[data-preguntas]').forEach(function(x) { x.textContent = PRUEBA.length; });
     document.querySelectorAll('.mn-rutina [data-rol]').forEach(function(x) {
       const r = x.getAttribute('data-rol');
       if (r === D.rol || (r === 'GERENTE_CANAL' && D.rol === 'GERENTE_CANAL')) x.classList.add('tuyo');
@@ -742,6 +904,7 @@ const VistaManual = (function() {
     raiz.addEventListener('change', function(e) { if (e.target.classList && e.target.classList.contains('mn-saltar')) ir(e.target.value); });
   }
 
-  return { render: render, ir: ir, mnVisible: mnVisible, mnPuntaje: mnPuntaje, mnSinAcentos: mnSinAcentos, CASOS: CASOS, PRUEBA: PRUEBA };
+  return { render: render, ir: ir, mnVisible: mnVisible, mnPuntaje: mnPuntaje, mnSinAcentos: mnSinAcentos, mnParaMi: mnParaMi, CASOS: CASOS_TODOS, PRUEBA: PRUEBA_TODAS,
+           misCasos: function() { return CASOS; }, miPrueba: function() { return PRUEBA; } };
 })();
 </script>

@@ -31,10 +31,15 @@ var MANUAL_LECCIONES = [
   { id: 'como-usar', titulo: 'Cómo usar este manual', pagina: '' },
   { id: 'idea', titulo: 'El WMS en 1 minuto', pagina: '' },
   { id: 'pantalla', titulo: 'Conoce la pantalla', pagina: '' },
+  { id: 'entrar', titulo: 'Entrar y salir', pagina: '' },
   { id: 'tareas', titulo: 'Mis tareas', pagina: 'conteo' },
   { id: 'contar', titulo: 'Contar una tarea', pagina: 'conteo' },
+  { id: 'nocuadra', titulo: 'Cuando no cuadra', pagina: 'conteo' },
   { id: 'recibir', titulo: 'Recibir mercancía', pagina: 'recepcion' },
   { id: 'ciclico', titulo: 'Crear un conteo', pagina: 'ciclico' },
+  { id: 'logistica', titulo: 'Cerrar la recepción', pagina: 'logistica' },
+  { id: 'cierre-compras', titulo: 'El cierre de Compras', pagina: 'logistica', roles: ['COMPRAS', 'ADMIN'] },
+  { id: 'monitor', titulo: 'Los reportes', pagina: 'monitor' },
   { id: 'casos', titulo: 'Casos prácticos', pagina: '' },
   { id: 'prueba', titulo: 'Prueba final', pagina: '' }
 ];

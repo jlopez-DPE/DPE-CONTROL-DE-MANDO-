@@ -2304,45 +2304,75 @@ nunca: podría ser su clave, por error.
 El mismo manual de la Plataforma Comercial, puesto en el WMS: una pestaña «Manual»
 para todos, con lecciones cortas, fotos de las pantallas reales con números rojos,
 casos prácticos, una prueba final y el avance de cada persona. **Está en el clon;
-en el original no hay nada.** Primera entrega: lo de almacén (conocer la pantalla,
-Mis Tareas, contar una tarea, recibir mercancía y crear un conteo). Faltan
-Logística & Cierre, qué hacer cuando un conteo no cuadra (discrepancias y recuento),
-Monitor, Compras y «cómo entrar».
+en el original no hay nada.**
 
 ### Qué se ve
 
 - En el menú, bajo «Ayuda», el botón **Manual**. Lo ve todo el que entra.
 - Cada quien ve las lecciones de las pantallas que su usuario puede abrir
-  (su columna `PermisosVista`): Mis Tareas y contar piden `conteo`; recibir mercancía,
-  `recepcion`; crear un conteo, `ciclico`. Lo que no ve tampoco le cuenta para su avance.
+  (su columna `PermisosVista`). Lo que no ve tampoco le cuenta para su avance.
+
+| Lección | La ve quien tiene |
+|---|---|
+| Cómo usar este manual · El WMS en 1 minuto · Conoce la pantalla · Entrar y salir | todos |
+| Mis tareas · Contar una tarea · Cuando no cuadra | `conteo` |
+| Recibir mercancía | `recepcion` |
+| Crear un conteo | `ciclico` |
+| Cerrar la recepción (la parte de Almacén) | `logistica` |
+| El cierre de Compras | `logistica` y rol COMPRAS o ADMIN |
+| Los reportes | `monitor` |
+| Casos prácticos · Prueba final | todos (cada quien, los de sus pantallas) |
+
 - Al final de cada lección, **✓ Ya lo aprendí**. Los casos y la prueba guardan el
   puntaje; la prueba se aprueba con 80 %.
+- **Los casos y las preguntas son por pantalla**: hay 13 casos y 18 preguntas, y a
+  cada quien le salen los de las pantallas que tiene (a quien no cuenta no le
+  preguntan por paquetes y fardos). Sin ninguna pantalla quedan 2 casos y 5 preguntas.
 - Quien tiene rol `ADMIN` ve además **el avance del equipo**, del que menos lleva
   al que más.
-- Las fotos usan personas y proveedores inventados y cantidades de mentira. Los
-  productos son del catálogo.
+- Las fotos usan personas, proveedores, órdenes, placas y facturas inventados, y
+  cantidades y costos de mentira. Los productos son del catálogo, con su línea y su
+  clase de verdad.
+
+### Lo que falta
+
+- **Dashboard (Panel BI).** No tiene lección: sus nueve cuadros enseñan ventas y
+  dinero, y una foto pide inventar todo eso. Falta decidir cómo se enseña.
+- **Una lección por reporte.** «Los reportes» enseña a generar uno; no explica cada
+  reporte (Expediente de producto, Control de Ajuste, Auditoría de documentos,
+  Packing List…).
+- **Los turnos de llegada**, cuando lleguen al original.
 
 ### Qué se instala
 
 | Archivo | Qué es |
 |---|---|
 | `Controller_Manual.js` | El servidor: `webApp_manualInicio`, `webApp_manualMarcar`, `webApp_manualImagen`, `webApp_manualEquipo`. Solo lee y escribe su hoja; no consulta el SIC. |
-| `View_Manual.html` | Las lecciones (texto fijo) y el motor: índice, búsqueda, fotos, casos, prueba, avance. |
-| `ManImg_pantalla.html`, `ManImg_tareas.html`, `ManImg_tarea.html`, `ManImg_conteo.html`, `ManImg_recepcion.html`, `ManImg_recepcion_confirmar.html`, `ManImg_ciclico.html` | Las fotos (WebP dentro del archivo). Se piden una por una, cuando se van a ver. |
+| `View_Manual.html` | Las lecciones (texto fijo), los casos, las preguntas y el motor: índice, búsqueda, fotos, avance. |
+| `ManImg_<foto>.html` (14) | Las fotos (WebP dentro del archivo). Se piden una por una, cuando se van a ver. |
 | `Manual_Capturas.html` | Dónde va cada número en cada foto. |
 | `Index.html` | Dos renglones: el botón del menú y `<?!= include('View_Manual'); ?>`. |
 | `Controller_Exportador.js` | Un renglón: `WMS_Capacitacion` queda fuera de la instantánea de Drive. |
 
-Pesa unos 400 KB entre todo. No trae nada de internet ni agrega librerías.
+Pesa unos 700 KB entre todo. No trae nada de internet ni agrega librerías.
 
-**No depende del acceso nuevo (pasos 2 y 3).** El manual reconoce a la persona por
-el token de sesión que da `Auth.js` (`wms_tok_…`), y ese token ya existe en el
-original (versión 135): `verificarCredenciales` lo entrega y el navegador lo guarda
-en `currentUser.token`. Puede subir solo. En el original, el renglón de
+**No depende del acceso nuevo (pasos 2 y 3)**, salvo una lección. El manual reconoce
+a la persona por el token de sesión que da `Auth.js` (`wms_tok_…`), y ese token ya
+existe en el original (versión 135): `verificarCredenciales` lo entrega y el
+navegador lo guarda en `currentUser.token`. En el original, el renglón de
 `Controller_Exportador.js` es agregar `'WMS_Capacitacion': true` a
 `EXPORT_HOJAS_FUERA` (allá esa lista todavía no tiene `WMS_Log_Accesos`).
-Lo que sí es del clon: el simulador de las fotos entra con `accesoEntrar`, que es
-del acceso nuevo; es una herramienta de esta PC y no se sube.
+
+**La lección «Entrar y salir» describe el acceso nuevo** (la pantalla nueva, la
+espera por intentos, la sesión que sigue al actualizar, «Crea tu clave»). Si el
+manual sube al original **antes** que el acceso, esa lección se quita: su
+`<section data-sec="entrar">` en `View_Manual.html`, su renglón en
+`MANUAL_LECCIONES`, la pregunta «Si fallas la clave varias veces seguidas…» y la
+foto `ManImg_entrar.html` con su entrada en `Manual_Capturas.html` (la prueba avisa
+si algo queda a medias). Si suben juntos, no se toca nada.
+
+El simulador de las fotos entra con `accesoEntrar`, que es del acceso nuevo; es una
+herramienta de esta PC y no se sube.
 
 ### Qué aparece en el libro (sola, al primer uso)
 
@@ -2357,7 +2387,8 @@ En el clon, la pantalla de Recepción tiene pestañas (cola de llegadas, recepci
 turno, diferencias) que el original no tiene. La lección y sus fotos enseñan la
 pantalla de siempre, **como se ve hoy en el original**: para la foto se quitan las
 pestañas. Quien pruebe en el clon la encuentra dentro de «Recepción sin turno».
-Cuando los turnos lleguen al original, esa lección se amplía.
+Mis Tareas, contar, Conteo Cíclico y Logística & Cierre se ven igual en los dos
+(lo que el clon les agrega solo aparece en recepciones del servicio o con turno).
 
 ### Las fotos no se hacen a mano
 
@@ -2377,23 +2408,26 @@ node pruebas_wms/manual/capturas.js conteo     # solo esa
   cosas pequeñas.
 - `pruebas_wms/manual/simulador.js`: el WMS con sus inclusiones resueltas y el
   servidor de mentira. `edge.js`: el Edge sin ventana (no instala nada).
+- Una pantalla que falla no bota las que sí salieron: se anota y se sigue.
 
 Para agregar una lección: su `<section data-sec="…" data-leccion>` en
 `View_Manual.html`, su renglón en `MANUAL_LECCIONES` de `Controller_Manual.js`
-(mismo id, mismo orden, misma pantalla) y, si lleva foto, su entrada en
-`pantallas.js` y correr el capturador. La prueba avisa si algo no coincide.
+(mismo id, mismo orden, misma pantalla y mismos roles) y, si lleva foto, su entrada
+en `pantallas.js` y correr el capturador. Los casos y las preguntas llevan `si`
+(la pantalla) y, si hace falta, `roles`. La prueba avisa si algo no coincide.
 
 ### Cómo se prueba
 
 - `node --test pruebas_wms/manual.test.js`: 21 pruebas. Corren el servidor de
   verdad con un Apps Script de mentira y usuarios inventados (nunca la hoja real).
-  Cuidan: las lecciones por pantalla; que ver otra vez no deshaga lo aprendido y que
-  quede el mejor puntaje; que sin sesión no se entregue nada (se entra con el
-  `verificarCredenciales` de verdad y al salir el manual deja de contestar); que
-  solo salgan fotos de la lista y ningún otro archivo; que nunca se lea la clave;
-  que el equipo lo vea solo quien administra; que la vista y el servidor tengan las
-  mismas lecciones; que cada foto tenga su archivo y sus marcas quepan; y que la
-  respuesta buena no caiga siempre en el mismo lugar.
+  Cuidan: las lecciones por pantalla y por rol; que ver otra vez no deshaga lo
+  aprendido y que quede el mejor puntaje; que sin sesión no se entregue nada (se
+  entra con el `verificarCredenciales` de verdad y al salir el manual deja de
+  contestar); que solo salgan fotos de la lista y ningún otro archivo; que nunca se
+  lea la clave; que el equipo lo vea solo quien administra; que la vista y el
+  servidor tengan las mismas lecciones; que cada foto tenga su archivo y sus marcas
+  quepan; que a cada quien le toquen sus casos y sus preguntas; y que la respuesta
+  buena no caiga siempre en el mismo lugar.
 - `node pruebas_wms/manual/vista_local.js && node pruebas_wms/manual/revisar.js`:
   abre el manual dentro del WMS en un Edge sin ventana con tres roles (almacén,
   administrador, compras) y lo usa: carga cada foto, marca una lección, responde
