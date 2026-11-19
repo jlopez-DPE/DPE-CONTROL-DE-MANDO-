@@ -151,8 +151,11 @@ debe(r["hora"] == en(MIERCOLES, 13, 0) and not r["fuera_de_horario"], "sin almue
 
 print("\n9. almacenes.json: validación y avisos")
 limpio, err, falt = P.validar_almacenes(json.loads((AQUI / "parametros" / "almacenes.json").read_text(encoding="utf-8")))
-debe(not err and len(limpio["feriados"]) == 12 and limpio["dias_sin_recepcion"] == {5, 6} and limpio["redondeo_min"] == 10,
-     "el archivo entregado: 12 feriados, S y D, redondeo 10, sin errores")
+debe(not err and len(limpio["feriados"]) == 24 and limpio["dias_sin_recepcion"] == {5, 6} and limpio["redondeo_min"] == 10,
+     "el archivo entregado: 24 feriados (12 de 2026 y 12 de 2027), S y D, redondeo 10, sin errores")
+# 19/11/2026: los de 2027, del calendario del Ministerio de Trabajo; Reyes y Duarte pasan al lunes (Ley 139-97).
+F27 = {date(2027, m, d) for m, d in ((1, 1), (1, 4), (1, 21), (1, 25), (2, 27), (3, 26), (5, 1), (5, 27), (8, 16), (9, 24), (11, 6), (12, 25))}
+debe({f for f in limpio["feriados"] if f.year == 2027} == F27, "los 12 de 2027, con Reyes el lunes 4 y Duarte el lunes 25 de enero")
 debe(set(limpio["almacenes"]) == {"101", "202", "203"} and all(a["capacidad"] == 1 for a in limpio["almacenes"].values()), "tres almacenes con capacidad 1")
 debe(not falt and all(a["apertura"] == time(10, 0) and a["cierre"] == time(17, 0) and a["almuerzo"] is None for a in limpio["almacenes"].values()),
      "horarios del 16/10: apertura 10:00, cierre 17:00 y almuerzo null en los tres, sin faltantes (%d)" % len(falt))
@@ -164,9 +167,13 @@ _, err, _ = P.validar_almacenes({"almacenes": {"101": {"apertura": "7h", "cierre
 debe(len(err) == 4, "hora mal escrita, hora imposible, almuerzo al revés y capacidad 3: cuatro errores (%d)" % len(err))
 _, err, _ = P.validar_almacenes({"feriados": ["2026-13-01"], "dias_sin_recepcion": ["Q"], "redondeo_min": 0, "almacenes": {"101": {}}})
 debe(len(err) == 3, "feriado, día y redondeo inválidos: tres errores (%d)" % len(err))
-debe(P.cobertura_feriados(limpio["feriados"]) == date(2026, 12, 31), "la lista cubre hasta el 31/12/2026")
-debe(not P.avisos_de(limpio, date(2026, 10, 15)), "el 15/10 no avisa (quedan 77 días)")
-debe(len(P.avisos_de(limpio, date(2026, 11, 2))) == 1 and "2027" in P.avisos_de(limpio, date(2026, 11, 2))[0], "el 2/11 avisa que faltan los de 2027")
+debe(P.cobertura_feriados(limpio["feriados"]) == date(2027, 12, 31), "la lista entregada cubre hasta el 31/12/2027")
+debe(not P.avisos_de(limpio, date(2026, 11, 19)), "con los de 2027 cargados, el 19/11/2026 ya no avisa")
+solo_2026 = dict(limpio, feriados={f for f in limpio["feriados"] if f.year == 2026})
+debe(P.cobertura_feriados(solo_2026["feriados"]) == date(2026, 12, 31), "una lista que solo trae 2026 cubre hasta el 31/12/2026")
+debe(not P.avisos_de(solo_2026, date(2026, 10, 15)), "el 15/10 no avisa (quedan 77 días)")
+debe(len(P.avisos_de(solo_2026, date(2026, 11, 2))) == 1 and "2027" in P.avisos_de(solo_2026, date(2026, 11, 2))[0], "el 2/11 avisa que faltan los de 2027")
+debe(len(P.avisos_de(limpio, date(2027, 11, 2))) == 1 and "2028" in P.avisos_de(limpio, date(2027, 11, 2))[0], "y el 2/11/2027 avisará que faltan los de 2028")
 debe(len(P.avisos_de({"feriados": set()}, date(2026, 10, 15))) == 1, "sin feriados: avisa")
 
 print("\n10. Parametros: relectura al cambiar el archivo y archivo roto")

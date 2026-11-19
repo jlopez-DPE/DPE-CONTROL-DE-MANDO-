@@ -129,6 +129,12 @@ Hoy el chofer escanea un QR que apunta a `http://<IP de la laptop>:8080/t/<puert
 - **El certificado:** el mismo emisor del de n8n.
 - **Si TI no acepta publicar el servicio**, queda A para el chofer, y el WMS de producción no puede recoger por HTTP: habría que mantener el puente por Drive en producción (sección 6), que hoy está bloqueado a propósito.
 
+**Lo que contestó TI (19/11/2026):** el proxy es **Nginx Proxy Manager** y el servicio escucha en el **8181** (el 8080 está ocupado). Pendientes de su lado, en este orden: el nombre con HTTPS, después el webhook del bot y después los QR. Lo que cambia en `turnos\.env` del servidor:
+- `TURNOS_BASE_URL=https://<el nombre>` (sin barra al final) y `TURNOS_PROXY=1` (la IP del chofer sale de `X-Forwarded-For`, que NPM manda; el servicio confía en un solo salto).
+- `TURNOS_HOST=127.0.0.1` si NPM corre en el mismo servidor; si corre en otra máquina, se deja `0.0.0.0` y el firewall abre el 8181 solo a la IP de NPM.
+- `TURNOS_TELEGRAM_MODO=webhook` y `TURNOS_TELEGRAM_WEBHOOK_SECRETO` = un valor al azar generado allá (`python -c "import secrets; print(secrets.token_urlsafe(32))"`: Telegram acepta letras, números, `_` y `-`). Al arrancar, `correr.py` registra el webhook en `https://<nombre>/api/v1/telegram/<secreto>` y lo dice en la consola («webhook registrado» o «AVISO: no se pudo registrar»). Telegram exige HTTPS con un certificado válido en el 443, 80, 88 u 8443; el de Let's Encrypt de NPM sirve. La ruta cae dentro de `/api/v1/`, que el proxy ya publica.
+- Los QR, con el nombre nuevo y **códigos nuevos** (los viejos viajaron en el paquete de datos): `qr.py --rotar 101 202 203` y `qr.py --tv --rotar-tv 101 202 203`.
+
 **Firewall del servidor:**
 - **Entrada:** 443 en el proxy (o 8080 solo desde la red del almacén en A).
 - **Salida:** `api.telegram.org:443`, `script.google.com` y `*.googleusercontent.com:443` (el WMS), el n8n, el SQL del SIC (puerto a confirmar) y el destino de los respaldos.
