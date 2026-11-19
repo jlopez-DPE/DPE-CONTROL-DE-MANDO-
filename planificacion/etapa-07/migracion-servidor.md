@@ -81,13 +81,19 @@ Las del servicio: Flask, Waitress, segno, fpdf2 (con pillow y fonttools) y pyodb
 ## 3. Las bases: Recepcion y AuditoriaCierre en la instancia del servidor
 
 - **Dónde:** en una instancia del servidor que **no sea la del SIC**. Si el SIC vive en ese servidor, una instancia aparte (Express alcanza: `Recepcion` pesa unos 20 MB y `AuditoriaCierre`, algunos GB, a confirmar con el inventario). El SIC se sigue leyendo como hoy: usuario SQL, solo lectura y sus restricciones.
-- **Cómo pasan los datos:**
-  1. En la laptop, con el servicio y el cierre detenidos: `BACKUP DATABASE … WITH COPY_ONLY, CHECKSUM` de las dos bases. El de Recepcion ya lo hace `respaldo.py`.
-  2. Copiar los `.bak` al servidor.
-  3. `RESTORE … WITH MOVE` a las carpetas de datos de esa instancia.
-  4. `ALTER DATABASE … SET COMPATIBILITY_LEVEL = 120` en `Recepcion`.
-  5. `preparar_base.py` en el servidor: comprueba los scripts aplicados, crea el login `aud_lector` y su permiso. **`aud_lector` necesita la instancia en modo mixto** (`modo_mixto.ps1`).
+- **Cómo pasan los datos de `Recepcion`** (cambiado el 19/11/2026). La laptop tiene SQL Server 2025 y el servidor, SQL Server 2019 Express: **un respaldo `.bak` no baja de versión** (`RESTORE` falla con el error 3169). Por eso el esquema se crea en el servidor y los datos viajan tabla por tabla, con `bcp` en formato nativo:
+  1. En el servidor: `preparar_base.py` crea la base vacía con los scripts de `turnos\sql` (compatibilidad 120), el login `aud_lector` y su permiso. **`aud_lector` necesita la instancia en modo mixto** (`modo_mixto.ps1`).
+  2. En la laptop, con el servicio detenido: `turnos\.venv\Scripts\python turnos\exportar_datos.py --ensayo --zip`. Deja en `turnos\datos\traslado\` el paquete y su `.zip`: un archivo por tabla, `CONTEO.txt`, `SHA256SUMS.txt`, `MANIFIESTO.json`, el `LEEME-TI.txt` y los tres programas. Con `--ensayo` carga el paquete en una base de paso con la ordenación del servidor (`Modern_Spanish_CI_AS`), la compara con la de origen y la borra; si no queda igual, el paquete no se entrega.
+  3. El `.zip` va al servidor **en una memoria USB** (lleva la «sal», los códigos de puertas y pantallas, datos de personas y fotos).
+  4. En el servidor, con el servicio detenido: `turnos\.venv\Scripts\python turnos\cargar_datos.py <carpeta>` revisa sin escribir, y con `--cargar` carga. Exige los mismos scripts en `bit.version` y las tablas vacías; no toca `bit.version`; reemplaza las filas de `rec.motivo_diferencia`; valida las llaves foráneas y compara filas y huella de cada tabla contra el origen. Si algo falla, deshace lo cargado.
+  5. Si el servidor usa otro bot de Telegram: vaciar `telegram_offset` en `turnos.meta` antes de arrancar el servicio.
   6. Comprobar con `banco_salud` y el `/salud` del servicio.
+- **Tres cosas que `bcp` hace mal si se le llama a mano** (medidas el 19/11; el cargador ya las cuida):
+  - sin `-q` rechaza las tablas con índices filtrados (`id.vinculo`, `rec.recepcion`, `rec.conteo`, `rec.documento`), con el error 1934;
+  - sin `-k` cambia **en silencio** los vacíos por el valor por omisión de la columna, y termina sin error;
+  - no comprueba las llaves foráneas al cargar: quedan «sin confianza» hasta validarlas con `WITH CHECK`.
+- **`AuditoriaCierre` tendrá el mismo problema** cuando migre el cierre: su `.bak` también sale de SQL Server 2025. `traslado.py` trabaja hoy solo sobre los esquemas del servicio; habrá que ampliarlo o crear esa base de cero y recargarla desde el SIC.
+- **El `.bak` de la laptop se sigue tomando** (`respaldo.py`): es la copia de seguridad de la laptop, no el medio de transporte.
 - **Las bases de pruebas** (`Recepcion_pruebas`, `AuditoriaCierre_pruebas`) quedan en la laptop. Los bancos corren ahí, no en el servidor.
 - **Lo que se lleva y lo que no:** hoy todo lo del servicio es prueba (`es_prueba`). Se pasa igual, porque la marca lo deja fuera del cierre y sirve de historia. `piloto.inicio` se fija el día que empieza el piloto en el servidor.
 
@@ -162,8 +168,8 @@ Hoy el chofer escanea un QR que apunta a `http://<IP de la laptop>:8080/t/<puert
 3. **Ensayo general con una copia de las bases:** el servicio arriba en el servidor con `TURNOS_BASE_URL` = el nombre fijo, el bot apagado (sin `TURNOS_BOT_TOKEN`: si dos servicios leen el mismo bot, se pisan, igual que el 03/11) y el cierre con el envío a n8n apagado. Bancos `salud`, `aud`, `e1` y `cargar_recepcion` contra esa instancia, y la puerta desde un celular por datos.
 
 **El día del cambio** (fuera de horario, un viernes después de las 18:30):
-1. En la laptop: `servicio.ps1 parar`, deshabilitar las tareas del cierre y respaldar las dos bases.
-2. En el servidor: restaurar, `preparar_base.py`, poner los `.env` (con el token del bot y `TURNOS_BASE_URL` nuevo, y **todos los secretos nuevos**, sección 9b) y registrar las tareas con la cuenta de servicio. Desde el 11/11, si a un `.env` le falta una variable obligatoria (o al entorno, python-dotenv), el programa no arranca: dice qué falta y termina con el código 78. Las obligatorias están marcadas en `.env.ejemplo` y `turnos/.env.ejemplo`.
+1. En la laptop: `servicio.ps1 parar`, deshabilitar las tareas del cierre, respaldar las dos bases y exportar `Recepcion` (`exportar_datos.py --ensayo --zip`, sección 3).
+2. En el servidor: `preparar_base.py` sobre una base nueva y `cargar_datos.py <carpeta> --cargar` (sección 3; un `.bak` de la laptop no se puede restaurar allá), poner los `.env` (con el token del bot y `TURNOS_BASE_URL` nuevo, y **todos los secretos nuevos**, sección 9b) y registrar las tareas con la cuenta de servicio. Desde el 11/11, si a un `.env` le falta una variable obligatoria (o al entorno, python-dotenv), el programa no arranca: dice qué falta y termina con el código 78. Las obligatorias están marcadas en `.env.ejemplo` y `turnos/.env.ejemplo`.
 3. En el WMS de producción: `TURNOS_URL` = el nombre fijo. Comprobar la recogida con un turno de prueba.
 4. **Reimprimir los QR** con el nombre fijo:
    - las puertas: `preparar.py` y `qr.py`;

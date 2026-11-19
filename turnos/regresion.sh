@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p turnos/datos
 L="turnos/datos/regresion.log"
-BANCOS="identidad rol bot avisos transicion e1 piloto ocultamiento oficina expediente aud salud instancia vigia configuracion jornada conteos llegada devolucion navegacion diferencias entradas viajes corte11 miniapp turnos atencion recepcion repositorio citas respaldo estimador recalibrar migracion"
+BANCOS="identidad rol bot avisos transicion e1 piloto ocultamiento oficina expediente aud salud instancia vigia configuracion jornada conteos llegada devolucion navegacion diferencias entradas viajes corte11 miniapp turnos atencion recepcion repositorio citas respaldo estimador recalibrar migracion traslado"
 : > "$L"
 fallas=0
 total=0
