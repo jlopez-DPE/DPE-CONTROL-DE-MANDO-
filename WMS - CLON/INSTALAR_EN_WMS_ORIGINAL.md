@@ -2089,6 +2089,11 @@ Sigue el modelo del acceso de la Plataforma Comercial. **Al instalarlo, nadie no
 nada:** cada quien entra con el usuario y la clave que ya tiene. Lo demás se
 enciende después, con interruptores.
 
+**En el original desde el 19/11/2026 (versión 136), con todo apagado:** es el paso 1
+de «El orden para encenderlo». El código por correo y el alta por correo siguen
+apagados; ningún interruptor se ha tocado allá. Volver atrás: publicar la versión
+135 (sirve mientras no se cierre el texto de las claves).
+
 ### Qué cambia
 
 - **La clave deja de vivir en texto.** Se guarda su huella (HMAC-SHA256 con 500
@@ -2303,8 +2308,9 @@ nunca: podría ser su clave, por error.
 
 El mismo manual de la Plataforma Comercial, puesto en el WMS: una pestaña «Manual»
 para todos, con lecciones cortas, fotos de las pantallas reales con números rojos,
-casos prácticos, una prueba final y el avance de cada persona. **Está en el clon;
-en el original no hay nada.**
+casos prácticos, una prueba final y el avance de cada persona. **Está en el clon
+(V40 @115) y, desde el 19/11/2026, en el original (versión 136), junto con el
+acceso nuevo.**
 
 ### Qué se ve
 
