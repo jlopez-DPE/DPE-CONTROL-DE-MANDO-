@@ -1,6 +1,6 @@
 # Usuarios y roles: la pestaña de administración (plan, 23/11/2026)
 
-**Estado: aprobado el 23/11 («programa la pestaña en el clon») y programado; en el clon desde el 23/11 (V40 @118). Falta probarlo allí y el original.** Maqueta: [maqueta.html](maqueta.html) (datos de ejemplo).
+**Estado: aprobado el 23/11 («programa la pestaña en el clon») y programado; en el clon desde el 23/11 (V40 @118), probado allí por el usuario, y en el original desde el mismo día (versión 140). Falta la lección del Manual.** Maqueta: [maqueta.html](maqueta.html) (datos de ejemplo).
 
 ## Lo que pidió el usuario
 

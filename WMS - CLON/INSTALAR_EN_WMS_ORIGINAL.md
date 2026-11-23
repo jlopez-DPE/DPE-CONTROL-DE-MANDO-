@@ -2579,7 +2579,9 @@ acerca al límite de 6 minutos de Apps Script.
 ## 👥 Usuarios y roles: la pestaña para administrar usuarios (23/11/2026)
 
 Plan y maqueta aprobados el 23/11 (`planificacion/usuarios-roles/`). **En el clon desde el 23/11/2026: V40 @118** (commit
-`eced0ee`; con ella subió también el inventario en una sola consulta). **En el original, todavía no.**
+`eced0ee`; con ella subió también el inventario en una sola consulta). **En el original desde el mismo día, versión 140**
+(«V10.16- Usuarios y roles»; volver atrás: publicar la 139). Ahí `Auth.js`, `Global_JS.html` e `Index.html` de producción
+eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `ADMIN_USUARIOS` no está puesta: valen 1 y 2.
 
 ### Qué hace
 
