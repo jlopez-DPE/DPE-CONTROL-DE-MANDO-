@@ -2564,6 +2564,8 @@ acerca al límite de 6 minutos de Apps Script.
 - **El orden de los empates queda fijo** (por código). Hay muchos empates: los agotados en cero. Las consultas de antes
   no fijaban ese orden.
 - Solo cambia `Controller_Dashboard.js`; la pantalla no se toca.
+- **En el original desde el 23/11/2026, versión 139** («V10.15- Dashboard: inventario en una sola consulta»; volver
+  atrás: publicar la 138), parchado sobre el `Controller_Dashboard.js` de producción. En el clon, todavía no.
 
 ### Cómo se probó
 
