@@ -2496,6 +2496,8 @@ volver atrás: publicar la 136). En el clon desde el mismo día: V40 @116.
 ## 🩹 Dashboard: un recálculo que falla ya no guarda ceros (23/11/2026, tarde)
 
 Con la versión 137 el tablero llegó, pero en cero: «Última actualización: 23-nov 08:08», todo en $0 y la merma vacía.
+Se arregla en `Controller_Dashboard.js` y `JS_Dashboard.html` (commit `b6e10c4`). **En el clon desde el 23/11/2026:
+V40 @117.** En el original, todavía no.
 
 ### Qué pasó
 
