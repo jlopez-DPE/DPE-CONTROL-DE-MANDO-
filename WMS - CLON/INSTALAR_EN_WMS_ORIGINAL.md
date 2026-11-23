@@ -2448,7 +2448,7 @@ en `pantallas.js` y correr el capturador. Los casos y las preguntas llevan `si`
 
 Dos errores reportados en el original (versión 136). Se arreglan en cuatro archivos que ya existen; no hay archivo nuevo
 ni hoja nueva. **En el original desde el 23/11/2026, versión 137** («V10.13- Dashboard por permisos y PDF del manual»;
-volver atrás: publicar la 136). En el clon todavía no: `clasp` estaba con la cuenta del original.
+volver atrás: publicar la 136). En el clon desde el mismo día: V40 @116.
 
 ### El PDF del manual salía en blanco
 
