@@ -180,6 +180,13 @@ const VistaManual = (function() {
     .mn-tabla td:first-child { font-weight: 700; } .mn-movil { flex-direction: column; }
   }
   @media print {
+    /* 23/11/2026: la hoja de impresión del WMS (Global_CSS) esconde todas las pantallas menos la de contar, y el PDF del
+       manual salía en blanco. Mientras se imprime el manual, el cuerpo lleva la marca mn-imprimiendo: se ve solo el manual y
+       el contenedor deja de cortar la página a la altura de la pantalla. */
+    body.mn-imprimiendo .view-section:not(#view-manual) { display: none !important; }
+    body.mn-imprimiendo #view-manual.view-section { display: block !important; opacity: 1 !important; animation: none !important; }
+    body.mn-imprimiendo main, body.mn-imprimiendo #main-content { display: block !important; height: auto !important; max-height: none !important; overflow: visible !important; padding: 0 !important; }
+    .mn [data-accion], .mn-q, .mn-sinresultados { display: none !important; }
     .mn-nav, .mn-movil, .mn-cap-tit button, .mn-casos, .mn-jugar, .mn-quiz, .mn-fin, [data-equipo] { display: none !important; }
     .mn { display: block; } .mn-cuerpo { max-width: none; } .mn-sec { box-shadow: none; border: 0; padding: 0 0 16px; }
     .mn-cap { page-break-inside: avoid; } .mn-portada { color: #000; background: none; } .mn-portada h1, .mn-portada p { color: #000; } .mn-rutas { display: none; }
@@ -680,17 +687,42 @@ const VistaManual = (function() {
     figs.forEach(function(f) { obs.observe(f); });
   }
 
+  // Devuelve una promesa que se cumple cuando la foto quedó puesta (o no se pudo): la usa imprimir para esperarlas a todas.
   function _cargarImagen(fig) {
     const id = fig.getAttribute('data-cap'), img = fig.querySelector('img');
-    if (!img) return;
+    if (!img) return Promise.resolve();
     const poner = function(src) { img.src = src; img.hidden = false; const c = fig.querySelector('.cargando-img'); if (c) c.remove(); };
-    if (IMG[id]) { poner(IMG[id]); return; }
-    if (est()) return;
-    runGS('webApp_manualImagen', getToken(), id).then(function(r) {
+    if (IMG[id]) { poner(IMG[id]); return Promise.resolve(); }
+    if (est()) return Promise.resolve();
+    return runGS('webApp_manualImagen', getToken(), id).then(function(r) {
       if (!r || !r.ok) throw new Error((r && r.error) || 'sin imagen');
       IMG[id] = r.src;
       poner(r.src);
     }).catch(function() { const c = fig.querySelector('.cargando-img'); if (c) c.textContent = 'No se pudo cargar la imagen.'; });
+  }
+
+  // 23/11/2026: imprimir o guardar en PDF. Primero se cargan TODAS las fotos de las lecciones de esta persona (normalmente
+  // se cargan al acercarse a la vista, y las de abajo todavía no estaban); después se marca el cuerpo para que la hoja de
+  // impresión enseñe el manual y no lo esconda como a las demás pantallas.
+  function _imprimir(boton) {
+    _limpiarBusqueda();
+    const figs = [];
+    _secciones().forEach(function(s) { s.querySelectorAll('figure.mn-cap[data-cap]:not([hidden])').forEach(function(f) { figs.push(f); }); });
+    const faltan = figs.filter(function(f) { const i = f.querySelector('img'); return i && (i.hidden || !i.getAttribute('src')); });
+    const texto = boton ? boton.textContent : '';
+    if (boton) { boton.disabled = true; boton.textContent = '⏳ Preparando las fotos (' + faltan.length + ')…'; }
+    const espera = new Promise(function(listo) { setTimeout(listo, 60000); });   // si el servidor no contesta, se imprime con lo que haya
+    Promise.race([Promise.all(faltan.map(_cargarImagen)), espera]).then(function() {
+      const imgs = figs.map(function(f) { return f.querySelector('img'); }).filter(function(i) { return i && i.getAttribute('src') && i.decode; });
+      return Promise.all(imgs.map(function(i) { return i.decode().catch(function() {}); }));
+    }).then(function() {
+      if (boton) { boton.disabled = false; boton.textContent = texto; }
+      const quitar = function() { document.body.classList.remove('mn-imprimiendo'); window.removeEventListener('afterprint', quitar); };
+      document.body.classList.add('mn-imprimiendo');
+      window.addEventListener('afterprint', quitar);
+      window.print();
+      setTimeout(quitar, 500);   // Chrome y Edge esperan en print() a que se cierre el cuadro; afterprint es por si otro no
+    });
   }
 
   function _ampliar(fig) {
@@ -891,7 +923,7 @@ const VistaManual = (function() {
       else if (acc === 'aprendi') _marcar(b.getAttribute('data-id'), { estado: 'hecha' }).then(function(r) { if (r) toast('¡Lección aprendida!', 'success'); });
       else if (acc === 'calificar') _calificar();
       else if (acc === 'equipo') _equipo();
-      else if (acc === 'imprimir') { _limpiarBusqueda(); window.print(); }
+      else if (acc === 'imprimir') _imprimir(b);
     });
     raiz.addEventListener('mouseover', function(e) {
       const x = e.target.closest ? e.target.closest('[data-n]') : null;

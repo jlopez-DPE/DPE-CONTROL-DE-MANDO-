@@ -439,3 +439,25 @@ test('la pista de «¿No llega?» no dice si el usuario existe: es la misma para
   assert.ok(!modal.includes('pídelo con tu usuario'), 'quien llega nuevo no tiene usuario: el correo tiene que bastar');
   assert.match(modal, /<label for="accesoQuien"[^>]*>Tu correo<\/label>/);
 });
+
+// 23/11/2026: cada quien entra a una pantalla que tiene en PermisosVista, y el botón del Dashboard obedece ese permiso.
+// Antes todos caían en el Dashboard y su botón se veía siempre: el almacén lo abría sin montos y lo veía vacío.
+test('al entrar, cada quien cae en una pantalla permitida; el Dashboard solo si está en sus pantallas', () => {
+  const casos = [
+    [['recepcion', 'conteo'], 'conteo', true, 'tareas'],
+    [['dashboard', 'monitor'], 'dashboard', false, ''],
+    [['monitor', 'logistica'], 'logistica', true, 'logistica'],
+    [['monitor'], 'monitor', true, ''],
+    [['recepcion', 'ciclico'], 'recepcion', true, ''],
+  ];
+  for (const [vistas, pantalla, sinBoton, carga] of casos) {
+    const n = navegador();
+    vm.runInContext('__nav = []; __carga = []; nav = function (v) { __nav.push(v); }; ' +
+      'cargarMisTareas = function () { __carga.push("tareas"); }; cargarTareasLogistica = function () { __carga.push("logistica"); };', n.ctx);
+    n.entrar('7', 'x1');
+    n.responder({ success: true, user: Object.assign({}, USUARIO, { vistas }) });
+    assert.strictEqual(JSON.stringify(vm.runInContext('__nav', n.ctx)), JSON.stringify([pantalla]), 'con ' + vistas.join(',') + ' entra a ' + pantalla);
+    assert.strictEqual(n.oculto('nav-dashboard'), sinBoton, 'con ' + vistas.join(',') + ' el botón del Dashboard ' + (sinBoton ? 'no se ve' : 'se ve'));
+    assert.strictEqual(JSON.stringify(vm.runInContext('__carga', n.ctx)), JSON.stringify(carga ? [carga] : []), 'carga lo de su pantalla');
+  }
+});

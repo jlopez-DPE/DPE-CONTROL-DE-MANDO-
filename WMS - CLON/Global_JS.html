@@ -128,6 +128,7 @@
                 }
                 // Visibilidad individual de cada botón de navegación según permisos de Vista
                 const navPermisos = {
+                    'nav-dashboard': 'dashboard',   // 23/11/2026: el Dashboard también obedece PermisosVista
                     'nav-recepcion': 'recepcion',
                     'nav-ciclico':   'ciclico',
                     'nav-conteo':    'conteo',
@@ -139,7 +140,14 @@
                     if (btn) btn.classList.toggle('hidden', !currentUser.vistas.includes(perm));
                 });
                 initData();
-                nav('dashboard');
+                // 23/11/2026: cada quien entra a una pantalla que tiene permitida. Antes todos caían en el Dashboard,
+                // aunque no lo tuvieran en PermisosVista (el almacén lo veía sin montos y vacío). Al abrir la pantalla se
+                // carga lo mismo que carga su botón del menú.
+                const inicio = ['dashboard', 'conteo', 'recepcion', 'ciclico', 'logistica', 'monitor'].find(v => currentUser.vistas.includes(v)) || 'manual';
+                nav(inicio);
+                if (inicio === 'conteo' && typeof cargarMisTareas === 'function') cargarMisTareas();
+                if (inicio === 'logistica' && typeof cargarTareasLogistica === 'function') cargarTareasLogistica();
+                if (inicio === 'manual' && typeof VistaManual !== 'undefined') VistaManual.render();
     }
 
     function logout() {
@@ -147,6 +155,7 @@
         const tokenSesion = (currentUser && currentUser.token) || accesoToken();
         if (tokenSesion) { try { google.script.run.accesoCerrarSesion(tokenSesion); } catch (e) {} }
         accesoToken('');
+        if (typeof _biBorrarCacheLocal === 'function') _biBorrarCacheLocal();   // la copia del Dashboard de este navegador no queda para el siguiente
         currentUser = null; currentTaskId = null;
         document.getElementById('sidebar').classList.add('hidden');
         document.getElementById('sidebar').classList.remove('flex'); 

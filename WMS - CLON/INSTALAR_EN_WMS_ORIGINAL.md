@@ -2438,8 +2438,56 @@ en `pantallas.js` y correr el capturador. Los casos y las preguntas llevan `si`
   abre el manual dentro del WMS en un Edge sin ventana con tres roles (almacén,
   administrador, compras) y lo usa: carga cada foto, marca una lección, responde
   los casos y la prueba, vuelve a abrir, busca, mira el equipo y lo ve en tamaño de
-  celular. 32 comprobaciones y capturas en `pruebas_wms/manual/salida/capturas`.
-- Con las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`): 248.
+  celular, y lo imprime en PDF. 36 comprobaciones y capturas en `pruebas_wms/manual/salida/capturas`.
+- Con las demás pruebas de Node del WMS (`node --test "pruebas_wms/*.test.js"`): 252.
 - **Lo que las pruebas no ven** y hay que mirar en el clon: que el avance se guarde
   en la hoja `WMS_Capacitacion` de verdad, que las fotos lleguen (cada una es una
   llamada al servidor) y cuánto tarda en abrir.
+
+## 🩹 Dashboard por permisos y PDF del manual (23/11/2026)
+
+Dos errores reportados en el original (versión 136). Se arreglan en cuatro archivos que ya existen; no hay archivo nuevo
+ni hoja nueva.
+
+### El PDF del manual salía en blanco
+
+- **Causa.** La hoja de impresión del WMS (`Global_CSS.html`, `@media print`) esconde todas las pantallas menos la de
+  contar (`.view-section:not(#view-ejecucion)…`), para imprimir las hojas de conteo. El manual es una pantalla más, así
+  que «Imprimir o guardar PDF» sacaba una hoja vacía. Además, las fotos se cargan al acercarse a la vista: las de abajo
+  no estaban.
+- **Arreglo, solo en `View_Manual.html`.** El botón carga primero todas las fotos de las lecciones de esa persona (con
+  un tope de 60 segundos), marca el cuerpo con `mn-imprimiendo` y entonces imprime. La regla de impresión del manual,
+  con esa marca, enseña su pantalla, esconde las demás y deja de cortar la página a la altura de la pantalla. Al
+  terminar, la marca se quita: las hojas de conteo se imprimen como siempre. `Global_CSS.html` no se toca.
+
+### El Dashboard, por permisos
+
+- **Cada quien entra a una pantalla que tiene en `PermisosVista`** y el botón del Dashboard obedece ese permiso
+  (`Global_JS.html`, `accesoEntrar`). Antes todos caían en el Dashboard y su botón se veía siempre: en producción, los 6
+  usuarios de almacén y 1 de Compras no lo tienen en sus pantallas y aun así lo abrían, sin montos. Orden de entrada:
+  Dashboard, Mis tareas, Recepción, Conteo cíclico, Logística, Monitor; sin ninguna, el Manual.
+- **La respuesta del servidor ya no lleva fechas** (`Controller_Dashboard.js`, `getDashboardBI`).
+  `google.script.run` no entrega una respuesta con un objeto `Date`: el navegador recibe `null` y el tablero se queda
+  en «Consultando…». La hora de la copia guardada sale de la hoja y Sheets puede devolverla como fecha. Ahora la hora
+  va en texto ISO y la respuesta pasa por `JSON.parse(JSON.stringify(…))`. Las ejecuciones de `getDashboardBI` del
+  23/11 que se miraron terminaban bien (unos 3 s, leyendo la copia): el servidor contestaba; lo que fallaba era lo que llegaba.
+  **Es la causa más probable, no la vi en producción** (entrar pide clave): si el tablero sigue vacío, «No llegaron los
+  datos del tablero» lo dirá en la pantalla.
+- **La copia local del tablero va por usuario y por permiso de montos** (`JS_Dashboard.html`). Antes era una sola para
+  todo el navegador (`wms_bi_cache_v4`) durante una hora: en una PC compartida, quien no ve montos recibía la copia con
+  montos del que entró antes, y quien sí los ve recibía una sin montos (tablero en $0 y gráficas vacías). Ahora es
+  `wms_bi_cache_v5:<usuario>:<m|s>`; la vieja se borra al cargar y todas se borran al cerrar sesión.
+- **Quien tiene el Dashboard pero no ve montos** ve candados en lugar de dinero: valor del inventario, compra
+  sugerida (tarjeta y tabla), merma, ventas, impacto de ajustes, tránsito por proveedor y monto en riesgo de la
+  facturación. Las cantidades (productos, agotados, cobertura, semáforo) sí las ve. Antes el servidor ya borraba los
+  montos, pero la pantalla dibujaba «$0» y gráficas vacías.
+
+### Cómo se prueba
+
+- `node --test pruebas_wms/dashboard.test.js`: la respuesta sin fechas aunque la hoja las devuelva, y los montos
+  fuera para quien no los ve. Contra el código de la versión 136, falla.
+- `node --test pruebas_wms/login.test.js`: a qué pantalla entra cada quien según sus permisos y si ve el botón.
+- `node pruebas_wms/manual/vista_local.js && node pruebas_wms/manual/revisar.js`: además de lo de siempre, imprime el
+  manual en PDF; sin la marca sale una hoja vacía (así fallaba) y con el botón, el manual entero con sus fotos.
+- Con datos reales (en el scratchpad de la sesión, no en el repositorio): el servidor del Dashboard corrido aquí contra
+  el SIC y dibujado en un Edge sin ventana con cinco roles inventados.

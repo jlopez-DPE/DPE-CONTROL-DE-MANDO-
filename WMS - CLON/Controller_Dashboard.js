@@ -453,7 +453,11 @@ function getDashboardBI(token) {
 
   // C3: enmascarar valores en moneda del Dashboard si el token no tiene permiso.
   if (!_tokenPuedeVerMoneda(token)) _stripDashMoney(result);
-  return result;
+  // 23/11/2026: google.script.run no entrega una respuesta que lleve un objeto Date: el navegador recibe null y el
+  // Dashboard se queda vacío. La hora de la caché sale de la hoja y Sheets puede devolverla como fecha; se manda todo
+  // como texto, números y listas (una fecha queda en texto ISO, que es lo que el navegador ya sabe leer).
+  if (result && result._cachedAt instanceof Date) result._cachedAt = result._cachedAt.toISOString();
+  return result ? JSON.parse(JSON.stringify(result)) : result;
 }
 
 /**

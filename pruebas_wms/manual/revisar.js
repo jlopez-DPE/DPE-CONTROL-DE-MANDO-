@@ -99,6 +99,28 @@ const ESTADO = `(async function () {
         await ir('avance-mio'); await espera(200); await foto('admin-equipo');
       }
     }
+    // 23/11/2026: «Imprimir o guardar PDF» salía en blanco: la hoja de impresión del WMS esconde todas las pantallas
+    // menos la de contar. Se imprime como lo haría el navegador: window.print se cambia por una marca (aquí no hay cuadro
+    // de imprimir) y el PDF se saca en el momento en que el manual lo pide.
+    await edge.llamar('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 1, mobile: false });
+    await edge.abrir(PAGINA + '?rol=ALMACEN');
+    const enBlanco = Buffer.from((await edge.llamar('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');
+    const paginas = (pdf) => (pdf.match(/\/Type\s*\/Page[^s]/g) || []).length;
+    const fotosPdf = (pdf) => (pdf.match(/\/Subtype\s*\/Image/g) || []).length;
+    comprobar('PDF: sin la marca, la hoja de impresión del WMS deja el manual en una hoja vacía (así fallaba)', paginas(enBlanco) === 1 && fotosPdf(enBlanco) === 0,
+      paginas(enBlanco) + ' hojas, ' + fotosPdf(enBlanco) + ' fotos');
+    await edge.evaluar('window.__imp = null; window.print = function () { window.__imp = { marca: document.body.classList.contains("mn-imprimiendo"), ' +
+      'fotos: [...document.querySelectorAll(".mn-sec:not(.mn-fuera) figure.mn-cap[data-cap]:not([hidden]) img")].filter((i) => !i.hidden && i.getAttribute("src")).length, ' +
+      'figuras: document.querySelectorAll(".mn-sec:not(.mn-fuera) figure.mn-cap[data-cap]:not([hidden])").length }; }; true');
+    await edge.evaluar('document.querySelector(".mn [data-accion=imprimir]").click(); true');
+    let imp = null;
+    for (let i = 0; i < 150 && !imp; i++) { await espera(200); imp = await edge.evaluar('window.__imp'); }
+    comprobar('PDF: el botón carga todas las fotos y marca la página antes de imprimir', !!imp && imp.marca && imp.fotos === imp.figuras && imp.figuras > 0, JSON.stringify(imp));
+    await edge.evaluar('document.body.classList.add("mn-imprimiendo"); true');
+    const bueno = Buffer.from((await edge.llamar('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');
+    comprobar('PDF: con la marca sale el manual entero, con sus fotos', paginas(bueno) >= 15 && fotosPdf(bueno) >= (imp ? imp.figuras : 1), paginas(bueno) + ' hojas, ' + fotosPdf(bueno) + ' fotos');
+    await espera(700);
+    comprobar('PDF: después de imprimir, la marca se quita (otra impresión del WMS no saca el manual)', !(await edge.evaluar('document.body.classList.contains("mn-imprimiendo")')));
     const errores = edge.consola.filter((x) => /^(excepción|error)/.test(x));
     comprobar('sin errores en la consola', errores.length === 0, errores.slice(0, 3).join(' | '));
   } finally {
