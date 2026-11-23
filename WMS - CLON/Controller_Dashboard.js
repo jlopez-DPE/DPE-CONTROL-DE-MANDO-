@@ -687,38 +687,29 @@ function _biInventario(config) {
       "GROUP BY i.MasterID, cat.Nombre, i.AlmacenID " +
     ") ";
 
-  const sqlKpis = cteBase +
-    "SELECT Semaforo, AlmacenID, COUNT(DISTINCT MasterID) AS SkuCnt, " +
+  // 23/11/2026: UNA sola consulta. Antes eran tres (totales, top 15 y críticos por almacén) y cada una volvía a calcular el
+  // inventario con seis meses de facturas: con el SIC lento, el recálculo del 23/11 a las 14:45 tardó 198 s. Con GROUPING
+  // SETS el inventario se recorre una vez y salen las dos cosas: los totales por semáforo y almacén (Tipo 'K', las mismas
+  // cuentas que la consulta de antes) y un renglón por almacén y producto en Agotado, Crítico o Bajo (Tipo 'C'). El top 12
+  // de cada almacén y el top 15 de todos se arman aquí con esos renglones, con las mismas cuentas que hacían sus consultas.
+  // El servicio del WMS no manda las columnas nulas: MasterID no llega en las 'K' y Semaforo no llega en las 'C'.
+  const sqlInv = cteBase +
+    "SELECT CASE WHEN GROUPING(MasterID) = 1 THEN 'K' ELSE 'C' END AS Tipo, AlmacenID, Semaforo, MasterID, " +
+           "MAX(Semaforo) AS SemMax, MAX(Nombre) AS Nombre, " +
+           "COUNT(DISTINCT MasterID) AS SkuCnt, " +
            "SUM(Stock * Costo) AS Valor, " +
            "AVG(CASE WHEN VD > 0 THEN Stock / VD ELSE NULL END) AS CobProm, " +
            "SUM(CASE WHEN Semaforo IN ('Critico','Agotado') AND VD > 0 " +
-               "THEN (15 - Stock/VD) * VD * Costo ELSE 0 END) AS CompraSug " +
-    "FROM InvTot GROUP BY Semaforo, AlmacenID ORDER BY Semaforo, AlmacenID";
+               "THEN (15 - Stock/VD) * VD * Costo ELSE 0 END) AS CompraSug, " +
+           "SUM(Stock) AS Stock, MAX(VD) AS VD, MAX(Costo) AS Costo " +
+    "FROM InvTot " +
+    "GROUP BY GROUPING SETS ((Semaforo, AlmacenID), (AlmacenID, MasterID)) " +
+    "HAVING GROUPING(MasterID) = 1 OR MAX(CASE WHEN Semaforo IN ('Agotado','Critico','Bajo') THEN 1 ELSE 0 END) = 1";
 
-  const sqlCriticos = cteBase +
-    "SELECT TOP 15 MasterID, MAX(Nombre) AS Nombre, " +
-           "SUM(Stock) AS Stock, MAX(VD) AS VD, " +
-           "ROUND(CASE WHEN MAX(VD)>0 THEN SUM(Stock)/MAX(VD) ELSE 9999 END,1) AS Cobertura, " +
-           "MAX(Semaforo) AS Semaforo, ROUND(SUM(Stock*Costo),0) AS Valor, " +
-           "ROUND(CASE WHEN MAX(Semaforo) IN ('Critico','Agotado') AND MAX(VD)>0 " +
-               "THEN (15 - SUM(Stock)/MAX(VD)) * MAX(VD) * MAX(Costo) ELSE 0 END, 0) AS CompraSug " +
-    "FROM InvTot WHERE Semaforo IN ('Agotado','Critico','Bajo') " +
-    "GROUP BY MasterID ORDER BY Cobertura ASC, Valor DESC";
-
-  // Críticos POR ALMACÉN (para poder mostrar el dashboard filtrado por almacén activo)
-  const sqlCriticosAlm = cteBase +
-    "SELECT AlmacenID, MasterID, MAX(Nombre) AS Nombre, SUM(Stock) AS Stock, MAX(VD) AS VD, " +
-           "ROUND(CASE WHEN MAX(VD)>0 THEN SUM(Stock)/MAX(VD) ELSE 9999 END,1) AS Cobertura, " +
-           "MAX(Semaforo) AS Semaforo, ROUND(SUM(Stock*Costo),0) AS Valor, " +
-           "ROUND(CASE WHEN MAX(Semaforo) IN ('Critico','Agotado') AND MAX(VD)>0 " +
-               "THEN (15 - SUM(Stock)/MAX(VD)) * MAX(VD) * MAX(Costo) ELSE 0 END, 0) AS CompraSug " +
-    "FROM InvTot WHERE Semaforo IN ('Agotado','Critico','Bajo') " +
-    "GROUP BY AlmacenID, MasterID ORDER BY AlmacenID, Cobertura ASC, Valor DESC";
-
-  var kpisRows = [], criticosRows = [], criticosAlmRows = [];
-  try { kpisRows        = ejecutarConsultaSQL(sqlKpis,        config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
-  try { criticosRows    = ejecutarConsultaSQL(sqlCriticos,    config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
-  try { criticosAlmRows = ejecutarConsultaSQL(sqlCriticosAlm, config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
+  var invRows = [];
+  try { invRows = ejecutarConsultaSQL(sqlInv, config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
+  var kpisRows = invRows.filter(function (r) { return String(r.Tipo) === 'K'; });
+  var critRows = invRows.filter(function (r) { return String(r.Tipo) === 'C'; });
   if (!kpisRows.length) _biFalla('inventario', new Error('vacío'));     // un inventario sin artículos es el SIC que no contestó
 
   // Agregados CONSOLIDADOS + por-almacén (el cliente suma el/los almacenes seleccionados)
@@ -750,17 +741,35 @@ function _biInventario(config) {
     A.sem[sem] = (A.sem[sem] || 0) + cnt;
   });
 
-  var mapCritico = function(r) {
-    return { id: String(r.MasterID||''), nombre: String(r.Nombre||''), stock: parseFloat(r.Stock||0),
-             vd: parseFloat(r.VD||0), cobertura: parseFloat(r.Cobertura||0), semaforo: String(r.Semaforo||''),
-             valor: parseFloat(r.Valor||0), compraSug: parseFloat(r.CompraSug||0) };
+  // Un producto crítico con las cuentas de las consultas de antes: cobertura = stock / venta diaria (9999 sin venta),
+  // compra sugerida = lo que falta para 15 días si está Crítico o Agotado. ROUND de SQL Server: la mitad se aleja del cero.
+  var redondear = function (x, d) { var f = Math.pow(10, d || 0); return (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * f) / f; };
+  var critico = function (g) {
+    var cob = g.vd > 0 ? g.stock / g.vd : 9999;
+    var comp = (g.sem === 'Critico' || g.sem === 'Agotado') && g.vd > 0 ? (15 - g.stock / g.vd) * g.vd * g.costo : 0;
+    return { id: g.id, nombre: g.nombre, stock: g.stock, vd: g.vd, cobertura: redondear(cob, 1), semaforo: g.sem,
+             valor: redondear(g.valor, 0), compraSug: redondear(comp, 0) };
   };
+  // Cobertura ASC, Valor DESC; en empate (los agotados en cero son muchos), por código, como salían de las consultas de antes.
+  var orden = function (a, b) { return (a.cobertura - b.cobertura) || (b.valor - a.valor) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); };
+
   var criticosAlmMap = {};  // alm -> [criticos] (top 12)
-  criticosAlmRows.forEach(function(r) {
-    var alm = String(r.AlmacenID || '');
-    if (!criticosAlmMap[alm]) criticosAlmMap[alm] = [];
-    if (criticosAlmMap[alm].length < 12) criticosAlmMap[alm].push(mapCritico(r));
+  var porProducto = {};     // MasterID -> sus renglones críticos sumados (el top 15 de todos los almacenes)
+  critRows.forEach(function (r) {
+    var alm = String(r.AlmacenID || ''), id = String(r.MasterID || ''), sem = String(r.SemMax || '');
+    var g = { id: id, nombre: String(r.Nombre || ''), stock: parseFloat(r.Stock || 0), vd: parseFloat(r.VD || 0),
+              costo: parseFloat(r.Costo || 0), sem: sem, valor: parseFloat(r.Valor || 0) };
+    (criticosAlmMap[alm] = criticosAlmMap[alm] || []).push(critico(g));
+    var p = porProducto[id];
+    if (!p) { porProducto[id] = { id: id, nombre: g.nombre, stock: g.stock, vd: g.vd, costo: g.costo, sem: sem, valor: g.valor }; return; }
+    p.stock += g.stock; p.valor += g.valor;
+    if (g.vd > p.vd) p.vd = g.vd;
+    if (g.costo > p.costo) p.costo = g.costo;
+    if (sem > p.sem) p.sem = sem;                        // MAX(Semaforo): Critico > Bajo > Agotado
+    if (g.nombre > p.nombre) p.nombre = g.nombre;
   });
+  Object.keys(criticosAlmMap).forEach(function (alm) { criticosAlmMap[alm] = criticosAlmMap[alm].sort(orden).slice(0, 12); });
+  var criticosTop = Object.keys(porProducto).map(function (id) { return critico(porProducto[id]); }).sort(orden).slice(0, 15);
 
   var porAlmacen = {};
   Object.keys(almAgg).forEach(function(alm) {
@@ -788,7 +797,7 @@ function _biInventario(config) {
     },
     semaforo   : Object.keys(semaforoMap).map(function(s) { return { label: s, count: Math.round(semaforoMap[s]) }; }),
     porAlmacen : porAlmacen,   // { alm: { kpis, semaforo, topCriticos } } — para filtrar por almacén activo
-    topCriticos: criticosRows.map(mapCritico)
+    topCriticos: criticosTop
   };
 }
 

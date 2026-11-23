@@ -54,7 +54,7 @@ function servidor(opciones) {
 
 // Un SIC que contesta, por el texto de la consulta.
 function sicBueno(sql) {
-  if (/SELECT Semaforo, AlmacenID/.test(sql)) return [{ Semaforo: 'Normal', AlmacenID: '101', SkuCnt: '10', Valor: '1000', CobProm: '20', CompraSug: '0' }];
+  if (/GROUPING SETS/.test(sql)) return [{ Tipo: 'K', Semaforo: 'Normal', SemMax: 'Normal', AlmacenID: '101', SkuCnt: '10', Valor: '1000', CobProm: '20', CompraSug: '0' }];
   if (/AS VentaTotal/.test(sql)) return [{ Mes: '2026-11', VentaTotal: '100', CostoTotal: '60', Empresa: 'DPE' }];
   if (/MontoAbs/.test(sql)) return [{ Mes: '2026-11', Accion: 'Salida', MontoAbs: '50' }];
   if (/Sin Proveedor/.test(sql)) return [{ Proveedor: 'P', Ordenes: '1', Monto: '10', DiasMin: '3' }];
@@ -216,4 +216,82 @@ test('sin permiso de montos, la copia conservada tras una falla tampoco lleva mo
   assert.strictEqual(r.inventario.kpis.valorInventario, null);
   assert.strictEqual(r.inventario.kpis.totalSkus, 120);
   assert.ok(r._fallas.length > 0, 'la falla sí se dice (no es dinero)');
+});
+
+// ── 23/11/2026, tarde: el inventario en UNA consulta (GROUPING SETS) ──────────────────────────────────────────────────
+// El servidor arma el top 12 de cada almacén y el top 15 de todos con los renglones 'C', con las cuentas que hacían las
+// dos consultas que reemplaza. Aquí, renglones a mano con resultados conocidos.
+function inventarioCon(filas) {
+  const gas = servidor({ hace: null });
+  const sqls = [];
+  gas.sql = (sql) => { sqls.push(sql); return /GROUPING SETS/.test(sql) ? filas : sicBueno(sql); };
+  const r = JSON.parse(gas.correr('JSON.stringify(_biInventario(getDbConfig()))'));
+  return { r, sqls };
+}
+const K = (alm, sem, skus, valor, cob, comp) => ({ Tipo: 'K', AlmacenID: alm, Semaforo: sem, SemMax: sem, SkuCnt: String(skus), Valor: String(valor), CobProm: String(cob), CompraSug: String(comp) });
+const C = (alm, id, sem, stock, vd, costo) => ({ Tipo: 'C', AlmacenID: alm, MasterID: id, SemMax: sem, Nombre: 'N' + id,
+  SkuCnt: '1', Valor: String(stock * costo), Stock: String(stock), VD: String(vd), Costo: String(costo) });
+
+test('el inventario es una sola consulta al SIC', () => {
+  const { sqls } = inventarioCon([K('101', 'Normal', 5, 100, 10, 0)]);
+  assert.strictEqual(sqls.filter((s) => /InvTot/.test(s)).length, 1);
+});
+
+test('los totales salen de los renglones K, como antes', () => {
+  const { r } = inventarioCon([K('101', 'Agotado', 3, 0, 0, 900), K('101', 'Critico', 2, 500, 4, 300), K('202', 'Normal', 7, 2000, 20, 0)]);
+  assert.strictEqual(r.kpis.totalSkus, 12);
+  assert.strictEqual(r.kpis.skusAgotados, 3);
+  assert.strictEqual(r.kpis.skusCriticos, 2);
+  assert.strictEqual(r.kpis.valorInventario, 2500);
+  assert.strictEqual(r.kpis.compraSugerida, 1200);
+  assert.strictEqual(r.porAlmacen['101'].kpis.totalSkus, 5);
+  assert.strictEqual(r.porAlmacen['202'].kpis.valorInventario, 2000);
+});
+
+test('el top 15 suma el producto en sus almacenes: stock y valor se suman, venta, costo y semáforo toman el mayor', () => {
+  const { r } = inventarioCon([K('101', 'Critico', 1, 1, 1, 1),
+    C('101', 'P1', 'Bajo', 10, 1, 2), C('202', 'P1', 'Critico', 2, 3, 5)]);
+  const p = r.topCriticos.find((x) => x.id === 'P1');
+  assert.strictEqual(p.stock, 12);
+  assert.strictEqual(p.vd, 3);
+  assert.strictEqual(p.semaforo, 'Critico', 'MAX(Semaforo): Critico gana a Bajo');
+  assert.strictEqual(p.cobertura, 4, '12 / 3');
+  assert.strictEqual(p.valor, 30, '10×2 + 2×5');
+  assert.strictEqual(p.compraSug, 165, '(15 − 4) × 3 × 5, con el costo mayor');
+  const en101 = r.porAlmacen['101'].topCriticos.find((x) => x.id === 'P1');
+  assert.strictEqual(en101.semaforo, 'Bajo');
+  assert.strictEqual(en101.compraSug, 0, 'Bajo no lleva compra sugerida');
+  assert.strictEqual(en101.cobertura, 10);
+});
+
+test('sin venta la cobertura es 9999; el redondeo es el de SQL Server (la mitad se aleja del cero)', () => {
+  const { r } = inventarioCon([K('101', 'Agotado', 1, 0, 0, 0), C('101', 'S', 'Agotado', 0, 0, 7), C('101', 'N', 'Agotado', -1, 4, 1)]);
+  const s = r.topCriticos.find((x) => x.id === 'S');
+  assert.strictEqual(s.cobertura, 9999);
+  assert.strictEqual(s.compraSug, 0, 'sin venta no hay compra sugerida');
+  const n = r.topCriticos.find((x) => x.id === 'N');
+  assert.strictEqual(n.cobertura, -0.3, '-0.25 → -0.3, como ROUND(-0.25, 1)');
+});
+
+test('el orden: cobertura de menor a mayor, valor de mayor a menor y, en empate, por código; 15 en total y 12 por almacén', () => {
+  const filas = [K('101', 'Agotado', 1, 0, 0, 0)];
+  for (let i = 0; i < 20; i++) filas.push(C('101', 'Z' + String(i).padStart(2, '0'), 'Agotado', 0, 1, 1));   // empatados en 0
+  filas.push(C('101', 'B', 'Critico', 2, 1, 50), C('101', 'A', 'Critico', 2, 1, 80));                         // cobertura 2
+  filas.push(C('101', 'M', 'Critico', -3, 1, 1));                                                                // cobertura -3
+  const { r } = inventarioCon(filas);
+  assert.strictEqual(r.topCriticos.length, 15);
+  assert.strictEqual(r.porAlmacen['101'].topCriticos.length, 12);
+  const ids = r.topCriticos.map((x) => x.id);
+  assert.strictEqual(ids[0], 'M', 'la cobertura más baja primero');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ids.slice(1, 4))), ['Z00', 'Z01', 'Z02'], 'los empatados, por código');
+  const todos = inventarioCon(filas.concat([])).r.porAlmacen['101'].topCriticos.map((x) => x.id);
+  assert.ok(!todos.includes('A') && !todos.includes('B'), 'cobertura 2 queda fuera del top 12');
+});
+
+test('si la consulta única falla, el inventario queda como falla y conserva su copia', () => {
+  const gas = servidor({ hace: 13 * 60 });
+  gas.sql = (sql) => { if (/GROUPING SETS/.test(sql)) throw new Error('[WS-HTTP-500] x'); return sicBueno(sql); };
+  const r = gas.correr('getDashboardBI("con")');
+  assert.strictEqual(r.inventario.kpis.valorInventario, 1500000);
+  assert.ok(r._fallas.some((f) => f.seccion === 'inventario'));
 });

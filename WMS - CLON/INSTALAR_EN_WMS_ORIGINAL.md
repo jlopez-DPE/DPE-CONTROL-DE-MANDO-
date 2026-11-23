@@ -2547,3 +2547,29 @@ La copia en cero de las 08:08 sigue en la hoja hasta que venza (20:08) o hasta q
 - En el scratchpad de la sesión: el tablero dibujado en Edge sin ventana con cuatro respuestas (copia anterior con
   fallas, sin copia, recalculando y normal): el aviso, la línea de la hora, guiones sin inventario y cuándo se guarda la
   copia del navegador.
+
+## ⚡ Dashboard: el inventario en una sola consulta (23/11/2026, noche)
+
+Con la versión 138, el 🔄 del 23/11 a las 14:45 tardó **198 s** (el SIC estaba lento; ese día otras pantallas que lo
+consultan tardaron de 30 a 42 s). El inventario hacía **tres consultas** (totales, top 15 de todos y críticos por
+almacén) y cada una volvía a calcular lo mismo: el inventario con seis meses de facturas. Con el SIC lento, eso se
+acerca al límite de 6 minutos de Apps Script.
+
+- **Ahora es una** (`Controller_Dashboard.js`, `_biInventario`): `GROUP BY GROUPING SETS ((Semaforo, AlmacenID),
+  (AlmacenID, MasterID))` recorre el inventario una vez y devuelve los totales por semáforo y almacén (renglones `K`,
+  las mismas cuentas de antes) y un renglón por almacén y producto en Agotado, Crítico o Bajo (renglones `C`). Con los `C`
+  el servidor arma el top 12 de cada almacén y el top 15 de todos con las cuentas de las dos consultas que reemplaza:
+  stock y valor se suman, venta diaria, costo y semáforo toman el mayor, cobertura = stock / venta (9999 sin venta),
+  compra sugerida para 15 días solo en Crítico o Agotado, y `ROUND` de SQL Server (la mitad se aleja del cero).
+- **El orden de los empates queda fijo** (por código). Hay muchos empates: los agotados en cero. Las consultas de antes
+  no fijaban ese orden.
+- Solo cambia `Controller_Dashboard.js`; la pantalla no se toca.
+
+### Cómo se probó
+
+- **Contra el SIC de verdad** (por el puente de solo lectura, en el scratchpad): las tres consultas de antes, la nueva y
+  otra vez las de antes. Las dos viejas, iguales entre sí (el inventario no se movió); la nueva, igual en totales,
+  semáforo, los cinco almacenes y el top 15 de todos, en el mismo orden. Solo difiere el orden de empates dentro del
+  top 12 de cada almacén. SQL: 2.9 a 4.1 s las tres contra 1.2 a 1.5 s la una, con el SIC rápido.
+- `node --test pruebas_wms/dashboard.test.js` (18): una sola consulta al SIC, los totales, el top que suma un producto en
+  sus almacenes, cobertura 9999 y redondeo, el orden con empates y los topes de 15 y 12, y la falla de la consulta única.
