@@ -2565,7 +2565,7 @@ acerca al límite de 6 minutos de Apps Script.
   no fijaban ese orden.
 - Solo cambia `Controller_Dashboard.js`; la pantalla no se toca.
 - **En el original desde el 23/11/2026, versión 139** («V10.15- Dashboard: inventario en una sola consulta»; volver
-  atrás: publicar la 138), parchado sobre el `Controller_Dashboard.js` de producción. En el clon, todavía no.
+  atrás: publicar la 138), parchado sobre el `Controller_Dashboard.js` de producción. En el clon desde el mismo día: V40 @118.
 
 ### Cómo se probó
 
@@ -2578,7 +2578,8 @@ acerca al límite de 6 minutos de Apps Script.
 
 ## 👥 Usuarios y roles: la pestaña para administrar usuarios (23/11/2026)
 
-Plan y maqueta aprobados el 23/11 (`planificacion/usuarios-roles/`). **Programada en el clon; no está en el original.**
+Plan y maqueta aprobados el 23/11 (`planificacion/usuarios-roles/`). **En el clon desde el 23/11/2026: V40 @118** (commit
+`eced0ee`; con ella subió también el inventario en una sola consulta). **En el original, todavía no.**
 
 ### Qué hace
 
