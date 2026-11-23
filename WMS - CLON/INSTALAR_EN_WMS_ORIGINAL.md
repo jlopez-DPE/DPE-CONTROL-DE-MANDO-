@@ -2492,3 +2492,54 @@ volver atrás: publicar la 136). En el clon desde el mismo día: V40 @116.
   manual en PDF; sin la marca sale una hoja vacía (así fallaba) y con el botón, el manual entero con sus fotos.
 - Con datos reales (en el scratchpad de la sesión, no en el repositorio): el servidor del Dashboard corrido aquí contra
   el SIC y dibujado en un Edge sin ventana con cinco roles inventados.
+
+## 🩹 Dashboard: un recálculo que falla ya no guarda ceros (23/11/2026, tarde)
+
+Con la versión 137 el tablero llegó, pero en cero: «Última actualización: 23-nov 08:08», todo en $0 y la merma vacía.
+
+### Qué pasó
+
+- El tablero no consulta el SIC cada vez: lee la copia de la hoja `WMS_Dashboard_Cache`, que dura 12 horas. **No hay
+  activador para esa copia** (el `triggerRefreshDashboardCache` de cada 6 horas es el del tablero viejo): la recalcula
+  quien abre el Dashboard con la copia vencida.
+- El 23/11 eso pasó a las 08:08:53 y el recálculo tardó **16 s**; los buenos tardan de 45 a 72 s (17/11 08:11, 18/11 09:57).
+  A las 08:09:12 y 08:09:29 `getOrdenesPendientes`, que también consulta el SIC, falló dos veces. El SIC no estaba
+  contestando. Cada consulta del tablero atrapa su error y sigue con una lista vacía, así que el recálculo guardó ceros
+  como si fueran buenos, y el 🔄 no ayudaba: solo saltaba la copia del navegador y volvía a leer la misma de la hoja.
+- Las ejecuciones de la aplicación web corren con la cuenta de otro usuario: su registro no se ve. La causa exacta del
+  SIC (caído, lento o un error) no quedó escrita.
+- Además, el 17/11 a las 08:11 cuatro personas recalcularon a la vez (47 a 72 s cada una).
+
+### Qué cambia (`Controller_Dashboard.js` y `JS_Dashboard.html`)
+
+- **Una sección que falla conserva su copia anterior, con su hora**, y la falla queda anotada en la fila `_meta` de la
+  hoja. Cuenta como falla un error de la consulta y también **un inventario, unas ventas o una merma vacíos** (el SIC
+  puede contestar vacío sin error). Si el inventario no llegó, nada de lo que vino del SIC en esa vuelta se guarda
+  (tránsito y auditoría podían volver vacíos y pisar una copia buena). Una sección que revienta fuera de su consulta
+  tampoco tumba a las demás.
+- **Con fallas anotadas, la copia se reintenta a los 15 minutos**, no a las 12 horas.
+- **El 🔄 (solo lo ve el Admin) recalcula de verdad** si el último intento tiene más de 10 minutos o si quedó algo sin
+  actualizar; si no, dice «se actualizó hace menos de 10 minutos».
+- **Un solo recálculo a la vez**: una marca en la caché por 6 minutos, puesta con el candado del script tomado un
+  instante (el acceso también usa ese candado, así que no se queda con él mientras calcula). Quien llega mientras
+  otro calcula recibe la copia que hay y el aviso «se está actualizando».
+- **La pantalla lo dice.** Aviso amarillo «Sin actualizar: Inventario, Ventas» (el motivo al pasar el ratón) y, en la
+  línea de la hora, de cuándo es lo que se ve: «lo marcado es del 22-nov 12:28» o «lo marcado no tiene datos». Sin
+  inventario, las tarjetas muestran guiones, no $0. Con fallas no se guarda copia en el navegador.
+- **El motivo que llega a la pantalla es corto** («el SIC no devolvió datos», «respondió con error 500», «tardó
+  demasiado»): nunca el texto del servidor, que puede traer detalles de la conexión. El texto completo va al registro.
+- **La copia del navegador pasa a `wms_bi_cache_v6`** y las `v5` se borran: las de ese día podían traer el tablero en cero.
+
+### Después de subirlo
+
+La copia en cero de las 08:08 sigue en la hoja hasta que venza (20:08) o hasta que el Admin toque el 🔄: como el
+último intento tiene más de 10 minutos, recalcula.
+
+### Cómo se prueba
+
+- `node --test pruebas_wms/dashboard.test.js` (12): el SIC con error y vacío, sin copia anterior, una sección que
+  revienta, el reintento a los 15 minutos, el 🔄 (más y menos de 10 minutos, y con fallas), otro recalculando y sin
+  permiso de montos. Contra el código de la versión 137 fallan 10.
+- En el scratchpad de la sesión: el tablero dibujado en Edge sin ventana con cuatro respuestas (copia anterior con
+  fallas, sin copia, recalculando y normal): el aviso, la línea de la hora, guiones sin inventario y cuándo se guarda la
+  copia del navegador.

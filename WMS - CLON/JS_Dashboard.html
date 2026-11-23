@@ -6,11 +6,20 @@
 // 23/11/2026: la copia local va POR USUARIO Y POR PERMISO de montos. Antes era una sola para todo el navegador: en una PC
 // compartida, quien no ve montos recibía la copia (con montos) del que entró antes, y quien sí los ve recibía la de otro sin
 // montos y veía el tablero vacío. La llave vieja se borra.
-const _BI_LS_KEY = 'wms_bi_cache_v5';   // v5: una copia por usuario y permiso (v4: una para todos)
+// v6 (23/11/2026, tarde): las copias v5 de ese día pueden traer el tablero en cero del recálculo de las 08:08; se borran.
+const _BI_LS_KEY = 'wms_bi_cache_v6';   // v6: igual que v5, sin las copias en cero (v5: una copia por usuario y permiso; v4: una para todos)
 const _BI_LS_TTL = 3600000; // 1 hora en ms
 var   _biCharts  = {};
 var   _biLastData = null;   // último blob recibido (para re-slice instantáneo al cambiar de almacén)
-try { localStorage.removeItem('wms_bi_cache_v4'); } catch (e) {}
+(function () {
+    try {
+        localStorage.removeItem('wms_bi_cache_v4');
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+            var k = localStorage.key(i);
+            if (k && k.indexOf('wms_bi_cache_v5') === 0) localStorage.removeItem(k);
+        }
+    } catch (e) {}
+})();
 
 function _biVeMontos() { return !!(currentUser && currentUser.verMoneda === true); }
 function _biLlave() { return _BI_LS_KEY + ':' + (currentUser ? String(currentUser.id) : '') + ':' + (_biVeMontos() ? 'm' : 's'); }
@@ -73,6 +82,10 @@ function _fmtMXN(n, compact) {
     return '$' + v.toLocaleString('es-MX', { maximumFractionDigits: 0 });
 }
 function _fmtNum(n) { return (parseFloat(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 }); }
+function _biFecha(d) {
+    return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+}
+var _BI_NOMBRES = { inventario: 'Inventario', ventas: 'Ventas', merma: 'Merma', transito: 'Tránsito', ops: 'Operación', auditoria: 'Auditoría' };
 function _biTxt(id, val) { var el = document.getElementById(id); if (el) el.textContent = val; }
 
 // ── CARGA PRINCIPAL ───────────────────────────────────────────────────────────
@@ -99,13 +112,16 @@ async function cargarDashboard(forzar) {
     _biTxt('bi-cached-label', 'Consultando base de datos...');
 
     try {
-        var data = await runGoogleScript('getDashboardBI', currentUser ? currentUser.token : '');
+        // 23/11/2026: el 🔄 le pide al servidor que recalcule (antes solo saltaba la copia del navegador y volvía la misma de la hoja).
+        var data = await runGoogleScript('getDashboardBI', currentUser ? currentUser.token : '', forzar === true);
+        var fallas = (data && Array.isArray(data._fallas)) ? data._fallas : [];
         // Sin datos (el servidor contestó vacío) no se guarda nada y se dice, en vez de dejar el tablero en blanco.
-        if (!data || typeof data !== 'object' || !data.inventario) {
+        if (!data || typeof data !== 'object' || (!data.inventario && !fallas.length)) {
             _biTxt('bi-cached-label', 'No llegaron los datos del tablero. Vuelve a abrir el Dashboard en un momento.');
             return;
         }
-        _biSaveLocalCache(data);
+        // Con algo sin actualizar no se guarda copia en el navegador: al volver a abrir se le pregunta otra vez al servidor.
+        if (!fallas.length && !data._recalculando) _biSaveLocalCache(data);
         _biLastData = data;
         _biRenderAll(data, _biGetScope().almacenes);
     } catch(e) {
@@ -140,15 +156,39 @@ function _biRenderAll(data, almacenes) {
     // Timestamp + advertencia de datos desactualizados
     var labelEl = document.getElementById('bi-cached-label');
     var warnEl  = document.getElementById('bi-stale-warn');
+    var fallas  = Array.isArray(data._fallas) ? data._fallas : [];
     if (labelEl && data._cachedAt) {
         var d     = new Date(data._cachedAt);
         var horas = (new Date() - d) / 3600000;
-        labelEl.textContent = 'Última actualización: ' +
-            d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' }) + ' ' +
-            d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-        if (warnEl) warnEl.classList.toggle('hidden', horas <= 14);
+        var texto = 'Última actualización: ' + _biFecha(d);
+        // 23/11/2026: lo que no se pudo actualizar se dice, con la hora de lo que se está viendo (antes salía en $0 sin aviso).
+        if (fallas.length) {
+            var horasDe = data._horas || {};
+            var conCopia = fallas.filter(function (f) { return horasDe[f.seccion]; });
+            var masVieja = conCopia.map(function (f) { return new Date(horasDe[f.seccion]); }).sort(function (a, b) { return a - b; })[0];
+            texto += masVieja ? ' · lo marcado es del ' + _biFecha(masVieja) : '';
+            texto += conCopia.length < fallas.length ? ' · lo marcado no tiene datos' : '';
+            texto += ' · se reintenta solo';
+        }
+        if (data._recalculando) texto += ' · se está actualizando: vuelve a abrir en un minuto';
+        else if (data._forzado === false && !fallas.length) texto += ' · se actualizó hace menos de 10 minutos';
+        labelEl.textContent = texto;
+        if (warnEl) {
+            if (fallas.length) {
+                warnEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i>Sin actualizar: ' +
+                    fallas.map(function (f) { return _BI_NOMBRES[f.seccion] || f.seccion; }).join(', ');
+                warnEl.title = fallas.map(function (f) { return (_BI_NOMBRES[f.seccion] || f.seccion) + ': ' + f.motivo; }).join('\n');
+            } else {
+                warnEl.innerHTML = '<i class="fa-solid fa-clock mr-1"></i>Datos desactualizados';
+                warnEl.title = '';
+            }
+            warnEl.classList.toggle('hidden', !fallas.length && horas <= 14);
+        }
     }
 
+    if (!data.inventario) {                          // sin inventario (el SIC no contestó y no había copia): guiones, no ceros
+        ['bi-kpi-valor', 'bi-kpi-skus', 'bi-kpi-criticos', 'bi-kpi-cobertura', 'bi-kpi-compra'].forEach(function (id) { _biTxt(id, '—'); });
+    }
     if (data.inventario) _biRenderInventario(data.inventario, almacenes);
     if (data.ventas)     _biRenderVentas(data.ventas);
     if (data.merma)      _biRenderMerma(data.merma);

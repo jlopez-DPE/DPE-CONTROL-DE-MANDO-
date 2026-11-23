@@ -418,46 +418,118 @@ const BI_CACHE_SHEET      = 'WMS_Dashboard_Cache';
 const BI_CACHE_TTL_H      = 12;
 const EXCLUIR_CLIENTES_BI = "1045, 2343, 1239, 1268, 1053, 2167, 1434, 1733, 371, 5542"; // lista canónica 10 (clientes internos)
 
-/**
- * ENTRADA PÚBLICA — Devuelve datos BI desde caché; recalcula si expiró.
- */
-function getDashboardBI(token) {
-  const ss    = getWmsSheet();
-  const sh    = ss.getSheetByName(BI_CACHE_SHEET);
-  const ahora = new Date();
-  let result;
+// 23/11/2026: el 23/11 a las 08:08 el SIC no contestó durante el recálculo (16 s; los buenos tardan 45-72 s) y la copia
+// se guardó en cero por 12 horas: el tablero salía en $0 para todos y el 🔄 no lo arreglaba. Desde entonces:
+//  - una sección que falla conserva su copia anterior (con su hora) y la falla queda anotada en _meta;
+//  - con fallas anotadas, la copia se vuelve a intentar a los 15 minutos, no a las 12 horas;
+//  - el 🔄 recalcula de verdad si el último intento tiene más de 10 minutos o si quedó algo sin actualizar;
+//  - un solo recálculo a la vez (el 17/11 a las 08:11 fueron cuatro juntos): el que llega mientras otro calcula recibe la copia.
+const BI_REINTENTO_MIN = 15;
+const BI_FORZAR_MIN    = 10;
+const BI_SECCIONES_SIC = ['inventario', 'ventas', 'merma', 'transito', 'auditoria'];   // ops sale de las hojas del WMS
 
-  if (!sh || sh.getLastRow() < 2) {
-    result = actualizarCacheDashboard();
-  } else {
-    const allData = sh.getDataRange().getValues();
-    const metaRow = allData.find(function(r) { return String(r[0]) === '_meta'; });
-    if (!metaRow || (ahora - new Date(metaRow[2])) / 3600000 > BI_CACHE_TTL_H) {
-      result = actualizarCacheDashboard();
+var _BI_FALLAS = null;   // las secciones que fallaron en el recálculo en curso; solo vive dentro de actualizarCacheDashboard
+
+/** Anota que una sección no se pudo calcular. El motivo que viaja al navegador es corto: nunca el texto del servidor. */
+function _biFalla(seccion, e) {
+  var msg = e && e.message ? String(e.message) : String(e || '');
+  Logger.log('[BI] ' + seccion + ': ' + msg);
+  if (!_BI_FALLAS || _BI_FALLAS.some(function (f) { return f.seccion === seccion; })) return;
+  var http = msg.match(/WS-HTTP-(\d+)/);
+  var motivo = msg === 'vacío' ? 'el SIC no devolvió datos'
+             : http ? 'el SIC respondió con error ' + http[1]
+             : /tiempo|timeout|timed out/i.test(msg) ? 'el SIC tardó demasiado'
+             : 'no se pudo consultar';
+  _BI_FALLAS.push({ seccion: seccion, motivo: motivo });
+}
+
+/** Una fecha de la hoja (Sheets puede devolverla como Date) en texto ISO; lo demás, en texto. */
+function _biTexto(v) {
+  if (v instanceof Date || Object.prototype.toString.call(v) === '[object Date]') return isNaN(v.getTime()) ? '' : v.toISOString();
+  return v == null ? '' : String(v);
+}
+
+/** La copia de la hoja: {hora (del último intento), meta {fallas}, secciones {k: valor}, horas {k: ISO}}; null si no hay. */
+function _biLeerCopia() {
+  const sh = getWmsSheet().getSheetByName(BI_CACHE_SHEET);
+  if (!sh || sh.getLastRow() < 1) return null;
+  const copia = { hora: '', meta: {}, secciones: {}, horas: {} };
+  sh.getDataRange().getValues().forEach(function (r) {
+    const k = String(r[0] || '');
+    if (!k) return;
+    if (k === '_meta') {
+      copia.hora = _biTexto(r[2]);
+      try { copia.meta = JSON.parse(r[1] || '{}') || {}; } catch (e) { copia.meta = {}; }
+      return;
+    }
+    try { copia.secciones[k] = JSON.parse(r[1]); } catch (e) { copia.secciones[k] = null; }
+    copia.horas[k] = _biTexto(r[2]);
+  });
+  return copia.hora ? copia : null;
+}
+
+function _biFallasDe(copia) { return (copia && copia.meta && Array.isArray(copia.meta.fallas)) ? copia.meta.fallas : []; }
+
+function _biMinutosDesde(copia, ahora) {
+  const t = copia ? new Date(copia.hora).getTime() : NaN;
+  return isNaN(t) ? Infinity : (ahora.getTime() - t) / 60000;
+}
+
+/** La copia vence a las 12 horas; si el último intento dejó secciones sin actualizar, a los 15 minutos. */
+function _biVencida(copia, ahora) {
+  if (!copia) return true;
+  return _biMinutosDesde(copia, ahora) > (_biFallasDe(copia).length ? BI_REINTENTO_MIN : BI_CACHE_TTL_H * 60);
+}
+
+/** Un solo recálculo a la vez. El candado del script se toma un instante (el acceso también lo usa); la marca dura 6 min. */
+function _biTomarTurno() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return false;
+  try {
+    const cache = CacheService.getScriptCache();
+    if (cache.get('bi_recalculando')) return false;
+    cache.put('bi_recalculando', '1', 360);
+    return true;
+  } finally { lock.releaseLock(); }
+}
+function _biSoltarTurno() { try { CacheService.getScriptCache().remove('bi_recalculando'); } catch (e) {} }
+
+/**
+ * ENTRADA PÚBLICA — Devuelve datos BI desde la copia de la hoja; recalcula si venció.
+ * forzar (el 🔄): recalcula si el último intento tiene más de 10 minutos o si quedó algo sin actualizar.
+ * Además de las secciones manda _cachedAt (el último intento), _fallas [{seccion, motivo}], _horas {seccion: ISO}
+ * y, si otro está recalculando, _recalculando. Solo texto, números y listas: google.script.run entrega null si hay un Date.
+ */
+function getDashboardBI(token, forzar) {
+  const ahora = new Date();
+  let copia = _biLeerCopia();
+  // Auto-migración: caché en formato viejo (porAlmacen como arreglo, sin grano por almacén) → recalcular.
+  const formatoViejo = !!(copia && copia.secciones.inventario && Array.isArray(copia.secciones.inventario.porAlmacen));
+  const forzarAhora = forzar === true && !!copia && (_biFallasDe(copia).length > 0 || _biMinutosDesde(copia, ahora) > BI_FORZAR_MIN);
+  let recalculando = false;
+
+  if (!copia || formatoViejo || forzarAhora || _biVencida(copia, ahora)) {
+    if (_biTomarTurno()) {
+      try { copia = actualizarCacheDashboard(); } finally { _biSoltarTurno(); }
+    } else if (!copia) {
+      copia = actualizarCacheDashboard();            // no hay nada que mostrar: se calcula aunque otro esté calculando
     } else {
-      result = { _cachedAt: metaRow[2] };
-      allData.forEach(function(r) {
-        const k = String(r[0]);
-        if (k && k !== '_meta') {
-          try { result[k] = JSON.parse(r[1]); } catch(e) { result[k] = null; }
-        }
-      });
+      recalculando = true;                           // otro está recalculando: se entrega la copia que hay
     }
   }
+  if (!copia) return null;
 
-  // Auto-migración: si la caché quedó en formato viejo (porAlmacen como arreglo,
-  // sin grano por almacén), recomputar para tener el grano nuevo por almacén.
-  if (result && result.inventario && Array.isArray(result.inventario.porAlmacen)) {
-    result = actualizarCacheDashboard();
-  }
+  const result = {};
+  Object.keys(copia.secciones).forEach(function (k) { result[k] = copia.secciones[k]; });
+  result._cachedAt = copia.hora;
+  result._fallas = _biFallasDe(copia);
+  result._horas = copia.horas;
+  if (recalculando) result._recalculando = true;
+  if (forzar === true) result._forzado = forzarAhora && !recalculando;
 
   // C3: enmascarar valores en moneda del Dashboard si el token no tiene permiso.
   if (!_tokenPuedeVerMoneda(token)) _stripDashMoney(result);
-  // 23/11/2026: google.script.run no entrega una respuesta que lleve un objeto Date: el navegador recibe null y el
-  // Dashboard se queda vacío. La hora de la caché sale de la hoja y Sheets puede devolverla como fecha; se manda todo
-  // como texto, números y listas (una fecha queda en texto ISO, que es lo que el navegador ya sabe leer).
-  if (result && result._cachedAt instanceof Date) result._cachedAt = result._cachedAt.toISOString();
-  return result ? JSON.parse(JSON.stringify(result)) : result;
+  return JSON.parse(JSON.stringify(result));
 }
 
 /**
@@ -491,38 +563,59 @@ function _stripDashMoney(res) {
 function actualizarCacheDashboard() {
   const config = getDbConfig();
   const ts     = new Date().toISOString();
+  const previa = _biLeerCopia();
 
   Logger.log('[Cache] Iniciando actualización BI — ' + ts);
-  Logger.log('[Cache] inventario...');   const _inv  = _biInventario(config);
-  Logger.log('[Cache] ventas...');       const _ven  = _biVentas(config);
-  Logger.log('[Cache] merma...');        const _mer  = _biMerma(config);
-  Logger.log('[Cache] transito...');     const _tra  = _biTransito(config);
-  Logger.log('[Cache] ops...');          const _ops  = _biOps();
-  Logger.log('[Cache] auditoria...');    const _aud  = _biAuditoria(config);
-  Logger.log('[Cache] Todas las secciones completadas.');
-
-  const secciones = {
-    inventario : _inv,
-    ventas     : _ven,
-    merma      : _mer,
-    transito   : _tra,
-    ops        : _ops,
-    auditoria  : _aud
+  _BI_FALLAS = [];
+  // Una sección que revienta fuera de su consulta tampoco tumba a las demás: queda como falla y conserva su copia.
+  const corre = function (k, fn) {
+    Logger.log('[Cache] ' + k + '...');
+    try { return fn(); } catch (e) { _biFalla(k, e); return null; }
   };
+  let nuevas, fallas;
+  try {
+    nuevas = {
+      inventario : corre('inventario', function () { return _biInventario(config); }),
+      ventas     : corre('ventas',     function () { return _biVentas(config); }),
+      merma      : corre('merma',      function () { return _biMerma(config); }),
+      transito   : corre('transito',   function () { return _biTransito(config); }),
+      ops        : corre('ops',        function () { return _biOps(); }),
+      auditoria  : corre('auditoria',  function () { return _biAuditoria(config); })
+    };
+    fallas = _BI_FALLAS;
+  } finally { _BI_FALLAS = null; }
+
+  // Si el inventario no llegó, el SIC no estaba: nada de lo que vino del SIC en esta vuelta se guarda como bueno
+  // (tránsito y auditoría pueden volver vacíos sin error y pisarían una copia buena con ceros).
+  const falloInv = fallas.filter(function (f) { return f.seccion === 'inventario'; })[0];
+  if (falloInv) {
+    BI_SECCIONES_SIC.forEach(function (k) {
+      if (!fallas.some(function (f) { return f.seccion === k; })) fallas.push({ seccion: k, motivo: falloInv.motivo });
+    });
+  }
+  Logger.log('[Cache] ' + (fallas.length ? 'Sin actualizar: ' + fallas.map(function (f) { return f.seccion; }).join(', ') : 'Todas las secciones completadas.'));
+
+  // Lo que falló conserva la copia anterior con su hora; si no había, queda vacío (null) y el tablero lo dice.
+  const copia = { hora: ts, meta: { fallas: fallas }, secciones: {}, horas: {} };
+  Object.keys(nuevas).forEach(function (k) {
+    const fallo = fallas.some(function (f) { return f.seccion === k; });
+    if (!fallo) { copia.secciones[k] = nuevas[k]; copia.horas[k] = ts; return; }
+    const hay = previa && previa.secciones[k] != null;
+    copia.secciones[k] = hay ? previa.secciones[k] : null;
+    copia.horas[k] = hay ? (previa.horas[k] || '') : '';
+  });
 
   const ss = getWmsSheet();
   let sh = ss.getSheetByName(BI_CACHE_SHEET);
   if (!sh) sh = ss.insertSheet(BI_CACHE_SHEET);
   sh.clearContents();
 
-  const rows = [['_meta', '{}', ts]];
-  Object.keys(secciones).forEach(function(k) {
-    rows.push([k, JSON.stringify(secciones[k]), ts]);
+  const rows = [['_meta', JSON.stringify(copia.meta), ts]];
+  Object.keys(copia.secciones).forEach(function (k) {
+    rows.push([k, JSON.stringify(copia.secciones[k]), copia.horas[k]]);
   });
   sh.getRange(1, 1, rows.length, 3).setValues(rows);
-
-  secciones._cachedAt = ts;
-  return secciones;
+  return copia;
 }
 
 /**
@@ -623,9 +716,10 @@ function _biInventario(config) {
     "GROUP BY AlmacenID, MasterID ORDER BY AlmacenID, Cobertura ASC, Valor DESC";
 
   var kpisRows = [], criticosRows = [], criticosAlmRows = [];
-  try { kpisRows        = ejecutarConsultaSQL(sqlKpis,        config.wsUrlDpe); } catch(e) { Logger.log('[BI] invKpis: '     + e.message); }
-  try { criticosRows    = ejecutarConsultaSQL(sqlCriticos,    config.wsUrlDpe); } catch(e) { Logger.log('[BI] invCriticos: ' + e.message); }
-  try { criticosAlmRows = ejecutarConsultaSQL(sqlCriticosAlm, config.wsUrlDpe); } catch(e) { Logger.log('[BI] invCriticosAlm: ' + e.message); }
+  try { kpisRows        = ejecutarConsultaSQL(sqlKpis,        config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
+  try { criticosRows    = ejecutarConsultaSQL(sqlCriticos,    config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
+  try { criticosAlmRows = ejecutarConsultaSQL(sqlCriticosAlm, config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
+  if (!kpisRows.length) _biFalla('inventario', new Error('vacío'));     // un inventario sin artículos es el SIC que no contestó
 
   // Agregados CONSOLIDADOS + por-almacén (el cliente suma el/los almacenes seleccionados)
   var totalValor = 0, totalSkus = 0, skusAgotados = 0, skusCriticos = 0;
@@ -729,7 +823,8 @@ function _biVentas(config) {
     "ORDER BY Mes, Empresa";
 
   var rows = [];
-  try { rows = ejecutarConsultaSQL(sqlVentas, config.wsUrlDpe); } catch(e) { Logger.log('[BI] ventas: ' + e.message); }
+  try { rows = ejecutarConsultaSQL(sqlVentas, config.wsUrlDpe); } catch(e) { _biFalla('ventas', e); }
+  if (!rows.length) _biFalla('ventas', new Error('vacío'));             // doce meses sin ventas es el SIC que no contestó
 
   var mesesMap = {};
   rows.forEach(function(r) {
@@ -764,7 +859,8 @@ function _biMerma(config) {
     "ORDER BY Mes, cm.Accion";
 
   var rows = [];
-  try { rows = ejecutarConsultaSQL(sqlMerma, config.wsUrlDpe); } catch(e) { Logger.log('[BI] merma: ' + e.message); }
+  try { rows = ejecutarConsultaSQL(sqlMerma, config.wsUrlDpe); } catch(e) { _biFalla('merma', e); }
+  if (!rows.length) _biFalla('merma', new Error('vacío'));              // seis meses sin un ajuste manual es el SIC que no contestó
 
   var mesesMap = {};
   rows.forEach(function(r) {
@@ -812,7 +908,7 @@ function _biTransito(config) {
     "ORDER BY Monto DESC";
 
   var rows = [];
-  try { rows = ejecutarConsultaSQL(sqlTransito, config.wsUrlDpe); } catch(e) { Logger.log('[BI] transito: ' + e.message); }
+  try { rows = ejecutarConsultaSQL(sqlTransito, config.wsUrlDpe); } catch(e) { _biFalla('transito', e); }
 
   return rows.map(function(r) {
     return {
@@ -831,7 +927,7 @@ function _biOps() {
   try {
     return _computeAndCacheDashboard();
   } catch(e) {
-    Logger.log('[BI] ops: ' + e.message);
+    _biFalla('ops', e);
     return { kpis: {}, tareasPorEstado: [], tendencia: [] };
   }
 }
@@ -891,7 +987,7 @@ function _biAuditoria(config) {
     erp.tasaConciliacion = erp.recepciones > 0
       ? Math.round(erp.exportados / erp.recepciones * 100) : 0;
     Logger.log('[BI] audit_erp → exportados=' + erp.exportados + ' sinWMS=' + erp.sinWMS);
-  } catch(e) { Logger.log('[BI] audit_erp ERROR: ' + e.message); }
+  } catch(e) { _biFalla('auditoria', e); }
 
   // ── Facturación: mes en curso (SQL compacto — solo conteos y monto) ─────────
   var fact = { totalLineas: 0, bajoMinimo: 0, sinPrecio: 0,
@@ -958,7 +1054,7 @@ function _biAuditoria(config) {
       var okF = Math.max(0, fact.totalLineas - fact.bajoMinimo - fact.sinPrecio);
       fact.tasaCompliance = fact.totalLineas > 0 ? Math.round(okF / fact.totalLineas * 100) : 0;
     }
-  } catch(e) { Logger.log('[BI] audit_fact: ' + e.message); }
+  } catch(e) { _biFalla('auditoria', e); }
 
   return { erp: erp, facturacion: fact };
 }

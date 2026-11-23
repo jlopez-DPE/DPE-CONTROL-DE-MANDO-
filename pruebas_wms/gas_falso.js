@@ -65,6 +65,7 @@ class Hoja {
   getDataRange() { return new Rango(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(f, c, nf, nc) { return new Rango(this, f, c, nf, nc); }
   appendRow(vals) { this.v.splice(this.getLastRow(), 0, vals.map(celda)); return this; }
+  clearContents() { this.v = this.v.map((r) => r.map(() => '')); return this; }   // como Sheets: borra los valores, la hoja queda
   setFrozenRows() { return this; }
   objetos() { const enc = this.v[0]; return this.v.slice(1).map((r) => Object.fromEntries(enc.map((h, i) => [h, r[i] === undefined ? '' : r[i]]))); }
 }
