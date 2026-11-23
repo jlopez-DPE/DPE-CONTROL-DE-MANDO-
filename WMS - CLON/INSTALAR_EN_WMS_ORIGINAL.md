@@ -2575,3 +2575,50 @@ acerca al límite de 6 minutos de Apps Script.
   top 12 de cada almacén. SQL: 2.9 a 4.1 s las tres contra 1.2 a 1.5 s la una, con el SIC rápido.
 - `node --test pruebas_wms/dashboard.test.js` (18): una sola consulta al SIC, los totales, el top que suma un producto en
   sus almacenes, cobertura 9999 y redondeo, el orden con empates y los topes de 15 y 12, y la falla de la consulta única.
+
+## 👥 Usuarios y roles: la pestaña para administrar usuarios (23/11/2026)
+
+Plan y maqueta aprobados el 23/11 (`planificacion/usuarios-roles/`). **Programada en el clon; no está en el original.**
+
+### Qué hace
+
+- **Solo la usan los números de la propiedad `ADMIN_USUARIOS`** (si no existe: `1,2`, Javier y Josué), y solo si
+  además están activos y son ADMIN. El servidor lo revisa en cada llamada con la sesión; el navegador solo muestra el
+  botón «Usuarios y roles» (sección «Usuarios» del menú). Los demás ADMIN no lo ven.
+- **Lista corta** con contadores (todos, por rol, inactivos, bloqueados) y buscador. **Al tocar un usuario**, su ventana:
+  nombre, correo de acceso, rol (los cinco fijos), almacenes, pantallas, montos e IA («según el rol», sí o no), acceso
+  e historial. **Al guardar** muestra antes lo que va a cambiar y pide confirmar.
+- **Acceso:** «Quitar bloqueo»; «Pedir clave nueva» (anula la clave y la persona crea otra con «¿Primera vez o se te
+  olvidó la clave?» escribiendo su número; solo si tiene correo y el código por correo está encendido); «Desactivar» y
+  «Reactivar». Nunca se ve ni se escribe una clave.
+- **Usuario nuevo:** número (letras o números, sin repetir), nombre, correo, rol, almacenes y pantallas. Nace sin clave.
+- **Nadie se deja fuera:** no se puede quitar el rol ADMIN, desactivar ni anular la clave a uno mismo, ni dejar el WMS
+  sin ADMIN activo.
+- **Arregla al guardar** los almacenes pegados (`101102` → `101,102`) y quita pantallas que no existen (`compras`).
+- **Bitácora:** hoja nueva `WMS_Usuarios_Cambios` (fecha, quién, a quién, qué, antes, después); nace sola al primer
+  cambio. Nunca una clave, una huella ni un código.
+- Los cambios de permisos valen cuando la persona vuelve a entrar (la sesión dura hasta 6 horas); desactivar la saca
+  al recargar.
+
+### Qué se instala
+
+- **Nuevos:** `Controller_Usuarios.js`, `View_Usuarios.html`, `JS_Usuarios.html`.
+- **Cambios:** `Index.html` (el botón y el `include('View_Usuarios')`), `Global_JS.html` (mostrar el botón si
+  `usuariosAdmPuedo` dice que sí; esconderlo al salir) y `Auth.js` (abajo).
+- **`Auth.js`, un arreglo que va aparte de la pestaña:** el relleno al azar que queda en la columna de la clave cuando una
+  clave se anula (`sin-texto-…`, también con `ACCESO_BORRAR_TEXTO`) **servía como clave**: quien abre la hoja lo ve y
+  podía entrar escribiéndolo. Ahora nunca es una clave válida.
+- **Columnas** `VerMoneda` y `VerIA` en `WMS_Usuarios`: solo se agregan la primera vez que alguien elige «Sí» o «No».
+- **Propiedad del script (opcional):** `ADMIN_USUARIOS = 1,2`.
+
+### Cómo se prueba
+
+- `node --test pruebas_wms/usuarios.test.js` (15): quién entra (1 y 2, la propiedad, activo y ADMIN), que nada de la
+  clave salga en una respuesta, guardar y su bitácora, datos malos, el choque con un cambio ajeno, no dejarse fuera,
+  usuario nuevo (y que el relleno no sirve de clave), quitar el bloqueo, pedir clave nueva de punta a punta con el
+  código por correo, desactivar (la sesión deja de valer) y el historial.
+- La pantalla en Edge sin ventana con los datos del servidor de verdad (en el scratchpad, `ui_usuarios.js`, 34
+  comprobaciones): el botón solo para el 2, la lista, filtros y buscador, la ventana, el rol que propone pantallas, la
+  confirmación, lo que se manda (sin claves), uno mismo, quitar bloqueo, sin correo, rol desconocido, usuario nuevo,
+  Escape y el celular.
+- Suite completa (282), bancos 130/49/114 y el recorrido del manual (36).

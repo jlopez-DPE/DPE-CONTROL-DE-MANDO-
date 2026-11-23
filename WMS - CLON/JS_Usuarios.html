@@ -1,0 +1,288 @@
+<script>
+/* ===========================================================
+   USUARIOS Y ROLES (Controller_Usuarios.gs) — 23/11/2026
+   Solo la ven los usuarios de ADMIN_USUARIOS (1 y 2); el servidor lo
+   revisa en cada llamada. Lista corta y ventana al tocar; al guardar
+   se muestra antes lo que cambia. Nunca llega ni se envía una clave.
+   =========================================================== */
+const VistaUsuarios = (function () {
+  let D = null;            // usuariosAdmInicio
+  let filtro = 'todos';
+  let sel = null;          // el usuario abierto (null = nuevo)
+  let B = null;            // el borrador de la ventana
+  let pendiente = null;    // lo que se va a mandar al confirmar
+
+  const PANT = { dashboard: ['Dashboard', 'fa-chart-pie'], conteo: ['Mis tareas', 'fa-clipboard-check'], recepcion: ['Recepción', 'fa-dolly'],
+                 ciclico: ['Conteo cíclico', 'fa-rotate'], monitor: ['Monitor', 'fa-desktop'], logistica: ['Logística', 'fa-truck-fast'] };
+  const SINO = { rol: 'Según el rol', si: 'Sí', no: 'No' };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const token = () => (typeof currentUser !== 'undefined' && currentUser && currentUser.token) || '';
+  const hora = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' }); };
+
+  function avisar(t) {
+    const a = $('usu-aviso');
+    a.textContent = t;
+    a.classList.remove('hidden');
+    clearTimeout(avisar._t);
+    avisar._t = setTimeout(() => a.classList.add('hidden'), 3500);
+  }
+  function error(t) { const e = $('usu-v-error'); e.textContent = t || ''; e.classList.toggle('hidden', !t); }
+
+  // ── La lista ─────────────────────────────────────────────────────────────
+  async function cargar() {
+    $('usu-estado').textContent = 'Cargando…';
+    $('usu-estado').classList.remove('hidden');
+    try {
+      const r = await runGoogleScript('usuariosAdmInicio', token());
+      if (!r || !r.ok) { D = null; $('usu-tabla').innerHTML = ''; $('usu-chips').innerHTML = ''; $('usu-estado').textContent = (r && r.error) || 'No se pudo cargar.'; return; }
+      D = r;
+      $('usu-estado').classList.add('hidden');
+      pintar();
+    } catch (e) {
+      $('usu-estado').textContent = 'No se pudo cargar. Intenta de nuevo.';
+    }
+  }
+
+  function estado(u) {
+    if (!u.activo) return '<span class="text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full text-xs">Inactivo</span>';
+    if (u.bloqueadoHasta) return '<span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full text-xs"><i class="fa-solid fa-lock mr-1"></i>Bloqueado</span>';
+    return '<span class="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full text-xs">Activo</span>';
+  }
+
+  function chip(k, txt, n) {
+    return '<span data-usu="filtro" data-k="' + esc(k) + '" class="usu-chip ' + (filtro === k ? 'on' : '') + ' border border-slate-200 bg-white text-xs font-bold px-3 py-1.5 rounded-full">' + esc(txt) + ' <b>' + n + '</b></span>';
+  }
+
+  function pintar() {
+    if (!D) return;
+    const c = { todos: D.usuarios.length, inactivos: 0, bloqueados: 0 };
+    D.usuarios.forEach((u) => { c[u.rol] = (c[u.rol] || 0) + 1; if (!u.activo) c.inactivos++; if (u.bloqueadoHasta) c.bloqueados++; });
+    let h = chip('todos', 'Todos', c.todos);
+    D.roles.forEach((r) => { if (c[r.id]) h += chip(r.id, r.id === 'ALMACEN' ? 'Almacén' : r.id.charAt(0) + r.id.slice(1).toLowerCase(), c[r.id]); });
+    h += chip('inactivos', 'Inactivos', c.inactivos) + chip('bloqueados', 'Bloqueados', c.bloqueados);
+    $('usu-chips').innerHTML = h;
+    const q = ($('usu-buscar').value || '').toLowerCase().trim();
+    const orden = D.roles.map((r) => r.id);
+    const lugar = (rol) => { const i = orden.indexOf(rol); return i < 0 ? 99 : i; };   // un rol que el WMS no conoce, al final
+    const lista = D.usuarios.filter((u) => {
+      if (filtro === 'inactivos' && u.activo) return false;
+      if (filtro === 'bloqueados' && !u.bloqueadoHasta) return false;
+      if (orden.indexOf(filtro) >= 0 && u.rol !== filtro) return false;
+      return !q || (u.id + ' ' + u.nombre).toLowerCase().indexOf(q) >= 0;
+    }).sort((a, b) => (b.activo - a.activo) || (lugar(a.rol) - lugar(b.rol)) || a.nombre.localeCompare(b.nombre, 'es'));
+    $('usu-tabla').innerHTML = lista.length ? lista.map((u) =>
+      '<tr class="usu-fila border-b last:border-0" data-usu="abrir" data-id="' + esc(u.id) + '">' +
+        '<td class="px-4 py-3"><p class="font-bold text-slate-800">' + esc(u.nombre) + (u.soyYo ? ' <span class="text-[10px] text-indigo-600 font-bold">(tú)</span>' : '') + '</p><p class="text-[11px] text-slate-400">Usuario ' + esc(u.id) + '</p></td>' +
+        '<td class="px-2"><span class="text-[11px] font-bold ' + (u.rolConocido ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700') + ' px-2 py-0.5 rounded-full">' + esc(u.rol || 'sin rol') + '</span></td>' +
+        '<td class="px-2 text-xs">' + esc(u.almacenes.join(', ') || '—') + '</td>' +
+        '<td class="px-2 text-slate-400 whitespace-nowrap">' + (u.pantallas.map((p) => '<i title="' + esc(PANT[p][0]) + '" class="fa-solid ' + PANT[p][1] + ' mr-1.5"></i>').join('') || '<span class="text-xs">solo Manual</span>') + '</td>' +
+        '<td class="px-2 text-center">' + (u.veMontos ? '<i class="fa-solid fa-dollar-sign text-emerald-600" title="Ve montos"></i>' : '<i class="fa-solid fa-lock text-slate-300" title="Sin montos"></i>') + '</td>' +
+        '<td class="px-2">' + estado(u) + '</td><td class="px-3 text-slate-300"><i class="fa-solid fa-chevron-right"></i></td></tr>'
+    ).join('') : '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Nadie con ese filtro.</td></tr>';
+  }
+
+  // ── La ventana ───────────────────────────────────────────────────────────
+  function abrir(id) {
+    if (!D) return;
+    sel = id ? D.usuarios.find((u) => u.id === id) || null : null;
+    if (id && !sel) return;
+    B = sel ? { id: sel.id, nombre: sel.nombre, correoAcceso: sel.correoAcceso, rol: sel.rolConocido ? sel.rol : '', almacenes: sel.almacenes.slice(),
+                pantallas: sel.pantallas.slice(), montos: sel.montos, ia: sel.ia, version: sel.version }
+            : { nuevo: true, id: '', nombre: '', correoAcceso: '', rol: 'ALMACEN', almacenes: [], pantallas: rolDe('ALMACEN').pantallas.slice(), montos: 'rol', ia: 'rol' };
+    $('usu-v-titulo').textContent = sel ? sel.nombre : 'Nuevo usuario';
+    $('usu-v-sub').textContent = sel ? 'Usuario ' + sel.id + (sel.correoAvisos ? ' · correo de avisos: ' + sel.correoAvisos : ' · sin correo de avisos') : 'Nace sin clave: la crea la persona con el código por correo.';
+    $('usu-s-nuevo').classList.toggle('hidden', !!sel);
+    $('usu-s-acceso').classList.toggle('hidden', !sel);
+    $('usu-s-historial').classList.toggle('hidden', !sel);
+    $('usu-v-id').value = '';
+    $('usu-v-nombre').value = B.nombre;
+    $('usu-v-correo').value = B.correoAcceso;
+    const notaCorreo = sel && sel.correoCompartido > 1 ? 'El correo de avisos lo comparten ' + sel.correoCompartido + ' usuarios: para el código de la clave, que escriba su número de usuario.' : '';
+    $('usu-v-nota-correo').textContent = notaCorreo;
+    $('usu-v-nota-correo').classList.toggle('hidden', !notaCorreo);
+    const notaRol = sel && !sel.rolConocido ? 'Tiene el rol «' + (sel.rol || 'vacío') + '», que el WMS no conoce: elige uno.' : '';
+    $('usu-v-nota-rol').textContent = notaRol;
+    $('usu-v-nota-rol').classList.toggle('hidden', !notaRol);
+    const notaPant = sel && sel.pantallasRaras.length ? 'Tenía «' + sel.pantallasRaras.join('», «') + '», que no existe en el WMS: se quita al guardar.' : '';
+    $('usu-v-nota-pant').textContent = notaPant;
+    $('usu-v-nota-pant').classList.toggle('hidden', !notaPant);
+    pintarRoles();
+    pintarCasillas();
+    pintarSiNo();
+    if (sel) pintarAcceso();
+    error('');
+    $('usu-confirmar').classList.add('hidden');
+    $('usu-ventana').classList.remove('hidden');
+    $('usu-ventana').scrollTop = 0;
+    if (sel) historial(sel.id);
+  }
+
+  function rolDe(id) { return (D.roles || []).find((r) => r.id === id) || { id: id, txt: '', pantallas: [] }; }
+
+  function pintarRoles() {
+    $('usu-v-roles').innerHTML = D.roles.map((r) => {
+      const bloqueado = sel && sel.soyYo && r.id !== 'ADMIN';
+      return '<label class="usu-rol" title="' + (bloqueado ? 'No puedes quitarte el rol ADMIN a ti mismo.' : '') + '"><input type="radio" name="usu-rol" class="hidden" value="' + esc(r.id) + '" ' + (B.rol === r.id ? 'checked' : '') + (bloqueado ? ' disabled' : '') + '>' +
+        '<div class="border-2 border-slate-200 rounded-xl px-3 py-2 cursor-pointer"><p class="font-bold text-sm">' + esc(r.id) + '</p><p class="text-[11px] text-slate-500">' + esc(r.txt) + '</p></div></label>';
+    }).join('');
+  }
+
+  function pintarCasillas() {
+    $('usu-v-almacenes').innerHTML = D.almacenes.map((a) =>
+      '<label class="usu-alm" title="' + esc(a.nombre) + '"><input type="checkbox" class="hidden" data-usu="casilla" data-k="almacenes" value="' + esc(a.id) + '" ' + (B.almacenes.indexOf(a.id) >= 0 ? 'checked' : '') + '>' +
+      '<span class="inline-block border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">' + esc(a.id) + '</span></label>').join('');
+    $('usu-v-pantallas').innerHTML = D.pantallas.map((p) =>
+      '<label class="usu-pant"><input type="checkbox" class="hidden" data-usu="casilla" data-k="pantallas" value="' + esc(p) + '" ' + (B.pantallas.indexOf(p) >= 0 ? 'checked' : '') + '>' +
+      '<span class="inline-block border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"><i class="fa-solid ' + PANT[p][1] + ' mr-1"></i>' + esc(PANT[p][0]) + '</span></label>').join('');
+  }
+
+  function pintarSiNo() {
+    [['usu-v-montos', 'montos'], ['usu-v-ia', 'ia']].forEach(([id, k]) => {
+      $(id).innerHTML = Object.keys(SINO).map((v) => '<button type="button" data-usu="sino" data-k="' + k + '" data-v="' + v + '" class="px-3 py-1.5 ' + (B[k] === v ? 'on' : '') + '">' + SINO[v] + '</button>').join('');
+    });
+  }
+
+  function pintarAcceso() {
+    const cl = { huella: '<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Tiene clave.',
+                 texto: '<i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i>Todavía usa la clave vieja (se protege sola la próxima vez que entre).',
+                 nada: '<i class="fa-solid fa-circle-minus text-slate-400 mr-1"></i>Sin clave: la crea con «¿Primera vez o se te olvidó la clave?».' }[sel.clave] || '';
+    $('usu-v-clave').innerHTML = cl + (sel.bloqueadoHasta ? ' <span class="text-amber-700 font-bold ml-2"><i class="fa-solid fa-lock mr-1"></i>Bloqueado hasta las ' + esc(hora(sel.bloqueadoHasta)) + '</span>' : '') +
+      (!sel.activo ? ' <span class="text-slate-500 font-bold ml-2">Inactivo: no puede entrar.</span>' : '');
+    $('usu-b-desbloquear').classList.toggle('hidden', !sel.bloqueadoHasta);
+    const sinCorreo = !(sel.correoAcceso || sel.correoAvisos);
+    const b = $('usu-b-clave');
+    b.classList.toggle('hidden', sel.soyYo);
+    b.disabled = !D.codigoActivo || sinCorreo || !sel.activo;
+    const ba = $('usu-b-activo');
+    ba.dataset.que = sel.activo ? 'desactivar' : 'reactivar';
+    ba.innerHTML = sel.activo ? '<i class="fa-solid fa-user-slash mr-1"></i>Desactivar' : '<i class="fa-solid fa-user-check mr-1"></i>Reactivar';
+    ba.className = (sel.activo ? 'border-red-300 text-red-600' : 'border-emerald-300 text-emerald-700') + ' border bg-white px-3 py-1.5 rounded-lg text-xs font-bold';
+    ba.classList.toggle('hidden', sel.soyYo);          // después del color: className borra las clases de antes
+    let nota = '«Pedir clave nueva» anula la clave de ahora; la persona crea otra con el código que le llega al correo. Aquí nunca se ve una clave.';
+    if (sel.soyYo) nota = 'Tu propia clave cámbiala con «¿Primera vez o se te olvidó la clave?».';
+    else if (!D.codigoActivo) nota = 'El código por correo está apagado: sin él no podría crear su clave, así que «Pedir clave nueva» no está disponible.';
+    else if (sinCorreo) nota = 'No tiene correo: ponle su correo de acceso y guarda antes de pedirle una clave nueva.';
+    $('usu-v-nota-acceso').textContent = nota;
+  }
+
+  async function historial(id) {
+    const ul = $('usu-v-historial');
+    ul.innerHTML = '<li class="text-slate-400">Cargando…</li>';
+    try {
+      const r = await runGoogleScript('usuariosAdmHistorial', token(), id);
+      if (!sel || sel.id !== id) return;
+      if (!r || !r.ok) { ul.innerHTML = '<li class="text-slate-400">' + esc((r && r.error) || 'No se pudo leer.') + '</li>'; return; }
+      ul.innerHTML = r.filas.length ? r.filas.map((f) => '<li>' + esc(f.fecha) + ' · usuario ' + esc(f.quien) + ' · ' + esc(f.que) + ': ' +
+        (f.antes ? esc(f.antes) + ' → ' : '') + esc(f.despues) + '</li>').join('') : '<li class="text-slate-400">Sin cambios desde que existe esta pantalla.</li>';
+    } catch (e) { ul.innerHTML = '<li class="text-slate-400">No se pudo leer.</li>'; }
+  }
+
+  function cerrar() { $('usu-ventana').classList.add('hidden'); sel = null; B = null; pendiente = null; }
+
+  // Lo que va a cambiar, en palabras (el servidor lo vuelve a calcular y lo anota).
+  function revisar() {
+    error('');
+    B.nombre = $('usu-v-nombre').value.trim();
+    B.correoAcceso = $('usu-v-correo').value.trim().toLowerCase();
+    if (B.nuevo) B.id = $('usu-v-id').value.trim();
+    const c = [];
+    const lista = (l, nom) => l.map((x) => nom ? (PANT[x] ? PANT[x][0] : x) : x);
+    if (B.nuevo) {
+      if (!B.id) return error('Escribe el número de usuario.');
+      c.push('Usuario nuevo ' + B.id + ': ' + (B.nombre || '(sin nombre)') + ', ' + B.rol + ', almacenes ' + (B.almacenes.join(', ') || '—') + ', pantallas ' + (lista(B.pantallas, true).join(', ') || 'solo Manual'));
+    } else {
+      if (B.nombre !== sel.nombre) c.push('Nombre: «' + sel.nombre + '» → «' + B.nombre + '»');
+      if (B.rol !== sel.rol) c.push('Rol: ' + (sel.rol || 'vacío') + ' → ' + (B.rol || '(elige uno)'));
+      const mas = (a, b) => a.filter((x) => b.indexOf(x) < 0);
+      const ma = mas(B.almacenes, sel.almacenes), me = mas(sel.almacenes, B.almacenes);
+      if (ma.length || me.length) c.push('Almacenes: ' + ma.map((x) => '+ ' + x).concat(me.map((x) => '− ' + x)).join(', '));
+      const pa = mas(B.pantallas, sel.pantallas), pe = mas(sel.pantallas, B.pantallas).concat(sel.pantallasRaras);
+      if (pa.length || pe.length) c.push('Pantallas: ' + lista(pa, true).map((x) => '+ ' + x).concat(lista(pe, true).map((x) => '− ' + x)).join(', '));
+      if (B.montos !== sel.montos) c.push('Ve montos: ' + SINO[sel.montos].toLowerCase() + ' → ' + SINO[B.montos].toLowerCase());
+      if (B.ia !== sel.ia) c.push('Usa la IA: ' + SINO[sel.ia].toLowerCase() + ' → ' + SINO[B.ia].toLowerCase());
+      if (B.correoAcceso !== (sel.correoAcceso || '').toLowerCase()) c.push('Correo de acceso: ' + (sel.correoAcceso || 'ninguno') + ' → ' + (B.correoAcceso || 'ninguno'));
+      if (sel.pantallasRaras.length && !pa.length && !pe.length) c.push('Pantallas: se quita «' + sel.pantallasRaras.join('», «') + '»');
+    }
+    if (!c.length) { avisar('No hay nada que guardar.'); return; }
+    pendiente = JSON.parse(JSON.stringify(B));
+    $('usu-cambios').innerHTML = c.map((x) => '<li>' + esc(x) + '</li>').join('');
+    $('usu-confirmar').classList.remove('hidden');
+    $('usu-confirmar').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function confirmar() {
+    if (!pendiente) return;
+    const boton = document.querySelector('#usu-confirmar [data-usu="confirmar"]');
+    boton.disabled = true; boton.textContent = 'Guardando…';
+    try {
+      const r = await runGoogleScript('usuariosAdmGuardar', token(), pendiente);
+      if (!r || !r.ok) { $('usu-confirmar').classList.add('hidden'); error((r && r.error) || 'No se pudo guardar.'); return; }
+      reemplazar(r.usuario);
+      cerrar();
+      pintar();
+      avisar(r.cambios && r.cambios.length ? 'Guardado. Queda en el historial.' : 'No había nada que guardar.');
+    } catch (e) {
+      error('No se pudo guardar. Intenta de nuevo.');
+    } finally { boton.disabled = false; boton.textContent = 'Sí, guardar'; }
+  }
+
+  async function accion(que) {
+    if (!sel) return;
+    const preguntas = { desbloquear: '¿Quitarle el bloqueo a ' + sel.nombre + '?',
+      pedir_clave: '¿Anular la clave de ' + sel.nombre + '? Tendrá que crear otra con el código que le llega al correo.',
+      desactivar: '¿Desactivar a ' + sel.nombre + '? No podrá entrar al WMS hasta que lo reactives.',
+      reactivar: '¿Reactivar a ' + sel.nombre + '?' };
+    if (!confirm(preguntas[que])) return;
+    error('');
+    try {
+      const r = await runGoogleScript('usuariosAdmAccion', token(), sel.id, que);
+      if (!r || !r.ok) { error((r && r.error) || 'No se pudo.'); return; }
+      reemplazar(r.usuario);
+      pintar();
+      abrir(r.usuario.id);
+      avisar(r.texto || 'Listo.');
+    } catch (e) { error('No se pudo. Intenta de nuevo.'); }
+  }
+
+  function reemplazar(u) {
+    if (!u || !D) return;
+    const i = D.usuarios.findIndex((x) => x.id === u.id);
+    if (i >= 0) D.usuarios[i] = u; else D.usuarios.push(u);
+  }
+
+  // ── Un solo oyente para toda la pantalla ─────────────────────────────────
+  function enlazar() {
+    const v = $('view-usuarios');
+    if (!v || v._enlazada) return;
+    v._enlazada = true;
+    v.addEventListener('click', (ev) => {
+      const el = ev.target.closest('[data-usu]');
+      if (!el || !v.contains(el)) return;
+      const a = el.getAttribute('data-usu');
+      if (a === 'filtro') { filtro = el.getAttribute('data-k'); pintar(); }
+      else if (a === 'abrir') abrir(el.getAttribute('data-id'));
+      else if (a === 'nuevo') abrir(null);
+      else if (a === 'cerrar') cerrar();
+      else if (a === 'revisar') revisar();
+      else if (a === 'confirmar') confirmar();
+      else if (a === 'volver') $('usu-confirmar').classList.add('hidden');
+      else if (a === 'accion') accion(el.getAttribute('data-que'));
+      else if (a === 'sino') { B[el.getAttribute('data-k')] = el.getAttribute('data-v'); pintarSiNo(); }
+    });
+    v.addEventListener('change', (ev) => {
+      const el = ev.target;
+      if (el.name === 'usu-rol' && B) { B.rol = el.value; B.pantallas = rolDe(el.value).pantallas.slice(); pintarCasillas(); return; }
+      if (el.getAttribute('data-usu') === 'casilla' && B) {
+        const l = B[el.getAttribute('data-k')], i = l.indexOf(el.value);
+        if (el.checked && i < 0) l.push(el.value);
+        if (!el.checked && i >= 0) l.splice(i, 1);
+      }
+    });
+    $('usu-buscar').addEventListener('input', pintar);
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('usu-ventana').classList.contains('hidden')) cerrar(); });
+  }
+
+  return { cargar: function () { enlazar(); return cargar(); }, abrir: abrir };
+})();
+</script>

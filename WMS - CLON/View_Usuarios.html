@@ -1,0 +1,111 @@
+<section id="view-usuarios" class="view-section hidden-view">
+    <style>
+        #view-usuarios .usu-chip { cursor: pointer; }
+        #view-usuarios .usu-chip.on { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+        #view-usuarios .usu-fila:hover { background: #f8fafc; cursor: pointer; }
+        #view-usuarios .usu-rol input:checked + div { border-color: #4f46e5; background: #eef2ff; }
+        #view-usuarios .usu-rol input:disabled + div { opacity: .45; cursor: not-allowed; }
+        #view-usuarios .usu-pant input:checked + span { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+        #view-usuarios .usu-alm input:checked + span { background: #0f766e; color: #fff; border-color: #0f766e; }
+        #view-usuarios .usu-seg button.on { background: #4f46e5; color: #fff; }
+        #view-usuarios button:disabled { opacity: .45; cursor: not-allowed; }
+    </style>
+
+    <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+        <div>
+            <h2 class="text-2xl font-black text-slate-800">Usuarios y roles</h2>
+            <p class="text-xs text-slate-500">Toca un usuario para cambiarlo. Cada cambio queda en su historial.</p>
+        </div>
+        <button type="button" data-usu="nuevo" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-2 rounded-lg transition"><i class="fa-solid fa-user-plus mr-2"></i>Nuevo usuario</button>
+    </div>
+
+    <div id="usu-chips" class="flex flex-wrap gap-2 mb-3"></div>
+    <input id="usu-buscar" type="search" placeholder="Buscar por número o nombre" autocomplete="off" class="w-full md:w-80 mb-4 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:border-indigo-400">
+    <p id="usu-estado" class="text-sm text-slate-500 mb-3">Cargando…</p>
+
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="text-[11px] uppercase text-slate-400 border-b">
+                <tr><th class="text-left px-4 py-3">Usuario</th><th class="text-left px-2">Rol</th><th class="text-left px-2">Almacenes</th><th class="text-left px-2">Pantallas</th><th class="text-center px-2">Montos</th><th class="text-left px-2">Estado</th><th></th></tr>
+            </thead>
+            <tbody id="usu-tabla"></tbody>
+        </table>
+    </div>
+    <p class="text-[11px] text-slate-400 mt-2">El Manual lo ven todos. Los cambios de permisos valen cuando la persona vuelve a entrar; desactivar la saca al recargar.</p>
+
+    <!-- La ventana de un usuario -->
+    <div id="usu-ventana" class="hidden fixed inset-0 bg-slate-900/50 flex items-start justify-center p-3 md:p-8 overflow-y-auto z-50">
+        <div class="bg-white rounded-2xl w-full max-w-2xl shadow-xl">
+            <div class="flex items-center justify-between px-6 py-4 border-b">
+                <div><p id="usu-v-titulo" class="font-black text-lg text-slate-800"></p><p id="usu-v-sub" class="text-xs text-slate-500"></p></div>
+                <button type="button" data-usu="cerrar" class="text-slate-400 hover:text-slate-600 text-xl" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="usu-v-cuerpo" class="px-6 py-4 space-y-5 text-sm">
+                <section id="usu-s-nuevo" class="grid grid-cols-2 gap-3">
+                    <label><span class="text-[11px] font-bold text-slate-500 uppercase">Número de usuario</span><input id="usu-v-id" maxlength="20" autocomplete="off" class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="Ej.: 2035"></label>
+                    <p class="text-[11px] text-slate-400 self-end pb-2">Letras o números, sin espacios. Se revisa que nadie lo tenga.</p>
+                </section>
+                <section class="grid md:grid-cols-2 gap-3">
+                    <label><span class="text-[11px] font-bold text-slate-500 uppercase">Nombre</span><input id="usu-v-nombre" maxlength="80" autocomplete="off" class="w-full border rounded-lg px-3 py-2 mt-1"></label>
+                    <label><span class="text-[11px] font-bold text-slate-500 uppercase">Correo de acceso</span><input id="usu-v-correo" type="email" maxlength="120" autocomplete="off" class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="Para el código de la clave"></label>
+                </section>
+                <p id="usu-v-nota-correo" class="hidden text-[11px] text-slate-500 -mt-3"></p>
+
+                <section>
+                    <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Rol</p>
+                    <div id="usu-v-roles" class="grid md:grid-cols-2 gap-2"></div>
+                    <p id="usu-v-nota-rol" class="hidden text-[11px] text-amber-700 mt-2"></p>
+                </section>
+
+                <section>
+                    <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Almacenes</p>
+                    <div id="usu-v-almacenes" class="flex flex-wrap gap-2"></div>
+                </section>
+
+                <section>
+                    <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Pantallas <span class="normal-case font-normal text-slate-400">· al cambiar de rol se proponen las suyas</span></p>
+                    <div id="usu-v-pantallas" class="flex flex-wrap gap-2"></div>
+                    <p id="usu-v-nota-pant" class="hidden text-[11px] text-amber-700 mt-2"></p>
+                </section>
+
+                <section class="grid md:grid-cols-2 gap-3">
+                    <div><p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Ve montos</p><div id="usu-v-montos" class="usu-seg inline-flex border rounded-lg overflow-hidden text-xs"></div></div>
+                    <div><p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Usa la IA</p><div id="usu-v-ia" class="usu-seg inline-flex border rounded-lg overflow-hidden text-xs"></div></div>
+                </section>
+
+                <section id="usu-s-acceso" class="border rounded-xl p-4 bg-slate-50">
+                    <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Acceso</p>
+                    <p id="usu-v-clave" class="mb-3"></p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" data-usu="accion" data-que="desbloquear" id="usu-b-desbloquear" class="border border-slate-300 bg-white px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-lock-open mr-1"></i>Quitar bloqueo</button>
+                        <button type="button" data-usu="accion" data-que="pedir_clave" id="usu-b-clave" class="border border-slate-300 bg-white px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-key mr-1"></i>Pedir clave nueva</button>
+                        <button type="button" data-usu="accion" data-que="desactivar" id="usu-b-activo" class="border bg-white px-3 py-1.5 rounded-lg text-xs font-bold"></button>
+                    </div>
+                    <p id="usu-v-nota-acceso" class="text-[11px] text-slate-400 mt-2"></p>
+                </section>
+
+                <section id="usu-s-historial">
+                    <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Historial</p>
+                    <ul id="usu-v-historial" class="text-xs text-slate-600 space-y-1"></ul>
+                </section>
+
+                <div id="usu-v-error" class="hidden border border-red-200 bg-red-50 text-red-700 rounded-xl p-3"></div>
+
+                <div id="usu-confirmar" class="hidden border-2 border-indigo-200 bg-indigo-50 rounded-xl p-4">
+                    <p class="font-bold mb-2">Vas a cambiar:</p>
+                    <ul id="usu-cambios" class="text-sm list-disc pl-5 mb-3"></ul>
+                    <div class="flex gap-2">
+                        <button type="button" data-usu="confirmar" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-bold">Sí, guardar</button>
+                        <button type="button" data-usu="volver" class="px-4 py-2 rounded-lg text-sm">Volver</button>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 px-6 py-4 border-t">
+                <button type="button" data-usu="cerrar" class="px-4 py-2 rounded-lg text-sm">Cancelar</button>
+                <button type="button" data-usu="revisar" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-bold">Guardar cambios</button>
+            </div>
+        </div>
+    </div>
+    <div id="usu-aviso" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-sm px-4 py-2 rounded-lg shadow-lg z-50"></div>
+</section>
+<?!= include('JS_Usuarios'); ?>

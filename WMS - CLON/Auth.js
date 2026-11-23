@@ -256,6 +256,9 @@ function _accesoClaveBuena_(L, fila, clave) {
     return clave !== '' && _accesoIgual_(_accesoEnvolver_(clave, sal, vueltas), hash);
   }
   var texto = String(L.data[fila][2] == null ? '' : L.data[fila][2]);
+  // 23/11/2026: el relleno al azar que queda en lugar de una clave anulada («sin-texto-…») nunca es una clave: quien
+  // abre la hoja lo ve, y antes podía entrar escribiéndolo.
+  if (texto.indexOf('sin-texto-') === 0) texto = '';
   _accesoRelleno_(clave);                                          // el mismo trabajo que cuando hay huella
   if (texto === '' || clave === '' || !_accesoSi_('ACCESO_ACEPTAR_TEXTO', true)) return false;
   if (!_accesoIgual_(clave, texto)) return false;
