@@ -2497,7 +2497,9 @@ volver atrás: publicar la 136). En el clon desde el mismo día: V40 @116.
 
 Con la versión 137 el tablero llegó, pero en cero: «Última actualización: 23-nov 08:08», todo en $0 y la merma vacía.
 Se arregla en `Controller_Dashboard.js` y `JS_Dashboard.html` (commit `b6e10c4`). **En el clon desde el 23/11/2026:
-V40 @117.** En el original, todavía no.
+V40 @117. En el original desde el mismo día, versión 138** («V10.14- Dashboard sin ceros cuando el SIC no contesta»;
+volver atrás: publicar la 137). En el original, `Controller_Dashboard.js` se parchó sobre el de producción: el del clon
+difiere en 6 renglones de turnos.
 
 ### Qué pasó
 
