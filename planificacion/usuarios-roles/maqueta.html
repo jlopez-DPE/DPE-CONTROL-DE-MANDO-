@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usuarios y roles · maqueta</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+  body { font-family: Inter, system-ui, sans-serif; }
+  .chip { cursor: pointer; }
+  .chip.on { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+  .fila:hover { background: #f8fafc; cursor: pointer; }
+  .rol-op input:checked + div { border-color: #4f46e5; background: #eef2ff; }
+  .pant input:checked + span { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+  .alm input:checked + span { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .seg button.on { background: #4f46e5; color: #fff; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+<div class="bg-amber-100 text-amber-800 text-xs text-center py-1">Maqueta con datos de ejemplo: no son usuarios reales y nada se guarda.</div>
+<div class="flex min-h-screen">
+  <!-- Menú lateral como el del WMS, con la sección nueva -->
+  <aside class="w-60 bg-slate-900 text-slate-400 flex-shrink-0 hidden md:block">
+    <div class="px-5 py-5 flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-blue-600 grid place-items-center text-white"><i class="fa-solid fa-cubes"></i></div><div><p class="text-white font-bold">WMS DPE</p><p class="text-[10px]">UNIFIED</p></div></div>
+    <nav class="px-3 text-sm">
+      <p class="px-4 pt-2 pb-2 text-[10px] font-bold text-slate-600 uppercase">Análisis</p>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-chart-pie w-5"></i>Dashboard</a>
+      <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase">Operaciones piso</p>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-list-check w-5"></i>Mis tareas</a>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-dolly w-5"></i>Recepción</a>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-rotate w-5"></i>Conteo cíclico</a>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-desktop w-5"></i>Monitor Global</a>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-truck-fast w-5"></i>Logística & Cierre</a>
+      <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase">Ayuda</p>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-book-open w-5"></i>Manual</a>
+      <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase">Administración</p>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-slate-800 text-white border-l-2 border-blue-500"><i class="fa-solid fa-user-shield w-5 text-blue-400"></i>Usuarios y roles</a>
+      <p class="px-4 pt-1 text-[10px] text-slate-500"><i class="fa-solid fa-lock mr-1"></i>Solo la ven los usuarios 1 y 2</p>
+    </nav>
+  </aside>
+
+  <main class="flex-1 p-4 md:p-8 max-w-6xl">
+    <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+      <div>
+        <h2 class="text-2xl font-black">Usuarios y roles</h2>
+        <p class="text-xs text-slate-500">Toca un usuario para cambiarlo. Cada cambio queda en su historial.</p>
+      </div>
+      <button onclick="abrir(null)" class="bg-indigo-600 text-white text-sm font-bold px-4 py-2 rounded-lg"><i class="fa-solid fa-user-plus mr-2"></i>Nuevo usuario</button>
+    </div>
+
+    <div id="chips" class="flex flex-wrap gap-2 mb-3"></div>
+    <input id="buscar" oninput="pintar()" placeholder="Buscar por número o nombre" class="w-full md:w-80 mb-4 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white">
+
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-[11px] uppercase text-slate-400 border-b">
+          <tr><th class="text-left px-4 py-3">Usuario</th><th class="text-left px-2">Rol</th><th class="text-left px-2">Almacenes</th><th class="text-left px-2">Pantallas</th><th class="text-center px-2">Montos</th><th class="text-left px-2">Estado</th><th></th></tr>
+        </thead>
+        <tbody id="tabla"></tbody>
+      </table>
+    </div>
+    <p class="text-[11px] text-slate-400 mt-2">El Manual lo ven todos. Los cambios de permisos valen cuando la persona vuelve a entrar; desactivar la saca al recargar.</p>
+  </main>
+</div>
+
+<!-- La ventana de un usuario -->
+<div id="ventana" class="hidden fixed inset-0 bg-slate-900/50 flex items-start justify-center p-3 md:p-8 overflow-y-auto z-50">
+  <div class="bg-white rounded-2xl w-full max-w-2xl shadow-xl">
+    <div class="flex items-center justify-between px-6 py-4 border-b">
+      <div><p id="v-titulo" class="font-black text-lg"></p><p id="v-sub" class="text-xs text-slate-500"></p></div>
+      <button onclick="cerrar()" class="text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="px-6 py-4 space-y-5 text-sm">
+      <section id="s-nuevo" class="grid grid-cols-2 gap-3">
+        <label class="col-span-1"><span class="text-[11px] font-bold text-slate-500 uppercase">Número de usuario</span><input id="v-id" class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="Ej.: 2035"></label>
+        <p class="col-span-1 text-[11px] text-slate-400 self-end pb-2">Se revisa que nadie lo tenga.</p>
+      </section>
+      <section class="grid md:grid-cols-2 gap-3">
+        <label><span class="text-[11px] font-bold text-slate-500 uppercase">Nombre</span><input id="v-nombre" class="w-full border rounded-lg px-3 py-2 mt-1"></label>
+        <label><span class="text-[11px] font-bold text-slate-500 uppercase">Correo de acceso</span><input id="v-correo" class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="Para el código de la clave"></label>
+      </section>
+
+      <section>
+        <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Rol</p>
+        <div id="roles" class="grid md:grid-cols-2 gap-2"></div>
+      </section>
+
+      <section>
+        <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Almacenes</p>
+        <div id="almacenes" class="flex flex-wrap gap-2"></div>
+      </section>
+
+      <section>
+        <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Pantallas <span class="normal-case font-normal text-slate-400">· al cambiar de rol se proponen las suyas</span></p>
+        <div id="pantallas" class="flex flex-wrap gap-2"></div>
+      </section>
+
+      <section class="grid md:grid-cols-2 gap-3">
+        <div><p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Ve montos</p><div id="seg-montos" class="seg inline-flex border rounded-lg overflow-hidden text-xs"></div></div>
+        <div><p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Usa la IA</p><div id="seg-ia" class="seg inline-flex border rounded-lg overflow-hidden text-xs"></div></div>
+      </section>
+
+      <section id="s-acceso" class="border rounded-xl p-4 bg-slate-50">
+        <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Acceso</p>
+        <p id="v-clave" class="mb-3"></p>
+        <div class="flex flex-wrap gap-2">
+          <button id="b-bloqueo" onclick="accion('Quitar bloqueo')" class="border border-slate-300 bg-white px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-lock-open mr-1"></i>Quitar bloqueo</button>
+          <button onclick="accion('Pedir clave nueva')" class="border border-slate-300 bg-white px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-key mr-1"></i>Pedir clave nueva</button>
+          <button id="b-activo" onclick="accion(this.dataset.que)" class="border border-red-300 text-red-600 bg-white px-3 py-1.5 rounded-lg text-xs font-bold"></button>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-2">«Pedir clave nueva» anula la clave de ahora. La persona crea otra con «¿Primera vez o se te olvidó la clave?» y el código que le llega al correo. La pestaña nunca muestra una clave.</p>
+      </section>
+
+      <section id="s-historial">
+        <p class="text-[11px] font-bold text-slate-500 uppercase mb-2">Historial</p>
+        <ul id="v-historial" class="text-xs text-slate-600 space-y-1"></ul>
+      </section>
+
+      <div id="confirmar" class="hidden border-2 border-indigo-200 bg-indigo-50 rounded-xl p-4">
+        <p class="font-bold mb-2">Vas a cambiar:</p>
+        <ul id="cambios" class="text-sm list-disc pl-5 mb-3"></ul>
+        <div class="flex gap-2"><button onclick="guardado()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Sí, guardar</button><button onclick="document.getElementById('confirmar').classList.add('hidden')" class="px-4 py-2 rounded-lg text-sm">Volver</button></div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2 px-6 py-4 border-t">
+      <button onclick="cerrar()" class="px-4 py-2 rounded-lg text-sm">Cancelar</button>
+      <button onclick="revisar()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+<div id="aviso" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-sm px-4 py-2 rounded-lg shadow-lg z-50"></div>
+
+<script>
+var ROLES = {
+  ADMIN:    { txt: 'Todo el WMS y todos los almacenes. Ve montos.', pant: ['dashboard','conteo','recepcion','ciclico','monitor','logistica'] },
+  COMPRAS:  { txt: 'Cierra las recepciones en Logística. Ve montos.', pant: ['dashboard','monitor','logistica'] },
+  ALMACEN:  { txt: 'Cuenta, recibe y anota en Logística. Sin montos.', pant: ['conteo','recepcion','ciclico','logistica'] },
+  GERENCIA: { txt: 'Mira tableros y reportes. Ve montos.', pant: ['dashboard','monitor'] },
+  FINANZAS: { txt: 'Mira tableros y reportes. Ve montos.', pant: ['dashboard','monitor'] }
+};
+var PANT = { dashboard: ['Dashboard','fa-chart-pie'], conteo: ['Mis tareas','fa-list-check'], recepcion: ['Recepción','fa-dolly'], ciclico: ['Conteo cíclico','fa-rotate'], monitor: ['Monitor','fa-desktop'], logistica: ['Logística','fa-truck-fast'] };
+var ALMS = ['101','102','202','203'];
+var U = [
+  { id:'1', n:'Administrador del WMS', r:'ADMIN', a:['101','102','202','203'], p:ROLES.ADMIN.pant, m:'rol', ia:'rol', act:true, clave:'huella', h:['23/11 14:02 · usuario 2 creó este registro de ejemplo'] },
+  { id:'2', n:'Administrador de pruebas', r:'ADMIN', a:['101','102','202','203'], p:ROLES.ADMIN.pant, m:'rol', ia:'rol', act:true, clave:'huella', h:[] },
+  { id:'15', n:'Ejemplo de almacén A', r:'ALMACEN', a:['101','102'], p:['conteo','recepcion','ciclico','logistica'], m:'rol', ia:'rol', act:true, clave:'texto', h:['20/11 09:15 · usuario 1 cambió Pantallas: + Conteo cíclico'] },
+  { id:'16', n:'Ejemplo de almacén B', r:'ALMACEN', a:['202'], p:['conteo','recepcion','logistica'], m:'rol', ia:'rol', act:true, clave:'huella', bloq:'15:42', h:[] },
+  { id:'21', n:'Ejemplo de Compras', r:'COMPRAS', a:['101','102'], p:['dashboard','monitor','logistica'], m:'rol', ia:'rol', act:true, clave:'huella', h:[] },
+  { id:'22', n:'Ejemplo de Compras sin tablero', r:'COMPRAS', a:['101','102'], p:['monitor','logistica'], m:'rol', ia:'rol', act:true, clave:'huella', h:[] },
+  { id:'A6', n:'Ejemplo con número de letras', r:'ADMIN', a:['101','102','202','203'], p:ROLES.ADMIN.pant, m:'rol', ia:'rol', act:true, clave:'texto', h:[] },
+  { id:'2034', n:'Ejemplo de almacén C', r:'ALMACEN', a:['203'], p:['conteo','recepcion'], m:'rol', ia:'rol', act:false, clave:'nada', h:['18/11 17:30 · usuario 2 lo desactivó'] }
+];
+var filtro = 'todos', sel = null, borrador = null;
+
+function chip(k, txt, n) { return '<span onclick="filtro=\'' + k + '\';pintar()" class="chip ' + (filtro === k ? 'on' : '') + ' border border-slate-200 bg-white text-xs font-bold px-3 py-1.5 rounded-full">' + txt + ' <b>' + n + '</b></span>'; }
+function estado(u) {
+  if (!u.act) return '<span class="text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full text-xs">Inactivo</span>';
+  if (u.bloq) return '<span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full text-xs"><i class="fa-solid fa-lock mr-1"></i>Bloqueado</span>';
+  return '<span class="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full text-xs">Activo</span>';
+}
+function ve(u) { return u.m === 'si' || (u.m === 'rol' && ['ADMIN','GERENCIA','FINANZAS','COMPRAS'].indexOf(u.r) >= 0); }
+function pintar() {
+  var c = { todos: U.length, ADMIN: 0, COMPRAS: 0, ALMACEN: 0, inactivos: 0, bloqueados: 0 };
+  U.forEach(function (u) { c[u.r] = (c[u.r] || 0) + 1; if (!u.act) c.inactivos++; if (u.bloq) c.bloqueados++; });
+  document.getElementById('chips').innerHTML = chip('todos','Todos',c.todos) + chip('ADMIN','ADMIN',c.ADMIN) + chip('COMPRAS','Compras',c.COMPRAS) +
+    chip('ALMACEN','Almacén',c.ALMACEN) + chip('inactivos','Inactivos',c.inactivos) + chip('bloqueados','Bloqueados',c.bloqueados);
+  var q = document.getElementById('buscar').value.toLowerCase();
+  document.getElementById('tabla').innerHTML = U.filter(function (u) {
+    if (filtro === 'inactivos' && u.act) return false;
+    if (filtro === 'bloqueados' && !u.bloq) return false;
+    if (['ADMIN','COMPRAS','ALMACEN'].indexOf(filtro) >= 0 && u.r !== filtro) return false;
+    return !q || (u.id + ' ' + u.n).toLowerCase().indexOf(q) >= 0;
+  }).map(function (u) {
+    return '<tr class="fila border-b last:border-0" onclick="abrir(\'' + u.id + '\')"><td class="px-4 py-3"><p class="font-bold">' + u.n + '</p><p class="text-[11px] text-slate-400">Usuario ' + u.id + '</p></td>' +
+      '<td class="px-2"><span class="text-[11px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">' + u.r + '</span></td>' +
+      '<td class="px-2 text-xs">' + u.a.join(', ') + '</td>' +
+      '<td class="px-2 text-slate-400">' + u.p.map(function (p) { return '<i title="' + PANT[p][0] + '" class="fa-solid ' + PANT[p][1] + ' mr-1.5"></i>'; }).join('') + '</td>' +
+      '<td class="px-2 text-center">' + (ve(u) ? '<i class="fa-solid fa-dollar-sign text-emerald-600" title="Ve montos"></i>' : '<i class="fa-solid fa-lock text-slate-300" title="Sin montos"></i>') + '</td>' +
+      '<td class="px-2">' + estado(u) + '</td><td class="px-3 text-slate-300"><i class="fa-solid fa-chevron-right"></i></td></tr>';
+  }).join('');
+}
+function seg(id, valor, campo) {
+  document.getElementById(id).innerHTML = [['rol','Según el rol'],['si','Sí'],['no','No']].map(function (o) {
+    return '<button class="px-3 py-1.5 ' + (valor === o[0] ? 'on' : '') + '" onclick="borrador.' + campo + '=\'' + o[0] + '\';seg(\'' + id + '\',\'' + o[0] + '\',\'' + campo + '\')">' + o[1] + '</button>';
+  }).join('');
+}
+function abrir(id) {
+  sel = id ? U.filter(function (u) { return u.id === id; })[0] : null;
+  borrador = sel ? JSON.parse(JSON.stringify(sel)) : { id:'', n:'', r:'ALMACEN', a:[], p:ROLES.ALMACEN.pant.slice(), m:'rol', ia:'rol', act:true, clave:'nada', h:[] };
+  document.getElementById('v-titulo').textContent = sel ? sel.n : 'Nuevo usuario';
+  document.getElementById('v-sub').textContent = sel ? 'Usuario ' + sel.id + ' · correo de avisos: e••••@empresa.com' : 'Nace sin clave: la crea la persona con el código por correo.';
+  document.getElementById('s-nuevo').classList.toggle('hidden', !!sel);
+  document.getElementById('s-acceso').classList.toggle('hidden', !sel);
+  document.getElementById('s-historial').classList.toggle('hidden', !sel);
+  document.getElementById('v-nombre').value = borrador.n;
+  document.getElementById('v-correo').value = '';
+  document.getElementById('roles').innerHTML = Object.keys(ROLES).map(function (r) {
+    return '<label class="rol-op"><input type="radio" name="rol" class="hidden" value="' + r + '" ' + (borrador.r === r ? 'checked' : '') + ' onchange="cambiarRol(this.value)">' +
+      '<div class="border-2 border-slate-200 rounded-xl px-3 py-2 cursor-pointer"><p class="font-bold text-sm">' + r + '</p><p class="text-[11px] text-slate-500">' + ROLES[r].txt + '</p></div></label>';
+  }).join('');
+  pintarCasillas();
+  seg('seg-montos', borrador.m, 'm'); seg('seg-ia', borrador.ia, 'ia');
+  if (sel) {
+    var cl = { huella: '<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Tiene clave.', texto: '<i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i>Todavía usa la clave vieja (se protege sola la próxima vez que entre).', nada: '<i class="fa-solid fa-circle-minus text-slate-400 mr-1"></i>Sin clave: la crea con el código por correo.' }[sel.clave];
+    document.getElementById('v-clave').innerHTML = cl + (sel.bloq ? ' <span class="text-amber-700 font-bold ml-2"><i class="fa-solid fa-lock mr-1"></i>Bloqueado hasta las ' + sel.bloq + '</span>' : '');
+    document.getElementById('b-bloqueo').classList.toggle('hidden', !sel.bloq);
+    var b = document.getElementById('b-activo');
+    b.dataset.que = sel.act ? 'Desactivar' : 'Reactivar';
+    b.innerHTML = sel.act ? '<i class="fa-solid fa-user-slash mr-1"></i>Desactivar' : '<i class="fa-solid fa-user-check mr-1"></i>Reactivar';
+    b.className = (sel.act ? 'border-red-300 text-red-600' : 'border-emerald-300 text-emerald-700') + ' border bg-white px-3 py-1.5 rounded-lg text-xs font-bold';
+    document.getElementById('v-historial').innerHTML = sel.h.length ? sel.h.map(function (x) { return '<li>' + x + '</li>'; }).join('') : '<li class="text-slate-400">Sin cambios desde que existe la pestaña.</li>';
+  }
+  document.getElementById('confirmar').classList.add('hidden');
+  document.getElementById('ventana').classList.remove('hidden');
+}
+function pintarCasillas() {
+  document.getElementById('almacenes').innerHTML = ALMS.map(function (a) {
+    return '<label class="alm"><input type="checkbox" class="hidden" ' + (borrador.a.indexOf(a) >= 0 ? 'checked' : '') + ' onchange="tog(\'a\',\'' + a + '\')"><span class="border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">' + a + '</span></label>';
+  }).join('');
+  document.getElementById('pantallas').innerHTML = Object.keys(PANT).map(function (p) {
+    return '<label class="pant"><input type="checkbox" class="hidden" ' + (borrador.p.indexOf(p) >= 0 ? 'checked' : '') + ' onchange="tog(\'p\',\'' + p + '\')"><span class="border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"><i class="fa-solid ' + PANT[p][1] + ' mr-1"></i>' + PANT[p][0] + '</span></label>';
+  }).join('');
+}
+function tog(k, v) { var l = borrador[k], i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); }
+function cambiarRol(r) { borrador.r = r; borrador.p = ROLES[r].pant.slice(); pintarCasillas(); }
+function cerrar() { document.getElementById('ventana').classList.add('hidden'); }
+function revisar() {
+  borrador.n = document.getElementById('v-nombre').value;
+  var c = [];
+  if (!sel) { c.push('Nuevo usuario ' + (document.getElementById('v-id').value || '(sin número)') + ': ' + (borrador.n || '(sin nombre)') + ', ' + borrador.r); }
+  else {
+    if (borrador.n !== sel.n) c.push('Nombre: «' + sel.n + '» → «' + borrador.n + '»');
+    if (borrador.r !== sel.r) c.push('Rol: ' + sel.r + ' → ' + borrador.r);
+    var mas = borrador.a.filter(function (x) { return sel.a.indexOf(x) < 0; }), menos = sel.a.filter(function (x) { return borrador.a.indexOf(x) < 0; });
+    if (mas.length || menos.length) c.push('Almacenes: ' + mas.map(function (x) { return '+ ' + x; }).concat(menos.map(function (x) { return '− ' + x; })).join(', '));
+    var pm = borrador.p.filter(function (x) { return sel.p.indexOf(x) < 0; }), pn = sel.p.filter(function (x) { return borrador.p.indexOf(x) < 0; });
+    if (pm.length || pn.length) c.push('Pantallas: ' + pm.map(function (x) { return '+ ' + PANT[x][0]; }).concat(pn.map(function (x) { return '− ' + PANT[x][0]; })).join(', '));
+    var t = { rol: 'según el rol', si: 'sí', no: 'no' };
+    if (borrador.m !== sel.m) c.push('Ve montos: ' + t[sel.m] + ' → ' + t[borrador.m]);
+    if (borrador.ia !== sel.ia) c.push('Usa la IA: ' + t[sel.ia] + ' → ' + t[borrador.ia]);
+  }
+  if (!c.length) { avisar('No hay nada que guardar.'); return; }
+  document.getElementById('cambios').innerHTML = c.map(function (x) { return '<li>' + x + '</li>'; }).join('');
+  document.getElementById('confirmar').classList.remove('hidden');
+  document.getElementById('confirmar').scrollIntoView({ behavior: 'smooth' });
+}
+function guardado() { cerrar(); avisar('Guardado. Queda en el historial.'); }
+function accion(que) {
+  var t = { 'Quitar bloqueo': 'Bloqueo quitado. Ya puede volver a intentar.', 'Pedir clave nueva': 'Su clave quedó anulada. Que entre con «¿Primera vez o se te olvidó la clave?».', 'Desactivar': 'Desactivado: al recargar, el WMS lo saca.', 'Reactivar': 'Reactivado.' }[que];
+  if (confirm('¿' + que + ' a este usuario?')) { cerrar(); avisar(t); }
+}
+function avisar(t) { var a = document.getElementById('aviso'); a.textContent = t; a.classList.remove('hidden'); setTimeout(function () { a.classList.add('hidden'); }, 2600); }
+pintar();
+</script>
+</body>
+</html>
