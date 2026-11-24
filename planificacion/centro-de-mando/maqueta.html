@@ -1,450 +1,911 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Centro de mando · maqueta</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<title>Centro de mando · maqueta v2 por nivel</title>
+<!--
+  MAQUETA v2 (24/11/2026). No es código del WMS: es para el visto bueno. Nada se guarda.
+  - Indicadores REALES: línea base del paquete (dic-25 a nov-26) y cierre del 24/11 a las 16:08 (ejecución 3890).
+    De dónde sale cada número: datos_por_vista.md.
+  - Casos, personas y montos de cada caso: DE EJEMPLO.
+  - El selector «Ver como» solo existe aquí. En el WMS cada usuario entra a la portada de su nivel.
+  - Tipografía y colores: los del WMS de hoy (Segoe UI, paleta slate, menú lateral oscuro).
+-->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
-  body { font-family: Inter, system-ui, sans-serif; }
-  .chip { cursor: pointer; white-space: nowrap; }
-  .chip.on { background: #4f46e5; color: #fff; border-color: #4f46e5; }
-  .chip.on .cta { color: #c7d2fe; }
-  .fila:hover { background: #f8fafc; cursor: pointer; }
-  .tab { cursor: pointer; border-bottom: 3px solid transparent; }
-  .tab.on { border-color: #4f46e5; color: #312e81; }
-  .tarjeta { cursor: pointer; }
-  .tarjeta.on { box-shadow: 0 0 0 2px #4f46e5; }
-  .ver button.on { background: #92400e; color: #fff; }
-  .paso { position: relative; padding-left: 2.25rem; padding-bottom: 1.1rem; }
-  .paso:before { content: ''; position: absolute; left: .68rem; top: 1.5rem; bottom: 0; width: 2px; background: #e2e8f0; }
-  .paso:last-child:before { display: none; }
-  .paso .punto { position: absolute; left: 0; top: 0; width: 1.45rem; height: 1.45rem; border-radius: 9999px; display: grid; place-items: center; font-size: .65rem; }
-  .burbuja { background: #fff; border-radius: 14px 14px 14px 4px; padding: .6rem .75rem; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
-  .tel { background: #b6c9d6; border-radius: 26px; padding: 14px 12px; }
+:root{
+  --s900:#0f172a; --s800:#1e293b; --s700:#334155; --s600:#475569; --s500:#64748b; --s400:#94a3b8; --s300:#cbd5e1; --s200:#e2e8f0; --s100:#f1f5f9; --s50:#f8fafc;
+  --azul:#2563eb; --azul7:#1d4ed8; --azul1:#dbeafe; --azul4:#60a5fa;
+  --rojo:#b91c1c; --rojo1:#fee2e2; --ambar:#92400e; --ambar1:#fef3c7; --verde:#15803d; --verde1:#dcfce7; --perdida:#b4451f;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;color:var(--s800);background:var(--s50);font-size:15px;line-height:1.45}
+button,select,input{font-family:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.mut{color:var(--s500)}
+.chico{font-size:13px}
+.oculto{display:none !important}
+
+/* ── Franja de la maqueta y selector «Ver como» (solo existen aquí) ── */
+.franja{background:#111827;color:#f1f5f9;font-size:13px;padding:8px 20px;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}
+.vercomo{background:#fff;border-bottom:1px solid var(--s200);padding:0 20px;display:flex;align-items:center;gap:4px;overflow-x:auto}
+.vercomo .rot{font-size:12px;color:var(--s500);white-space:nowrap;padding-right:8px}
+.vercomo button{min-height:44px;padding:0 14px;font-size:14px;white-space:nowrap;color:var(--s800);font-weight:500;background:none;border:0;border-bottom:3px solid transparent}
+.vercomo button[aria-current="page"]{font-weight:700;border-bottom-color:var(--azul);color:var(--azul7)}
+
+/* ── El armazón del WMS de hoy ── */
+.shell{display:flex;align-items:flex-start;min-height:100vh}
+.lateral{width:256px;flex:0 0 256px;background:var(--s900);color:var(--s400);position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.lateral .marca{padding:24px;border-bottom:1px solid var(--s800);display:flex;align-items:center;gap:12px}
+.lateral .logo{background:var(--azul);color:#fff;padding:8px 10px;border-radius:8px}
+.lateral .marca b{color:#fff;font-size:18px;display:block;line-height:1.2}
+.lateral .marca small{font-size:10px;letter-spacing:.05em;text-transform:uppercase;font-family:ui-monospace,Consolas,monospace}
+.lateral .alm{padding:16px}
+.lateral .eti{font-size:10px;font-weight:700;color:var(--s600);text-transform:uppercase;letter-spacing:.08em;display:block}
+.lateral .alm .eti{color:var(--s500);margin-bottom:8px}
+.lateral .alm div{background:var(--s800);color:#fff;font-size:14px;border:1px solid var(--s700);border-radius:4px;padding:9px 10px}
+.lateral nav{flex:1;padding:0 8px;overflow-y:auto}
+.lateral nav .eti{padding:16px 16px 8px}
+.lateral nav a{display:flex;align-items:center;gap:12px;padding:11px 16px;border-radius:8px;font-size:14px;border-left:4px solid transparent}
+.lateral nav a i{width:20px;text-align:center}
+.lateral nav a.activo{background:var(--s800);color:var(--azul4);border-left-color:#3b82f6;font-weight:600}
+.lateral .yo{padding:16px;border-top:1px solid var(--s800);background:#020617;display:flex;align-items:center;gap:12px}
+.lateral .yo .av{width:32px;height:32px;border-radius:50%;background:var(--azul);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;flex:0 0 32px}
+.lateral .yo b{color:#fff;font-size:12px;display:block}
+.lateral .yo small{font-size:10px;color:var(--s500)}
+.movil{display:none;background:#fff;padding:14px 16px;border-bottom:1px solid var(--s200);justify-content:space-between;align-items:center;font-weight:700}
+.movil i.fa-boxes-stacked{color:var(--azul);margin-right:8px}
+.movil i.fa-bars{font-size:20px;color:var(--s600)}
+.principal{flex:1 1 auto;min-width:0}
+.dentro{max-width:1280px;margin:0 auto;padding:24px 28px 56px;display:flex;flex-direction:column;gap:24px}
+
+/* ── Piezas ── */
+.cabeza{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px}
+.cabeza h1{font-size:24px;font-weight:700}
+.cabeza .der{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--s500)}
+.cabeza .der b{color:var(--s800)}
+.titular{display:flex;flex-wrap:wrap;gap:20px 32px;align-items:flex-end;justify-content:space-between}
+.titular .frase{flex:1 1 360px;min-width:0}
+.titular h2{font-size:30px;font-weight:700;line-height:1.2;margin-top:4px;max-width:860px}
+.tres{display:flex;flex-wrap:wrap;background:#fff;border:1px solid var(--s200);border-radius:12px}
+.tres>div{padding:14px 24px;min-width:150px;border-left:1px solid var(--s200);flex:1 1 150px}
+.tres>div:first-child{border-left:0}
+.tres .v{font-size:30px;font-weight:700;line-height:1.2}
+.tres .r,.tres .s{font-size:13px;color:var(--s500)}
+.c-azul{color:var(--azul7)} .c-rojo{color:var(--rojo)} .c-perdida{color:var(--perdida)} .c-verde{color:var(--verde)}
+.dos{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.col-a{flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:24px}
+.col-b{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:24px}
+.caja{background:#fff;border:1px solid var(--s200);border-radius:12px}
+.caja.punteada{background:none;border:1px dashed var(--s400)}
+.caja .tit{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;padding:16px 20px 12px}
+.caja h3{font-size:18px;font-weight:700}
+.caja h3 .num{margin-left:4px}
+.caja .sub{padding:0 20px 12px;font-size:13px;color:var(--s500);margin-top:-6px}
+.caja.pad{padding:16px 20px}
+.fila{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px 20px;border-top:1px solid var(--s200)}
+.fila.simple{justify-content:space-between;flex-wrap:nowrap}
+.fila.hecha{opacity:.55}
+.que{flex:1 1 200px;min-width:0}
+.que.ancha{flex-basis:320px}
+.que b{font-weight:600}
+.que .det{font-size:13px;color:var(--s500)}
+.que .extra{font-size:14px;margin-top:4px}
+.plazo{flex:0 0 auto;min-width:104px;text-align:center;font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.t-rojo{color:var(--rojo);background:var(--rojo1)}
+.t-ambar{color:var(--ambar);background:var(--ambar1)}
+.t-neutro{color:var(--s600);background:var(--s100)}
+.t-azul{color:var(--azul7);background:var(--azul1)}
+.t-verde{color:var(--verde);background:var(--verde1)}
+.dif{min-width:84px;text-align:right;font-weight:700;font-size:14px;white-space:nowrap}
+.monto{min-width:118px;text-align:right;font-weight:700;font-size:16px;white-space:nowrap}
+.dueno{min-width:84px;font-size:14px}
+.dd{display:flex;flex-direction:column;align-items:flex-end;min-width:88px}
+.dd .dif{min-width:0}
+.dd .dueno{min-width:0;font-size:13px;color:var(--s600);white-space:nowrap}
+.fila>.ruta{flex:1 1 100%;margin-top:0;cursor:pointer}
+.acc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
+.btn{min-height:40px;padding:0 12px;border:1px solid var(--s300);background:#fff;color:var(--s800);border-radius:8px;font-size:13px;font-weight:600}
+.btn:hover{background:var(--s50)}
+.btn.pri{background:var(--azul);border-color:var(--azul);color:#fff}
+.btn.pri:hover{background:var(--azul7)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.enlace{font-size:14px;font-weight:600;color:var(--azul7);background:none;border:0;padding:0}
+.campo{min-height:40px;padding:0 10px;border:1px solid var(--s300);border-radius:8px;background:#fff;color:var(--s800);font-size:14px}
+.forma{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--s50);border:1px solid var(--s200);border-radius:8px;padding:10px 12px;font-size:14px}
+.ruta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:6px;font-size:12px}
+.ruta .p{padding:2px 8px;border-radius:999px;border:1px solid var(--s200);color:var(--s500);white-space:nowrap}
+.ruta .p.venc{background:var(--s100);color:var(--s600)}
+.ruta .p.aqui{background:var(--azul);border-color:var(--azul);color:#fff;font-weight:600}
+.ruta .p.sig{border-style:dashed}
+.ruta .fl{color:var(--s400)}
+.meta{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 20px;border-top:1px solid var(--s200)}
+.meta .v{font-size:20px;font-weight:700}
+.meta .der{display:flex;flex-direction:column;align-items:flex-end;flex:0 0 auto;text-align:right;line-height:1.2}
+.escalera{list-style:none;margin:0;padding:0 12px 10px}
+.escalera li{display:flex;align-items:baseline;gap:12px;padding:7px 10px;margin:2px 0;border-radius:8px}
+.escalera li.yo{background:var(--azul1);font-weight:600}
+.escalera .n{width:16px;font-weight:700}
+.escalera .rol{flex:1 1 auto;font-size:14px}
+.escalera .f{display:block;font-size:13px;color:var(--s500);font-weight:400}
+.barra{height:6px;background:var(--s100);border-radius:3px;margin-top:6px}
+.barra i{display:block;height:6px;background:var(--azul);border-radius:3px}
+.rueda{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:12px 8px;border-top:1px solid var(--s200);text-align:right;white-space:nowrap}
+thead th{white-space:normal;vertical-align:bottom;line-height:1.25}
+th:first-child,td:first-child{text-align:left;padding-left:20px}
+th:last-child,td:last-child{padding-right:20px}
+thead th{font-size:13px;color:var(--s500);font-weight:600}
+tbody th{font-weight:600}
+tr.pie td,tr.pie th{background:var(--s50);color:var(--s500)}
+.flujo{display:flex;flex-wrap:wrap;gap:8px 28px;padding:4px 20px 16px}
+.flujo div b{display:block;font-size:22px;font-weight:700;line-height:1.2}
+.flujo div span{font-size:13px;color:var(--s500)}
+.dias{display:flex;gap:6px;align-items:flex-end;padding:0 20px 14px;height:118px}
+.dias .d{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.dias .par{display:flex;gap:2px;align-items:flex-end;height:78px;width:100%;justify-content:center}
+.dias .par i{display:block;width:40%;max-width:14px;border-radius:2px 2px 0 0}
+.dias .par .a{background:var(--s400)} .dias .par .b{background:var(--azul)}
+.dias small{font-size:10px;color:var(--s500);margin-top:4px;white-space:nowrap}
+.leyenda{display:flex;flex-wrap:wrap;gap:4px 16px;padding:0 20px 14px;font-size:12px;color:var(--s500)}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.nota{background:var(--azul1);border-radius:12px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;font-size:14px}
+.nota i{color:var(--azul7);margin-top:3px}
+.pie-nota{font-size:13px;color:var(--s500)}
+
+/* ── Vista 6: montos grandes y gráficas ── */
+.montos{display:flex;flex-wrap:wrap;background:#fff;border:1px solid var(--s200);border-radius:12px}
+.montos>div{flex:1 1 260px;padding:20px 24px;border-left:1px solid var(--s200)}
+.montos>div:first-child{border-left:0}
+.montos .r{font-size:14px;font-weight:600}
+.montos .v{font-size:38px;font-weight:700;line-height:1.15;margin-top:4px}
+.montos .s{font-size:14px;color:var(--s500)}
+.dinero{padding:10px 20px}
+.dinero .l{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;font-weight:600}
+.dinero .b{height:8px;background:var(--s100);border-radius:4px;margin-top:6px}
+.dinero .b i{display:block;height:8px;background:var(--perdida);border-radius:4px}
+.dinero small{font-size:12px;color:var(--s500);display:block;margin-top:4px}
+.meses{display:flex;gap:4px;padding:8px 16px 16px}
+.meses .m{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center}
+.meses .pos{height:24px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.meses .neg{height:150px;width:100%;display:flex;align-items:flex-start;justify-content:center}
+.meses .pos i{display:block;width:70%;background:var(--verde)}
+.meses .neg i{display:block;width:70%;background:var(--perdida)}
+.meses .eje{height:1px;width:100%;background:var(--s800)}
+.meses .e{font-size:11px;font-weight:600;color:var(--s700);height:14px;white-space:nowrap}
+.meses .n{font-size:12px;color:var(--s500)}
+
+/* ── Vista 7: el cuadro de reparto ── */
+.cuadro{display:grid;grid-template-columns:minmax(150px,1.1fr) repeat(3,minmax(170px,1fr));min-width:720px}
+.cuadro>div{border-top:1px solid var(--s200);border-left:1px solid var(--s200);padding:12px 14px}
+.cuadro>div:nth-child(4n+1){border-left:0;padding-left:20px}
+.cuadro .h{font-size:13px;color:var(--s500);font-weight:600;border-top:0}
+.cuadro .area b{display:block}
+.cuadro .area small{font-size:12px;color:var(--s500)}
+.celda{cursor:pointer;position:relative}
+.celda:hover{background:var(--s50)}
+.celda.marcada{background:var(--azul1);box-shadow:inset 0 0 0 2px var(--azul)}
+.celda .c{font-size:24px;font-weight:700;line-height:1.1}
+.celda .c small{font-size:13px;font-weight:400;color:var(--s500)}
+.celda .v{font-size:12px;color:var(--s500)}
+.celda .d{font-size:12px;margin-top:6px;display:inline-block;padding:2px 8px;border-radius:999px;background:var(--s100);color:var(--s600);font-weight:600}
+.celda .d.con{background:var(--verde1);color:var(--verde)}
+.celda input{position:absolute;top:12px;right:12px;width:18px;height:18px}
+.bloque{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 20px;border-top:1px solid var(--s200);background:var(--s50);border-radius:0 0 12px 12px;font-size:14px}
+
+/* ── Vista 1: teléfono ── */
+.telefono{max-width:390px;margin:24px auto;border:1px solid var(--s300);border-radius:28px;overflow:hidden;background:var(--s50)}
+.telefono .movil{display:flex}
+.tel-cab{background:#fff;border-bottom:1px solid var(--s200);padding:16px 20px 14px}
+.tel-cab h1{font-size:26px;font-weight:700;line-height:1.2;margin-top:2px}
+.tel-cuerpo{padding:16px;display:flex;flex-direction:column;gap:16px}
+.rot{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--s500)}
+.entre{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.grande{font-size:22px;font-weight:700;line-height:1.25;margin-top:8px}
+.btn.gordo{margin-top:16px;width:100%;min-height:52px;font-size:17px}
+.tarea{width:100%;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border:0;border-top:1px solid var(--s200);background:#fff;text-align:left;color:var(--s800)}
+.tarea b{display:block;font-size:15px;font-weight:600}
+.tarea span.det{display:block;font-size:13px;color:var(--s500)}
+.hecho{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--s200)}
+.hecho i{color:var(--verde)}
+
+/* ── Aviso y ventana de la historia de un caso ── */
+#aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--s900);color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;max-width:min(92vw,560px);z-index:50;box-shadow:0 8px 24px rgba(15,23,42,.3)}
+#velo{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:40}
+#ventana{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:#fff;z-index:41;box-shadow:-8px 0 24px rgba(15,23,42,.18);padding:20px;overflow-y:auto}
+#ventana h3{font-size:18px;font-weight:700;margin-right:40px}
+#ventana .x{position:absolute;top:14px;right:14px;width:40px;height:40px;border:0;background:none;font-size:18px;color:var(--s500)}
+.pasos{list-style:none;margin:16px 0 0;padding:0}
+.pasos li{position:relative;padding:0 0 18px 28px;border-left:2px solid var(--s200);margin-left:8px}
+.pasos li:last-child{border-left-color:transparent}
+.pasos li::before{content:"";position:absolute;left:-8px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--s300)}
+.pasos li.ya::before{background:var(--s400);border-color:var(--s400)}
+.pasos li.aqui::before{background:var(--azul);border-color:var(--azul)}
+.pasos li b{display:block;font-size:14px}
+.pasos li span{font-size:13px;color:var(--s500)}
+
+/* ── Teléfono y pantallas angostas: las columnas se apilan y las tablas se desplazan dentro de su caja ── */
+@media (max-width:900px){
+  .lateral{display:none}
+  .shell>.principal>.movil{display:flex}
+  .dentro{padding:16px 16px 40px;gap:16px}
+  .titular h2{font-size:24px}
+  .tres>div{border-left:0;border-top:1px solid var(--s200);flex:1 1 100%}
+  .tres>div:first-child{border-top:0}
+  .montos>div{border-left:0;border-top:1px solid var(--s200)}
+  .montos>div:first-child{border-top:0}
+  .montos .v{font-size:30px}
+  .franja{padding:8px 16px}
+  .vercomo{padding:0 8px}
+  .fila{padding:14px 16px}
+  .dif,.monto{text-align:left;min-width:0}
+  .dd{align-items:flex-start}
+  .telefono{margin:0;border:0;border-radius:0;max-width:none}
+}
+body.ver-operario .lateral{display:none}
+body.ver-operario .shell>.principal>.movil{display:none}
+body.ver-operario .dentro{padding:0;max-width:none}
 </style>
 </head>
-<body class="bg-slate-50 text-slate-800">
+<body>
 
-<div class="bg-amber-100 text-amber-900 text-xs py-1.5 px-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-  <span><b>Maqueta.</b> Las cuentas son las del cierre de hoy (24/11, 12:08). Los documentos, proveedores y cantidades de cada caso son de ejemplo. Nada se guarda.</span>
-  <span class="ver inline-flex items-center gap-1">Ver como:
-    <span class="inline-flex border border-amber-700 rounded-md overflow-hidden">
-      <button class="px-2 py-0.5 on" data-ver="admin" onclick="verComo('admin')">Admin</button>
-      <button class="px-2 py-0.5" data-ver="enc" onclick="verComo('enc')">Encargado del 203</button>
-      <button class="px-2 py-0.5" data-ver="ger" onclick="verComo('ger')">Gerencia</button>
-    </span>
-  </span>
+<div class="franja">
+  <span><strong>Maqueta.</strong> Indicadores reales: línea base (dic-25 a nov-26) y cierre del 24/11 a las 4:08 p. m. Los casos, las personas y los montos de cada caso son de ejemplo.</span>
+  <span>Nada se guarda</span>
 </div>
+<nav class="vercomo" aria-label="Ver como" id="vercomo"></nav>
 
-<div class="flex min-h-screen">
-  <aside class="w-60 bg-slate-900 text-slate-400 flex-shrink-0 hidden md:block">
-    <div class="px-5 py-5 flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-blue-600 grid place-items-center text-white"><i class="fa-solid fa-cubes"></i></div><div><p class="text-white font-bold">WMS DPE</p><p class="text-[10px]">UNIFIED</p></div></div>
-    <nav class="px-3 text-sm">
-      <p class="px-4 pt-2 pb-2 text-[10px] font-bold text-slate-600 uppercase">Análisis</p>
-      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-chart-pie w-5"></i>Dashboard</a>
-      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-slate-800 text-white border-l-2 border-blue-500"><i class="fa-solid fa-tower-observation w-5 text-blue-400"></i>Centro de mando</a>
-      <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase">Operaciones piso</p>
-      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-list-check w-5"></i>Mis tareas</a>
-      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-dolly w-5"></i>Recepción</a>
-      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-rotate w-5"></i>Conteo cíclico</a>
-      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-desktop w-5"></i>Monitor Global</a>
-      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-truck-fast w-5"></i>Logística & Cierre</a>
-      <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase">Ayuda</p>
-      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-book-open w-5"></i>Manual</a>
-    </nav>
-  </aside>
-
-  <main class="flex-1 p-4 md:px-8 md:py-6 max-w-6xl">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h2 class="text-2xl font-black">Centro de mando</h2>
-        <p class="text-xs text-slate-500"><i class="fa-regular fa-clock mr-1"></i>Revisado hoy a las 12:08 · se revisa solo cada 30 minutos</p>
-      </div>
-      <label class="text-xs text-slate-500">Almacén
-        <select id="alm" onchange="estado.alm = this.value; pintar()" class="ml-1 border border-slate-200 rounded-lg px-2 py-1.5 text-sm bg-white text-slate-800">
-          <option value="todos">Todos</option><option value="101">101 y 102</option><option value="202">202</option><option value="203">203</option>
-        </select>
-      </label>
-    </div>
-
-    <div class="flex gap-6 border-b border-slate-200 mt-4 text-sm font-bold text-slate-400">
-      <div class="tab on pb-2" data-tab="casos" onclick="tab('casos')">Casos</div>
-      <div class="tab pb-2" data-tab="dia" onclick="tab('dia')">Mi día</div>
-      <div class="tab pb-2" data-tab="ind" onclick="tab('ind')">Indicadores</div>
-      <div class="tab pb-2 ml-auto font-normal" data-tab="bot" onclick="tab('bot')"><i class="fa-brands fa-telegram mr-1"></i>Lo que manda el bot <span class="text-[10px]">(solo en la maqueta)</span></div>
-    </div>
-
-    <!-- ══ Casos ══ -->
-    <section id="t-casos" class="pt-4">
-      <div class="grid grid-cols-3 gap-3 mb-3">
-        <div class="tarjeta bg-white rounded-2xl border border-slate-200 p-4" data-f="todos" onclick="filtro('todos')">
-          <p class="text-[11px] font-bold uppercase text-slate-400">Por atender</p>
-          <p class="text-3xl font-black" id="k-casos"></p><p class="text-xs text-slate-500" id="k-casos2"></p>
-        </div>
-        <div class="tarjeta bg-white rounded-2xl border border-slate-200 p-4" data-f="vencidos" onclick="filtro('vencidos')">
-          <p class="text-[11px] font-bold uppercase text-red-500">Vencidos</p>
-          <p class="text-3xl font-black text-red-600" id="k-venc"></p><p class="text-xs text-slate-500">críticos con más de 3 días</p>
-        </div>
-        <div class="tarjeta bg-white rounded-2xl border border-slate-200 p-4" data-f="sin" onclick="filtro('sin')">
-          <p class="text-[11px] font-bold uppercase text-slate-400">Sin responsable</p>
-          <p class="text-3xl font-black" id="k-sin"></p><p class="text-xs text-slate-500" id="k-sin2"></p>
-        </div>
-      </div>
-
-      <div id="franja" class="hidden mb-3 bg-indigo-50 border border-indigo-100 rounded-xl px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2"></div>
-
-      <div id="chips" class="flex flex-wrap gap-2 mb-3"></div>
-
-      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <table class="w-full text-sm">
-          <thead class="text-[11px] uppercase text-slate-400 border-b">
-            <tr><th class="text-left px-4 py-2.5">Qué pasó</th><th class="text-left px-2 w-24">Almacén</th><th class="text-left px-2 w-28">Abierto hace</th><th class="text-left px-2 w-44">Responsable</th><th class="w-8"></th></tr>
-          </thead>
-          <tbody id="lista"></tbody>
-        </table>
-      </div>
-      <p class="text-[11px] text-slate-400 mt-2" id="pie"></p>
-    </section>
-
-    <!-- ══ Mi día ══ -->
-    <section id="t-dia" class="pt-4 hidden">
-      <p class="text-sm text-slate-500 mb-3" id="dia-quien"></p>
-      <div class="grid md:grid-cols-2 gap-4">
-        <div class="bg-white rounded-2xl border border-slate-200 p-4">
-          <p class="font-black mb-2"><i class="fa-solid fa-inbox text-indigo-500 mr-2"></i>Tus casos</p>
-          <ul id="dia-casos" class="divide-y text-sm"></ul>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4">
-          <p class="font-black mb-2"><i class="fa-solid fa-clipboard-list text-teal-600 mr-2"></i>Conteos de tu almacén</p>
-          <ul id="dia-conteos" class="divide-y text-sm"></ul>
-        </div>
-        <div id="dia-aprobar-caja" class="bg-white rounded-2xl border border-slate-200 p-4 md:col-span-2">
-          <p class="font-black mb-2"><i class="fa-solid fa-user-check text-amber-600 mr-2"></i>Esperan tu aprobación</p>
-          <ul id="dia-aprobar" class="divide-y text-sm"></ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- ══ Indicadores ══ -->
-    <section id="t-ind" class="pt-4 hidden">
-      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <table class="w-full text-sm">
-          <thead class="text-[11px] uppercase text-slate-400 border-b">
-            <tr><th class="text-left px-4 py-2.5">Indicador</th><th class="w-24">101</th><th class="w-24">202</th><th class="w-24">203</th><th class="w-32 text-left px-3">Meta</th></tr>
-          </thead>
-          <tbody id="ind"></tbody>
-        </table>
-      </div>
-      <p class="text-[11px] text-slate-400 mt-2">Línea base: diciembre de 2025 a noviembre de 2026. Los casos, del cierre de hoy. Cada día se guarda la foto: en 4 semanas se ve la tendencia.<br>Todavía no se pueden medir: citas de proveedores, conteo a ciegas y quién aprueba cada ajuste. Llegan con sus etapas.</p>
-    </section>
-
-    <!-- ══ El bot ══ -->
-    <section id="t-bot" class="pt-4 hidden">
-      <p class="text-sm text-slate-600 mb-4">El bot deja de mandar las listas largas. Solo <b>avisa</b> y <b>reparte</b>. El caso se trabaja aquí, en el WMS.</p>
-      <div class="grid md:grid-cols-3 gap-5">
-        <div>
-          <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Cada mañana, a cada responsable</p>
-          <div class="tel"><div class="burbuja text-sm leading-6">📋 <b>Inventario 203</b><br>12 casos · 4 críticos<br>El más viejo: 9 días
-            <div class="mt-2 border-t pt-2 text-center text-sky-600 font-bold">Abrir mi lista</div></div></div>
-        </div>
-        <div>
-          <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Cuando nace un crítico</p>
-          <div class="tel"><div class="burbuja text-sm leading-6">🔴 <b>Nuevo · 101</b><br>Compra sin recepción en el WMS<br>Proveedor 1 · 4 productos<br>Te toca: Logística 101
-            <div class="mt-2 border-t pt-2 text-center text-sky-600 font-bold">Ver el caso</div></div></div>
-        </div>
-        <div>
-          <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Cuando vence y nadie lo atendió</p>
-          <div class="tel space-y-2"><div class="burbuja text-sm leading-6">⏰ <b>Vence mañana · 203</b><br>Conteo con faltante sin ajustar<br>VASOS FOAM #12
-            <div class="mt-2 border-t pt-2 text-center text-sky-600 font-bold">Ver el caso</div></div>
-            <div class="burbuja text-sm leading-6">⬆️ <b>Sin atender · Logística 101</b><br>3 críticos vencidos<br><span class="text-slate-500">Aviso para el Admin</span>
-            <div class="mt-2 border-t pt-2 text-center text-sky-600 font-bold">Repartir</div></div></div>
-        </div>
-      </div>
-      <p class="text-[11px] text-slate-400 mt-4">A lo más 4 avisos por persona al día. Lo demás espera en su lista de mañana. El PDF del final del día sigue igual.</p>
-    </section>
-  </main>
-</div>
-
-<!-- La ventana de un caso -->
-<div id="ventana" class="hidden fixed inset-0 bg-slate-900/40 z-50" onclick="if (event.target === this) cerrar()">
-  <div class="absolute right-0 top-0 h-full w-full max-w-xl bg-white shadow-2xl overflow-y-auto">
-    <div class="px-6 py-4 border-b flex items-start justify-between gap-3">
-      <div>
-        <p class="mb-1"><span id="v-nivel" class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full"></span> <span id="v-area" class="text-[10px] font-bold uppercase text-slate-400 ml-1"></span></p>
-        <p id="v-titulo" class="font-black text-lg leading-tight"></p>
-        <p id="v-sub" class="text-xs text-slate-500 mt-0.5"></p>
-      </div>
-      <button onclick="cerrar()" class="text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <div class="px-6 py-4 text-sm">
-      <p id="v-texto" class="mb-3"></p>
-      <table class="w-full text-xs mb-1">
-        <thead class="text-[10px] uppercase text-slate-400 border-b"><tr id="v-cab"></tr></thead>
-        <tbody id="v-tabla"></tbody>
-      </table>
-      <p id="v-monto" class="text-xs text-slate-500 mb-4"></p>
-
-      <p class="text-[11px] font-bold text-slate-500 uppercase mb-3">Pasos</p>
-      <div id="v-pasos"></div>
-
-      <div class="flex flex-wrap gap-2 mt-2 pt-4 border-t">
-        <button class="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600"><i class="fa-solid fa-magnifying-glass mr-1"></i><span id="v-reporte"></span></button>
-        <button class="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600"><i class="fa-solid fa-folder-open mr-1"></i>Expediente del producto</button>
-      </div>
-    </div>
+<div class="shell">
+  <aside class="lateral" id="lateral"></aside>
+  <div class="principal">
+    <div class="movil"><span><i class="fa-solid fa-boxes-stacked"></i>WMS Mobile</span><i class="fa-solid fa-bars"></i></div>
+    <main class="dentro" id="principal"></main>
   </div>
 </div>
-<div id="aviso" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-sm px-4 py-2 rounded-lg shadow-lg z-50"></div>
+
+<div id="velo" class="oculto" data-a="cerrar"></div>
+<aside id="ventana" class="oculto" aria-label="Historia del caso"></aside>
+<div id="aviso" class="oculto" role="status"></div>
 
 <script>
-// Las cuentas de verdad: casos por atender del cierre del 24/11/2026 a las 12:08, por edificio y por tipo.
-var CUENTAS = {"101":{"ajustes":{"casos":10,"criticos":3,"vencidos":3},"compras":{"casos":76,"criticos":45,"vencidos":42},"conteos":{"casos":23,"criticos":5,"vencidos":5},"despacho":{"casos":13,"criticos":7,"vencidos":7},"devoluciones":{"casos":4,"criticos":2,"vencidos":2},"existencias":{"casos":17,"criticos":9,"vencidos":8},"otros":{"casos":1,"criticos":1,"vencidos":1},"total":{"casos":146,"criticos":72,"vencidos":68},"traslados":{"casos":2,"criticos":0,"vencidos":0}},"202":{"ajustes":{"casos":7,"criticos":2,"vencidos":1},"compras":{"casos":10,"criticos":0,"vencidos":0},"conteos":{"casos":36,"criticos":24,"vencidos":24},"despacho":{"casos":3,"criticos":2,"vencidos":2},"existencias":{"casos":6,"criticos":2,"vencidos":2},"total":{"casos":63,"criticos":30,"vencidos":29},"traslados":{"casos":1,"criticos":0,"vencidos":0}},"203":{"ajustes":{"casos":3,"criticos":1,"vencidos":1},"compras":{"casos":15,"criticos":9,"vencidos":9},"conteos":{"casos":56,"criticos":23,"vencidos":23},"despacho":{"casos":3,"criticos":2,"vencidos":1},"existencias":{"casos":14,"criticos":7,"vencidos":2},"total":{"casos":92,"criticos":43,"vencidos":36},"traslados":{"casos":1,"criticos":1,"vencidos":0}},"todos":{"ajustes":{"casos":20,"criticos":6,"vencidos":5},"compras":{"casos":101,"criticos":54,"vencidos":51},"conteos":{"casos":115,"criticos":52,"vencidos":52},"despacho":{"casos":19,"criticos":11,"vencidos":10},"devoluciones":{"casos":4,"criticos":2,"vencidos":2},"existencias":{"casos":37,"criticos":18,"vencidos":12},"otros":{"casos":2,"criticos":1,"vencidos":1},"total":{"casos":302,"criticos":145,"vencidos":133},"traslados":{"casos":4,"criticos":1,"vencidos":0}}};
-var GRUPOS = [['todos', 'Todos'], ['compras', 'Compras'], ['conteos', 'Conteos'], ['existencias', 'Existencias'], ['ajustes', 'Ajustes'], ['despacho', 'Despacho'], ['devoluciones', 'Devoluciones'], ['traslados', 'Traslados']];
-var MOTIVOS = ['Error de digitación ya corregido', 'La mercancía está en otro código', 'Diferencia de unidad o empaque', 'Documento en trámite', 'Avería o merma registrada', 'Otro'];
-var GENTE = ['Logística 101', 'Compras', 'Inventario 101', 'Inventario 202', 'Inventario 203', 'Facturación', 'Despacho', 'Sistemas'];
+'use strict';
+/* ════════════════════════════════════════════════════════════════════════════
+   LO REAL. Cierre del 24/11/2026 a las 16:08 (ejecución 3890) y línea base del paquete
+   (analisis_datos/LINEA_BASE_2026-11-23.md). Cada cifra tiene su fuente en datos_por_vista.md.
+   «Vencido» = más de 7 días hábiles abierto. «Rezago» = más de 10 días hábiles.
+   ════════════════════════════════════════════════════════════════════════════ */
+const REAL = {
+  revisado: '4:08 p. m.', siguiente: '4:38 p. m.',
+  casos: 306, sinDueno: 306, delDia: 100, rezago: 206, criticosVencidos: 115,
+  perdida: { rd: 'RD$ 989 mil', casos: 71 },
+  porCerrar: { rd: 'RD$ 10.7 M', casos: 149 },
+  merma: { neto: '−RD$ 2.62 M', faltantes: '−4.70 M', sobrantes: '+2.08 M' },
+  espera: { casos: 16, rd: 'RD$ 3.31 M', dias: 53 },
+  edificio: {
+    '101': { nombre: '101 y 102', merma: '+0.2 %', mermaBien: true, exactitud: '92 %', tolerancia: '58 %', critVenc: 54, perdida: 'RD$ 11 mil', porCerrar: 'RD$ 8.7 M', rezago: 85, casos: 145 },
+    '202': { nombre: '202', merma: '−6.3 %', exactitud: '93 %', tolerancia: '45 %', critVenc: 26, perdida: 'RD$ 948 mil', porCerrar: 'RD$ 107 mil', rezago: 47, casos: 63 },
+    '203': { nombre: '203', merma: '−7.9 %', exactitud: '81 %', tolerancia: '47 %', critVenc: 35, perdida: 'RD$ 30 mil', porCerrar: 'RD$ 1.8 M', rezago: 73, casos: 97 }
+  },
+  metas: { exactitud: '98 %', tolerancia: '90 %', merma: '≤ 0.5 %', vencidos: '0', responsable: '100 %', recuento: '20 %', recVencidos: '0 %', sinContar: '0' },
+  conteos: { conRecuento: '61 %', recVencidos: '21 %', sinContar: '1,349', en203: { conRecuento: '59 %', recVencidos: '8 %', sinContar: '847' } },
+  /* Últimos 10 días hábiles completos (10/11 al 23/11): [día, nacen, se cierran] */
+  flujo: { nacen: 234, cierran: 195, quedan: 82, porDia: { nacen: 23, quedan: 8 },
+           dias: [['10/11', 15, 12], ['11/11', 24, 24], ['12/11', 25, 24], ['13/11', 26, 23], ['16/11', 26, 20], ['17/11', 26, 16], ['18/11', 20, 10], ['19/11', 25, 9], ['20/11', 14, 3], ['23/11', 33, 54]],
+           e203: { nacen: 69, cierran: 63, quedan: 13 } },
+  rezago203: [['Inventario', 56], ['Logística', 12], ['Sistemas', 5]],
+  /* Línea base: líneas con diferencia en conteos finales cerrados, por artículo */
+  repiten: [['BANDEJAS CON DIVISIÓN (C/D) 2X100 PF', 23], ['BANDEJAS SIN DIVISIÓN (S/D) 2X100 PF', 20], ['FUNDAS #2 30/1 PAPEL', 18], ['FUNDAS PAPEL #4 20X100', 18], ['SERVILLETAS ANGELES 10X400', 18]],
+  senales: [['43 líneas · −RD$ 1.22 M', 'Contadas en cero con existencia. Pueden ser faltantes reales o líneas que nadie contó.'],
+            ['1,349 líneas', 'Quedaron sin contar y el WMS las tomó como cero.'],
+            ['13 líneas', 'Cantidades imposibles o con el punto decimal corrido.'],
+            ['−RD$ 1.2 M en febrero', 'El peor mes del año: casi la mitad del neto anual.']],
+  /* Línea base: neto de las líneas ajustadas, por artículo */
+  dinero: [['PAÑALES CINTURIN #5 (XL)', 566390, 8], ['PAÑALES CINTURIN #4 (L)', 480980, 9], ['VASOS FOAM #12 40X25 PF', 387395, 16], ['BANDEJAS C/D 2X100 PF', 254886, 27], ['WIPES CINTURIN S-80C', 215231, 4]],
+  meses: [['Dic', -4861], ['Ene', -10052], ['Feb', -1195326], ['Mar', -148369], ['Abr', -216753], ['May', -124379], ['Jun', -2973], ['Jul', -114728], ['Ago', 21513], ['Sep', -529589], ['Oct', -278216], ['Nov', -14669]],
+  /* Cierre de hoy: casos por área y edificio = [casos, de rezago, días hábiles del más viejo] */
+  areas: [
+    { id: 'log', n: 'Logística', q: 'Compras y recepciones', c: { '101': [76, 46, 36], '202': [10, 6, 32], '203': [15, 12, 36] } },
+    { id: 'inv', n: 'Inventario', q: 'Conteos, ajustes y saldos', c: { '101': [35, 18, 36], '202': [43, 37, 35], '203': [60, 56, 32] } },
+    { id: 'sis', n: 'Sistemas', q: 'Existencias que no cuadran', c: { '101': [16, 8, 29], '202': [6, 2, 34], '203': [12, 5, 29] } },
+    { id: 'fac', n: 'Facturación', q: 'Despachos sin factura y devoluciones', c: { '101': [14, 11, 32], '202': [1, 1, 22], '203': [8, 0, 5] } },
+    { id: 'des', n: 'Despacho', q: 'Tránsito de ruta', c: { '101': [3, 1, 27], '202': [2, 0, 5], '203': [1, 0, 0] } },
+    { id: 'alm', n: 'Almacén', q: 'Traslados', c: { '101': [1, 1, 34], '202': [1, 1, 34], '203': [1, 0, 2] } }
+  ]
+};
 
-// Casos de ejemplo. El tipo, el almacén, el producto y los días salen de casos reales; documentos, proveedores y cantidades no.
-var CASOS = [
-  { id: 1, niv: 'c', g: 'compras', alm: '101', dias: 36, area: 'Logística', que: 'Compra sin recepción en el WMS', det: 'Entrada 10104xxx · Proveedor 1 · 4 productos',
-    texto: 'La compra entró al SIC el 02/10 y no tiene recepción en el WMS.', cab: ['Producto', 'En el SIC', 'En el WMS'],
-    tabla: [['ENV ALUM RECTANGULAR 2LB (PFl2L) 1/500', '40', '0'], ['ENV ALUM REDONDO 4OZ (PFI4R) 10/100', '25', '0'], ['FUNDA IMP TS #26 MP - FARDOS', '50', '0'], ['y 1 producto más', '', '']],
-    monto: 'RD$ 148,300', rep: 'Auditoría de recepciones', acc: ['wms', 'noes'] },
-  { id: 2, niv: 'c', g: 'compras', alm: '101', dias: 36, area: 'Compras', que: 'Recepción cancelada, pero la compra entró al SIC', det: 'CUCHARAS OPT 40X25 - CAJAS · Proveedor 2',
-    texto: 'La recepción del WMS se canceló, y la entrada del SIC quedó hecha por 500.', cab: ['Producto', 'En el SIC', 'En el WMS'],
-    tabla: [['CUCHARAS OPT 40X25 - CAJAS', '500', 'cancelada']], monto: 'RD$ 96,500', rep: 'Auditoría de recepciones', acc: ['contar', 'sic', 'noes'] },
-  { id: 3, niv: 'c', g: 'conteos', alm: '202', dias: 35, area: 'Inventario', que: 'Conteo con faltante que no llegó al SIC', det: 'PAÑALES CINTURIN #5 (XL) 12X18 - FARDOS · faltan 188.6',
-    texto: 'El conteo del 05/10 cerró con un faltante de 188.6 y en el SIC no hay ajuste.', cab: ['Producto', 'Había', 'Se contó', 'Falta'],
-    tabla: [['PAÑALES CINTURIN #5 (XL) MÁS DE 31 LB 12X18', '412.6', '224', '188.6']], monto: 'RD$ 301,700', rep: 'Cómo se cerró cada diferencia', acc: ['sic', 'contar', 'noes'] },
-  { id: 4, niv: 'c', g: 'existencias', alm: '202', dias: 34, area: 'Sistemas', que: 'La existencia no cuadra con el kardex', det: 'BAN ALUMINIO GRANDE PROFUNDA (PFIFP) 1/50 · 5 de diferencia',
-    texto: 'El SIC muestra 5 más de lo que suman sus movimientos.', cab: ['Producto', 'Existencia', 'Kardex', 'Diferencia'],
-    tabla: [['BAN ALUMINIO GRANDE PROFUNDA (PFIFP) 1/50', '37', '32', '5']], monto: 'RD$ 6,200', rep: 'Saldos negativos y descuadres', acc: ['sic', 'noes'] },
-  { id: 5, niv: 'c', g: 'despacho', alm: '101', dias: 32, area: 'Facturación', que: 'Despacho sin factura', det: 'Packing 10102xxx · ENVASES DE FOAM 16OZ y 1 más',
-    texto: 'Dos productos se cargaron en el packing del 08/10 y no tienen factura.', cab: ['Producto', 'Cargado', 'Facturado'],
-    tabla: [['ENVASES DE FOAM 16OZ (FB16) 20/25 - CAJA', '1', '0'], ['ENV RED TAMP EVIDNT ILOCK (PRNTE8) 1/240', '1', '0']], monto: 'RD$ 4,900', rep: 'Packing list y sobreventa', acc: ['sic', 'noes'] },
-  { id: 6, niv: 'c', g: 'ajustes', alm: '203', dias: 29, area: 'Inventario', que: 'Cruce de códigos que no cuadra', det: 'Ajuste 2030xxx · 5.8 de diferencia',
-    texto: 'Se bajó un código y se subió otro, pero las cantidades no son iguales.', cab: ['Producto', 'Salió', 'Entró'],
-    tabla: [['BANDEJAS 17S 1X500 PF - FARDOS', '20', ''], ['BANDEJAS DOBLE PEQ. (C-30) 4X125 PF', '', '14.2']], monto: 'RD$ 7,400', rep: 'Control de ajuste', acc: ['sic', 'contar', 'noes'] },
-  { id: 7, niv: 'c', g: 'devoluciones', alm: '101', dias: 25, area: 'Facturación', que: 'Devolución que reingresó otra cantidad', det: 'BANDEJAS CON DIVISIÓN (C/D) 2X100 PF · 79 de diferencia',
-    texto: 'La devolución dice una cantidad y al inventario entró otra.', cab: ['Producto', 'Devuelto', 'Reingresó'],
-    tabla: [['BANDEJAS CON DIVISIÓN (C/D) - 2X100 PF', '100', '21']], monto: 'RD$ 7,900', rep: 'Kardex detallado', acc: ['sic', 'contar', 'noes'] },
-  { id: 8, niv: 'c', g: 'conteos', alm: '203', dias: 12, area: 'Inventario', que: 'Conteo con faltante que no llegó al SIC', det: 'VASOS FOAM #12 40X25 PF - CAJAS · faltan 12',
-    texto: 'El conteo del 06/11 cerró con un faltante de 12 y en el SIC no hay ajuste.', cab: ['Producto', 'Había', 'Se contó', 'Falta'],
-    tabla: [['VASOS FOAM #12 40X25 PF - CAJAS', '96', '84', '12']], monto: 'RD$ 23,800', rep: 'Cómo se cerró cada diferencia', acc: ['sic', 'contar', 'noes'] },
-  { id: 9, niv: 'c', g: 'compras', alm: '203', dias: 9, area: 'Logística', que: 'Compra sin recepción en el WMS', det: 'Entrada 2030xxx · Proveedor 4 · 2 productos',
-    texto: 'La compra entró al SIC el 11/11 y no tiene recepción en el WMS.', cab: ['Producto', 'En el SIC', 'En el WMS'],
-    tabla: [['FUNDAS DE TANQUE EMPACADAS 30X5 MP', '200', '0'], ['FUNDAS PAPEL #4 20X100 - FARDOS', '60', '0']], monto: 'RD$ 71,000', rep: 'Auditoría de recepciones', acc: ['wms', 'noes'] },
-  { id: 10, niv: 'c', g: 'despacho', alm: '202', dias: 5, area: 'Despacho', que: 'Packing list abierto con mercancía reservada', det: 'Envío 2020xxx · 5 productos',
-    texto: 'El envío del 17/11 sigue abierto y mantiene reservada la mercancía.', cab: ['Producto', 'Reservado'],
-    tabla: [['PAÑALES CINTURIN #5 (XL) 12X18 - FARDOS', '5'], ['y 4 productos más', '']], monto: 'RD$ 38,000', rep: 'Packing list y sobreventa', acc: ['sic', 'noes'] },
-  { id: 11, niv: 'c', g: 'traslados', alm: '203', dias: 2, area: 'Traslados', que: 'Traslado sin recibir', det: 'CINTA ADHESIVA 2 PULG 90X72 - CAJAS · 3 cajas',
-    texto: 'Salió del 101 el 20/11 y el 203 no lo ha recibido.', cab: ['Producto', 'Salió', 'Recibido'],
-    tabla: [['CINTA ADHESIVA 2 PULG 90X72 - 12X6 WK', '3', '0']], monto: 'RD$ 8,600', rep: 'Seguimiento de traslados', acc: ['sic', 'noes'] },
-  { id: 12, niv: 'o', g: 'ajustes', alm: '203', dias: 6, area: 'Inventario', que: 'Ajuste manual que no se puede auditar', det: 'Ajuste 2030xxx · sin observación',
-    texto: 'El ajuste no dice por qué se hizo ni cita un conteo.', cab: ['Producto', 'Cantidad'],
-    tabla: [['ENVASES #4 60X50 PF - CAJAS', '−3']], monto: 'RD$ 2,100', rep: 'Control de ajuste', acc: ['sic', 'noes'] },
-  { id: 13, niv: 'o', g: 'compras', alm: '203', dias: 3, area: 'Compras', que: 'Compra registrada antes de llegar', det: 'Entrada 2030xxx · Proveedor 3',
-    texto: 'La entrada del SIC se hizo antes de que el almacén recibiera.', cab: ['Producto', 'En el SIC', 'En el WMS'],
-    tabla: [['S-80C WIPES CINTURIN 24X80 - CAJAS', '30', 'después']], monto: 'RD$ 54,000', rep: 'Auditoría de recepciones', acc: ['noes'] },
-  { id: 14, niv: 'o', g: 'compras', alm: '101', dias: 2, area: 'Logística', que: 'Logística no confirmó lo recibido', det: 'Recepción del 20/11 · Proveedor 1',
-    texto: 'El conteo está hecho, pero falta confirmar lo recibido en Logística.', cab: ['Producto', 'Pedido', 'Recibido'],
-    tabla: [['BANDEJAS SIN DIVISIÓN (S/D) 2X100 PF', '120', 'sin confirmar']], monto: 'RD$ 31,000', rep: 'Auditoría de recepciones', acc: ['wms', 'noes'] },
-  { id: 15, niv: 'o', g: 'conteos', alm: '203', dias: 1, area: 'Inventario', que: 'Conteo abierto', det: 'Cíclico del 23/11 · 14 productos',
-    texto: 'El conteo se creó ayer y nadie lo ha terminado.', cab: ['Conteo', 'Productos', 'Contados'],
-    tabla: [['Cíclico del 23/11', '14', '3']], monto: '', rep: 'Mis tareas', acc: ['wms'] },
-  { id: 16, niv: 'o', g: 'existencias', alm: '101', dias: 1, area: 'Despacho', que: 'La existencia no cuadra por un envío', det: 'Envío 10102xxx · 2 productos',
-    texto: 'Un envío descontó la mercancía y el kardex todavía no la muestra.', cab: ['Producto', 'Existencia', 'Kardex'],
-    tabla: [['VASOS FOAM #12 40X25 PF - CAJAS', '60', '64']], monto: 'RD$ 7,900', rep: 'Saldos negativos y descuadres', acc: ['sic', 'noes'] }
+/* ════════════════════════════════════════════════════════════════════════════
+   LO DE EJEMPLO: casos, personas y montos de cada caso.
+   ════════════════════════════════════════════════════════════════════════════ */
+const ESCALERA = ['Encargado de Almacén', 'Coordinador', 'Encargado de Sucursal', 'Directiva'];
+const MOTIVOS = ['Error de digitación ya corregido', 'La mercancía está en otro código', 'Diferencia de unidad o de empaque', 'Documento en trámite', 'Avería o merma registrada', 'Otro'];
+const OPERARIOS = ['Operario 1', 'Operario 2', 'Operario 3', 'Operario 4'];
+
+const EJ = {
+  /* Vista 3 · Encargado de Almacén 203 */
+  firmas: [
+    { id: 'f1', que: 'Recuento con faltante', dif: '−12 cajas', det: 'VASOS FOAM #12 40X25 PF · CAJAS', causa: 'Causa: salió en el packing 2030xxx sin factura', quien: 'Contó Operario 2 · recontó Operario 3', puede: true },
+    { id: 'f2', que: 'Sobrante en recepción', dif: '+6 fardos', det: 'BANDEJAS 17S 1X500 PF · FARDOS', causa: 'Causa: el proveedor mandó de más', quien: 'Contó Operario 1 · recontó Operario 2', puede: true },
+    { id: 'f3', que: 'Faltante en cíclico', dif: '−3 fardos', det: 'PAÑALES CINTURIN #4 (L) 12X20 · FARDOS', causa: 'Causa: error en el conteo anterior', quien: 'Contaste tú esta línea', puede: false }
+  ],
+  resolver: [
+    { id: 'r1', plazo: 'Vence hoy', tono: 'rojo', que: 'Conteo con faltante que no llegó al SIC', det: 'VASOS FOAM #12 40X25 PF · CAJAS', dif: '−12', dueno: 'Tú', conto: 'Operario 2' },
+    { id: 'r2', plazo: 'Vence hoy', tono: 'rojo', que: 'Cruce de códigos que no cuadra', det: 'Ajuste 2030xxx', dif: '5.8', dueno: 'Tú', conto: 'Operario 1' },
+    { id: 'r3', plazo: 'Vence mañana', tono: 'ambar', que: 'Recepción con menos de lo pedido', det: 'Entrada 2030xxx · Proveedor 4', dif: '−2 líneas', dueno: 'Asistente', conto: 'Operario 1' },
+    { id: 'r4', plazo: 'En 3 días', tono: 'neutro', que: 'Saldo negativo en el SIC', det: 'BANDEJAS SIN DIVISIÓN (S/D) 2X100 · FARDOS', dif: '−4', dueno: 'Asistente', conto: 'Operario 3' },
+    { id: 'r5', plazo: 'En 5 días', tono: 'neutro', que: 'Traslado sin recibir', det: 'Despacho 1010xxx desde el 101', dif: '3 productos', dueno: 'Asistente', conto: 'Operario 4' }
+  ],
+  fuera: [
+    { id: 'u1', que: 'Faltante sin causa', dif: '−40 fardos', det: 'BANDEJAS CON DIVISIÓN (C/D) 2X100 PF · FARDOS', donde: 'Lo investiga el Coordinador · día 2 de 3' },
+    { id: 'wipes', que: 'Venció tu plazo', dif: '−6 cajas', det: 'S-80C WIPES CINTURIN 24X80 · CAJAS', donde: 'Subió al Coordinador', ruta: 1 }
+  ],
+  comprobando: [
+    { que: 'Ajustado en el SIC', det: 'C-120C WIPES CINTURIN 12X120 · doc 2030xxx' },
+    { que: 'Recontado', det: 'ENVASES #4 60X50 PF · CAJAS' }
+  ],
+  conteosHoy: [
+    { que: 'Cíclico del 19/11 · 14 productos', quien: 'Operario 2', plazo: 'Se cancela hoy', tono: 'rojo' },
+    { que: 'Recuento · PAÑALES CINTURIN #4 (L)', quien: 'Operario 2', plazo: 'Vence mañana', tono: 'ambar' },
+    { que: 'Recepción · Proveedor 1', quien: 'Operario 1', plazo: 'Llega hoy', tono: 'neutro' }
+  ],
+  /* Vista 2 · Asistente 203 */
+  asignar: [
+    { plazo: 'Vence hoy', tono: 'rojo', que: 'Recuento · VASOS FOAM #12 40X25 PF', det: '1 producto', conto: 'Operario 2', sugerido: 'Operario 3' },
+    { plazo: 'Vence mañana', tono: 'ambar', que: 'Recuento · BANDEJAS SIN DIVISIÓN (S/D) 2X100', det: '1 producto', conto: 'Operario 1', sugerido: 'Operario 4' },
+    { plazo: 'Llega mañana', tono: 'neutro', que: 'Recepción · Proveedor 4', det: '6 productos · llega mañana en la mañana', conto: '', sugerido: 'Operario 1' },
+    { plazo: 'En 2 días', tono: 'neutro', que: 'Cíclico · Bandejas PF', det: '18 productos · lo pidió el cierre por diferencias repetidas', conto: '', sugerido: 'Operario 4' }
+  ],
+  curso: [
+    { plazo: 'Se cancela hoy 6:00 p. m.', tono: 'rojo', que: 'Cíclico del 19/11 · 14 productos', quien: 'Operario 2 · no ha empezado', avance: '0 de 14', pct: 0 },
+    { plazo: 'Llega hoy', tono: 'neutro', que: 'Recepción · Proveedor 1 · 9 productos', quien: 'Operario 1', avance: '4 de 9', pct: 44 },
+    { plazo: 'Vence mañana', tono: 'ambar', que: 'Recuento · PAÑALES CINTURIN #4 (L)', quien: 'Operario 2', avance: '0 de 1', pct: 0 },
+    { plazo: 'En 3 días', tono: 'neutro', que: 'Cíclico · Vasos foam · 11 productos', quien: 'Operario 3', avance: '7 de 11', pct: 64 }
+  ],
+  gente: [['Operario 1', '1 conteo · llega hoy'], ['Operario 2', '2 conteos · uno se cancela hoy'], ['Operario 3', '1 conteo'], ['Operario 4', 'Libre']],
+  /* Vista 4 · Coordinador */
+  investigaciones: [
+    { plazo: 'Día 3 de 3', tono: 'rojo', que: '101 · Faltante sin causa', det: 'VASOS FOAM #12 40X25 PF · −30 cajas', monto: 'RD$ 9,900' },
+    { plazo: 'Día 2 de 3', tono: 'ambar', que: '203 · Faltante sin causa', det: 'BANDEJAS CON DIVISIÓN (C/D) 2X100 PF · −40 fardos', monto: 'RD$ 27,600' },
+    { plazo: 'Día 1 de 3', tono: 'neutro', que: '202 · Faltante sin causa', det: 'PAÑALES CINTURIN #5 (XL) 12X18 · −8 fardos', monto: 'RD$ 12,800' }
+  ],
+  subieronCoord: [
+    { id: 'wipes', plazo: 'Venció ayer', tono: 'rojo', que: '203 · Conteo con faltante que no llegó al SIC', det: 'S-80C WIPES CINTURIN 24X80 · −6 cajas', era: 'Era del Encargado de Almacén 203 · contigo tiene 3 días hábiles', monto: 'RD$ 7,900', ruta: 1 },
+    { id: 'compra101', plazo: 'Venció hace 2 días', tono: 'rojo', que: '101 · Compra sin recepción en el WMS', det: 'Entrada 1010xxx · Proveedor 1 · 4 productos', era: 'Era del Encargado de Almacén 101 · contigo le queda 1 día hábil', monto: 'RD$ 41,200', ruta: 1 }
+  ],
+  muestras: [
+    { que: '203 · Recuento con faltante', det: 'VASOS FOAM #12 40X25 PF · −12 cajas', como: 'Cerrado con «Ajustado en el SIC» · doc 2030xxx · firmó el Encargado de Almacén' },
+    { que: '202 · Sobrante en recepción', det: 'BANDEJAS 17S 1X500 PF · +6 fardos', como: 'Justificado: el proveedor mandó de más · firmó el Encargado de Almacén' },
+    { que: '101 · Cruce de códigos que no cuadra', det: 'Ajuste 1010xxx · 4 de diferencia', como: 'Recontado por otra persona y cuadró' }
+  ],
+  /* Vista 5 · Encargado de Sucursal 202 */
+  firmasSuc: [
+    { que: 'Ajuste por saldo negativo', dif: '−30 fardos', det: 'BANDEJAS SIN DIVISIÓN (S/D) 2X100 PF · FARDOS', causa: 'Causa: se vendió antes de registrar la entrada', porque: 'Pasa de la firma del Encargado de Almacén', monto: 'RD$ 18,900' },
+    { que: 'Recuento con faltante', dif: '−8 fardos', det: 'PAÑALES CINTURIN #5 (XL) 12X18 · FARDOS', causa: 'Causa: salió en el packing 2020xxx sin factura', porque: 'Pasa de la firma del Encargado de Almacén', monto: 'RD$ 12,800' },
+    { que: 'Sobrante en recepción', dif: '+20 cajas', det: 'VASOS FOAM #12 40X25 PF · CAJAS', causa: 'Causa: el proveedor mandó de más', porque: 'Pasa de la firma del Encargado de Almacén', monto: 'RD$ 6,600' },
+    { que: 'Faltante en cíclico', dif: '−3 fardos', det: 'PAÑALES CINTURIN #4 (L) 12X20 · FARDOS', causa: 'Causa: error en el conteo anterior', porque: 'El Encargado de Almacén contó esta línea', monto: 'RD$ 4,800' }
+  ],
+  subieronSuc: [
+    { id: 'compra202', plazo: 'Venció hace 2 días', tono: 'rojo', que: 'Compra sin recepción en el WMS', det: 'Entrada 2020xxx · Proveedor 2 · 4 productos', era: 'Venció con el Encargado de Almacén 202 y después con el Coordinador', ruta: 2 },
+    { id: 'kardex202', plazo: 'Venció ayer', tono: 'rojo', que: 'La existencia no cuadra con el kárdex', det: 'BAN ALUMINIO GRANDE PROFUNDA (PFIFP) 1/50 · 5 de diferencia', era: 'Venció con el Encargado de Almacén 202 y después con el Coordinador', ruta: 2 }
+  ],
+  /* Vista 6 · Directiva */
+  decisiones: [
+    { real: true, que: 'Compras del 202 sin recepción en el WMS', det: '16 casos · una sola decisión de política', origen: 'La más vieja espera hace 53 días', monto: 'RD$ 3.31 M', firmar: false },
+    { que: 'Ajuste de más de RD$25,000', det: '202 · PAÑALES CINTURIN #5 (XL) 12X18 · −20 fardos', origen: 'Subió del Encargado de Sucursal 202 · hace 2 días', monto: 'RD$ 32,000', firmar: true },
+    { que: 'Pérdida confirmada por el Coordinador', det: '203 · BANDEJAS CON DIVISIÓN (C/D) 2X100 PF · −40 fardos', origen: 'Investigación cerrada · hace 1 día', monto: 'RD$ 27,600', firmar: true },
+    { id: 'tres', que: 'Subió por vencido tres veces', det: '101 · Compra sin recepción en el WMS · Entrada 1010xxx · Proveedor 3', origen: 'Venció con el Encargado de Almacén, con el Coordinador y con el Encargado de Sucursal', monto: 'RD$ 58,400', firmar: false, ruta: 3 }
+  ]
+};
+
+/* La historia de un caso que sube (se abre al tocar la fila) */
+const HISTORIAS = {
+  wipes: { titulo: 'S-80C WIPES CINTURIN 24X80 · −6 cajas', sub: 'Almacén 203 · Conteo con faltante que no llegó al SIC', pasos: [
+    ['ya', 'Jueves 12/11 · Lo detectó la revisión', 'Se contó, salió un faltante y el ajuste no llegó al SIC'],
+    ['ya', 'Encargado de Almacén 203', 'Plazo: 7 días hábiles. Venció el lunes 23/11 sin que nadie hiciera nada'],
+    ['aqui', 'Coordinador', 'Le subió el 23/11. Lo devuelve con plazo nuevo o lo investiga: 3 días hábiles'],
+    ['', 'Encargado de Sucursal', 'Si vuelve a vencer con el Coordinador, le sube'],
+    ['', 'Directiva', 'Si vuelve a vencer, le sube']] },
+  compra101: { titulo: 'Compra sin recepción en el WMS', sub: 'Almacén 101 · Entrada 1010xxx · Proveedor 1', pasos: [
+    ['ya', 'Martes 10/11 · Lo detectó la revisión', 'La compra está en el SIC y no hay recepción en el WMS'],
+    ['ya', 'Encargado de Almacén 101', 'Plazo: 7 días hábiles. Venció el jueves 19/11'],
+    ['aqui', 'Coordinador', 'Le subió el 19/11. Le queda 1 día hábil'],
+    ['', 'Encargado de Sucursal', 'Si vuelve a vencer con el Coordinador, le sube'],
+    ['', 'Directiva', 'Si vuelve a vencer, le sube']] },
+  compra202: { titulo: 'Compra sin recepción en el WMS', sub: 'Sucursal 202 · Entrada 2020xxx · Proveedor 2', pasos: [
+    ['ya', 'Miércoles 4/11 · Lo detectó la revisión', 'La compra está en el SIC y no hay recepción en el WMS'],
+    ['ya', 'Encargado de Almacén 202', 'Plazo: 7 días hábiles. Venció el 13/11'],
+    ['ya', 'Coordinador', 'Le subió el 13/11. Venció el 18/11'],
+    ['aqui', 'Encargado de Sucursal 202', 'Le subió el 18/11. Lo toma o lo devuelve con un plazo nuevo'],
+    ['', 'Directiva', 'Si vuelve a vencer, le sube']] },
+  kardex202: { titulo: 'La existencia no cuadra con el kárdex', sub: 'Sucursal 202 · BAN ALUMINIO GRANDE PROFUNDA (PFIFP) 1/50', pasos: [
+    ['ya', 'Jueves 5/11 · Lo detectó la revisión', 'Lo guardado en el SIC no es igual a la suma de sus movimientos'],
+    ['ya', 'Encargado de Almacén 202', 'Plazo: 7 días hábiles. Venció el 16/11'],
+    ['ya', 'Coordinador', 'Le subió el 16/11. Venció el 19/11'],
+    ['aqui', 'Encargado de Sucursal 202', 'Le subió el 19/11. Lo toma o lo devuelve con un plazo nuevo'],
+    ['', 'Directiva', 'Si vuelve a vencer, le sube']] },
+  tres: { titulo: 'Compra sin recepción en el WMS', sub: 'Almacén 101 · Entrada 1010xxx · Proveedor 3', pasos: [
+    ['ya', 'Lunes 26/10 · Lo detectó la revisión', 'La compra está en el SIC y no hay recepción en el WMS'],
+    ['ya', 'Encargado de Almacén 101', 'Plazo: 7 días hábiles. Venció el 4/11'],
+    ['ya', 'Coordinador', 'Le subió el 4/11. Venció el 9/11'],
+    ['ya', 'Encargado de Sucursal', 'Le subió el 9/11. Venció el 18/11'],
+    ['aqui', 'Directiva', 'Le subió el 18/11. Es el último nivel: decide qué se hace']] }
+};
+
+/* ════════════════════════════════════════════════════════════════════════════
+   LAS 7 VISTAS
+   ════════════════════════════════════════════════════════════════════════════ */
+const VISTAS = [
+  { id: 'operario', n: '1 · Operario', alm: 'Almacén 203', yo: ['Operario 2', 'ALMACEN · Nivel 1'], menu: ['mando', 'recepcion', 'ciclico', 'tareas'] },
+  { id: 'asistente', n: '2 · Asistente', alm: 'Almacén 203', yo: ['Asistente 203', 'ALMACEN · Nivel 2'], menu: ['mando', 'recepcion', 'ciclico', 'tareas', 'monitor', 'logistica'] },
+  { id: 'encargado', n: '3 · Encargado de Almacén', alm: 'Almacén 203', yo: ['Encargado de Almacén 203', 'ALMACEN · Nivel 3'], menu: ['mando', 'recepcion', 'ciclico', 'tareas', 'monitor', 'logistica'] },
+  { id: 'coordinador', n: '4 · Coordinador', alm: 'Almacén 101', yo: ['Coordinador', 'GERENCIA · Nivel 4'], menu: ['dashboard', 'mando', 'monitor', 'logistica'] },
+  { id: 'sucursal', n: '5 · Encargado de Sucursal', alm: 'Almacén 202', yo: ['Encargado de Sucursal 202', 'GERENCIA · Nivel 5'], menu: ['dashboard', 'mando', 'monitor'] },
+  { id: 'directiva', n: '6 · Directiva', alm: 'Almacén 101', yo: ['Directiva', 'GERENCIA · Nivel 6'], menu: ['dashboard', 'mando', 'monitor'] },
+  { id: 'repartir', n: 'Admin · Repartir', alm: 'Almacén 101', yo: ['Admin', 'ADMIN · usuarios 1 y 2'], menu: ['dashboard', 'mando', 'recepcion', 'ciclico', 'tareas', 'monitor', 'logistica', 'usuarios'] }
 ];
+const MENU = {
+  dashboard: ['fa-chart-pie', 'Dashboard'], mando: ['fa-tower-observation', 'Centro de mando'],
+  recepcion: ['fa-dolly', 'Recepción'], ciclico: ['fa-rotate', 'Conteo Cíclico'], tareas: ['fa-clipboard-list', 'Mis Tareas'],
+  monitor: ['fa-desktop', 'Monitor Global'], logistica: ['fa-truck-fast', 'Logística & Cierre'], usuarios: ['fa-users-gear', 'Usuarios y roles']
+};
+const estado = { vista: 'encargado', abierta: null, asignados: {}, marcadas: {}, duenos: {}, tanda: false, pila: false };
+const copia = function (o) { return JSON.parse(JSON.stringify(o)); };
+let E3 = null;   // lo que cambia en la vista 3 al tocar los botones
 
-var estado = { ver: 'admin', alm: 'todos', g: 'todos', f: 'todos', abierto: null };
-var QUIEN = { admin: 'Admin', enc: 'Inventario 203', ger: 'Gerencia' };
-function $(id) { return document.getElementById(id); }
-function n(x) { return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-
-function verComo(v) {
-  estado.ver = v; estado.g = 'todos'; estado.f = 'todos';
-  estado.alm = v === 'enc' ? '203' : 'todos';
-  $('alm').value = estado.alm; $('alm').disabled = v === 'enc';
-  Array.prototype.forEach.call(document.querySelectorAll('.ver button'), function (b) { b.classList.toggle('on', b.dataset.ver === v); });
-  pintar(); pintarDia();
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function pill(texto, tono) { return '<span class="plazo t-' + (tono || 'neutro') + '">' + esc(texto) + '</span>'; }
+function boton(texto, accion, datos, clase) {
+  const d = Object.keys(datos || {}).map(function (k) { return ' data-' + k + '="' + esc(datos[k]) + '"'; }).join('');
+  return '<button type="button" class="btn ' + (clase || '') + '" data-a="' + accion + '"' + d + '>' + esc(texto) + '</button>';
 }
-function tab(t) {
-  ['casos', 'dia', 'ind', 'bot'].forEach(function (x) { $('t-' + x).classList.toggle('hidden', x !== t); });
-  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
+
+/** Por dónde sube un caso vencido. pos = quién lo tiene (0 a 3); yo = el nivel de quien mira. */
+function ruta(pos, yo, caso) {
+  return '<div class="ruta"' + (caso ? ' data-a="historia" data-id="' + caso + '"' : '') + ' aria-label="Por dónde sube un caso vencido">' + ESCALERA.map(function (n, i) {
+    const tu = i === yo ? ' · tú' : '';
+    if (i < pos) return '<span class="p venc">' + n + tu + ' · venció</span>';
+    if (i === pos) return '<span class="p aqui">' + n + (tu || ' · lo tiene') + '</span>';
+    return '<span class="p sig">' + n + '</span>';
+  }).join('<span class="fl" aria-hidden="true">→</span>') + '</div>';
 }
-function filtro(f) { estado.f = f; pintar(); }
-function grupo(g) { estado.g = g; pintar(); }
+function cabeza(alcance) {
+  return '<div class="cabeza"><h1>Centro de mando</h1><div class="der"><span>' + alcance + '</span>' +
+    '<span><i class="fa-regular fa-clock"></i> Revisado a las ' + REAL.revisado + ' · se revisa cada 30 min</span></div></div>';
+}
+function titular(fecha, frase, tres) {
+  return '<section class="titular"><div class="frase"><p class="mut chico">' + fecha + '</p><h2>' + frase + '</h2></div>' +
+    (tres ? '<div class="tres">' + tres.map(function (t) {
+      return '<div><div class="r">' + t[0] + '</div><div class="v num ' + (t[3] || '') + '">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>';
+    }).join('') + '</div>' : '') + '</section>';
+}
+function caja(titulo, cuenta, derecha, cuerpo, opciones) {
+  const o = opciones || {};
+  return '<section class="caja' + (o.clase ? ' ' + o.clase : '') + '"><div class="tit"><h3>' + titulo +
+    (cuenta === '' || cuenta == null ? '' : ' <span class="num ' + (o.tonoCuenta || 'mut') + '">' + cuenta + '</span>') + '</h3>' +
+    (derecha ? '<span class="chico mut">' + derecha + '</span>' : '') + '</div>' + (o.sub ? '<p class="sub">' + o.sub + '</p>' : '') + cuerpo + '</section>';
+}
+function meta(nombre, valor, m, aparte) {
+  return '<div class="meta"><span>' + nombre + (aparte ? '<br><span class="chico mut">' + aparte + '</span>' : '') + '</span>' +
+    '<span class="der"><span class="v num">' + valor + '</span><span class="chico mut">meta ' + m + '</span></span></div>';
+}
+function escalera(yo, conMontos) {
+  const f = conMontos
+    ? ['cuentan', 'asigna conteos', 'hasta RD$5,000', 'recibe lo vencido, no firma', 'hasta RD$25,000', 'más de RD$25,000']
+    : ['cuentan', 'asigna conteos', 'firma el primer tramo', 'recibe lo vencido, no firma', 'firma el tramo siguiente', 'firma lo mayor'];
+  const roles = ['Operarios', 'Asistente', 'Encargado de Almacén', 'Coordinador', 'Encargado de Sucursal', 'Directiva'];
+  return '<ol class="escalera">' + roles.map(function (r, i) {
+    return '<li class="' + (i + 1 === yo ? 'yo' : '') + '"><span class="n num">' + (i + 1) + '</span><span class="rol">' + r + (i + 1 === yo ? ' · tú' : '') + '<span class="f">' + f[i] + '</span></span></li>';
+  }).join('') + '</ol>';
+}
 
-function pintar() {
-  var c = CUENTAS[estado.alm], t = c.total;
-  var conDueno = CASOS.filter(function (x) { return x.resp && (estado.alm === 'todos' || x.alm === estado.alm); }).length;
-  $('k-casos').textContent = n(t.casos); $('k-casos2').textContent = n(t.criticos) + ' críticos';
-  $('k-venc').textContent = n(t.vencidos); $('k-sin').textContent = n(t.casos - conDueno);
-  $('k-sin2').textContent = conDueno ? conDueno + (conDueno === 1 ? ' ya tiene dueño' : ' ya tienen dueño') : 'hoy ninguno tiene dueño';
-  Array.prototype.forEach.call(document.querySelectorAll('.tarjeta'), function (b) { b.classList.toggle('on', b.dataset.f === estado.f && estado.f !== 'todos'); });
+/* ── 1 · Operario (teléfono) ── */
+function vistaOperario() {
+  return '<div class="telefono">' +
+    '<div class="movil"><span><i class="fa-solid fa-boxes-stacked"></i>WMS Mobile</span><i class="fa-solid fa-bars"></i></div>' +
+    '<header class="tel-cab"><p class="mut chico">Martes 24/11 · Almacén 203</p><h1>Mi día</h1><p class="mut" style="font-size:14px">Operario 2 · 2 conteos pendientes</p></header>' +
+    '<div class="tel-cuerpo">' +
+      '<section class="caja pad"><div class="entre"><h2 class="rot">Ahora</h2>' + pill('Se cancela hoy 6:00 p. m.', 'rojo') + '</div>' +
+        '<p class="grande">Cíclico del 19/11</p><p style="color:var(--s600)">14 productos · llevas 0 de 14</p>' +
+        '<div class="barra" style="margin-top:12px"><i style="width:0%"></i></div>' +
+        '<button type="button" class="btn pri gordo" data-a="toast" data-m="Aquí se abre la hoja de conteo: producto por producto, sin la cantidad del sistema.">Empezar a contar</button></section>' +
+      '<section class="caja"><h2 class="rot" style="padding:14px 16px 10px">Después</h2>' +
+        '<button type="button" class="tarea" data-a="toast" data-m="Se abre cuando termines el conteo de ahora."><span><b>Recuento · PAÑALES CINTURIN #4 (L)</b><span class="det">1 producto · lo contó otra persona</span></span>' + pill('Vence mañana', 'ambar') + '</button></section>' +
+      '<section class="nota" aria-label="Cómo se cuenta"><i class="fa-solid fa-circle-info"></i><p>Cuenta lo que hay en el estante. No vas a ver lo que dice el sistema. Si no cuadra, recuenta otra persona.</p></section>' +
+      '<section class="caja"><h2 class="rot" style="padding:14px 16px 10px">Terminado hoy · 2</h2>' +
+        '<div class="hecho"><i class="fa-regular fa-circle-check"></i><span><b style="display:block;font-size:14px">Recepción · Proveedor 3</b><span class="chico mut">12 productos · 8:40 a. m.</span></span></div>' +
+        '<div class="hecho"><i class="fa-regular fa-circle-check"></i><span><b style="display:block;font-size:14px">Recuento · ENVASES #4 60X50 PF</b><span class="chico mut">1 producto · 10:15 a. m.</span></span></div></section>' +
+    '</div></div>';
+}
 
-  var fr = $('franja');
-  if (estado.ver === 'enc') fr.classList.add('hidden');
-  else {
-    fr.classList.remove('hidden');
-    fr.innerHTML = estado.ver === 'ger'
-      ? '<span><b>16 casos esperan tu decisión</b> · compras del 202 y de Optimar</span><span class="text-xs text-slate-500">Pérdida abierta: RD$ 989 mil en 71 casos · Por cerrar (no es pérdida): RD$ 10.6 M en 143</span>'
-      : '<span><b>16 casos esperan una decisión de gerencia</b> · compras del 202 y de Optimar</span><span class="text-indigo-600 font-bold text-xs">Ver</span>';
+/* ── 2 · Asistente ── */
+function vistaAsistente() {
+  const porAsignar = EJ.asignar.map(function (t, i) {
+    if (estado.asignados[i]) {
+      return '<div class="fila hecha">' + pill(t.plazo, t.tono) + '<div class="que"><b>' + t.que + '</b><div class="det">' + t.det + '</div></div>' +
+        '<span class="chico"><i class="fa-regular fa-circle-check c-verde"></i> Asignado a ' + estado.asignados[i] + '</span></div>';
+    }
+    const quienes = OPERARIOS.filter(function (o) { return o !== t.conto; });
+    quienes.sort(function (a, b) { return (a === t.sugerido ? -1 : 0) - (b === t.sugerido ? -1 : 0); });
+    return '<div class="fila">' + pill(t.plazo, t.tono) +
+      '<div class="que"><b>' + t.que + '</b><div class="det">' + t.det + (t.conto ? ' · no puede ' + t.conto + ': contó el primero' : '') + '</div></div>' +
+      '<div class="acc"><label class="chico mut" for="asig-' + i + '">Asignar a</label><select class="campo" id="asig-' + i + '">' +
+        quienes.map(function (o) { return '<option>' + o + '</option>'; }).join('') + '</select>' +
+        boton('Asignar', 'asignar', { i: i }, 'pri') + '</div></div>';
+  }).join('');
+  const quedan = EJ.asignar.length - Object.keys(estado.asignados).length;
+  const recuentos = EJ.asignar.filter(function (t, i) { return !estado.asignados[i] && t.que.indexOf('Recuento') === 0; }).length;
+  const frase = (quedan === 0 ? 'Todo está asignado' : quedan === 1 ? '1 conteo espera persona' : quedan + ' conteos esperan persona') + ' y 1 se cancela hoy.';
+  const enCurso = EJ.curso.map(function (t) {
+    return '<div class="fila">' + pill(t.plazo, t.tono) + '<div class="que"><b>' + t.que + '</b><div class="det">' + t.quien + '</div></div>' +
+      '<div style="width:140px"><div class="chico num" style="color:var(--s700)">' + t.avance + '</div><div class="barra"><i style="width:' + t.pct + '%"></i></div></div>' +
+      boton('Reasignar', 'toast', { m: 'Aquí se elige a otra persona. Queda anotado quién lo tenía y quién lo recibe.' }) + '</div>';
+  }).join('');
+  const c = REAL.conteos, m = REAL.metas;
+  return cabeza('Almacén <b>203</b>') +
+    titular('Martes 24 de noviembre · Almacén 203', frase, [
+      ['Sin asignar', quedan, recuentos === 1 ? '1 es recuento' : recuentos + ' son recuentos', 'c-azul'], ['En curso', 4, 'con 3 operarios'], ['Se cancelan hoy', 1, 'a las 6:00 p. m.', 'c-rojo']]) +
+    '<div class="dos"><div class="col-a">' +
+      caja('Por asignar', quedan, 'El recuento nunca va a quien contó el primero', porAsignar, { tonoCuenta: 'c-azul' }) +
+      caja('En curso', 4, '', enCurso) +
+    '</div><aside class="col-b">' +
+      caja('Quién tiene qué', '', '', EJ.gente.map(function (g) {
+        return '<div class="fila simple"><b style="font-size:14px">' + g[0] + '</b><span class="chico mut" style="text-align:right">' + g[1] + '</span></div>'; }).join('')) +
+      '<section class="caja pad"><h3>Lo que cuida el sistema</h3><ul style="margin:10px 0 0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:8px">' +
+        '<li>El recuento lo hace otra persona, a ciegas.</li><li>Un solo recuento. Si tampoco cuadra, se abre un caso para el Encargado.</li>' +
+        '<li>Un conteo sin hacer se cancela solo a las 120 horas y cuenta como incumplido.</li></ul></section>' +
+      caja('Cómo venimos', '', '', meta('Conteos que necesitaron recuento', c.conRecuento, m.recuento, 'en el 203: ' + c.en203.conRecuento) +
+        meta('Recuentos que vencieron sin hacerse', c.recVencidos, m.recVencidos, 'en el 203: ' + c.en203.recVencidos) +
+        meta('Líneas que nadie contó', c.sinContar, m.sinContar, 'en el 203: ' + c.en203.sinContar), { sub: 'Línea base dic-25 a nov-26, los tres almacenes' }) +
+    '</aside></div>';
+}
+
+/* ── 3 · Encargado de Almacén ── */
+function formaAccion(c) {
+  const a = estado.abierta;
+  if (!a || a.id !== c.id) return '';
+  if (a.accion === 'sic') {
+    return '<div class="forma"><label for="f-doc">Número del documento del SIC</label><input class="campo num" id="f-doc" placeholder="2030…" size="12">' +
+      boton('Guardar', 'hacer', { id: c.id, que: 'sic' }, 'pri') + boton('Cancelar', 'abrir', { id: '' }) +
+      '<span class="chico mut" style="flex:1 1 100%">La revisión siguiente busca ese documento en el SIC. Si existe y cuadra, el caso se cierra solo.</span></div>';
   }
-
-  $('chips').innerHTML = GRUPOS.map(function (g) {
-    var k = g[0] === 'todos' ? t : c[g[0]]; if (!k) return '';
-    return '<span class="chip border border-slate-200 bg-white rounded-full px-3 py-1 text-xs font-bold ' + (estado.g === g[0] ? 'on' : '') + '" onclick="grupo(\'' + g[0] + '\')">' + g[1] +
-           ' <span class="cta font-normal text-slate-400">' + n(k.casos) + '</span></span>';
-  }).join('') + '<span class="chip border border-slate-200 bg-white rounded-full px-3 py-1 text-xs font-bold ml-auto ' + (estado.f === 'mios' ? 'on' : '') + '" onclick="filtro(estado.f === \'mios\' ? \'todos\' : \'mios\')"><i class="fa-solid fa-user mr-1"></i>Míos</span>';
-
-  var filas = CASOS.filter(function (x) {
-    if (estado.alm !== 'todos' && x.alm !== estado.alm) return false;
-    if (estado.g !== 'todos' && x.g !== estado.g) return false;
-    if (estado.f === 'vencidos' && !(x.niv === 'c' && x.dias > 3)) return false;
-    if (estado.f === 'sin' && x.resp) return false;
-    if (estado.f === 'mios' && x.resp !== QUIEN[estado.ver]) return false;
-    return !x.cerrado;
-  }).sort(function (a, b) { return (a.niv === b.niv ? b.dias - a.dias : (a.niv === 'c' ? -1 : 1)); });
-
-  $('lista').innerHTML = filas.map(function (x) {
-    var venc = x.niv === 'c' && x.dias > 3;
-    var resp = x.resp ? '<span class="inline-flex items-center gap-1 text-xs font-bold text-slate-700"><i class="fa-solid fa-user text-slate-400"></i>' + x.resp + '</span>' +
-                        (x.hecho ? '<br><span class="text-[11px] text-amber-600">' + ETAPA[x.hecho] + '</span>' : '')
-                     : '<span class="text-xs text-slate-400">Sin asignar</span>';
-    return '<tr class="fila border-b last:border-0" onclick="abrir(' + x.id + ')">' +
-      '<td class="px-4 py-2.5"><div class="flex items-start gap-2.5"><span class="mt-1.5 w-2.5 h-2.5 rounded-full flex-shrink-0 ' + (x.niv === 'c' ? 'bg-red-500' : 'bg-amber-400') + '" title="' + (x.niv === 'c' ? 'Crítico' : 'Observación') + '"></span>' +
-      '<div><p class="font-bold leading-tight">' + x.que + '</p><p class="text-xs text-slate-500">' + x.det + '</p></div></div></td>' +
-      '<td class="px-2">' + (x.alm === '101' ? '101' : x.alm) + '</td>' +
-      '<td class="px-2 ' + (venc ? 'text-red-600 font-bold' : 'text-slate-600') + '">' + (x.dias === 1 ? '1 día' : x.dias + ' días') + '</td>' +
-      '<td class="px-2">' + resp + '</td><td class="text-slate-300 pr-3"><i class="fa-solid fa-chevron-right"></i></td></tr>';
-  }).join('') || '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400 text-sm">Nada aquí.</td></tr>';
-
-  var total = estado.g === 'todos' ? t.casos : c[estado.g].casos;
-  $('pie').innerHTML = 'Se ven ' + filas.length + ' de ' + n(total) + ' · críticos primero, y dentro de cada grupo el más viejo arriba. <span class="inline-block w-2 h-2 rounded-full bg-red-500 ml-2"></span> crítico <span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-2"></span> observación';
-}
-
-var ETAPA = { sic: 'Por comprobar', wms: 'Por comprobar', contar: 'En recuento · 2 días', noes: 'Por aprobar', ok: 'Comprobado' };
-
-function abrir(id) {
-  var x = CASOS.filter(function (c) { return c.id === id; })[0]; estado.abierto = x;
-  $('v-nivel').textContent = x.niv === 'c' ? 'Crítico' : 'Observación';
-  $('v-nivel').className = 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full ' + (x.niv === 'c' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700');
-  $('v-area').textContent = x.area;
-  $('v-titulo').textContent = x.que;
-  $('v-sub').textContent = 'Almacén ' + x.alm + ' · abierto hace ' + (x.dias === 1 ? '1 día' : x.dias + ' días') + (x.niv === 'c' && x.dias > 3 ? ' · vencido' : '');
-  $('v-texto').textContent = x.texto;
-  $('v-cab').innerHTML = x.cab.map(function (c, i) { return '<th class="py-1.5 ' + (i ? 'text-right px-2' : 'text-left') + '">' + c + '</th>'; }).join('');
-  $('v-tabla').innerHTML = x.tabla.map(function (r) {
-    return '<tr class="border-b last:border-0">' + r.map(function (c, i) { return '<td class="py-1.5 ' + (i ? 'text-right px-2 font-bold' : '') + '">' + c + '</td>'; }).join('') + '</tr>';
-  }).join('');
-  $('v-monto').innerHTML = estado.ver !== 'enc' && x.monto ? 'Vale <b>' + x.monto + '</b> al último costo.' : '';
-  $('v-reporte').textContent = x.rep;
-  pasos(); $('ventana').classList.remove('hidden');
-}
-function cerrar() { $('ventana').classList.add('hidden'); estado.abierto = null; pintar(); pintarDia(); }
-
-function punto(ok, activo) {
-  return '<span class="punto ' + (ok ? 'bg-emerald-500 text-white' : activo ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-400') + '"><i class="fa-solid ' + (ok ? 'fa-check' : 'fa-circle') + '"></i></span>';
-}
-function boton(txt, fn, fuerte) {
-  return '<button onclick="' + fn + '" class="' + (fuerte ? 'bg-indigo-600 text-white' : 'border border-slate-300 bg-white') + ' px-3 py-1.5 rounded-lg text-xs font-bold">' + txt + '</button>';
-}
-function pasos() {
-  var x = estado.abierto, h = '';
-  // 1. Detectado
-  h += '<div class="paso">' + punto(true) + '<p class="font-bold">Detectado</p><p class="text-xs text-slate-500">Lo encontró la revisión automática · hace ' + x.dias + (x.dias === 1 ? ' día' : ' días') + '</p></div>';
-  // 2. Responsable
-  h += '<div class="paso">' + punto(!!x.resp, !x.resp) + '<p class="font-bold">Responsable</p>';
-  if (x.resp) h += '<p class="text-xs text-slate-500">' + x.resp + ' · hoy</p>';
-  else {
-    h += '<div class="flex flex-wrap items-center gap-2 mt-1.5">' + boton('<i class="fa-solid fa-hand mr-1"></i>Tomarlo', 'tomar()', true);
-    if (estado.ver !== 'enc') h += '<select onchange="asignar(this.value)" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white"><option value="">Asignar a…</option>' +
-      GENTE.map(function (g) { return '<option>' + g + '</option>'; }).join('') + '</select>';
-    h += '</div><p class="text-[11px] text-slate-400 mt-1.5">Por su tipo le toca a: <b>' + x.area + ' ' + x.alm + '</b>. El bot se lo avisa.</p>';
+  if (a.accion === 'recontar') {
+    const quienes = OPERARIOS.filter(function (o) { return o !== c.conto; });
+    return '<div class="forma"><label for="f-quien">¿Quién recuenta?</label><select class="campo" id="f-quien">' + quienes.map(function (o) { return '<option>' + o + '</option>'; }).join('') + '</select>' +
+      boton('Mandar a recontar', 'hacer', { id: c.id, que: 'recontar' }, 'pri') + boton('Cancelar', 'abrir', { id: '' }) +
+      '<span class="chico mut" style="flex:1 1 100%">No sale ' + c.conto + ': contó el primero. Quien recuenta no ve lo que dice el sistema ni el conteo anterior.</span></div>';
   }
-  h += '</div>';
-  // 3. Qué se hizo
-  var hecho = x.hecho && x.hecho !== 'elige-sic' && x.hecho !== 'elige-noes';
-  h += '<div class="paso">' + punto(hecho, !!x.resp && !hecho) + '<p class="font-bold">Qué se hizo</p>';
-  if (!x.resp) h += '<p class="text-xs text-slate-400">Primero necesita un responsable.</p>';
-  else if (x.hecho === 'elige-sic') {
-    h += '<div class="mt-1.5 flex gap-2"><input id="doc" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs w-48" placeholder="Número del documento del SIC">' + boton('Mandar a comprobar', 'hacer(\'sic\')', true) + '</div>';
-  } else if (x.hecho === 'elige-noes') {
-    h += '<p class="text-xs text-slate-500 mt-1">¿Por qué no es un problema?</p><div class="flex flex-wrap gap-1.5 mt-1.5">' +
-      MOTIVOS.map(function (m, i) { return '<button onclick="motivo(' + i + ')" class="border border-slate-300 rounded-full px-2.5 py-1 text-[11px] font-bold">' + m + '</button>'; }).join('') + '</div>';
-  } else if (hecho) {
-    h += '<p class="text-xs text-slate-500">' + ({ sic: 'Corregido en el SIC · documento ' + (x.doc || '10103xxx'), wms: 'Hecho en el WMS', contar: 'Se mandó a contar', noes: 'No es un problema · ' + (x.motivo || ''), ok: '' })[x.hecho === 'ok' ? x.antes : x.hecho] + '</p>';
-  } else {
-    h += '<div class="flex flex-wrap gap-2 mt-1.5">';
-    if (x.acc.indexOf('sic') >= 0) h += boton('Ya se corrigió en el SIC', 'elegir(\'elige-sic\')');
-    if (x.acc.indexOf('wms') >= 0) h += boton('Ya se hizo en el WMS', 'hacer(\'wms\')');
-    if (x.acc.indexOf('contar') >= 0) h += boton('Mandar a contar', 'hacer(\'contar\')');
-    if (x.acc.indexOf('noes') >= 0) h += boton('No es un problema', 'elegir(\'elige-noes\')');
-    h += '</div>';
-  }
-  h += '</div>';
-  // 4. Comprobación
-  h += '<div class="paso">' + punto(x.hecho === 'ok', hecho && x.hecho !== 'ok') + '<p class="font-bold">Comprobado</p>';
-  if (x.hecho === 'ok') h += '<p class="text-xs text-emerald-600 font-bold">La revisión ya no lo encuentra. Caso cerrado.</p>';
-  else if (x.hecho === 'noes') h += '<p class="text-xs text-amber-600">Lo aprueba otra persona, no quien lo escribió.</p>';
-  else if (x.hecho === 'contar') h += '<p class="text-xs text-amber-600">Espera el recuento. Si en 2 días no se cuenta, vuelve a la lista.</p>';
-  else if (hecho) h += '<p class="text-xs text-amber-600">La próxima revisión lo comprueba sola. <a class="underline cursor-pointer" onclick="comprobar()">Simular la revisión</a></p>';
-  else h += '<p class="text-xs text-slate-400">Nadie cierra a mano: lo cierra la revisión cuando ya no lo encuentra.</p>';
-  h += '</div>';
-  $('v-pasos').innerHTML = h;
+  return '<div class="forma"><label for="f-motivo">Motivo</label><select class="campo" id="f-motivo">' + MOTIVOS.map(function (o) { return '<option>' + o + '</option>'; }).join('') + '</select>' +
+    boton('Enviar a firma', 'hacer', { id: c.id, que: 'justificar' }, 'pri') + boton('Cancelar', 'abrir', { id: '' }) +
+    '<span class="chico mut" style="flex:1 1 100%">Tú justificas; lo aprueba otra persona. Nadie aprueba su propia justificación.</span></div>';
 }
-function tomar() { estado.abierto.resp = QUIEN[estado.ver]; aviso('Caso tomado'); pasos(); }
-function asignar(q) { if (!q) return; estado.abierto.resp = q; aviso('Asignado a ' + q + '. El bot le avisa.'); pasos(); }
-function elegir(e) { estado.abierto.hecho = e; pasos(); }
-function hacer(q) { var x = estado.abierto; if (q === 'sic') x.doc = ($('doc') && $('doc').value) || '10103xxx'; x.hecho = q; pasos(); }
-function motivo(i) { estado.abierto.motivo = MOTIVOS[i]; estado.abierto.hecho = 'noes'; pasos(); }
-function comprobar() { var x = estado.abierto; x.antes = x.hecho; x.hecho = 'ok'; x.cerrado = true; aviso('Comprobado: caso cerrado'); pasos(); }
-function aviso(t) { var a = $('aviso'); a.textContent = t; a.classList.remove('hidden'); clearTimeout(aviso.t); aviso.t = setTimeout(function () { a.classList.add('hidden'); }, 2200); }
-
-function pintarDia() {
-  var yo = QUIEN[estado.ver];
-  $('dia-quien').innerHTML = 'Lo de hoy para <b>' + yo + '</b>.';
-  var mios = CASOS.filter(function (x) { return x.resp === yo && !x.cerrado; });
-  $('dia-casos').innerHTML = mios.map(function (x) {
-    return '<li class="py-2 flex items-center justify-between gap-2 cursor-pointer" onclick="abrir(' + x.id + ')"><span><span class="inline-block w-2 h-2 rounded-full mr-2 ' + (x.niv === 'c' ? 'bg-red-500' : 'bg-amber-400') + '"></span>' + x.que +
-           '<br><span class="text-xs text-slate-500 ml-4">' + x.det + '</span></span><span class="text-xs font-bold ' + (x.dias > 3 ? 'text-red-600' : 'text-slate-500') + '">' + (x.dias > 3 ? 'vencido' : 'vence mañana') + '</span></li>';
-  }).join('') || '<li class="py-4 text-slate-400 text-sm">No tienes casos. Toma uno en «Casos».</li>';
-  $('dia-conteos').innerHTML = [['Cíclico del 23/11 · 14 productos', 'se cancela solo en 20 h', 1], ['Recuento · PAÑALES CINTURIN #4 (L)', 'vence mañana', 0], ['Recepción del 24/11 · Proveedor 1', 'hoy', 0]].map(function (r) {
-    return '<li class="py-2 flex items-center justify-between gap-2"><span>' + r[0] + '</span><span class="text-xs font-bold ' + (r[2] ? 'text-red-600' : 'text-slate-500') + '">' + r[1] + '</span></li>';
+function vistaEncargado() {
+  if (!E3) E3 = { firmas: copia(EJ.firmas), resolver: copia(EJ.resolver), fuera: copia(EJ.fuera), comprobando: copia(EJ.comprobando) };
+  const e = REAL.edificio['203'], m = REAL.metas, f = REAL.flujo.e203;
+  const porFirmar = E3.firmas.filter(function (x) { return !x.hecha; });
+  const firmas = E3.firmas.map(function (x) {
+    const banda = x.puede ? pill('Dentro de tu firma', 'azul') : pill('La firma el Encargado de Sucursal', 'neutro');
+    const derecha = x.hecha ? '<span class="chico"><i class="fa-regular fa-circle-check c-verde"></i> ' + x.hecha + '</span>'
+      : (x.puede ? '<div class="acc">' + boton('Aprobar', 'firmar', { id: x.id, v: 'Aprobado' }, 'pri') + boton('Rechazar', 'firmar', { id: x.id, v: 'Rechazado: vuelve a quien lo propuso' }) + '</div>'
+                 : '<span class="chico mut" style="max-width:240px;text-align:right">Contaste esta línea: pasa al siguiente que firma</span>');
+    return '<div class="fila' + (x.hecha ? ' hecha' : '') + '"><div class="que"><b>' + x.que + '</b> <span class="num" style="font-weight:700;margin-left:6px">' + x.dif + '</span>' +
+      '<div class="det">' + x.det + '</div><div class="extra">' + x.causa + '</div><div class="det">' + x.quien + '</div></div>' +
+      '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">' + banda + derecha + '</div></div>';
   }).join('');
-  $('dia-aprobar-caja').classList.toggle('hidden', estado.ver === 'enc');
-  $('dia-aprobar').innerHTML = [['No es un problema · La mercancía está en otro código', 'Cruce de códigos que no cuadra · 203 · lo pide Inventario 203'], ['Ajuste por aprobar', 'PAÑALES CINTURIN #5 (XL) · 202 · lo pide Inventario 202']].map(function (r) {
-    return '<li class="py-2 flex items-center justify-between gap-2"><span>' + r[0] + '<br><span class="text-xs text-slate-500">' + r[1] + '</span></span><span class="flex gap-1.5">' +
-           '<button class="bg-emerald-600 text-white px-3 py-1 rounded-lg text-xs font-bold">Aprobar</button><button class="border border-slate-300 px-3 py-1 rounded-lg text-xs font-bold">Rechazar</button></span></li>';
+  const resolver = E3.resolver.map(function (c) {
+    return '<div class="fila">' + pill(c.plazo, c.tono) + '<div class="que"><b>' + c.que + '</b><div class="det">' + c.det + '</div></div>' +
+      '<div class="dd"><span class="dif num">' + c.dif + '</span><span class="dueno"><i class="fa-regular fa-user"></i> ' + c.dueno + '</span></div>' +
+      '<div class="acc">' + boton('Ajustado en el SIC', 'abrir', { id: c.id, accion: 'sic' }) + boton('Recontar', 'abrir', { id: c.id, accion: 'recontar' }) + boton('Justificar', 'abrir', { id: c.id, accion: 'justificar' }) + '</div>' +
+      formaAccion(c) + '</div>';
   }).join('');
-}
-
-// Indicadores: la línea base del paquete (dic-2025 a nov-2026) y los casos del cierre de hoy.
-var IND = [
-  ['Exactitud del primer conteo', ['92 %', 'a'], ['93 %', 'a'], ['81 %', 'r'], '98 %'],
-  ['Líneas contadas dentro de la tolerancia', ['58 %', 'r'], ['45 %', 'r'], ['47 %', 'r'], '90 %'],
-  ['Merma neta sobre lo contado', ['+0.2 %', 'v'], ['−6.3 %', 'r'], ['−7.9 %', 'r'], '0.5 % o menos'],
-  ['Casos críticos vencidos', ['68', 'r'], ['29', 'r'], ['36', 'r'], '0'],
-  ['Casos con responsable', ['0 %', 'r'], ['0 %', 'r'], ['0 %', 'r'], '100 %'],
-  ['Conteos que necesitaron recuento', null, ['61 %', 'r'], null, '20 %'],
-  ['Recuentos que vencieron sin hacerse', null, ['21 %', 'r'], null, '0 %'],
-  ['Llegadas iguales a la orden', null, ['32 %', 'r'], null, '80 %'],
-  ['Llegadas con fotos', null, ['30 %', 'r'], null, '100 %']
-];
-var COLOR = { v: 'bg-emerald-50 text-emerald-700', a: 'bg-amber-50 text-amber-700', r: 'bg-red-50 text-red-700' };
-function pintarInd() {
-  $('ind').innerHTML = IND.map(function (r) {
-    var celdas = r[1] === null
-      ? '<td colspan="3" class="py-2"><div class="mx-2 rounded-lg text-center py-1 font-black ' + COLOR[r[2][1]] + '">' + r[2][0] + ' <span class="font-normal text-[11px]">los tres almacenes</span></div></td>'
-      : [1, 2, 3].map(function (i) { return '<td class="py-2"><div class="mx-2 rounded-lg text-center py-1 font-black ' + COLOR[r[i][1]] + '">' + r[i][0] + '</div></td>'; }).join('');
-    return '<tr class="border-b last:border-0"><td class="px-4 py-2 font-bold">' + r[0] + '</td>' + celdas + '<td class="px-3 text-slate-500">' + r[4] + '</td></tr>';
+  const vencenHoy = E3.resolver.filter(function (c) { return c.tono === 'rojo'; }).length;
+  const total = 12 - (EJ.resolver.length - E3.resolver.length);
+  const tuyos = E3.resolver.filter(function (c) { return c.dueno === 'Tú'; }).length;
+  const misFirmas = porFirmar.filter(function (x) { return x.puede; }).length;
+  const suben = porFirmar.length - misFirmas;
+  const plural = function (n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); };
+  const fuera = E3.fuera.map(function (c) {
+    return '<div class="fila"' + (c.ruta != null ? ' data-a="historia" data-id="' + c.id + '" style="cursor:pointer"' : '') + '><div class="que"><b>' + c.que + '</b> <span class="num" style="font-weight:700;margin-left:6px">' + c.dif + '</span>' +
+      '<div class="det">' + c.det + '</div></div>' +
+      '<span class="chico"><i class="fa-solid fa-arrow-up"></i> ' + c.donde + '</span>' + (c.ruta != null ? ruta(c.ruta, 0) : '') + '</div>';
   }).join('');
+  const comprobando = E3.comprobando.map(function (c) {
+    return '<div class="fila"><i class="fa-regular fa-circle-check c-verde"></i><div class="que"><b>' + c.que + '</b><div class="det">' + c.det + '</div></div>' +
+      '<span class="chico mut">Lo comprueba la revisión de las ' + REAL.siguiente + '</span></div>';
+  }).join('');
+  const pila = estado.pila ? '<div class="flujo" style="padding:12px 0 0">' + REAL.rezago203.map(function (r) { return '<div><b class="num">' + r[1] + '</b><span>' + r[0] + '</span></div>'; }).join('') + '</div>' : '';
+  return cabeza('Almacén <b>203</b>') +
+    titular('Martes 24 de noviembre · Almacén 203', 'Hoy tienes ' + plural(misFirmas, 'firma', 'firmas') + ' y ' + plural(vencenHoy, 'caso que vence', 'casos que vencen') + '.', [
+      ['Esperan tu firma', misFirmas, suben ? suben + ' más sube a Sucursal' : 'nada sube a Sucursal', 'c-azul'],
+      ['Vencen hoy', vencenHoy, vencenHoy === 2 ? 'los dos a tu nombre' : vencenHoy === 1 ? 'a tu nombre' : 'ninguno', vencenHoy ? 'c-rojo' : ''],
+      ['Por resolver', total, tuyos + (tuyos === 1 ? ' tuyo' : ' tuyos') + ' · ' + (total - tuyos) + ' del equipo']]) +
+    '<div class="dos"><div class="col-a">' +
+      caja('Esperan tu firma', misFirmas, 'Te llega lo que cabe en tu firma y no contaste', firmas, { tonoCuenta: 'c-azul' }) +
+      caja('Por resolver', total, '<button type="button" class="enlace" data-a="toast" data-m="Aquí sale la lista completa, en el mismo orden: primero lo que vence.">Ver los ' + total + '</button>', resolver,
+        { sub: 'Ordenados por plazo. Nadie cierra a mano: la revisión siguiente comprueba lo que hiciste.' }) +
+      caja('Salieron de tus manos', E3.fuera.length, '', fuera) +
+      caja('En comprobación', E3.comprobando.length, '', comprobando) +
+      '<section class="caja punteada pad"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px">' +
+        '<div style="flex:1 1 360px;min-width:0"><h3 style="font-size:16px">Rezago de antes del arranque <span class="num mut">' + e.rezago + '</span></h3>' +
+        '<p class="mut" style="font-size:14px;margin-top:4px">Los casos de más de 10 días hábiles van en su propia pila, con plazo propio. No se mezclan con lo de hoy ni disparan avisos de vencido.</p></div>' +
+        boton(estado.pila ? 'Cerrar la pila' : 'Ver la pila', 'pila', {}) + '</div>' + pila + '</section>' +
+    '</div><aside class="col-b">' +
+      caja('Conteos de hoy', '', '<button type="button" class="enlace" data-a="toast" data-m="Abre la portada del Asistente: asignar y reasignar conteos.">Asignar</button>',
+        EJ.conteosHoy.map(function (c) { return '<div class="fila simple"><div style="min-width:0"><b style="font-size:14px;display:block">' + c.que + '</b><span class="chico mut">' + c.quien + '</span></div>' + pill(c.plazo, c.tono) + '</div>'; }).join('')) +
+      caja('Cómo avanza el 203', '', '', '<div class="flujo"><div><b class="num">' + f.nacen + '</b><span>casos nacieron</span></div><div><b class="num">' + f.cierran + '</b><span>se cerraron</span></div>' +
+        '<div><b class="num">' + f.quedan + '</b><span>de los nuevos siguen abiertos</span></div></div>', { sub: 'Últimos 10 días hábiles' }) +
+      caja('El 203 frente a la meta', '', '', meta('Exactitud del primer conteo', e.exactitud, m.exactitud) + meta('Líneas dentro de la tolerancia', e.tolerancia, m.tolerancia) +
+        meta('Merma neta sobre lo contado', e.merma, m.merma) + meta('Casos críticos vencidos', e.critVenc, m.vencidos), { sub: 'Línea base dic-25 a nov-26 y cierre de hoy' }) +
+      caja('Quién firma qué', '', '', escalera(3, false), { sub: 'Si un caso vence, sube al nivel siguiente. La firma va por monto: aquí solo ves si te toca.' }) +
+    '</aside></div>';
 }
 
-pintar(); pintarDia(); pintarInd();
+/* ── 4 · Coordinador ── */
+function vistaCoordinador() {
+  const inv = EJ.investigaciones.map(function (c) {
+    return '<div class="fila">' + pill(c.plazo, c.tono) + '<div class="que"><b>' + c.que + '</b><div class="det">' + c.det + '</div>' +
+        '<button type="button" class="enlace chico" data-a="toast" data-m="Abre el Expediente del producto que ya existe en el Monitor, con este artículo y este almacén.">Abrir expediente</button></div>' +
+      '<span class="monto num">' + c.monto + '</span>' +
+      '<div class="acc">' +
+        boton('Causa encontrada', 'toast', { m: 'Pide la causa. El caso vuelve a su dueño con plazo nuevo.' }) +
+        boton('Pérdida confirmada', 'toast', { m: 'El caso pasa a la Directiva, que es quien decide. El Coordinador no firma.' }, 'pri') + '</div></div>';
+  }).join('');
+  const sub = EJ.subieronCoord.map(function (c) {
+    return '<div class="fila">' + pill(c.plazo, c.tono) + '<div class="que ancha" data-a="historia" data-id="' + c.id + '" style="cursor:pointer"><b>' + c.que + '</b><div class="det">' + c.det + '</div><div class="det">' + c.era + '</div></div>' +
+      '<span class="monto num">' + c.monto + '</span><div class="acc">' + boton('Devolver con plazo nuevo', 'toast', { m: 'Vuelve a su dueño con la fecha que pongas. Queda anotado que venció una vez.' }) +
+      boton('Investigar', 'toast', { m: 'Pasa a tus investigaciones: 3 días hábiles.' }) + '</div>' + ruta(c.ruta, 1, c.id) + '</div>';
+  }).join('');
+  const mue = EJ.muestras.map(function (c) {
+    return '<div class="fila"><div class="que"><b>' + c.que + '</b><div class="det">' + c.det + '</div><div class="chico" style="color:var(--s700)">' + c.como + '</div></div>' +
+      '<div class="acc">' + boton('Conforme', 'marcar', { v: 'Conforme' }) + boton('Con observación', 'marcar', { v: 'Con observación: vuelve al dueño' }) + '</div></div>';
+  }).join('');
+  return cabeza('Todos los almacenes · con montos') +
+    titular('Martes 24 de noviembre · audita, no firma', '3 diferencias sin causa y 2 casos vencidos que te subieron.', [
+      ['Investigaciones', 3, '3 días hábiles cada una', 'c-azul'], ['Muestras por revisar', 5, 'casos cerrados esta semana'], ['Te subieron por vencidos', 2, 'de los Encargados de Almacén', 'c-rojo']]) +
+    '<div class="dos"><div class="col-a">' +
+      caja('Investigaciones · sin causa', 3, 'Pérdida confirmada pasa a la Directiva. Causa encontrada vuelve al dueño.', inv, { tonoCuenta: 'c-azul' }) +
+      caja('Te subieron por vencidos', 2, 'Si vuelve a vencer contigo, sube al Encargado de Sucursal', sub, { tonoCuenta: 'c-rojo' }) +
+      caja('Muestras de casos cerrados', 5, '<button type="button" class="enlace" data-a="toast" data-m="Aquí salen las 5 de la semana.">Ver las 5</button>', mue,
+        { sub: 'Cada semana el sistema saca 5 casos cerrados al azar para que revises que el cierre se sostiene' }) +
+    '</div><aside class="col-b">' +
+      caja('Los que más se repiten', '', '', REAL.repiten.map(function (r) {
+        return '<div class="fila simple" style="padding:10px 20px"><span style="font-size:14px;min-width:0">' + r[0] + '</span><b class="num">' + r[1] + '</b></div>'; }).join(''),
+        { sub: '89 artículos tuvieron diferencia 3 veces o más · veces con diferencia · línea base' }) +
+      caja('Señales en los datos', '', '', REAL.senales.map(function (s) {
+        return '<div style="padding:12px 20px;border-top:1px solid var(--s200)"><b class="num" style="font-size:18px">' + s[0] + '</b><div style="font-size:14px;color:var(--s700)">' + s[1] + '</div></div>'; }).join(''),
+        { sub: 'Línea base dic-25 a nov-26' }) +
+      '<section class="caja punteada pad"><h3 style="font-size:16px">Todavía no se puede ver</h3><p class="mut" style="font-size:14px;margin-top:6px">Quién contó y quién ajustó cada línea. Llega cuando la Fase 0 registre al usuario en cada acción. Hasta entonces no hay patrón por persona.</p></section>' +
+    '</aside></div>';
+}
+
+/* ── 5 · Encargado de Sucursal ── */
+function vistaSucursal() {
+  const e = REAL.edificio['202'], m = REAL.metas;
+  const firmas = EJ.firmasSuc.map(function (x) {
+    return '<div class="fila"><div class="que"><b>' + x.que + '</b> <span class="num" style="font-weight:700;margin-left:6px">' + x.dif + '</span><div class="det">' + x.det + '</div>' +
+      '<div class="extra">' + x.causa + '</div><div class="det">' + x.porque + '</div></div><span class="monto num">' + x.monto + '</span>' +
+      '<div class="acc">' + boton('Aprobar', 'marcar', { v: 'Aprobado' }, 'pri') + boton('Rechazar', 'marcar', { v: 'Rechazado: vuelve a quien lo propuso' }) + '</div></div>';
+  }).join('');
+  const sub = EJ.subieronSuc.map(function (c) {
+    return '<div class="fila">' + pill(c.plazo, c.tono) + '<div class="que" data-a="historia" data-id="' + c.id + '" style="cursor:pointer"><b>' + c.que + '</b><div class="det">' + c.det + '</div><div class="det">' + c.era + '</div></div>' +
+      '<div class="acc">' + boton('Tomarlo', 'marcar', { v: 'Lo tomaste: ahora es tuyo' }) + boton('Devolver con plazo', 'toast', { m: 'Vuelve a su dueño con la fecha que pongas. Si vuelve a vencer, sube a la Directiva.' }) + '</div>' + ruta(c.ruta, 2, c.id) + '</div>';
+  }).join('');
+  const dir = '<div class="fila" style="color:var(--s500)"><div class="que"><b style="color:var(--s800)">Ajuste de más de RD$25,000</b> <span class="num" style="margin-left:6px">−20 fardos</span><div class="det">PAÑALES CINTURIN #5 (XL) 12X18 · FARDOS</div><div class="det">Lo subiste hace 2 días</div></div><span class="monto num" style="color:var(--s800)">RD$ 32,000</span></div>' +
+    '<div class="fila" style="color:var(--s500)"><div class="que"><b style="color:var(--s800)">Compras sin recepción en el WMS</b> <span class="num" style="margin-left:6px">' + REAL.espera.casos + ' casos</span><div class="det">Esperan una sola decisión de política · la más vieja, hace ' + REAL.espera.dias + ' días</div><div class="det">Dato real del cierre de hoy</div></div><span class="monto num" style="color:var(--s800)">' + REAL.espera.rd + '</span></div>';
+  return cabeza('Sucursal <b>202</b> · con montos') +
+    titular('Martes 24 de noviembre · Sucursal 202', 'Hoy tienes 4 firmas y 2 casos que te subieron por vencidos.', [
+      ['Esperan tu firma', 4, 'RD$ 43,100 en total', 'c-azul'], ['Subieron por vencidos', 2, 'sin atender a tiempo', 'c-rojo'], ['En la Directiva', 2, '1 ajuste y 1 política de compras']]) +
+    '<div class="dos"><div class="col-a">' +
+      caja('Esperan tu firma', 4, 'Firmas hasta RD$25,000 y lo que el Encargado de Almacén contó', firmas, { tonoCuenta: 'c-azul' }) +
+      caja('Subieron por vencidos', 2, 'Tómalo o devuélvelo con un plazo nuevo', sub, { tonoCuenta: 'c-rojo' }) +
+      caja('Esperando a la Directiva', 2, '', dir) +
+    '</div><aside class="col-b">' +
+      caja('El dinero de la 202', '', '', '<div class="meta"><span>Pérdida abierta<br><span class="chico mut">25 casos</span></span><span class="der"><span class="v num c-perdida">' + e.perdida + '</span></span></div>' +
+        '<div class="meta"><span>Por cerrar · no es pérdida<br><span class="chico mut">16 casos de documentos pendientes</span></span><span class="der"><span class="v num">' + e.porCerrar + '</span></span></div>', { sub: 'Cierre de hoy. Van siempre por separado' }) +
+      caja('La 202 frente a la meta', '', '', meta('Merma neta sobre lo contado', e.merma, m.merma) + meta('Exactitud del primer conteo', e.exactitud, m.exactitud) +
+        meta('Líneas dentro de la tolerancia', e.tolerancia, m.tolerancia) + meta('Casos críticos vencidos', e.critVenc, m.vencidos) + meta('Casos con responsable', '0 %', m.responsable),
+        { sub: 'Línea base dic-25 a nov-26 y cierre de hoy' }) +
+      caja('Quién firma qué', '', '', escalera(5, true), { sub: 'Si un caso vence, sube al nivel siguiente. La firma va por monto.' }) +
+    '</aside></div>';
+}
+
+/* ── 6 · Directiva ── */
+function vistaDirectiva() {
+  const m = REAL.metas;
+  const dec = EJ.decisiones.map(function (d) {
+    return '<div class="fila"><div class="que"' + (d.ruta != null ? ' data-a="historia" data-id="' + d.id + '" style="cursor:pointer"' : '') + '><b>' + d.que + '</b>' + (d.real ? ' ' + pill('Dato real', 'verde') : '') +
+      '<div class="det">' + d.det + '</div><div class="det">' + d.origen + '</div></div><span class="monto num" style="font-size:18px;min-width:130px">' + d.monto + '</span>' +
+      (d.firmar ? '<div class="acc">' + boton('Aprobar', 'marcar', { v: 'Aprobado' }, 'pri') + boton('Rechazar', 'marcar', { v: 'Rechazado: vuelve a quien lo propuso' }) + '</div>'
+                : boton('Revisar y decidir', 'toast', { m: 'Abre el detalle con la evidencia. La decisión queda anotada con quién y cuándo.' })) + (d.ruta != null ? ruta(d.ruta, 3, d.id) : '') + '</div>';
+  }).join('');
+  const filas = ['101', '202', '203'].map(function (k) {
+    const s = REAL.edificio[k];
+    return '<tr class="num"><th scope="row">' + s.nombre + '</th><td style="font-weight:700" class="' + (s.mermaBien ? 'c-verde' : 'c-perdida') + '">' + s.merma + '</td><td>' + s.perdida + '</td><td>' + s.porCerrar + '</td>' +
+      '<td>' + s.exactitud + '</td><td>' + s.tolerancia + '</td><td>' + s.critVenc + '</td><td>0 %</td></tr>';
+  }).join('');
+  const tope = REAL.dinero[0][1];
+  const dinero = REAL.dinero.map(function (d) {
+    return '<div class="dinero"><div class="l"><span style="min-width:0">' + d[0] + '</span><span class="num" style="flex:0 0 auto">−RD$ ' + Math.round(d[1] / 1000) + ' mil</span></div>' +
+      '<div class="b"><i style="width:' + Math.round(d[1] / tope * 100) + '%"></i></div><small>' + d[2] + ' líneas ajustadas en el año</small></div>';
+  }).join('');
+  const maxMes = 1195326;
+  const meses = REAL.meses.map(function (x) {
+    const v = x[1], a = Math.abs(v), alto = Math.max(2, Math.round(a / maxMes * 150));
+    const etq = a >= 500000 ? (v < 0 ? '−' : '+') + (a >= 1000000 ? (a / 1000000).toFixed(1) + 'M' : Math.round(a / 1000) + 'k') : '';
+    return '<div class="m"><div class="pos">' + (v > 0 ? '<i style="height:' + alto + 'px"></i>' : '') + '</div><div class="eje"></div><div class="neg">' + (v < 0 ? '<i style="height:' + alto + 'px"></i>' : '') + '</div>' +
+      '<div class="e num">' + etq + '</div><div class="n">' + x[0] + '</div></div>';
+  }).join('');
+  return cabeza('Todas las sucursales · con montos') +
+    titular('Martes 24 de noviembre · todas las sucursales', 'El 202 y el 203 pierden entre 6 % y 8 % de lo que cuentan. El 101 está en +0.2 %.') +
+    '<section class="montos" aria-label="Montos">' +
+      '<div><div class="r">Pérdida abierta</div><div class="v num c-perdida">' + REAL.perdida.rd + '</div><div class="s">' + REAL.perdida.casos + ' casos abiertos</div></div>' +
+      '<div><div class="r">Por cerrar · no es pérdida</div><div class="v num">' + REAL.porCerrar.rd + '</div><div class="s">' + REAL.porCerrar.casos + ' casos de documentos y ajustes pendientes</div></div>' +
+      '<div><div class="r">Merma neta del año</div><div class="v num">' + REAL.merma.neto + '</div><div class="s">Faltantes ' + REAL.merma.faltantes + ' · sobrantes ' + REAL.merma.sobrantes + ' · dic-25 a nov-26</div></div></section>' +
+    '<div class="dos"><div class="col-a">' +
+      caja('Esperan tu decisión', EJ.decisiones.length, '', dec, { tonoCuenta: 'c-azul', sub: 'Ajustes de más de RD$25,000, pérdidas confirmadas, casos que vencieron en todos los niveles y las compras del 202' }) +
+      caja('Por sucursal', '', '', '<div class="rueda"><table style="min-width:640px"><thead><tr><th scope="col">Sucursal</th><th scope="col">Merma<br>neta</th><th scope="col">Pérdida<br>abierta</th><th scope="col">Por<br>cerrar</th>' +
+        '<th scope="col">Exactitud<br>1er conteo</th><th scope="col">En<br>tolerancia</th><th scope="col">Críticos<br>vencidos</th><th scope="col">Con<br>responsable</th></tr></thead><tbody>' + filas +
+        '<tr class="pie num"><th scope="row">Meta</th><td>' + m.merma + '</td><td>—</td><td>—</td><td>' + m.exactitud + '</td><td>' + m.tolerancia + '</td><td>' + m.vencidos + '</td><td>' + m.responsable + '</td></tr></tbody></table></div>',
+        { sub: 'Línea base dic-25 a nov-26; casos y dinero del cierre de hoy' }) +
+    '</div><aside class="col-b" style="flex-basis:360px">' +
+      caja('Dónde se va el dinero', '', '', dinero + '<div style="height:8px"></div>', { sub: 'Las 20 líneas más grandes explican el 65 % del faltante' }) +
+      caja('Ajuste neto por mes', '', '', '<figure role="img" aria-label="Ajuste neto por mes, de diciembre de 2025 a noviembre de 2026. Casi todos los meses son negativos; febrero es el peor con menos 1.2 millones y septiembre el segundo con menos 530 mil." style="margin:0"><div class="meses">' + meses + '</div></figure>',
+        { sub: 'Febrero solo fue −RD$ 1.2 M; septiembre, −RD$ 530 mil' }) +
+    '</aside></div>' +
+    '<p class="pie-nota">Todavía no se mide: citas de proveedores, conteo a ciegas y quién aprueba cada ajuste. Llegan con sus etapas. La foto diaria de cada indicador empieza en la etapa M4: a las 4 semanas se ve la tendencia.</p>';
+}
+
+/* ── 7 · Admin · Repartir ── */
+const DUENOS = ['Encargado de Almacén 101', 'Encargado de Almacén 202', 'Encargado de Almacén 203', 'Asistente 101', 'Asistente 202', 'Asistente 203',
+  'Responsable de Compras', 'Responsable de Facturación', 'Responsable de Despacho', 'Coordinador de BI'];
+function vistaRepartir() {
+  const edif = ['101', '202', '203'];
+  let conDueno = 0, celdasSin = 0, casosMarcados = 0, nMarcadas = 0, rezagoListo = true;
+  REAL.areas.forEach(function (a) { edif.forEach(function (k) {
+    const id = a.id + '-' + k, c = a.c[k];
+    if (estado.duenos[id]) conDueno += c[0] - c[1]; else { celdasSin++; if (c[1] > 0) rezagoListo = false; }
+    if (estado.marcadas[id]) { nMarcadas++; casosMarcados += c[0] - c[1]; }
+  }); });
+  const tandaHecha = estado.tanda;
+  const sinDueno = REAL.casos - conDueno - (tandaHecha ? REAL.rezago - 1 : 0);
+  const cuadro = '<div class="h">Área</div>' + edif.map(function (k) { return '<div class="h">' + REAL.edificio[k].nombre + ' <span class="num">· ' + REAL.edificio[k].casos + '</span></div>'; }).join('') +
+    REAL.areas.map(function (a) {
+      return '<div class="area"><b>' + a.n + '</b><small>' + a.q + '</small></div>' + edif.map(function (k) {
+        const id = a.id + '-' + k, c = a.c[k], d = estado.duenos[id];
+        return '<div class="celda' + (estado.marcadas[id] ? ' marcada' : '') + '" data-a="celda" data-id="' + id + '" role="button" aria-pressed="' + (estado.marcadas[id] ? 'true' : 'false') + '">' +
+          '<input type="checkbox" tabindex="-1" aria-label="Marcar ' + a.n + ' ' + REAL.edificio[k].nombre + '"' + (estado.marcadas[id] ? ' checked' : '') + '>' +
+          '<div class="c num">' + c[0] + ' <small>' + (c[0] === 1 ? 'caso' : 'casos') + '</small></div>' +
+          '<div class="v num">' + (c[1] ? c[1] + ' de rezago · ' : '') + (c[2] ? 'el más viejo: ' + c[2] + ' días hábiles' : 'de hoy') + '</div>' +
+          '<span class="d' + (d ? ' con' : '') + '">' + (d || 'Sin dueño') + '</span></div>';
+      }).join('');
+    }).join('');
+  const f = REAL.flujo, tope = 54;
+  const dias = f.dias.map(function (x) {
+    return '<div class="d"><div class="par"><i class="a" style="height:' + Math.round(x[1] / tope * 78) + 'px" title="Nacen ' + x[1] + '"></i><i class="b" style="height:' + Math.round(x[2] / tope * 78) + 'px" title="Se cierran ' + x[2] + '"></i></div><small class="num">' + x[0] + '</small></div>';
+  }).join('');
+  return cabeza('Todos los almacenes · solo usuarios 1 y 2') +
+    titular('Martes 24 de noviembre · repartir', (sinDueno === 1 ? '1 caso' : sinDueno + ' casos') + ' sin dueño: ' + (REAL.delDia - conDueno) + ' del día a día y ' + (tandaHecha ? 1 : REAL.rezago) + ' de rezago.', [
+      ['Sin dueño', sinDueno, 'de ' + REAL.casos + ' casos abiertos', sinDueno ? 'c-azul' : 'c-verde'], ['Celdas sin dueño', celdasSin, 'de 18: área por almacén'], ['Rezago', tandaHecha ? 'Repartido' : REAL.rezago, 'más de 10 días hábiles']]) +
+    '<div class="dos"><div class="col-a">' +
+      '<section class="caja"><div class="tit"><h3>Dueños por área y almacén</h3><span class="chico mut">Toca las celdas para marcarlas. El dueño recibe lo del día a día y lo que nazca</span></div>' +
+        '<div class="rueda"><div class="cuadro">' + cuadro + '</div></div>' +
+        '<div class="bloque"><b class="num">' + nMarcadas + ' ' + (nMarcadas === 1 ? 'celda' : 'celdas') + ' · ' + casosMarcados + ' casos</b><label for="dueno" class="mut">Asignar a</label>' +
+          '<select class="campo" id="dueno">' + DUENOS.map(function (o) { return '<option>' + o + '</option>'; }).join('') + '</select>' +
+          '<button type="button" class="btn pri" data-a="repartir"' + (nMarcadas ? '' : ' disabled') + '>Asignar en bloque</button>' +
+          '<span class="chico mut" style="flex:1 1 100%">Personas de ejemplo. En el WMS sale el nombre de cada persona; la lista de dueños todavía falta.</span></div></section>' +
+      '<section class="caja punteada pad"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px">' +
+        '<div style="flex:1 1 380px;min-width:0"><h3 style="font-size:16px">La tanda del rezago <span class="num mut">' + REAL.rezago + '</span></h3>' +
+        '<p class="mut" style="font-size:14px;margin-top:4px">Casos de más de 10 días hábiles: 85 del 101 y 102, 47 del 202, 73 del 203 y 1 sin almacén. Se reparten de una vez a los dueños de cada celda, con plazo propio, y no disparan avisos de vencido.</p></div>' +
+        '<div class="acc"><label for="plazo-tanda" class="chico mut">Plazo de la tanda</label><input class="campo num" id="plazo-tanda" value="por decidir" size="11">' +
+        '<button type="button" class="btn pri" data-a="tanda"' + (rezagoListo && !tandaHecha ? '' : ' disabled') + '>' + (tandaHecha ? 'Tanda repartida' : 'Repartir la tanda') + '</button></div></div>' +
+        (rezagoListo ? '' : '<p class="chico mut" style="margin-top:8px">Se enciende cuando todas las celdas con rezago tengan dueño.</p>') + '</section>' +
+    '</div><aside class="col-b">' +
+      caja('Cómo se mueve', '', '', '<div class="flujo"><div><b class="num">' + f.porDia.nacen + '</b><span>casos nacen por día hábil</span></div><div><b class="num">' + (f.porDia.nacen - f.porDia.quedan) + '</b><span>se cierran solos: la revisión deja de encontrar el problema</span></div>' +
+        '<div><b class="num">' + f.porDia.quedan + '</b><span>quedan y necesitan dueño</span></div></div><div class="dias">' + dias + '</div>' +
+        '<div class="leyenda"><span><i style="background:var(--s400)"></i>Nacen</span><span><i style="background:var(--azul)"></i>Se cierran</span></div>', { sub: 'Últimos 10 días hábiles · cierre de hoy' }) +
+      caja('Lo que no se reparte aquí', '', '', '<div class="fila simple"><span style="font-size:14px">Esperan a la Directiva<br><span class="chico mut">Compras del 202 sin recepción en el WMS</span></span><b class="num">' + REAL.espera.casos + '</b></div>' +
+        '<div class="fila simple"><span style="font-size:14px">Sin almacén<br><span class="chico mut">Un préstamo sin saldar: se asigna a mano</span></span><b class="num">1</b></div>') +
+    '</aside></div>';
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   PINTAR Y BOTONES
+   ════════════════════════════════════════════════════════════════════════════ */
+const PINTORES = { operario: vistaOperario, asistente: vistaAsistente, encargado: vistaEncargado, coordinador: vistaCoordinador, sucursal: vistaSucursal, directiva: vistaDirectiva, repartir: vistaRepartir };
+
+function pintarMarco() {
+  const v = VISTAS.filter(function (x) { return x.id === estado.vista; })[0];
+  document.getElementById('vercomo').innerHTML = '<span class="rot">Ver como · solo en la maqueta</span>' + VISTAS.map(function (x) {
+    return '<button type="button" data-a="ver" data-id="' + x.id + '"' + (x.id === estado.vista ? ' aria-current="page"' : '') + '>' + x.n + '</button>'; }).join('');
+  const grupo = function (titulo, claves) {
+    const visibles = claves.filter(function (k) { return v.menu.indexOf(k) >= 0; });
+    if (!visibles.length) return '';
+    return '<span class="eti">' + titulo + '</span>' + visibles.map(function (k) {
+      return '<a' + (k === 'mando' ? ' class="activo"' : '') + '><i class="fa-solid ' + MENU[k][0] + '"></i><span>' + MENU[k][1] + '</span></a>'; }).join('');
+  };
+  document.getElementById('lateral').innerHTML =
+    '<div class="marca"><div class="logo"><i class="fa-solid fa-boxes-stacked"></i></div><div><b>WMS DPE</b><small>Unified V15.3</small></div></div>' +
+    '<div class="alm"><span class="eti">Almacén Activo</span><div>' + v.alm + '</div></div>' +
+    '<nav>' + grupo('Análisis', ['dashboard', 'mando']) + grupo('Operaciones Piso', ['recepcion', 'ciclico', 'tareas']) + grupo('Administración', ['monitor', 'logistica']) +
+      grupo('Usuarios', ['usuarios']) + '<span class="eti">Ayuda</span><a><i class="fa-solid fa-book-open"></i><span>Manual</span></a></nav>' +
+    '<div class="yo"><div class="av">' + v.yo[0].charAt(0) + '</div><div><b>' + v.yo[0] + '</b><small>' + v.yo[1] + '</small></div></div>';
+  document.body.classList.toggle('ver-operario', estado.vista === 'operario');
+}
+function pintar() { pintarMarco(); document.getElementById('principal').innerHTML = PINTORES[estado.vista](); }
+function verComo(id) { estado.vista = id; estado.abierta = null; cerrar(); pintar(); window.scrollTo(0, 0); }
+
+let relojAviso = null;
+function aviso(m) {
+  const a = document.getElementById('aviso');
+  a.textContent = m; a.classList.remove('oculto');
+  clearTimeout(relojAviso); relojAviso = setTimeout(function () { a.classList.add('oculto'); }, 4200);
+}
+function cerrar() { document.getElementById('ventana').classList.add('oculto'); document.getElementById('velo').classList.add('oculto'); }
+function historia(id) {
+  const h = HISTORIAS[id]; if (!h) return;
+  document.getElementById('ventana').innerHTML = '<button type="button" class="x" data-a="cerrar" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>' +
+    '<h3>' + h.titulo + '</h3><p class="mut chico" style="margin-top:2px">' + h.sub + '</p>' +
+    '<p class="chico" style="margin-top:14px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--s500)">Cómo subió este caso</p>' +
+    '<ol class="pasos">' + h.pasos.map(function (p) { return '<li class="' + p[0] + '"><b>' + p[1] + '</b><span>' + p[2] + '</span></li>'; }).join('') + '</ol>' +
+    '<p class="chico mut">Caso de ejemplo. Un caso vencido sube solo al nivel siguiente y el que lo recibe se entera por el bot: «Te subió un caso vencido».</p>';
+  document.getElementById('ventana').classList.remove('oculto'); document.getElementById('velo').classList.remove('oculto');
+}
+
+const ACCIONES = {
+  ver: function (d) { verComo(d.id); },
+  toast: function (d) { aviso(d.m); },
+  cerrar: function () { cerrar(); },
+  historia: function (d) { historia(d.id); },
+  pila: function () { estado.pila = !estado.pila; pintar(); },
+  /* Vista 2 */
+  asignar: function (d) { const s = document.getElementById('asig-' + d.i); estado.asignados[d.i] = s.value; pintar(); aviso('Asignado a ' + s.value + '. Le sale en «Mi día».'); },
+  /* Vista 3 */
+  abrir: function (d) { estado.abierta = d.id ? { id: d.id, accion: d.accion } : null; pintar(); },
+  firmar: function (d) { E3.firmas.forEach(function (x) { if (x.id === d.id) x.hecha = d.v; }); pintar(); aviso(d.v + '. Queda anotado quién firmó y cuándo.'); },
+  hacer: function (d) {
+    const c = E3.resolver.filter(function (x) { return x.id === d.id; })[0]; if (!c) return;
+    if (d.que === 'sic') {
+      const doc = document.getElementById('f-doc').value.trim();
+      if (!doc) { aviso('Falta el número del documento del SIC.'); return; }
+      E3.comprobando.push({ que: 'Ajustado en el SIC', det: c.det + ' · doc ' + doc });
+      aviso('Guardado. Nadie cierra a mano: lo comprueba la revisión de las ' + REAL.siguiente + '.');
+    } else if (d.que === 'recontar') {
+      const q = document.getElementById('f-quien').value;
+      E3.comprobando.push({ que: 'Recuento pedido a ' + q, det: c.det + ' · a ciegas' });
+      aviso('Recuento pedido a ' + q + '. Le sale en «Mi día».');
+    } else {
+      const mo = document.getElementById('f-motivo').value;
+      E3.fuera.push({ id: 'j-' + c.id, que: 'Justificado: ' + mo.toLowerCase(), dif: c.dif, det: c.det, donde: 'Espera la firma de otra persona' });
+      aviso('Enviado a firma. Tú justificas; lo aprueba otra persona.');
+    }
+    E3.resolver = E3.resolver.filter(function (x) { return x.id !== d.id; });
+    estado.abierta = null; pintar();
+  },
+  /* Vistas 4, 5 y 6: la fila queda marcada */
+  marcar: function (d, b) { const f = b.closest('.fila'); f.classList.add('hecha'); f.querySelector('.acc').innerHTML = '<span class="chico"><i class="fa-regular fa-circle-check c-verde"></i> ' + esc(d.v) + '</span>'; aviso(d.v + '. Queda anotado quién y cuándo.'); },
+  /* Vista 7 */
+  celda: function (d) { if (estado.marcadas[d.id]) delete estado.marcadas[d.id]; else estado.marcadas[d.id] = true; pintar(); },
+  repartir: function () {
+    const q = document.getElementById('dueno').value, ids = Object.keys(estado.marcadas);
+    ids.forEach(function (id) { estado.duenos[id] = q; }); estado.marcadas = {}; pintar();
+    aviso(ids.length + (ids.length === 1 ? ' celda asignada' : ' celdas asignadas') + ' a ' + q + '. Lo del día a día ya es suyo; el rezago va en la tanda.');
+  },
+  tanda: function () { estado.tanda = true; pintar(); aviso('Tanda repartida: cada dueño recibe su rezago con el plazo de la tanda, sin avisos de vencido.'); }
+};
+document.addEventListener('click', function (ev) {
+  const b = ev.target.closest('[data-a]');
+  if (!b) return;
+  const f = ACCIONES[b.dataset.a];
+  if (f) f(b.dataset, b);
+});
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cerrar(); });
+
+const pedida = (location.hash || '').replace('#', '');
+if (PINTORES[pedida]) estado.vista = pedida;
+pintar();
 </script>
 </body>
 </html>
