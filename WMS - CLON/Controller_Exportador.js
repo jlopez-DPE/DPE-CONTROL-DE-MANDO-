@@ -31,8 +31,9 @@
  */
 
 var EXPORT_PREFIJO = 'WMS_';
-// La bitácora del acceso (quién entró, quién pidió un código) tampoco es dato del WMS, ni el avance de cada quien en el manual.
-var EXPORT_HOJAS_FUERA = { 'WMS_Dashboard_Cache': true, 'WMS_Log_Accesos': true, 'WMS_Capacitacion': true };
+// La bitácora del acceso (quién entró, quién pidió un código) tampoco es dato del WMS, ni el avance de cada quien en el manual,
+// ni la bitácora de «Usuarios y roles» (24/11/2026: al llegar sin declarar, el cierre rechazó la instantánea entera desde el 23/11).
+var EXPORT_HOJAS_FUERA = { 'WMS_Dashboard_Cache': true, 'WMS_Log_Accesos': true, 'WMS_Capacitacion': true, 'WMS_Usuarios_Cambios': true };
 // Lo que el motor local publica en el libro (indicadores, productos, UOM,
 // calibracion, bitacora) no es dato del WMS: es su propia salida. Copiarlo de
 // vuelta seria darle la vuelta al circulo, y ademas ninguna regla lo lee.

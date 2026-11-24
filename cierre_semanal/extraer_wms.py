@@ -100,7 +100,10 @@ OPCIONALES = {"WMS_Cruces_Frecuentes", "WMS_Expediente_Acciones", "WMS_Config",
 # Lo que no se copia nunca, por hoja.
 PROHIBIDAS = {"WMS_Usuarios": {"Password"}}
 # Cache del propio WMS: no es dato, es un sobrante de pantalla.
-IGNORAR = {"WMS_Dashboard_Cache"}
+# WMS_Usuarios_Cambios (24/11/2026): la bitácora de la pestaña «Usuarios y roles» (quién cambió el rol, las pantallas o
+# el correo de quién). Es administración, no inventario: ninguna regla la lee. Desde el 23/11 a las 15:43 llegaba en la
+# instantánea, sin declarar, y la carga rechazaba la instantánea entera (el WMS quedó congelado en el cierre).
+IGNORAR = {"WMS_Dashboard_Cache", "WMS_Usuarios_Cambios"}
 
 
 # Una fecha con hora, sin zona horaria: '2026-07-17 11:14:26' o con decimales de
@@ -203,6 +206,8 @@ def leer_instantanea(archivo):
         datos = json.load(f)
     hojas, totales = {}, {}
     for nombre, d in datos.get("hojas", {}).items():
+        if nombre in IGNORAR:            # 24/11/2026: antes solo el export las saltaba; la instantánea las traía y fallaba
+            continue
         hojas[nombre] = ([_celda(c) for c in d.get("columnas", [])],
                          [[_celda(v) for v in fila] for fila in d.get("filas", [])])
         totales[nombre] = d.get("total")

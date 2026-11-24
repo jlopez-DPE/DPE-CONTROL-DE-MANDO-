@@ -414,7 +414,9 @@ with B.conexion(autocommit=False) as con:
         fer = [x for x in r if x["fuente"] == "FERIADOS"]
         debe(len(fer) == 2 and all(x["nivel"] == "ok" for x in fer), "con los feriados de 2027 en los dos calendarios: bien (%s)" % " · ".join(x["detalle"] for x in fer))
         (carpeta / "almacenes.json").write_text(json.dumps({"feriados": ["2026-12-25"]}), encoding="utf-8")
-        cur.execute("UPDATE ctl.calendario_operativo SET es_feriado = 0 WHERE fecha = '2027-01-01'")
+        # «Sin los de 2027» son TODOS los de 2027: desde el 19/11 el calendario real trae los doce, y quitar solo el 1 de enero
+        # lo dejaba llegando a 2027 (el banco falló el 24/11 sin que nada del cierre cambiara). Se deshace con el rollback.
+        cur.execute("UPDATE ctl.calendario_operativo SET es_feriado = 0 WHERE fecha >= '2027-01-01'")
         fer = [x for x in S.revisar_recepcion(cur, dt.datetime(2026, 11, 10, 10, 0), lambda: {"ok": True, "alertas": []}, carpeta) if x["fuente"] == "FERIADOS"]
         debe(all(x["nivel"] == "avisa" and "2027" in x["detalle"] for x in fer), "sin los de 2027, avisan los dos: recepción y el calendario del cierre")
         todo = S.revisar(cur, AHORA + dt.timedelta(minutes=125), lambda: {"ok": True, "alertas": []})
