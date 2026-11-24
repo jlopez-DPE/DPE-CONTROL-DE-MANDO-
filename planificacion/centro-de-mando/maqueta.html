@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centro de mando · maqueta</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+  body { font-family: Inter, system-ui, sans-serif; }
+  .chip { cursor: pointer; white-space: nowrap; }
+  .chip.on { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+  .chip.on .cta { color: #c7d2fe; }
+  .fila:hover { background: #f8fafc; cursor: pointer; }
+  .tab { cursor: pointer; border-bottom: 3px solid transparent; }
+  .tab.on { border-color: #4f46e5; color: #312e81; }
+  .tarjeta { cursor: pointer; }
+  .tarjeta.on { box-shadow: 0 0 0 2px #4f46e5; }
+  .ver button.on { background: #92400e; color: #fff; }
+  .paso { position: relative; padding-left: 2.25rem; padding-bottom: 1.1rem; }
+  .paso:before { content: ''; position: absolute; left: .68rem; top: 1.5rem; bottom: 0; width: 2px; background: #e2e8f0; }
+  .paso:last-child:before { display: none; }
+  .paso .punto { position: absolute; left: 0; top: 0; width: 1.45rem; height: 1.45rem; border-radius: 9999px; display: grid; place-items: center; font-size: .65rem; }
+  .burbuja { background: #fff; border-radius: 14px 14px 14px 4px; padding: .6rem .75rem; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+  .tel { background: #b6c9d6; border-radius: 26px; padding: 14px 12px; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+<div class="bg-amber-100 text-amber-900 text-xs py-1.5 px-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+  <span><b>Maqueta.</b> Las cuentas son las del cierre de hoy (24/11, 12:08). Los documentos, proveedores y cantidades de cada caso son de ejemplo. Nada se guarda.</span>
+  <span class="ver inline-flex items-center gap-1">Ver como:
+    <span class="inline-flex border border-amber-700 rounded-md overflow-hidden">
+      <button class="px-2 py-0.5 on" data-ver="admin" onclick="verComo('admin')">Admin</button>
+      <button class="px-2 py-0.5" data-ver="enc" onclick="verComo('enc')">Encargado del 203</button>
+      <button class="px-2 py-0.5" data-ver="ger" onclick="verComo('ger')">Gerencia</button>
+    </span>
+  </span>
+</div>
+
+<div class="flex min-h-screen">
+  <aside class="w-60 bg-slate-900 text-slate-400 flex-shrink-0 hidden md:block">
+    <div class="px-5 py-5 flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-blue-600 grid place-items-center text-white"><i class="fa-solid fa-cubes"></i></div><div><p class="text-white font-bold">WMS DPE</p><p class="text-[10px]">UNIFIED</p></div></div>
+    <nav class="px-3 text-sm">
+      <p class="px-4 pt-2 pb-2 text-[10px] font-bold text-slate-600 uppercase">Análisis</p>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-chart-pie w-5"></i>Dashboard</a>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-slate-800 text-white border-l-2 border-blue-500"><i class="fa-solid fa-tower-observation w-5 text-blue-400"></i>Centro de mando</a>
+      <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase">Operaciones piso</p>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-list-check w-5"></i>Mis tareas</a>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-dolly w-5"></i>Recepción</a>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-rotate w-5"></i>Conteo cíclico</a>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-desktop w-5"></i>Monitor Global</a>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-truck-fast w-5"></i>Logística & Cierre</a>
+      <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase">Ayuda</p>
+      <a class="flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-book-open w-5"></i>Manual</a>
+    </nav>
+  </aside>
+
+  <main class="flex-1 p-4 md:px-8 md:py-6 max-w-6xl">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-2xl font-black">Centro de mando</h2>
+        <p class="text-xs text-slate-500"><i class="fa-regular fa-clock mr-1"></i>Revisado hoy a las 12:08 · se revisa solo cada 30 minutos</p>
+      </div>
+      <label class="text-xs text-slate-500">Almacén
+        <select id="alm" onchange="estado.alm = this.value; pintar()" class="ml-1 border border-slate-200 rounded-lg px-2 py-1.5 text-sm bg-white text-slate-800">
+          <option value="todos">Todos</option><option value="101">101 y 102</option><option value="202">202</option><option value="203">203</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="flex gap-6 border-b border-slate-200 mt-4 text-sm font-bold text-slate-400">
+      <div class="tab on pb-2" data-tab="casos" onclick="tab('casos')">Casos</div>
+      <div class="tab pb-2" data-tab="dia" onclick="tab('dia')">Mi día</div>
+      <div class="tab pb-2" data-tab="ind" onclick="tab('ind')">Indicadores</div>
+      <div class="tab pb-2 ml-auto font-normal" data-tab="bot" onclick="tab('bot')"><i class="fa-brands fa-telegram mr-1"></i>Lo que manda el bot <span class="text-[10px]">(solo en la maqueta)</span></div>
+    </div>
+
+    <!-- ══ Casos ══ -->
+    <section id="t-casos" class="pt-4">
+      <div class="grid grid-cols-3 gap-3 mb-3">
+        <div class="tarjeta bg-white rounded-2xl border border-slate-200 p-4" data-f="todos" onclick="filtro('todos')">
+          <p class="text-[11px] font-bold uppercase text-slate-400">Por atender</p>
+          <p class="text-3xl font-black" id="k-casos"></p><p class="text-xs text-slate-500" id="k-casos2"></p>
+        </div>
+        <div class="tarjeta bg-white rounded-2xl border border-slate-200 p-4" data-f="vencidos" onclick="filtro('vencidos')">
+          <p class="text-[11px] font-bold uppercase text-red-500">Vencidos</p>
+          <p class="text-3xl font-black text-red-600" id="k-venc"></p><p class="text-xs text-slate-500">críticos con más de 3 días</p>
+        </div>
+        <div class="tarjeta bg-white rounded-2xl border border-slate-200 p-4" data-f="sin" onclick="filtro('sin')">
+          <p class="text-[11px] font-bold uppercase text-slate-400">Sin responsable</p>
+          <p class="text-3xl font-black" id="k-sin"></p><p class="text-xs text-slate-500" id="k-sin2"></p>
+        </div>
+      </div>
+
+      <div id="franja" class="hidden mb-3 bg-indigo-50 border border-indigo-100 rounded-xl px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2"></div>
+
+      <div id="chips" class="flex flex-wrap gap-2 mb-3"></div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="text-[11px] uppercase text-slate-400 border-b">
+            <tr><th class="text-left px-4 py-2.5">Qué pasó</th><th class="text-left px-2 w-24">Almacén</th><th class="text-left px-2 w-28">Abierto hace</th><th class="text-left px-2 w-44">Responsable</th><th class="w-8"></th></tr>
+          </thead>
+          <tbody id="lista"></tbody>
+        </table>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-2" id="pie"></p>
+    </section>
+
+    <!-- ══ Mi día ══ -->
+    <section id="t-dia" class="pt-4 hidden">
+      <p class="text-sm text-slate-500 mb-3" id="dia-quien"></p>
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <p class="font-black mb-2"><i class="fa-solid fa-inbox text-indigo-500 mr-2"></i>Tus casos</p>
+          <ul id="dia-casos" class="divide-y text-sm"></ul>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <p class="font-black mb-2"><i class="fa-solid fa-clipboard-list text-teal-600 mr-2"></i>Conteos de tu almacén</p>
+          <ul id="dia-conteos" class="divide-y text-sm"></ul>
+        </div>
+        <div id="dia-aprobar-caja" class="bg-white rounded-2xl border border-slate-200 p-4 md:col-span-2">
+          <p class="font-black mb-2"><i class="fa-solid fa-user-check text-amber-600 mr-2"></i>Esperan tu aprobación</p>
+          <ul id="dia-aprobar" class="divide-y text-sm"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ Indicadores ══ -->
+    <section id="t-ind" class="pt-4 hidden">
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="text-[11px] uppercase text-slate-400 border-b">
+            <tr><th class="text-left px-4 py-2.5">Indicador</th><th class="w-24">101</th><th class="w-24">202</th><th class="w-24">203</th><th class="w-32 text-left px-3">Meta</th></tr>
+          </thead>
+          <tbody id="ind"></tbody>
+        </table>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-2">Línea base: diciembre de 2025 a noviembre de 2026. Los casos, del cierre de hoy. Cada día se guarda la foto: en 4 semanas se ve la tendencia.<br>Todavía no se pueden medir: citas de proveedores, conteo a ciegas y quién aprueba cada ajuste. Llegan con sus etapas.</p>
+    </section>
+
+    <!-- ══ El bot ══ -->
+    <section id="t-bot" class="pt-4 hidden">
+      <p class="text-sm text-slate-600 mb-4">El bot deja de mandar las listas largas. Solo <b>avisa</b> y <b>reparte</b>. El caso se trabaja aquí, en el WMS.</p>
+      <div class="grid md:grid-cols-3 gap-5">
+        <div>
+          <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Cada mañana, a cada responsable</p>
+          <div class="tel"><div class="burbuja text-sm leading-6">📋 <b>Inventario 203</b><br>12 casos · 4 críticos<br>El más viejo: 9 días
+            <div class="mt-2 border-t pt-2 text-center text-sky-600 font-bold">Abrir mi lista</div></div></div>
+        </div>
+        <div>
+          <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Cuando nace un crítico</p>
+          <div class="tel"><div class="burbuja text-sm leading-6">🔴 <b>Nuevo · 101</b><br>Compra sin recepción en el WMS<br>Proveedor 1 · 4 productos<br>Te toca: Logística 101
+            <div class="mt-2 border-t pt-2 text-center text-sky-600 font-bold">Ver el caso</div></div></div>
+        </div>
+        <div>
+          <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Cuando vence y nadie lo atendió</p>
+          <div class="tel space-y-2"><div class="burbuja text-sm leading-6">⏰ <b>Vence mañana · 203</b><br>Conteo con faltante sin ajustar<br>VASOS FOAM #12
+            <div class="mt-2 border-t pt-2 text-center text-sky-600 font-bold">Ver el caso</div></div>
+            <div class="burbuja text-sm leading-6">⬆️ <b>Sin atender · Logística 101</b><br>3 críticos vencidos<br><span class="text-slate-500">Aviso para el Admin</span>
+            <div class="mt-2 border-t pt-2 text-center text-sky-600 font-bold">Repartir</div></div></div>
+        </div>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-4">A lo más 4 avisos por persona al día. Lo demás espera en su lista de mañana. El PDF del final del día sigue igual.</p>
+    </section>
+  </main>
+</div>
+
+<!-- La ventana de un caso -->
+<div id="ventana" class="hidden fixed inset-0 bg-slate-900/40 z-50" onclick="if (event.target === this) cerrar()">
+  <div class="absolute right-0 top-0 h-full w-full max-w-xl bg-white shadow-2xl overflow-y-auto">
+    <div class="px-6 py-4 border-b flex items-start justify-between gap-3">
+      <div>
+        <p class="mb-1"><span id="v-nivel" class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full"></span> <span id="v-area" class="text-[10px] font-bold uppercase text-slate-400 ml-1"></span></p>
+        <p id="v-titulo" class="font-black text-lg leading-tight"></p>
+        <p id="v-sub" class="text-xs text-slate-500 mt-0.5"></p>
+      </div>
+      <button onclick="cerrar()" class="text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="px-6 py-4 text-sm">
+      <p id="v-texto" class="mb-3"></p>
+      <table class="w-full text-xs mb-1">
+        <thead class="text-[10px] uppercase text-slate-400 border-b"><tr id="v-cab"></tr></thead>
+        <tbody id="v-tabla"></tbody>
+      </table>
+      <p id="v-monto" class="text-xs text-slate-500 mb-4"></p>
+
+      <p class="text-[11px] font-bold text-slate-500 uppercase mb-3">Pasos</p>
+      <div id="v-pasos"></div>
+
+      <div class="flex flex-wrap gap-2 mt-2 pt-4 border-t">
+        <button class="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600"><i class="fa-solid fa-magnifying-glass mr-1"></i><span id="v-reporte"></span></button>
+        <button class="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600"><i class="fa-solid fa-folder-open mr-1"></i>Expediente del producto</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="aviso" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-sm px-4 py-2 rounded-lg shadow-lg z-50"></div>
+
+<script>
+// Las cuentas de verdad: casos por atender del cierre del 24/11/2026 a las 12:08, por edificio y por tipo.
+var CUENTAS = {"101":{"ajustes":{"casos":10,"criticos":3,"vencidos":3},"compras":{"casos":76,"criticos":45,"vencidos":42},"conteos":{"casos":23,"criticos":5,"vencidos":5},"despacho":{"casos":13,"criticos":7,"vencidos":7},"devoluciones":{"casos":4,"criticos":2,"vencidos":2},"existencias":{"casos":17,"criticos":9,"vencidos":8},"otros":{"casos":1,"criticos":1,"vencidos":1},"total":{"casos":146,"criticos":72,"vencidos":68},"traslados":{"casos":2,"criticos":0,"vencidos":0}},"202":{"ajustes":{"casos":7,"criticos":2,"vencidos":1},"compras":{"casos":10,"criticos":0,"vencidos":0},"conteos":{"casos":36,"criticos":24,"vencidos":24},"despacho":{"casos":3,"criticos":2,"vencidos":2},"existencias":{"casos":6,"criticos":2,"vencidos":2},"total":{"casos":63,"criticos":30,"vencidos":29},"traslados":{"casos":1,"criticos":0,"vencidos":0}},"203":{"ajustes":{"casos":3,"criticos":1,"vencidos":1},"compras":{"casos":15,"criticos":9,"vencidos":9},"conteos":{"casos":56,"criticos":23,"vencidos":23},"despacho":{"casos":3,"criticos":2,"vencidos":1},"existencias":{"casos":14,"criticos":7,"vencidos":2},"total":{"casos":92,"criticos":43,"vencidos":36},"traslados":{"casos":1,"criticos":1,"vencidos":0}},"todos":{"ajustes":{"casos":20,"criticos":6,"vencidos":5},"compras":{"casos":101,"criticos":54,"vencidos":51},"conteos":{"casos":115,"criticos":52,"vencidos":52},"despacho":{"casos":19,"criticos":11,"vencidos":10},"devoluciones":{"casos":4,"criticos":2,"vencidos":2},"existencias":{"casos":37,"criticos":18,"vencidos":12},"otros":{"casos":2,"criticos":1,"vencidos":1},"total":{"casos":302,"criticos":145,"vencidos":133},"traslados":{"casos":4,"criticos":1,"vencidos":0}}};
+var GRUPOS = [['todos', 'Todos'], ['compras', 'Compras'], ['conteos', 'Conteos'], ['existencias', 'Existencias'], ['ajustes', 'Ajustes'], ['despacho', 'Despacho'], ['devoluciones', 'Devoluciones'], ['traslados', 'Traslados']];
+var MOTIVOS = ['Error de digitación ya corregido', 'La mercancía está en otro código', 'Diferencia de unidad o empaque', 'Documento en trámite', 'Avería o merma registrada', 'Otro'];
+var GENTE = ['Logística 101', 'Compras', 'Inventario 101', 'Inventario 202', 'Inventario 203', 'Facturación', 'Despacho', 'Sistemas'];
+
+// Casos de ejemplo. El tipo, el almacén, el producto y los días salen de casos reales; documentos, proveedores y cantidades no.
+var CASOS = [
+  { id: 1, niv: 'c', g: 'compras', alm: '101', dias: 36, area: 'Logística', que: 'Compra sin recepción en el WMS', det: 'Entrada 10104xxx · Proveedor 1 · 4 productos',
+    texto: 'La compra entró al SIC el 02/10 y no tiene recepción en el WMS.', cab: ['Producto', 'En el SIC', 'En el WMS'],
+    tabla: [['ENV ALUM RECTANGULAR 2LB (PFl2L) 1/500', '40', '0'], ['ENV ALUM REDONDO 4OZ (PFI4R) 10/100', '25', '0'], ['FUNDA IMP TS #26 MP - FARDOS', '50', '0'], ['y 1 producto más', '', '']],
+    monto: 'RD$ 148,300', rep: 'Auditoría de recepciones', acc: ['wms', 'noes'] },
+  { id: 2, niv: 'c', g: 'compras', alm: '101', dias: 36, area: 'Compras', que: 'Recepción cancelada, pero la compra entró al SIC', det: 'CUCHARAS OPT 40X25 - CAJAS · Proveedor 2',
+    texto: 'La recepción del WMS se canceló, y la entrada del SIC quedó hecha por 500.', cab: ['Producto', 'En el SIC', 'En el WMS'],
+    tabla: [['CUCHARAS OPT 40X25 - CAJAS', '500', 'cancelada']], monto: 'RD$ 96,500', rep: 'Auditoría de recepciones', acc: ['contar', 'sic', 'noes'] },
+  { id: 3, niv: 'c', g: 'conteos', alm: '202', dias: 35, area: 'Inventario', que: 'Conteo con faltante que no llegó al SIC', det: 'PAÑALES CINTURIN #5 (XL) 12X18 - FARDOS · faltan 188.6',
+    texto: 'El conteo del 05/10 cerró con un faltante de 188.6 y en el SIC no hay ajuste.', cab: ['Producto', 'Había', 'Se contó', 'Falta'],
+    tabla: [['PAÑALES CINTURIN #5 (XL) MÁS DE 31 LB 12X18', '412.6', '224', '188.6']], monto: 'RD$ 301,700', rep: 'Cómo se cerró cada diferencia', acc: ['sic', 'contar', 'noes'] },
+  { id: 4, niv: 'c', g: 'existencias', alm: '202', dias: 34, area: 'Sistemas', que: 'La existencia no cuadra con el kardex', det: 'BAN ALUMINIO GRANDE PROFUNDA (PFIFP) 1/50 · 5 de diferencia',
+    texto: 'El SIC muestra 5 más de lo que suman sus movimientos.', cab: ['Producto', 'Existencia', 'Kardex', 'Diferencia'],
+    tabla: [['BAN ALUMINIO GRANDE PROFUNDA (PFIFP) 1/50', '37', '32', '5']], monto: 'RD$ 6,200', rep: 'Saldos negativos y descuadres', acc: ['sic', 'noes'] },
+  { id: 5, niv: 'c', g: 'despacho', alm: '101', dias: 32, area: 'Facturación', que: 'Despacho sin factura', det: 'Packing 10102xxx · ENVASES DE FOAM 16OZ y 1 más',
+    texto: 'Dos productos se cargaron en el packing del 08/10 y no tienen factura.', cab: ['Producto', 'Cargado', 'Facturado'],
+    tabla: [['ENVASES DE FOAM 16OZ (FB16) 20/25 - CAJA', '1', '0'], ['ENV RED TAMP EVIDNT ILOCK (PRNTE8) 1/240', '1', '0']], monto: 'RD$ 4,900', rep: 'Packing list y sobreventa', acc: ['sic', 'noes'] },
+  { id: 6, niv: 'c', g: 'ajustes', alm: '203', dias: 29, area: 'Inventario', que: 'Cruce de códigos que no cuadra', det: 'Ajuste 2030xxx · 5.8 de diferencia',
+    texto: 'Se bajó un código y se subió otro, pero las cantidades no son iguales.', cab: ['Producto', 'Salió', 'Entró'],
+    tabla: [['BANDEJAS 17S 1X500 PF - FARDOS', '20', ''], ['BANDEJAS DOBLE PEQ. (C-30) 4X125 PF', '', '14.2']], monto: 'RD$ 7,400', rep: 'Control de ajuste', acc: ['sic', 'contar', 'noes'] },
+  { id: 7, niv: 'c', g: 'devoluciones', alm: '101', dias: 25, area: 'Facturación', que: 'Devolución que reingresó otra cantidad', det: 'BANDEJAS CON DIVISIÓN (C/D) 2X100 PF · 79 de diferencia',
+    texto: 'La devolución dice una cantidad y al inventario entró otra.', cab: ['Producto', 'Devuelto', 'Reingresó'],
+    tabla: [['BANDEJAS CON DIVISIÓN (C/D) - 2X100 PF', '100', '21']], monto: 'RD$ 7,900', rep: 'Kardex detallado', acc: ['sic', 'contar', 'noes'] },
+  { id: 8, niv: 'c', g: 'conteos', alm: '203', dias: 12, area: 'Inventario', que: 'Conteo con faltante que no llegó al SIC', det: 'VASOS FOAM #12 40X25 PF - CAJAS · faltan 12',
+    texto: 'El conteo del 06/11 cerró con un faltante de 12 y en el SIC no hay ajuste.', cab: ['Producto', 'Había', 'Se contó', 'Falta'],
+    tabla: [['VASOS FOAM #12 40X25 PF - CAJAS', '96', '84', '12']], monto: 'RD$ 23,800', rep: 'Cómo se cerró cada diferencia', acc: ['sic', 'contar', 'noes'] },
+  { id: 9, niv: 'c', g: 'compras', alm: '203', dias: 9, area: 'Logística', que: 'Compra sin recepción en el WMS', det: 'Entrada 2030xxx · Proveedor 4 · 2 productos',
+    texto: 'La compra entró al SIC el 11/11 y no tiene recepción en el WMS.', cab: ['Producto', 'En el SIC', 'En el WMS'],
+    tabla: [['FUNDAS DE TANQUE EMPACADAS 30X5 MP', '200', '0'], ['FUNDAS PAPEL #4 20X100 - FARDOS', '60', '0']], monto: 'RD$ 71,000', rep: 'Auditoría de recepciones', acc: ['wms', 'noes'] },
+  { id: 10, niv: 'c', g: 'despacho', alm: '202', dias: 5, area: 'Despacho', que: 'Packing list abierto con mercancía reservada', det: 'Envío 2020xxx · 5 productos',
+    texto: 'El envío del 17/11 sigue abierto y mantiene reservada la mercancía.', cab: ['Producto', 'Reservado'],
+    tabla: [['PAÑALES CINTURIN #5 (XL) 12X18 - FARDOS', '5'], ['y 4 productos más', '']], monto: 'RD$ 38,000', rep: 'Packing list y sobreventa', acc: ['sic', 'noes'] },
+  { id: 11, niv: 'c', g: 'traslados', alm: '203', dias: 2, area: 'Traslados', que: 'Traslado sin recibir', det: 'CINTA ADHESIVA 2 PULG 90X72 - CAJAS · 3 cajas',
+    texto: 'Salió del 101 el 20/11 y el 203 no lo ha recibido.', cab: ['Producto', 'Salió', 'Recibido'],
+    tabla: [['CINTA ADHESIVA 2 PULG 90X72 - 12X6 WK', '3', '0']], monto: 'RD$ 8,600', rep: 'Seguimiento de traslados', acc: ['sic', 'noes'] },
+  { id: 12, niv: 'o', g: 'ajustes', alm: '203', dias: 6, area: 'Inventario', que: 'Ajuste manual que no se puede auditar', det: 'Ajuste 2030xxx · sin observación',
+    texto: 'El ajuste no dice por qué se hizo ni cita un conteo.', cab: ['Producto', 'Cantidad'],
+    tabla: [['ENVASES #4 60X50 PF - CAJAS', '−3']], monto: 'RD$ 2,100', rep: 'Control de ajuste', acc: ['sic', 'noes'] },
+  { id: 13, niv: 'o', g: 'compras', alm: '203', dias: 3, area: 'Compras', que: 'Compra registrada antes de llegar', det: 'Entrada 2030xxx · Proveedor 3',
+    texto: 'La entrada del SIC se hizo antes de que el almacén recibiera.', cab: ['Producto', 'En el SIC', 'En el WMS'],
+    tabla: [['S-80C WIPES CINTURIN 24X80 - CAJAS', '30', 'después']], monto: 'RD$ 54,000', rep: 'Auditoría de recepciones', acc: ['noes'] },
+  { id: 14, niv: 'o', g: 'compras', alm: '101', dias: 2, area: 'Logística', que: 'Logística no confirmó lo recibido', det: 'Recepción del 20/11 · Proveedor 1',
+    texto: 'El conteo está hecho, pero falta confirmar lo recibido en Logística.', cab: ['Producto', 'Pedido', 'Recibido'],
+    tabla: [['BANDEJAS SIN DIVISIÓN (S/D) 2X100 PF', '120', 'sin confirmar']], monto: 'RD$ 31,000', rep: 'Auditoría de recepciones', acc: ['wms', 'noes'] },
+  { id: 15, niv: 'o', g: 'conteos', alm: '203', dias: 1, area: 'Inventario', que: 'Conteo abierto', det: 'Cíclico del 23/11 · 14 productos',
+    texto: 'El conteo se creó ayer y nadie lo ha terminado.', cab: ['Conteo', 'Productos', 'Contados'],
+    tabla: [['Cíclico del 23/11', '14', '3']], monto: '', rep: 'Mis tareas', acc: ['wms'] },
+  { id: 16, niv: 'o', g: 'existencias', alm: '101', dias: 1, area: 'Despacho', que: 'La existencia no cuadra por un envío', det: 'Envío 10102xxx · 2 productos',
+    texto: 'Un envío descontó la mercancía y el kardex todavía no la muestra.', cab: ['Producto', 'Existencia', 'Kardex'],
+    tabla: [['VASOS FOAM #12 40X25 PF - CAJAS', '60', '64']], monto: 'RD$ 7,900', rep: 'Saldos negativos y descuadres', acc: ['sic', 'noes'] }
+];
+
+var estado = { ver: 'admin', alm: 'todos', g: 'todos', f: 'todos', abierto: null };
+var QUIEN = { admin: 'Admin', enc: 'Inventario 203', ger: 'Gerencia' };
+function $(id) { return document.getElementById(id); }
+function n(x) { return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+function verComo(v) {
+  estado.ver = v; estado.g = 'todos'; estado.f = 'todos';
+  estado.alm = v === 'enc' ? '203' : 'todos';
+  $('alm').value = estado.alm; $('alm').disabled = v === 'enc';
+  Array.prototype.forEach.call(document.querySelectorAll('.ver button'), function (b) { b.classList.toggle('on', b.dataset.ver === v); });
+  pintar(); pintarDia();
+}
+function tab(t) {
+  ['casos', 'dia', 'ind', 'bot'].forEach(function (x) { $('t-' + x).classList.toggle('hidden', x !== t); });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
+}
+function filtro(f) { estado.f = f; pintar(); }
+function grupo(g) { estado.g = g; pintar(); }
+
+function pintar() {
+  var c = CUENTAS[estado.alm], t = c.total;
+  var conDueno = CASOS.filter(function (x) { return x.resp && (estado.alm === 'todos' || x.alm === estado.alm); }).length;
+  $('k-casos').textContent = n(t.casos); $('k-casos2').textContent = n(t.criticos) + ' críticos';
+  $('k-venc').textContent = n(t.vencidos); $('k-sin').textContent = n(t.casos - conDueno);
+  $('k-sin2').textContent = conDueno ? conDueno + (conDueno === 1 ? ' ya tiene dueño' : ' ya tienen dueño') : 'hoy ninguno tiene dueño';
+  Array.prototype.forEach.call(document.querySelectorAll('.tarjeta'), function (b) { b.classList.toggle('on', b.dataset.f === estado.f && estado.f !== 'todos'); });
+
+  var fr = $('franja');
+  if (estado.ver === 'enc') fr.classList.add('hidden');
+  else {
+    fr.classList.remove('hidden');
+    fr.innerHTML = estado.ver === 'ger'
+      ? '<span><b>16 casos esperan tu decisión</b> · compras del 202 y de Optimar</span><span class="text-xs text-slate-500">Pérdida abierta: RD$ 989 mil en 71 casos · Por cerrar (no es pérdida): RD$ 10.6 M en 143</span>'
+      : '<span><b>16 casos esperan una decisión de gerencia</b> · compras del 202 y de Optimar</span><span class="text-indigo-600 font-bold text-xs">Ver</span>';
+  }
+
+  $('chips').innerHTML = GRUPOS.map(function (g) {
+    var k = g[0] === 'todos' ? t : c[g[0]]; if (!k) return '';
+    return '<span class="chip border border-slate-200 bg-white rounded-full px-3 py-1 text-xs font-bold ' + (estado.g === g[0] ? 'on' : '') + '" onclick="grupo(\'' + g[0] + '\')">' + g[1] +
+           ' <span class="cta font-normal text-slate-400">' + n(k.casos) + '</span></span>';
+  }).join('') + '<span class="chip border border-slate-200 bg-white rounded-full px-3 py-1 text-xs font-bold ml-auto ' + (estado.f === 'mios' ? 'on' : '') + '" onclick="filtro(estado.f === \'mios\' ? \'todos\' : \'mios\')"><i class="fa-solid fa-user mr-1"></i>Míos</span>';
+
+  var filas = CASOS.filter(function (x) {
+    if (estado.alm !== 'todos' && x.alm !== estado.alm) return false;
+    if (estado.g !== 'todos' && x.g !== estado.g) return false;
+    if (estado.f === 'vencidos' && !(x.niv === 'c' && x.dias > 3)) return false;
+    if (estado.f === 'sin' && x.resp) return false;
+    if (estado.f === 'mios' && x.resp !== QUIEN[estado.ver]) return false;
+    return !x.cerrado;
+  }).sort(function (a, b) { return (a.niv === b.niv ? b.dias - a.dias : (a.niv === 'c' ? -1 : 1)); });
+
+  $('lista').innerHTML = filas.map(function (x) {
+    var venc = x.niv === 'c' && x.dias > 3;
+    var resp = x.resp ? '<span class="inline-flex items-center gap-1 text-xs font-bold text-slate-700"><i class="fa-solid fa-user text-slate-400"></i>' + x.resp + '</span>' +
+                        (x.hecho ? '<br><span class="text-[11px] text-amber-600">' + ETAPA[x.hecho] + '</span>' : '')
+                     : '<span class="text-xs text-slate-400">Sin asignar</span>';
+    return '<tr class="fila border-b last:border-0" onclick="abrir(' + x.id + ')">' +
+      '<td class="px-4 py-2.5"><div class="flex items-start gap-2.5"><span class="mt-1.5 w-2.5 h-2.5 rounded-full flex-shrink-0 ' + (x.niv === 'c' ? 'bg-red-500' : 'bg-amber-400') + '" title="' + (x.niv === 'c' ? 'Crítico' : 'Observación') + '"></span>' +
+      '<div><p class="font-bold leading-tight">' + x.que + '</p><p class="text-xs text-slate-500">' + x.det + '</p></div></div></td>' +
+      '<td class="px-2">' + (x.alm === '101' ? '101' : x.alm) + '</td>' +
+      '<td class="px-2 ' + (venc ? 'text-red-600 font-bold' : 'text-slate-600') + '">' + (x.dias === 1 ? '1 día' : x.dias + ' días') + '</td>' +
+      '<td class="px-2">' + resp + '</td><td class="text-slate-300 pr-3"><i class="fa-solid fa-chevron-right"></i></td></tr>';
+  }).join('') || '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400 text-sm">Nada aquí.</td></tr>';
+
+  var total = estado.g === 'todos' ? t.casos : c[estado.g].casos;
+  $('pie').innerHTML = 'Se ven ' + filas.length + ' de ' + n(total) + ' · críticos primero, y dentro de cada grupo el más viejo arriba. <span class="inline-block w-2 h-2 rounded-full bg-red-500 ml-2"></span> crítico <span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-2"></span> observación';
+}
+
+var ETAPA = { sic: 'Por comprobar', wms: 'Por comprobar', contar: 'En recuento · 2 días', noes: 'Por aprobar', ok: 'Comprobado' };
+
+function abrir(id) {
+  var x = CASOS.filter(function (c) { return c.id === id; })[0]; estado.abierto = x;
+  $('v-nivel').textContent = x.niv === 'c' ? 'Crítico' : 'Observación';
+  $('v-nivel').className = 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full ' + (x.niv === 'c' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700');
+  $('v-area').textContent = x.area;
+  $('v-titulo').textContent = x.que;
+  $('v-sub').textContent = 'Almacén ' + x.alm + ' · abierto hace ' + (x.dias === 1 ? '1 día' : x.dias + ' días') + (x.niv === 'c' && x.dias > 3 ? ' · vencido' : '');
+  $('v-texto').textContent = x.texto;
+  $('v-cab').innerHTML = x.cab.map(function (c, i) { return '<th class="py-1.5 ' + (i ? 'text-right px-2' : 'text-left') + '">' + c + '</th>'; }).join('');
+  $('v-tabla').innerHTML = x.tabla.map(function (r) {
+    return '<tr class="border-b last:border-0">' + r.map(function (c, i) { return '<td class="py-1.5 ' + (i ? 'text-right px-2 font-bold' : '') + '">' + c + '</td>'; }).join('') + '</tr>';
+  }).join('');
+  $('v-monto').innerHTML = estado.ver !== 'enc' && x.monto ? 'Vale <b>' + x.monto + '</b> al último costo.' : '';
+  $('v-reporte').textContent = x.rep;
+  pasos(); $('ventana').classList.remove('hidden');
+}
+function cerrar() { $('ventana').classList.add('hidden'); estado.abierto = null; pintar(); pintarDia(); }
+
+function punto(ok, activo) {
+  return '<span class="punto ' + (ok ? 'bg-emerald-500 text-white' : activo ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-400') + '"><i class="fa-solid ' + (ok ? 'fa-check' : 'fa-circle') + '"></i></span>';
+}
+function boton(txt, fn, fuerte) {
+  return '<button onclick="' + fn + '" class="' + (fuerte ? 'bg-indigo-600 text-white' : 'border border-slate-300 bg-white') + ' px-3 py-1.5 rounded-lg text-xs font-bold">' + txt + '</button>';
+}
+function pasos() {
+  var x = estado.abierto, h = '';
+  // 1. Detectado
+  h += '<div class="paso">' + punto(true) + '<p class="font-bold">Detectado</p><p class="text-xs text-slate-500">Lo encontró la revisión automática · hace ' + x.dias + (x.dias === 1 ? ' día' : ' días') + '</p></div>';
+  // 2. Responsable
+  h += '<div class="paso">' + punto(!!x.resp, !x.resp) + '<p class="font-bold">Responsable</p>';
+  if (x.resp) h += '<p class="text-xs text-slate-500">' + x.resp + ' · hoy</p>';
+  else {
+    h += '<div class="flex flex-wrap items-center gap-2 mt-1.5">' + boton('<i class="fa-solid fa-hand mr-1"></i>Tomarlo', 'tomar()', true);
+    if (estado.ver !== 'enc') h += '<select onchange="asignar(this.value)" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white"><option value="">Asignar a…</option>' +
+      GENTE.map(function (g) { return '<option>' + g + '</option>'; }).join('') + '</select>';
+    h += '</div><p class="text-[11px] text-slate-400 mt-1.5">Por su tipo le toca a: <b>' + x.area + ' ' + x.alm + '</b>. El bot se lo avisa.</p>';
+  }
+  h += '</div>';
+  // 3. Qué se hizo
+  var hecho = x.hecho && x.hecho !== 'elige-sic' && x.hecho !== 'elige-noes';
+  h += '<div class="paso">' + punto(hecho, !!x.resp && !hecho) + '<p class="font-bold">Qué se hizo</p>';
+  if (!x.resp) h += '<p class="text-xs text-slate-400">Primero necesita un responsable.</p>';
+  else if (x.hecho === 'elige-sic') {
+    h += '<div class="mt-1.5 flex gap-2"><input id="doc" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs w-48" placeholder="Número del documento del SIC">' + boton('Mandar a comprobar', 'hacer(\'sic\')', true) + '</div>';
+  } else if (x.hecho === 'elige-noes') {
+    h += '<p class="text-xs text-slate-500 mt-1">¿Por qué no es un problema?</p><div class="flex flex-wrap gap-1.5 mt-1.5">' +
+      MOTIVOS.map(function (m, i) { return '<button onclick="motivo(' + i + ')" class="border border-slate-300 rounded-full px-2.5 py-1 text-[11px] font-bold">' + m + '</button>'; }).join('') + '</div>';
+  } else if (hecho) {
+    h += '<p class="text-xs text-slate-500">' + ({ sic: 'Corregido en el SIC · documento ' + (x.doc || '10103xxx'), wms: 'Hecho en el WMS', contar: 'Se mandó a contar', noes: 'No es un problema · ' + (x.motivo || ''), ok: '' })[x.hecho === 'ok' ? x.antes : x.hecho] + '</p>';
+  } else {
+    h += '<div class="flex flex-wrap gap-2 mt-1.5">';
+    if (x.acc.indexOf('sic') >= 0) h += boton('Ya se corrigió en el SIC', 'elegir(\'elige-sic\')');
+    if (x.acc.indexOf('wms') >= 0) h += boton('Ya se hizo en el WMS', 'hacer(\'wms\')');
+    if (x.acc.indexOf('contar') >= 0) h += boton('Mandar a contar', 'hacer(\'contar\')');
+    if (x.acc.indexOf('noes') >= 0) h += boton('No es un problema', 'elegir(\'elige-noes\')');
+    h += '</div>';
+  }
+  h += '</div>';
+  // 4. Comprobación
+  h += '<div class="paso">' + punto(x.hecho === 'ok', hecho && x.hecho !== 'ok') + '<p class="font-bold">Comprobado</p>';
+  if (x.hecho === 'ok') h += '<p class="text-xs text-emerald-600 font-bold">La revisión ya no lo encuentra. Caso cerrado.</p>';
+  else if (x.hecho === 'noes') h += '<p class="text-xs text-amber-600">Lo aprueba otra persona, no quien lo escribió.</p>';
+  else if (x.hecho === 'contar') h += '<p class="text-xs text-amber-600">Espera el recuento. Si en 2 días no se cuenta, vuelve a la lista.</p>';
+  else if (hecho) h += '<p class="text-xs text-amber-600">La próxima revisión lo comprueba sola. <a class="underline cursor-pointer" onclick="comprobar()">Simular la revisión</a></p>';
+  else h += '<p class="text-xs text-slate-400">Nadie cierra a mano: lo cierra la revisión cuando ya no lo encuentra.</p>';
+  h += '</div>';
+  $('v-pasos').innerHTML = h;
+}
+function tomar() { estado.abierto.resp = QUIEN[estado.ver]; aviso('Caso tomado'); pasos(); }
+function asignar(q) { if (!q) return; estado.abierto.resp = q; aviso('Asignado a ' + q + '. El bot le avisa.'); pasos(); }
+function elegir(e) { estado.abierto.hecho = e; pasos(); }
+function hacer(q) { var x = estado.abierto; if (q === 'sic') x.doc = ($('doc') && $('doc').value) || '10103xxx'; x.hecho = q; pasos(); }
+function motivo(i) { estado.abierto.motivo = MOTIVOS[i]; estado.abierto.hecho = 'noes'; pasos(); }
+function comprobar() { var x = estado.abierto; x.antes = x.hecho; x.hecho = 'ok'; x.cerrado = true; aviso('Comprobado: caso cerrado'); pasos(); }
+function aviso(t) { var a = $('aviso'); a.textContent = t; a.classList.remove('hidden'); clearTimeout(aviso.t); aviso.t = setTimeout(function () { a.classList.add('hidden'); }, 2200); }
+
+function pintarDia() {
+  var yo = QUIEN[estado.ver];
+  $('dia-quien').innerHTML = 'Lo de hoy para <b>' + yo + '</b>.';
+  var mios = CASOS.filter(function (x) { return x.resp === yo && !x.cerrado; });
+  $('dia-casos').innerHTML = mios.map(function (x) {
+    return '<li class="py-2 flex items-center justify-between gap-2 cursor-pointer" onclick="abrir(' + x.id + ')"><span><span class="inline-block w-2 h-2 rounded-full mr-2 ' + (x.niv === 'c' ? 'bg-red-500' : 'bg-amber-400') + '"></span>' + x.que +
+           '<br><span class="text-xs text-slate-500 ml-4">' + x.det + '</span></span><span class="text-xs font-bold ' + (x.dias > 3 ? 'text-red-600' : 'text-slate-500') + '">' + (x.dias > 3 ? 'vencido' : 'vence mañana') + '</span></li>';
+  }).join('') || '<li class="py-4 text-slate-400 text-sm">No tienes casos. Toma uno en «Casos».</li>';
+  $('dia-conteos').innerHTML = [['Cíclico del 23/11 · 14 productos', 'se cancela solo en 20 h', 1], ['Recuento · PAÑALES CINTURIN #4 (L)', 'vence mañana', 0], ['Recepción del 24/11 · Proveedor 1', 'hoy', 0]].map(function (r) {
+    return '<li class="py-2 flex items-center justify-between gap-2"><span>' + r[0] + '</span><span class="text-xs font-bold ' + (r[2] ? 'text-red-600' : 'text-slate-500') + '">' + r[1] + '</span></li>';
+  }).join('');
+  $('dia-aprobar-caja').classList.toggle('hidden', estado.ver === 'enc');
+  $('dia-aprobar').innerHTML = [['No es un problema · La mercancía está en otro código', 'Cruce de códigos que no cuadra · 203 · lo pide Inventario 203'], ['Ajuste por aprobar', 'PAÑALES CINTURIN #5 (XL) · 202 · lo pide Inventario 202']].map(function (r) {
+    return '<li class="py-2 flex items-center justify-between gap-2"><span>' + r[0] + '<br><span class="text-xs text-slate-500">' + r[1] + '</span></span><span class="flex gap-1.5">' +
+           '<button class="bg-emerald-600 text-white px-3 py-1 rounded-lg text-xs font-bold">Aprobar</button><button class="border border-slate-300 px-3 py-1 rounded-lg text-xs font-bold">Rechazar</button></span></li>';
+  }).join('');
+}
+
+// Indicadores: la línea base del paquete (dic-2025 a nov-2026) y los casos del cierre de hoy.
+var IND = [
+  ['Exactitud del primer conteo', ['92 %', 'a'], ['93 %', 'a'], ['81 %', 'r'], '98 %'],
+  ['Líneas contadas dentro de la tolerancia', ['58 %', 'r'], ['45 %', 'r'], ['47 %', 'r'], '90 %'],
+  ['Merma neta sobre lo contado', ['+0.2 %', 'v'], ['−6.3 %', 'r'], ['−7.9 %', 'r'], '0.5 % o menos'],
+  ['Casos críticos vencidos', ['68', 'r'], ['29', 'r'], ['36', 'r'], '0'],
+  ['Casos con responsable', ['0 %', 'r'], ['0 %', 'r'], ['0 %', 'r'], '100 %'],
+  ['Conteos que necesitaron recuento', null, ['61 %', 'r'], null, '20 %'],
+  ['Recuentos que vencieron sin hacerse', null, ['21 %', 'r'], null, '0 %'],
+  ['Llegadas iguales a la orden', null, ['32 %', 'r'], null, '80 %'],
+  ['Llegadas con fotos', null, ['30 %', 'r'], null, '100 %']
+];
+var COLOR = { v: 'bg-emerald-50 text-emerald-700', a: 'bg-amber-50 text-amber-700', r: 'bg-red-50 text-red-700' };
+function pintarInd() {
+  $('ind').innerHTML = IND.map(function (r) {
+    var celdas = r[1] === null
+      ? '<td colspan="3" class="py-2"><div class="mx-2 rounded-lg text-center py-1 font-black ' + COLOR[r[2][1]] + '">' + r[2][0] + ' <span class="font-normal text-[11px]">los tres almacenes</span></div></td>'
+      : [1, 2, 3].map(function (i) { return '<td class="py-2"><div class="mx-2 rounded-lg text-center py-1 font-black ' + COLOR[r[i][1]] + '">' + r[i][0] + '</div></td>'; }).join('');
+    return '<tr class="border-b last:border-0"><td class="px-4 py-2 font-bold">' + r[0] + '</td>' + celdas + '<td class="px-3 text-slate-500">' + r[4] + '</td></tr>';
+  }).join('');
+}
+
+pintar(); pintarDia(); pintarInd();
+</script>
+</body>
+</html>
