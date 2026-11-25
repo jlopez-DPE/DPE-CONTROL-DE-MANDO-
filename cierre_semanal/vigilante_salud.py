@@ -5,7 +5,9 @@ vigilante_salud.py - El latido (etapa 6, F5; plan, seccion 6).
 n8n vive en un servidor en la web y no puede entrar a esta PC; por eso es la PC la que empuja. Cada 5 minutos (tarea
 «Cierre semanal - latido», sin sesion iniciada) este programa:
 
-  1. le pregunta al servicio de recepcion como esta (GET /api/v1/salud, en esta PC, con su clave);
+  1. le pregunta al servicio de recepcion como esta (GET /api/v1/salud, en esta PC, con su clave). Mientras la recepcion
+     este en pausa en el cierre (recepcion.reglas_activas distinto de 1) no le pregunta ni la reporta como falla: el latido
+     sale con ok y sin alertas, y sigue llevando las horas del cierre (decision de la direccion, 25/11/2026);
   2. lee cuando termino la ultima vuelta completa del cierre y la ultima corta (logs/vueltas.json, que escribe ciclo.py);
   3. le manda a n8n el latido:
 
@@ -122,10 +124,33 @@ def destinos(lista=None, solo_fallas=False):
     return out
 
 
-def armar(ahora=None, respuesta=False, vueltas=None, lista=None, feriados=None, solo_fallas=False):
-    """El latido. respuesta: lo que contesto /salud (None si no respondio; False = preguntarle ahora)."""
+def recepcion_en_pausa(leer=None):
+    """
+    True si la recepcion del servicio esta en pausa en el cierre (recepcion.reglas_activas distinto de 1: salud.pausada).
+    Decision de la direccion del 25/11/2026: mientras este en pausa, el latido no la reporta como falla. Si la base del
+    cierre no contesta no se sabe: False, y el latido le pregunta al servicio como siempre. `leer` es para el banco.
+    """
+    try:
+        if leer is not None:
+            return bool(leer())
+        with B.conexion() as con:
+            return bool(S.pausada(con.cursor()))
+    except Exception:       # noqa: BLE001  (la base apagada, sin permiso...)
+        return False
+
+
+def armar(ahora=None, respuesta=False, vueltas=None, lista=None, feriados=None, solo_fallas=False, pausa=None):
+    """
+    El latido. respuesta: lo que contesto /salud (None si no respondio; False = preguntarle ahora). pausa: si la recepcion
+    esta en pausa en el cierre (None = mirarlo ahora, y solo cuando tambien toca preguntarle al servicio). En pausa no se
+    le pregunta y no se reporta: que un servicio detenido a proposito no responda no es una falla.
+    """
     ahora = ahora or dt.datetime.now().replace(microsecond=0)
-    if respuesta is False:
+    if pausa is None:
+        pausa = respuesta is False and recepcion_en_pausa()
+    if pausa:
+        respuesta = {"ok": True, "alertas": []}
+    elif respuesta is False:
         respuesta = consultar()
     if respuesta is None:
         ok, alertas = False, [J.NO_RESPONDE]
@@ -230,9 +255,12 @@ def main():
         except B.CFG.FaltaConfiguracion as e:
             _al_log("%s: el latido no sale. Falta %s" % (B.CFG.MARCA, B.CFG.corto(e.faltan)), ahora)
             raise
-    latido = armar(ahora, solo_fallas=a.sin_n8n)
+    pausa = recepcion_en_pausa()
+    latido = armar(ahora, solo_fallas=a.sin_n8n, pausa=pausa)
     if a.mostrar:
         print(json.dumps(latido, ensure_ascii=False, indent=1))
+        if pausa:
+            print("(la recepción del servicio está en pausa en el cierre: no se le pregunta y no se reporta como falla)")
         return 0
     if a.sin_n8n:
         acciones, resultados = local(latido, ahora)
@@ -247,7 +275,7 @@ def main():
         ok, que = enviar(latido)
         que = "n8n: " + que
         codigo = 0 if ok else 1
-    linea = renglon(latido, que)
+    linea = renglon(latido, que + (" · recepción en pausa: no se le pregunta" if pausa else ""))
     print(linea)
     _al_log(linea, ahora)
     return codigo

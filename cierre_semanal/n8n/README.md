@@ -148,7 +148,10 @@ Cambiar de modo es cambiar esa palabra (y poner `url_salud`). En el mismo nodo e
    - `RECEPCION_API_CLAVE`: solo para el modo directo.
 3. **Activar el flujo** y copiar la URL de producción del webhook a `N8N_SALUD_WEBHOOK` del `.env` de la raíz.
 4. **Lo que recuerda** (las alertas abiertas, los ID de sus mensajes, el último latido) vive en los datos del flujo y solo se guarda en las ejecuciones del flujo activo, no en las de prueba del editor.
-5. En la PC: `programar_tareas.ps1` como administrador registra «Cierre semanal - latido» (sin sesión iniciada, al iniciar el sistema y cada 5 minutos) y «Cierre semanal - vuelta corta».
+5. **A quién avisa:** `cierre_semanal/parametros/destinatarios.json` (se copia de `destinatarios.ejemplo.json`; no se versiona) con el Admin o la lista de fallas. Sin él, el latido sale con cero destinos y el flujo no tiene a quién escribirle.
+6. En la PC, como administrador: `programar_latido.ps1` registra **solo** «Cierre semanal - latido» (sin sesión iniciada, al iniciar el sistema y cada 5 minutos). Antes comprueba las dos variables del `.env`, que haya a quién avisar y que un latido de prueba llegue; si falta algo, lo dice y no registra nada.
+   - `programar_tareas.ps1` registra todas las tareas del cierre, también «Cierre semanal - vuelta corta», que no debe correr mientras la recepción del servicio esté en pausa.
+   - **Con la recepción en pausa** (`recepcion.reglas_activas` distinto de 1) el latido no le pregunta al servicio ni lo reporta como falla (25/11/2026): sale con `ok` y sin alertas, y sigue llevando las horas del cierre.
 
 ## El código de los nodos
 

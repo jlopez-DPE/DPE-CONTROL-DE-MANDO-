@@ -263,6 +263,33 @@ L2 = V.armar(ahora, respuesta=None, vueltas=vueltas, lista=LISTA, feriados=[])
 debe(L2["ok"] is False and L2["alertas"] == [J.NO_RESPONDE], "si el servicio no responde, el latido sale igual y lo dice: es una alerta, no un silencio")
 debe(V.consultar(lambda: (_ for _ in ()).throw(OSError("connection refused"))) is None and V.consultar(lambda: "no es json") is None
      and V.consultar(lambda: {"ok": True}) == {"ok": True}, "consultar(): lo que contesta /salud, o nada si no responde")
+# 25/11/2026 (dirección): con la recepción en pausa en el cierre, el latido no le pregunta al servicio ni lo reporta como falla.
+preguntas = []
+consultar_de_verdad = V.consultar
+V.consultar = lambda pedir=None: preguntas.append(1) or None
+try:
+    L3 = V.armar(ahora, vueltas=solo, lista=LISTA, feriados=[], pausa=True)
+    debe(L3["ok"] is True and L3["alertas"] == [] and not preguntas and tuple(L3) == V.CLAVES and L3["cierre"]["completa"].startswith("2026-11-11T09:32:00")
+         and L3["destinos"] == ["5551", "5557"],
+         "con la recepción en pausa en el cierre el latido no le pregunta al servicio ni lo da por caído: ok, sin alertas, y con las horas del cierre de siempre")
+    L4 = V.armar(ahora, vueltas=solo, lista=LISTA, feriados=[], pausa=False)
+    debe(L4["ok"] is False and L4["alertas"] == [J.NO_RESPONDE] and len(preguntas) == 1, "sin pausa le pregunta; si no responde, es una alerta como siempre")
+finally:
+    V.consultar = consultar_de_verdad
+debe(V.recepcion_en_pausa(lambda: True) is True and V.recepcion_en_pausa(lambda: False) is False
+     and V.recepcion_en_pausa(lambda: (_ for _ in ()).throw(OSError("la base no contesta"))) is False,
+     "si la base del cierre no contesta no se sabe si hay pausa: el latido le pregunta al servicio como siempre")
+
+
+def dos_latidos(latido):
+    """Lo que el juicio manda con dos latidos iguales seguidos (a las 10:00 y a las 10:05)."""
+    E, t = {}, J.a_ms(latido["hora"])
+    return (J.juzgar(E, {"tipo": "latido", "ahora": t, "latido": latido}, J.POR_OMISION)
+            + J.juzgar(E, {"tipo": "latido", "ahora": t + 5 * J.MIN, "latido": latido}, J.POR_OMISION))
+
+
+debe(dos_latidos(L3) == [] and [a["clave"] for a in dos_latidos(L4)] == ["svc:el servicio de recepción no responde"] * 2,
+     "y con dos latidos seguidos el juicio no avisa nada en pausa; sin pausa avisa a los dos destinos que el servicio no responde")
 fer = [dt.date(2026, 11, 9)]
 debe(V.calendario(dt.date(2026, 11, 6), fer) == (True, "2026-11-10") and V.calendario(dt.date(2026, 11, 9), fer) == (False, "2026-11-10")
      and V.calendario(dt.date(2026, 11, 7), fer) == (False, "2026-11-10") and V.calendario(dt.date(2026, 11, 11), fer) == (True, "2026-11-12"),
@@ -284,7 +311,8 @@ real = V.armar()
 real_txt = json.dumps(real, ensure_ascii=False)
 debe(tuple(real) == V.CLAVES and not any(s in real_txt for s in secretos) and not re.search(r"https?://|[0-9]{1,3}(\.[0-9]{1,3}){3}", real_txt),
      "el latido de verdad de ahora (servicio %s): sus siete campos, ninguno de los %d valores secretos de los .env y ninguna dirección"
-     % ("arriba" if real["alertas"] != [J.NO_RESPONDE] else "sin responder", len(secretos)))
+     % ("en pausa en el cierre: no se le pregunta" if V.recepcion_en_pausa() else "arriba" if real["alertas"] != [J.NO_RESPONDE] else "sin responder",
+        len(secretos)))
 
 # enviar(): el token en la cabecera, no en el cuerpo
 llamadas = []
