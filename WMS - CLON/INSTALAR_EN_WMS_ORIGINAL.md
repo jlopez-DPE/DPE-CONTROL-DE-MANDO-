@@ -2628,10 +2628,11 @@ eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `AD
 
 ## 🧭 Centro de mando, M1 «Ver» (25/11/2026)
 
-Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @120**
-(commits `4f7fb86` y `5daa6c0`; con ella subió también la línea del exportador del 24/11, `c4e2f1f`). **Al original no va
-todavía:** sube después de la primera tanda de la Fase 0 y solo con «súbelo al original». Mientras el original se sirva
-sin cuenta, no se publican pérdidas caso por caso.
+Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @121**
+(commits `4f7fb86`, `5daa6c0` y `4026f43`; la @120 fue la primera subida y la @121 lleva las decisiones de esa tarde; con
+ellas subió también la línea del exportador del 24/11, `c4e2f1f`). **Al original no va todavía:** sube después de la
+primera tanda de la Fase 0 y solo con «súbelo al original». Mientras el original se sirva sin cuenta, no se publican
+pérdidas caso por caso.
 
 ### Qué hace
 
@@ -2641,11 +2642,15 @@ sin cuenta, no se publican pérdidas caso por caso.
   de otra versión, se queda con lo último bueno y lo anota. Si el dato tiene más de una hora, cada portada lo avisa.
 - **Cinco portadas, solo para mirar:** 3 Encargado de Almacén, 4 Coordinador, 5 Encargado de Sucursal, 6 Directiva y
   Admin · Repartir. No hay botones de acción: dueños, firmas y subida de vencidos llegan en M2.
+- **«Críticos vencidos» no cuenta el rezago** (meta 0). El rezago va aparte en cada portada, con cuántos son críticos
+  y el avance de su tanda. La tanda arranca el día que el cierre tenga fecha de arranque (`mando.fecha_arranque`).
 - **Quién ve qué lo decide el servidor en cada llamada:** la sesión, que el usuario siga activo, sus almacenes y su
   nivel (releídos de la hoja). Sin nivel no hay botón ni portada. A los niveles 1 a 3 no les llega ningún monto ni
   los topes de firma. Los usuarios 1 y 2 (Admin) abren las cinco en lectura.
+- **«Mantenimiento»** (solo el Admin, abajo y cerrada): el estado del cargador, «Cargar ahora», instalar o quitar el
+  disparador, la señal del disparador y cuánto tardó en abrir la portada. No toca ningún caso.
 - **«Usuarios y roles»** tiene el campo «Nivel» (1 a 6 o vacío), con su bitácora.
-- **El menú** tiene el título «Análisis», con Dashboard y Centro de mando.
+- **El menú** tiene el título «Análisis», con Dashboard y Centro de mando. Los niveles 3 a 6 entran por su portada.
 - **M1 no consulta el SIC** y no escribe nada más que sus dos hojas, su estado y el nivel.
 
 ### Qué se instala
@@ -2657,6 +2662,8 @@ sin cuenta, no se publican pérdidas caso por caso.
   limpiar al salir) y `Controller_Exportador.js` (las dos hojas nuevas fuera de la copia que va al cierre).
 - `Global_JS.html` y `Controller_Exportador.js` son los dos archivos de riesgo alto con la Fase 0: en el original se
   parte de la versión que haya ese día, no de la del clon.
+- **El cierre y el WMS van juntos:** el archivo es de formato 2 y el WMS no carga otro. Si un día cambia el formato,
+  se sube el WMS y se cambia el cierre en la misma tanda.
 
 ### Qué aparece en el libro (solo, al primer uso)
 
@@ -2664,7 +2671,7 @@ sin cuenta, no se publican pérdidas caso por caso.
   carga. No vuelven al cierre: están fuera del exportador.
 - **Columna «Nivel»**, al final de `WMS_Usuarios`: nace la primera vez que se guarda un nivel.
 - **Propiedades del script** (las escribe el cargador): `MANDO_ESTADO` (la última revisión cargada) y `MANDO_DISPARO`
-  (cuándo corrió el disparador y cómo llegó su aviso). Opcional: `MANDO_FOLDER_ID`, si la carpeta del archivo no es la
+  (cuándo corrió el disparador y qué dijo su señal). Opcional: `MANDO_FOLDER_ID`, si la carpeta del archivo no es la
   subcarpeta `centro_mando` de la carpeta de las copias (`EXPORT_FOLDER_ID`).
 
 ### La carpeta de Drive
@@ -2677,30 +2684,42 @@ sin cuenta, no se publican pérdidas caso por caso.
 
 1. Entrar como Admin (usuario 1 o 2) → «Análisis» → «Centro de mando». La primera vez dice «Todavía no ha llegado
    ninguna revisión del cierre».
-2. En el cuadro «El cargador»: «Cargar ahora» y luego «Instalar el disparador».
-3. A los cinco minutos, el cuadro debe decir «Disparador: instalado · corrió a las…» y «Señal del disparador:
-   correcta». La última línea de la portada dice cuánto tardó en abrir («Abrió en… s»): menos de 3 segundos.
+2. Abajo, abrir «Mantenimiento»: «Cargar ahora» y luego «Instalar el disparador».
+3. A los cinco minutos, «Mantenimiento» debe decir «Disparador: instalado · corrió a las…» y «Señal del disparador:
+   correcta». Ahí mismo dice cuánto tardó en abrir la portada: menos de 3 segundos.
 4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
 
-### El día que suba al original
+### El día que suba al original (los pasos del dueño del WMS)
 
 1. Crear la subcarpeta `centro_mando` dentro de la carpeta de las copias del original (o dar su número en
-   `MANDO_FOLDER_ID`) y agregarla a `MANDO_SALIDA` en el `.env` del cierre.
-2. **El disparador se crea en el editor**, no desde el WMS: Activadores → función `mandoCargarPublicacion` → según
-   tiempo → temporizador de minutos → cada 5 minutos. El original declara sus permisos a mano y no trae el de crear
-   disparadores desde el código; el botón «Instalar el disparador» lo dice y no hace nada.
-3. Sin ese permiso el cargador tampoco puede listar los disparadores: reconoce al suyo por cómo llega el aviso de
-   Apps Script. Por eso el cuadro enseña «Señal del disparador». Si a los diez minutos sigue en «todavía no ha
-   corrido», no lo reconoció: se quita el disparador y se avisa.
-4. Poner los niveles. La limpieza de los demás ADMIN la hace el dueño del WMS.
+   `MANDO_FOLDER_ID`). Que solo la vean la cuenta de la laptop del cierre y la que ejecuta el WMS; sin enlace.
+2. Avisar para agregar esa carpeta a `MANDO_SALIDA` en el `.env` del cierre: desde la vuelta siguiente llega el archivo.
+3. **Crear el disparador en el editor de Apps Script.** El original declara sus permisos a mano y no trae el de crear
+   disparadores desde el código: el botón «Instalar el disparador» lo dice y no hace nada.
+   - Menú de la izquierda: Activadores → «Añadir activador».
+   - Función: `mandoCargarPublicacion`. Implementación: Principal. Fuente del evento: Según tiempo.
+   - Tipo: Temporizador de minutos. Intervalo: Cada 5 minutos. Guardar.
+4. Entrar al WMS como Admin → «Centro de mando» → abrir «Mantenimiento» y pulsar «Cargar ahora» (la primera carga).
+5. A los diez minutos, mirar en «Mantenimiento»:
+   - «Disparador: … corrió a las…» (ahí dirá «no se puede mirar desde aquí»: es normal, no puede listarlos).
+   - «Señal del disparador: correcta».
+   - Si sigue en «todavía no ha corrido», el cargador no reconoció a su disparador: se borra el activador y se avisa.
+     Los datos se pueden seguir cargando a mano con «Cargar ahora».
+6. Poner los niveles en «Usuarios y roles». La limpieza de los demás ADMIN la hace el dueño del WMS.
+
+Por qué la «señal»: sin permiso para listar disparadores, el cargador reconoce al suyo por cómo llega el aviso de
+Apps Script (un valor que el navegador no puede mandar). En el clon las dos maneras funcionan, y en cada disparo se
+anota qué dijo esa segunda: por eso se puede comprobar aquí antes de llevarla al original.
 
 ### Cómo se prueba
 
-- `node --test pruebas_wms/mando.test.js` (22): el cargador (archivo bueno, igual, nuevo, roto, de otra versión, más
-  viejo), que solo cargue su disparador, un proyecto sin permiso de disparadores, sin sesión, sin nivel, cada nivel
-  con su portada, el Admin con las cinco, otro almacén, el nivel 3 sin un solo monto ni tope en toda la respuesta, el
-  dato de más de una hora, el exportador y el nivel con su bitácora.
-- `node pruebas_wms/manual/mando_local.js` (99): las portadas en un Edge sin ventana, con el servidor de verdad y el
-  archivo del cierre, a 1440 y a 390 px. Con `--fotos <carpeta>` guarda una foto por portada.
-- El cotejo de las cifras contra el cierre de la misma revisión: `planificacion/centro-de-mando/cotejo_m1.md`.
-- Suite completa (304) y bancos 130/49/114.
+- `node --test pruebas_wms/mando.test.js` (25): el cargador (archivo bueno, igual, nuevo, roto, de otra versión, más
+  viejo), que solo cargue su disparador y qué dice su señal, un proyecto sin permiso de disparadores, sin sesión, sin
+  nivel, cada nivel con su portada, el Admin con las cinco, otro almacén, el nivel 3 sin un solo monto ni tope en
+  toda la respuesta, los críticos vencidos sin el rezago, la tanda, lo cargado con otro formato, el dato de más de
+  una hora, el exportador y el nivel con su bitácora.
+- `node pruebas_wms/manual/mando_local.js` (124): las portadas en un Edge sin ventana, con el servidor de verdad y el
+  archivo del cierre, a 1440 y a 390 px; «Mantenimiento» cerrada, abierta y con el WMS recién subido; la tanda.
+  Con `--fotos <carpeta>` guarda una foto por portada.
+- El cotejo de las cifras contra el cierre de la misma revisión (140): `planificacion/centro-de-mando/cotejo_m1.md`.
+- Suite completa (307) y bancos 130/49/114.

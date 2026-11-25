@@ -2,10 +2,11 @@
 
 **Estado al 25/11/2026: el plan, la maqueta y `choques_fase0.md` tienen visto bueno.**
 
-- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 120) y el cierre de la laptop publica en
-  cada revisión. Falta lo que solo se puede mirar dentro del clon: está en «Cómo quedó M1».
+- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 121, ya con las decisiones de esa tarde)
+  y el cierre de la laptop publica en cada revisión. Falta lo que solo se puede mirar dentro del clon: está en «Cómo
+  quedó M1».
 - M2, M3 y M4 no están programados. Al original no ha subido nada.
-- Lo decidido el 25/11 está al final, en «Decidido el 25/11/2026».
+- Lo decidido el 25/11 está al final, en «Decidido el 25/11/2026» y «Decidido el 25/11/2026, por la tarde».
 
 | Entregable | Archivo |
 |---|---|
@@ -370,6 +371,20 @@ Lo decidió la dirección del proyecto. Contesta las 27 preguntas que este plan 
 | 26 | Quién sube y quién publica | Un solo publicador del original: el dueño del WMS, o yo cuando él diga «súbelo al original». M1 llega al original después de la primera tanda de la Fase 0 |
 | 27 | El título «Análisis» | Sí: el menú tiene «Análisis», con Dashboard y Centro de mando |
 
+## Decidido el 25/11/2026, por la tarde
+
+Lo decidió la dirección del proyecto, con M1 ya en el clon. Contesta las preguntas que salieron al construirlo.
+
+| # | La pregunta | Cómo quedó |
+|---|---|---|
+| 1 | El nivel 3 ve la merma de su almacén en porcentaje | Se queda. Un porcentaje no revela montos |
+| 2 | Los dos Coordinadores ven la misma portada | En M1, sí. En M2 se separan en `WMS_Mando_Areas` (quién recibe los vencidos de cada edificio), no con el nivel |
+| 3 | Los niveles 3 a 6 entran directo a su portada | Sí. El menú sigue igual |
+| 4 | Los tres botones del cargador | Se quedan, solo para el Admin, abajo, en una sección «Mantenimiento» cerrada. No van en la portada |
+| 5 | «Críticos vencidos» con o sin el rezago | **Sin el rezago**, con meta 0. El rezago va aparte, con el avance de su tanda |
+| 6 | Quién crea el disparador en el original | El dueño del WMS, a mano, el día que suba M1. Los pasos están en la guía. Antes se prueba en el clon esa vía de la guardia |
+| 7 | Los niveles 1 y 2 | No ven el botón: su día está en la mini app |
+
 ## Cómo quedó M1 (25/11/2026)
 
 - **El cierre publica** `centro_mando.json` en cada revisión, completo o nada. Si no puede escribir, la vuelta termina con
@@ -381,43 +396,47 @@ Lo decidió la dirección del proyecto. Contesta las 27 preguntas que este plan 
 - **El menú** tiene «Análisis», con Dashboard y Centro de mando.
 - **Cinco portadas de lectura:** 3 Encargado de Almacén, 4 Coordinador, 5 Encargado de Sucursal, 6 Directiva y
   Admin · Repartir. Sin botones de acción: una línea dice en qué etapa llega lo que falta.
+- **«Críticos vencidos» no cuenta el rezago** (meta 0): es lo crítico del día a día que pasó su plazo. El rezago va
+  aparte en cada portada, con cuántos son críticos y el avance de su tanda. La tanda existe desde que el cierre tiene
+  fecha de arranque (`mando.fecha_arranque`): los casos de antes de esa fecha que seguían abiertos ese día. Mientras
+  no la tenga, la portada dice «la tanda todavía no arranca». Por ese cambio el archivo es de formato 2.
+- **«Mantenimiento»:** solo el Admin, abajo y cerrada. Ahí están el estado del cargador, sus tres botones («Cargar
+  ahora», instalar o quitar el disparador), la señal del disparador y cuánto tardó en abrir la portada. La portada no
+  trae nada de eso: se le pide al servidor al abrir la sección.
 - **Lo que cuida el servidor en cada llamada:** el token, que el usuario siga activo, sus almacenes y su nivel (releídos de
   la hoja). A los niveles 1 a 3 no les manda ningún monto ni los topes.
 - **Pruebas:** `pruebas_wms/mando.test.js` (el servidor), `pruebas_wms/manual/mando_local.js` (las portadas en un navegador
   sin ventana, a 1440 y a 390 px), `cierre_semanal/banco_mando.py` y el cotejo de [cotejo_m1.md](cotejo_m1.md).
-- **En el clon desde el 25/11/2026:** implementación V40, versión 120. Antes de subir, el clon era igual, archivo por
-  archivo, a su versión 118. Con M1 subió también la línea del exportador del 24/11 (`WMS_Usuarios_Cambios` fuera de la
-  copia), que estaba en el repositorio y no en el clon. No hizo falta ningún permiso nuevo de Google.
-- **El cuadro «El cargador» del Admin** dice si el disparador está instalado, a qué hora corrió y si su señal llegó bien
-  («Señal del disparador: correcta»). Esa señal es lo que el cargador usará en el original para reconocer a su disparador.
+- **En el clon desde el 25/11/2026:** implementación V40, versión 121 (la 120 fue la primera subida; la 121 lleva las
+  decisiones de la tarde). Antes de subir, el clon era igual, archivo por archivo, a su versión 118. Con M1 subió
+  también la línea del exportador del 24/11 (`WMS_Usuarios_Cambios` fuera de la copia), que estaba en el repositorio y
+  no en el clon. No hizo falta ningún permiso nuevo de Google.
+- **La señal del disparador.** En cada disparo el cargador anota qué dijo la segunda manera de reconocerlo (la del
+  sobre: la única que tendrá el original, que no puede listar sus disparadores). «Mantenimiento» lo enseña como «Señal
+  del disparador: correcta». Así esa vía queda probada en el clon con un disparador de verdad.
 - **Lo que falta, y solo se puede mirar dentro del clon** (lo hace quien entra como Admin: el clon solo abre con la cuenta
   de su dueño):
-  1. «Cargar ahora» e «Instalar el disparador». Las hojas `WMS_Alertas` y `WMS_KPI_Diario` nacen con la primera carga.
-  2. A los cinco minutos, que «El cargador» diga «instalado · corrió a las…» y «Señal del disparador: correcta».
-  3. Que la portada abra en menos de 3 segundos: lo dice la última línea de la portada del Admin («Abrió en…»).
+  1. Abrir «Mantenimiento»: «Cargar ahora» e «Instalar el disparador». Las hojas `WMS_Alertas` y `WMS_KPI_Diario` nacen
+     con la primera carga.
+  2. A los cinco minutos, que «Mantenimiento» diga «instalado · corrió a las…» y «Señal del disparador: correcta».
+  3. Que la portada abra en menos de 3 segundos: lo dice «Mantenimiento» («Esta portada abrió en…»).
   4. Guardar un nivel en «Usuarios y roles» (crea la columna «Nivel») y pasar la copia del clon por la revisión del
      cierre.
-  5. Repetir el cotejo con las hojas de verdad.
+  5. Con un archivo roto y con un dato de más de una hora: que la portada se quede con lo último bueno y que avise.
+  6. Repetir el cotejo con las hojas de verdad.
 
 ## Preguntas abiertas
 
 No las decido yo. Una por línea.
 
-**Lo que sigue pendiente del 24/11**
-
-1. D4: quién es el dueño de cada área en cada almacén, y qué almacenes cubre cada Encargado de Sucursal.
-
-**Lo que salió al construir M1**
-
-2. El nivel 3 ve la merma de su almacén **en porcentaje** («−7.9 % de lo contado»). No es un monto en RD$. ¿Se queda o se
-   le quita?
-3. Con la columna «Nivel» no se distingue al Coordinador de Operaciones del Coordinador de BI: los dos son nivel 4 y ven
-   la misma portada. ¿Hace falta separarlos antes de M2?
-4. Quien tiene nivel del 3 al 6 **entra directo al Centro de mando** al abrir el WMS. ¿Así, o entra a su pantalla de
-   siempre y lo abre con el botón?
-5. La portada del Admin tiene tres botones para cuidar el cargador: «Cargar ahora» e instalar o quitar el disparador. No
-   tocan ningún caso. ¿Se quedan en la portada?
-6. «Críticos vencidos» (meta 0) cuenta también el rezago: hoy son 116 y solo 15 vencidos son del día a día. ¿El indicador
-   se queda así hasta que se reparta la tanda, o se enseña sin el rezago?
-7. El original no tiene permiso de crear disparadores desde el código (lo declara a mano). El día que M1 suba, el
-   disparador se crea en el editor, menú Activadores. ¿Lo crea el dueño del WMS ese día?
+1. D4: quién es el dueño de cada área en cada almacén, y qué almacenes cubre cada Encargado de Sucursal (sigue pendiente
+   del 24/11).
+2. **Con qué costo se valora una diferencia.** Hoy es «el último costo del artículo en el kárdex», venga del movimiento que
+   venga. Una compra trae el precio de esa compra, no el costo con que el SIC valora el artículo en sus demás movimientos:
+   el 25/11 dos entradas de pañales comprados a la empresa hermana subieron la pérdida abierta de la 202 en RD$ 212 mil
+   sin que cambiara ningún caso. Propuesta: tomar el último costo de un movimiento que no sea una compra. Cambia todos
+   los montos del cierre, no solo los del Centro de mando.
+3. **El latido no está instalado en esta PC.** El aviso «el cierre terminó con error» (también el de «no pudo escribir
+   el archivo») viaja en el latido, y su tarea programada no existe: la etapa 6 quedó apagada. Con el servicio de
+   recepción en pausa, el latido avisaría «el servicio no responde» en cada envío. ¿Se enciende, y con qué arreglo para
+   la recepción?

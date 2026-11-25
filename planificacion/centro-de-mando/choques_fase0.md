@@ -8,7 +8,7 @@ no mover y cuándo hay que hablar antes de subir.
 
 **Dónde está cada etapa (25/11/2026):**
 
-- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 120) y el cierre de la laptop publica en
+- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 121) y el cierre de la laptop publica en
   cada revisión. Lo que tocó de los archivos que ya existían está en la sección F, línea por línea.
 - **Al original no ha subido nada de M1.** Sube después de la primera tanda de la Fase 0 (sección G).
 - M2, M3 y M4 no están programados.
@@ -247,7 +247,7 @@ Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
   - Está en el repositorio desde el 24/11 (commit `c4e2f1f`) y en el clon desde el 25/11: subió con M1. En el original no.
   - No urge: el cierre ya ignora esa hoja. Pero es la misma línea que vas a tocar para `WMS_Auditoria`.
 
-**2. M1 completo (en el clon desde el 25/11/2026, versión 120). Espera a la primera tanda de la Fase 0:**
+**2. M1 completo (en el clon desde el 25/11/2026, versión 121). Espera a la primera tanda de la Fase 0:**
 
 | Qué | Archivos | De qué parte de la Fase 0 depende |
 |---|---|---|
@@ -264,7 +264,7 @@ Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
 3. Crear el disparador **en el editor de Apps Script**: Activadores, función `mandoCargarPublicacion`, según tiempo,
    temporizador de minutos, cada 5 minutos. El original no deja crearlo desde el WMS: declara sus permisos a mano y no
    trae el de los disparadores (el botón «Instalar el disparador» lo dice y no hace nada). Después, entrar como Admin y
-   mirar en «El cargador» que diga «corrió a las…». Si a los diez minutos sigue en «todavía no ha corrido», el cargador
+   abrir «Mantenimiento» (abajo, cerrada) y mirar que diga «corrió a las…». Si a los diez minutos sigue en «todavía no ha corrido», el cargador
    no reconoció a su disparador: se quita y se avisa. En el clon esa señal se comprueba antes («Señal del disparador:
    correcta»).
 4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
