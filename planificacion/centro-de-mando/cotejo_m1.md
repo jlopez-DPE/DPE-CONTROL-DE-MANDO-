@@ -4,7 +4,8 @@
 una decisión de política. **Hecho dentro del clon, con las hojas de verdad** (`WMS_Alertas` y `WMS_KPI_Diario`): las
 cifras las sacó el Admin con «Cifras para el cotejo» a las 4:35 p. m. y se cotejaron a las 4:36, antes de la vuelta
 siguiente del cierre. Es el tercer cotejo del día: los dos primeros (11:26, 121 cifras; 15:56, 140 cifras) se
-hicieron en esta PC, con hojas de mentira.
+hicieron en esta PC, con hojas de mentira. Se repitió dentro del clon a las 5:07 p. m., ya con las portadas armadas
+(revisión de las 16:56, ejecución 4093): otra vez 140 de 140.
 
 **Resultado: 140 cifras comparadas, las 140 cuadran.**
 

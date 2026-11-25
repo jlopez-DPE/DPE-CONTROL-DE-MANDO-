@@ -2628,10 +2628,10 @@ eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `AD
 
 ## 🧭 Centro de mando, M1 «Ver» (25/11/2026)
 
-Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @124**
-(commits `4f7fb86`, `5daa6c0`, `4026f43`, `472220b`, `a5e0203` y `8ce916e`; la @120 fue la primera subida, la @121 lleva
-las decisiones de esa tarde, la @122 agrega las cifras para el cotejo, la @123 es un retoque de estilo y la @124 deja
-las portadas armadas con cada carga; con
+Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @125**
+(commits `4f7fb86`, `5daa6c0`, `4026f43`, `472220b`, `a5e0203`, `8ce916e` y `6f78b7e`; la @120 fue la primera subida, la
+@121 lleva las decisiones de esa tarde, la @122 agrega las cifras para el cotejo, la @123 es un retoque de estilo, la
+@124 deja las portadas armadas con cada carga y la @125 mide una llamada vacía; con
 ellas subió también la línea del exportador del 24/11, `c4e2f1f`). **Al original no va todavía:** sube después de la
 primera tanda de la Fase 0 y solo con «súbelo al original». Mientras el original se sirva sin cuenta, no se publican
 pérdidas caso por caso.
@@ -2694,7 +2694,9 @@ pérdidas caso por caso.
    ninguna revisión del cierre».
 2. Abajo, abrir «Mantenimiento»: «Cargar ahora» y luego «Instalar el disparador».
 3. A los cinco minutos, «Mantenimiento» debe decir «Disparador: instalado · corrió a las…» y «Señal del disparador:
-   correcta». Ahí mismo dice cuánto tardó en abrir la portada: menos de 3 segundos.
+   correcta». Ahí mismo dice cuánto tardó en abrir la portada. En el clon (25/11/2026, 319 casos) son 3.5 a 3.9
+   segundos, con 0.7 a 0.8 en el servidor: la meta de 3 no se alcanza, y lo que falta no es del Centro de mando sino de
+   la llamada al WMS.
 4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
 5. Para el cotejo con el cierre: justo después de una vuelta del cierre (a los 5 minutos ya cargó), «Cifras para el
    cotejo», «Copiar», y pasarle el texto a quien mantiene el WMS.
@@ -2729,8 +2731,8 @@ anota qué dijo esa segunda: por eso se puede comprobar aquí antes de llevarla 
   toda la respuesta, los críticos vencidos sin el rezago, la tanda, lo cargado con otro formato, el dato de más de
   una hora, las cifras para el cotejo, las portadas ya armadas (y que lo guardado no abre ninguna puerta), el exportador
   y el nivel con su bitácora.
-- `node pruebas_wms/manual/mando_local.js` (129): las portadas en un Edge sin ventana, con el servidor de verdad y el
+- `node pruebas_wms/manual/mando_local.js` (130): las portadas en un Edge sin ventana, con el servidor de verdad y el
   archivo del cierre, a 1440 y a 390 px; «Mantenimiento» cerrada, abierta y con el WMS recién subido; la tanda.
   Con `--fotos <carpeta>` guarda una foto por portada.
 - El cotejo de las cifras contra el cierre de la misma revisión (140): `planificacion/centro-de-mando/cotejo_m1.md`.
-- Suite completa (310) y bancos 130/49/114.
+- Suite completa (310), `mando_local.js` con 130 comprobaciones y bancos 130/49/114.
