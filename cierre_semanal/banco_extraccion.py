@@ -137,12 +137,18 @@ with tempfile.TemporaryDirectory() as _tmp:
         _copia["hojas"][_hoja] = {"columnas": _cols, "filas": [["x"] * len(_cols)], "total": 1}
     _copia["hojas"]["WMS_Alertas"] = {"columnas": ["CasoID", "Monto"], "filas": [["R04|1", "5"]], "total": 1}
     _copia["hojas"]["WMS_KPI_Diario"] = {"columnas": ["Fecha", "Valor"], "filas": [["2026-11-25", "1"]], "total": 1}
+    # Las dos hojas del modulo de turnos (espejo del servicio de recepcion): hoy solo en el clon.
+    _copia["hojas"]["WMS_Diferencias"] = {"columnas": ["DifID", "ConteoID", "Estado"], "filas": [["D1", "REC-1", "Abierta"]], "total": 1}
+    _copia["hojas"]["WMS_OC_Enlaces"] = {"columnas": ["OrdenID", "AlmacenID", "URL"], "filas": [["1", "203", "un-enlace"]], "total": 1}
     _ruta = Path(_tmp) / "wms_instantanea_20261125_1023.json"
     _ruta.write_text(json.dumps(_copia), encoding="utf-8")
     _hojas, _meta = E.leer_instantanea(_ruta)
     _reparos = [(h, r) for h, (cab, filas) in _hojas.items() for r in E._revisar(h, cab, filas)]
     debe("WMS_Alertas" not in _hojas and "WMS_KPI_Diario" not in _hojas and not _reparos and set(_hojas) == set(E.ESQUEMA),
          "una copia del WMS con WMS_Alertas, WMS_KPI_Diario y la columna Nivel se lee sin ningun reparo%s" % ("" if not _reparos else " · %s" % _reparos[:2]))
+    debe({"WMS_Diferencias", "WMS_OC_Enlaces"} <= E.IGNORAR and "WMS_Diferencias" not in _hojas and "WMS_OC_Enlaces" not in _hojas
+         and "un-enlace" not in json.dumps(_hojas),
+         "las hojas del modulo de turnos (WMS_Diferencias y WMS_OC_Enlaces) se saltan: su dueno es el servicio de recepcion, y los enlaces no entran a la base")
 
 print("\n7. El exportador del WMS manda la hoja entera, por grande que sea")
 # Controller_Exportador.js corrido en node contra un libro de mentira, y su

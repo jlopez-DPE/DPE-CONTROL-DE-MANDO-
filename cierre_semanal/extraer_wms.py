@@ -106,7 +106,12 @@ PROHIBIDAS = {"WMS_Usuarios": {"Password"}}
 # WMS_Alertas y WMS_KPI_Diario (25/11/2026, Centro de mando M1): las llena el WMS con lo que este mismo cierre le publica
 # (centro_mando.json). Son salida del cierre: copiarlas de vuelta seria darle la vuelta al circulo. El exportador del WMS ya
 # las deja fuera (EXPORT_HOJAS_FUERA); si alguna vez llegan, aqui se saltan en vez de rechazar la instantanea entera.
-IGNORAR = {"WMS_Dashboard_Cache", "WMS_Usuarios_Cambios", "WMS_Alertas", "WMS_KPI_Diario"}
+# WMS_Diferencias y WMS_OC_Enlaces (25/11/2026): las llena el modulo de turnos del WMS con lo que le manda el servicio de
+# recepcion (el WMS solo las ensena). Hoy existen en el clon y no en el original. El dueno de esos datos es el servicio, y
+# el cierre ya lo lee de ahi (fuente RECEPCION: las diferencias, los ajustes, las investigaciones): la copia del WMS seria
+# un duplicado. WMS_OC_Enlaces ademas no es inventario: son los enlaces de entrada de cada orden de compra, que no tienen
+# por que guardarse en la base del cierre. Sin esto, el dia que el modulo suba al original la instantanea entera se rechaza.
+IGNORAR = {"WMS_Dashboard_Cache", "WMS_Usuarios_Cambios", "WMS_Alertas", "WMS_KPI_Diario", "WMS_Diferencias", "WMS_OC_Enlaces"}
 # Columnas que el WMS agrego AL FINAL de una hoja declarada. No se exigen (una copia vieja no las trae) y no cambian la
 # revision: _revisar solo mira que las declaradas vengan primero y en su orden. Estan aqui para que conste que el cierre
 # las conoce: una columna nueva se anota aqui en el mismo cambio que la crea, y siempre va al final (en medio, o con otro
