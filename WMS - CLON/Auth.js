@@ -343,6 +343,19 @@ function _accesoCupo_(llave, tope, segundos) {
 
 // ── La sesión ────────────────────────────────────────────────────────────────
 
+// El nivel en el Centro de mando (25/11/2026). Es la columna «Nivel» de WMS_Usuarios, que va AL FINAL de la hoja: 1 a 6, o
+// vacía. El rol sigue decidiendo las pantallas; el nivel decide la portada del Centro de mando (Controller_Mando.js) y, ahí,
+// si la persona recibe montos (del 4 en adelante).
+var ACCESO_NIVELES = [
+  { n: 1, nombre: 'Operario' }, { n: 2, nombre: 'Asistente de Encargado de Almacén' }, { n: 3, nombre: 'Encargado de Almacén' },
+  { n: 4, nombre: 'Coordinador' }, { n: 5, nombre: 'Encargado de Sucursal' }, { n: 6, nombre: 'Directiva' }];
+
+/** El nivel de la fila de un usuario: 1 a 6, o 0 si no tiene (celda vacía, hoja sin la columna, o algo que no es un nivel). */
+function _accesoNivel_(L, fila) {
+  var n = Number(String(_accesoCelda_(L, fila, 'Nivel')).trim());
+  return (n >= 1 && n <= 6 && Math.floor(n) === n) ? n : 0;
+}
+
 /** El usuario como lo recibe el navegador: sin clave ni huellas. */
 function _accesoUsuario_(L, fila, token) {
   var r = L.data[fila];
@@ -363,6 +376,7 @@ function _accesoUsuario_(L, fila, token) {
     email: String(_accesoCelda_(L, fila, 'EMAILNOTIFICACION') || _accesoCelda_(L, fila, 'CorreoAcceso') || ''),
     verMoneda: _calcularVerMoneda(rol, L.data[0] || [], r),   // ¿puede ver valores en moneda?
     verIA: _calcularVerIA(rol, L.data[0] || [], r),           // ¿puede usar Sugerencias IA? (el permiso real se mira en el servidor)
+    nivel: _accesoNivel_(L, fila),                            // su nivel en el Centro de mando (0 = sin nivel); el servidor lo relee en cada llamada
     token: token
   };
 }

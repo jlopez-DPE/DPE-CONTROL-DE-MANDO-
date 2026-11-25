@@ -1,0 +1,79 @@
+{
+  "fecha": "23/11/2026",
+  "periodo": "31/12/2025 a 23/11/2026",
+  "fuente": "Línea base del paquete del Centro de Mando (recalcular_linea_base.py sobre la copia de las hojas del WMS del 23/11/2026). Repetida el 24/11/2026 con los mismos CSV: cuadra. Queda fija hasta M4, cuando el cierre la calcule cada día.",
+  "nota_merma": "Son los últimos 12 meses al 23/11/2026: el primer conteo del WMS es del 31/12/2025.",
+  "metas": {
+    "exactitud": 98,
+    "tolerancia": 90,
+    "merma": 0.5,
+    "con_recuento": 20,
+    "rec_vencidos": 0,
+    "sin_contar": 0,
+    "criticos_vencidos": 0,
+    "con_responsable": 100
+  },
+  "total": {
+    "tareas": 1251,
+    "lineas": 5433,
+    "exactitud": 90.9,
+    "tolerancia": 51.5,
+    "merma_rd": -2618402,
+    "faltantes_rd": -4703267,
+    "sobrantes_rd": 2084865,
+    "con_recuento": 61,
+    "con_recuento_de": [397, 646],
+    "rec_vencidos": 21,
+    "rec_vencidos_de": [129, 603],
+    "sin_contar": 1349,
+    "repetidos": 89,
+    "top20_pct": 65
+  },
+  "edificio": {
+    "101": {"nombre": "101 y 102", "lineas": 1110, "exactitud": 91.8, "tolerancia": 58.1, "merma_pct": 0.22, "merma_rd": 246520, "contado_rd": 113224491, "con_recuento": 62, "originales": 302, "rec_vencidos": 29, "recuentos": 245, "sin_contar": 390},
+    "202": {"nombre": "202", "lineas": 364, "exactitud": 92.9, "tolerancia": 45.1, "merma_pct": -6.31, "merma_rd": -1291457, "contado_rd": 20465342, "con_recuento": 64, "originales": 101, "rec_vencidos": 34, "recuentos": 112, "sin_contar": 112},
+    "203": {"nombre": "203", "lineas": 1098, "exactitud": 81.1, "tolerancia": 46.9, "merma_pct": -7.91, "merma_rd": -1573467, "contado_rd": 19893846, "con_recuento": 59, "originales": 243, "rec_vencidos": 8, "recuentos": 246, "sin_contar": 847}
+  },
+  "faltantes": [
+    {"articulo": "PANALES CINTURIN #5 (XL) MAS DE 31 LB 12X18- FARDOS", "lineas": 8, "rd": -566390},
+    {"articulo": "PANALES CINTURIN #4 (L) 22-31 LB 12X20-FARDOS", "lineas": 9, "rd": -480980},
+    {"articulo": "VASOS FOAM #12 40X25 PF - CAJAS", "lineas": 16, "rd": -387395},
+    {"articulo": "BANDEJAS CON DIVISION (C/D) - 2X100 PF - FARDOS", "lineas": 27, "rd": -254886},
+    {"articulo": "S-80C-WIPES CINTURIN - 24X80 - CAJAS", "lineas": 4, "rd": -215231},
+    {"articulo": "BANDEJAS 17S 1X500 PF - FARDOS", "lineas": 13, "rd": -185084},
+    {"articulo": "C-120C-WIPES CINTURIN - 12X120 - CAJAS", "lineas": 3, "rd": -175680},
+    {"articulo": "BANDEJAS SIN DIVISION (S/D) - 2X100 PF - FARDOS", "lineas": 22, "rd": -151171},
+    {"articulo": "BANDEJAS DOBLE PEQ. (C-30) 4X125 PF - FARDOS", "lineas": 17, "rd": -132710},
+    {"articulo": "ENVASES #4 60X50 PF - CAJAS", "lineas": 9, "rd": -127782}
+  ],
+  "repiten": [
+    {"articulo": "BANDEJAS CON DIVISION (C/D) - 2X100 PF - FARDOS", "veces": 23},
+    {"articulo": "BANDEJAS SIN DIVISION (S/D) - 2X100 PF - FARDOS", "veces": 20},
+    {"articulo": "FUNDAS #2 30/1 PAPEL- FARDOS", "veces": 18},
+    {"articulo": "FUNDAS PAPEL #4 20X100- FARDOS", "veces": 18},
+    {"articulo": "SERVILLETAS ANGELES 10X400 - FARDOS", "veces": 18},
+    {"articulo": "BANDEJAS DOBLE PEQ. (C-30) 4X125 PF - FARDOS", "veces": 16},
+    {"articulo": "VASOS PLASTICOS #7 50X50 PF - CAJAS", "veces": 15},
+    {"articulo": "FUNDAS #26 BLANCA 10X100 OPT - FARDOS", "veces": 13}
+  ],
+  "senales": [
+    {"clave": "cero_con_existencia", "lineas": 43, "rd": -1220788, "texto": "Contadas en cero con existencia. Pueden ser faltantes reales o líneas que nadie contó."},
+    {"clave": "sin_contar", "lineas": 1349, "rd": null, "texto": "Quedaron sin contar y el WMS las tomó como cero."},
+    {"clave": "imposibles", "lineas": 13, "rd": null, "texto": "Cantidades imposibles o con el punto decimal corrido."},
+    {"clave": "peor_mes", "lineas": null, "rd": -1195326, "texto": "Febrero fue el peor mes: casi la mitad del neto del periodo."}
+  ],
+  "meses": [
+    {"mes": "2025-12", "rd": -4861},
+    {"mes": "2026-01", "rd": -10052},
+    {"mes": "2026-02", "rd": -1195326},
+    {"mes": "2026-03", "rd": -148369},
+    {"mes": "2026-04", "rd": -216753},
+    {"mes": "2026-05", "rd": -124379},
+    {"mes": "2026-06", "rd": -2973},
+    {"mes": "2026-07", "rd": -114728},
+    {"mes": "2026-08", "rd": 21513},
+    {"mes": "2026-09", "rd": -529589},
+    {"mes": "2026-10", "rd": -278216},
+    {"mes": "2026-11", "rd": -14669}
+  ]
+}

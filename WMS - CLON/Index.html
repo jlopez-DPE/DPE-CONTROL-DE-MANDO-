@@ -36,7 +36,9 @@
         </div>
 
         <nav class="flex-1 px-2 space-y-1 overflow-y-auto custom-scroll">
+            <p id="menu-analisis-titulo" class="hidden px-4 pt-2 pb-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">Análisis</p>
             <button onclick="nav('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-chart-pie w-5 text-center group-hover:text-blue-400 transition"></i><span>Dashboard</span></button>
+            <button onclick="nav('mando'); VistaMando.cargar();" id="nav-mando" class="nav-item hidden w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-tower-observation w-5 text-center group-hover:text-blue-400 transition"></i><span>Centro de mando</span></button>
             <div id="menu-operaciones" class="hidden">
                 <p class="px-4 pt-4 pb-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">Operaciones Piso</p>
                 <button onclick="nav('recepcion')" id="nav-recepcion" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm group text-slate-400 hover:bg-slate-800 hover:text-white transition"><i class="fa-solid fa-dolly w-5 text-center group-hover:text-blue-400 transition"></i><span>Recepción</span></button>
@@ -103,6 +105,9 @@
 
             <script>console.log('Cargando Usuarios...');</script>
             <?!= include('View_Usuarios'); ?>
+
+            <script>console.log('Cargando Centro de mando...');</script>
+            <?!= include('View_Mando'); ?>
 
             <script>console.log('Carga Vistas Completa.');</script>
         </div>

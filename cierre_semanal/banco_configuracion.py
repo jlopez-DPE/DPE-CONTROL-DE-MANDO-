@@ -95,16 +95,19 @@ with tempfile.TemporaryDirectory() as tmp:
 # ── 2. Procesos de verdad ───────────────────────────────────────────────────
 print("\n-- 2. Sin python-dotenv, de verdad --")
 PY = sys.executable
+# Los procesos hijos escriben en UTF-8, como cuando los lanza ciclo.py: aqui se lee su salida en UTF-8, y sin esto el banco
+# solo pasaba si quien lo corria tenia PYTHONIOENCODING o PYTHONUTF8 puestos («CONFIGURACIÓN» llegaba en cp1252). 25/11/2026.
+ENTORNO = dict(os.environ, PYTHONIOENCODING="utf-8")
 SIN = "import sys; sys.modules['dotenv'] = None; "      # asi falla «from dotenv import ...» aunque este instalada
-r = subprocess.run([PY, "-c", SIN + "import base"], cwd=str(AQUI), capture_output=True, text=True, encoding="utf-8", errors="replace")
+r = subprocess.run([PY, "-c", SIN + "import base"], cwd=str(AQUI), capture_output=True, text=True, env=ENTORNO, encoding="utf-8", errors="replace")
 debe(r.returncode == 78, "importar base.py sin python-dotenv termina con el código 78 (salió %d)" % r.returncode)
 debe("FALTA CONFIGURACIÓN" in r.stderr and "python-dotenv" in r.stderr and "Traceback" not in r.stderr, "y lo dice por la salida de errores, sin un Traceback")
-r = subprocess.run([PY, "-c", SIN + "import ciclo, sys; sys.argv = ['ciclo.py', '--mostrar']; import base"], cwd=str(AQUI), capture_output=True, text=True,
+r = subprocess.run([PY, "-c", SIN + "import ciclo, sys; sys.argv = ['ciclo.py', '--mostrar']; import base"], cwd=str(AQUI), capture_output=True, text=True, env=ENTORNO,
                    encoding="utf-8", errors="replace")
 debe(r.returncode == 78, "ciclo.py importa sin la librería, pero base.py no")
-r = subprocess.run([PY, "-c", SIN + "sys.path.insert(0, 'src'); import sic"], cwd=str(RAIZ), capture_output=True, text=True, encoding="utf-8", errors="replace")
+r = subprocess.run([PY, "-c", SIN + "sys.path.insert(0, 'src'); import sic"], cwd=str(RAIZ), capture_output=True, text=True, env=ENTORNO, encoding="utf-8", errors="replace")
 debe(r.returncode == 78 and "python-dotenv" in r.stderr and "Traceback" not in r.stderr, "importar src/sic.py sin python-dotenv también termina con 78 y lo dice")
-r = subprocess.run([PY, "-c", "import base; print('ok')"], cwd=str(AQUI), capture_output=True, text=True, encoding="utf-8", errors="replace")
+r = subprocess.run([PY, "-c", "import base; print('ok')"], cwd=str(AQUI), capture_output=True, text=True, env=ENTORNO, encoding="utf-8", errors="replace")
 debe(r.returncode == 0 and r.stdout.strip() == "ok", "con la librería y el .env de esta PC, base.py importa")
 debe(muere(lambda: CFG.exigir("erp", "avisos", "recepcion")) is None, "el .env de esta PC tiene lo obligatorio: el ERP, el flujo del cierre y la clave de recepción")
 
@@ -115,6 +118,9 @@ debe(C.grupos_de_la_vuelta(True, False, False) == ["erp", "recepcion"], "la vuel
 debe(C.grupos_de_la_vuelta(False, False, True) == ["erp", "recepcion", "avisos", "auditoria"] and C.grupos_de_la_vuelta(True, False, True)[-1] == "auditoria",
      "con el bot de auditoría prendido, también su flujo")
 debe(C.grupos_de_la_vuelta(False, True, True) == ["erp", "recepcion"], "con --mostrar no manda: no pide los flujos")
+debe(C.grupos_de_la_vuelta(False, False, False, True) == ["erp", "recepcion", "avisos", "mando"] and C.grupos_de_la_vuelta(True, False, False, True) == ["erp", "recepcion"]
+     and C.grupos_de_la_vuelta(False, True, False, True) == ["erp", "recepcion"],
+     "con el Centro de mando prendido (25/11) la vuelta completa pide su carpeta; la corta y --mostrar, no")
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)

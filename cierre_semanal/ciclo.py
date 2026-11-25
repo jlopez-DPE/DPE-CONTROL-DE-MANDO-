@@ -6,7 +6,7 @@ Es lo que el Programador de tareas de Windows dispara. n8n vive en un servidor
 y no puede leer el ERP ni esta base; por eso la vuelta corre en esta PC y n8n
 solo reparte el mensaje.
 
-    python ciclo.py              carga + salud (R00) + reglas de la semana en curso + pulso
+    python ciclo.py              carga + salud (R00) + reglas de la semana en curso + Centro de mando + pulso
     python ciclo.py --dia        carga + salud + reglas de 5 semanas + paquete del bot + reportes en PDF (entrega.py)
     python ciclo.py --corta      la vuelta corta (etapa 6, F5): solo la recepcion del servicio
     python ciclo.py --mostrar    lo mismo, pero el mensaje solo se muestra: no se manda ni se anota
@@ -63,6 +63,15 @@ LA VUELTA DEL CIERRE, SOLO A SU HORA (11/11/2026)
     entrega.py manda cada reporte del dia una sola vez por dia. --forzar
     salta las dos cosas.
 
+EL CENTRO DE MANDO DEL WMS (M1, 25/11/2026)
+
+    Despues de juzgar, mando.py deja centro_mando.json en la carpeta de Drive
+    que lee el WMS (solo con mando.publicar = 1; si no, dice «apagado»). Sale
+    aunque la R00 haya saltado las reglas: lleva la hora de la ultima revision
+    buena y el WMS avisa si es vieja. Si no se puede escribir, la vuelta sigue
+    (el mensaje sale igual) pero termina con error: queda en logs/vueltas.json
+    y el latido lo lleva. La vuelta corta no publica.
+
 SI ALGO FALLA, EL MENSAJE SALE Y LO DICE
 
     Una fuente caida no calla el pulso: sale con lo que la base tiene y con un
@@ -93,7 +102,7 @@ CANDADO = LOGS / "ciclo.lock"
 CANDADO_MIN = 25
 VUELTAS = LOGS / "vueltas.json"
 ESPERA_A_LA_CORTA = 180      # segundos que la vuelta completa espera a una corta que esta corriendo
-ESPERA = {"carga": 15 * 60, "salud": 2 * 60, "reglas": 20 * 60, "mensaje": 3 * 60, "bot": 5 * 60, "pdf": 10 * 60}   # hasta cuatro PDF (dia, operativo, semana, mes), cada uno con hasta 90 s de n8n
+ESPERA = {"carga": 15 * 60, "salud": 2 * 60, "reglas": 20 * 60, "mando": 2 * 60, "mensaje": 3 * 60, "bot": 5 * 60, "pdf": 10 * 60}   # hasta cuatro PDF (dia, operativo, semana, mes), cada uno con hasta 90 s de n8n
 ESPERA_CORTA = {"carga": 5 * 60, "salud": 2 * 60, "reglas": 5 * 60, "bot": 3 * 60}
 # El Programador de tareas lanza esto con pythonw.exe, que no abre ventana. Los
 # pasos corren con python.exe (tienen salida que capturar) y sin ventana propia.
@@ -351,9 +360,15 @@ def vuelta_completa(a, log, inicio=None, tope_carga=None):
     ojo = avisos(carga, reglas, salud)
     args = ["pulso.py"] + (["--dia"] if a.dia else []) + (["--mostrar"] if a.mostrar else []) + (["--aviso", ojo] if ojo else [])
     _vigente(inicio, "el mensaje")
+    # Centro de mando (M1, 25/11/2026): lo que el WMS enseña. Despues de juzgar y antes del mensaje, para que no espere a n8n.
+    # Si falla, la vuelta sigue y termina con error (el latido lo lleva). Con --mostrar no escribe.
+    cod_mando, salida_mando = _correr("mando", ["mando.py"] + (["--mostrar"] if a.mostrar else []), log)
+    pasos["mando"] = cod_mando
     cod, salida = _correr("mensaje", args, log)
     pasos["mensaje"] = cod
+    cod = cod or cod_mando
     if a.mostrar:
+        print("\n" + salida_mando)
         print("\n" + salida)
     # Etapa 6, F3: el bot de auditoria (apagado, auditoria.bot_activo = 0: solo dice lo que haria). F4: en la vuelta
     # del cierre salen ademas los informes del cierre diario (--dia).
@@ -374,10 +389,11 @@ def vuelta_completa(a, log, inicio=None, tope_carga=None):
     return cod, pasos
 
 
-def grupos_de_la_vuelta(corta, mostrar, bot_activo):
+def grupos_de_la_vuelta(corta, mostrar, bot_activo, mando_activo=False):
     """
     Lo que esta vuelta necesita del .env (los grupos de configuracion.py). El ERP y la clave de recepcion, siempre; el flujo
-    de n8n del cierre, si va a mandar (la corta no manda por ahi); el del bot de auditoria, solo si esta prendido. Funcion pura.
+    de n8n del cierre, si va a mandar (la corta no manda por ahi); el del bot de auditoria, solo si esta prendido; la carpeta
+    del Centro de mando, solo si se publica (mando.publicar = 1) y en la vuelta completa. Funcion pura.
     """
     grupos = ["erp", "recepcion"]
     if not mostrar:
@@ -385,6 +401,8 @@ def grupos_de_la_vuelta(corta, mostrar, bot_activo):
             grupos.append("avisos")
         if bot_activo:
             grupos.append("auditoria")
+        if mando_activo and not corta:
+            grupos.append("mando")
     return grupos
 
 
@@ -402,7 +420,8 @@ def sin_configuracion(a, ahora=None, ruta=None, exigir=None):
             exigir()
         else:
             CFG.cargar_env(programa="la vuelta del cierre")
-            CFG.exigir(*grupos_de_la_vuelta(a.corta, a.mostrar, _parametro("auditoria.bot_activo") == "1"), programa="la vuelta del cierre")
+            CFG.exigir(*grupos_de_la_vuelta(a.corta, a.mostrar, _parametro("auditoria.bot_activo") == "1", _parametro("mando.publicar") == "1"),
+                       programa="la vuelta del cierre")
         return None
     except CFG.FaltaConfiguracion as e:
         tipo = "corta" if a.corta else ("dia" if a.dia else "pulso")

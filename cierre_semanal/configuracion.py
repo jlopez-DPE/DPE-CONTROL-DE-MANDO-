@@ -19,6 +19,7 @@ QUE SE EXIGE
         recepcion  RECEPCION_API_CLAVE                           la R00 de recepcion, el enlace de la ficha y el latido
         auditoria  N8N_AUDITORIA_WEBHOOK, N8N_AUDITORIA_TOKEN    solo con el bot de auditoria prendido (auditoria.bot_activo = 1)
         salud      N8N_SALUD_WEBHOOK, N8N_SALUD_TOKEN            el latido (vigilante_salud.py), salvo --sin-n8n y --mostrar
+        mando      MANDO_SALIDA                                  solo con el Centro de mando prendido (mando.publicar = 1)
 
     Lo que tiene un valor por omision escrito en el codigo y documentado (AUDIT_SERVER, AUDIT_DATABASE, SQL_DRIVER,
     SQL_DATABASE, OPT_DATABASE, WMS_INSTANTANEAS, RECEPCION_SALUD_URL...) no es obligatorio: el valor por omision es el de
@@ -55,6 +56,7 @@ GRUPOS = {
                   ("N8N_AUDITORIA_TOKEN", "el token que n8n le exige al bot de auditoría")),
     "salud": (("N8N_SALUD_WEBHOOK", "la dirección del flujo de salud: sin ella el latido no sale y nadie se entera de una falla"),
               ("N8N_SALUD_TOKEN", "el token que n8n le exige al latido")),
+    "mando": (("MANDO_SALIDA", "la carpeta de Drive donde se deja centro_mando.json: está prendido (mando.publicar = 1) y el WMS no recibiría nada"),),
 }
 
 

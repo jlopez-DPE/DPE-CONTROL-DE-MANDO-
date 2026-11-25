@@ -1,0 +1,247 @@
+# -*- coding: utf-8 -*-
+"""
+cotejo_mando.py - Las cifras de cada portada del Centro de mando contra el cierre de la misma hora (M1, 25/11/2026).
+
+QUE COMPARA
+
+    «En la portada»   lo que arma el servidor del WMS (Controller_Mando.js) con el archivo que dejo el cierre. Sale de
+                      pruebas_wms/manual/mando_local.js --cifras <ruta.json>: son cuentas y sumas, sin casos ni productos.
+    «En el cierre»    tres fuentes, segun la cifra:
+                        base     una cuenta directa sobre aud.vw_caso, hecha aqui, sin pasar por mando.py
+                        archivo  centro_mando.json contado caso por caso aqui en Python (lo que no es una cuenta simple
+                                 en la base: «vence hoy», el movimiento de los ultimos dias, las celdas de Repartir)
+                        linea    mando_linea_base.json (los indicadores de conteo, fijos hasta M4)
+
+    Solo vale si las dos cosas son de la misma revision: si el archivo es de otra ejecucion que la ultima de la base, no
+    compara y lo dice.
+
+COMO SE USA (solo lee; no escribe en la base)
+
+    node pruebas_wms/manual/mando_local.js --cifras cifras.json
+    python cotejo_mando.py --cifras cifras.json [--md tabla.md]
+
+Termina con 1 si alguna cifra no cuadra.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import mando as M
+
+EDIFICIOS = [e[0] for e in M.EDIFICIOS]
+NOMBRE = {e[0]: e[1] for e in M.EDIFICIOS}
+
+
+def de_la_base(cur, p):
+    """{edificio: {indicador: valor}} contado directo en aud.vw_caso. Los edificios: 101 y 102 juntos, 202, 203 y «sin»."""
+    plazo, rezago_h = p["plazo_dias"] * 24.0, p["rezago_dias"] * 24.0
+    if p["fecha_arranque"]:
+        es_rezago, args_rezago = "CAST(c.detectado_ts AS date) < ?", [p["fecha_arranque"]]
+    else:
+        es_rezago, args_rezago = "c.horas_habiles >= ?", [rezago_h]
+    vivo = "c.aislado_por IS NULL"
+    columnas = [
+        ("abiertos", vivo, []),
+        ("vencidos", vivo + " AND c.horas_habiles >= ?", [plazo]),
+        ("criticos_vencidos", vivo + " AND c.horas_habiles >= ? AND RTRIM(c.severidad) = 'B'", [plazo]),
+        ("rezago", vivo + " AND " + es_rezago, args_rezago),
+        ("del_dia", vivo + " AND NOT (" + es_rezago + ")", args_rezago),
+        ("vencidos_dia", vivo + " AND NOT (" + es_rezago + ") AND c.horas_habiles >= ?", args_rezago + [plazo]),
+        ("perdida_casos", vivo + " AND c.naturaleza = 'perdida'", []),
+        ("por_cerrar_casos", vivo + " AND c.naturaleza = 'vigilar'", []),
+        ("espera_casos", "c.aislado_por IS NOT NULL", []),
+    ]
+    sumas = [("perdida_rd", vivo + " AND c.naturaleza = 'perdida'"), ("por_cerrar_rd", vivo + " AND c.naturaleza = 'vigilar'"),
+             ("espera_rd", "c.aislado_por IS NOT NULL")]
+    edificio = "CASE WHEN c.almacen_id IN (101, 102) THEN '101' WHEN c.almacen_id = 202 THEN '202' WHEN c.almacen_id = 203 THEN '203' ELSE 'sin' END"
+    sql = "SELECT " + edificio + " AS edificio"
+    args = []
+    for nombre, cond, a in columnas:
+        sql += ", SUM(CASE WHEN " + cond + " THEN 1 ELSE 0 END) AS " + nombre
+        args += a
+    for nombre, cond in sumas:
+        sql += ", SUM(CASE WHEN " + cond + " THEN CAST(c.rd_en_riesgo AS float) ELSE 0 END) AS " + nombre
+    sql += " FROM aud.vw_caso c GROUP BY " + edificio
+    claves = [c[0] for c in columnas] + [s[0] for s in sumas]
+    out = {e: dict.fromkeys(claves, 0) for e in EDIFICIOS + ["sin"]}
+    for f in cur.execute(sql, *args).fetchall():
+        out[f[0]] = {k: (float(v or 0) if k.endswith("_rd") else int(v or 0)) for k, v in zip(claves, f[1:])}
+    total = {k: sum(out[e][k] for e in out) for k in claves}
+    out["todos"] = total
+    con_dueno = cur.execute("""
+        SELECT COUNT(*) FROM (SELECT DISTINCT """ + M.LLAVE + """ AS caso FROM aud.hallazgo h
+                              WHERE h.es_heredado = 0 AND h.aislado_por IS NULL AND h.estado IN """ + M.ABIERTOS + """
+                                AND NULLIF(LTRIM(RTRIM(h.responsable)), '') IS NOT NULL) x""").fetchone()[0]
+    out["todos"]["con_responsable"] = int(con_dueno or 0)
+    return out
+
+
+def del_archivo(datos):
+    """Lo que se cuenta caso por caso en centro_mando.json."""
+    vivos = [c for c in datos["casos"] if not c["en_espera_de"]]
+    out = {"vencen_hoy": {}, "celdas": 0, "areas": set(), "mov": {}}
+    for e in EDIFICIOS:
+        dia = [c for c in vivos if c["edificio"] == e and not c["rezago"]]
+        out["vencen_hoy"][e] = sum(1 for c in dia if not c["vencido"] and c["vence_en"] <= 0)
+    out["celdas"] = len({(c["area"], c["edificio"]) for c in vivos if c["edificio"] in EDIFICIOS})
+    mv = datos["movimiento"]
+    out["mov"] = {"nacen": sum(sum(d["nacen"].values()) for d in mv["dias"]), "cierran": sum(sum(d["cierran"].values()) for d in mv["dias"]),
+                  "siguen": sum(mv["siguen"].values()), "dias": len(mv["dias"])}
+    out["mov_ed"] = {e: {"nacen": sum(d["nacen"].get(e, 0) for d in mv["dias"]), "cierran": sum(d["cierran"].get(e, 0) for d in mv["dias"]),
+                         "siguen": mv["siguen"].get(e, 0)} for e in EDIFICIOS}
+    esperas = {}
+    for c in datos["casos"]:
+        if c["en_espera_de"]:
+            x = esperas.setdefault(c["en_espera_de"], {"casos": 0, "rd": 0.0})
+            x["casos"] += 1
+            x["rd"] += c["monto"]
+    out["esperas"] = esperas
+    return out
+
+
+def cotejar(cifras, base, archivo, linea):
+    """[(portada, cifra, en la portada, en el cierre, fuente, cuadra)]"""
+    filas = []
+
+    def fila(portada, cifra, visto, cierre, fuente, tol=0):
+        try:
+            bien = abs(float(visto) - float(cierre)) <= tol
+        except (TypeError, ValueError):
+            bien = visto == cierre
+        filas.append((portada, cifra, visto, cierre, fuente, bien))
+
+    T = base["todos"]
+    r = cifras["repartir"]
+    fila("Admin · Repartir", "Casos abiertos", r["cuenta"]["abiertos"], T["abiertos"], "base")
+    fila("Admin · Repartir", "Sin dueño", r["cuenta"]["sin_dueno"], T["abiertos"] - T["con_responsable"], "base")
+    fila("Admin · Repartir", "Del día a día", r["cuenta"]["del_dia"], T["del_dia"], "base")
+    fila("Admin · Repartir", "Rezago", r["cuenta"]["rezago"], T["rezago"], "base")
+    fila("Admin · Repartir", "Esperan a la Directiva", r["en_espera"], T["espera_casos"], "base")
+    fila("Admin · Repartir", "Sin almacén", r["sinAlmacen"], base["sin"]["abiertos"], "base")
+    fila("Admin · Repartir", "Celdas con casos (área por almacén)", r["cuenta"]["celdas"], archivo["celdas"], "archivo")
+    for e in EDIFICIOS:
+        fila("Admin · Repartir", "Casos del " + NOMBRE[e], (r["porEdificio"].get(e) or {}).get("casos", 0), base[e]["abiertos"], "base")
+        fila("Admin · Repartir", "Rezago del " + NOMBRE[e], (r["porEdificio"].get(e) or {}).get("rezago", 0), base[e]["rezago"], "base")
+    fila("Admin · Repartir", "Suma de las celdas del cuadro", sum(c["casos"] for c in r["celdas"].values()), T["abiertos"] - base["sin"]["abiertos"], "base")
+    mv = r["movimiento"]
+    fila("Admin · Repartir", "Nacieron en %d días hábiles" % archivo["mov"]["dias"], mv["nacen"], archivo["mov"]["nacen"], "archivo")
+    fila("Admin · Repartir", "Se cerraron en esos días", mv["cierran"], archivo["mov"]["cierran"], "archivo")
+    fila("Admin · Repartir", "De los nuevos, siguen abiertos", mv["siguen"], archivo["mov"]["siguen"], "archivo")
+
+    for e in EDIFICIOS:
+        x, b, lb = cifras["porEdificio"][e]["encargado"], base[e], linea["edificio"][e]
+        p = "3 · Encargado de Almacén (" + NOMBRE[e] + ")"
+        fila(p, "Por resolver (día a día)", x["cuenta"]["por_resolver"], b["del_dia"], "base")
+        fila(p, "Casos en la lista", x["casos"], b["del_dia"], "base")
+        fila(p, "Vencen hoy", x["cuenta"]["vencen_hoy"], archivo["vencen_hoy"][e], "archivo")
+        fila(p, "Vencidos (sin el rezago)", x["cuenta"]["vencidos"], b["vencidos_dia"], "base")
+        fila(p, "Rezago", x["rezago"]["total"], b["rezago"], "base")
+        fila(p, "Esperan a la Directiva", x["cuenta"]["en_espera"], b["espera_casos"], "base")
+        fila(p, "Críticos vencidos (con el rezago)", x["meta"]["criticos_vencidos"][0], b["criticos_vencidos"], "base")
+        fila(p, "Nacieron / se cerraron / siguen", "%d / %d / %d" % (x["avance"]["nacen"], x["avance"]["cierran"], x["avance"]["siguen"]),
+             "%d / %d / %d" % (archivo["mov_ed"][e]["nacen"], archivo["mov_ed"][e]["cierran"], archivo["mov_ed"][e]["siguen"]), "archivo")
+        fila(p, "Exactitud del primer conteo %", x["meta"]["exactitud"][0], lb["exactitud"], "línea base")
+        fila(p, "En tolerancia %", x["meta"]["tolerancia"][0], lb["tolerancia"], "línea base")
+        fila(p, "Merma neta %", x["meta"]["merma_pct"][0], lb["merma_pct"], "línea base")
+
+    c = cifras["coordinador"]
+    tres = {k: sum(base[e][k] for e in EDIFICIOS) for k in ("vencidos_dia", "criticos_vencidos", "rezago")}
+    fila("4 · Coordinador", "Vencidos (sin el rezago)", c["cuenta"]["vencidos"], tres["vencidos_dia"], "base")
+    fila("4 · Coordinador", "Críticos vencidos (con el rezago)", c["cuenta"]["criticos_vencidos"], tres["criticos_vencidos"], "base")
+    fila("4 · Coordinador", "Rezago", c["cuenta"]["rezago"], tres["rezago"], "base")
+    for g in c["grupos"]:
+        e = g["edificio"]
+        fila("4 · Coordinador", "Vencidos del " + NOMBRE[e], g["vencidos"], base[e]["vencidos_dia"], "base")
+        fila("4 · Coordinador", "Casos en la lista del " + NOMBRE[e], g["casos"], base[e]["vencidos_dia"], "base")
+        fila("4 · Coordinador", "Críticos vencidos del " + NOMBRE[e], g["criticos_vencidos"], base[e]["criticos_vencidos"], "base")
+        fila("4 · Coordinador", "Rezago del " + NOMBRE[e], g["rezago"], base[e]["rezago"], "base")
+    fila("4 · Coordinador", "Artículos con diferencia 3 veces o más", c["lineaBase"]["repetidos"], linea["total"]["repetidos"], "línea base")
+
+    for e in EDIFICIOS:
+        x, b, lb = cifras["porEdificio"][e]["sucursal"], base[e], linea["edificio"][e]
+        p = "5 · Encargado de Sucursal (" + NOMBRE[e] + ")"
+        fila(p, "Pérdida abierta RD$", x["dinero"]["perdida_rd"], b["perdida_rd"], "base", 0.5)
+        fila(p, "Pérdida abierta, casos", x["dinero"]["perdida_casos"], b["perdida_casos"], "base")
+        fila(p, "Por cerrar RD$", x["dinero"]["por_cerrar_rd"], b["por_cerrar_rd"], "base", 0.5)
+        fila(p, "Por cerrar, casos", x["dinero"]["por_cerrar_casos"], b["por_cerrar_casos"], "base")
+        fila(p, "Críticos vencidos (con el rezago)", x["cuenta"]["criticos_vencidos"], b["criticos_vencidos"], "base")
+        fila(p, "Por resolver (día a día)", x["cuenta"]["por_resolver"], b["del_dia"], "base")
+        fila(p, "Vencidos (sin el rezago)", x["cuenta"]["vencidos"], b["vencidos_dia"], "base")
+        fila(p, "Rezago", x["cuenta"]["rezago"], b["rezago"], "base")
+        fila(p, "Esperando a la Directiva, casos", sum(z["casos"] for z in x.get("espera") or []), b["espera_casos"], "base")
+        fila(p, "Esperando a la Directiva RD$", sum(z["rd"] for z in x.get("espera") or []), b["espera_rd"], "base", 0.5)
+        fila(p, "Merma neta %", x["meta"]["merma_pct"][0], lb["merma_pct"], "línea base")
+
+    d = cifras["directiva"]
+    fila("6 · Directiva", "Pérdida abierta RD$", d["dinero"]["perdida_rd"], T["perdida_rd"], "base", 0.5)
+    fila("6 · Directiva", "Pérdida abierta, casos", d["dinero"]["perdida_casos"], T["perdida_casos"], "base")
+    fila("6 · Directiva", "Por cerrar RD$", d["dinero"]["por_cerrar_rd"], T["por_cerrar_rd"], "base", 0.5)
+    fila("6 · Directiva", "Por cerrar, casos", d["dinero"]["por_cerrar_casos"], T["por_cerrar_casos"], "base")
+    fila("6 · Directiva", "Merma neta de 12 meses RD$", d["dinero"]["merma_rd"], linea["total"]["merma_rd"], "línea base")
+    fila("6 · Directiva", "Faltantes RD$", d["dinero"]["faltantes_rd"], linea["total"]["faltantes_rd"], "línea base")
+    fila("6 · Directiva", "Sobrantes RD$", d["dinero"]["sobrantes_rd"], linea["total"]["sobrantes_rd"], "línea base")
+    fila("6 · Directiva", "Decisiones de política que esperan", len(d["decisiones"]), len(archivo["esperas"]), "archivo")
+    fila("6 · Directiva", "Casos dentro de esas decisiones", sum(z["casos"] for z in d["decisiones"]), T["espera_casos"], "base")
+    fila("6 · Directiva", "RD$ de esas decisiones", sum(z["rd"] for z in d["decisiones"]), T["espera_rd"], "base", 0.5)
+    for s in d["sucursales"]:
+        e = s["edificio"]
+        fila("6 · Directiva", "Pérdida abierta del " + NOMBRE[e] + " RD$", s["perdida_rd"], base[e]["perdida_rd"], "base", 0.5)
+        fila("6 · Directiva", "Por cerrar del " + NOMBRE[e] + " RD$", s["por_cerrar_rd"], base[e]["por_cerrar_rd"], "base", 0.5)
+        fila("6 · Directiva", "Críticos vencidos del " + NOMBRE[e], s["criticos_vencidos"], base[e]["criticos_vencidos"], "base")
+        fila("6 · Directiva", "Merma neta del " + NOMBRE[e] + " %", s["merma_pct"], linea["edificio"][e]["merma_pct"], "línea base")
+    return filas
+
+
+def numero(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return str(v)
+    return "{:,.0f}".format(v) if abs(v) >= 1000 or float(v).is_integer() else "{:,.2f}".format(v)
+
+
+def tabla(filas):
+    lineas = ["| Portada | Cifra | En la portada | En el cierre | De dónde sale | ¿Cuadra? |", "|---|---|---:|---:|---|---|"]
+    for portada, cifra, visto, cierre, fuente, bien in filas:
+        lineas.append("| %s | %s | %s | %s | %s | %s |" % (portada, cifra, numero(visto), numero(cierre), fuente, "sí" if bien else "**NO**"))
+    return "\n".join(lineas)
+
+
+def main(argv=None):
+    a = argparse.ArgumentParser(description="Coteja las cifras de las portadas del Centro de mando con el cierre")
+    a.add_argument("--cifras", required=True, help="el JSON que deja mando_local.js --cifras")
+    a.add_argument("--archivo", help="centro_mando.json (por defecto, el de MANDO_SALIDA)")
+    a.add_argument("--md", help="guarda la tabla en este archivo")
+    a = a.parse_args(argv)
+    if sys.stdout is not None:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    import base as B
+    cifras = json.loads(Path(a.cifras).read_text(encoding="utf-8"))
+    ruta = Path(a.archivo) if a.archivo else (M.carpetas()[0] / M.ARCHIVO if M.carpetas() else None)
+    if not ruta or not ruta.exists():
+        print("no encuentro centro_mando.json: dame la ruta con --archivo")
+        return 2
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    with B.conexion() as con:
+        cur = con.cursor()
+        rev = M.revision(cur)
+        p = M.parametros(cur)
+        ejecuciones = (cifras["revision"]["ejecucion"], datos["revision"]["ejecucion"], rev["ejecucion"] if rev else None)
+        if len(set(ejecuciones)) != 1:
+            print("NO SE PUEDE COTEJAR: las cifras son de la ejecución %s, el archivo de la %s y la base va por la %s. "
+                  "Saca las cifras otra vez, justo después de una vuelta del cierre." % ejecuciones)
+            return 2
+        base = de_la_base(cur, p)
+    filas = cotejar(cifras, base, del_archivo(datos), M.linea_base())
+    t = tabla(filas)
+    malas = [f for f in filas if not f[5]]
+    cabeza = "Revisión de las %s (ejecución %d): %d cifras, %s." % (str(datos["revision"]["hora"])[11:16], datos["revision"]["ejecucion"], len(filas),
+                                                                "todas cuadran" if not malas else "%d NO cuadran" % len(malas))
+    print(cabeza)
+    print(t)
+    if a.md:
+        Path(a.md).write_text(cabeza + "\n\n" + t + "\n", encoding="utf-8")
+    return 1 if malas else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

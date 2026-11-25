@@ -62,6 +62,9 @@ class Hoja {
   getLastColumn() { return this.v.reduce((m, r) => Math.max(m, r.length), 0); }
   getMaxColumns() { return this.maxCols || Math.max(26, this.getLastColumn()); }
   insertColumnsAfter(_pos, cuantas) { if (this.maxCols) this.maxCols += cuantas; return this; }
+  // Como Sheets: una hoja nueva tiene 1,000 filas; para escribir más abajo hay que hacerle sitio (solo si la prueba le puso un alto: maxRows).
+  getMaxRows() { return this.maxRows || Math.max(1000, this.v.length); }
+  insertRowsAfter(_pos, cuantas) { if (this.maxRows) this.maxRows += cuantas; return this; }
   getDataRange() { return new Rango(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(f, c, nf, nc) { return new Rango(this, f, c, nf, nc); }
   appendRow(vals) { this.v.splice(this.getLastRow(), 0, vals.map(celda)); return this; }
@@ -87,13 +90,15 @@ function crearDrive(gas) {
     constructor(blob, carpeta) {
       this.id = 'f-' + crypto.randomUUID(); this.blob = blob; this.carpeta = carpeta;
       this.compartido = carpeta.compartido || 'heredado'; this.papelera = false; archivos.set(this.id, this);
+      this.actualizado = gas.reloj();
     }
+    getLastUpdated() { return new Date(this.actualizado); }
     getId() { return this.id; }
     getName() { return this.blob.getName(); }
     getUrl() { return 'https://drive.google.com/file/d/' + this.id + '/view'; }
     getBlob() { return new Blob(this.blob.bytes, this.blob.tipo, this.blob.nombre); }
     setSharing(acceso) { this.compartido = acceso; return this; }
-    setContent(s) { this.blob = new Blob(Buffer.from(String(s), 'utf8'), this.blob.tipo, this.blob.nombre); return this; }
+    setContent(s) { this.blob = new Blob(Buffer.from(String(s), 'utf8'), this.blob.tipo, this.blob.nombre); this.actualizado = gas.reloj(); return this; }
     setTrashed(b) { this.papelera = !!b; return this; }
     isTrashed() { return this.papelera; }
   }
@@ -229,12 +234,18 @@ function crearGas(opciones) {
     } },
     MailApp: { sendEmail: (o) => gas.correos.push(o), getRemainingDailyQuota: () => gas.cuotaCorreo },
     ScriptApp: {
-      getProjectTriggers: () => gas.disparadores.slice(),
-      newTrigger: (fn) => ({ timeBased: () => ({ everyMinutes: (n) => ({ create: () => { const t = { fn, n, getHandlerFunction: () => fn }; gas.disparadores.push(t); return t; } }),
+      // gas.sinPermisoDeDisparadores = true: un proyecto que declara sus permisos a mano y no trae el de disparadores (el WMS
+      // original). AuthMode: valores de Apps Script, objetos que se escriben con su nombre; un navegador no puede mandar uno.
+      AuthMode: { FULL: Object.freeze({ toString: () => 'FULL' }), LIMITED: Object.freeze({ toString: () => 'LIMITED' }), NONE: Object.freeze({ toString: () => 'NONE' }) },
+      getProjectTriggers: () => { sinPermiso('getProjectTriggers'); return gas.disparadores.slice(); },
+      newTrigger: (fn) => ({ timeBased: () => ({ everyMinutes: (n) => ({ create: () => { sinPermiso('newTrigger'); const uid = 'trg-' + crypto.randomUUID(); const t = { fn, n, uid, getHandlerFunction: () => fn, getUniqueId: () => uid }; gas.disparadores.push(t); return t; } }),
                                                 atHour: () => ({ everyDays: () => ({ create: () => {} }) }) }) }),
-      deleteTrigger: (t) => { gas.disparadores = gas.disparadores.filter((x) => x !== t); },
+      deleteTrigger: (t) => { sinPermiso('deleteTrigger'); gas.disparadores = gas.disparadores.filter((x) => x !== t); },
     },
   };
+  function sinPermiso(que) {
+    if (gas.sinPermisoDeDisparadores) throw new Error('You do not have permission to call ScriptApp.' + que + '. Required permissions: https://www.googleapis.com/auth/script.scriptapp');
+  }
   vm.createContext(contexto);
   const archivos = opciones.archivos || ['Config.js', 'Auth.js', 'Controller_Inventario.js', 'Controller_Notificaciones.js',
     'Controller_Recepcion.js', 'Controller_Logistica.js', 'Turnos_Logica.js', 'Controller_Turnos.js', 'Controller_Diferencias.js'];

@@ -74,7 +74,7 @@ const VistaUsuarios = (function () {
     $('usu-tabla').innerHTML = lista.length ? lista.map((u) =>
       '<tr class="usu-fila border-b last:border-0" data-usu="abrir" data-id="' + esc(u.id) + '">' +
         '<td class="px-4 py-3"><p class="font-bold text-slate-800">' + esc(u.nombre) + (u.soyYo ? ' <span class="text-[10px] text-indigo-600 font-bold">(tú)</span>' : '') + '</p><p class="text-[11px] text-slate-400">Usuario ' + esc(u.id) + '</p></td>' +
-        '<td class="px-2"><span class="text-[11px] font-bold ' + (u.rolConocido ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700') + ' px-2 py-0.5 rounded-full">' + esc(u.rol || 'sin rol') + '</span></td>' +
+        '<td class="px-2"><span class="text-[11px] font-bold ' + (u.rolConocido ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700') + ' px-2 py-0.5 rounded-full">' + esc(u.rol || 'sin rol') + '</span>' + (u.nivel ? ' <span class="text-[11px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full" title="Nivel en el Centro de mando">N' + esc(u.nivel) + '</span>' : '') + '</td>' +
         '<td class="px-2 text-xs">' + esc(u.almacenes.join(', ') || '—') + '</td>' +
         '<td class="px-2 text-slate-400 whitespace-nowrap">' + (u.pantallas.map((p) => '<i title="' + esc(PANT[p][0]) + '" class="fa-solid ' + PANT[p][1] + ' mr-1.5"></i>').join('') || '<span class="text-xs">solo Manual</span>') + '</td>' +
         '<td class="px-2 text-center">' + (u.veMontos ? '<i class="fa-solid fa-dollar-sign text-emerald-600" title="Ve montos"></i>' : '<i class="fa-solid fa-lock text-slate-300" title="Sin montos"></i>') + '</td>' +
@@ -88,8 +88,8 @@ const VistaUsuarios = (function () {
     sel = id ? D.usuarios.find((u) => u.id === id) || null : null;
     if (id && !sel) return;
     B = sel ? { id: sel.id, nombre: sel.nombre, correoAcceso: sel.correoAcceso, rol: sel.rolConocido ? sel.rol : '', almacenes: sel.almacenes.slice(),
-                pantallas: sel.pantallas.slice(), montos: sel.montos, ia: sel.ia, version: sel.version }
-            : { nuevo: true, id: '', nombre: '', correoAcceso: '', rol: 'ALMACEN', almacenes: [], pantallas: rolDe('ALMACEN').pantallas.slice(), montos: 'rol', ia: 'rol' };
+                pantallas: sel.pantallas.slice(), montos: sel.montos, ia: sel.ia, nivel: sel.nivel || 0, version: sel.version }
+            : { nuevo: true, id: '', nombre: '', correoAcceso: '', rol: 'ALMACEN', almacenes: [], pantallas: rolDe('ALMACEN').pantallas.slice(), montos: 'rol', ia: 'rol', nivel: 0 };
     $('usu-v-titulo').textContent = sel ? sel.nombre : 'Nuevo usuario';
     $('usu-v-sub').textContent = sel ? 'Usuario ' + sel.id + (sel.correoAvisos ? ' · correo de avisos: ' + sel.correoAvisos : ' · sin correo de avisos') : 'Nace sin clave: la crea la persona con el código por correo.';
     $('usu-s-nuevo').classList.toggle('hidden', !!sel);
@@ -110,6 +110,7 @@ const VistaUsuarios = (function () {
     pintarRoles();
     pintarCasillas();
     pintarSiNo();
+    pintarNivel();
     if (sel) pintarAcceso();
     error('');
     $('usu-confirmar').classList.add('hidden');
@@ -141,6 +142,13 @@ const VistaUsuarios = (function () {
     [['usu-v-montos', 'montos'], ['usu-v-ia', 'ia']].forEach(([id, k]) => {
       $(id).innerHTML = Object.keys(SINO).map((v) => '<button type="button" data-usu="sino" data-k="' + k + '" data-v="' + v + '" class="px-3 py-1.5 ' + (B[k] === v ? 'on' : '') + '">' + SINO[v] + '</button>').join('');
     });
+  }
+
+  // El nivel en el Centro de mando (25/11/2026): decide la portada de la persona. Lo guarda el mismo «Guardar» de la ficha.
+  function nombreNivel(n) { const x = (D.niveles || []).find((v) => v.n === Number(n)); return x ? x.n + ' · ' + x.nombre : 'sin nivel'; }
+  function pintarNivel() {
+    $('usu-v-nivel').innerHTML = '<option value="0">Sin nivel: no ve el Centro de mando</option>' +
+      (D.niveles || []).map((v) => '<option value="' + v.n + '"' + (Number(B.nivel) === v.n ? ' selected' : '') + '>' + v.n + ' · ' + esc(v.nombre) + '</option>').join('');
   }
 
   function pintarAcceso() {
@@ -191,6 +199,7 @@ const VistaUsuarios = (function () {
     if (B.nuevo) {
       if (!B.id) return error('Escribe el número de usuario.');
       c.push('Usuario nuevo ' + B.id + ': ' + (B.nombre || '(sin nombre)') + ', ' + B.rol + ', almacenes ' + (B.almacenes.join(', ') || '—') + ', pantallas ' + (lista(B.pantallas, true).join(', ') || 'solo Manual'));
+      if (B.nivel) c.push('Nivel: ' + nombreNivel(B.nivel));
     } else {
       if (B.nombre !== sel.nombre) c.push('Nombre: «' + sel.nombre + '» → «' + B.nombre + '»');
       if (B.rol !== sel.rol) c.push('Rol: ' + (sel.rol || 'vacío') + ' → ' + (B.rol || '(elige uno)'));
@@ -201,6 +210,7 @@ const VistaUsuarios = (function () {
       if (pa.length || pe.length) c.push('Pantallas: ' + lista(pa, true).map((x) => '+ ' + x).concat(lista(pe, true).map((x) => '− ' + x)).join(', '));
       if (B.montos !== sel.montos) c.push('Ve montos: ' + SINO[sel.montos].toLowerCase() + ' → ' + SINO[B.montos].toLowerCase());
       if (B.ia !== sel.ia) c.push('Usa la IA: ' + SINO[sel.ia].toLowerCase() + ' → ' + SINO[B.ia].toLowerCase());
+      if ((B.nivel || 0) !== (sel.nivel || 0)) c.push('Nivel: ' + nombreNivel(sel.nivel) + ' → ' + nombreNivel(B.nivel));
       if (B.correoAcceso !== (sel.correoAcceso || '').toLowerCase()) c.push('Correo de acceso: ' + (sel.correoAcceso || 'ninguno') + ' → ' + (B.correoAcceso || 'ninguno'));
       if (sel.pantallasRaras.length && !pa.length && !pe.length) c.push('Pantallas: se quita «' + sel.pantallasRaras.join('», «') + '»');
     }
@@ -272,6 +282,7 @@ const VistaUsuarios = (function () {
     });
     v.addEventListener('change', (ev) => {
       const el = ev.target;
+      if (el.id === 'usu-v-nivel' && B) { B.nivel = Number(el.value) || 0; return; }
       if (el.name === 'usu-rol' && B) { B.rol = el.value; B.pantallas = rolDe(el.value).pantallas.slice(); pintarCasillas(); return; }
       if (el.getAttribute('data-usu') === 'casilla' && B) {
         const l = B[el.getAttribute('data-k')], i = l.indexOf(el.value);

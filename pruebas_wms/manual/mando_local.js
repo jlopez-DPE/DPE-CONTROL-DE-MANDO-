@@ -1,0 +1,307 @@
+// mando_local.js — Las portadas del Centro de mando en esta PC, para revisarlas sin tocar el clon (M1 «Ver», 25/11/2026).
+//
+// El servidor es el de verdad: Controller_Mando.js corriendo en Node con un Apps Script de mentira (gas_falso.js). Los
+// usuarios son inventados. Los casos son los del archivo que dejó el cierre (centro_mando.json en MANDO_SALIDA), o los de
+// --archivo. La página es el Index.html de verdad (simulador.js), en un Edge sin ventana.
+//
+// OJO: las páginas y las fotos llevan datos reales (pérdidas caso por caso). Las páginas se escriben en manual/salida/ y
+// las fotos donde diga --fotos; las dos carpetas están fuera de git. Aquí no se imprime ningún caso: solo cuentas.
+//
+//   node pruebas_wms/manual/mando_local.js                      revisa las cinco portadas, a 1440 y a 390 px
+//   node pruebas_wms/manual/mando_local.js --fotos <carpeta>    además guarda dos fotos por portada (ancha y de teléfono)
+//   node pruebas_wms/manual/mando_local.js --archivo <ruta>     con otro centro_mando.json
+//   node pruebas_wms/manual/mando_local.js --cifras <ruta.json> además deja las cifras de cada portada, para el cotejo con el cierre
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { crearGas } = require('../gas_falso');
+const { pagina } = require('./simulador');
+const { abrirEdge, espera } = require('./edge');
+
+const RAIZ = path.resolve(__dirname, '..', '..');
+const SALIDA = path.join(__dirname, 'salida');
+const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : ''; };
+const MIN = 60000;
+
+/** La carpeta donde el cierre deja el archivo. Del .env se lee SOLO la línea de MANDO_SALIDA; lo demás no se toca ni se enseña. */
+function carpetaDelCierre() {
+  let v = process.env.MANDO_SALIDA || '';
+  if (!v) {
+    try {
+      const linea = fs.readFileSync(path.join(RAIZ, '.env'), 'utf8').split(/\r?\n/).find((l) => /^\s*MANDO_SALIDA\s*=/.test(l));
+      v = linea ? linea.split('=').slice(1).join('=') : '';
+    } catch (e) { v = ''; }
+  }
+  return v.split(';')[0].trim().replace(/^["']|["']$/g, '');
+}
+
+const CABECERA = ['UsuarioID', 'NombreCompleto', 'Password', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion', 'CorreoAcceso', 'EmpleadoSIC', 'Nivel'];
+// Usuarios de mentira: uno por portada, el Admin y dos que no deben ver nada.
+const PERSONAS = [
+  { clave: 'admin', id: '1', nombre: 'Admin de prueba', almacenes: '101,102,202,203', rol: 'ADMIN', vistas: 'dashboard,conteo,monitor', nivel: '', portada: 'repartir' },
+  { clave: 'n3', id: '30', nombre: 'Encargado de prueba', almacenes: '203', rol: 'ALMACEN', vistas: 'conteo', nivel: 3, portada: 'encargado' },
+  { clave: 'n4', id: '40', nombre: 'Coordinador de prueba', almacenes: '101,102,202,203', rol: 'GERENCIA', vistas: 'dashboard', nivel: 4, portada: 'coordinador' },
+  { clave: 'n5', id: '50', nombre: 'Sucursal de prueba', almacenes: '202', rol: 'GERENCIA', vistas: 'dashboard', nivel: 5, portada: 'sucursal' },
+  { clave: 'n6', id: '60', nombre: 'Directiva de prueba', almacenes: '101', rol: 'GERENCIA', vistas: 'dashboard', nivel: 6, portada: 'directiva' },
+  { clave: 'n1', id: '10', nombre: 'Operario de prueba', almacenes: '203', rol: 'ALMACEN', vistas: 'conteo', nivel: 1, portada: '' },
+  { clave: 'sin', id: '70', nombre: 'Sin nivel de prueba', almacenes: '203', rol: 'ALMACEN', vistas: 'conteo', nivel: '', portada: '' },
+];
+const PORTADAS = ['repartir', 'encargado', 'coordinador', 'sucursal', 'directiva'];
+const FOTO = { encargado: 'm1_3_encargado_almacen', coordinador: 'm1_4_coordinador', sucursal: 'm1_5_encargado_sucursal', directiva: 'm1_6_directiva', repartir: 'm1_7_repartir' };
+
+/** El WMS de verdad en Node, con el archivo del cierre ya cargado. `ahora` es la hora que cree el servidor. */
+function servidor(texto, ahora) {
+  const gas = crearGas({ archivos: ['Config.js', 'Auth.js', 'Controller_Usuarios.js', 'Controller_Exportador.js', 'Controller_Mando.js'] });
+  const hoja = gas.hoja('WMS_Usuarios', [CABECERA].concat(PERSONAS.map((p) => [p.id, p.nombre, 'clave-de-prueba', p.almacenes, p.rol, true, p.vistas, '', '', '', p.nivel])));
+  gas.props.set('WS_URL_DPE', 'ws-dpe');
+  gas.props.set('WS_URL_SIC', 'ws-opt');
+  const s = { gas, ahora };
+  gas.reloj = () => s.ahora;
+  gas.ctx.__ahora = () => s.ahora;
+  gas.correr('_accesoAhora_ = function () { return __ahora(); };');
+  const cache = gas.ctx.CacheService.getScriptCache();
+  PERSONAS.forEach((p) => cache.put('wms_tok_t' + p.id, JSON.stringify({ id: p.id, verMoneda: true, verIA: false, almacenes: [] }), 21600));
+  const raiz = new gas.drive.Carpeta('WMS instantaneas', null);
+  gas.props.set('EXPORT_FOLDER_ID', raiz.getId());
+  raiz.createFolder('centro_mando').createFile('centro_mando.json', texto, 'application/json');
+  s.carga = gas.ctx._mandoCargar_();
+  s.pedir = (nombre, ...a) => { const r = gas.ctx[nombre](...a); return r === undefined || r === null ? null : JSON.parse(JSON.stringify(r)); };
+  s.usuario = (p) => {
+    const L = gas.ctx._accesoLibro_(), fila = hoja.v.findIndex((f, i) => i > 0 && String(f[0]) === p.id);
+    return JSON.parse(JSON.stringify(gas.ctx._accesoUsuario_(L, fila, 't' + p.id)));
+  };
+  return s;
+}
+
+/** Todo lo que el servidor le contestaría a esta persona: una tabla «vista|edificio» → respuesta, calculada con el servidor de verdad. */
+function tabla(s, p, admin) {
+  const t = {};
+  (admin ? [''].concat(PORTADAS) : ['']).forEach((v) => ['', '101', '202', '203'].forEach((e) => { t[v + '|' + e] = s.pedir('mandoPortada', 't' + p.id, v, e); }));
+  return t;
+}
+
+function paginaDe(s, p, o) {
+  o = o || {};
+  const admin = s.pedir('usuariosAdmPuedo', 't' + p.id) === true;
+  const extra = 'const TABLA = ' + JSON.stringify(tabla(s, p, admin)) + ';\n' +
+    'RESPUESTAS.mandoPortada = function (tok, v, e) { window.__pedidos = (window.__pedidos || 0) + 1; const k = (v || "") + "|" + (e || ""); return k in TABLA ? TABLA[k] : TABLA[(v || "") + "|"]; };\n' +
+    'RESPUESTAS.mandoAdmin = function () { return { ok: true, texto: "En la página local no hay cargador." }; };';
+  // El Admin no cae en el Centro de mando al entrar: lo abre con su botón (que aparece cuando el servidor contesta que es Admin).
+  const arranque = o.arranque || (admin ? 'await new Promise(function (r) { setTimeout(r, 350); }); document.getElementById("nav-mando").click();' : '');
+  return pagina({ usuario: s.usuario(p), respuestas: { usuariosAdmPuedo: admin }, arranque, reposo: 900 }, { extra });
+}
+
+let fallas = 0, hechas = 0;
+function prueba(nombre, ok, detalle) {
+  hechas++;
+  if (!ok) { fallas++; console.log('  FALLA  ' + nombre + (detalle !== undefined && detalle !== '' ? '  →  ' + detalle : '')); } else console.log('  ok     ' + nombre);
+}
+
+// Lo que se le pregunta a la página, ya pintada.
+const MIRAR = `(function () {
+  const v = document.getElementById('view-mando'), c = document.getElementById('mando-cuerpo'), b = document.getElementById('nav-mando'), t = document.getElementById('menu-analisis-titulo');
+  const visibles = (sel) => Array.prototype.filter.call(c.querySelectorAll(sel), (e) => e.getBoundingClientRect().width > 0);
+  const ancho = window.innerWidth, fuera = [], ruedan = [];
+  // Lo que está escondido a la vista pero sigue para el lector de pantalla (la cabecera de la tabla apilada) no cuenta.
+  const escondido = (e) => { for (let x = e; x && x !== c; x = x.parentElement) { const s = getComputedStyle(x); if (s.position === 'absolute' && s.clip !== 'auto') return true; } return false; };
+  Array.prototype.forEach.call(c.querySelectorAll('*'), (e) => {
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (!r.width || escondido(e)) return;
+    if (r.right > ancho + 0.5 || r.left < -0.5) fuera.push(e.tagName + '.' + e.className);
+    if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(s.overflowX)) ruedan.push(e.tagName + '.' + e.className);
+  });
+  let sube = 0;   // lo que falta por ver hacia abajo: el WMS desplaza una caja interior, no la ventana
+  for (let e = c; e; e = e.parentElement) sube = Math.max(sube, e.scrollHeight - e.clientHeight);
+  return { visible: !!v && !v.classList.contains('hidden-view'), texto: c.innerText, boton: !!b && !b.classList.contains('hidden'), titulo: !!t && !t.classList.contains('hidden'),
+    desborde: document.documentElement.scrollWidth - ancho, fuera: fuera.slice(0, 5), ruedan: ruedan.slice(0, 5), sube: sube, pedidos: window.__pedidos || 0,
+    botones: visibles('button').map((x) => x.getAttribute('data-md') || '(sin marca)'), enlaces: visibles('a, input, textarea, [onclick]').length,
+    seleccion: visibles('select').map((x) => x.getAttribute('data-md') || '(sin marca)'), vercomo: visibles('[data-md="ver"]').map((x) => x.getAttribute('data-k')),
+    marcada: (c.querySelector('[data-md="ver"].on') || { getAttribute: () => '' }).getAttribute('data-k'), h1: (c.querySelector('h1') || {}).textContent || '', h2: (c.querySelector('h2') || {}).textContent || '' };
+})()`;
+
+(async function () {
+  const ruta = arg('--archivo') || path.join(carpetaDelCierre(), 'centro_mando.json');
+  if (!fs.existsSync(ruta)) throw new Error('no encuentro el archivo del cierre (' + path.basename(ruta) + '): dame la ruta con --archivo o revisa MANDO_SALIDA');
+  const texto = fs.readFileSync(ruta, 'utf8'), datos = JSON.parse(texto);
+  const carpetaFotos = arg('--fotos'), rutaCifras = arg('--cifras');
+  fs.mkdirSync(SALIDA, { recursive: true });
+  if (carpetaFotos) fs.mkdirSync(carpetaFotos, { recursive: true });
+  console.log('Archivo del cierre: revisión de las ' + String(datos.revision.hora).substring(11, 16) + ' (ejecución ' + datos.revision.ejecucion + '), ' + datos.casos.length + ' casos.');
+
+  const s = servidor(texto, datos.revision.hora_ms + 12 * MIN);
+  console.log('== El cargador, con el archivo de verdad');
+  prueba('carga el archivo del cierre entero', s.carga.ok === true && s.carga.nuevo === true, s.carga.texto);
+  const t0 = Date.now(), R = {};
+  PERSONAS.forEach((p) => { if (p.portada) R[p.portada] = s.pedir('mandoPortada', 't' + p.id, '', ''); });
+  const tardo = Date.now() - t0;
+  prueba('las cinco portadas se arman en Node en ' + tardo + ' ms con ' + datos.casos.length + ' casos', tardo < 1500);
+  if (rutaCifras) {
+    // Solo cuentas y sumas: nada de casos ni de productos.
+    const sinCasos = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k === 'casos' && Array.isArray(v) ? v.length : ['faltantes', 'repiten', 'senales', 'cargador'].includes(k) ? undefined : v)));
+    const cifras = { revision: datos.revision, porEdificio: {} };
+    PORTADAS.forEach((p) => { cifras[p] = sinCasos(R[p]); });
+    ['101', '202', '203'].forEach((e) => { cifras.porEdificio[e] = { encargado: sinCasos(s.pedir('mandoPortada', 't1', 'encargado', e)), sucursal: sinCasos(s.pedir('mandoPortada', 't1', 'sucursal', e)) }; });
+    fs.writeFileSync(rutaCifras, JSON.stringify(cifras, null, 1));
+    console.log('         cifras para el cotejo: ' + rutaCifras);
+  }
+
+  const edge = await abrirEdge();
+  const medir = (ancho, alto, tel) => edge.llamar('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: !!tel });
+  const abrir = async (nombre, html, ancho, alto, tel) => {
+    const f = path.join(SALIDA, 'mando_' + nombre + '.html');
+    fs.writeFileSync(f, html);
+    await medir(ancho, alto, tel);
+    await edge.abrir(pathToFileURL(f).href);
+    await espera(300);
+    return edge.evaluar(MIRAR);
+  };
+  const foto = async (nombre, ancho, tel) => {
+    if (!carpetaFotos) return;
+    const m = await edge.evaluar(MIRAR), alto = (tel ? 844 : 900) + m.sube + 24;
+    await medir(ancho, alto, tel);
+    await espera(350);
+    const f = await edge.llamar('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(carpetaFotos, nombre + '.png'), Buffer.from(f.data, 'base64'));
+    console.log('         foto: ' + nombre + '.png  (' + ancho + ' × ' + alto + ')');
+    await medir(ancho, tel ? 844 : 900, tel);
+    await espera(150);
+  };
+  const clic = (sel) => edge.evaluar('(function () { var x = document.querySelector(' + JSON.stringify(sel) + '); if (!x) return false; x.click(); return true; })()');
+  const consolaLimpia = (desde) => edge.consola.slice(desde).filter((x) => x.indexOf('servidor de mentira: no conozco') < 0 && x.indexOf('[WMS] Usuario') < 0);
+  const DINERO = /RD\s?\$|\$\s?\d/;
+  const SOLO_MIRAR = (m, admin) => m.botones.every((b) => b === 'abrir' || (admin && (b === 'ver' || b === 'admin'))) && m.enlaces === 0 && m.seleccion.every((x) => x === 'edificio');
+
+  try {
+    console.log('== Cada nivel entra y cae en su portada (1440 px)');
+    for (const p of PERSONAS.filter((x) => x.portada && x.clave !== 'admin')) {
+      const desde = edge.consola.length, m = await abrir(p.clave, paginaDe(s, p), 1440, 900);
+      prueba(p.clave + ': entra directo al Centro de mando, con su botón en «Análisis»', m.visible && m.boton && m.titulo && m.h1 === 'Centro de mando', JSON.stringify([m.visible, m.boton, m.titulo, m.h1]));
+      prueba(p.clave + ': una sola llamada al servidor para abrir', m.pedidos === 1, m.pedidos);
+      prueba(p.clave + ': sin selector «Ver como» y sin el cargador', m.vercomo.length === 0 && !/El cargador|Admin · solo lectura/.test(m.texto));
+      prueba(p.clave + ': solo para mirar (ningún botón de acción, enlace ni campo)', SOLO_MIRAR(m, false), JSON.stringify([m.botones, m.enlaces, m.seleccion]));
+      prueba(p.clave + ': dice en qué etapa llega lo que falta', /Todavía no: .*etapas? M2/.test(m.texto));
+      prueba(p.clave + ': la hora del dato está a la vista y no avisa de dato viejo', /Revisado a las \d{1,2}:\d{2} [ap]\. m\. · se revisa cada 30 min/.test(m.texto) && !/no ha publicado desde entonces/.test(m.texto));
+      prueba(p.clave + ': la página no se desplaza de lado a 1440 px', m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
+      prueba(p.clave + ': la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+      if (p.portada === 'encargado') {
+        prueba('n3: ni un RD$ ni una cifra con $ en toda la portada', !DINERO.test(m.texto) && !/con montos/.test(m.texto), (m.texto.match(/.{0,30}(RD\s?\$|\$\s?\d).{0,20}/) || [''])[0]);
+        prueba('n3: por resolver, el rezago aparte, cómo avanza, frente a la meta y quién firma qué', /Por resolver/.test(m.texto) && /Rezago de antes del arranque/.test(m.texto) && /Cómo avanza el 203/.test(m.texto) &&
+          /El 203 frente a la meta/.test(m.texto) && /Quién firma qué/.test(m.texto) && /firma el primer tramo/.test(m.texto));
+        prueba('n3: la línea base va fija, con su fecha', /línea base fija al 23\/11\/2026/.test(m.texto));
+        prueba('n3: solo su almacén, sin selector', /Almacén 203/.test(m.texto) && m.seleccion.length === 0);
+      } else {
+        prueba(p.clave + ': lleva montos', DINERO.test(m.texto) && /con montos/.test(m.texto));
+      }
+      if (p.portada === 'coordinador') prueba('n4: vencidos por almacén, los que más se repiten, señales y lo que todavía no se puede ver', /101 y 102 · vencidos/.test(m.texto) && /202 · vencidos/.test(m.texto) && /203 · vencidos/.test(m.texto) &&
+        /Los que más se repiten/.test(m.texto) && /Señales en los datos/.test(m.texto) && /Todavía no se puede ver/.test(m.texto) && /patrón por persona/.test(m.texto) && /audita, no firma/.test(m.texto));
+      if (p.portada === 'sucursal') prueba('n5: pérdida abierta y por cerrar por separado, críticos vencidos, por resolver y frente a la meta', /Pérdida abierta/.test(m.texto) && /Por cerrar · no es pérdida/.test(m.texto) &&
+        /Críticos vencidos/.test(m.texto) && /Por resolver/.test(m.texto) && /La 202 frente a la meta/.test(m.texto) && /Casos con responsable/.test(m.texto) && /Sucursal 202/.test(m.texto));
+      if (p.portada === 'directiva') {
+        prueba('n6: la frase, los tres montos por separado, por sucursal, dónde se va el dinero y el ajuste por mes', m.h2.length > 20 && /Pérdida abierta/.test(m.texto) && /Por cerrar · no es pérdida/.test(m.texto) &&
+          /Merma neta · últimos 12 meses/.test(m.texto) && /Por sucursal/.test(m.texto) && /Dónde se va el dinero/.test(m.texto) && /Ajuste neto por mes/.test(m.texto), m.h2);
+        const dec = R.directiva.decisiones || [];
+        prueba('n6: lo que espera política sale como decisiones, no caso por caso (' + dec.length + ' decisión/es, ' + dec.reduce((a, d) => a + d.casos, 0) + ' casos)', dec.length >= 1 && /Esperan tu decisión/.test(m.texto) && /una sola decisión de política/.test(m.texto));
+      }
+      await foto(FOTO[p.portada], 1440);
+    }
+
+    console.log('== El Admin: «Repartir» y las cinco portadas en lectura');
+    const admin = PERSONAS[0];
+    let desde = edge.consola.length, m = await abrir('admin', paginaDe(s, admin), 1440, 900);
+    prueba('admin: no cae en el Centro de mando al entrar; lo abre con su botón y ve «Repartir»', m.visible && m.boton && m.marcada === 'repartir' && /Casos por área y almacén/.test(m.texto), m.marcada);
+    prueba('admin: el selector «Ver como» tiene las cinco portadas', m.vercomo.join(',') === PORTADAS.join(','), m.vercomo.join(','));
+    prueba('admin: Repartir enseña el cuadro, la tanda del rezago, cómo se mueven los casos y el cargador', /La tanda del rezago/.test(m.texto) && /Cómo se mueven los casos/.test(m.texto) && /El cargador/.test(m.texto) && /Sin dueño/.test(m.texto));
+    prueba('admin: Repartir no lleva montos', !DINERO.test(m.texto));
+    prueba('admin: en Repartir, los únicos botones son los suyos (ver como, desplegar y el cargador)', SOLO_MIRAR(m, true), JSON.stringify(m.botones));
+    const dias = await edge.evaluar('(function () { var l = Array.prototype.map.call(document.querySelectorAll("#mando-cuerpo .md-dias small"), function (e) { var r = e.getBoundingClientRect(); return [r.left, r.right, e.textContent]; }); var enc = 0; for (var i = 1; i < l.length; i++) if (l[i][0] < l[i - 1][1] - 0.5) enc++; return { n: l.length, encima: enc, textos: l.map(function (x) { return x[2]; }).join(" ") }; })()');
+    prueba('admin: las fechas del gráfico de Repartir no se enciman (' + dias.n + ' días: ' + dias.textos + ')', dias.n >= 5 && dias.encima === 0, dias.encima + ' encimadas');
+    await foto(FOTO.repartir, 1440);
+    for (const v of ['encargado', 'coordinador', 'sucursal', 'directiva']) {
+      await clic('#mando-cuerpo [data-md="ver"][data-k="' + v + '"]');
+      await espera(400);
+      m = await edge.evaluar(MIRAR);
+      prueba('admin: abre la portada «' + v + '» en lectura', m.marcada === v && m.visible && SOLO_MIRAR(m, true), JSON.stringify([m.marcada, m.botones]));
+      if (v === 'encargado') {
+        prueba('admin: la del nivel 3 tampoco le enseña montos a él', !DINERO.test(m.texto));
+        prueba('admin: puede elegir el almacén', m.seleccion.join(',') === 'edificio');
+        await edge.evaluar('(function () { var x = document.querySelector("#mando-cuerpo select[data-md=edificio]"); x.value = "202"; x.dispatchEvent(new Event("change", { bubbles: true })); return true; })()');
+        await espera(400);
+        const otro = await edge.evaluar(MIRAR);
+        prueba('admin: al cambiar de almacén se pinta el otro', /Almacén 202/.test(otro.h2 + otro.texto) && /Cómo avanza el 202/.test(otro.texto));
+      }
+    }
+    prueba('admin: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+
+    console.log('== Quien no tiene portada');
+    for (const p of PERSONAS.filter((x) => !x.portada)) {
+      desde = edge.consola.length;
+      m = await abrir(p.clave, paginaDe(s, p), 1440, 900);
+      prueba(p.clave + ': no ve el botón ni el título «Análisis», y no cae en el Centro de mando', !m.boton && !m.titulo && !m.visible, JSON.stringify([m.boton, m.titulo, m.visible]));
+      m = await abrir(p.clave + '_forzado', paginaDe(s, p, { arranque: 'nav("mando"); VistaMando.cargar(); await new Promise(function (r) { setTimeout(r, 300); });' }), 1440, 900);
+      prueba(p.clave + ': si fuerza la pantalla, el servidor no le da nada', /Tu usuario no tiene portada en el Centro de mando/.test(m.texto) && m.texto.length < 80, m.texto.substring(0, 60));
+    }
+
+    console.log('== Con el cierre sin publicar hace más de una hora');
+    const viejo = servidor(texto, datos.revision.hora_ms + 95 * MIN);
+    for (const p of PERSONAS.filter((x) => x.portada)) {
+      m = await abrir(p.clave + '_viejo', paginaDe(viejo, p), 1440, 900);
+      prueba(p.clave + ': la portada avisa «Datos de las …; el cierre no ha publicado desde entonces»', /Datos de(l \d{1,2}\/\d{2} a)? las \d{1,2}:\d{2} [ap]\. m\.; el cierre no ha publicado desde entonces\./.test(m.texto), (m.texto.match(/Datos de.{0,80}/) || [''])[0]);
+    }
+
+    console.log('== «Usuarios y roles»: el campo Nivel');
+    {
+      const inicio = s.pedir('usuariosAdmInicio', 't1');
+      prueba('el servidor manda los seis niveles y el nivel de cada usuario', inicio.ok === true && inicio.niveles.length === 6 && inicio.usuarios.find((u) => u.id === '30').nivel === 3 &&
+        inicio.usuarios.find((u) => u.id === '70').nivel === 0);
+      const f = path.join(SALIDA, 'mando_usuarios.html');
+      fs.writeFileSync(f, pagina({ usuario: s.usuario(admin), respuestas: { usuariosAdmPuedo: true, usuariosAdmInicio: inicio, usuariosAdmHistorial: { ok: true, cambios: [] }, mandoPortada: null },
+        arranque: 'await new Promise(function (r) { setTimeout(r, 350); }); document.getElementById("nav-usuarios").click(); await new Promise(function (r) { setTimeout(r, 400); });', reposo: 500 },
+        { extra: 'RESPUESTAS.usuariosAdmGuardar = function (tok, d) { window.__guardado = d; return { ok: false, error: "Página local: aquí no se guarda." }; };' }));
+      desde = edge.consola.length;
+      await medir(1440, 900);
+      await edge.abrir(pathToFileURL(f).href);
+      await espera(300);
+      const filas = await edge.evaluar('Array.prototype.map.call(document.querySelectorAll("#usu-tabla tr"), function (t) { return t.getAttribute("data-id") + ":" + (/\\bN(\\d)\\b/.exec(t.children[1].textContent) || ["", ""])[1]; }).join(" ")');
+      prueba('la tabla enseña el nivel de cada quien (N3, N4…) y nada para quien no tiene', filas.split(' ').sort().join(' ') === '10:1 1: 30:3 40:4 50:5 60:6 70:', filas);
+      await clic('#usu-tabla tr[data-id="70"]');
+      await espera(300);
+      const campo = await edge.evaluar('(function () { var x = document.getElementById("usu-v-nivel"); return { abierta: !document.getElementById("usu-ventana").classList.contains("hidden"), valor: x.value, ' +
+        'opciones: Array.prototype.map.call(x.options, function (o) { return o.textContent; }).join(" | ") }; })()');
+      prueba('la ficha tiene el campo «Nivel», con «sin nivel» y los seis', campo.abierta && campo.valor === '0' &&
+        campo.opciones === 'Sin nivel: no ve el Centro de mando | 1 · Operario | 2 · Asistente de Encargado de Almacén | 3 · Encargado de Almacén | 4 · Coordinador | 5 · Encargado de Sucursal | 6 · Directiva', campo.opciones);
+      await edge.evaluar('(function () { var x = document.getElementById("usu-v-nivel"); x.value = "4"; x.dispatchEvent(new Event("change", { bubbles: true })); return true; })()');
+      await clic('#view-usuarios [data-usu="revisar"]');
+      await espera(200);
+      const cambios = await edge.evaluar('document.getElementById("usu-cambios").innerText');
+      prueba('antes de guardar dice lo que va a cambiar: «Nivel: sin nivel → 4 · Coordinador»', cambios.trim() === 'Nivel: sin nivel → 4 · Coordinador', cambios);
+      await clic('#usu-confirmar [data-usu="confirmar"]');
+      await espera(300);
+      const guardado = await edge.evaluar('window.__guardado || null');
+      prueba('al guardar, el nivel viaja al servidor', !!guardado && guardado.nivel === 4 && guardado.id === '70', JSON.stringify(guardado && [guardado.id, guardado.nivel]));
+      const r = s.pedir('usuariosAdmGuardar', 't1', guardado);
+      prueba('y el servidor de verdad lo guarda con su bitácora', r && r.ok === true && r.usuario.nivel === 4 && JSON.stringify(r.cambios) === JSON.stringify([{ que: 'Nivel', antes: 'sin nivel', despues: '4 · Coordinador' }]),
+        JSON.stringify(r && (r.error || r.cambios)));
+      prueba('con eso la persona ya abre su portada (la del Coordinador)', (s.pedir('mandoPortada', 't70') || {}).portada === 'coordinador');
+      s.pedir('usuariosAdmGuardar', 't1', Object.assign({}, guardado, { nivel: '', version: r.usuario.version }));   // se deja como estaba para lo que sigue
+      prueba('y al quitárselo deja de verla', (s.pedir('mandoPortada', 't70') || {}).motivo === 'sin_nivel');
+      prueba('usuarios: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+    }
+
+    console.log('== En un teléfono (390 px)');
+    for (const p of PERSONAS.filter((x) => x.portada)) {
+      const arranque = p.clave === 'admin' ? 'await new Promise(function (r) { setTimeout(r, 350); }); nav("mando"); VistaMando.cargar();' : '';
+      desde = edge.consola.length;
+      m = await abrir(p.clave + '_390', paginaDe(s, p, { arranque }), 390, 844, true);
+      prueba(p.clave + ' a 390 px: se ve la portada', m.visible && m.h1 === 'Centro de mando');
+      prueba(p.clave + ' a 390 px: la página no se desplaza de lado', m.desborde <= 0, 'sobran ' + m.desborde + ' px');
+      prueba(p.clave + ' a 390 px: nada se sale de la pantalla ni rueda de lado por dentro', !m.fuera.length && !m.ruedan.length, JSON.stringify([m.fuera, m.ruedan]));
+      prueba(p.clave + ' a 390 px: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+      await foto(FOTO[p.portada] + '_390', 390, true);
+    }
+  } finally {
+    await edge.cerrar();
+  }
+  console.log('\n' + (fallas ? fallas + ' de ' + hechas + ' comprobaciones FALLARON' : 'TODO BIEN: ' + hechas + ' comprobaciones'));
+  process.exit(fallas ? 1 : 0);
+})().catch((e) => { console.error('ERROR: ' + e.message); process.exit(1); });

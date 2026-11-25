@@ -98,7 +98,8 @@ test('la clave en texto entra como antes y queda guardada su huella, no otra cop
   igual({ id: r.user.id, name: r.user.name, almacenes: r.user.almacenes, rol: r.user.rol, vistas: r.user.vistas, email: r.user.email, verMoneda: r.user.verMoneda, verIA: r.user.verIA },
     { id: '7', name: 'Encargado Uno', almacenes: ['101', '102'], rol: 'ALMACEN', vistas: ['recepcion', 'conteo'], email: 'uno@prueba.test', verMoneda: false, verIA: false });
   assert.match(r.user.token, /^[0-9a-f-]{36}$/);
-  igual(Object.keys(r.user).sort(), ['almacenes', 'email', 'id', 'name', 'rol', 'token', 'verIA', 'verMoneda', 'vistas'], 'al navegador no viaja nada más');
+  igual(Object.keys(r.user).sort(), ['almacenes', 'email', 'id', 'name', 'nivel', 'rol', 'token', 'verIA', 'verMoneda', 'vistas'], 'al navegador no viaja nada más (el nivel, desde M1 del Centro de mando)');
+  igual(r.user.nivel, 0, 'sin la columna «Nivel», nadie tiene nivel');
   assert.match(String(w.celda('7', 'ClaveHashV1')), /^v1\$500\$[A-Za-z0-9+\/]{43}=$/, 'la huella tiene el formato v1$vueltas$base64');
   assert.match(String(w.celda('7', 'ClaveSalV1')), /^[0-9a-f-]{36}$/, 'cada usuario tiene su sal');
   assert.strictEqual(w.celda('7', 'Password'), 'clave-vieja-7', 'el texto se deja mientras dure el cambio (para poder volver atrás)');

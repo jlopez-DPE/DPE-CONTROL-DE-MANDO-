@@ -119,6 +119,30 @@ debe(not E._revisar("WMS_Usuarios", sin_clave, [["x"] * 7]),
      "si la fuente ya quito la contrasena, eso no es un reparo")
 debe(bool(E._revisar("WMS_Usuarios", [c for c in sin_clave if c != "Rol"], [["x"] * 6])),
      "pero perder una columna de verdad si lo es")
+# 25/11/2026 (Centro de mando, M1): la columna «Nivel» va al final de WMS_Usuarios, y las hojas que el WMS carga desde el
+# cierre no vuelven en la copia.
+con_nivel = sin_clave + ["CorreoAcceso", "EmpleadoSIC", "Nivel"]
+debe(not E._revisar("WMS_Usuarios", con_nivel, [["x"] * len(con_nivel)]) and "Nivel" in E.AL_FINAL["WMS_Usuarios"],
+     "la columna Nivel al final de WMS_Usuarios no es un reparo, y el cierre la tiene anotada")
+en_medio = sin_clave[:3] + ["Nivel"] + sin_clave[3:]
+debe(bool(E._revisar("WMS_Usuarios", en_medio, [["x"] * len(en_medio)])),
+     "en medio si: las columnas dejan de cuadrar y la copia se rechaza")
+debe({"WMS_Alertas", "WMS_KPI_Diario"} <= E.IGNORAR, "las hojas del Centro de mando son salida del cierre: se saltan")
+import json       # noqa: E402
+import tempfile   # noqa: E402
+with tempfile.TemporaryDirectory() as _tmp:
+    _copia = {"generado": "2026-11-25 10:23:00", "libro": "prueba", "libro_id": "x", "hojas": {}}
+    for _hoja, _cols in E.ESQUEMA.items():
+        _cols = [c for c in _cols if c != "Password"] + (["CorreoAcceso", "Nivel"] if _hoja == "WMS_Usuarios" else [])
+        _copia["hojas"][_hoja] = {"columnas": _cols, "filas": [["x"] * len(_cols)], "total": 1}
+    _copia["hojas"]["WMS_Alertas"] = {"columnas": ["CasoID", "Monto"], "filas": [["R04|1", "5"]], "total": 1}
+    _copia["hojas"]["WMS_KPI_Diario"] = {"columnas": ["Fecha", "Valor"], "filas": [["2026-11-25", "1"]], "total": 1}
+    _ruta = Path(_tmp) / "wms_instantanea_20261125_1023.json"
+    _ruta.write_text(json.dumps(_copia), encoding="utf-8")
+    _hojas, _meta = E.leer_instantanea(_ruta)
+    _reparos = [(h, r) for h, (cab, filas) in _hojas.items() for r in E._revisar(h, cab, filas)]
+    debe("WMS_Alertas" not in _hojas and "WMS_KPI_Diario" not in _hojas and not _reparos and set(_hojas) == set(E.ESQUEMA),
+         "una copia del WMS con WMS_Alertas, WMS_KPI_Diario y la columna Nivel se lee sin ningun reparo%s" % ("" if not _reparos else " · %s" % _reparos[:2]))
 
 print("\n7. El exportador del WMS manda la hoja entera, por grande que sea")
 # Controller_Exportador.js corrido en node contra un libro de mentira, y su

@@ -451,11 +451,13 @@ try:
     reglas_codigo[0] = 0
     del corridos[:]
     C.vuelta_completa(Args(), None)
-    debe(corridos == [("carga", ["cargar.py", "--diario"]), ("salud", ["salud.py"]), ("reglas", ["reglas.py", "--semanas", "1"]), ("mensaje", ["pulso.py"]),
-                      ("bot", ["bot_auditoria.py"])], "la vuelta completa sigue igual que antes")
+    debe(corridos == [("carga", ["cargar.py", "--diario"]), ("salud", ["salud.py"]), ("reglas", ["reglas.py", "--semanas", "1"]), ("mando", ["mando.py"]),
+                      ("mensaje", ["pulso.py"]), ("bot", ["bot_auditoria.py"])],
+         "la vuelta completa sigue igual que antes, con el Centro de mando (25/11) después de las reglas")
     del corridos[:]
     C.vuelta_completa(Args(dia=True), None)
-    debe([c[1] for c in corridos][2:] == [["reglas.py", "--semanas", "5"], ["pulso.py", "--dia"], ["bot_auditoria.py", "--dia"], ["entrega.py"]], "y la del cierre también")
+    debe([c[1] for c in corridos][2:] == [["reglas.py", "--semanas", "5"], ["mando.py"], ["pulso.py", "--dia"], ["bot_auditoria.py", "--dia"], ["entrega.py"]],
+         "y la del cierre también")
 
     # 11/11/2026: la vuelta que empezó otro día (la PC se durmió a media vuelta) se abandona sin juzgar ni mandar nada.
     ayer = dt.datetime.now().replace(microsecond=0) - dt.timedelta(days=1)
@@ -474,7 +476,7 @@ try:
          "la vuelta del cierre que empezó ayer se abandona al terminar la carga: ni reglas, ni mensaje, ni bot, ni PDF")
     debe(abandonada(C.vuelta_completa, Args(), ayer) == "revisar las fuentes y juzgar" and abandonada(C.vuelta_corta, Args(corta=True), ayer) == "revisar las fuentes y juzgar"
          and [c[0] for c in corridos] == ["carga"], "lo mismo la de cada media hora y la corta")
-    debe(abandonada(C.vuelta_completa, Args(dia=True), dt.datetime.now()) is None and [c[0] for c in corridos] == ["carga", "salud", "reglas", "mensaje", "bot", "pdf"],
+    debe(abandonada(C.vuelta_completa, Args(dia=True), dt.datetime.now()) is None and [c[0] for c in corridos] == ["carga", "salud", "reglas", "mando", "mensaje", "bot", "pdf"],
          "la que empezó hoy corre entera")
     salto, hoy_real = [0], C.hoy
 

@@ -22,6 +22,10 @@
  *  - Cada cambio queda en la hoja WMS_Usuarios_Cambios (fecha, quién, a quién, qué, antes, después).
  *  - Las columnas base se leen y escriben por su lugar, igual que _accesoUsuario_ (Auth.js): 0 número, 1 nombre,
  *    2 clave en texto, 3 almacenes, 4 rol, 5 activo, 6 pantallas. Las demás, por su nombre.
+ *
+ * EL NIVEL (25/11/2026, Centro de mando M1): la columna «Nivel» (1 a 6, o vacía) decide la portada de cada persona en el
+ * Centro de mando. Se guarda aquí, con el mismo candado y la misma bitácora. La columna se agrega AL FINAL de la hoja la
+ * primera vez que hace falta: nunca en medio (Auth.js lee las primeras por su lugar, y el cierre exige las suyas en orden).
  * ============================================================================
  */
 
@@ -110,7 +114,7 @@ function _usuBloqueo_(L, fila) {
 /** La huella de lo que la pestaña muestra de una fila: si cambia entre abrir y guardar, otro la tocó. */
 function _usuVersion_(L, fila) {
   var r = L.data[fila], datos = [r[USU_COL.nombre], r[USU_COL.almacenes], r[USU_COL.rol], r[USU_COL.activo], r[USU_COL.vistas],
-    _usuSiNo_(L, fila, 'VerMoneda'), _usuSiNo_(L, fila, 'VerIA'), _accesoCelda_(L, fila, 'CorreoAcceso'), _usuClave_(L, fila)]
+    _usuSiNo_(L, fila, 'VerMoneda'), _usuSiNo_(L, fila, 'VerIA'), _accesoCelda_(L, fila, 'CorreoAcceso'), _usuClave_(L, fila), _accesoNivel_(L, fila)]
     .map(function (v) { return v instanceof Date ? v.toISOString() : String(v == null ? '' : v); }).join('|');
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, _accesoBytes_(datos))
     .slice(0, 8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
@@ -127,6 +131,7 @@ function _usuFicha_(L, fila, yo) {
     almacenes: _usuAlmacenes_(r[USU_COL.almacenes]), pantallas: p.conocidas, pantallasRaras: p.raras,
     activo: _accesoActivo_(r[USU_COL.activo]),
     montos: _usuSiNo_(L, fila, 'VerMoneda'), ia: _usuSiNo_(L, fila, 'VerIA'),
+    nivel: _accesoNivel_(L, fila),
     veMontos: _calcularVerMoneda(rol, L.data[0] || [], r), usaIA: _calcularVerIA(rol, L.data[0] || [], r),
     correoAvisos: correoAvisos, correoAcceso: correoAcceso, correoCompartido: compartido,
     clave: _usuClave_(L, fila), bloqueadoHasta: _usuBloqueo_(L, fila),
@@ -154,7 +159,7 @@ function usuariosAdmInicio(token) {
     usuarios.push(_usuFicha_(L, i, q.id));
   }
   return {
-    ok: true, yo: q.id, usuarios: usuarios, almacenes: _usuSucursales_(), pantallas: USU_PANTALLAS,
+    ok: true, yo: q.id, usuarios: usuarios, almacenes: _usuSucursales_(), pantallas: USU_PANTALLAS, niveles: ACCESO_NIVELES,
     roles: Object.keys(USU_ROLES).map(function (r) { return { id: r, txt: USU_ROLES[r].txt, pantallas: USU_ROLES[r].pantallas }; }),
     codigoActivo: _accesoCodigoActivo_() === 'si'
   };
@@ -191,6 +196,7 @@ function usuariosAdmGuardar(token, d) {
   _accesoColumna_(q.L, 'CorreoAcceso');
   if (v.montos !== 'rol') _usuColumna_(q.L, 'VerMoneda');
   if (v.ia !== 'rol') _usuColumna_(q.L, 'VerIA');
+  if (v.nivel) _usuColumna_(q.L, 'Nivel');                  // el nivel del Centro de mando: la columna va al final de la hoja
   var candado = LockService.getScriptLock();
   try { candado.waitLock(15000); } catch (e) { return { ok: false, error: 'El WMS está ocupado. Intenta de nuevo en un momento.' }; }
   try {
@@ -211,10 +217,12 @@ function usuariosAdmGuardar(token, d) {
       if (v.correoAcceso) nueva[L.col('CORREOACCESO')] = "'" + v.correoAcceso;
       if (v.montos !== 'rol') nueva[L.col('VERMONEDA')] = v.montos === 'si' ? 'SI' : 'NO';
       if (v.ia !== 'rol') nueva[L.col('VERIA')] = v.ia === 'si' ? 'SI' : 'NO';
+      if (v.nivel) nueva[L.col('NIVEL')] = v.nivel;
       L.hoja.appendRow(nueva);
       L = _accesoLibro_();
       fila = _accesoFilaDeId_(L, v.id);
       cambios.push({ que: 'Usuario nuevo', antes: '', despues: v.nombre + ' · ' + v.rol + ' · ' + v.almacenes.join(',') + ' · ' + v.pantallas.join(', ') });
+      if (v.nivel) cambios.push({ que: 'Nivel', antes: _usuNivelTexto_(0), despues: _usuNivelTexto_(v.nivel) });
     } else {
       fila = _accesoFilaDeId_(L, v.id);
       if (fila < 1) return { ok: false, error: 'No existe el usuario ' + v.id + '.' };
@@ -239,6 +247,7 @@ function usuariosAdmGuardar(token, d) {
       if (v.montos !== antes.montos) celdas.push([L.col('VERMONEDA'), v.montos === 'rol' ? '' : (v.montos === 'si' ? 'SI' : 'NO'), 'Ve montos', _usuSiNoTexto_(antes.montos), _usuSiNoTexto_(v.montos)]);
       if (v.ia !== antes.ia) celdas.push([L.col('VERIA'), v.ia === 'rol' ? '' : (v.ia === 'si' ? 'SI' : 'NO'), 'Usa la IA', _usuSiNoTexto_(antes.ia), _usuSiNoTexto_(v.ia)]);
       if (v.correoAcceso !== antes.correoAcceso.toLowerCase()) celdas.push([L.col('CORREOACCESO'), v.correoAcceso ? "'" + v.correoAcceso : '', 'Correo de acceso', antes.correoAcceso, v.correoAcceso]);
+      if (v.nivel !== null && v.nivel !== antes.nivel) celdas.push([L.col('NIVEL'), v.nivel || '', 'Nivel', _usuNivelTexto_(antes.nivel), _usuNivelTexto_(v.nivel)]);
       if (!celdas.length) return { ok: true, usuario: antes, cambios: [] };
       celdas.forEach(function (c) {
         if (c[0] < 0) throw new Error('falta la columna de «' + c[2] + '» en ' + SHEET_USUARIOS);
@@ -330,10 +339,21 @@ function _usuValidar_(d, L) {
   var ia = ['rol', 'si', 'no'].indexOf(d.ia) >= 0 ? d.ia : 'rol';
   var correo = _usuTexto_(d.correoAcceso, 120).toLowerCase();
   if (correo && !ACCESO_RE_CORREO.test(correo)) return { error: 'El correo de acceso no se ve bien.' };
-  return { id: id, nombre: nombre, rol: rol, almacenes: almacenes, pantallas: pantallas, montos: montos, ia: ia, correoAcceso: correo };
+  // El nivel del Centro de mando: 1 a 6, o vacío (0). null = la pantalla no lo mandó: no se toca.
+  var nivel = null;
+  if (d.nivel !== undefined) {
+    nivel = (d.nivel === '' || d.nivel === null) ? 0 : Number(d.nivel);
+    if (!(nivel === 0 || (nivel >= 1 && nivel <= 6 && Math.floor(nivel) === nivel))) return { error: 'El nivel va del 1 al 6, o vacío.' };
+  }
+  return { id: id, nombre: nombre, rol: rol, almacenes: almacenes, pantallas: pantallas, montos: montos, ia: ia, correoAcceso: correo, nivel: nivel };
 }
 
 function _usuSiNoTexto_(v) { return { rol: 'según el rol', si: 'sí', no: 'no' }[v] || v; }
+
+function _usuNivelTexto_(n) {
+  var x = ACCESO_NIVELES.filter(function (v) { return v.n === Number(n); })[0];
+  return x ? x.n + ' · ' + x.nombre : 'sin nivel';
+}
 
 function _usuAdminsActivos_(L) {
   var n = 0;

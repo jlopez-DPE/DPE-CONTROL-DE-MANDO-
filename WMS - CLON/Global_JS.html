@@ -84,6 +84,7 @@
     // Deja al usuario dentro. Lo usan «Entrar», «Guardar y entrar» (clave nueva) y la sesión que se retoma al refrescar.
     function accesoEntrar(user) {
                 currentUser = user;
+                if (typeof VistaMando !== 'undefined') VistaMando.limpiar();   // 25/11/2026: nada de la portada del usuario anterior
                 accesoToken(currentUser.token);
                 document.getElementById('userName').innerText = currentUser.name;
                 document.getElementById('userRole').innerText = (currentUser.rol || 'Operador') + ' · ID:' + currentUser.id;
@@ -139,6 +140,13 @@
                     const btn = document.getElementById(navId);
                     if (btn) btn.classList.toggle('hidden', !currentUser.vistas.includes(perm));
                 });
+                // 25/11/2026 · Centro de mando: se abre por NIVEL (del 3 al 6), no por PermisosVista. El Admin (usuarios 1 y 2) lo ve
+                // aunque no tenga nivel: eso lo contesta el servidor más abajo (usuariosAdmPuedo). El servidor revisa en cada llamada.
+                const navMando = document.getElementById('nav-mando');
+                const conPortada = Number(currentUser.nivel) >= 3 && Number(currentUser.nivel) <= 6;
+                if (navMando) navMando.classList.toggle('hidden', !conPortada);
+                const tituloAnalisis = document.getElementById('menu-analisis-titulo');
+                if (tituloAnalisis) tituloAnalisis.classList.toggle('hidden', !(conPortada || currentUser.vistas.includes('dashboard')));
                 // 23/11/2026: «Usuarios y roles» solo para los usuarios de ADMIN_USUARIOS. Lo decide el servidor (que además lo
                 // vuelve a revisar en cada llamada de la pantalla); aquí solo se muestra u oculta el botón.
                 const menuUsuarios = document.getElementById('menu-usuarios');
@@ -146,7 +154,12 @@
                     menuUsuarios.classList.add('hidden');
                     try {
                         runGoogleScript('usuariosAdmPuedo', currentUser.token)
-                            .then(si => { if (si === true && currentUser) menuUsuarios.classList.remove('hidden'); })
+                            .then(si => {
+                                if (si !== true || !currentUser) return;
+                                menuUsuarios.classList.remove('hidden');
+                                if (navMando) navMando.classList.remove('hidden');              // el Admin: «Repartir» y cualquier portada en lectura
+                                if (tituloAnalisis) tituloAnalisis.classList.remove('hidden');
+                            })
                             .catch(() => {});
                     } catch (e) {}
                 }
@@ -154,8 +167,10 @@
                 // 23/11/2026: cada quien entra a una pantalla que tiene permitida. Antes todos caían en el Dashboard,
                 // aunque no lo tuvieran en PermisosVista (el almacén lo veía sin montos y vacío). Al abrir la pantalla se
                 // carga lo mismo que carga su botón del menú.
-                const inicio = ['dashboard', 'conteo', 'recepcion', 'ciclico', 'logistica', 'monitor'].find(v => currentUser.vistas.includes(v)) || 'manual';
+                // 25/11/2026: quien tiene portada en el Centro de mando (niveles 3 a 6) entra por ella.
+                const inicio = conPortada ? 'mando' : (['dashboard', 'conteo', 'recepcion', 'ciclico', 'logistica', 'monitor'].find(v => currentUser.vistas.includes(v)) || 'manual');
                 nav(inicio);
+                if (inicio === 'mando' && typeof VistaMando !== 'undefined') VistaMando.cargar();
                 if (inicio === 'conteo' && typeof cargarMisTareas === 'function') cargarMisTareas();
                 if (inicio === 'logistica' && typeof cargarTareasLogistica === 'function') cargarTareasLogistica();
                 if (inicio === 'manual' && typeof VistaManual !== 'undefined') VistaManual.render();
@@ -167,6 +182,7 @@
         if (tokenSesion) { try { google.script.run.accesoCerrarSesion(tokenSesion); } catch (e) {} }
         accesoToken('');
         if (typeof _biBorrarCacheLocal === 'function') _biBorrarCacheLocal();   // la copia del Dashboard de este navegador no queda para el siguiente
+        if (typeof VistaMando !== 'undefined') VistaMando.limpiar();            // ni la portada del Centro de mando (puede traer montos)
         currentUser = null; currentTaskId = null;
         const menuUsuarios = document.getElementById('menu-usuarios');
         if (menuUsuarios) menuUsuarios.classList.add('hidden');

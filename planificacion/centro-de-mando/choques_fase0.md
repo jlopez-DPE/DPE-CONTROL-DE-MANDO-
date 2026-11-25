@@ -1,10 +1,17 @@
 # Choques entre la Fase 0 y el Centro de mando (M1 a M4)
 
 **Para:** la persona que hace la Fase 0 (seguridad y trazabilidad del WMS).
-**De:** quien hará M1 a M4. **Fecha:** 24/11/2026. **Nada de esto está programado todavía.**
+**De:** quien hace M1 a M4. **Fecha:** 24/11/2026. **Al día el 25/11/2026.**
 
 Los dos vamos a tocar el mismo proyecto de Apps Script. Esta lista dice qué no renombrar sin avisar, qué hojas y columnas
 no mover y cuándo hay que hablar antes de subir.
+
+**Dónde está cada etapa (25/11/2026):**
+
+- **M1 «Ver» está programado y probado en esta PC** (carpeta del clon y cierre de la laptop). Lo que tocó de los archivos
+  que ya existían está en la sección F, línea por línea.
+- **Al original no ha subido nada de M1.** Sube después de la primera tanda de la Fase 0 (sección G).
+- M2, M3 y M4 no están programados.
 
 ## Cómo está el código hoy
 
@@ -36,23 +43,36 @@ no mover y cuándo hay que hablar antes de subir.
 
 No las cambio. Si cambian de nombre o de parámetros, se rompe lo mío.
 
+La columna «Etapa» dice **M1 (ya)** cuando el código de M1 la llama hoy. Las demás son de las etapas que faltan.
+
 | Función | Dónde (versión 140) | Para qué la uso | Etapa | Lo que propone el paquete |
 |---|---|---|---|---|
-| `getWmsSheet` | `Config.js:168` | Abrir el libro en toda función nueva | M1 | Privatizar |
-| `limpiarID` | `Config.js:172` | Comparar números de usuario | M1 | Privatizar |
-| `SCRIPT_TIMEZONE` | `Config.js:12` | Fechas | M1 | No cambia |
-| `_accesoLibro_` | `Auth.js:102` | Leer `WMS_Usuarios` | M1 | Ya es privada |
-| `_accesoFilaDeId_` | `Auth.js:192` | La fila del usuario de la sesión | M1 | Ya es privada |
-| `_accesoActivo_` | `Auth.js:96` | Saber si el usuario está activo | M1 | Ya es privada |
-| `_accesoColumna_` | `Auth.js:112` | Leer la columna «Nivel» por su nombre | M1 | Ya es privada |
-| `_accesoCelda_` | `Auth.js:147` | Leer la celda «Nivel» | M1 | Ya es privada |
-| `_accesoProp_` | `Auth.js:87` | Leer propiedades del script | M1 | Ya es privada |
-| `_tokenPuedeVerMoneda` | `Auth.js:825` | Montos, mientras no exista `_sesion_` | M1 | Privatizar |
-| `_tokenAlmacenes` | `Auth.js:850` | Limitar por almacén | M1 | Privatizar y usarla más |
-| `_usuAdmins_` | `Controller_Usuarios.js:45` | Saber quién es Admin (usuarios 1 y 2) | M1 | Ya es privada |
+| `getWmsSheet` | `Config.js:168` | Abrir el libro para leer y escribir `WMS_Alertas` y `WMS_KPI_Diario` | M1 (ya) | Privatizar |
+| `SCRIPT_TIMEZONE` | `Config.js:12` | La fecha de hoy en el cargador | M1 (ya) | No cambia |
+| `_accesoLibro_` | `Auth.js:102` | Leer `WMS_Usuarios` en cada llamada | M1 (ya) | Ya es privada |
+| `_accesoFilaDeId_` | `Auth.js:192` | La fila del usuario de la sesión | M1 (ya) | Ya es privada |
+| `_accesoActivo_` | `Auth.js:96` | Saber si el usuario sigue activo | M1 (ya) | Ya es privada |
+| `_accesoUsuario_` | `Auth.js:347` | Almacenes y nivel del usuario, releídos de la hoja | M1 (ya) | Ya es privada. También la modifico (tabla B) |
+| `_accesoCelda_` | `Auth.js:147` | Leer la celda «Nivel» por el nombre de la columna | M1 (ya) | Ya es privada |
+| `_accesoAhora_` | `Auth.js:86` | La hora, para saber si el dato tiene más de una hora | M1 (ya) | Ya es privada |
+| `_usuAdmins_` | `Controller_Usuarios.js:45` | Saber quién es Admin (usuarios 1 y 2) | M1 (ya) | Ya es privada |
+| `_usuRol_` | `Controller_Usuarios.js:71` | El rol de la fila: el Admin además tiene que tener rol ADMIN | M1 (ya) | Ya es privada |
+| `_usuColumna_` | `Controller_Usuarios.js:345` | Crear la columna «Nivel», al final, la primera vez que se guarda un nivel | M1 (ya) | Ya es privada |
+| `usuariosAdmPuedo` | `Controller_Usuarios.js:64` | El navegador pregunta si enseña el botón al Admin | M1 (ya) | Queda pública con `_sesion_` |
+| `EXPORT_PROP_CARPETA` | `Controller_Exportador.js:44` | La carpeta de Drive: el archivo del cierre va en su subcarpeta `centro_mando` | M1 (ya) | No cambia |
+| `include` | `Main.js:20` | Cargar las pantallas nuevas | M1 (ya) | Queda pública |
+| La sesión en caché, `wms_tok_<token>` | `Auth.js` | De ahí saco el número del usuario; lo demás lo releo de la hoja | M1 (ya) | Ver la tabla E |
+| `limpiarID` | `Config.js:172` | Comparar números de usuario | M2 | Privatizar |
+| `_accesoColumna_` | `Auth.js:112` | Leer columnas por su nombre | M2 | Ya es privada |
+| `_accesoProp_` | `Auth.js:87` | Leer propiedades del script | M2 | Ya es privada |
 | `_usuQuien_` | `Controller_Usuarios.js:51` | Validar la sesión de un Admin | M2 | Ya es privada |
-| `usuariosAdmPuedo` | `Controller_Usuarios.js:64` | El navegador pregunta si enseña «Repartir» | M2 | Queda pública con `_sesion_` |
-| `include` | `Main.js:20` | Cargar las pantallas nuevas | M1 | Queda pública |
+
+**Dos que M1 al final no usa:** `_tokenPuedeVerMoneda` (`Auth.js:825`) y `_tokenAlmacenes` (`Auth.js:850`). M1 no se fía de
+lo que guardó la sesión al entrar: relee los almacenes y el nivel de `WMS_Usuarios` en cada llamada, y los montos van por
+nivel (del 4 en adelante), no por «ve montos». Por M1 las puedes privatizar o cambiar sin avisar.
+
+| Función | Dónde (versión 140) | Para qué la uso | Etapa | Lo que propone el paquete |
+|---|---|---|---|---|
 | `crearCiclicoDesdeConteosCierre` | `Controller_ConteosCierre.js:645` | «Recontar» crea el conteo por aquí | M2 | Queda pública con `_sesion_`; deja de recibir el usuario del navegador |
 | `getReporteSeguro` | `Controller_Reportes.js:2552` | Un caso abre el reporte que ya existe | M2 | Queda como única puerta de los reportes |
 | `_REPORTES_PERMITIDOS` | `Controller_Reportes.js:2525` | La lista de reportes que se pueden abrir | M2 | Cambia al privatizar las `getReporte*` |
@@ -64,10 +84,10 @@ No las cambio. Si cambian de nombre o de parámetros, se rompe lo mío.
 
 | Función o variable | Dónde | Para qué la uso | Etapa |
 |---|---|---|---|
-| `runGoogleScript` | `Global_JS.html:459` | Todas mis llamadas al servidor | M1 |
-| `nav` | `Global_JS.html:188` | Abrir la pantalla | M1 |
-| `showLoader` | `Global_JS.html:453` | El «Procesando…» | M1 |
-| `currentUser` | `Global_JS.html:3` | Usuario, token, almacenes y nivel | M1 |
+| `runGoogleScript` | `Global_JS.html:459` | Todas mis llamadas al servidor (`mandoPortada`, `mandoAdmin`) | M1 (ya) |
+| `nav` | `Global_JS.html:188` | Abrir la pantalla | M1 (ya) |
+| `currentUser` | `Global_JS.html:3` | El token y el nivel | M1 (ya) |
+| `showLoader` | `Global_JS.html:453` | El «Procesando…» | M2 |
 | `generarReporteVisual` | `JS_Monitor.html:816` | Abrir un reporte desde un caso | M2 |
 | `expedienteDesdeCartera` | `JS_Monitor.html:1888` | Abrir el Expediente de un producto | M2 |
 | `ccierreExpediente` | `JS_Monitor.html:1458` | Lo mismo, con almacén | M2 |
@@ -79,28 +99,38 @@ Si tú también las tocas, hay que subir en orden (sección F).
 
 | Función | Dónde | Qué le cambio | Etapa |
 |---|---|---|---|
-| `accesoEntrar` (navegador) | `Global_JS.html:85` | El botón «Centro de mando» en `navPermisos` (`:130`) y la pantalla de entrada en `inicio` (`:157`) | M1 |
-| `_accesoUsuario_` | `Auth.js:347` | Agrega `nivel` a lo que recibe el navegador | M1 |
-| `usuariosAdmInicio` | `Controller_Usuarios.js:148` | Manda el nivel de cada usuario | M1 |
-| `usuariosAdmGuardar` | `Controller_Usuarios.js:183` | Guarda el nivel | M1 |
-| `_usuFicha_` | `Controller_Usuarios.js:120` | Incluye el nivel en la ficha | M1 |
-| `_usuValidar_` | `Controller_Usuarios.js:310` | Valida el nivel (1 a 6 o vacío) | M1 |
-| `EXPORT_HOJAS_FUERA` | `Controller_Exportador.js:35` | Saca `WMS_Alertas` y `WMS_KPI_Diario` de la instantánea | M1 |
+| `accesoEntrar` (navegador) | `Global_JS.html:85` | El botón «Centro de mando», la pantalla de entrada (`inicio`, `:157`) y limpiar la portada del usuario anterior. Detalle en F | M1 (hecho en el clon) |
+| `logout` (navegador) | `Global_JS.html:164` | Una línea: borra la portada al salir (puede traer montos). **No estaba en esta tabla el 24/11** | M1 (hecho en el clon) |
+| `_accesoUsuario_` | `Auth.js:347` | Agrega `nivel` a lo que recibe el navegador | M1 (hecho en el clon) |
+| `usuariosAdmInicio` | `Controller_Usuarios.js:148` | Manda la lista de niveles (`niveles`) | M1 (hecho en el clon) |
+| `usuariosAdmGuardar` | `Controller_Usuarios.js:183` | Guarda el nivel y lo anota en la bitácora; crea la columna «Nivel» al final si no existe | M1 (hecho en el clon) |
+| `_usuFicha_` | `Controller_Usuarios.js:120` | Incluye el nivel en la ficha | M1 (hecho en el clon) |
+| `_usuValidar_` | `Controller_Usuarios.js:310` | Valida el nivel (1 a 6 o vacío) | M1 (hecho en el clon) |
+| `_usuVersion_` | `Controller_Usuarios.js:111` | El nivel entra en la «versión» de la ficha: si dos Admin la cambian a la vez, el segundo se entera. **No estaba en esta tabla el 24/11** | M1 (hecho en el clon) |
+| `EXPORT_HOJAS_FUERA` | `Controller_Exportador.js:35` | Saca `WMS_Alertas` y `WMS_KPI_Diario` de la instantánea | M1 (hecho en el clon) |
 | `doGet` | `Main.js:7` | Lee `?caso=` para el botón del bot | M3 |
 
-No toco `instalarTriggers` (`Controller_Automation.js:211`). El disparador del Centro de mando tendrá su propio instalador.
+**Lo nuevo que M1 agregó dentro de archivos que ya existían** (nombres que ya no están libres):
+
+- `Auth.js`: la lista `ACCESO_NIVELES` y la función `_accesoNivel_(L, fila)`.
+- `Controller_Usuarios.js`: `_usuNivelTexto_(n)`.
+- `Index.html`: el título `menu-analisis-titulo` («Análisis»), el botón `nav-mando` y el `include('View_Mando')`.
+- `View_Usuarios.html` y `JS_Usuarios.html`: el campo `usu-v-nivel`.
+
+No toqué `instalarTriggers` (`Controller_Automation.js:211`). El disparador del Centro de mando tiene su propio instalador
+(`_mandoInstalarDisparador_`, que el Admin llama desde su portada con `mandoAdmin`).
 
 ## C. Archivos que tocamos los dos
 
 | Archivo | Lo que hace la Fase 0 (según el paquete) | Lo que hago yo | Riesgo |
 |---|---|---|---|
-| `Global_JS.html` | Un solo envoltorio que manda el token (`:459`, y las llamadas directas de `:48`, `:67` y `:209-220`) | `accesoEntrar` (`:130`, `:157`) | **Alto.** Mismo bloque |
-| `Controller_Exportador.js` | Privatizar `exportarInstantanea`; guardia en `exportarInstantaneaADrive`; `WMS_Auditoria` | `EXPORT_HOJAS_FUERA` (`:35`) | **Alto.** Misma línea |
-| `Auth.js` | `_sesion_`; privatizar `_token*`, `getPermisosUsuario` y `getEmailsPorAlmacen`; claves | `_accesoUsuario_` (`:347`) | Medio |
-| `Controller_Usuarios.js` | `_sesion_` en las cinco `usuariosAdm*` | El campo «Nivel» | Medio |
-| `View_Usuarios.html`, `JS_Usuarios.html` | Poco o nada | El campo «Nivel» | Bajo |
-| `Controller_ConteosCierre.js` | Sesión, candado y auditoría en `crearCiclicoDesdeConteosCierre` | La llamo desde «Recontar» | Medio |
-| `Index.html` | Poco o nada | Un botón del menú y dos `include` | Bajo |
+| `Global_JS.html` | Un solo envoltorio que manda el token (`:459`, y las llamadas directas de `:48`, `:67` y `:209-220`) | `accesoEntrar` (`:85` a `:160`) y una línea en `logout` (`:164`). **M1 ya lo tocó en el clon: ver F** | **Alto.** Mismo bloque |
+| `Controller_Exportador.js` | Privatizar `exportarInstantanea`; guardia en `exportarInstantaneaADrive`; `WMS_Auditoria` | `EXPORT_HOJAS_FUERA` (`:35`). **M1 ya lo tocó en el clon: ver F** | **Alto.** Misma línea |
+| `Auth.js` | `_sesion_`; privatizar `_token*`, `getPermisosUsuario` y `getEmailsPorAlmacen`; claves | `_accesoUsuario_` (`:347`) y, encima, `ACCESO_NIVELES` y `_accesoNivel_` (14 líneas en total) | Medio |
+| `Controller_Usuarios.js` | `_sesion_` en las cinco `usuariosAdm*` | El campo «Nivel» (26 líneas) | Medio |
+| `View_Usuarios.html`, `JS_Usuarios.html` | Poco o nada | El campo «Nivel» (5 y 17 líneas) | Bajo |
+| `Controller_ConteosCierre.js` | Sesión, candado y auditoría en `crearCiclicoDesdeConteosCierre` | La llamo desde «Recontar» (M2) | Medio |
+| `Index.html` | Poco o nada | El título «Análisis», un botón del menú y un `include` (5 líneas) | Bajo |
 | `Main.js` | Límite de intentos | `doGet` lee `?caso=` | Bajo |
 | `WMS_Setup.js` | Guardia en el menú | Quizá la definición de las hojas nuevas (`crearEstructuraBaseDatos`, `:74`) | Bajo |
 | `Controller_Inventario.js` | Casi todo: sesión, candados, auditoría, `FechaCierre`, `UsuarioCierre` | No lo toco | Cambia las hojas: ver D |
@@ -109,14 +139,26 @@ No toco `instalarTriggers` (`Controller_Automation.js:211`). El disparador del C
 | `appsscript.json` | El acceso del web app | No lo toco | El del clon es distinto y nunca se sube |
 
 **Archivos nuevos míos:** `Controller_Mando.js`, `View_Mando.html` y `JS_Mando.html`. Mis funciones empiezan por `mando`
-(públicas) o `_mando…_` (privadas). No uses esos nombres.
+(públicas) o `_mando…_` (privadas). No uses esos nombres. Tampoco las constantes `MANDO_…` ni, en el navegador, `VistaMando`
+y las clases de estilo `md-…`.
+
+**Las tres funciones públicas de M1** (las únicas que el navegador puede llamar):
+
+| Función | Qué hace | Cómo se cuida |
+|---|---|---|
+| `mandoPortada(token, vista, edificio)` | Devuelve la portada del usuario de la sesión. Solo lee | Sin token válido no devuelve nada. Relee `WMS_Usuarios`: usuario activo, almacenes y nivel. `vista` solo se le respeta al Admin; `edificio`, solo si es de los suyos. A los niveles 1 a 3 no les manda montos ni topes |
+| `mandoAdmin(token, accion)` | Estado del cargador, «cargar ahora», instalar o quitar el disparador | Solo los usuarios 1 y 2 con rol ADMIN. A los demás no les devuelve nada |
+| `mandoCargarPublicacion(e)` | La función del disparador: carga el archivo del cierre | Solo corre si la llama su propio disparador (compara `e.triggerUid` con los disparadores del proyecto). Llamada desde el navegador no hace nada |
+
+El día que exista `_sesion_`, las dos primeras cambian su primera línea para usarla. La tercera es la guardia de
+disparador que pide el paquete para las `trigger*`.
 
 ## D. Hojas
 
 | Hoja | Quién la crea | Qué cuidar |
 |---|---|---|
 | `WMS_Auditoria` | Fase 0 | Avisar antes de crearla (punto 1). Pido que nazca con una columna `CasoID`, para que M2 anote ahí las acciones de un caso sin cambiar la hoja después |
-| `WMS_Usuarios` | Existe | `Auth.js` y `Controller_Usuarios.js` leen las 7 primeras columnas por posición: número, nombre, clave, almacenes, rol, activo y pantallas. El cierre declara 8 en orden. La columna «Nivel» va **al final** |
+| `WMS_Usuarios` | Existe | `Auth.js` y `Controller_Usuarios.js` leen las 7 primeras columnas por posición: número, nombre, clave, almacenes, rol, activo y pantallas. El cierre declara 8 en orden. La columna «Nivel» va **al final**: la crea «Usuarios y roles» la primera vez que se guarda un nivel (en el clon todavía no existe; en el original, tampoco). El cierre ya la conoce (`extraer_wms.py`, `AL_FINAL`) |
 | `WMS_Conteos_Header` | Existe (17 columnas, A a Q) | El código las lee por letra y el cierre exige las 17 en ese orden. `UsuarioCierre` y el contador de recuentos: columnas R, S… |
 | `WMS_Conteos_Detalle` | Existe (17 columnas, A a Q) | Igual |
 | `WMS_Logistica_Historial` | Existe (16 columnas) | Igual |
@@ -124,7 +166,7 @@ No toco `instalarTriggers` (`Controller_Automation.js:211`). El disparador del C
 | `WMS_Maestro_Proveedores` | Existe (2 columnas) | Igual |
 | `WMS_Usuarios_Cambios` | Existe desde el 23/11 | El cierre ya la conoce. Su exclusión del exportador está en el clon y **falta en el original** (sección G) |
 | `WMS_Log_Accesos`, `WMS_Capacitacion`, `WMS_Dashboard_Cache` | Existen | Ya están fuera de la instantánea |
-| `WMS_Alertas`, `WMS_KPI_Diario` | M1 | Son salida del cierre: salen de la instantánea en el mismo cambio |
+| `WMS_Alertas`, `WMS_KPI_Diario` | M1 | Las crea el cargador la primera vez que carga. Son salida del cierre: están fuera de la instantánea (`EXPORT_HOJAS_FUERA`) y el cierre las ignora (`extraer_wms.py`, `IGNORAR`) desde el mismo cambio. Solo las escribe el cargador, con candado corto (`LockService`, hasta 8 segundos de espera). `WMS_Alertas` se reescribe entera en cada carga; en `WMS_KPI_Diario` se reescribe la foto de hoy y quedan arriba los indicadores por edificio de los días anteriores |
 | `WMS_Mando_Areas`, `WMS_Casos` | M2 | Se declaran en el cierre en el mismo cambio |
 | `WMS_TR_*` | Transportación | Prefijo nuevo: se excluye o se declara antes de crear la primera |
 
@@ -138,7 +180,8 @@ M1 (solo mirar) puede empezar sin esto. M2 no. Si al llegar a M2 no existe, lo d
 | `_auditar_(sesion, accion, datos)` | Una fila en `WMS_Auditoria`, dentro del mismo candado que la escritura | Que `datos` acepte el número del caso (columna `CasoID`) |
 | Candado | `LockService.getScriptLock()` en toda escritura | Candados cortos: el Dashboard y el acceso usan el mismo candado del script |
 | El token en el navegador | Un solo envoltorio que lo manda siempre | Saber **antes** si el token irá como primer parámetro automático. Hoy lo paso a mano (`runGoogleScript('usuariosAdmPuedo', currentUser.token)`). El día que cambie el envoltorio, cambian en la misma subida las cinco `usuariosAdm*` y las mías, o el token llega dos veces |
-| La sesión en caché | `wms_tok_<token>` con `id`, `verMoneda`, `verIA` y `almacenes` | Que esos cuatro nombres no cambien. M1 los lee mientras no exista `_sesion_` |
+| La sesión en caché | `wms_tok_<token>` con `id`, `verMoneda`, `verIA` y `almacenes` | Que la llave `wms_tok_<token>` y el campo `id` no cambien: es lo único que M1 lee de ahí mientras no exista `_sesion_` (lo demás lo relee de `WMS_Usuarios`) |
+| Propiedades del script | — | M1 usa dos propias: `MANDO_ESTADO` (la hora y el número de la última revisión cargada; la escribe el cargador) y `MANDO_FOLDER_ID` (opcional: la carpeta del archivo, si no es la subcarpeta `centro_mando` de `EXPORT_FOLDER_ID`). No uses esos nombres |
 
 ## F. Cuándo coordinar una subida
 
@@ -157,20 +200,72 @@ M1 (solo mirar) puede empezar sin esto. M2 no. Si al llegar a M2 no existe, lo d
 5. **Quién publica.** Hoy publico yo en el original cuando me dicen «súbelo al original». Quién publica lo de la Fase 0
    no está decidido: está en las preguntas abiertas del plan.
 
-**Orden que propongo** (falta el acuerdo):
+**Orden decidido el 25/11/2026:**
 
-1. Sube primero lo pendiente de la sección G. Es una línea.
-2. La primera tanda de la Fase 0 (las siete funciones más peligrosas y las `getReporte*`) puede ir cuando esté lista.
+1. Un solo publicador del original: el dueño del WMS, o yo cuando él diga «súbelo al original».
+2. La primera tanda de la Fase 0 (las siete funciones más peligrosas y las `getReporte*`) sube primero.
    De la tabla A solo toca `_REPORTES_PERMITIDOS`, que yo no uso hasta M2.
-3. M1 sube `accesoEntrar` y `EXPORT_HOJAS_FUERA`. Si para entonces ya cambiaste `Global_JS.html` o
-   `Controller_Exportador.js`, parto de tu versión.
+3. **M1 sube después de esa tanda**, no antes: el original se sirve sin cuenta y M1 enseña pérdidas caso por caso.
+   Si para entonces ya cambiaste `Global_JS.html` o `Controller_Exportador.js`, parto de tu versión y vuelvo a aplicar
+   las líneas de abajo.
 4. El envoltorio del token y `_sesion_` van juntos, en una subida avisada. Ese día adapto mis llamadas.
 
+### Lo que M1 tocó en los dos archivos de riesgo alto (25/11/2026, solo en el clon)
+
+Son líneas agregadas; no se movió ni se renombró nada. Los números son de la versión 140.
+
+**`Global_JS.html`** (20 líneas, todas dentro de `accesoEntrar` y `logout`):
+
+| Dónde | Qué se agregó |
+|---|---|
+| `accesoEntrar`, después de `currentUser = user;` (`:86`) | `VistaMando.limpiar()`: no queda nada de la portada del usuario anterior |
+| `accesoEntrar`, después del bucle de `navPermisos` (`:141`) | Siete líneas: el botón `nav-mando` se enseña si el nivel es del 3 al 6, y el título «Análisis» si hay botón o Dashboard |
+| `accesoEntrar`, la respuesta de `usuariosAdmPuedo` (`:148`) | El `.then` de una línea pasó a cinco: además de «Usuarios y roles», enseña `nav-mando` y el título al Admin |
+| `accesoEntrar`, `const inicio` (`:157`) | Quien tiene nivel del 3 al 6 entra por `'mando'`; después de `nav(inicio)`, una línea llama a `VistaMando.cargar()` |
+| `logout`, antes de `currentUser = null` (`:164`) | `VistaMando.limpiar()`: la portada puede traer montos |
+
+No toqué `runGoogleScript` ni ninguna llamada directa a `google.script.run`. Mis dos llamadas pasan el token a mano, como
+las de «Usuarios y roles».
+
+**`Controller_Exportador.js`** (una constante, `:35`):
+
+- Respecto a la versión 140, `EXPORT_HOJAS_FUERA` gana tres hojas: `'WMS_Usuarios_Cambios': true` (ya estaba en el clon
+  desde el 24/11; es lo pendiente de la sección G), `'WMS_Alertas': true` y `'WMS_KPI_Diario': true` (M1). La línea se
+  partió en dos y tiene dos líneas de comentario encima.
+- Si agregas `WMS_Auditoria` a esa constante, es la misma línea: avísame y la subo yo con las mías, o súbela tú y parto
+  de ahí.
+- No toqué `exportarInstantanea`, `exportarInstantaneaADrive` ni `_expoEntra`. Leo `EXPORT_PROP_CARPETA` (`:44`) para
+  encontrar la carpeta.
+
 ## G. Lo que tengo pendiente de subir al original
+
+Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
+
+**1. Una línea que ya podía ir (pendiente desde el 24/11):**
 
 - `Controller_Exportador.js:35`: agregar `'WMS_Usuarios_Cambios': true` a `EXPORT_HOJAS_FUERA`.
   - Está en el clon y en el repositorio (commit `c4e2f1f`). En el original no.
   - No urge: el cierre ya ignora esa hoja. Pero es la misma línea que vas a tocar para `WMS_Auditoria`.
+
+**2. M1 completo (listo en esta PC el 25/11/2026). Espera a la primera tanda de la Fase 0:**
+
+| Qué | Archivos | De qué parte de la Fase 0 depende |
+|---|---|---|
+| Las portadas y el cargador | `Controller_Mando.js`, `View_Mando.html`, `JS_Mando.html` (nuevos) | De la primera tanda (cerrar las funciones que hoy contestan sin sesión): mientras el original se sirva sin cuenta, no se publican pérdidas caso por caso |
+| El botón, el título «Análisis» y la entrada | `Index.html`, `Global_JS.html` | De lo que haya cambiado en `Global_JS.html` (el envoltorio del token): parto de esa versión |
+| El nivel | `Auth.js`, `Controller_Usuarios.js`, `View_Usuarios.html`, `JS_Usuarios.html` | De nada. Sin el Centro de mando, el nivel no hace nada: puede subir solo si se quiere ir poniendo los niveles antes |
+| Las hojas fuera de la instantánea | `Controller_Exportador.js` (la línea de arriba, con las dos hojas nuevas) | De si esa línea ya lleva `WMS_Auditoria` |
+
+**Lo que hay que hacer en el original el día que suba** (no es código):
+
+1. Crear la subcarpeta `centro_mando` en la carpeta de Drive de las instantáneas del original, o dar su número en la
+   propiedad `MANDO_FOLDER_ID`. Solo la cuenta que ejecuta el WMS debe poder leerla; no se comparte por enlace.
+2. Apuntar el cierre a esa carpeta (`MANDO_SALIDA` en el `.env`; admite dos carpetas separadas por `;`).
+3. Entrar como Admin, abrir «Centro de mando» y pulsar «Instalar el disparador» (carga cada 5 minutos).
+4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
+
+El cierre no espera nada de esto: desde el 25/11 ya ignora las dos hojas nuevas y acepta la columna «Nivel», así que
+ninguna subida de M1 puede dejarlo sin datos del WMS.
 
 ## Lo que M1 a M4 no hacen
 

@@ -103,7 +103,16 @@ PROHIBIDAS = {"WMS_Usuarios": {"Password"}}
 # WMS_Usuarios_Cambios (24/11/2026): la bitácora de la pestaña «Usuarios y roles» (quién cambió el rol, las pantallas o
 # el correo de quién). Es administración, no inventario: ninguna regla la lee. Desde el 23/11 a las 15:43 llegaba en la
 # instantánea, sin declarar, y la carga rechazaba la instantánea entera (el WMS quedó congelado en el cierre).
-IGNORAR = {"WMS_Dashboard_Cache", "WMS_Usuarios_Cambios"}
+# WMS_Alertas y WMS_KPI_Diario (25/11/2026, Centro de mando M1): las llena el WMS con lo que este mismo cierre le publica
+# (centro_mando.json). Son salida del cierre: copiarlas de vuelta seria darle la vuelta al circulo. El exportador del WMS ya
+# las deja fuera (EXPORT_HOJAS_FUERA); si alguna vez llegan, aqui se saltan en vez de rechazar la instantanea entera.
+IGNORAR = {"WMS_Dashboard_Cache", "WMS_Usuarios_Cambios", "WMS_Alertas", "WMS_KPI_Diario"}
+# Columnas que el WMS agrego AL FINAL de una hoja declarada. No se exigen (una copia vieja no las trae) y no cambian la
+# revision: _revisar solo mira que las declaradas vengan primero y en su orden. Estan aqui para que conste que el cierre
+# las conoce: una columna nueva se anota aqui en el mismo cambio que la crea, y siempre va al final (en medio, o con otro
+# nombre, las columnas dejan de cuadrar y la instantanea entera se rechaza).
+#   Nivel (25/11/2026): el nivel de cada usuario en el Centro de mando (1 a 6, o vacio).
+AL_FINAL = {"WMS_Usuarios": ["VerMoneda", "VerIA", "CorreoAcceso", "EmpleadoSIC", "Nivel"]}
 
 
 # Una fecha con hora, sin zona horaria: '2026-07-17 11:14:26' o con decimales de

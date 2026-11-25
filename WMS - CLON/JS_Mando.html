@@ -1,0 +1,395 @@
+<script>
+/* ===========================================================
+   CENTRO DE MANDO · M1 «Ver» (Controller_Mando.gs) — 25/11/2026
+   Una portada por nivel, SOLO PARA MIRAR. El servidor decide qué
+   portada le toca a cada quien, de qué almacenes y si lleva montos:
+   aquí solo se pinta lo que llega. Los textos de cada caso («qué
+   pasó») vienen del cierre. Los topes de firma no están escritos
+   aquí: llegan del servidor, y solo a quien le tocan.
+   Lo que todavía no funciona no se dibuja como botón apagado: una
+   línea dice en qué etapa llega.
+   =========================================================== */
+const VistaMando = (function () {
+  let R = null;            // lo último que contestó mandoPortada
+  let pedido = 0;          // cada llamada lleva su número: una respuesta vieja no pisa a una nueva
+  let vista = '';          // la portada que pidió el Admin ('' = la suya)
+  let edificio = '';       // el almacén elegido, si tiene más de uno
+  let abierto = {};        // las listas desplegadas
+  let tiempos = null;      // cuánto tardó en abrir (solo se le enseña al Admin)
+
+  const NIVELES = ['Operarios', 'Asistente', 'Encargado de Almacén', 'Coordinador', 'Encargado de Sucursal', 'Directiva'];
+  const NOMBRE = { repartir: 'Admin · Repartir', encargado: '3 · Encargado de Almacén', coordinador: '4 · Coordinador', sucursal: '5 · Encargado de Sucursal', directiva: '6 · Directiva' };
+  const ORDEN = ['repartir', 'encargado', 'coordinador', 'sucursal', 'directiva'];
+  const LLEGA = {
+    encargado: 'Todavía no: las firmas que esperan por ti, los botones para resolver un caso, lo que salió de tus manos y lo que está en comprobación llegan en la etapa M2.',
+    coordinador: 'Todavía no: las investigaciones y los casos que te suben por vencidos llegan en la etapa M2; las muestras de casos cerrados, en la M4.',
+    sucursal: 'Todavía no: las firmas y los casos que te suben por vencidos llegan en la etapa M2.',
+    directiva: 'Todavía no: decidir y firmar desde aquí llega en las etapas M2 y M4.',
+    repartir: 'Todavía no: poner dueños, asignar en bloque y repartir la tanda del rezago llegan en la etapa M2.'
+  };
+  const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const token = () => (typeof currentUser !== 'undefined' && currentUser && currentUser.token) || '';
+  const entero = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');
+  const plural = (n, uno, varios) => entero(n) + ' ' + (Number(n) === 1 ? uno : varios);
+  const menos = (x) => (x < 0 ? '−' : '');
+
+  /** RD$ con todos sus dígitos: el monto de un caso. */
+  function rdLargo(x) { const v = Number(x) || 0; return menos(v) + 'RD$ ' + entero(Math.abs(v)); }
+  /** RD$ redondeado para leerlo de un golpe: 989 mil, 10.7 M. */
+  function rdCorto(x) {
+    const v = Number(x) || 0, a = Math.abs(v);
+    if (a >= 1e6) return menos(v) + 'RD$ ' + (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + ' M';
+    if (a >= 1000) return menos(v) + 'RD$ ' + entero(a / 1000) + ' mil';
+    return menos(v) + 'RD$ ' + entero(a);
+  }
+  const pct = (x) => (x === null || x === undefined || isNaN(Number(x)) ? '—' : Math.round(Number(x)) + ' %');
+  function pctSigno(x) {
+    if (x === null || x === undefined || isNaN(Number(x))) return '—';
+    const v = Number(x);
+    return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' %';
+  }
+  function dif(x) {
+    if (x === null || x === undefined || isNaN(Number(x))) return '';
+    const v = Number(x), t = String(Math.round(Math.abs(v) * 1000) / 1000);
+    if (!v) return '';   // una diferencia de cero no dice nada: el caso es de documentos
+    return (v > 0 ? '+' : '−') + t;
+  }
+  /** «2026-11-25 10:26:15» → «10:26 a. m.» (la hora ya viene en la del cierre: no se convierte). */
+  function hora12(t) {
+    const m = /(\d{2}):(\d{2})/.exec(String(t || '').substring(11));
+    if (!m) return '';
+    const h = Number(m[1]);
+    return ((h % 12) || 12) + ':' + m[2] + (h < 12 ? ' a. m.' : ' p. m.');
+  }
+  function partes(t) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(t || '')); return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null; }
+  function fechaLarga(t) { const p = partes(t); if (!p) return ''; return DIAS[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + ' ' + p[2] + ' de ' + MESES[p[1] - 1]; }
+  function fechaCorta(t) { const p = partes(t); return p ? p[2] + '/' + ('0' + p[1]).slice(-2) : ''; }
+  const nombreEd = (id) => { const e = ((R && R.edificios) || []).find((x) => x.id === id); return e ? e.nombre : id; };
+
+  function plazo(c) {
+    const n = Number(c.vence_en) || 0;
+    if (c.vencido) return ['md-t-rojo', n === 0 ? 'Venció hoy' : 'Venció hace ' + plural(-n, 'día', 'días')];
+    if (n <= 0) return ['md-t-rojo', 'Vence hoy'];
+    if (n === 1) return ['md-t-ambar', 'Vence mañana'];
+    return ['md-t-neutro', 'En ' + n + ' días'];
+  }
+
+  // ── Piezas ──────────────────────────────────────────────────────────────
+  function caja(titulo, cuenta, derecha, cuerpo, o) {
+    o = o || {};
+    return '<section class="md-caja' + (o.clase ? ' ' + o.clase : '') + '"><div class="md-tit"><h3>' + esc(titulo) +
+      (cuenta === '' || cuenta === null || cuenta === undefined ? '' : ' <span class="md-num ' + (o.tono || 'md-mut') + '">' + esc(cuenta) + '</span>') + '</h3>' +
+      (derecha ? '<span class="md-chico md-mut">' + derecha + '</span>' : '') + '</div>' + (o.sub ? '<p class="md-sub">' + esc(o.sub) + '</p>' : '') + cuerpo + '</section>';
+  }
+  function titular(encima, frase, tres) {
+    return '<section class="md-titular"><div class="md-frase"><p class="md-mut md-chico">' + esc(encima) + '</p><h2>' + esc(frase) + '</h2></div>' +
+      (tres ? '<div class="md-tres">' + tres.map((t) => '<div><div class="md-r">' + esc(t[0]) + '</div><div class="md-v md-num ' + (t[3] || '') + '">' + esc(t[1]) +
+        '</div><div class="md-s">' + esc(t[2]) + '</div></div>').join('') + '</div>' : '') + '</section>';
+  }
+  function meta(nombre, valor, m, debajo) {
+    return '<div class="md-meta"><span>' + esc(nombre) + (debajo ? '<br><span class="md-chico md-mut">' + esc(debajo) + '</span>' : '') + '</span>' +
+      '<span class="md-lado"><span class="md-v md-num">' + esc(valor) + '</span>' + (m === null || m === undefined || m === '' ? '' : '<span class="md-chico md-mut">meta ' + esc(m) + '</span>') + '</span></div>';
+  }
+  /** Un caso en una lista: plazo, qué pasó, producto o documento, diferencia y de qué área es. Con monto solo si llegó. */
+  function filaCaso(c) {
+    const p = plazo(c);
+    const det = [c.critico ? 'Crítico' : '', c.ref, c.producto + (c.productos > 1 ? ' y ' + (c.productos - 1) + ' más' : '')].filter(Boolean).join(' · ');
+    return '<div class="md-fila"><span class="md-plazo ' + p[0] + '">' + esc(p[1]) + '</span>' +
+      '<div class="md-que"><b>' + esc(c.que) + '</b><div class="md-det">' + esc(det) + '</div></div>' +
+      '<div class="md-dd"><span class="md-dif md-num">' + esc(dif(c.dif)) + '</span><span class="md-area">' + esc(c.area) + '</span></div>' +
+      (c.monto === undefined ? '' : '<span class="md-monto md-num">' + esc(c.monto ? rdLargo(c.monto) : '—') + '</span>') + '</div>';
+  }
+  /** Una lista de casos con su tope: lo demás se despliega con «Ver los N» (no es una acción: no cambia nada). */
+  function lista(clave, casos, tope) {
+    if (!casos.length) return '<div class="md-fila md-mut">Nada por aquí.</div>';
+    const todo = abierto[clave] || casos.length <= tope;
+    return (todo ? casos : casos.slice(0, tope)).map(filaCaso).join('') +
+      (casos.length > tope ? '<div class="md-fila"><button type="button" class="md-enlace" data-md="abrir" data-k="' + esc(clave) + '">' +
+        (todo ? 'Ver solo los primeros ' + tope : 'Ver los ' + casos.length) + '</button></div>' : '');
+  }
+  function escalera(yo, topes) {
+    const f = (topes && topes.length === 2)
+      ? ['cuentan', 'asigna conteos', 'hasta ' + rdLargo(topes[0]), 'recibe lo vencido, no firma', 'hasta ' + rdLargo(topes[1]), 'más de ' + rdLargo(topes[1])]
+      : ['cuentan', 'asigna conteos', 'firma el primer tramo', 'recibe lo vencido, no firma', 'firma el tramo siguiente', 'firma lo mayor'];
+    return '<ol class="md-escalera">' + NIVELES.map((r, i) => '<li class="' + (i + 1 === yo ? 'yo' : '') + '"><span class="md-n md-num">' + (i + 1) + '</span><span class="md-rol">' +
+      esc(r) + (i + 1 === yo ? ' · tú' : '') + '<span class="md-f">' + esc(f[i]) + '</span></span></li>').join('') + '</ol>';
+  }
+  function avance(titulo, a, sub) {
+    return caja(titulo, '', '', '<div class="md-flujo"><div><b class="md-num">' + entero(a.nacen) + '</b><span>casos nacieron</span></div>' +
+      '<div><b class="md-num">' + entero(a.cierran) + '</b><span>se cerraron</span></div><div><b class="md-num">' + entero(a.siguen) + '</b><span>de los nuevos siguen abiertos</span></div></div>',
+      { sub: sub || ('Últimos ' + a.dias.length + ' días hábiles · del ' + fechaCorta(a.desde) + ' al ' + fechaCorta(a.hasta)) });
+  }
+  const llega = (p) => '<section class="md-caja punteada pad"><p class="md-mut" style="font-size:14px;margin:0">' + esc(LLEGA[p]) + '</p></section>';
+  function frenteALaMeta(titulo, m, extra) {
+    return caja(titulo, '', '', meta('Exactitud del primer conteo', pct(m.exactitud[0]), pct(m.exactitud[1])) +
+      meta('Líneas dentro de la tolerancia', pct(m.tolerancia[0]), pct(m.tolerancia[1])) +
+      meta('Merma neta sobre lo contado', pctSigno(m.merma_pct[0]), '≤ ' + m.merma_pct[1] + ' %') +
+      meta('Casos críticos vencidos', entero(m.criticos_vencidos[0]), entero(m.criticos_vencidos[1]), 'contando el rezago · cierre de hoy') + (extra || ''),
+      { sub: 'Conteos: línea base fija al ' + m.fecha + '. Se calcula cada día desde la etapa M4' });
+  }
+
+  // ── Las cinco portadas ──────────────────────────────────────────────────
+  function portadaEncargado() {
+    const k = R.cuenta, alm = nombreEd(R.edificio);
+    let frase;
+    if (!k.por_resolver) frase = 'No hay casos del día a día por resolver.';
+    else if (!k.vencen_hoy && !k.vencidos) frase = 'Nada vence hoy. Hay ' + plural(k.por_resolver, 'caso', 'casos') + ' por resolver.';
+    else if (k.vencen_hoy && k.vencidos) frase = 'Hoy ' + (k.vencen_hoy === 1 ? 'vence 1 caso' : 'vencen ' + entero(k.vencen_hoy) + ' casos') + ' y ' + (k.vencidos === 1 ? '1 ya venció.' : entero(k.vencidos) + ' ya vencieron.');
+    else if (k.vencen_hoy) frase = 'Hoy ' + (k.vencen_hoy === 1 ? 'vence 1 caso.' : 'vencen ' + entero(k.vencen_hoy) + ' casos.');
+    else frase = k.vencidos === 1 ? '1 caso ya venció.' : entero(k.vencidos) + ' casos ya vencieron.';
+    const pila = abierto.pila ? '<div class="md-flujo" style="padding:12px 0 0">' + R.rezago.areas.map((a) => '<div><b class="md-num">' + entero(a[1]) + '</b><span>' + esc(a[0]) + '</span></div>').join('') + '</div>' : '';
+    return titular(fechaLarga(R.dato.hora) + ' · Almacén ' + alm, frase, [
+      ['Por resolver', entero(k.por_resolver), 'del día a día'], ['Vencen hoy', entero(k.vencen_hoy), 'plazo de 7 días hábiles', k.vencen_hoy ? 'md-c-rojo' : ''],
+      ['Vencidos', entero(k.vencidos), 'sin contar el rezago', k.vencidos ? 'md-c-rojo' : '']]) +
+      '<div class="md-dos"><div class="md-col-a">' +
+        caja('Por resolver', entero(k.por_resolver), '', lista('resolver', R.casos, 12), { sub: 'Ordenados por plazo. Nadie cierra a mano: la revisión siguiente comprueba lo que se hizo.' }) +
+        '<section class="md-caja punteada pad"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px">' +
+          '<div style="flex:1 1 320px;min-width:0"><h3 style="font-size:16px">Rezago de antes del arranque <span class="md-num md-mut">' + entero(R.rezago.total) + '</span></h3>' +
+          '<p class="md-mut" style="font-size:14px;margin:4px 0 0">Van en su propia pila, con plazo propio. No se mezclan con lo de hoy ni disparan avisos de vencido.</p></div>' +
+          (R.rezago.total ? '<button type="button" class="md-btn" data-md="abrir" data-k="pila">' + (abierto.pila ? 'Cerrar la pila' : 'Ver la pila') + '</button>' : '') + '</div>' + pila + '</section>' +
+        (k.en_espera ? '<p class="md-pie">' + plural(k.en_espera, 'caso de este almacén espera', 'casos de este almacén esperan') + ' una decisión de la Directiva. No se cuentan aquí.</p>' : '') +
+        llega('encargado') +
+      '</div><aside class="md-col-b">' +
+        avance('Cómo avanza el ' + alm, R.avance) +
+        frenteALaMeta('El ' + alm + ' frente a la meta', R.meta) +
+        caja('Quién firma qué', '', '', escalera(3, null), { sub: 'Si un caso vence, sube al nivel siguiente. La firma va por monto: aquí solo verás si te toca.' }) +
+      '</aside></div>';
+  }
+
+  function portadaCoordinador() {
+    const k = R.cuenta, lb = R.lineaBase, n = R.grupos.filter((g) => g.vencidos > 0).length;   // en cuántos almacenes hay vencidos
+    const frase = k.vencidos ? plural(k.vencidos, 'caso vencido', 'casos vencidos') + ' en ' + plural(n, 'almacén', 'almacenes') + ', sin contar el rezago.' : 'Ningún caso vencido fuera del rezago.';
+    const grupos = R.grupos.map((g) => caja(nombreEd(g.edificio) + ' · vencidos', entero(g.vencidos),
+      plural(g.criticos_vencidos, 'crítico vencido', 'críticos vencidos') + ' con el rezago · ' + entero(g.rezago) + ' de rezago',
+      lista('venc-' + g.edificio, g.casos, 8), { tono: g.vencidos ? 'md-c-rojo' : 'md-mut' })).join('');
+    return titular(fechaLarga(R.dato.hora) + ' · audita, no firma', frase, [
+      ['Vencidos', entero(k.vencidos), 'del día a día', k.vencidos ? 'md-c-rojo' : ''], ['Críticos vencidos', entero(k.criticos_vencidos), 'contando el rezago'],
+      ['Rezago', entero(k.rezago), 'va en una sola tanda']]) +
+      '<div class="md-dos"><div class="md-col-a">' + (grupos || '<section class="md-caja pad md-mut">Tu usuario no tiene almacenes.</section>') + llega('coordinador') + '</div><aside class="md-col-b">' +
+        caja('Los que más se repiten', '', '', (lb.repiten || []).map((r) => '<div class="md-fila simple" style="padding:10px 20px"><span style="font-size:14px;min-width:0">' + esc(r.articulo) +
+          '</span><b class="md-num">' + entero(r.veces) + '</b></div>').join(''),
+          { sub: entero(lb.repetidos) + ' artículos tuvieron diferencia 3 veces o más · veces con diferencia · línea base al ' + lb.fecha }) +
+        caja('Señales en los datos', '', '', (lb.senales || []).map((s) => '<div style="padding:12px 20px;border-top:1px solid var(--s200)"><b class="md-num" style="font-size:18px">' +
+          esc([s.lineas ? plural(s.lineas, 'línea', 'líneas') : '', s.rd ? rdCorto(s.rd) : ''].filter(Boolean).join(' · ')) + '</b><div style="font-size:14px;color:var(--s700)">' + esc(s.texto) + '</div></div>').join(''),
+          { sub: 'Línea base al ' + lb.fecha }) +
+        '<section class="md-caja punteada pad"><h3 style="font-size:16px">Todavía no se puede ver</h3><p class="md-mut" style="font-size:14px;margin:6px 0 0">El patrón por persona: quién contó y quién ajustó cada línea. Llega cuando la Fase 0 registre al usuario en cada acción.</p></section>' +
+      '</aside></div>';
+  }
+
+  function portadaSucursal() {
+    const d = R.dinero, k = R.cuenta, suc = nombreEd(R.edificio), m = R.meta;
+    const espera = (R.espera || []).map((x) => '<div class="md-fila"><div class="md-que"><b>' + esc(x.de) + '</b><div class="md-det">' + plural(x.casos, 'caso', 'casos') +
+      ' · una sola decisión de política · la más vieja espera desde el ' + esc(fechaCorta(x.desde)) + ' (' + plural(x.dias, 'día', 'días') + ')</div></div><span class="md-monto md-num">' + esc(rdCorto(x.rd)) + '</span></div>').join('');
+    return titular(fechaLarga(R.dato.hora) + ' · Sucursal ' + suc, 'La ' + suc + ' tiene ' + rdCorto(d.perdida_rd) + ' de pérdida abierta en ' + plural(d.perdida_casos, 'caso', 'casos') + '.', [
+      ['Pérdida abierta', rdCorto(d.perdida_rd), plural(d.perdida_casos, 'caso', 'casos'), 'md-c-perdida'],
+      ['Por cerrar · no es pérdida', rdCorto(d.por_cerrar_rd), plural(d.por_cerrar_casos, 'caso de documentos', 'casos de documentos')],
+      ['Críticos vencidos', entero(k.criticos_vencidos), 'contando el rezago']]) +
+      '<div class="md-dos"><div class="md-col-a">' +
+        caja('Por resolver', entero(k.por_resolver), plural(k.vencidos, 'vencido', 'vencidos') + ' · ' + entero(k.rezago) + ' más en el rezago', lista('resolver', R.casos, 12),
+          { sub: 'Lo del día a día de la sucursal, por plazo. La pérdida y lo que está por cerrar van siempre por separado.' }) +
+        (espera ? caja('Esperando a la Directiva', entero(R.espera.length), '', espera) : '') +
+        llega('sucursal') +
+      '</div><aside class="md-col-b">' +
+        frenteALaMeta('La ' + suc + ' frente a la meta', m, meta('Casos con responsable', pct(m.con_responsable[0]), pct(m.con_responsable[1]), 'del cierre de hoy')) +
+        caja('Quién firma qué', '', '', escalera(5, R.topes), { sub: 'Si un caso vence, sube al nivel siguiente. La firma va por monto.' }) +
+      '</aside></div>';
+  }
+
+  function portadaDirectiva() {
+    const d = R.dinero, mt = R.metas || {};
+    const el = (id) => 'El ' + nombreEd(id);
+    const juntar = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l.join(''));
+    const malas = R.sucursales.filter((s) => Number(s.merma_pct) < -(Number(mt.merma) || 0.5)), buenas = R.sucursales.filter((s) => malas.indexOf(s) < 0 && s.merma_pct !== null && s.merma_pct !== undefined);
+    let frase = '';
+    if (malas.length) {
+      const v = malas.map((s) => Math.abs(Number(s.merma_pct))), a = Math.round(Math.min.apply(null, v)), b = Math.round(Math.max.apply(null, v));
+      frase = juntar(malas.map((s) => el(s.edificio))).replace(/, El | y El /g, (x) => x.replace('El', 'el')) + (malas.length > 1 ? ' pierden ' : ' pierde ') +
+        (a === b ? a + ' %' : 'entre ' + a + ' % y ' + b + ' %') + ' de lo que ' + (malas.length > 1 ? 'cuentan' : 'cuenta') + '. ';
+    }
+    frase += buenas.map((s) => el(s.edificio) + ' está en ' + pctSigno(s.merma_pct) + '.').join(' ');
+    const decisiones = (R.decisiones || []).map((x) => '<div class="md-fila"><div class="md-que"><b>' + esc(x.de) + '</b><div class="md-det">' + plural(x.casos, 'caso', 'casos') +
+      ' · una sola decisión de política</div><div class="md-det">La más vieja espera desde el ' + esc(fechaCorta(x.desde)) + ' (' + plural(x.dias, 'día', 'días') + ')</div></div>' +
+      '<span class="md-monto md-num" style="font-size:18px;min-width:130px">' + esc(rdCorto(x.rd)) + '</span></div>').join('');
+    // data-th: el nombre de cada columna, para cuando la tabla se apila en una pantalla angosta (View_Mando: .md-apila).
+    const COL = ['Merma neta', 'Pérdida abierta', 'Por cerrar', 'Exactitud del primer conteo', 'En tolerancia', 'Críticos vencidos', 'Con responsable'];
+    const td = (i, v, mas) => '<td data-th="' + COL[i] + '"' + (mas || '') + '>' + esc(v) + '</td>';
+    const filas = R.sucursales.map((s) => '<tr class="md-num"><th scope="row">' + esc(nombreEd(s.edificio)) + '</th>' +
+      td(0, pctSigno(s.merma_pct), ' style="font-weight:700" class="' + (Number(s.merma_pct) >= 0 ? 'md-c-verde' : 'md-c-perdida') + '"') + td(1, rdCorto(s.perdida_rd)) + td(2, rdCorto(s.por_cerrar_rd)) +
+      td(3, pct(s.exactitud)) + td(4, pct(s.tolerancia)) + td(5, entero(s.criticos_vencidos)) + td(6, pct(s.con_responsable)) + '</tr>').join('');
+    const tope = Math.max.apply(null, (R.faltantes || []).map((f) => Math.abs(f.rd)).concat([1]));
+    const dinero = (R.faltantes || []).map((f) => '<div class="md-dinero"><div class="md-l"><span style="min-width:0">' + esc(f.articulo) + '</span><span class="md-num" style="flex:0 0 auto">' + esc(rdCorto(f.rd)) + '</span></div>' +
+      '<div class="md-b"><i style="width:' + Math.round(Math.abs(f.rd) / tope * 100) + '%"></i></div><small>' + plural(f.lineas, 'línea ajustada', 'líneas ajustadas') + '</small></div>').join('');
+    const maxMes = Math.max.apply(null, (R.meses || []).map((x) => Math.abs(x.rd)).concat([1]));
+    const meses = (R.meses || []).map((x) => {
+      const v = Number(x.rd) || 0, a = Math.abs(v), alto = Math.max(2, Math.round(a / maxMes * 150)), mes = MESES[Number(String(x.mes).substring(5, 7)) - 1] || '';
+      const etq = a >= 500000 ? menos(v) + (a >= 1e6 ? (a / 1e6).toFixed(1) + 'M' : Math.round(a / 1000) + 'k') : '';
+      return '<div class="md-m"><div class="md-pos">' + (v > 0 ? '<i style="height:' + alto + 'px"></i>' : '') + '</div><div class="md-eje"></div><div class="md-neg">' + (v < 0 ? '<i style="height:' + alto + 'px"></i>' : '') +
+        '</div><div class="md-e md-num">' + etq + '</div><div class="md-nm">' + esc(mes.charAt(0).toUpperCase() + mes.substring(1, 3)) + '</div></div>';
+    }).join('');
+    const peor = (R.meses || []).slice().sort((a, b) => a.rd - b.rd)[0];
+    return titular(fechaLarga(R.dato.hora) + ' · todas las sucursales', frase.trim()) +
+      '<section class="md-montos" aria-label="Montos">' +
+        '<div><div class="md-r">Pérdida abierta</div><div class="md-v md-num md-c-perdida">' + esc(rdCorto(d.perdida_rd)) + '</div><div class="md-s">' + plural(d.perdida_casos, 'caso abierto', 'casos abiertos') + '</div></div>' +
+        '<div><div class="md-r">Por cerrar · no es pérdida</div><div class="md-v md-num">' + esc(rdCorto(d.por_cerrar_rd)) + '</div><div class="md-s">' + plural(d.por_cerrar_casos, 'caso', 'casos') + ' de documentos y ajustes pendientes</div></div>' +
+        '<div><div class="md-r">Merma neta · últimos 12 meses</div><div class="md-v md-num">' + esc(rdCorto(d.merma_rd)) + '</div><div class="md-s">Faltantes ' + esc(rdCorto(d.faltantes_rd)) + ' · sobrantes +' + esc(rdCorto(d.sobrantes_rd)) +
+          ' · línea base al ' + esc(d.fecha) + '</div></div></section>' +
+      '<div class="md-dos"><div class="md-col-a">' +
+        caja('Esperan tu decisión', entero((R.decisiones || []).length), '', decisiones || '<div class="md-fila md-mut">Nada espera una decisión de política.</div>',
+          { tono: 'md-c-azul', sub: 'Cada política es una sola decisión, tenga los casos que tenga. Decidir desde aquí llega en la etapa M2.' }) +
+        caja('Por sucursal', '', '', '<div class="md-rueda"><table class="md-tabla md-apila"><thead><tr><th scope="col">Sucursal</th><th scope="col">Merma<br>neta</th><th scope="col">Pérdida<br>abierta</th>' +
+          '<th scope="col">Por<br>cerrar</th><th scope="col">Exactitud<br>1er conteo</th><th scope="col">En<br>tolerancia</th><th scope="col">Críticos<br>vencidos</th><th scope="col">Con<br>responsable</th></tr></thead><tbody>' + filas +
+          '<tr class="pie md-num"><th scope="row">Meta</th>' + td(0, '≤ ' + mt.merma + ' %') + td(1, '—') + td(2, '—') + td(3, pct(mt.exactitud)) + td(4, pct(mt.tolerancia)) + td(5, entero(mt.criticos_vencidos)) +
+          td(6, pct(mt.con_responsable)) + '</tr></tbody></table></div>', { sub: 'Conteos: línea base fija al ' + d.fecha + '. Casos y dinero: cierre de hoy' }) +
+        llega('directiva') +
+      '</div><aside class="md-col-b" style="flex-basis:340px">' +
+        caja('Dónde se va el dinero', '', '', dinero + '<div style="height:8px"></div>', { sub: 'Las 20 líneas más grandes explican el ' + pct(R.top20_pct) + ' del faltante · línea base al ' + d.fecha }) +
+        caja('Ajuste neto por mes', '', '', '<figure role="img" aria-label="Ajuste neto por mes de los últimos 12 meses" style="margin:0"><div class="md-meses">' + meses + '</div></figure>',
+          { sub: peor ? 'El peor mes fue ' + (MESES[Number(String(peor.mes).substring(5, 7)) - 1] || '') + ': ' + rdCorto(peor.rd) : '' }) +
+      '</aside></div>' +
+      '<p class="md-pie">' + esc(d.nota_merma) + ' Todavía no se mide: citas de proveedores, conteo a ciegas y quién aprueba cada ajuste. La foto diaria de cada indicador ya se guarda: la tendencia se enseña desde la etapa M4.</p>';
+  }
+
+  function cajaCargador(c) {
+    if (!c) return '';
+    const lineas = [
+      ['Última revisión cargada', c.hora ? hora12(c.hora) + ' · ' + entero(c.casos) + ' casos' : 'ninguna todavía'],
+      ['Carpeta del cierre', c.carpeta === 'sí' ? 'se puede leer' : c.carpeta],
+      ['Disparador', (c.disparadores > 0 ? 'instalado' : c.disparadores === 0 ? 'sin instalar: los datos no se cargan solos' : 'no se puede mirar desde aquí') +
+        (c.disparo ? ' · corrió a las ' + hora12(c.disparo) + (c.hace_min > 2 * c.cada_min + 1 ? ' (hace ' + plural(c.hace_min, 'minuto', 'minutos') + ')' : '') : ' · todavía no ha corrido')]];
+    return caja('El cargador', '', '', lineas.map((l) => '<div class="md-fila simple"><span style="font-size:14px">' + esc(l[0]) + '</span><span class="md-chico md-mut" style="text-align:right">' + esc(l[1]) + '</span></div>').join('') +
+      (c.falla ? '<div class="md-fila"><span class="md-chico" style="color:var(--ambar);font-weight:600">' + esc(c.falla) + '</span></div>' : '') +
+      '<div class="md-fila"><button type="button" class="md-btn" data-md="admin" data-k="cargar">Cargar ahora</button>' +
+      '<button type="button" class="md-btn" data-md="admin" data-k="' + (c.disparadores > 0 ? 'quitar' : 'instalar') + '">' + (c.disparadores > 0 ? 'Quitar el disparador' : 'Instalar el disparador') + '</button></div>',
+      { sub: 'Solo para el Admin. El cargador lee el archivo que deja el cierre; no toca ningún caso.' });
+  }
+
+  function portadaRepartir() {
+    const k = R.cuenta, eds = R.edificios, mv = R.movimiento, tope = Math.max.apply(null, mv.dias.map((x) => Math.max(x.nacen, x.cierran)).concat([1]));
+    const cuadro = '<div class="md-h md-pri">Área</div>' + eds.map((e) => '<div class="md-h">' + esc(e.nombre) + ' <span class="md-num">· ' + entero((R.porEdificio[e.id] || {}).casos || 0) + '</span></div>').join('') +
+      R.areas.map((a) => '<div class="md-pri"><b>' + esc(a) + '</b></div>' + eds.map((e) => {
+        const c = R.celdas[a + '|' + e.id], ed = '<span class="md-ed">' + esc(e.nombre) + '</span>';   // el almacén en cada celda: solo se ve cuando el cuadro se apila
+        if (!c) return '<div class="md-vi">' + ed + '—</div>';
+        return '<div>' + ed + '<div class="md-c md-num">' + entero(c.casos) + ' <small>' + (c.casos === 1 ? 'caso' : 'casos') + '</small></div><div class="md-vi md-num">' + (c.rezago ? entero(c.rezago) + ' de rezago · ' : '') +
+          (c.dias ? 'el más viejo: ' + plural(c.dias, 'día hábil', 'días hábiles') : 'de hoy') + '</div><span class="md-du' + (c.con_dueno ? ' con' : '') + '">' + (c.con_dueno ? 'Con dueño' : 'Sin dueño') + '</span></div>';
+      }).join('')).join('');
+    const dias = mv.dias.map((x) => '<div class="md-d"><div class="md-par"><i class="a" style="height:' + Math.round(x.nacen / tope * 78) + 'px" title="Nacen ' + x.nacen + '"></i><i class="b" style="height:' +
+      Math.round(x.cierran / tope * 78) + 'px" title="Se cierran ' + x.cierran + '"></i></div><small class="md-num">' + (partes(x.dia) || [0, 0, ''])[2] + '</small></div>').join('');
+    const tanda = eds.map((e) => entero((R.porEdificio[e.id] || {}).rezago || 0) + ' del ' + e.nombre).join(', ');
+    const solos = Math.max(0, mv.por_dia.nacen - mv.por_dia.quedan);
+    return titular(fechaLarga(R.dato.hora) + ' · repartir', plural(k.sin_dueno, 'caso', 'casos') + ' sin dueño: ' + entero(k.del_dia) + ' del día a día y ' + entero(k.rezago) + ' de rezago.', [
+      ['Sin dueño', entero(k.sin_dueno), 'de ' + plural(k.abiertos, 'caso abierto', 'casos abiertos'), k.sin_dueno ? 'md-c-azul' : 'md-c-verde'],
+      ['Celdas sin dueño', entero(k.celdas_sin_dueno), 'de ' + entero(k.celdas) + ': área por almacén'], ['Rezago', entero(k.rezago), 'va en una sola tanda']]) +
+      '<div class="md-dos"><div class="md-col-a">' +
+        '<section class="md-caja"><div class="md-tit"><h3>Casos por área y almacén</h3><span class="md-chico md-mut">Cuántos hay, cuánto es rezago y el más viejo de cada celda</span></div>' +
+          '<div class="md-rueda"><div class="md-cuadro" style="--md-cols:' + eds.length + '">' + cuadro + '</div></div></section>' +
+        '<section class="md-caja punteada pad"><h3 style="font-size:16px">La tanda del rezago <span class="md-num md-mut">' + entero(k.rezago) + '</span></h3>' +
+          '<p class="md-mut" style="font-size:14px;margin:4px 0 0">' + esc(tanda) + (R.sinAlmacen ? ' y ' + entero(R.sinAlmacen) + ' sin almacén' : '') + '. Se reparte de una vez, con plazo propio, y no dispara avisos de vencido.</p></section>' +
+        llega('repartir') +
+      '</div><aside class="md-col-b">' +
+        caja('Cómo se mueven los casos', '', '', '<div class="md-flujo"><div><b class="md-num">' + entero(mv.por_dia.nacen) + '</b><span>nacen por día hábil</span></div><div><b class="md-num">' + entero(solos) +
+          '</b><span>se cierran solos: la revisión deja de encontrarlos</span></div><div><b class="md-num">' + entero(mv.por_dia.quedan) + '</b><span>quedan y necesitan dueño</span></div></div>' +
+          '<div class="md-dias">' + dias + '</div><div class="md-leyenda"><span><i style="background:var(--s400)"></i>Nacen</span><span><i style="background:var(--azul)"></i>Se cierran</span></div>',
+          { sub: 'Últimos ' + mv.dias.length + ' días hábiles · del ' + fechaCorta(mv.desde) + ' al ' + fechaCorta(mv.hasta) + ' · abajo, el día del mes' }) +
+        caja('Lo que no se reparte aquí', '', '', (R.espera || []).map((x) => '<div class="md-fila simple"><span style="font-size:14px">Esperan a la Directiva<br><span class="md-chico md-mut">' + esc(x.de) +
+          '</span></span><b class="md-num">' + entero(x.casos) + '</b></div>').join('') + (R.sinAlmacen ? '<div class="md-fila simple"><span style="font-size:14px">Sin almacén<br><span class="md-chico md-mut">No están en ninguna celda</span></span><b class="md-num">' +
+          entero(R.sinAlmacen) + '</b></div>' : '') || '<div class="md-fila md-mut">Nada.</div>') +
+        cajaCargador(R.cargador) +
+      '</aside></div>';
+  }
+
+  const PORTADAS = { encargado: portadaEncargado, coordinador: portadaCoordinador, sucursal: portadaSucursal, directiva: portadaDirectiva, repartir: portadaRepartir };
+
+  // ── Pintar ──────────────────────────────────────────────────────────────
+  function cabeza() {
+    let alcance = '';
+    if (R.portada === 'encargado' || R.portada === 'sucursal') {
+      alcance = (R.edificios || []).length > 1
+        ? '<label>' + (R.portada === 'sucursal' ? 'Sucursal' : 'Almacén') + ' <select class="md-campo" data-md="edificio" aria-label="Almacén">' +
+          R.edificios.map((e) => '<option value="' + esc(e.id) + '"' + (e.id === R.edificio ? ' selected' : '') + '>' + esc(e.nombre) + '</option>').join('') + '</select></label>'
+        : (R.portada === 'sucursal' ? 'Sucursal ' : 'Almacén ') + '<b>' + esc(nombreEd(R.edificio)) + '</b>';
+    } else alcance = (R.edificios || []).length ? esc(R.edificios.map((e) => e.nombre).join(' · ')) : '';
+    const dato = R.dato ? '<span><i class="fa-regular fa-clock"></i> Revisado a las ' + esc(hora12(R.dato.hora)) + ' · se revisa cada ' + esc(R.dato.cada_min) + ' min</span>' : '';
+    return '<div class="md-cabeza"><h1>Centro de mando</h1><div class="md-der"><span>' + alcance + (R.nivel >= 4 ? ' · con montos' : '') + '</span>' + dato + '</div></div>' +
+      (R.admin ? '<nav class="md-vercomo" aria-label="Ver como"><span>Admin · solo lectura</span>' + ORDEN.filter((p) => R.vistas.indexOf(p) >= 0).map((p) =>
+        '<button type="button" data-md="ver" data-k="' + p + '" class="' + (p === R.portada ? 'on' : '') + '">' + esc(NOMBRE[p]) + '</button>').join('') + '</nav>' : '');
+  }
+  function bandaViejo() {
+    if (!R.dato || !R.dato.viejo) return '';
+    const hoy = new Date(), p = partes(R.dato.hora), esHoy = p && p[0] === hoy.getFullYear() && p[1] === hoy.getMonth() + 1 && p[2] === hoy.getDate();
+    return '<div class="md-banda viejo" role="status"><i class="fa-solid fa-triangle-exclamation" style="margin-top:3px"></i><span>Datos ' + (esHoy ? 'de las ' : 'del ' + fechaCorta(R.dato.hora) + ' a las ') +
+      esc(hora12(R.dato.hora)) + '; el cierre no ha publicado desde entonces.</span></div>';
+  }
+  function pintar() {
+    const c = $('mando-cuerpo');
+    if (!c) return;
+    if (R === null) { c.innerHTML = '<div class="md-cargando">Tu sesión venció. Vuelve a entrar al WMS.</div>'; return; }
+    if (!R.ok) { c.innerHTML = '<div class="md-cargando">Tu usuario no tiene portada en el Centro de mando.</div>'; return; }
+    let h = cabeza();
+    if (R.sinDatos) h += '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>Todavía no ha llegado ninguna revisión del cierre.</span></div>' + cajaCargador(R.cargador);
+    else if (R.sinEdificio) h += '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>Tu usuario no tiene ningún almacén: pide que te lo pongan en «Usuarios y roles».</span></div>';
+    else h += bandaViejo() + (R.dato && R.dato.falla ? '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>El último archivo no se cargó: ' + esc(R.dato.falla) + '. Se enseña lo último bueno.</span></div>' : '') + PORTADAS[R.portada]();
+    if (R.admin && tiempos) h += '<p class="md-pie md-num">Abrió en ' + (tiempos.total / 1000).toFixed(1) + ' s · el servidor tardó ' + entero(R.ms || 0) + ' ms.</p>';
+    c.innerHTML = h;
+  }
+
+  /** Pide la portada al servidor. v y e solo se mandan si la persona los eligió: el servidor decide lo que le toca. */
+  async function cargar(v, e) {
+    enlazar();
+    if (v !== undefined) vista = v;
+    if (e !== undefined) edificio = e;
+    const c = $('mando-cuerpo'), mio = ++pedido, t0 = Date.now();
+    if (c && !R) c.innerHTML = '<div class="md-cargando"><i class="fa-solid fa-spinner fa-spin"></i> Cargando el Centro de mando…</div>';
+    try {
+      const r = await runGoogleScript('mandoPortada', token(), vista, edificio);
+      if (mio !== pedido) return;
+      R = r;
+      tiempos = { total: Date.now() - t0 };
+    } catch (err) {
+      if (mio !== pedido) return;
+      if (c) c.innerHTML = '<div class="md-cargando">No se pudo abrir el Centro de mando. Intenta de nuevo en un momento.</div>';
+      return;
+    }
+    pintar();
+    if (c) window.requestAnimationFrame(() => { if (tiempos && mio === pedido) { tiempos.total = Date.now() - t0; } });
+  }
+
+  async function admin(accion) {
+    try {
+      const r = await runGoogleScript('mandoAdmin', token(), accion);
+      if (r && r.texto && typeof alert === 'function') alert(r.texto);
+    } catch (err) { /* se vuelve a pintar con lo que haya */ }
+    return cargar();
+  }
+
+  function limpiar() {
+    pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null;
+    const c = $('mando-cuerpo');
+    if (c) c.innerHTML = '';
+  }
+
+  let enlazado = false;
+  function enlazar() {
+    const c = $('mando-cuerpo');
+    if (enlazado || !c) return;
+    enlazado = true;
+    c.addEventListener('click', (ev) => {
+      const el = ev.target.closest('[data-md]');
+      if (!el || el.tagName === 'SELECT') return;
+      const a = el.getAttribute('data-md'), k = el.getAttribute('data-k');
+      if (a === 'abrir') { abierto[k] = !abierto[k]; pintar(); }
+      else if (a === 'ver') { abierto = {}; cargar(k, ''); }
+      else if (a === 'admin') { el.disabled = true; admin(k); }
+    });
+    c.addEventListener('change', (ev) => {
+      const el = ev.target;
+      if (el.getAttribute && el.getAttribute('data-md') === 'edificio') { abierto = {}; cargar(undefined, el.value); }
+    });
+  }
+
+  return { cargar: function (v, e) { return cargar(v, e); }, limpiar: limpiar };
+})();
+</script>

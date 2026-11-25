@@ -2023,3 +2023,43 @@ F5 no crea tablas ni parámetros en la base. Lo que deja son archivos en `logs/`
   - `banco_transicion.py` (cierre): la lista única, la misma regla con las 2,048 listas posibles (45,056 comparaciones contra el código del servicio) y el mismo día simulado con cinco configuraciones.
   - `turnos/banco_transicion.py` (servicio): los once avisos emitidos de verdad con las mismas cinco configuraciones.
   - `banco_semana_auditoria.py`: una semana simulada con el bot de verdad. Escribe `planificacion/etapa-06/semana-simulada.md` y `catalogo-auditoria.md`; lo que escribe sale solo del banco (sin la agenda ni las OC de verdad, y con los códigos de hallazgo renumerados), así que dos corridas dan los mismos archivos.
+
+## 18. El Centro de mando del WMS: lo que el cierre publica (M1 «Ver» · 25/11/2026)
+
+El plan está en `planificacion/centro-de-mando/plan.md`; de dónde sale cada cifra, en `datos_por_vista.md`; el cotejo de las portadas contra la base, en `cotejo_m1.md`.
+
+- **`mando.py`** (nuevo; solo hace `SELECT`): en cada revisión de la vuelta completa arma **un archivo**, `centro_mando.json`, y lo deja en la carpeta de Drive que lee el WMS. El cierre **no escribe en las hojas del WMS**: solo deja el archivo. El WMS lo carga con su propio disparador (`Controller_Mando.js`).
+  - `python mando.py`: arma y escribe, solo si `mando.publicar` = 1. `--mostrar`: dice lo que escribiría y no escribe. `--salida X`: escribe en la carpeta X aunque esté apagado (los bancos y la primera prueba).
+  - **Completo o nada:** escribe uno temporal en la misma carpeta, lo vuelve a leer y lo cambia de un golpe (`os.replace`). Si algo falla, borra el temporal, el archivo anterior queda como estaba y el programa termina con 1 («MANDO NO PUBLICÓ: …»).
+  - **La carpeta** va en `MANDO_SALIDA` (`.env`; grupo `mando` de `configuracion.py`). Admite varias separadas por `;`. Tiene que existir: el cierre no la crea. Con `mando.publicar` = 1 y sin la variable, la vuelta no arranca (código 78, como toda configuración que falta).
+- **En la vuelta (`ciclo.py`):** el paso `mando` va después de `reglas` y antes de `mensaje`. No corre en la vuelta corta. Si R00 salta las reglas, publica igual (lo que haya en la base).
+  - Si falla, los demás pasos corren y la vuelta termina con su código: `pasos.mando` en `logs/vueltas.json`, y el latido lo lleva en `completa_codigo` («el cierre terminó con error»). El latido no ganó campos.
+- **Parámetros (`ctl.parametro`; los siembra `sql/11_mando.sql`):**
+
+| Clave | Valor | Qué decide |
+|---|---|---|
+| `mando.publicar` | 1 desde el 25/11/2026 (nace en 0) | Si la vuelta completa publica el archivo |
+| `mando.fecha_arranque` | vacía | Vacía: el rezago es lo que tiene más de `mando.rezago_dias` días hábiles. Con una fecha (`2026-12-01`): el rezago es lo detectado antes de ese día. La pone la dirección |
+| `mando.plazo_dias` | 7 | Días hábiles para resolver un caso. Vencido: más |
+| `mando.rezago_dias` | 10 | Días hábiles desde los que un caso es rezago, mientras no haya fecha de arranque |
+| `mando.firma_topes` | 5000,25000 | Los topes de firma, en RD$. El WMS no se los manda a los niveles 1 a 3 |
+| `mando.movimiento_dias` | 10 | Cuántos días hábiles lleva «cómo se mueven los casos» |
+
+- **El archivo (formato 1):**
+  - **Cabecera:** `formato` (el WMS no carga otro), `generado`, `revision` (`ejecucion`, `hora`, `hora_ms`, `cada_min`: la hora es el inicio de la última ejecución de reglas que terminó bien, contra la que están medidas las edades), `fecha_arranque`, `plazo_dias`, `rezago_dias`, `edificios` (`101` = «101 y 102» juntos, `202`, `203` y, si hace falta, `sin`) y `areas`.
+  - **`casos`:** un renglón por caso abierto de `aud.vw_caso`. `id`, `regla`, `tipo`, `que` (el texto operativo: sale de `QUE_PASO`, por regla y tipo), `edificio`, `almacen`, `area` (una de las seis del cierre), `ref` (el documento o el conteo), `producto` (el del renglón de más dinero) y `productos`, `dif` (cantidad), `detectado`, `horas` (hábiles), `plazo`, `vence_en` (días hábiles; 0 = hoy), `vencido`, `rezago`, `critico` (severidad B), `naturaleza` (`perdida`, `por_cerrar` —lo que `vw_caso` llama «vigilar»— u `otro`), `monto`, `en_espera_de` (el nombre de la excepción de política), `nivel_actual` (3 en M1: el del dueño) y `con_responsable`.
+  - **`kpi_edificio`:** por edificio y `todos`: `abiertos`, `criticos`, `vencidos`, `criticos_vencidos`, `rezago`, `del_dia`, `perdida_casos`, `perdida_rd`, `por_cerrar_casos`, `por_cerrar_rd`, `con_responsable`, `en_espera_casos` y `en_espera_rd`.
+  - **`movimiento`:** los últimos días hábiles completos antes de la revisión: por día y edificio, cuántos casos nacen (`nacen`, `nacen_criticos`) y cuántos se cierran (`cierran`); y de los que nacieron en la ventana, cuántos siguen abiertos (`siguen`).
+  - **`repartir`:** el cuadro área × edificio: `casos`, `criticos`, `rezago`, `del_dia`, `vencidos` y `dias_mas_viejo`.
+  - **`montos`:** los `topes` y los casos por tramo de monto, por edificio y en total (y lo mismo solo con la pérdida).
+  - **`linea_base`:** `mando_linea_base.json` tal cual: los indicadores de conteo, **fijos al 23/11/2026** con su fuente, hasta M4.
+- **Las reglas del archivo:**
+  - Los plazos van en días **hábiles** y corren desde que se detecta el caso. Un día hábil cuenta 24 horas, como `aud.hallazgo.horas_habiles`.
+  - Lo que espera una decisión de política (`aislado_por`) no cuenta como vencido ni como rezago, y va aparte en los indicadores.
+  - Los montos viajan en el archivo. Quien los quita para los niveles 1 a 3 es el servidor del WMS.
+  - **No lleva personas ni terceros:** ni el responsable (solo se cuenta si lo hay), ni proveedores, ni clientes.
+- **Del lado del WMS:** el cargador guarda el archivo en dos hojas, `WMS_Alertas` (un renglón por caso) y `WMS_KPI_Diario` (la foto de los indicadores; los de cada edificio quedan de historia). **Esas dos hojas no vuelven al cierre:** están fuera del exportador del WMS (`EXPORT_HOJAS_FUERA`) y en `IGNORAR` de `extraer_wms.py`.
+  - **`WMS_Usuarios` gana la columna «Nivel»**, al final. `extraer_wms.py` la declara en `AL_FINAL` (las columnas que van después de las ocho obligatorias). Una instantánea con o sin ella se acepta.
+- **Bancos y cotejo:**
+  - `banco_mando.py`: las piezas puras, un caso vencido / en espera / de rezago con y sin fecha de arranque, el plazo que salta sábados y domingos, el archivo completo o nada, `kpi_edificio` contra la cuenta directa sobre `aud.vw_caso`, y el paso dentro de la vuelta.
+  - `cotejo_mando.py` (no es un banco; solo lee): las cifras que enseña cada portada del WMS contra la base, el archivo y la línea base de la misma revisión. Las cifras de las portadas salen de `pruebas_wms/manual/mando_local.js --cifras`.

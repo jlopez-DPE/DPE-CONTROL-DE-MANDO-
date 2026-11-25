@@ -1,13 +1,19 @@
 # Centro de mando en el WMS · plan v2 (24/11/2026)
 
-**Estado: plan corregido con las decisiones del 24/11. Nada programado en el WMS ni en el cierre.**
+**Estado al 25/11/2026: el plan, la maqueta y `choques_fase0.md` tienen visto bueno.**
+
+- **M1 «Ver» está programado y probado en esta PC** (cierre de la laptop y carpeta del clon). Falta subirlo al clon.
+- M2, M3 y M4 no están programados. Al original no ha subido nada.
+- Lo decidido el 25/11 está al final, en «Decidido el 25/11/2026».
 
 | Entregable | Archivo |
 |---|---|
 | Maqueta con las 7 vistas (se puede tocar; arriba está «Ver como») | [maqueta.html](maqueta.html) |
 | Una foto por vista | `maqueta_v2_1_operario.png` a `maqueta_v2_7_repartir.png` |
 | De dónde sale cada número y cada lista | [datos_por_vista.md](datos_por_vista.md) |
-| Lo que no debe renombrar quien haga la Fase 0 | [choques_fase0.md](choques_fase0.md) |
+| Lo que no debe renombrar quien haga la Fase 0, y lo que M1 ya tocó | [choques_fase0.md](choques_fase0.md) |
+| M1: las cifras de cada portada contra el cierre de la misma hora | [cotejo_m1.md](cotejo_m1.md) |
+| M1: una foto por portada, ancha y de teléfono (con datos reales; fuera de git) | `m1_3_encargado_almacen.png` a `m1_7_repartir.png`, y las mismas con `_390` |
 
 Los indicadores de la maqueta son reales: línea base del paquete (dic-25 a nov-26) y cierre del 24/11 a las 4:08 p. m.
 Los casos, las personas y los montos de cada caso son de ejemplo.
@@ -227,14 +233,16 @@ nombre, el cierre rechaza la instantánea entera. Está explicado en [choques_fa
 | Etapa | Quién | Qué queda funcionando | Estimado |
 |---|---|---|---|
 | **Fase 0 · Seguridad y trazabilidad** | Otra persona del equipo | Nadie llama al servidor sin sesión. Cada acción queda anotada. Las escrituras llevan candado | La pone quien la hace |
-| **M1 · Ver** | Yo | El cierre publica. El WMS enseña la portada de cada nivel, solo para mirar: casos por plazo, rezago aparte, cómo se mueven los casos y los indicadores del cierre. La columna «Nivel» | 2 semanas |
+| **M1 · Ver** | Yo | El cierre publica. El WMS enseña cinco portadas, solo para mirar (3, 4, 5, 6 y Admin · Repartir): casos por plazo, rezago aparte, cómo se mueven los casos y los indicadores del cierre. La columna «Nivel». **Hecho en esta PC el 25/11; falta subirlo al clon** | 2 semanas |
 | **M2 · Dueño y cierre** | Yo | Dueños y «Repartir». Las tres acciones. Firmar. Los casos vencidos suben. El Coordinador investiga. La tanda del rezago. El cierre comprueba y cierra | 3 a 4 semanas |
 | **M3 · El bot avisa y reparte** | Yo | Los cuatro avisos, con marcha blanca | 1 semana, más lo de n8n |
 | **M4 · Indicadores y Directiva** | Yo | Los indicadores de conteo calculados cada día, con meta e historia. La portada de la Directiva completa. Las muestras semanales del Coordinador | 2 semanas |
 | **Transportación** | Se planifica aparte | Vive dentro del Centro de mando, en su propia etapa después de M4. El chofer registra en Pants Móvil. El WMS no tiene vista de chofer | — |
 
-- **M1 puede empezar sin esperar a la Fase 0** (D2). No tiene acciones de personas. Valida la sesión con lo que el WMS
+- **M1 se hizo sin esperar a la Fase 0** (D2). No tiene acciones de personas. Valida la sesión con lo que el WMS
   ya usa hoy en el Dashboard y en «Usuarios y roles», y pasa a `_sesion_` el día que exista.
+  - **Al original llega solo después de la primera tanda de la Fase 0** (25/11): el original se sirve sin cuenta y M1
+    enseña pérdidas caso por caso.
   - Lo único que se escribe en M1: el archivo del cierre, que lo carga un disparador con candado, y el nivel de cada
     usuario, que se guarda con la función que ya existe en «Usuarios y roles» (con su sesión, su candado y su bitácora).
 - **M2 espera el contrato de la Fase 0:** `_sesion_`, una línea en `WMS_Auditoria` por cada acción y escritura con
@@ -242,8 +250,8 @@ nombre, el cierre rechaza la instantánea entera. Está explicado en [choques_fa
 - **Yo no cierro ni renombro funciones que ya existen.** Toda función nueva nace con ese contrato.
 - **Recepción (D9):** una sola regla para todo. El servicio de recepción adopta la misma escala, las mismas firmas y los
   mismos montos. Ese cambio va en otro prompt. Las Fases 1 y 3 del paquete no se construyen en el WMS.
-- Las vistas 1 y 2 están dibujadas, pero no tienen etapa. Dependen de asignar conteos a una persona y de saber quién
-  contó. Está en las preguntas abiertas.
+- Las vistas 1 y 2 están dibujadas, pero **no se construyen en el WMS** (25/11): «Mi día», el conteo a ciegas, el recuento
+  por otra persona y quién contó viven en la mini app del servicio de recepción. Van en el prompt del servicio.
 - Los estimados son de trabajo. No cuentan la espera de pruebas ni de decisiones.
 - Cada etapa: textos o maqueta primero, pruebas en verde, commit. Al original, solo con «súbelo al original».
 
@@ -296,54 +304,106 @@ nombre, el cierre rechaza la instantánea entera. Está explicado en [choques_fa
 - Cerrar, renombrar o privatizar funciones que ya existen: es la Fase 0.
 - Encender el bot o cambiar sus textos.
 
+## Decidido el 25/11/2026
+
+Lo decidió la dirección del proyecto. Contesta las 27 preguntas que este plan tenía abiertas el 24/11.
+
+**La escala y los permisos**
+
+| # | La pregunta del 24/11 | Cómo quedó |
+|---|---|---|
+| 1 | ¿Qué nivel tienen los usuarios 1 y 2? | Son los únicos Admin. Ven «Repartir» y pueden abrir cualquier portada en lectura |
+| 2 | Los otros 12 usuarios con rol ADMIN | Los limpia el dueño del WMS en «Usuarios y roles». Yo no lo hago |
+| 3 | ¿El Encargado de Almacén ve los topes de firma? | No. Los niveles 1 a 3 no reciben RD$ ni los topes de firma |
+| 4 | Los dos Coordinadores | El de Operaciones recibe los vencidos. El de BI, los patrones y las muestras |
+| 5 | Almacenes de cada Encargado de Sucursal | Pendiente, con D4. M1 usa la columna de almacenes de `WMS_Usuarios` |
+| 6 | ¿Se abre por nivel o por pantallas? | Por nivel. Un usuario sin nivel no lo ve |
+
+**Los dueños**
+
+| # | La pregunta del 24/11 | Cómo quedó |
+|---|---|---|
+| 7 | Los casos que no son del almacén | El dueño de Logística, Sistemas o Facturación cuenta como nivel 3 de su área: resuelve, no firma ajustes |
+| 8 | ¿Seis áreas o siete? | Las 6 del cierre |
+| 9 | ¿El Asistente es dueño de casos? | No |
+
+**Los plazos**
+
+| # | La pregunta del 24/11 | Cómo quedó |
+|---|---|---|
+| 10 | ¿Días hábiles? | Sí: de lunes a viernes |
+| 11 | ¿Desde cuándo corre el plazo? | Desde que se detecta el caso. Vencido: más de 7 días hábiles. Lo abierto el día del arranque entra a la tanda del rezago |
+| 12 | El plazo de quien recibe un caso que sube | 3 días hábiles cada nivel. La firma, 2 |
+| 13 | El plazo de la tanda del rezago | 20 días hábiles |
+| 14 | ¿El plazo corre durante un recuento? | Sí: el recuento no detiene el plazo |
+| 15 | Lo que la Directiva no decide | Queda marcado y sale en el resumen semanal |
+
+**Los conteos (vistas 1 y 2)**
+
+| # | La pregunta del 24/11 | Cómo quedó |
+|---|---|---|
+| 16 y 17 | ¿Dónde se cuenta? | En la mini app del servicio de recepción: «Mi día», el conteo a ciegas, el recuento por otra persona y quién contó (recepciones y cíclicos). Las vistas 1 y 2 no se construyen en el WMS |
+| 18 | ¿Cuántos recuentos antes de abrir un caso? | Uno, hecho por otra persona |
+
+**Los casos**
+
+| # | La pregunta del 24/11 | Cómo quedó |
+|---|---|---|
+| 19 | ¿Una sola lista de causas? | Sí: la del paquete más los motivos de la etapa 8 |
+| 20 | El aviso «Nuevo crítico» | Va en la lista de la mañana. Al momento, solo si pasa de RD$25,000 |
+| 21 | Las 16 compras del 202 sin recepción | Una sola decisión de la Directiva (RD$3.31 M) |
+| 22 | La excepción de Optimar | No vuelve |
+
+**Los indicadores**
+
+| # | La pregunta del 24/11 | Cómo quedó |
+|---|---|---|
+| 23 | Tres indicadores fuera del catálogo | Entran: líneas sin contar (meta 0), críticos vencidos (meta 0) y casos con responsable (meta 100 %) |
+| 24 | La merma neta | Los últimos 12 meses |
+| 25 | La línea base | Se enseña fija, con su fecha, hasta M4 |
+
+**El trabajo en paralelo**
+
+| # | La pregunta del 24/11 | Cómo quedó |
+|---|---|---|
+| 26 | Quién sube y quién publica | Un solo publicador del original: el dueño del WMS, o yo cuando él diga «súbelo al original». M1 llega al original después de la primera tanda de la Fase 0 |
+| 27 | El título «Análisis» | Sí: el menú tiene «Análisis», con Dashboard y Centro de mando |
+
+## Cómo quedó M1 (25/11/2026)
+
+- **El cierre publica** `centro_mando.json` en cada revisión, completo o nada. Si no puede escribir, la vuelta termina con
+  error y el latido lo lleva. Detalle: `cierre_semanal/DICCIONARIO_DATOS.md`, sección 18.
+- **El WMS lo carga** con un disparador propio (cada 5 minutos) en `WMS_Alertas` y `WMS_KPI_Diario`, y enseña la hora del
+  dato. Con un archivo roto o de otra versión se queda con lo último bueno. Con un dato de más de una hora, cada portada
+  lo avisa.
+- **«Usuarios y roles»** tiene el campo «Nivel» (1 a 6 o vacío), con su bitácora.
+- **El menú** tiene «Análisis», con Dashboard y Centro de mando.
+- **Cinco portadas de lectura:** 3 Encargado de Almacén, 4 Coordinador, 5 Encargado de Sucursal, 6 Directiva y
+  Admin · Repartir. Sin botones de acción: una línea dice en qué etapa llega lo que falta.
+- **Lo que cuida el servidor en cada llamada:** el token, que el usuario siga activo, sus almacenes y su nivel (releídos de
+  la hoja). A los niveles 1 a 3 no les manda ningún monto ni los topes.
+- **Pruebas:** `pruebas_wms/mando.test.js` (el servidor), `pruebas_wms/manual/mando_local.js` (las portadas en un navegador
+  sin ventana, a 1440 y a 390 px), `cierre_semanal/banco_mando.py` y el cotejo de [cotejo_m1.md](cotejo_m1.md).
+
 ## Preguntas abiertas
 
 No las decido yo. Una por línea.
 
-**La escala y los permisos**
+**Lo que sigue pendiente del 24/11**
 
-1. ¿Qué nivel tienen los usuarios 1 y 2, además de ser Admin?
-2. 14 de los 23 usuarios son ADMIN y ven RD$ en el Dashboard y en los reportes. Si uno de ellos es Encargado de Almacén, no verá RD$ en el Centro de mando pero sí en lo demás. ¿Se les cambia el rol, se les quita el permiso de montos o se deja?
-3. ¿El Encargado de Almacén puede ver los topes de firma (RD$5,000 y RD$25,000)? La referencia los enseña en su portada. La lista de cierre pide cero RD$ en las vistas 1 a 3, así que los quité.
-4. El nivel 4 son dos puestos: Coordinador de Operaciones y Coordinador de BI. ¿Ven y reciben lo mismo, o cada uno lo suyo?
-5. ¿Qué almacenes cubre cada Encargado de Sucursal? El 101 y el 102 son un mismo edificio.
-6. ¿El Centro de mando se abre a quien tiene un nivel, o además hay que marcarlo en sus pantallas («Usuarios y roles»)?
+1. D4: quién es el dueño de cada área en cada almacén, y qué almacenes cubre cada Encargado de Sucursal.
 
-**Los dueños**
+**Lo que salió al construir M1**
 
-7. 158 de los 306 casos no son del almacén: Logística (101), Sistemas (34) y Facturación (23). ¿Su dueño entra a la escala como nivel 3, o esos casos también son del Encargado de Almacén? ¿A quién le suben cuando vencen?
-8. El cierre reparte hoy en seis áreas. La etapa 8 tenía siete, con Compras y Traslados aparte. ¿Cuál lista queda?
-9. ¿Un Asistente puede ser dueño de casos, o solo asigna conteos? La referencia le pone casos.
-
-**Los plazos**
-
-10. ¿Los 7 días y las 48 horas son hábiles? El cierre cuenta todo en días hábiles y así saqué las cuentas.
-11. ¿Desde cuándo corre el plazo: desde que la revisión detecta el caso, o desde que tiene dueño? Hoy hay 14 casos vencidos que no son rezago.
-12. ¿Cuánto plazo tienen el Coordinador, el Encargado de Sucursal y la Directiva cuando les sube un caso? Para investigar son 3 días hábiles. Para lo demás no está dicho.
-13. ¿Qué plazo lleva la tanda del rezago?
-14. Mientras un caso espera un recuento o una firma, ¿el plazo sigue corriendo?
-15. ¿Qué pasa con un caso que la Directiva tampoco decide? Es el último nivel.
-
-**Los conteos (vistas 1 y 2)**
-
-16. Las vistas 1 y 2 necesitan conteos asignados a una persona, saber quién contó y un recuento hecho por otra persona a ciegas. Hoy «Mis Tareas» enseña todas las tareas del almacén y el WMS no guarda quién contó. Eso es la Fase 1 del paquete, que no se construye en el WMS. ¿En qué etapa entra y quién lo hace?
-17. ¿«Mi día» del Operario vive en el WMS, o en la mini app del servicio de recepción? Las recepciones se van a contar en la mini app.
-18. ¿Cuántos recuentos antes de abrir un caso? La referencia dice uno. El paquete dice dos. Hoy el WMS permite tres y el tope no se cumple.
-
-**Los casos**
-
-19. «Justificar» pide un motivo, con la lista de la etapa 8. Las firmas enseñan una causa, con la lista del paquete. ¿Es una sola lista?
-20. «Nuevo crítico» avisa al nacer, pero más de la mitad de los críticos se cierra sola. ¿El aviso espera a que el caso siga abierto unas horas?
-21. Las 16 compras del 202 que esperan política: ¿es una sola decisión para las 16, como la dibujé, o una por caso?
-22. La referencia dice «compras del 202 y de Optimar». La excepción de Optimar se cerró el 06/10 y hoy no tiene casos. ¿Vuelve?
-
-**Los indicadores**
-
-23. Tres indicadores de la referencia no están en el catálogo de 20 del paquete: líneas que nadie contó, casos críticos vencidos y casos con responsable. ¿Entran, con las metas 0, 0 y 100 %?
-24. «Merma neta del año» son 11 meses, de dic-25 a nov-26. ¿Se enseña el año calendario, 12 meses corridos o desde el arranque?
-25. Los indicadores de conteo los calculó una vez un guion del paquete. Propongo que el cierre los calcule cada día en M4. ¿Hasta entonces se enseña la línea base fija?
-
-**El trabajo en paralelo**
-
-26. La Fase 0 y M1 a M4 tocan los mismos archivos. ¿Quién sube primero y quién publica cada subida? Mi propuesta está en `choques_fase0.md`. Falta el acuerdo.
-27. ¿El menú lleva el título «Análisis»? Hoy no existe: Dashboard va suelto.
+2. El nivel 3 ve la merma de su almacén **en porcentaje** («−7.9 % de lo contado»). No es un monto en RD$. ¿Se queda o se
+   le quita?
+3. Con la columna «Nivel» no se distingue al Coordinador de Operaciones del Coordinador de BI: los dos son nivel 4 y ven
+   la misma portada. ¿Hace falta separarlos antes de M2?
+4. Quien tiene nivel del 3 al 6 **entra directo al Centro de mando** al abrir el WMS. ¿Así, o entra a su pantalla de
+   siempre y lo abre con el botón?
+5. La portada del Admin tiene tres botones para cuidar el cargador: «Cargar ahora» e instalar o quitar el disparador. No
+   tocan ningún caso. ¿Se quedan en la portada?
+6. «Críticos vencidos» (meta 0) cuenta también el rezago: hoy son 116 y solo 15 vencidos son del día a día. ¿El indicador
+   se queda así hasta que se reparta la tanda, o se enseña sin el rezago?
+7. El original no tiene permiso de crear disparadores desde el código (lo declara a mano). El día que M1 suba, el
+   disparador se crea en el editor, menú Activadores. ¿Lo crea el dueño del WMS ese día?
