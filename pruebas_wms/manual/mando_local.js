@@ -94,7 +94,8 @@ function paginaDe(s, p, o) {
     'RESPUESTAS.mandoPortada = function (tok, v, e) { window.__pedidos = (window.__pedidos || 0) + 1; const k = (v || "") + "|" + (e || ""); return k in TABLA ? TABLA[k] : TABLA[(v || "") + "|"]; };\n' +
     // «Mantenimiento» pide el estado del cargador al abrirse: se contesta con lo que dice el servidor de verdad (null si no es Admin).
     'const ESTADO = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'estado') : null) + ';\n' +
-    'RESPUESTAS.mandoAdmin = function (tok, accion) { window.__admin = (window.__admin || []).concat([String(accion)]); if (accion === "estado") return ESTADO; ' +
+    'const CIFRAS = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'cifras') : null) + ';\n' +
+    'RESPUESTAS.mandoAdmin = function (tok, accion) { window.__admin = (window.__admin || []).concat([String(accion)]); if (accion === "estado") return ESTADO; if (accion === "cifras") return CIFRAS; ' +
     'return { ok: true, texto: "En la página local no hay cargador.", cargador: ESTADO && ESTADO.cargador }; };';
   // El Admin no cae en el Centro de mando al entrar: lo abre con su botón (que aparece cuando el servidor contesta que es Admin).
   const arranque = o.arranque || (admin ? 'await new Promise(function (r) { setTimeout(r, 350); }); document.getElementById("nav-mando").click();' : '');
@@ -145,13 +146,18 @@ const MIRAR = `(function () {
   PERSONAS.forEach((p) => { if (p.portada) R[p.portada] = s.pedir('mandoPortada', 't' + p.id, '', ''); });
   const tardo = Date.now() - t0;
   prueba('las cinco portadas se arman en Node en ' + tardo + ' ms con ' + datos.casos.length + ' casos', tardo < 1500);
+  // Las cifras para el cotejo las arma el propio WMS (el botón «Cifras para el cotejo» de «Mantenimiento»): cuentas y sumas,
+  // sin casos ni productos. Aquí se comprueba que dicen lo mismo que cada portada, y con --cifras se guardan.
+  const CIFRAS = s.pedir('mandoAdmin', 't1', 'cifras').cifras;
+  {
+    const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b), e3 = s.pedir('mandoPortada', 't1', 'encargado', '203'), s5 = s.pedir('mandoPortada', 't1', 'sucursal', '202');
+    prueba('las cifras para el cotejo dicen lo mismo que cada portada, y no llevan ni un caso', CIFRAS.revision.ejecucion === datos.revision.ejecucion && igual(CIFRAS.repartir.cuenta, R.repartir.cuenta) &&
+      igual(CIFRAS.coordinador.cuenta, R.coordinador.cuenta) && igual(CIFRAS.directiva.dinero, R.directiva.dinero) && igual(CIFRAS.directiva.rezago, R.directiva.rezago) &&
+      igual(CIFRAS.porEdificio['203'].encargado.cuenta, e3.cuenta) && CIFRAS.porEdificio['203'].encargado.casos === e3.casos.length && igual(CIFRAS.porEdificio['202'].sucursal.dinero, s5.dinero) &&
+      JSON.stringify(CIFRAS).indexOf('"producto"') < 0 && JSON.stringify(CIFRAS).indexOf('"que"') < 0 && JSON.stringify(CIFRAS).length < 30000, JSON.stringify(CIFRAS).length + ' letras');
+  }
   if (rutaCifras) {
-    // Solo cuentas y sumas: nada de casos ni de productos.
-    const sinCasos = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k === 'casos' && Array.isArray(v) ? v.length : ['faltantes', 'repiten', 'senales', 'cargador'].includes(k) ? undefined : v)));
-    const cifras = { revision: datos.revision, porEdificio: {} };
-    PORTADAS.forEach((p) => { cifras[p] = sinCasos(R[p]); });
-    ['101', '202', '203'].forEach((e) => { cifras.porEdificio[e] = { encargado: sinCasos(s.pedir('mandoPortada', 't1', 'encargado', e)), sucursal: sinCasos(s.pedir('mandoPortada', 't1', 'sucursal', e)) }; });
-    fs.writeFileSync(rutaCifras, JSON.stringify(cifras, null, 1));
+    fs.writeFileSync(rutaCifras, JSON.stringify(CIFRAS, null, 1));
     console.log('         cifras para el cotejo: ' + rutaCifras);
   }
 
@@ -267,8 +273,8 @@ const MIRAR = `(function () {
       /Última revisión cargada\s*\d{1,2}:\d{2} [ap]\. m\. · [\d,]+ casos/.test(m.texto) && /Carpeta del cierre\s*se puede leer/.test(m.texto), (m.texto.match(/Esta portada abrió[\s\S]{0,160}/) || [''])[0].replace(/\s+/g, ' '));
     prueba('admin: y que el disparador está instalado, a qué hora corrió y que su señal llegó bien', /Disparador\s*instalado · corrió a las \d{1,2}:\d{2} [ap]\. m\./.test(m.texto) &&
       /Señal del disparador\s*correcta/.test(m.texto), (m.texto.match(/Disparador[\s\S]{0,90}/) || [''])[0].replace(/\s+/g, ' '));
-    prueba('admin: los botones del cargador están ahí dentro, y son los únicos además de «Ver como»', m.botones.filter((b) => b === 'admin').length === 2 && /Cargar ahora/.test(m.texto) && /Quitar el disparador/.test(m.texto) &&
-      SOLO_MIRAR(m, true), JSON.stringify(m.botones));
+    prueba('admin: los tres botones de «Mantenimiento» están ahí dentro, y son los únicos además de «Ver como»', m.botones.filter((b) => b === 'admin').length === 3 && /Cargar ahora/.test(m.texto) && /Quitar el disparador/.test(m.texto) &&
+      /Cifras para el cotejo/.test(m.texto) && SOLO_MIRAR(m, true), JSON.stringify(m.botones));
     await foto(FOTO.repartir + '_mantenimiento', 1440);
     for (const v of ['encargado', 'coordinador', 'sucursal', 'directiva']) {
       await clic('#mando-cuerpo [data-md="ver"][data-k="' + v + '"]');
@@ -299,6 +305,27 @@ const MIRAR = `(function () {
       m = await abrirMant();
       prueba('admin: si la señal del disparador llega distinta, «Mantenimiento» dice qué llegó', /Señal del disparador\s*distinta de la esperada \(string:FULL\)/.test(m.texto), (m.texto.match(/Señal del disparador[\s\S]{0,60}/) || [''])[0].replace(/\s+/g, ' '));
       s.gas.props.set('MANDO_DISPARO', antes);
+    }
+    {
+      // «Cifras para el cotejo»: el botón deja las cuentas de las portadas en un cuadro, para copiarlas; llevan cuánto tardó en abrir.
+      await abrir('admin_cifras', paginaDe(s, admin), 1440, 900);
+      await abrirMant();
+      await clic('#mando-cuerpo [data-md="admin"][data-k="cifras"]');
+      await espera(450);
+      const cuadro = await edge.evaluar('(function () { var t = document.querySelector("#mando-cuerpo textarea[data-md-cifras]"); if (!t) return null; var r = t.getBoundingClientRect(); ' +
+        'return { valor: t.value, ancho: r.width, soloLectura: t.readOnly, llamadas: (window.__admin || []).join(",") }; })()');
+      let c = null;
+      try { c = JSON.parse(cuadro.valor); } catch (e) { c = null; }
+      prueba('admin: «Cifras para el cotejo» deja en un cuadro las cuentas de las cinco portadas y cuánto tardó en abrir', !!cuadro && cuadro.soloLectura && cuadro.ancho > 300 && cuadro.llamadas === 'estado,cifras' && !!c &&
+        c.portada === 'repartir' && typeof c.abrio_ms === 'number' && c.revision.ejecucion === datos.revision.ejecucion && JSON.stringify(c.repartir.cuenta) === JSON.stringify(R.repartir.cuenta) &&
+        Object.keys(c.porEdificio).join(',') === '101,202,203', cuadro ? String(cuadro.valor).substring(0, 80) : 'sin cuadro');
+      await clic('#mando-cuerpo [data-md="copiar"]');
+      await espera(150);
+      const aviso = await edge.evaluar('(document.querySelector("#mando-cuerpo [data-md-copiado]") || {}).textContent || ""');
+      prueba('admin: «Copiar» lo deja seleccionado y lo dice', /Copiado\.|Ya está seleccionado/.test(aviso), aviso);
+      const mm = await edge.evaluar(MIRAR);
+      prueba('admin: con las cifras a la vista, la página no se desplaza de lado', mm.desborde <= 0 && !mm.fuera.length, JSON.stringify([mm.desborde, mm.fuera]));
+      await foto(FOTO.repartir + '_cifras', 1440);
     }
 
     console.log('== El WMS recién subido: sin ninguna revisión cargada');

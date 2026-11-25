@@ -465,6 +465,26 @@ test('el estado del cargador se pide aparte y solo lo recibe el Admin', () => {
   for (const [tok, vista] of [['t1', 'repartir'], ['t1', 'directiva'], ['t2', undefined], ['t60', undefined]]) assert.strictEqual(w.portada(tok, vista).cargador, undefined);
 });
 
+test('las cifras para el cotejo: las cuentas de las cinco portadas, sin casos ni productos, y solo para el Admin', () => {
+  const w = wms();
+  const r = w.c('mandoAdmin', 't1', 'cifras'), c = r.cifras;
+  assert.deepStrictEqual([r.ok, c.origen, c.revision, c.dato], [true, 'wms', { ejecucion: 3901, hora: '2026-11-25 10:50:00', formato: 2 }, { minutos: 10, viejo: false, falla: '' }]);
+  assert.deepStrictEqual(Object.keys(c.porEdificio), ['101', '202', '203'], 'las portadas 3 y 5, para cada edificio');
+  assert.deepStrictEqual(c.coordinador.cuenta, w.portada('t40').cuenta, 'lo mismo que ve el Coordinador');
+  assert.deepStrictEqual(c.directiva.dinero, w.portada('t60').dinero, 'lo mismo que ve la Directiva');
+  assert.deepStrictEqual([c.repartir.cuenta, c.repartir.tanda], [w.portada('t1', 'repartir').cuenta, w.portada('t1', 'repartir').tanda]);
+  assert.deepStrictEqual([c.porEdificio['203'].encargado.casos, c.porEdificio['203'].encargado.cuenta, c.porEdificio['203'].encargado.rezago, c.porEdificio['202'].sucursal.dinero],
+    [3, w.portada('t30').cuenta, w.portada('t30').rezago, w.portada('t50').dinero], 'de una lista de casos, solo cuántos son');
+  assert.deepStrictEqual(c.coordinador.grupos.map((g) => [g.edificio, g.casos]), [['101', 1], ['202', 1], ['203', 1]]);
+  assert.ok(!/PRODUCTO DE PRUEBA|a203-|b101-|c202-|z-sin|Cíclico CIC/.test(JSON.stringify(c)) && !('faltantes' in c.directiva) && !('repiten' in c.coordinador.lineaBase) &&
+    !('senales' in c.coordinador.lineaBase), 'ni un caso ni un producto');
+  for (const tok of ['t30', 't40', 't60', 't5']) assert.strictEqual(w.c('mandoAdmin', tok, 'cifras'), null, tok + ' no es Admin: no recibe nada');
+  w.ahora = T0 + 55 * MIN;
+  assert.deepStrictEqual(w.c('mandoAdmin', 't1', 'cifras').cifras.dato, { minutos: 65, viejo: true, falla: '' }, 'y dicen si el dato ya tiene más de una hora');
+  const v = wms({ cargado: false });
+  assert.deepStrictEqual([v.c('mandoAdmin', 't1', 'cifras').ok, v.c('mandoAdmin', 't1', 'cifras').cifras], [false, null], 'sin ninguna revisión cargada no hay cifras');
+});
+
 test('el Admin cuida el cargador desde «Mantenimiento»: cargar ahora, instalar y quitar el disparador', () => {
   const w = wms({ cargado: false });
   w.dejar(archivo(T0 - 10 * MIN));

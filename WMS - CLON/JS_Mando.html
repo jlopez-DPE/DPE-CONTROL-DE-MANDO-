@@ -16,7 +16,7 @@ const VistaMando = (function () {
   let edificio = '';       // el almacén elegido, si tiene más de uno
   let abierto = {};        // las listas desplegadas
   let tiempos = null;      // cuánto tardó en abrir (solo se le enseña al Admin)
-  let mant = { abierto: false, cargador: null, falla: false };   // «Mantenimiento» (solo el Admin): cerrada; al abrirla se consulta el cargador
+  let mant = { abierto: false, cargador: null, falla: false, cifras: '' };   // «Mantenimiento» (solo el Admin): cerrada; al abrirla se consulta el cargador
 
   const NIVELES = ['Operarios', 'Asistente', 'Encargado de Almacén', 'Coordinador', 'Encargado de Sucursal', 'Directiva'];
   const NOMBRE = { repartir: 'Admin · Repartir', encargado: '3 · Encargado de Almacén', coordinador: '4 · Coordinador', sucursal: '5 · Encargado de Sucursal', directiva: '6 · Directiva' };
@@ -294,7 +294,13 @@ const VistaMando = (function () {
     return lineas.map((l) => '<div class="md-fila simple"><span style="font-size:14px">' + esc(l[0]) + '</span><span class="md-chico md-mut" style="text-align:right">' + esc(l[1]) + '</span></div>').join('') +
       (c.falla ? '<div class="md-fila"><span class="md-chico" style="color:var(--ambar);font-weight:600">' + esc(c.falla) + '</span></div>' : '') +
       '<div class="md-fila"><button type="button" class="md-btn" data-md="admin" data-k="cargar">Cargar ahora</button>' +
-      '<button type="button" class="md-btn" data-md="admin" data-k="' + (c.disparadores > 0 ? 'quitar' : 'instalar') + '">' + (c.disparadores > 0 ? 'Quitar el disparador' : 'Instalar el disparador') + '</button></div>';
+      '<button type="button" class="md-btn" data-md="admin" data-k="' + (c.disparadores > 0 ? 'quitar' : 'instalar') + '">' + (c.disparadores > 0 ? 'Quitar el disparador' : 'Instalar el disparador') + '</button>' +
+      '<button type="button" class="md-btn" data-md="admin" data-k="cifras">Cifras para el cotejo</button></div>' +
+      // Las cifras de las cinco portadas, como las tiene este WMS: para comparar con el cierre de la misma revisión.
+      (mant.cifras ? '<div class="md-fila" style="display:block"><p class="md-chico md-mut" style="margin:0 0 8px">Las cifras de las cinco portadas, como las tiene este WMS ahora: cuentas y sumas, ' +
+        'sin casos ni productos. Cópialas enteras y pásaselas a quien mantiene el WMS: se comparan con el cierre de la misma revisión.</p>' +
+        '<textarea class="md-cifras md-num" readonly rows="5" aria-label="Cifras para el cotejo" data-md-cifras="1">' + esc(mant.cifras) + '</textarea>' +
+        '<div style="margin-top:8px;display:flex;align-items:center;gap:12px"><button type="button" class="md-btn" data-md="copiar">Copiar</button><span class="md-chico md-mut" data-md-copiado="1"></span></div></div>' : '');
   }
   /**
    * «Mantenimiento»: solo el Admin, abajo y cerrada (decisión del 25/11/2026). Lo que cuida el cargador no va en la portada.
@@ -416,16 +422,23 @@ const VistaMando = (function () {
   }
 
   async function admin(accion) {
+    let r = null;
     try {
-      const r = await runGoogleScript('mandoAdmin', token(), accion);
+      r = await runGoogleScript('mandoAdmin', token(), accion);
       if (r && r.cargador) { mant.cargador = r.cargador; mant.falla = false; }
       if (r && r.texto && typeof alert === 'function') alert(r.texto);
     } catch (err) { /* se vuelve a pintar con lo que haya */ }
-    return cargar();   // la portada, con lo que haya quedado cargado; «Mantenimiento» sigue abierta
+    if (accion === 'cifras') {
+      // Con las cifras va cuánto tardó en abrir esta portada: eso lo mide el navegador, no el servidor.
+      mant.cifras = r && r.cifras ? JSON.stringify(Object.assign({ portada: R && R.portada, abrio_ms: tiempos ? tiempos.total : null, servidor_ms: R ? (R.ms || 0) : null }, r.cifras)) : '';
+      return pintar();
+    }
+    mant.cifras = '';   // después de cargar o de tocar el disparador, las cifras que hubiera ya son de antes
+    return cargar();    // la portada, con lo que haya quedado cargado; «Mantenimiento» sigue abierta
   }
 
   function limpiar() {
-    pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null; mant = { abierto: false, cargador: null, falla: false };
+    pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null; mant = { abierto: false, cargador: null, falla: false, cifras: '' };
     const c = $('mando-cuerpo');
     if (c) c.innerHTML = '';
   }
@@ -442,6 +455,14 @@ const VistaMando = (function () {
       if (a === 'abrir') { abierto[k] = !abierto[k]; pintar(); }
       else if (a === 'ver') { abierto = {}; cargar(k, ''); }
       else if (a === 'admin') { el.disabled = true; admin(k); }
+      else if (a === 'copiar') {
+        const t = c.querySelector('textarea[data-md-cifras]'), aviso = c.querySelector('[data-md-copiado]');
+        if (!t) return;
+        let bien = false;
+        t.focus(); t.select();
+        try { bien = document.execCommand('copy'); } catch (err) { bien = false; }
+        if (aviso) aviso.textContent = bien ? 'Copiado.' : 'Ya está seleccionado: cópialo con Ctrl+C.';
+      }
     });
     c.addEventListener('change', (ev) => {
       const el = ev.target;

@@ -660,14 +660,46 @@ function mandoPortada(token, vista, edificio) {
 }
 
 /**
- * El cuidado del cargador, solo para el Admin: 'estado', 'cargar' (ahora mismo), 'instalar' o 'quitar' (el disparador).
- * Devuelve {ok, texto, cargador} o null sin sesión de Admin.
+ * Las cifras de las cinco portadas, sin casos ni productos (solo cuentas y sumas), para cotejarlas con el cierre de la
+ * misma revisión (cierre_semanal/cotejo_mando.py --cifras). Es lo mismo que arma cada portada, leído una sola vez de las
+ * hojas; las portadas 3 y 5 van para cada edificio. Solo el Admin (ya ve todas las portadas, con montos).
+ */
+function _mandoCifras_() {
+  var D = _mandoDatos_();
+  if (!D) return null;
+  var todos = _mandoEdificios_(D.estado.edificios.map(function (e) { return e.id; }).filter(function (e) { return e !== 'sin'; }));
+  var contar = function (o) {
+    return JSON.parse(JSON.stringify(o, function (k, v) {
+      if (k === 'casos' && Array.isArray(v)) return v.length;                       // de una lista de casos, cuántos son
+      return (k === 'faltantes' || k === 'repiten' || k === 'senales') ? undefined : v;   // nada con nombres de productos
+    }));
+  };
+  var min = Math.round((_accesoAhora_() - D.estado.hora_ms) / 60000);
+  var out = { origen: 'wms', revision: { ejecucion: D.estado.ejecucion, hora: D.estado.hora, formato: D.estado.formato },
+    dato: { minutos: min, viejo: min > MANDO_VIEJO_MIN, falla: D.estado.falla || '' }, porEdificio: {} };
+  out.repartir = contar(_mandoPortadaRepartir_(D, todos, D.casos));
+  out.coordinador = contar(_mandoPortadaCoordinador_(D, todos, D.casos));
+  out.directiva = contar(_mandoPortadaDirectiva_(D, todos, D.casos));
+  todos.forEach(function (ed) {
+    out.porEdificio[ed] = { encargado: contar(_mandoPortadaEncargado_(D, ed, D.casos)), sucursal: contar(_mandoPortadaSucursal_(D, ed, D.casos)) };
+  });
+  return out;
+}
+
+/**
+ * El cuidado del cargador, solo para el Admin: 'estado', 'cargar' (ahora mismo), 'instalar' o 'quitar' (el disparador) y
+ * 'cifras' (las cuentas de las portadas, para el cotejo con el cierre). Devuelve {ok, texto, cargador} o null sin sesión
+ * de Admin.
  */
 function mandoAdmin(token, accion) {
   var s = _mandoSesion_(token);
   if (!s || !s.admin) return null;
   accion = String(accion || 'estado');
   var texto = '';
+  if (accion === 'cifras') {
+    var cifras = _mandoCifras_();
+    return { ok: !!cifras, texto: cifras ? '' : 'Todavía no hay ninguna revisión cargada.', cifras: cifras, cargador: _mandoDiagnostico_() };
+  }
   try {
     if (accion === 'cargar') texto = _mandoCargar_().texto;
     else if (accion === 'instalar') texto = _mandoInstalarDisparador_();
