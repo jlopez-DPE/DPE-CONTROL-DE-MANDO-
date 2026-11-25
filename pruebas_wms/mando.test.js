@@ -456,6 +456,49 @@ test('lo que se cargó con otra versión del formato no se enseña: la portada e
   assert.deepStrictEqual([w.portada('t60').sinDatos, w.portada('t40').cuenta.criticos_vencidos], [undefined, 2]);
 });
 
+test('las portadas quedan armadas con cada carga: abrir una no vuelve a leer las hojas, y a cada quien le sigue llegando solo lo suyo', () => {
+  const w = wms();
+  const llaves = () => Array.from(w.gas.cache.keys()).filter((k) => k.indexOf('mando_') === 0);
+  assert.strictEqual(llaves().length, 9, 'al cargar quedan armadas la 3 y la 5 de cada edificio, y la 4, la 6 y Repartir con todos');
+  assert.deepStrictEqual([w.portada('t1', 'repartir').ya_armada, w.portada('t1', 'directiva').ya_armada, w.portada('t1', 'encargado', '202').ya_armada], [true, true, true]);
+  assert.strictEqual(w.portada('t40').ya_armada, undefined, 'eso solo se le dice al Admin');
+  // Una combinación que no se dejó armada (el Coordinador de dos almacenes) se arma al pedirla y queda guardada.
+  assert.deepStrictEqual(w.portada('t41').grupos.map((g) => g.edificio), ['202', '203']);
+  assert.ok(llaves().length === 10 && llaves().some((k) => /_coordinador_202\.203$/.test(k)));
+  // Con las hojas vaciadas a propósito, lo ya armado contesta igual: no las lee.
+  const quienes = () => JSON.stringify([w.portada('t30'), w.portada('t31'), w.portada('t40'), w.portada('t41'), w.portada('t50'), w.portada('t60')].map((r) => Object.assign(r, { ms: 0 })));
+  const antes = quienes();
+  w.gas.hojas.get('WMS_Alertas').v.length = 1;
+  w.gas.hojas.get('WMS_KPI_Diario').v.length = 1;
+  assert.strictEqual(quienes(), antes, 'las portadas, idénticas, sin leer las hojas');
+  // Lo que se guarda de la portada 3 ya va sin dinero, y cada edificio en su propia llave.
+  const de203 = llaves().find((k) => /_encargado_203$/.test(k)), de101 = llaves().find((k) => /_encargado_101$/.test(k));
+  sinDinero(JSON.parse(w.gas.cache.get(de203)), 'lo guardado de la portada 3');
+  assert.ok(w.gas.cache.get(de203).indexOf('b101') < 0 && w.gas.cache.get(de101).indexOf('a203') < 0, 'en lo guardado de un almacén no hay nada de otro');
+  // Quién recibe qué se sigue decidiendo en cada llamada, con la hoja de usuarios: lo guardado no abre ninguna puerta.
+  assert.deepStrictEqual(ids(w.portada('t30', 'encargado', '101').casos), ['a203-hoy', 'a203-man', 'a203-venc'], 'el Encargado del 203 pide el 101 y recibe el suyo');
+  assert.deepStrictEqual(w.portada('t30', 'directiva').portada, 'encargado', 'y pide la de la Directiva y recibe la suya');
+  assert.deepStrictEqual(w.portada('t70'), { ok: false, motivo: 'sin_nivel' });
+  assert.strictEqual(w.portada(undefined, 'directiva'), null);
+  w.hoja.v.find((f) => String(f[0]) === '30')[5] = false;         // al Encargado del 203 lo desactivan: deja de ver, aunque su portada siga guardada
+  assert.strictEqual(w.portada('t30'), null);
+  // Con la carga siguiente las llaves cambian: nadie ve lo de la carga anterior.
+  w.ahora = T0 + 30 * MIN;
+  w.dejar(archivo(T0 + 20 * MIN, { casos: CASOS.slice(0, 3) }));
+  w.cargar();
+  assert.deepStrictEqual([w.portada('t31').cuenta.por_resolver, w.portada('t1', 'repartir').cuenta.abiertos, w.portada('t60').dinero.perdida_casos], [0, 3, 2]);
+});
+
+test('una portada demasiado grande para guardarse se arma cada vez: tarda más, pero sale entera', () => {
+  const muchos = Array.from({ length: 400 }, (_, i) => caso('g' + i, '203', 'Inventario', { producto: 'PRODUCTO DE NOMBRE LARGO PARA LLENAR LA PORTADA ' + i }));
+  const g = wms({ cargado: false });
+  g.dejar(archivo(T0 - 10 * MIN, { casos: muchos }));
+  assert.strictEqual(g.cargar().nuevo, true, 'la carga no se cae por no poder guardarla');
+  const llaves = Array.from(g.gas.cache.keys()).filter((k) => k.indexOf('mando_') === 0);
+  assert.ok(!llaves.some((k) => /_encargado_203$/.test(k)) && llaves.some((k) => /_encargado_101$/.test(k)) && llaves.some((k) => /_repartir_/.test(k)), 'la del 203, que pasa del tope, no se guarda; las demás, sí');
+  assert.deepStrictEqual([g.portada('t30').casos.length, g.portada('t1', 'encargado', '203').ya_armada, g.portada('t1', 'encargado', '101').ya_armada], [400, false, true]);
+});
+
 test('el estado del cargador se pide aparte y solo lo recibe el Admin', () => {
   const w = wms();
   const c = w.c('mandoAdmin', 't1', 'estado').cargador;

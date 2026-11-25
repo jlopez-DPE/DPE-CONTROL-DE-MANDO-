@@ -269,7 +269,7 @@ const MIRAR = `(function () {
     m = await abrirMant();
     mant = await edge.evaluar(MANT);
     prueba('admin: al abrir «Mantenimiento» pide el estado del cargador, una sola vez', mant.abierta && mant.llamadas === 'estado', JSON.stringify(mant));
-    prueba('admin: «Mantenimiento» dice cuánto tardó en abrir la portada, la última revisión cargada y que la carpeta se puede leer', /Esta portada abrió en \d+\.\d s · el servidor tardó [\d,]+ ms\./.test(m.texto) &&
+    prueba('admin: «Mantenimiento» dice cuánto tardó en abrir la portada, la última revisión cargada y que la carpeta se puede leer', /Esta portada abrió en \d+\.\d s · el servidor tardó [\d,]+ ms · ya estaba armada\./.test(m.texto) &&
       /Última revisión cargada\s*\d{1,2}:\d{2} [ap]\. m\. · [\d,]+ casos/.test(m.texto) && /Carpeta del cierre\s*se puede leer/.test(m.texto), (m.texto.match(/Esta portada abrió[\s\S]{0,160}/) || [''])[0].replace(/\s+/g, ' '));
     prueba('admin: y que el disparador está instalado, a qué hora corrió y que su señal llegó bien', /Disparador\s*instalado · corrió a las \d{1,2}:\d{2} [ap]\. m\./.test(m.texto) &&
       /Señal del disparador\s*correcta/.test(m.texto), (m.texto.match(/Disparador[\s\S]{0,90}/) || [''])[0].replace(/\s+/g, ' '));
@@ -319,6 +319,10 @@ const MIRAR = `(function () {
       prueba('admin: «Cifras para el cotejo» deja en un cuadro las cuentas de las cinco portadas y cuánto tardó en abrir', !!cuadro && cuadro.soloLectura && cuadro.ancho > 300 && cuadro.llamadas === 'estado,cifras' && !!c &&
         c.portada === 'repartir' && typeof c.abrio_ms === 'number' && c.revision.ejecucion === datos.revision.ejecucion && JSON.stringify(c.repartir.cuenta) === JSON.stringify(R.repartir.cuenta) &&
         Object.keys(c.porEdificio).join(',') === '101,202,203', cuadro ? String(cuadro.valor).substring(0, 80) : 'sin cuadro');
+      prueba('admin: con las cifras van los tiempos de cada apertura y cómo está el cargador (sin números de carpeta)', !!c && Array.isArray(c.aperturas) && c.aperturas.length === 1 &&
+        c.aperturas[0].portada === 'repartir' && typeof c.aperturas[0].abrio_ms === 'number' && c.aperturas[0].ya_armada === true && !!c.cargador && c.cargador.senal === true &&
+        c.cargador.carpeta_ok === true && c.cargador.disparadores === 1 && /^\d{4}-\d{2}-\d{2} /.test(c.cargador.disparo) && !/[A-Za-z0-9_-]{25,}/.test(JSON.stringify(c.cargador)),
+        c ? JSON.stringify([c.aperturas, c.cargador]).substring(0, 260) : '');
       await clic('#mando-cuerpo [data-md="copiar"]');
       await espera(150);
       const aviso = await edge.evaluar('(document.querySelector("#mando-cuerpo [data-md-copiado]") || {}).textContent || ""');

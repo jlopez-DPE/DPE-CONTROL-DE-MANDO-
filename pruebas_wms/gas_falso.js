@@ -189,6 +189,7 @@ function crearGas(opciones) {
       get: (k) => (cacheViva(k) ? gas.cache.get(k) : null),
       put: (k, v, segundos) => {
         if (segundos > 21600) throw new Error('CacheService: lo más que guarda son 21600 segundos');
+        if (Buffer.byteLength(String(v), 'utf8') > 100000) throw new Error('Argument too large: value');   // como el de verdad: 100 KB por valor
         gas.cache.set(k, String(v));
         if (segundos) gas.cacheVence.set(k, gas.reloj() + segundos * 1000); else gas.cacheVence.delete(k);
       },

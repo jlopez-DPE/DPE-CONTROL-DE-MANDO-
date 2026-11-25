@@ -65,6 +65,11 @@ var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'Almace
   'Detectado', 'HorasHabiles', 'Plazo', 'VenceEn', 'Vencido', 'Rezago', 'Critico', 'Naturaleza', 'Monto', 'EnEsperaDe', 'NivelActual', 'ConResponsable'];
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
+// Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
+// lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
+var MANDO_CACHE_SAL = 'p1';
+var MANDO_CACHE_SEG = 21600;
+var MANDO_CACHE_MAX = 80000;       // la caché no guarda textos de más de 100 KB: una portada más grande se arma cada vez
 var MANDO_INDICADORES = [['abiertos', 'Casos abiertos'], ['criticos', 'Críticos'], ['vencidos', 'Vencidos'], ['criticos_vencidos', 'Críticos vencidos, sin el rezago'],
   ['rezago', 'Rezago'], ['rezago_criticos', 'Rezago: críticos'], ['tanda_total', 'Tanda del rezago: casos'], ['tanda_cerrados', 'Tanda del rezago: ya cerrados'],
   ['del_dia', 'Del día a día'], ['perdida_casos', 'Casos de pérdida'], ['perdida_rd', 'Pérdida abierta, RD$'],
@@ -303,11 +308,13 @@ function _mandoCargar_() {
       fecha: String(d.revision.hora).substring(0, 10), archivo_ms: leido.actualizado, cargado_ms: ahora, casos: d.casos.length,
       fecha_arranque: String(d.fecha_arranque || ''), plazo_dias: Number(d.plazo_dias) || 7, rezago_dias: Number(d.rezago_dias) || 10,
       topes: (d.montos.topes || []).map(Number), edificios: d.edificios.map(function (e) { return { id: String(e.id), nombre: String(e.nombre) }; }),
+      linea_base: String((d.linea_base || {}).fecha || ''),
       falla: '', falla_ms: 0, falla_archivo_ms: 0
     });
   } catch (err) {
     return _mandoFalla_(estado, 'no se pudieron escribir las hojas (' + String(err && err.message || err).substring(0, 120) + ')', ahora, 0);
   } finally { try { candado.releaseLock(); } catch (e) {} }
+  _mandoCalentar_();      // las portadas de siempre quedan armadas con esta carga: abrir una no espera a leer las hojas
   return { ok: true, nuevo: true, texto: 'Cargada la revisión de las ' + String(d.revision.hora).substring(11, 16) + ': ' + d.casos.length + ' casos.' };
 }
 
@@ -443,7 +450,7 @@ function _mandoLeerKpi_(fecha) {
 function _mandoDatos_() {
   var estado = _mandoEstado_();
   // Lo cargado con otra versión del formato no se enseña: sus cuentas significan otra cosa. Se espera a la carga siguiente.
-  if (!estado.hora_ms || estado.formato !== MANDO_FORMATO) return null;
+  if (!_mandoHayDatos_(estado)) return null;
   var k = _mandoLeerKpi_(estado.fecha);
   return { estado: estado, casos: _mandoLeerCasos_(), kpi: k.edificio, movimiento: k.movimiento, lineaBase: k.lineaBase };
 }
@@ -629,34 +636,84 @@ function mandoPortada(token, vista, edificio) {
   if (!s) return null;
   var portada = _mandoCualPortada_(s, vista);
   if (!portada) return { ok: false, motivo: s.nivel ? 'sin_portada' : 'sin_nivel' };
-  var nivel = MANDO_NIVEL_DE[portada], dinero = nivel >= 4, D = _mandoDatos_();
+  var nivel = MANDO_NIVEL_DE[portada], dinero = nivel >= 4, estado = _mandoEstado_();
   var r = { ok: true, portada: portada, nivel: nivel, admin: s.admin, vistas: s.admin ? MANDO_PORTADAS.slice() : [portada] };
-  if (!D) { r.sinDatos = true; return JSON.parse(JSON.stringify(r)); }   // el Admin carga la primera revisión desde «Mantenimiento» (mandoAdmin)
-  var todos = _mandoEdificios_(D.estado.edificios.map(function (e) { return e.id; }).filter(function (e) { return e !== 'sin'; }));
+  // Sin ninguna carga, o con una de otra versión del formato, no hay nada que enseñar: el Admin carga desde «Mantenimiento».
+  if (!_mandoHayDatos_(estado)) { r.sinDatos = true; return JSON.parse(JSON.stringify(r)); }
+  var todos = _mandoEdificios_((estado.edificios || []).map(function (e) { return e.id; }).filter(function (e) { return e !== 'sin'; }));
   var verTodo = s.admin || s.nivel === 6;
   var permitidos = verTodo ? todos : todos.filter(function (e) { return s.edificios.indexOf(e) >= 0; });
-  var casos = D.casos.filter(function (c) { return verTodo || permitidos.indexOf(c.edificio) >= 0; });
   var nombres = {};
-  D.estado.edificios.forEach(function (e) { nombres[e.id] = e.nombre; });
+  (estado.edificios || []).forEach(function (e) { nombres[e.id] = e.nombre; });
   var ed = permitidos.indexOf(String(edificio == null ? '' : edificio)) >= 0 ? String(edificio) : (permitidos[0] || '');
   r.edificios = permitidos.map(function (e) { return { id: e, nombre: nombres[e] || e }; });
-  var ahora = _accesoAhora_(), min = Math.round((ahora - D.estado.hora_ms) / 60000);
-  r.dato = { hora: D.estado.hora, hora_ms: D.estado.hora_ms, ejecucion: D.estado.ejecucion, cada_min: D.estado.cada_min || 30, minutos: min, viejo: min > MANDO_VIEJO_MIN,
-    linea_base: D.lineaBase.fecha || '' };
-  if (s.admin && D.estado.falla) r.dato.falla = D.estado.falla;
-  if (portada === 'encargado' || portada === 'sucursal') {
+  var ahora = _accesoAhora_(), min = Math.round((ahora - estado.hora_ms) / 60000);
+  r.dato = { hora: estado.hora, hora_ms: estado.hora_ms, ejecucion: estado.ejecucion, cada_min: estado.cada_min || 30, minutos: min, viejo: min > MANDO_VIEJO_MIN,
+    linea_base: estado.linea_base || '' };
+  if (s.admin && estado.falla) r.dato.falla = estado.falla;
+  var deUno = portada === 'encargado' || portada === 'sucursal';
+  if (deUno) {
     r.edificio = ed;
     if (!ed) { r.sinEdificio = true; return JSON.parse(JSON.stringify(r)); }   // (no «sinAlmacen»: así se llama la cuenta de casos sin almacén de Repartir)
-    var cuerpo = portada === 'encargado' ? _mandoPortadaEncargado_(D, ed, casos) : _mandoPortadaSucursal_(D, ed, casos);
-    Object.keys(cuerpo).forEach(function (k) { r[k] = cuerpo[k]; });
-  } else {
-    var c2 = portada === 'coordinador' ? _mandoPortadaCoordinador_(D, permitidos, casos)
-      : portada === 'directiva' ? _mandoPortadaDirectiva_(D, permitidos, casos) : _mandoPortadaRepartir_(D, permitidos, casos);
-    Object.keys(c2).forEach(function (k) { r[k] = c2[k]; });
   }
+  // Quién es y qué le toca ya se decidió arriba, con la hoja de usuarios. El cuerpo depende solo de la portada y de sus
+  // edificios: se toma ya armado si esta misma carga ya lo armó.
+  var c = _mandoCuerpoDe_(estado, portada, deUno ? [ed] : permitidos, null);
+  Object.keys(c.cuerpo).forEach(function (k) { r[k] = c.cuerpo[k]; });
   if (!dinero) _mandoSinDinero_(r);
   r.ms = Date.now() - t0;
+  if (s.admin) r.ya_armada = c.ya_armada;      // solo para «Mantenimiento»: si esta apertura leyó las hojas o no
   return JSON.parse(JSON.stringify(r));
+}
+
+/** ¿Hay una carga que se pueda enseñar? Lo cargado con otra versión del formato no: sus cuentas significan otra cosa. */
+function _mandoHayDatos_(estado) { return !!(estado && estado.hora_ms && estado.formato === MANDO_FORMATO); }
+
+/**
+ * El cuerpo de una portada: lo que NO depende de quién la abre, sino de qué portada es y de qué edificios.
+ *   - 3 y 5 (Encargado de Almacén y de Sucursal): un edificio. 4 (Coordinador): los edificios que se le dan.
+ *   - 6 (Directiva) y Repartir: todo, también los casos sin almacén. Solo llegan aquí el nivel 6 y el Admin.
+ * Se guarda ya armado (y, si la portada no lleva dinero, ya sin dinero) en la caché del script, con una llave que cambia
+ * con cada carga: abrir una portada no vuelve a leer las hojas. `D`: lo cargado, si quien llama ya lo leyó (entonces no se
+ * mira la caché: se arma y se guarda). Devuelve {cuerpo, ya_armada}.
+ */
+function _mandoCuerpoDe_(estado, portada, edificios, D) {
+  var todo = portada === 'directiva' || portada === 'repartir';
+  var clave = 'mando_' + MANDO_CACHE_SAL + '_' + MANDO_FORMATO + '_' + estado.hora_ms + '_' + (estado.archivo_ms || 0) + '_' + portada + '_' + edificios.join('.');
+  var cache = CacheService.getScriptCache(), texto = null;
+  if (!D) {
+    try { texto = cache.get(clave); } catch (err) { texto = null; }
+    if (texto) { try { return { cuerpo: JSON.parse(texto), ya_armada: true }; } catch (err2) { texto = null; } }
+    D = _mandoDatos_();
+  }
+  var casos = D.casos.filter(function (c) { return todo || edificios.indexOf(c.edificio) >= 0; });
+  var cuerpo = portada === 'encargado' ? _mandoPortadaEncargado_(D, edificios[0], casos)
+    : portada === 'sucursal' ? _mandoPortadaSucursal_(D, edificios[0], casos)
+    : portada === 'coordinador' ? _mandoPortadaCoordinador_(D, edificios, casos)
+    : portada === 'directiva' ? _mandoPortadaDirectiva_(D, edificios, casos) : _mandoPortadaRepartir_(D, edificios, casos);
+  if (!(MANDO_NIVEL_DE[portada] >= 4)) _mandoSinDinero_(cuerpo);       // lo que se guarda de una portada sin montos ya va sin montos
+  cuerpo = JSON.parse(JSON.stringify(cuerpo));
+  try {
+    texto = JSON.stringify(cuerpo);
+    if (texto.length <= MANDO_CACHE_MAX) cache.put(clave, texto, MANDO_CACHE_SEG);   // una portada enorme no se guarda: se arma cada vez
+  } catch (err3) { /* sin caché sigue funcionando: solo tarda más */ }
+  return { cuerpo: cuerpo, ya_armada: false };
+}
+
+/**
+ * Después de una carga: deja armadas las portadas de siempre (la 3 y la 5 de cada edificio, y la 4, la 6 y Repartir con
+ * todos), para que la primera persona que abra no espere a que se lean las hojas. Devuelve cuántas dejó. Nunca lanza.
+ */
+function _mandoCalentar_() {
+  try {
+    var estado = _mandoEstado_();
+    if (!_mandoHayDatos_(estado)) return 0;
+    var D = _mandoDatos_(), n = 0;
+    var todos = _mandoEdificios_((estado.edificios || []).map(function (e) { return e.id; }).filter(function (e) { return e !== 'sin'; }));
+    todos.forEach(function (ed) { _mandoCuerpoDe_(estado, 'encargado', [ed], D); _mandoCuerpoDe_(estado, 'sucursal', [ed], D); n += 2; });
+    ['coordinador', 'directiva', 'repartir'].forEach(function (p) { _mandoCuerpoDe_(estado, p, todos, D); n++; });
+    return n;
+  } catch (err) { return -1; }
 }
 
 /**

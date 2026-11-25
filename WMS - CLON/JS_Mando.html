@@ -17,6 +17,7 @@ const VistaMando = (function () {
   let abierto = {};        // las listas desplegadas
   let tiempos = null;      // cuánto tardó en abrir (solo se le enseña al Admin)
   let mant = { abierto: false, cargador: null, falla: false, cifras: '' };   // «Mantenimiento» (solo el Admin): cerrada; al abrirla se consulta el cargador
+  let aperturas = [];      // cuánto tardó cada portada que abrió el Admin en esta sesión (las últimas 12): van con las cifras para el cotejo
 
   const NIVELES = ['Operarios', 'Asistente', 'Encargado de Almacén', 'Coordinador', 'Encargado de Sucursal', 'Directiva'];
   const NOMBRE = { repartir: 'Admin · Repartir', encargado: '3 · Encargado de Almacén', coordinador: '4 · Coordinador', sucursal: '5 · Encargado de Sucursal', directiva: '6 · Directiva' };
@@ -310,7 +311,8 @@ const VistaMando = (function () {
     if (!R || !R.admin) return '';
     let dentro = '';
     if (mant.abierto) {
-      dentro = (tiempos ? '<p class="md-pie md-num">Esta portada abrió en ' + (tiempos.total / 1000).toFixed(1) + ' s · el servidor tardó ' + entero(R.ms || 0) + ' ms.</p>' : '') +
+      dentro = (tiempos ? '<p class="md-pie md-num">Esta portada abrió en ' + (tiempos.total / 1000).toFixed(1) + ' s · el servidor tardó ' + entero(R.ms || 0) + ' ms' +
+        (R.sinDatos ? '' : R.ya_armada ? ' · ya estaba armada' : ' · se armó de las hojas') + '.</p>' : '') +
         (mant.cargador ? filasCargador(mant.cargador)
           : '<div class="md-fila md-mut">' + (mant.falla ? 'No se pudo consultar el cargador. Cierra esta sección y vuelve a abrirla.' : '<i class="fa-solid fa-spinner fa-spin"></i> Consultando el cargador…') + '</div>');
     }
@@ -418,7 +420,14 @@ const VistaMando = (function () {
       return;
     }
     pintar();
-    if (c) window.requestAnimationFrame(() => { if (tiempos && mio === pedido) { tiempos.total = Date.now() - t0; } });
+    if (c) window.requestAnimationFrame(() => {
+      if (!tiempos || mio !== pedido) return;
+      tiempos.total = Date.now() - t0;      // hasta que quedó pintada
+      if (R && R.ok && R.admin && !R.sinDatos) {
+        aperturas.push({ portada: R.portada, edificio: R.edificio || '', abrio_ms: tiempos.total, servidor_ms: R.ms || 0, ya_armada: !!R.ya_armada });
+        if (aperturas.length > 12) aperturas.shift();
+      }
+    });
   }
 
   async function admin(accion) {
@@ -429,8 +438,14 @@ const VistaMando = (function () {
       if (r && r.texto && typeof alert === 'function') alert(r.texto);
     } catch (err) { /* se vuelve a pintar con lo que haya */ }
     if (accion === 'cifras') {
-      // Con las cifras va cuánto tardó en abrir esta portada: eso lo mide el navegador, no el servidor.
-      mant.cifras = r && r.cifras ? JSON.stringify(Object.assign({ portada: R && R.portada, abrio_ms: tiempos ? tiempos.total : null, servidor_ms: R ? (R.ms || 0) : null }, r.cifras)) : '';
+      // Con las cifras va lo que solo se ve desde aquí: cuánto tardó en abrir cada portada (lo mide el navegador) y cómo está
+      // el cargador (sin direcciones ni números de carpeta: solo si la carpeta se puede leer).
+      const k = mant.cargador;
+      mant.cifras = r && r.cifras ? JSON.stringify(Object.assign({
+        portada: R && R.portada, abrio_ms: tiempos ? tiempos.total : null, servidor_ms: R ? (R.ms || 0) : null, aperturas: aperturas.slice(),
+        cargador: k ? { hora: k.hora, casos: k.casos, carpeta_ok: k.carpeta === 'sí', disparadores: k.disparadores, disparo: k.disparo, hace_min: k.hace_min,
+          senal: k.senal, sobre: k.sobre, falla: k.falla } : null
+      }, r.cifras)) : '';
       return pintar();
     }
     mant.cifras = '';   // después de cargar o de tocar el disparador, las cifras que hubiera ya son de antes
@@ -438,7 +453,7 @@ const VistaMando = (function () {
   }
 
   function limpiar() {
-    pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null; mant = { abierto: false, cargador: null, falla: false, cifras: '' };
+    pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null; mant = { abierto: false, cargador: null, falla: false, cifras: '' }; aperturas = [];
     const c = $('mando-cuerpo');
     if (c) c.innerHTML = '';
   }
