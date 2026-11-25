@@ -25,7 +25,7 @@ Las preguntas para TI están al final (sección 11).
 | **Servicio de turnos** (`turnos/correr.py`) | Flask + Waitress en el puerto 8080, sin TLS. La puerta del chofer (QR), la mini app, la API del WMS, el bot de Telegram (`getUpdates`), los avisos, la jornada y los respaldos | Python 3.14 con `turnos/.venv`; SQL Server Express (`Recepcion`, compatibilidad 120); salida a `api.telegram.org`; lectura del SIC con usuario SQL |
 | **Puente** (`turnos/puente.py`) | Transporte por Drive, **solo para el clon**: el WMS de pruebas no puede llamar a la laptop | Drive para escritorio y su carpeta sincronizada |
 | **Cierre semanal** (`cierre_semanal/ciclo.py`) | Cada 30 minutos y a las 18:10: carga (SIC, WMS, recepción), salud, reglas, el paquete del bot y los PDF a n8n | Python 3.14 **global** (pandas, numpy, openpyxl, pyodbc, pypdf); SQL Server (`AuditoriaCierre`); Microsoft Edge para los PDF (`--headless`); la carpeta de Drive con la instantánea del WMS (`WMS_INSTANTANEAS`, hoy `G:\Mi unidad\WMS instantaneas`); el webhook de n8n |
-| **n8n** | `[servidor de n8n]`, publicado en la web | El cierre le empuja el paquete y los PDF; el servicio, los avisos que van por n8n |
+| **n8n** | Un servidor publicado en la web (su dirección está en el `.env`) | El cierre le empuja el paquete y los PDF; el servicio, los avisos que van por n8n |
 | **WMS** (Apps Script) | En producción recoge los turnos por HTTP (`TURNOS_URL` + `TURNOS_API_CLAVE`, `UrlFetchApp`); el clon, por el puente | Que Google llegue al servicio por HTTPS |
 
 ## 1. Lo que necesito saber del servidor

@@ -1095,7 +1095,7 @@ y la captura de aprobaciones) y el exportador en el WMS de producción.
 
 ### El aviso del cierre — `notificar.py` y n8n (02/10/2026)
 
-El n8n de la empresa (`[servidor de n8n]`) no vive en la PC del cierre
+El n8n de la empresa (un servidor en la web; su dirección está en el `.env`) no vive en la PC del cierre
 ni puede entrar a ella: no corre la carga ni lee la base. Sirve para lo que sí
 alcanza: **repartir avisos**. Es la PC la que empuja, igual que el WMS empuja su
 instantánea.
@@ -2065,3 +2065,48 @@ El plan está en `planificacion/centro-de-mando/plan.md`; de dónde sale cada ci
 - **Bancos y cotejo:**
   - `banco_mando.py`: las piezas puras, un caso vencido / en espera / de rezago con y sin fecha de arranque, el plazo que salta sábados y domingos, el archivo completo o nada, `kpi_edificio` contra la cuenta directa sobre `aud.vw_caso`, y el paso dentro de la vuelta.
   - `cotejo_mando.py` (no es un banco; solo lee): las cifras que enseña cada portada del WMS contra la base, el archivo y la línea base de la misma revisión. Las cifras de las portadas salen de `pruebas_wms/manual/mando_local.js --cifras`.
+
+## 19. Con qué costo se valora un faltante (25/11/2026)
+
+Decisión de la dirección: **el monto de un faltante es lo que costará su ajuste en el ERP.** Se revalora lo abierto; lo cerrado queda igual. **Al 25/11 está escrito, probado y apagado** (`valor.costo_fuente` = `kardex`): lo prende la dirección.
+
+- **Lo que pasaba:** `costo_de` tomaba el costo del último movimiento del kárdex, de cualquier clase. Si lo último era una compra, el monto saltaba al precio de esa compra. El 25/11 la pérdida abierta del 202 subió RD$ 212 mil con los mismos 71 casos: dos entradas de compra a la empresa hermana.
+- **Lo que se midió antes de cambiar:**
+  - El ERP le pone a cada movimiento, también a un ajuste, el `CostoUltimo` del maestro de artículos (`TinvArticulos`): de los 258 artículos con movimiento en diez días, los 258 lo llevan.
+  - Contra 845 renglones de ajuste de 400 días, el método de antes acierta en el 98.0 %. «El último costo que no sea de una compra» (la primera propuesta) acierta en el 94.2 %: no se usó.
+  - Los maestros de DPE y de Optimar traen el mismo costo (1,678 artículos, ninguno distinto). Se lee el de DPE, como el catálogo.
+- **`mod.costo_articulo`** (nueva; `sql/12_costo_maestro.sql`). La llena `cargar.cargar_costos` en cada vuelta completa (paso «costo del maestro», después del catálogo), esté prendido o no.
+
+| Columna | Qué es |
+|---|---|
+| `articulo_id` | El artículo. Llave. Uno sin costo en el maestro (cero o vacío) no tiene fila |
+| `rd_costo` | El `CostoUltimo` de la última lectura |
+| `leido_ts` | Cuándo se leyó |
+| `desde_ts` | Desde cuándo el cierre ve ese costo |
+| `rd_costo_antes` | El costo anterior: con qué explicar un salto en el monto de lo abierto |
+
+  - Si el ERP contesta menos de la mitad de los costos que había, no se toca nada y el paso falla («PASOS QUE FALLARON»): un maestro leído a medias no borra los costos.
+- **`valor.costo_fuente`** (`ctl.parametro`): `kardex` (como hasta el 25/11) o `maestro`. Cualquier otro valor es `kardex`. La hora de la fila `maestro` (`vigente_desde`) es la hora del cambio.
+- **`reglas.costo_de`**: con `maestro`, el costo de `mod.costo_articulo`; si el artículo no tiene, el del kárdex. Con `kardex`, el de siempre. `reglas.costo_kardex` y `reglas.costo_maestro` dan cada uno por separado.
+- **Lo abierto se revalora, lo cerrado no:**
+  - `aud.hallazgo`: `registrar` refresca `rd_impacto` y `costo_unitario` solo de lo que la regla vuelve a ver. Lo cerrado guarda el monto con que se cerró.
+  - `dinero.faltantes` (los gerenciales): un asunto abierto va a `costo_de`; uno cerrado, a `costo_kardex`, como antes.
+- **El aviso** (`dinero.cambio_de_valoracion` y `texto_del_cambio`): el primer gerencial del día que sale después del cambio lleva una línea arriba y en su mensaje. Hasta que ese sale, la dice también el bot en «Inicio» y «Semana» (no en las vistas de un solo almacén). La línea da cuánto cambia la pérdida abierta solo por el cambio (`pulso.perdida_al_kardex`).
+  - El pie de los tres gerenciales dice a qué costo va la pérdida (`dinero.como_se_valora`). Apagado, dice lo de siempre.
+- **Lo que cambia al prenderlo** (medido el 25/11 dentro de una transacción que se deshizo):
+  - Pérdida abierta: RD$ 1,048,424.42 → 989,345.99 (−59,078.43). A vigilar: −8,178.89.
+  - 361 hallazgos abiertos cambian de monto; casi todos por centavos (el kárdex guarda el costo con menos decimales). Los que mueven la cifra son dos pañales del 202.
+  - Faltantes sin resolver del gerencial de la semana: RD$ 1,299,949 → 1,240,871.
+  - Lo cerrado (934 hallazgos, RD$ 10.79 M) no cambia.
+- **Lo que no se tocó:** `dinero.valor_inventario` sigue al último costo del kárdex. Con el costo del maestro el inventario de la última foto valdría RD$ 61.69 M y no 66.94 M (−7.8 %): es el denominador del % de merma y una decisión aparte.
+- **Banco:** `banco_valoracion.py` (todo dentro de una transacción que se deshace: no prende nada ni manda nada).
+
+## 20. El latido con la recepción en pausa (25/11/2026)
+
+Decisión de la dirección: mientras el servicio de recepción esté en pausa, el latido no lo reporta como falla.
+
+- **`vigilante_salud.recepcion_en_pausa()`**: lee `recepcion.reglas_activas` (`salud.pausada`). En pausa, `armar` no le pregunta al servicio y el latido sale con `ok` y sin alertas; las horas del cierre viajan igual. Si la base no contesta, no se sabe: pregunta como siempre.
+- El latido conserva sus siete campos. La pausa queda dicha en su renglón del registro («recepción en pausa: no se le pregunta»).
+- **`programar_latido.ps1`** registra solo esa tarea (`programar_tareas.ps1` las registra todas, también la vuelta corta). Antes comprueba, y si falta algo no registra nada: las dos variables del `.env`, que haya a quién avisar y que un latido de prueba llegue a n8n.
+- **Al 25/11 no está encendido.** Faltan `N8N_SALUD_WEBHOOK` y `N8N_SALUD_TOKEN` en el `.env` (el flujo `n8n/salud_recepcion.json` sin importar) y no existe `parametros/destinatarios.json`: el latido saldría con cero destinos.
+- **Banco:** `banco_vigilante_salud.py`, sección 4.

@@ -6,7 +6,8 @@
   y el cierre de la laptop publica en cada revisión. Falta lo que solo se puede mirar dentro del clon: está en «Cómo
   quedó M1».
 - M2, M3 y M4 no están programados. Al original no ha subido nada.
-- Lo decidido el 25/11 está al final, en «Decidido el 25/11/2026» y «Decidido el 25/11/2026, por la tarde».
+- Lo decidido el 25/11 está al final, en «Decidido el 25/11/2026», «Decidido el 25/11/2026, por la tarde» y «Decidido el
+  25/11/2026, al final de la tarde».
 
 | Entregable | Archivo |
 |---|---|
@@ -385,6 +386,20 @@ Lo decidió la dirección del proyecto, con M1 ya en el clon. Contesta las pregu
 | 6 | Quién crea el disparador en el original | El dueño del WMS, a mano, el día que suba M1. Los pasos están en la guía. Antes se prueba en el clon esa vía de la guardia |
 | 7 | Los niveles 1 y 2 | No ven el botón: su día está en la mini app |
 
+## Decidido el 25/11/2026, al final de la tarde
+
+Segunda tanda de la dirección, con el informe de M1 en la mano. Lo que cada decisión pide y cómo está.
+
+| # | La decisión | Cómo está |
+|---|---|---|
+| 1 | **Valoración:** el monto de un faltante es lo que costará su ajuste en el SIC. Antes de cambiar, comparar contra ajustes de verdad. Se revalora lo abierto; lo cerrado queda igual. El primer PDF y el primer mensaje lo avisan | Comparado: el SIC le pone a un ajuste el costo del maestro de artículos (`CostoUltimo`); mi propuesta (el último costo que no sea de una compra) acierta menos que el método de antes y no se usó. **Escrito, probado y apagado** (`valor.costo_fuente`): falta el visto bueno al método y a la línea de aviso. Detalle: `cierre_semanal/DICCIONARIO_DATOS.md`, sección 19 |
+| 2 | **Latido:** encenderlo; mientras la recepción esté en pausa, que no la reporte como falla | El latido ya no reporta la recepción en pausa. **No se pudo encender:** faltan el flujo de salud en n8n, sus dos valores en el `.env` y a quién avisar (`destinatarios.json`). La tarea la registra `programar_latido.ps1`, como administrador. Sección 20 del diccionario |
+| 3 | **Corte de la escritura:** jueves 26/11, en la vuelta de las 12:38 p. m., con el latido encendido; ese rato, archivo roto y dato de más de una hora | Pendiente. Sin el latido encendido el corte se ve en el WMS pero no llega ningún aviso |
+| 4 | **Tiempo de apertura:** aceptado para M1. No se quita la relectura de usuarios. La medición del tamaño del código, a `choques_fase0.md` | Hecho: sección H de [choques_fase0.md](choques_fase0.md). Falta una medida, la llamada vacía, que sale al pegar «Cifras para el cotejo» |
+| 5 | **Repositorio:** revisar toda la historia antes del primer push y sacar lo que no deba ir | Revisado: `planificacion/etapa-08/revision-secretos-2026-11-25.md`. Faltan la dirección del repositorio y la firma (llegaron en blanco) |
+| 6 | **«Cifras para el cotejo»** se queda, solo Admin, en «Mantenimiento» | Así está |
+| 7 | **`WMS_Diferencias` y `WMS_OC_Enlaces`:** declararlas o excluirlas en el cierre | Excluidas (`extraer_wms.py`, `IGNORAR`) y anotadas en la tabla D de `choques_fase0.md` |
+
 ## Cómo quedó M1 (25/11/2026)
 
 - **El cierre publica** `centro_mando.json` en cada revisión, completo o nada. Si no puede escribir, la vuelta termina con
@@ -444,18 +459,16 @@ No las decido yo. Una por línea.
 
 1. D4: quién es el dueño de cada área en cada almacén, y qué almacenes cubre cada Encargado de Sucursal (sigue pendiente
    del 24/11).
-2. **Con qué costo se valora una diferencia.** Hoy es «el último costo del artículo en el kárdex», venga del movimiento que
-   venga. Una compra trae el precio de esa compra, no el costo con que el SIC valora el artículo en sus demás movimientos:
-   el 25/11 dos entradas de pañales comprados a la empresa hermana subieron la pérdida abierta de la 202 en RD$ 212 mil
-   sin que cambiara ningún caso. Propuesta: tomar el último costo de un movimiento que no sea una compra. Cambia todos
-   los montos del cierre, no solo los del Centro de mando.
-3. **El latido no está instalado en esta PC.** El aviso «el cierre terminó con error» (también el de «no pudo escribir
-   el archivo») viaja en el latido, y su tarea programada no existe: la etapa 6 quedó apagada. Con el servicio de
-   recepción en pausa, el latido avisaría «el servicio no responde» en cada envío. ¿Se enciende, y con qué arreglo para
-   la recepción?
-4. **El tiempo de apertura.** La meta es menos de 3 segundos y en el clon una portada abre en 3.5 a 3.9 (con 319 casos).
-   El servidor del Centro de mando pone 0.7 a 0.8; el resto es lo que tarda la llamada al WMS, haga lo que haga. ¿Se
-   acepta para M1? Bajarlo más ya no es cosa del Centro de mando sino del WMS entero (su servidor carga 1.5 MB de
-   código en cada llamada; es mi sospecha, la medida de la llamada vacía lo dirá). Una rebaja menor que sí está a mano:
-   no releer la hoja de usuarios en cada llamada (unos 0.3 segundos), a cambio de que un usuario desactivado pueda
-   seguir viendo hasta un minuto.
+2. **Prender la valoración nueva.** El método que coincide con los ajustes del SIC es el costo del maestro de artículos,
+   no el que propuse. Está apagado. Al prenderlo la pérdida abierta baja RD$ 59,078 (de 1,048,424 a 989,346) y lo
+   cerrado no cambia. Falta el visto bueno al método y a la línea que lo avisa: «Cambió la valoración (fecha): un
+   faltante abierto vale ahora lo que costará ajustarlo en el ERP. Solo por eso la pérdida abierta baja RD$ 59,078.
+   Lo cerrado no cambia.»
+3. **El valor del inventario** sigue al último costo del kárdex, con el mismo defecto: con el costo del maestro valdría
+   RD$ 61.69 M y no 66.94 M (−7.8 %). Es el denominador del % de merma. No se pidió cambiarlo y no se tocó.
+4. **El latido necesita tres cosas que no puedo poner yo:** el flujo de salud importado y activo en n8n, sus dos
+   valores en el `.env` y a quién avisar (`destinatarios.json`). Después, `programar_latido.ps1` como administrador.
+   Sin eso, el corte del jueves no le avisa a nadie.
+5. **El repositorio:** su dirección y la firma de los commits. Y qué hacer con los nombres de pila que quedan en la
+   historia (`planificacion/etapa-08/revision-secretos-2026-11-25.md`).
+6. **La llamada vacía** (cuánto tarda cualquier llamada al WMS): sale al pegar otra vez «Cifras para el cotejo».

@@ -41,7 +41,7 @@ El detalle de cada fase está en la sección 11.
 
 **El bot del cierre**
 
-- Es «Cierre Diario DPE», manejado por n8n (`[servidor de n8n]`, un servidor en la web).
+- Es «Cierre Diario DPE», manejado por n8n (un servidor en la web).
 - La PC empuja a n8n por webhook (`N8N_CIERRE_WEBHOOK`). n8n guarda el paquete y contesta los botones con páginas ya redactadas.
 - **n8n no puede entrar a esta PC ni a sus bases.** El bot de auditoría será este mismo bot, ampliado.
 

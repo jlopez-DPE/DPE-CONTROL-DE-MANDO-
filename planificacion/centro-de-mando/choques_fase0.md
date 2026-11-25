@@ -273,6 +273,37 @@ Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
 El cierre no espera nada de esto: desde el 25/11 ya ignora las dos hojas nuevas y acepta la columna «Nivel», así que
 ninguna subida de M1 puede dejarlo sin datos del WMS.
 
+## H. El tamaño del código y lo que tarda una llamada (medido el 25/11/2026)
+
+El tiempo de apertura quedó **aceptado para M1** (dirección, 25/11). Bajarlo más ya no es del Centro de mando: es del WMS
+entero, y por eso va aquí.
+
+| | Original (versión 140) | Clon (versión 125) |
+|---|---|---|
+| Servidor (`.js`) | 27 archivos · 1,304,496 bytes · 23,446 líneas | 33 · 1,533,204 · 27,205 |
+| Página al abrir (`Index.html` y lo que incluye) | 24 archivos · 897,861 bytes | 30 · 1,037,847 |
+| Página que se pide después (plantillas de PDF, fotos del manual) | 18 · 677,404 | 18 · 677,404 |
+
+- **Tres archivos son la mitad del servidor del original** (639,086 bytes, el 49 %): `Controller_Expediente.js` (261,671),
+  `Controller_Reportes.js` (244,754) y `Controller_AuditoriaDocumentos.js` (132,661).
+- **Un archivo es más de la mitad de la página al abrir:** `JS_Monitor.html` (488,506 bytes, el 54 %).
+- **M1 agrega** 50,291 bytes al servidor (+3.9 %) y 63,277 a la página al abrir (+7.0 %).
+- El clon lleva además el módulo de turnos y diferencias, que no está en el original: 170,372 bytes de servidor y 67,143
+  de página.
+
+**Lo medido en el clon** (25/11, una portada con 319 casos, ya armada):
+
+- Abrir tarda 3.5 a 3.9 segundos. De eso, el Centro de mando pone 0.67 a 0.85 en el servidor.
+- Los ~2.9 segundos que quedan son de la llamada al WMS, haga lo que haga.
+- **Falta una medida: la llamada vacía** (`eco`: comprueba la sesión y contesta). Va dentro de «Cifras para el cotejo»
+  desde la versión 125 y todavía nadie la ha pegado. Con ella se sabe cuánto de esos 2.9 segundos es el piso de cualquier
+  llamada.
+- Mi sospecha, sin probar: Apps Script carga todo el código del servidor en cada llamada (1.3 MB en el original). Si el
+  `eco` da cerca de 2.9 segundos, bajar el tiempo pasa por partir o aligerar los tres archivos grandes.
+- **La relectura de usuarios en cada llamada se queda** (dirección, 25/11): cuesta unos 0.3 segundos y evita que un
+  usuario desactivado siga viendo hasta un minuto.
+- **«Cifras para el cotejo» se queda** (dirección, 25/11): solo Admin, dentro de «Mantenimiento».
+
 ## Lo que M1 a M4 no hacen
 
 - No consultan el SIC desde el WMS. «Ajustado en el SIC» lo comprueba el cierre, no el WMS. No uso `getDbConfig` ni

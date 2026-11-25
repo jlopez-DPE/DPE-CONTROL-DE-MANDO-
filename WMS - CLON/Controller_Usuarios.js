@@ -5,7 +5,7 @@
  * Para administrar a los usuarios del WMS desde el WMS: rol, almacenes, pantallas, montos e IA, quitar un bloqueo,
  * pedir una clave nueva, desactivar y crear usuarios. Plan: planificacion/usuarios-roles/plan.md.
  *
- * QUIÉN ENTRA: solo los números de la propiedad del script ADMIN_USUARIOS (si no existe, «1,2»: Javier y Josué), y
+ * QUIÉN ENTRA: solo los números de la propiedad del script ADMIN_USUARIOS (si no existe, «1,2»: el dueño del WMS y quien lo opera), y
  * solo si además están activos y son ADMIN. Se revisa aquí en CADA llamada con la sesión (la caché wms_tok_… que da
  * el acceso); el navegador solo esconde el botón.
  *

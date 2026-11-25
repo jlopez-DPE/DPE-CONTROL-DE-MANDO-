@@ -4,7 +4,7 @@
 
 ## Lo que pidió el usuario
 
-Una pestaña nueva para administrar, crear y asignar roles a cada usuario. Solo entran Javier (usuario 1) y Josué
+Una pestaña nueva para administrar, crear y asignar roles a cada usuario. Solo entran el dueño del WMS (usuario 1) y quien lo opera
 (usuario 2). Decisiones del 23/11:
 
 - **Roles fijos** (los cinco que el código entiende) y, por usuario, pantallas, almacenes, montos e IA. No se crean roles.

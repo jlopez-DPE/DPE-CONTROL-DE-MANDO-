@@ -2585,7 +2585,7 @@ eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `AD
 
 ### Qué hace
 
-- **Solo la usan los números de la propiedad `ADMIN_USUARIOS`** (si no existe: `1,2`, Javier y Josué), y solo si
+- **Solo la usan los números de la propiedad `ADMIN_USUARIOS`** (si no existe: `1,2`, el dueño del WMS y quien lo opera), y solo si
   además están activos y son ADMIN. El servidor lo revisa en cada llamada con la sesión; el navegador solo muestra el
   botón «Usuarios y roles» (sección «Usuarios» del menú). Los demás ADMIN no lo ven.
 - **Lista corta** con contadores (todos, por rol, inactivos, bloqueados) y buscador. **Al tocar un usuario**, su ventana:
