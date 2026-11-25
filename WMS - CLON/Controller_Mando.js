@@ -744,15 +744,18 @@ function _mandoCifras_() {
 }
 
 /**
- * El cuidado del cargador, solo para el Admin: 'estado', 'cargar' (ahora mismo), 'instalar' o 'quitar' (el disparador) y
- * 'cifras' (las cuentas de las portadas, para el cotejo con el cierre). Devuelve {ok, texto, cargador} o null sin sesión
- * de Admin.
+ * El cuidado del cargador, solo para el Admin: 'estado', 'cargar' (ahora mismo), 'instalar' o 'quitar' (el disparador),
+ * 'cifras' (las cuentas de las portadas, para el cotejo con el cierre) y 'eco' (una llamada vacía, para medir). Devuelve
+ * {ok, texto, cargador} o null sin sesión de Admin.
  */
 function mandoAdmin(token, accion) {
-  var s = _mandoSesion_(token);
+  var t0 = Date.now(), s = _mandoSesion_(token);
   if (!s || !s.admin) return null;
   accion = String(accion || 'estado');
   var texto = '';
+  // 'eco': no hace nada más que comprobar la sesión y contestar. Sirve para medir cuánto tarda una llamada cualquiera a este
+  // WMS (ida y vuelta, que mide el navegador) aparte de lo que tarda el servidor en hacer algo (ms).
+  if (accion === 'eco') return { ok: true, texto: '', ms: Date.now() - t0 };
   if (accion === 'cifras') {
     var cifras = _mandoCifras_();
     return { ok: !!cifras, texto: cifras ? '' : 'Todavía no hay ninguna revisión cargada.', cifras: cifras, cargador: _mandoDiagnostico_() };

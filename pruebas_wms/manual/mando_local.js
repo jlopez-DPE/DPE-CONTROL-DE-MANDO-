@@ -95,7 +95,7 @@ function paginaDe(s, p, o) {
     // «Mantenimiento» pide el estado del cargador al abrirse: se contesta con lo que dice el servidor de verdad (null si no es Admin).
     'const ESTADO = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'estado') : null) + ';\n' +
     'const CIFRAS = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'cifras') : null) + ';\n' +
-    'RESPUESTAS.mandoAdmin = function (tok, accion) { window.__admin = (window.__admin || []).concat([String(accion)]); if (accion === "estado") return ESTADO; if (accion === "cifras") return CIFRAS; ' +
+    'RESPUESTAS.mandoAdmin = function (tok, accion) { window.__admin = (window.__admin || []).concat([String(accion)]); if (accion === "estado") return ESTADO; if (accion === "cifras") return CIFRAS; if (accion === "eco") return ESTADO ? { ok: true, texto: "", ms: 4 } : null; ' +
     'return { ok: true, texto: "En la página local no hay cargador.", cargador: ESTADO && ESTADO.cargador }; };';
   // El Admin no cae en el Centro de mando al entrar: lo abre con su botón (que aparece cuando el servidor contesta que es Admin).
   const arranque = o.arranque || (admin ? 'await new Promise(function (r) { setTimeout(r, 350); }); document.getElementById("nav-mando").click();' : '');
@@ -316,13 +316,14 @@ const MIRAR = `(function () {
         'return { valor: t.value, ancho: r.width, soloLectura: t.readOnly, llamadas: (window.__admin || []).join(",") }; })()');
       let c = null;
       try { c = JSON.parse(cuadro.valor); } catch (e) { c = null; }
-      prueba('admin: «Cifras para el cotejo» deja en un cuadro las cuentas de las cinco portadas y cuánto tardó en abrir', !!cuadro && cuadro.soloLectura && cuadro.ancho > 300 && cuadro.llamadas === 'estado,cifras' && !!c &&
+      prueba('admin: «Cifras para el cotejo» deja en un cuadro las cuentas de las cinco portadas y cuánto tardó en abrir', !!cuadro && cuadro.soloLectura && cuadro.ancho > 300 && cuadro.llamadas === 'estado,eco,cifras' && !!c &&
         c.portada === 'repartir' && typeof c.abrio_ms === 'number' && c.revision.ejecucion === datos.revision.ejecucion && JSON.stringify(c.repartir.cuenta) === JSON.stringify(R.repartir.cuenta) &&
         Object.keys(c.porEdificio).join(',') === '101,202,203', cuadro ? String(cuadro.valor).substring(0, 80) : 'sin cuadro');
       prueba('admin: con las cifras van los tiempos de cada apertura y cómo está el cargador (sin números de carpeta)', !!c && Array.isArray(c.aperturas) && c.aperturas.length === 1 &&
         c.aperturas[0].portada === 'repartir' && typeof c.aperturas[0].abrio_ms === 'number' && c.aperturas[0].ya_armada === true && !!c.cargador && c.cargador.senal === true &&
         c.cargador.carpeta_ok === true && c.cargador.disparadores === 1 && /^\d{4}-\d{2}-\d{2} /.test(c.cargador.disparo) && !/[A-Za-z0-9_-]{25,}/.test(JSON.stringify(c.cargador)),
         c ? JSON.stringify([c.aperturas, c.cargador]).substring(0, 260) : '');
+      prueba('admin: y la medida de una llamada vacía (ida y vuelta, y lo que puso el servidor)', !!c && !!c.eco && typeof c.eco.ida_y_vuelta_ms === 'number' && c.eco.servidor_ms === 4, c ? JSON.stringify(c.eco) : '');
       await clic('#mando-cuerpo [data-md="copiar"]');
       await espera(150);
       const aviso = await edge.evaluar('(document.querySelector("#mando-cuerpo [data-md-copiado]") || {}).textContent || ""');

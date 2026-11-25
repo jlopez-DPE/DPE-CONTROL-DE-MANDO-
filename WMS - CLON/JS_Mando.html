@@ -431,7 +431,12 @@ const VistaMando = (function () {
   }
 
   async function admin(accion) {
-    let r = null;
+    let r = null, eco = null;
+    if (accion === 'cifras') {
+      // Antes de pedir las cifras, una llamada vacía: cuánto tarda cualquier llamada a este WMS, haga lo que haga el servidor.
+      const e0 = Date.now();
+      try { const e = await runGoogleScript('mandoAdmin', token(), 'eco'); eco = e ? { ida_y_vuelta_ms: Date.now() - e0, servidor_ms: e.ms || 0 } : null; } catch (err) { eco = null; }
+    }
     try {
       r = await runGoogleScript('mandoAdmin', token(), accion);
       if (r && r.cargador) { mant.cargador = r.cargador; mant.falla = false; }
@@ -442,7 +447,7 @@ const VistaMando = (function () {
       // el cargador (sin direcciones ni números de carpeta: solo si la carpeta se puede leer).
       const k = mant.cargador;
       mant.cifras = r && r.cifras ? JSON.stringify(Object.assign({
-        portada: R && R.portada, abrio_ms: tiempos ? tiempos.total : null, servidor_ms: R ? (R.ms || 0) : null, aperturas: aperturas.slice(),
+        portada: R && R.portada, abrio_ms: tiempos ? tiempos.total : null, servidor_ms: R ? (R.ms || 0) : null, aperturas: aperturas.slice(), eco: eco,
         cargador: k ? { hora: k.hora, casos: k.casos, carpeta_ok: k.carpeta === 'sí', disparadores: k.disparadores, disparo: k.disparo, hace_min: k.hace_min,
           senal: k.senal, sobre: k.sobre, falla: k.falla } : null
       }, r.cifras)) : '';

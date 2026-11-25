@@ -526,6 +526,12 @@ test('las cifras para el cotejo: las cuentas de las cinco portadas, sin casos ni
   assert.deepStrictEqual(w.c('mandoAdmin', 't1', 'cifras').cifras.dato, { minutos: 65, viejo: true, falla: '' }, 'y dicen si el dato ya tiene más de una hora');
   const v = wms({ cargado: false });
   assert.deepStrictEqual([v.c('mandoAdmin', 't1', 'cifras').ok, v.c('mandoAdmin', 't1', 'cifras').cifras], [false, null], 'sin ninguna revisión cargada no hay cifras');
+  // La llamada vacía, para medir cuánto tarda cualquier llamada al WMS: comprueba la sesión, no toca nada y solo contesta al Admin.
+  v.dejar(archivo(T0 - 10 * MIN));
+  const eco = v.c('mandoAdmin', 't1', 'eco');
+  assert.deepStrictEqual([Object.keys(eco).sort(), eco.ok, typeof eco.ms], [['ms', 'ok', 'texto'], true, 'number']);
+  assert.deepStrictEqual([v.gas.hojas.get('WMS_Alertas'), v.gas.props.get('MANDO_ESTADO')], [undefined, undefined], 'el eco no carga nada ni anota nada');
+  for (const tok of ['t30', 't60', 't5', undefined]) assert.strictEqual(v.c('mandoAdmin', tok, 'eco'), null, 'y sin sesión de Admin no contesta');
 });
 
 test('el Admin cuida el cargador desde «Mantenimiento»: cargar ahora, instalar y quitar el disparador', () => {
