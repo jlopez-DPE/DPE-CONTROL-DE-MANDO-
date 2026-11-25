@@ -1,8 +1,10 @@
 # Centro de mando · M1 «Ver»: las portadas contra el cierre
 
-**Fecha:** 25/11/2026. **Revisión cotejada:** la de las 15:56 (ejecución 4089): 319 casos, 303 abiertos y 16 que esperan
-una decisión de política. Es el segundo cotejo del día: el primero (11:26, ejecución 3905, 121 cifras) fue antes de
-sacar el rezago de «críticos vencidos».
+**Fecha:** 25/11/2026. **Revisión cotejada:** la de las 16:26 (ejecución 4092): 319 casos, 303 abiertos y 16 que esperan
+una decisión de política. **Hecho dentro del clon, con las hojas de verdad** (`WMS_Alertas` y `WMS_KPI_Diario`): las
+cifras las sacó el Admin con «Cifras para el cotejo» a las 4:35 p. m. y se cotejaron a las 4:36, antes de la vuelta
+siguiente del cierre. Es el tercer cotejo del día: los dos primeros (11:26, 121 cifras; 15:56, 140 cifras) se
+hicieron en esta PC, con hojas de mentira.
 
 **Resultado: 140 cifras comparadas, las 140 cuadran.**
 
@@ -10,8 +12,9 @@ sacar el rezago de «críticos vencidos».
 
 Cada cifra que enseña una portada, contra el cierre **de la misma revisión**.
 
-- **En la portada:** lo que arma el servidor del WMS (`Controller_Mando.js`) después de cargar el archivo que dejó el cierre.
-  Las portadas 3 y 5 se abrieron para los tres edificios (las abre el Admin, en lectura).
+- **En la portada:** lo que arma el servidor del WMS (`Controller_Mando.js`) con lo que hay en sus hojas, después de cargar
+  el archivo que dejó el cierre. Las portadas 3 y 5 van para los tres edificios. Las cifras las saca el propio WMS: el
+  botón «Cifras para el cotejo» de «Mantenimiento» (solo el Admin), sin casos ni productos.
 - **En el cierre**, según la cifra:
   - `base`: una cuenta directa sobre `aud.vw_caso`, hecha aparte del programa que publica el archivo;
   - `archivo`: `centro_mando.json`, contado caso por caso (lo que no es una cuenta simple en la base: «vence hoy», el
@@ -22,23 +25,27 @@ Los RD$ se comparan con tolerancia de 50 centavos (la portada suma montos ya red
 
 ## Cómo repetirlo
 
+**Dentro del WMS (las hojas de verdad):** en «Mantenimiento», «Cifras para el cotejo» y «Copiar»; ese texto se guarda en
+un archivo (`cifras.json`) y:
+
+```
+cierre_semanal\.venv\Scripts\python cierre_semanal\cotejo_mando.py --cifras cifras.json
+```
+
+**En esta PC (hojas de mentira, el mismo servidor):**
+
 ```
 node pruebas_wms/manual/mando_local.js --cifras cifras.json
 cierre_semanal\.venv\Scripts\python cierre_semanal\cotejo_mando.py --cifras cifras.json
 ```
 
-- Se corren los dos seguidos, entre una vuelta del cierre y la siguiente.
+- Las cifras se sacan después de que el WMS cargó la revisión (a los cinco minutos de una vuelta del cierre) y se
+  cotejan antes de la vuelta siguiente.
 - Si las cifras, el archivo y la base no son de la misma ejecución, el cotejo no compara y lo dice.
 - `cifras.json` lleva cuentas y sumas, sin casos ni productos. Aun así, no se guarda en el repositorio.
 
 ## Lo que este cotejo no cubre
 
-- Se hizo en esta PC: el servidor del WMS corre de verdad, pero sobre hojas de mentira (`pruebas_wms/gas_falso.js`).
-  **Falta repetirlo dentro del clon**, con `WMS_Alertas` y `WMS_KPI_Diario` de verdad. M1 está en el clon desde el
-  25/11/2026 (versión 123); las dos hojas nacen con la primera carga, que se pide desde «Mantenimiento». Para
-  repetirlo ahí: en «Mantenimiento», «Cifras para el cotejo»; se copia el texto a un archivo y se le da a
-  `cotejo_mando.py --cifras`, antes de la vuelta siguiente del cierre. Desde el 25/11 por la tarde las cifras de este
-  cotejo las arma esa misma función del WMS, no la prueba.
 - Los textos de cada caso («qué pasó», el producto, el documento) no se cotejan aquí: los cubre `banco_mando.py`.
 - La línea base no se vuelve a calcular: se compara contra su archivo. De dónde salió cada número está en
   `datos_por_vista.md`.

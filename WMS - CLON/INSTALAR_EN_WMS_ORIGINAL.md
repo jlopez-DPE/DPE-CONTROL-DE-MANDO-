@@ -2628,9 +2628,10 @@ eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `AD
 
 ## 🧭 Centro de mando, M1 «Ver» (25/11/2026)
 
-Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @123**
-(commits `4f7fb86`, `5daa6c0`, `4026f43`, `472220b` y `a5e0203`; la @120 fue la primera subida, la @121 lleva las
-decisiones de esa tarde, la @122 agrega las cifras para el cotejo y la @123 es un retoque de estilo; con
+Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @124**
+(commits `4f7fb86`, `5daa6c0`, `4026f43`, `472220b`, `a5e0203` y `8ce916e`; la @120 fue la primera subida, la @121 lleva
+las decisiones de esa tarde, la @122 agrega las cifras para el cotejo, la @123 es un retoque de estilo y la @124 deja
+las portadas armadas con cada carga; con
 ellas subió también la línea del exportador del 24/11, `c4e2f1f`). **Al original no va todavía:** sube después de la
 primera tanda de la Fase 0 y solo con «súbelo al original». Mientras el original se sirva sin cuenta, no se publican
 pérdidas caso por caso.
@@ -2650,8 +2651,11 @@ pérdidas caso por caso.
   los topes de firma. Los usuarios 1 y 2 (Admin) abren las cinco en lectura.
 - **«Mantenimiento»** (solo el Admin, abajo y cerrada): el estado del cargador, «Cargar ahora», instalar o quitar el
   disparador, la señal del disparador y cuánto tardó en abrir la portada. No toca ningún caso.
+- **Las portadas quedan armadas con cada carga** (caché del script; la llave cambia en cada carga): abrir una no vuelve
+  a leer las hojas de casos e indicadores. La hoja de usuarios sí se lee en cada llamada. «Mantenimiento» dice si la
+  portada «ya estaba armada» o «se armó de las hojas».
 - **«Cifras para el cotejo»** (en «Mantenimiento»): las cuentas de las cinco portadas como las tiene el WMS, sin
-  casos ni productos, en un cuadro para copiarlas. Se comparan con el cierre de la misma revisión:
+  casos ni productos, en un cuadro para copiarlas. Llevan además cuánto tardó cada apertura y cómo está el cargador. Se comparan con el cierre de la misma revisión:
   `cierre_semanal\.venv\Scripts\python cierre_semanal\cotejo_mando.py --cifras <archivo con ese texto>`.
 - **«Usuarios y roles»** tiene el campo «Nivel» (1 a 6 o vacío), con su bitácora.
 - **El menú** tiene el título «Análisis», con Dashboard y Centro de mando. Los niveles 3 a 6 entran por su portada.
@@ -2719,13 +2723,14 @@ anota qué dijo esa segunda: por eso se puede comprobar aquí antes de llevarla 
 
 ### Cómo se prueba
 
-- `node --test pruebas_wms/mando.test.js` (26): el cargador (archivo bueno, igual, nuevo, roto, de otra versión, más
+- `node --test pruebas_wms/mando.test.js` (28): el cargador (archivo bueno, igual, nuevo, roto, de otra versión, más
   viejo), que solo cargue su disparador y qué dice su señal, un proyecto sin permiso de disparadores, sin sesión, sin
   nivel, cada nivel con su portada, el Admin con las cinco, otro almacén, el nivel 3 sin un solo monto ni tope en
   toda la respuesta, los críticos vencidos sin el rezago, la tanda, lo cargado con otro formato, el dato de más de
-  una hora, las cifras para el cotejo, el exportador y el nivel con su bitácora.
-- `node pruebas_wms/manual/mando_local.js` (128): las portadas en un Edge sin ventana, con el servidor de verdad y el
+  una hora, las cifras para el cotejo, las portadas ya armadas (y que lo guardado no abre ninguna puerta), el exportador
+  y el nivel con su bitácora.
+- `node pruebas_wms/manual/mando_local.js` (129): las portadas en un Edge sin ventana, con el servidor de verdad y el
   archivo del cierre, a 1440 y a 390 px; «Mantenimiento» cerrada, abierta y con el WMS recién subido; la tanda.
   Con `--fotos <carpeta>` guarda una foto por portada.
 - El cotejo de las cifras contra el cierre de la misma revisión (140): `planificacion/centro-de-mando/cotejo_m1.md`.
-- Suite completa (308) y bancos 130/49/114.
+- Suite completa (310) y bancos 130/49/114.

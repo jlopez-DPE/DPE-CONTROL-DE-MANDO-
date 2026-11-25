@@ -2,7 +2,7 @@
 
 **Estado al 25/11/2026: el plan, la maqueta y `choques_fase0.md` tienen visto bueno.**
 
-- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 123, ya con las decisiones de esa tarde)
+- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 124, ya con las decisiones de esa tarde)
   y el cierre de la laptop publica en cada revisión. Falta lo que solo se puede mirar dentro del clon: está en «Cómo
   quedó M1».
 - M2, M3 y M4 no están programados. Al original no ha subido nada.
@@ -403,6 +403,9 @@ Lo decidió la dirección del proyecto, con M1 ya en el clon. Contesta las pregu
 - **«Mantenimiento»:** solo el Admin, abajo y cerrada. Ahí están el estado del cargador, sus botones («Cargar ahora»,
   instalar o quitar el disparador), la señal del disparador y cuánto tardó en abrir la portada. La portada no trae
   nada de eso: se le pide al servidor al abrir la sección.
+- **Las portadas quedan armadas con cada carga** (en la caché del script, con una llave que cambia en cada carga): abrir
+  una no vuelve a leer las hojas de casos e indicadores. La hoja de usuarios sí se lee en cada llamada: quién es, si
+  sigue activo, su nivel y sus almacenes no salen de lo guardado.
 - **«Cifras para el cotejo»** (en «Mantenimiento»): las cuentas de las cinco portadas como las tiene el WMS en ese
   momento, sin casos ni productos, para copiarlas. Con ellas `cotejo_mando.py` compara las hojas de verdad con el
   cierre de la misma revisión. Sirve en el clon y servirá el día del original.
@@ -410,24 +413,27 @@ Lo decidió la dirección del proyecto, con M1 ya en el clon. Contesta las pregu
   la hoja). A los niveles 1 a 3 no les manda ningún monto ni los topes.
 - **Pruebas:** `pruebas_wms/mando.test.js` (el servidor), `pruebas_wms/manual/mando_local.js` (las portadas en un navegador
   sin ventana, a 1440 y a 390 px), `cierre_semanal/banco_mando.py` y el cotejo de [cotejo_m1.md](cotejo_m1.md).
-- **En el clon desde el 25/11/2026:** implementación V40, versión 123 (la 120 fue la primera subida; la 121 lleva las
-  decisiones de la tarde, la 122 agrega las cifras para el cotejo y la 123 es un retoque de estilo). Antes de subir, el clon era igual, archivo por archivo, a su versión 118. Con M1 subió
+- **En el clon desde el 25/11/2026:** implementación V40, versión 124 (la 120 fue la primera subida; la 121 lleva las
+  decisiones de la tarde, la 122 agrega las cifras para el cotejo, la 123 es un retoque de estilo y la 124 deja las
+  portadas armadas con cada carga). Antes de subir, el clon era igual, archivo por archivo, a su versión 118. Con M1 subió
   también la línea del exportador del 24/11 (`WMS_Usuarios_Cambios` fuera de la copia), que estaba en el repositorio y
   no en el clon. No hizo falta ningún permiso nuevo de Google.
 - **La señal del disparador.** En cada disparo el cargador anota qué dijo la segunda manera de reconocerlo (la del
   sobre: la única que tendrá el original, que no puede listar sus disparadores). «Mantenimiento» lo enseña como «Señal
   del disparador: correcta». Así esa vía queda probada en el clon con un disparador de verdad.
+- **Lo que ya se miró dentro del clon** (25/11/2026, 4:35 p. m., con las cifras que copió el Admin desde «Mantenimiento»):
+  - La primera carga entró sin rechazo: la revisión de las 4:26 p. m., 319 casos, sin ninguna falla anotada.
+  - El cotejo con las hojas de verdad: 140 cifras, las 140 cuadran ([cotejo_m1.md](cotejo_m1.md)).
+  - El tiempo de apertura: 4.8 segundos una portada (1.8 en el servidor). **Pasa de la meta de 3.** Por eso desde la
+    versión 124 las portadas quedan armadas con cada carga. Falta medir otra vez.
 - **Lo que falta, y solo se puede mirar dentro del clon** (lo hace quien entra como Admin: el clon solo abre con la cuenta
   de su dueño):
-  1. Abrir «Mantenimiento»: «Cargar ahora» e «Instalar el disparador». Las hojas `WMS_Alertas` y `WMS_KPI_Diario` nacen
-     con la primera carga.
-  2. A los cinco minutos, que «Mantenimiento» diga «instalado · corrió a las…» y «Señal del disparador: correcta».
-  3. Que la portada abra en menos de 3 segundos: lo dice «Mantenimiento» («Esta portada abrió en…»).
-  4. Guardar un nivel en «Usuarios y roles» (crea la columna «Nivel») y pasar la copia del clon por la revisión del
+  1. Que «Mantenimiento» diga «instalado · corrió a las…» y «Señal del disparador: correcta».
+  2. Que la portada abra en menos de 3 segundos, ya con la versión 124. Los tiempos de cada apertura van en el texto
+     de «Cifras para el cotejo».
+  3. Guardar un nivel en «Usuarios y roles» (crea la columna «Nivel») y pasar la copia del clon por la revisión del
      cierre.
-  5. Con un archivo roto y con un dato de más de una hora: que la portada se quede con lo último bueno y que avise.
-  6. Repetir el cotejo con las hojas de verdad: «Cifras para el cotejo», copiar y pasarlas, justo después de una vuelta
-     del cierre.
+  4. Con un archivo roto y con un dato de más de una hora: que la portada se quede con lo último bueno y que avise.
 
 ## Preguntas abiertas
 
