@@ -8,8 +8,8 @@ no mover y cuándo hay que hablar antes de subir.
 
 **Dónde está cada etapa (25/11/2026):**
 
-- **M1 «Ver» está programado y probado en esta PC** (carpeta del clon y cierre de la laptop). Lo que tocó de los archivos
-  que ya existían está en la sección F, línea por línea.
+- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 120) y el cierre de la laptop publica en
+  cada revisión. Lo que tocó de los archivos que ya existían está en la sección F, línea por línea.
 - **Al original no ha subido nada de M1.** Sube después de la primera tanda de la Fase 0 (sección G).
 - M2, M3 y M4 no están programados.
 
@@ -181,7 +181,7 @@ M1 (solo mirar) puede empezar sin esto. M2 no. Si al llegar a M2 no existe, lo d
 | Candado | `LockService.getScriptLock()` en toda escritura | Candados cortos: el Dashboard y el acceso usan el mismo candado del script |
 | El token en el navegador | Un solo envoltorio que lo manda siempre | Saber **antes** si el token irá como primer parámetro automático. Hoy lo paso a mano (`runGoogleScript('usuariosAdmPuedo', currentUser.token)`). El día que cambie el envoltorio, cambian en la misma subida las cinco `usuariosAdm*` y las mías, o el token llega dos veces |
 | La sesión en caché | `wms_tok_<token>` con `id`, `verMoneda`, `verIA` y `almacenes` | Que la llave `wms_tok_<token>` y el campo `id` no cambien: es lo único que M1 lee de ahí mientras no exista `_sesion_` (lo demás lo relee de `WMS_Usuarios`) |
-| Propiedades del script | — | M1 usa dos propias: `MANDO_ESTADO` (la hora y el número de la última revisión cargada; la escribe el cargador) y `MANDO_FOLDER_ID` (opcional: la carpeta del archivo, si no es la subcarpeta `centro_mando` de `EXPORT_FOLDER_ID`). No uses esos nombres |
+| Propiedades del script | — | M1 usa tres propias: `MANDO_ESTADO` (la hora y el número de la última revisión cargada; la escribe el cargador), `MANDO_DISPARO` (cuándo corrió el disparador y cómo llegó su aviso; también la escribe el cargador) y `MANDO_FOLDER_ID` (opcional: la carpeta del archivo, si no es la subcarpeta `centro_mando` de `EXPORT_FOLDER_ID`). No uses esos nombres |
 
 ## F. Cuándo coordinar una subida
 
@@ -244,10 +244,10 @@ Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
 **1. Una línea que ya podía ir (pendiente desde el 24/11):**
 
 - `Controller_Exportador.js:35`: agregar `'WMS_Usuarios_Cambios': true` a `EXPORT_HOJAS_FUERA`.
-  - Está en el clon y en el repositorio (commit `c4e2f1f`). En el original no.
+  - Está en el repositorio desde el 24/11 (commit `c4e2f1f`) y en el clon desde el 25/11: subió con M1. En el original no.
   - No urge: el cierre ya ignora esa hoja. Pero es la misma línea que vas a tocar para `WMS_Auditoria`.
 
-**2. M1 completo (listo en esta PC el 25/11/2026). Espera a la primera tanda de la Fase 0:**
+**2. M1 completo (en el clon desde el 25/11/2026, versión 120). Espera a la primera tanda de la Fase 0:**
 
 | Qué | Archivos | De qué parte de la Fase 0 depende |
 |---|---|---|
@@ -261,7 +261,12 @@ Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
 1. Crear la subcarpeta `centro_mando` en la carpeta de Drive de las instantáneas del original, o dar su número en la
    propiedad `MANDO_FOLDER_ID`. Solo la cuenta que ejecuta el WMS debe poder leerla; no se comparte por enlace.
 2. Apuntar el cierre a esa carpeta (`MANDO_SALIDA` en el `.env`; admite dos carpetas separadas por `;`).
-3. Entrar como Admin, abrir «Centro de mando» y pulsar «Instalar el disparador» (carga cada 5 minutos).
+3. Crear el disparador **en el editor de Apps Script**: Activadores, función `mandoCargarPublicacion`, según tiempo,
+   temporizador de minutos, cada 5 minutos. El original no deja crearlo desde el WMS: declara sus permisos a mano y no
+   trae el de los disparadores (el botón «Instalar el disparador» lo dice y no hace nada). Después, entrar como Admin y
+   mirar en «El cargador» que diga «corrió a las…». Si a los diez minutos sigue en «todavía no ha corrido», el cargador
+   no reconoció a su disparador: se quita y se avisa. En el clon esa señal se comprueba antes («Señal del disparador:
+   correcta»).
 4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
 
 El cierre no espera nada de esto: desde el 25/11 ya ignora las dos hojas nuevas y acepta la columna «Nivel», así que

@@ -2,7 +2,8 @@
 
 **Estado al 25/11/2026: el plan, la maqueta y `choques_fase0.md` tienen visto bueno.**
 
-- **M1 «Ver» está programado y probado en esta PC** (cierre de la laptop y carpeta del clon). Falta subirlo al clon.
+- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 120) y el cierre de la laptop publica en
+  cada revisión. Falta lo que solo se puede mirar dentro del clon: está en «Cómo quedó M1».
 - M2, M3 y M4 no están programados. Al original no ha subido nada.
 - Lo decidido el 25/11 está al final, en «Decidido el 25/11/2026».
 
@@ -384,6 +385,19 @@ Lo decidió la dirección del proyecto. Contesta las 27 preguntas que este plan 
   la hoja). A los niveles 1 a 3 no les manda ningún monto ni los topes.
 - **Pruebas:** `pruebas_wms/mando.test.js` (el servidor), `pruebas_wms/manual/mando_local.js` (las portadas en un navegador
   sin ventana, a 1440 y a 390 px), `cierre_semanal/banco_mando.py` y el cotejo de [cotejo_m1.md](cotejo_m1.md).
+- **En el clon desde el 25/11/2026:** implementación V40, versión 120. Antes de subir, el clon era igual, archivo por
+  archivo, a su versión 118. Con M1 subió también la línea del exportador del 24/11 (`WMS_Usuarios_Cambios` fuera de la
+  copia), que estaba en el repositorio y no en el clon. No hizo falta ningún permiso nuevo de Google.
+- **El cuadro «El cargador» del Admin** dice si el disparador está instalado, a qué hora corrió y si su señal llegó bien
+  («Señal del disparador: correcta»). Esa señal es lo que el cargador usará en el original para reconocer a su disparador.
+- **Lo que falta, y solo se puede mirar dentro del clon** (lo hace quien entra como Admin: el clon solo abre con la cuenta
+  de su dueño):
+  1. «Cargar ahora» e «Instalar el disparador». Las hojas `WMS_Alertas` y `WMS_KPI_Diario` nacen con la primera carga.
+  2. A los cinco minutos, que «El cargador» diga «instalado · corrió a las…» y «Señal del disparador: correcta».
+  3. Que la portada abra en menos de 3 segundos: lo dice la última línea de la portada del Admin («Abrió en…»).
+  4. Guardar un nivel en «Usuarios y roles» (crea la columna «Nivel») y pasar la copia del clon por la revisión del
+     cierre.
+  5. Repetir el cotejo con las hojas de verdad.
 
 ## Preguntas abiertas
 
