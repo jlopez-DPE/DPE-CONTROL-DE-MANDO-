@@ -44,7 +44,8 @@ def de_la_base(cur, p):
     columnas = [
         ("abiertos", vivo, []),
         ("vencidos", vivo + " AND c.horas_habiles >= ?", [plazo]),
-        ("criticos_vencidos", vivo + " AND c.horas_habiles >= ? AND RTRIM(c.severidad) = 'B'", [plazo]),
+        ("criticos_vencidos", vivo + " AND c.horas_habiles >= ? AND RTRIM(c.severidad) = 'B' AND NOT (" + es_rezago + ")", [plazo] + args_rezago),
+        ("rezago_criticos", vivo + " AND RTRIM(c.severidad) = 'B' AND " + es_rezago, args_rezago),
         ("rezago", vivo + " AND " + es_rezago, args_rezago),
         ("del_dia", vivo + " AND NOT (" + es_rezago + ")", args_rezago),
         ("vencidos_dia", vivo + " AND NOT (" + es_rezago + ") AND c.horas_habiles >= ?", args_rezago + [plazo]),
@@ -74,6 +75,12 @@ def de_la_base(cur, p):
                               WHERE h.es_heredado = 0 AND h.aislado_por IS NULL AND h.estado IN """ + M.ABIERTOS + """
                                 AND NULLIF(LTRIM(RTRIM(h.responsable)), '') IS NOT NULL) x""").fetchone()[0]
     out["todos"]["con_responsable"] = int(con_dueno or 0)
+    # La tanda del rezago: sin fecha de arranque no existe (0); con ella, el rezago abierto más lo que ya se cerró.
+    cerrados = M.leer_tanda(cur, p["fecha_arranque"])
+    for e in out:
+        c = 0 if cerrados is None else (sum(cerrados.values()) if e == "todos" else cerrados.get(e, 0))
+        out[e]["tanda_cerrados"] = c
+        out[e]["tanda_total"] = 0 if cerrados is None else out[e]["rezago"] + c
     return out
 
 
@@ -117,6 +124,8 @@ def cotejar(cifras, base, archivo, linea):
     fila("Admin · Repartir", "Sin dueño", r["cuenta"]["sin_dueno"], T["abiertos"] - T["con_responsable"], "base")
     fila("Admin · Repartir", "Del día a día", r["cuenta"]["del_dia"], T["del_dia"], "base")
     fila("Admin · Repartir", "Rezago", r["cuenta"]["rezago"], T["rezago"], "base")
+    fila("Admin · Repartir", "Tanda del rezago: total / ya cerrados", "%d / %d" % (r["tanda"]["total"], r["tanda"]["cerrados"]),
+         "%d / %d" % (T["tanda_total"], T["tanda_cerrados"]), "base")
     fila("Admin · Repartir", "Esperan a la Directiva", r["en_espera"], T["espera_casos"], "base")
     fila("Admin · Repartir", "Sin almacén", r["sinAlmacen"], base["sin"]["abiertos"], "base")
     fila("Admin · Repartir", "Celdas con casos (área por almacén)", r["cuenta"]["celdas"], archivo["celdas"], "archivo")
@@ -137,8 +146,11 @@ def cotejar(cifras, base, archivo, linea):
         fila(p, "Vencen hoy", x["cuenta"]["vencen_hoy"], archivo["vencen_hoy"][e], "archivo")
         fila(p, "Vencidos (sin el rezago)", x["cuenta"]["vencidos"], b["vencidos_dia"], "base")
         fila(p, "Rezago", x["rezago"]["total"], b["rezago"], "base")
+        fila(p, "Rezago crítico", x["rezago"]["criticos"], b["rezago_criticos"], "base")
+        fila(p, "Tanda del rezago: total / ya cerrados", "%d / %d" % (x["rezago"]["tanda"], x["rezago"]["cerrados"]),
+             "%d / %d" % (b["tanda_total"], b["tanda_cerrados"]), "base")
         fila(p, "Esperan a la Directiva", x["cuenta"]["en_espera"], b["espera_casos"], "base")
-        fila(p, "Críticos vencidos (con el rezago)", x["meta"]["criticos_vencidos"][0], b["criticos_vencidos"], "base")
+        fila(p, "Críticos vencidos (sin el rezago)", x["meta"]["criticos_vencidos"][0], b["criticos_vencidos"], "base")
         fila(p, "Nacieron / se cerraron / siguen", "%d / %d / %d" % (x["avance"]["nacen"], x["avance"]["cierran"], x["avance"]["siguen"]),
              "%d / %d / %d" % (archivo["mov_ed"][e]["nacen"], archivo["mov_ed"][e]["cierran"], archivo["mov_ed"][e]["siguen"]), "archivo")
         fila(p, "Exactitud del primer conteo %", x["meta"]["exactitud"][0], lb["exactitud"], "línea base")
@@ -146,10 +158,13 @@ def cotejar(cifras, base, archivo, linea):
         fila(p, "Merma neta %", x["meta"]["merma_pct"][0], lb["merma_pct"], "línea base")
 
     c = cifras["coordinador"]
-    tres = {k: sum(base[e][k] for e in EDIFICIOS) for k in ("vencidos_dia", "criticos_vencidos", "rezago")}
+    tres = {k: sum(base[e][k] for e in EDIFICIOS) for k in ("vencidos_dia", "criticos_vencidos", "rezago", "rezago_criticos", "tanda_total", "tanda_cerrados")}
     fila("4 · Coordinador", "Vencidos (sin el rezago)", c["cuenta"]["vencidos"], tres["vencidos_dia"], "base")
-    fila("4 · Coordinador", "Críticos vencidos (con el rezago)", c["cuenta"]["criticos_vencidos"], tres["criticos_vencidos"], "base")
+    fila("4 · Coordinador", "Críticos vencidos (sin el rezago)", c["cuenta"]["criticos_vencidos"], tres["criticos_vencidos"], "base")
     fila("4 · Coordinador", "Rezago", c["cuenta"]["rezago"], tres["rezago"], "base")
+    fila("4 · Coordinador", "Rezago crítico", c["rezago"]["criticos"], tres["rezago_criticos"], "base")
+    fila("4 · Coordinador", "Tanda del rezago: total / ya cerrados", "%d / %d" % (c["rezago"]["tanda"], c["rezago"]["cerrados"]),
+         "%d / %d" % (tres["tanda_total"], tres["tanda_cerrados"]), "base")
     for g in c["grupos"]:
         e = g["edificio"]
         fila("4 · Coordinador", "Vencidos del " + NOMBRE[e], g["vencidos"], base[e]["vencidos_dia"], "base")
@@ -165,7 +180,8 @@ def cotejar(cifras, base, archivo, linea):
         fila(p, "Pérdida abierta, casos", x["dinero"]["perdida_casos"], b["perdida_casos"], "base")
         fila(p, "Por cerrar RD$", x["dinero"]["por_cerrar_rd"], b["por_cerrar_rd"], "base", 0.5)
         fila(p, "Por cerrar, casos", x["dinero"]["por_cerrar_casos"], b["por_cerrar_casos"], "base")
-        fila(p, "Críticos vencidos (con el rezago)", x["cuenta"]["criticos_vencidos"], b["criticos_vencidos"], "base")
+        fila(p, "Críticos vencidos (sin el rezago)", x["cuenta"]["criticos_vencidos"], b["criticos_vencidos"], "base")
+        fila(p, "Rezago crítico", x["rezago"]["criticos"], b["rezago_criticos"], "base")
         fila(p, "Por resolver (día a día)", x["cuenta"]["por_resolver"], b["del_dia"], "base")
         fila(p, "Vencidos (sin el rezago)", x["cuenta"]["vencidos"], b["vencidos_dia"], "base")
         fila(p, "Rezago", x["cuenta"]["rezago"], b["rezago"], "base")
@@ -184,11 +200,18 @@ def cotejar(cifras, base, archivo, linea):
     fila("6 · Directiva", "Decisiones de política que esperan", len(d["decisiones"]), len(archivo["esperas"]), "archivo")
     fila("6 · Directiva", "Casos dentro de esas decisiones", sum(z["casos"] for z in d["decisiones"]), T["espera_casos"], "base")
     fila("6 · Directiva", "RD$ de esas decisiones", sum(z["rd"] for z in d["decisiones"]), T["espera_rd"], "base", 0.5)
+    suma = {k: sum(base[e][k] for e in EDIFICIOS) for k in ("criticos_vencidos", "rezago", "rezago_criticos", "tanda_total", "tanda_cerrados")}
+    fila("6 · Directiva", "Críticos vencidos de las tres sucursales (sin el rezago)", d["cuenta"]["criticos_vencidos"], suma["criticos_vencidos"], "base")
+    fila("6 · Directiva", "Rezago de las tres sucursales", d["rezago"]["total"], suma["rezago"], "base")
+    fila("6 · Directiva", "Rezago crítico", d["rezago"]["criticos"], suma["rezago_criticos"], "base")
+    fila("6 · Directiva", "Tanda del rezago: total / ya cerrados", "%d / %d" % (d["rezago"]["tanda"], d["rezago"]["cerrados"]),
+         "%d / %d" % (suma["tanda_total"], suma["tanda_cerrados"]), "base")
     for s in d["sucursales"]:
         e = s["edificio"]
         fila("6 · Directiva", "Pérdida abierta del " + NOMBRE[e] + " RD$", s["perdida_rd"], base[e]["perdida_rd"], "base", 0.5)
         fila("6 · Directiva", "Por cerrar del " + NOMBRE[e] + " RD$", s["por_cerrar_rd"], base[e]["por_cerrar_rd"], "base", 0.5)
-        fila("6 · Directiva", "Críticos vencidos del " + NOMBRE[e], s["criticos_vencidos"], base[e]["criticos_vencidos"], "base")
+        fila("6 · Directiva", "Críticos vencidos del " + NOMBRE[e] + " (sin el rezago)", s["criticos_vencidos"], base[e]["criticos_vencidos"], "base")
+        fila("6 · Directiva", "Rezago del " + NOMBRE[e], s["rezago"], base[e]["rezago"], "base")
         fila("6 · Directiva", "Merma neta del " + NOMBRE[e] + " %", s["merma_pct"], linea["edificio"][e]["merma_pct"], "línea base")
     return filas
 

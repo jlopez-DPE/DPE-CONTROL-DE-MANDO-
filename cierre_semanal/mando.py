@@ -16,7 +16,8 @@ QUE TRAE (plan: planificacion/centro-de-mando/plan.md; datos: datos_por_vista.md
 
     cabecera       formato, hora de la revision, numero de ejecucion y fecha_arranque (vacia por ahora)
     casos          un renglon por caso abierto de aud.vw_caso, con su «que paso», su plazo y su monto
-    kpi_edificio   por edificio: abiertos, criticos vencidos, perdida abierta, por cerrar, rezago, casos con responsable
+    kpi_edificio   por edificio: abiertos, criticos vencidos (sin el rezago), perdida abierta, por cerrar, casos con responsable,
+                   y el rezago aparte: cuantos son, cuantos criticos y como va su tanda
     movimiento     los ultimos dias habiles: cuantos nacen y cuantos se cierran cada dia, y cuantos de los nuevos siguen abiertos
     repartir       el cuadro area x edificio: casos, rezago y dias habiles del mas viejo
     montos         los casos por tramo de monto (los topes de firma)
@@ -30,6 +31,10 @@ LAS REGLAS (decisiones del 24 y el 25/11/2026)
     - Lo que espera una decision de politica (aislado) NO cuenta como vencido ni como rezago: espera a la Directiva.
     - Rezago: mientras mando.fecha_arranque este vacia, lo que tiene mas de mando.rezago_dias (10) dias habiles; cuando se
       ponga, lo detectado antes de esa fecha. Es un parametro del cierre (ctl.parametro), no se escribe en el codigo.
+    - «Criticos vencidos» (meta 0) NO cuenta el rezago (decision del 25/11): es lo critico del dia a dia que paso su plazo.
+      El rezago va aparte, con el avance de su tanda. La tanda existe desde que hay fecha de arranque: son los casos
+      detectados antes de esa fecha que seguian abiertos ese dia. tanda_total = los que siguen abiertos (el rezago) mas
+      los que se cerraron desde entonces (tanda_cerrados). Sin fecha de arranque no hay tanda: los dos van en 0.
     - Los montos viajan en el archivo. Quien los quita para los niveles 1 a 3 es el servidor del WMS.
     - El archivo se escribe completo o no se escribe: primero uno temporal, se comprueba que se lee, y se cambia de un golpe.
       Si no se puede escribir, este programa termina con error; ciclo.py lo anota y el latido lo lleva (la vuelta «termino
@@ -48,7 +53,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
-FORMATO = 1
+FORMATO = 2                  # 2 (25/11/2026): «criticos_vencidos» ya no cuenta el rezago; llegan rezago_criticos y la tanda
 ARCHIVO = "centro_mando.json"
 LINEA_BASE = AQUI / "mando_linea_base.json"
 ABIERTOS = "('Abierta', 'Reabierta', 'En investigacion')"
@@ -251,8 +256,11 @@ def armar_caso(c, detalle, ref, habil, p, nombres=None, excepciones=None):
     }
 
 
-def kpi_de(casos):
-    """Los indicadores de un grupo de casos. Lo que espera politica va aparte: no es de nadie hasta que se decida."""
+def kpi_de(casos, cerrados=None):
+    """
+    Los indicadores de un grupo de casos. Lo que espera politica va aparte: no es de nadie hasta que se decida. `cerrados`:
+    cuantos casos de la tanda del rezago de este grupo ya se cerraron (leer_tanda); None = todavia no hay tanda.
+    """
     vivos = [c for c in casos if not c["en_espera_de"]]
     espera = [c for c in casos if c["en_espera_de"]]
     perdida = [c for c in vivos if c["naturaleza"] == "perdida"]
@@ -260,8 +268,11 @@ def kpi_de(casos):
     return {
         "abiertos": len(vivos), "criticos": sum(1 for c in vivos if c["critico"]),
         "vencidos": sum(1 for c in vivos if c["vencido"]),
-        "criticos_vencidos": sum(1 for c in vivos if c["vencido"] and c["critico"]),
+        "criticos_vencidos": sum(1 for c in vivos if c["vencido"] and c["critico"] and not c["rezago"]),      # sin el rezago
         "rezago": sum(1 for c in vivos if c["rezago"]), "del_dia": sum(1 for c in vivos if not c["rezago"]),
+        "rezago_criticos": sum(1 for c in vivos if c["rezago"] and c["critico"]),
+        "tanda_total": 0 if cerrados is None else sum(1 for c in vivos if c["rezago"]) + int(cerrados),
+        "tanda_cerrados": 0 if cerrados is None else int(cerrados),
         "perdida_casos": len(perdida), "perdida_rd": round(sum(c["monto"] for c in perdida), 2),
         "por_cerrar_casos": len(cerrar), "por_cerrar_rd": round(sum(c["monto"] for c in cerrar), 2),
         "con_responsable": sum(1 for c in vivos if c["con_responsable"]),
@@ -269,11 +280,15 @@ def kpi_de(casos):
     }
 
 
-def kpi_edificio(casos):
-    """{edificio: indicadores} y «todos». Los edificios de siempre salen aunque no tengan casos."""
-    claves = [e[0] for e in EDIFICIOS] + sorted({c["edificio"] for c in casos} - {e[0] for e in EDIFICIOS})
-    out = {k: kpi_de([c for c in casos if c["edificio"] == k]) for k in claves}
-    out["todos"] = kpi_de(casos)
+def kpi_edificio(casos, tanda=None):
+    """
+    {edificio: indicadores} y «todos». Los edificios de siempre salen aunque no tengan casos. `tanda`: {edificio: casos de la
+    tanda del rezago ya cerrados} (leer_tanda), o None si todavia no hay fecha de arranque.
+    """
+    claves = [e[0] for e in EDIFICIOS] + sorted(({c["edificio"] for c in casos} | set(tanda or {})) - {e[0] for e in EDIFICIOS})
+    de = (lambda k: None) if tanda is None else (lambda k: int(tanda.get(k, 0)))
+    out = {k: kpi_de([c for c in casos if c["edificio"] == k], de(k)) for k in claves}
+    out["todos"] = kpi_de(casos, None if tanda is None else sum(int(v) for v in tanda.values()))
     return out
 
 
@@ -426,6 +441,31 @@ def leer_movimiento(cur, ref, n):
     return armar_movimiento([tuple(r) for r in filas], dias)
 
 
+def leer_tanda(cur, fecha_arranque):
+    """
+    {edificio: cuantos casos de la tanda del rezago ya se cerraron}, o None si todavia no hay fecha de arranque. Un caso de
+    la tanda cerrado: todo lo suyo detectado antes de la fecha de arranque esta cerrado hoy, y lo ultimo se cerro en esa
+    fecha o despues (lo que ya estaba cerrado ese dia nunca entro a la tanda). Lo que espera politica no entra.
+    """
+    if not fecha_arranque:
+        return None
+    desde = dt.datetime.combine(fecha_arranque, dt.time())
+    filas = cur.execute("""
+        WITH k AS (SELECT h.hallazgo_id, h.estado, h.almacen_id, """ + LLAVE + """ AS caso
+                   FROM aud.hallazgo h WHERE h.es_heredado = 0 AND h.aislado_por IS NULL AND h.detectado_ts < ?),
+             c AS (SELECT caso, MIN(almacen_id) AS almacen_id,
+                          SUM(CASE WHEN estado IN """ + ABIERTOS + """ THEN 1 ELSE 0 END) AS abiertos
+                   FROM k GROUP BY caso),
+             f AS (SELECT k.caso, MAX(e.ts) AS cierra FROM k JOIN aud.hallazgo_evento e ON e.hallazgo_id = k.hallazgo_id
+                   WHERE e.accion IN ('desaparece', 'justifica', 'cierra') GROUP BY k.caso)
+        SELECT c.almacen_id, COUNT(*) FROM c JOIN f ON f.caso = c.caso
+        WHERE c.abiertos = 0 AND f.cierra >= ? GROUP BY c.almacen_id""", desde, desde).fetchall()
+    out = {}
+    for almacen, n in filas:
+        out[edificio(almacen)] = out.get(edificio(almacen), 0) + int(n)
+    return out
+
+
 def linea_base(ruta=None):
     """Los indicadores de conteo, fijos, con su fecha y su fuente. Sin el archivo no hay publicacion: es parte del formato."""
     return json.loads(Path(ruta or LINEA_BASE).read_text(encoding="utf-8"))
@@ -453,7 +493,7 @@ def armar(cur, ahora=None, p=None):
         "plazo_dias": p["plazo_dias"], "rezago_dias": p["rezago_dias"],
         "edificios": edificios, "areas": sorted({c["area"] for c in casos}),
         "casos": casos,
-        "kpi_edificio": kpi_edificio(casos),
+        "kpi_edificio": kpi_edificio(casos, leer_tanda(cur, p["fecha_arranque"])),
         "movimiento": leer_movimiento(cur, ref, p["movimiento_dias"]),
         "repartir": cuadro_repartir(casos),
         "montos": tramos_de_monto(casos, p["topes"]),
@@ -500,7 +540,7 @@ def carpetas(texto=None):
 
 def resumen(datos):
     k = datos["kpi_edificio"]["todos"]
-    return ("revisión %s (ejecución %s): %d casos, %d críticos vencidos, %d de rezago, %d en espera de política"
+    return ("revisión %s (ejecución %s): %d casos, %d críticos vencidos sin el rezago, %d de rezago, %d en espera de política"
             % (datos["revision"]["hora"][11:16], datos["revision"]["ejecucion"], k["abiertos"], k["criticos_vencidos"], k["rezago"], k["en_espera_casos"]))
 
 

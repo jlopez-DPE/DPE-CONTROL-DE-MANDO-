@@ -44,20 +44,25 @@ const CASOS = [
   caso('Xc202-esp2', '202', 'Logística', { horas: 800, vence_en: -28, naturaleza: 'por_cerrar', monto: 100, en_espera_de: 'Compras del 202 sin recepción en el WMS', detectado: '2026-10-20 10:00', regla: 'R04' }),
   caso('z-sin', 'sin', 'Inventario', { vencido: true, rezago: true, vence_en: -20, horas: 650, naturaleza: 'por_cerrar', monto: MONTOS[6] }),
 ];
-function kpiDe(casos) {
+function kpiDe(casos, cerrados) {
   const vivos = casos.filter((c) => !c.en_espera_de), espera = casos.filter((c) => c.en_espera_de), suma = (l) => Math.round(l.reduce((s, c) => s + c.monto, 0) * 100) / 100;
   const per = vivos.filter((c) => c.naturaleza === 'perdida'), cer = vivos.filter((c) => c.naturaleza === 'por_cerrar');
-  return { abiertos: vivos.length, criticos: vivos.filter((c) => c.critico).length, vencidos: vivos.filter((c) => c.vencido).length, criticos_vencidos: vivos.filter((c) => c.vencido && c.critico).length,
-    rezago: vivos.filter((c) => c.rezago).length, del_dia: vivos.filter((c) => !c.rezago).length, perdida_casos: per.length, perdida_rd: suma(per), por_cerrar_casos: cer.length, por_cerrar_rd: suma(cer),
+  // «Críticos vencidos» no cuenta el rezago (25/11/2026). `cerrados`: los casos de la tanda del rezago que ya se cerraron; sin fecha de arranque no hay tanda.
+  const rezago = vivos.filter((c) => c.rezago).length, hayTanda = cerrados !== undefined && cerrados !== null;
+  return { abiertos: vivos.length, criticos: vivos.filter((c) => c.critico).length, vencidos: vivos.filter((c) => c.vencido).length,
+    criticos_vencidos: vivos.filter((c) => c.vencido && c.critico && !c.rezago).length, rezago, rezago_criticos: vivos.filter((c) => c.rezago && c.critico).length,
+    tanda_total: hayTanda ? rezago + cerrados : 0, tanda_cerrados: hayTanda ? cerrados : 0,
+    del_dia: vivos.filter((c) => !c.rezago).length, perdida_casos: per.length, perdida_rd: suma(per), por_cerrar_casos: cer.length, por_cerrar_rd: suma(cer),
     con_responsable: vivos.filter((c) => c.con_responsable).length, en_espera_casos: espera.length, en_espera_rd: suma(espera) };
 }
 /** El archivo del cierre, de mentira: `horaMs` es la hora de la revisión. */
 function archivo(horaMs, mas) {
   const local = new Date(horaMs - 4 * 3600000).toISOString().replace('T', ' ').substring(0, 19), casos = (mas && mas.casos) || CASOS;
-  const kpi = { todos: kpiDe(casos) };
-  ['101', '202', '203', 'sin'].forEach((e) => { kpi[e] = kpiDe(casos.filter((c) => c.edificio === e)); });
+  const tanda = mas && mas.tanda;              // {edificio: casos de la tanda ya cerrados}: como si el cierre tuviera fecha de arranque
+  const kpi = { todos: kpiDe(casos, tanda ? Object.keys(tanda).reduce((s, e) => s + tanda[e], 0) : undefined) };
+  ['101', '202', '203', 'sin'].forEach((e) => { kpi[e] = kpiDe(casos.filter((c) => c.edificio === e), tanda ? (tanda[e] || 0) : undefined); });
   return Object.assign({
-    formato: 1, generado: local, generado_ms: horaMs, revision: { ejecucion: 3901, hora: local, hora_ms: horaMs, cada_min: 30 }, fecha_arranque: '', plazo_dias: 7, rezago_dias: 10,
+    formato: 2, generado: local, generado_ms: horaMs, revision: { ejecucion: 3901, hora: local, hora_ms: horaMs, cada_min: 30 }, fecha_arranque: '', plazo_dias: 7, rezago_dias: 10,
     edificios: [{ id: '101', nombre: '101 y 102', almacenes: [101, 102] }, { id: '202', nombre: '202', almacenes: [202] }, { id: '203', nombre: '203', almacenes: [203] }, { id: 'sin', nombre: 'Sin almacén', almacenes: [] }],
     areas: ['Despacho', 'Facturación', 'Inventario', 'Logística', 'Sistemas'], casos, kpi_edificio: kpi,
     movimiento: { desde: '2026-11-23', hasta: '2026-11-24', siguen: { '203': 2, '101': 1 }, siguen_criticos: { '203': 1 },
@@ -134,7 +139,7 @@ test('el cargador guarda el archivo del cierre en WMS_Alertas y WMS_KPI_Diario, 
     'el edificio y las fechas quedan como texto; el almacén y el monto, como número; lo demás, sí o no');
   assert.deepStrictEqual(Array.from(w.gas.hojas.get('WMS_KPI_Diario').v[0]), Array.from(w.gas.ctx.MANDO_COL_KPI));
   const e = w.estado();
-  assert.deepStrictEqual([e.formato, e.hora, e.hora_ms, e.ejecucion, e.fecha, e.casos, e.falla, e.cargado_ms], [1, '2026-11-25 10:50:00', T0 - 10 * MIN, 3901, '2026-11-25', 12, '', T0]);
+  assert.deepStrictEqual([e.formato, e.hora, e.hora_ms, e.ejecucion, e.fecha, e.casos, e.falla, e.cargado_ms], [2, '2026-11-25 10:50:00', T0 - 10 * MIN, 3901, '2026-11-25', 12, '', T0]);
   assert.deepStrictEqual(e.topes, TOPES);
   assert.deepStrictEqual(e.edificios.map((x) => x.nombre), ['101 y 102', '202', '203', 'Sin almacén']);
 });
@@ -163,9 +168,10 @@ test('un archivo roto, de otra versión o más viejo no se carga: se queda lo ú
     assert.strictEqual(w.estado().hora_ms, horaBuena, mensaje + ': la hora del dato sigue siendo la de lo último bueno');
     assert.match(w.cargar().texto, /sigue siendo el que no se pudo cargar/, mensaje + ': no se vuelve a leer el mismo archivo malo');
   };
-  intentar('{"formato": 1, "casos": [', /llegó roto/, 'cortado a la mitad');
+  intentar('{"formato": 2, "casos": [', /llegó roto/, 'cortado a la mitad');
   intentar('', /llegó roto/, 'vacío');
-  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 2 } }), /otra versión de formato \(trae la 2 y este WMS entiende la 1\)/, 'de otra versión');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 1 } }), /otra versión de formato \(trae la 1 y este WMS entiende la 2\)/, 'de la versión anterior (contaba el rezago en los críticos vencidos)');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 3 } }), /otra versión de formato \(trae la 3 y este WMS entiende la 2\)/, 'de una versión que todavía no existe');
   intentar(Object.assign(archivo(T0 + 30 * MIN), { kpi_edificio: undefined }), /le faltan bloques/, 'sin un bloque');
   intentar(archivo(T0 + 30 * MIN, { casos: [caso('', '203', 'Inventario')] }), /un caso sin número o sin texto/, 'con un caso sin número');
   const enorme = archivo(T0 + 30 * MIN);
@@ -185,10 +191,11 @@ test('sin carpeta o sin archivo no se cae: lo anota', () => {
   const w = wms({ sinSubcarpeta: true });
   assert.match(w.cargar().texto, /no existe la subcarpeta «centro_mando»/);
   assert.strictEqual(w.portada('t1').sinDatos, true);
-  assert.match(w.portada('t1').cargador.falla, /subcarpeta/);
+  assert.strictEqual(w.portada('t1').cargador, undefined, 'la portada no trae el cargador, ni para el Admin: se pide desde «Mantenimiento»');
+  assert.match(w.c('mandoAdmin', 't1', 'estado').cargador.falla, /subcarpeta/);
   const v = wms({ cargado: false });
   assert.match(v.cargar().texto, /no hay ningún centro_mando\.json/);
-  assert.deepStrictEqual([v.portada('t30').ok, v.portada('t30').sinDatos, v.portada('t30').cargador], [true, true, undefined], 'sin datos, la portada lo dice (y solo al Admin le enseña el cargador)');
+  assert.deepStrictEqual([v.portada('t30').ok, v.portada('t30').sinDatos, v.portada('t30').cargador], [true, true, undefined], 'sin datos, la portada lo dice');
 });
 
 test('la carpeta también se puede dar por su propiedad (MANDO_FOLDER_ID)', () => {
@@ -213,7 +220,14 @@ test('la función del disparador solo carga si la llama su disparador', () => {
   assert.strictEqual(w.filas('WMS_Alertas').length, 12);
   w.ahora = T0 + 20 * MIN;
   const c = w.c('mandoAdmin', 't1', 'estado').cargador;
-  assert.deepStrictEqual([c.disparadores, c.disparo, c.hace_min, c.sobre, c.cada_min], [1, '2026-11-25 11:03:00', 17, 'object:FULL', 5], 'queda anotado cuándo corrió y cómo venía su sobre');
+  assert.deepStrictEqual([c.disparadores, c.disparo, c.hace_min, c.sobre, c.senal, c.cada_min], [1, '2026-11-25 11:03:00', 17, 'object:FULL', true, 5],
+    'queda anotado cuándo corrió, cómo venía su sobre y que la segunda manera de reconocerlo (la del original) también lo habría dejado pasar');
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('MANDO_DISPARO')), { ms: T0 + 3 * MIN, sobre: 'object:FULL', vale: true, lista: true }, 'las dos maneras, anotadas en cada disparo');
+  // Un disparador de verdad cuyo sobre llegara distinto: aquí pasa por la lista, pero la señal avisa que en el original no pasaría.
+  w.ahora = T0 + 25 * MIN;
+  w.gas.ctx.mandoCargarPublicacion({ triggerUid: w.gas.disparadores[0].uid, authMode: 'FULL' });
+  const raro = w.c('mandoAdmin', 't1', 'estado').cargador;
+  assert.deepStrictEqual([raro.disparo, raro.sobre, raro.senal], ['2026-11-25 11:25:00', 'string:FULL', false], 'si el sobre llega distinto, la señal lo dice');
   assert.match(w.gas.ctx._mandoQuitarDisparador_(), /retirados: 1/);
 });
 
@@ -232,7 +246,8 @@ test('en un proyecto sin permiso de disparadores (el original), el cargador corr
   assert.match(w.gas.ctx.mandoCargarPublicacion({ triggerUid: 'el-que-sea', authMode: FULL, 'day-of-month': 25 }), /Cargada la revisión/, 'con el sobre de un disparador de verdad, sí');
   assert.strictEqual(w.filas('WMS_Alertas').length, 12);
   const r = w.c('mandoAdmin', 't1', 'instalar');
-  assert.deepStrictEqual([r.ok, r.cargador.disparadores, r.cargador.disparo !== ''], [false, -1, true], 'no puede instalarlo ni contarlo, pero sí decir que ya corrió');
+  assert.deepStrictEqual([r.ok, r.cargador.disparadores, r.cargador.disparo !== '', r.cargador.senal], [false, -1, true, true], 'no puede instalarlo ni contarlo, pero sí decir que ya corrió y que su señal llegó bien');
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('MANDO_DISPARO')).lista, null, 'aquí la lista no se pudo mirar: pasó por el sobre');
   assert.match(r.texto, /no deja crear ni quitar disparadores desde el WMS\. Se hace en el editor: Activadores, función mandoCargarPublicacion, según tiempo, temporizador de minutos, cada 5 minutos/);
   assert.match(w.c('mandoAdmin', 't1', 'quitar').texto, /Se hace en el editor/);
   assert.strictEqual(w.c('mandoAdmin', 't1', 'cargar').ok, true, '«Cargar ahora» sigue sirviendo');
@@ -246,7 +261,7 @@ test('WMS_KPI_Diario: la foto de hoy se reescribe; los indicadores por edificio 
   w.dejar(archivo(T0 - DIA - 10 * MIN));
   w.cargar();
   const porDia = cuenta('edificio'), otros = cuenta('movimiento') + cuenta('linea_base');
-  assert.strictEqual(porDia, 13 * 5, '13 indicadores por 4 edificios y el total');
+  assert.strictEqual(porDia, 16 * 5, '16 indicadores por 4 edificios y el total');
   w.ahora = T0;
   w.dejar(archivo(T0 - 10 * MIN, { casos: CASOS.slice(0, 5) }));
   w.cargar();
@@ -337,7 +352,8 @@ test('con el token de otro almacén no llegan casos ajenos', () => {
   const nada = w.portada('t32', 'encargado', '203');
   assert.deepStrictEqual([nada.ok, nada.portada, nada.sinEdificio, nada.edificios, nada.casos], [true, 'encargado', true, [], undefined], 'un nivel 3 sin almacenes no ve casos: la portada le dice que pida su almacén');
   const coordSin = w.portada('t42');
-  assert.deepStrictEqual([coordSin.grupos, coordSin.cuenta], [[], { vencidos: 0, criticos_vencidos: 0, rezago: 0 }], 'y un Coordinador sin almacenes, tampoco');
+  assert.deepStrictEqual([coordSin.grupos, coordSin.cuenta, coordSin.rezago], [[], { vencidos: 0, criticos_vencidos: 0, rezago: 0 }, { total: 0, criticos: 0, tanda: 0, cerrados: 0 }],
+    'y un Coordinador sin almacenes, tampoco');
   assert.ok(!/[abcz]\d{3}-|c202|z-sin/.test(JSON.stringify([nada, coordSin])), 'ni un caso');
 });
 
@@ -354,10 +370,12 @@ test('a un nivel 3 no le llega ningún monto ni los topes de firma (se revisa el
   }
   const r = w.portada('t30');
   assert.deepStrictEqual(r.cuenta, { por_resolver: 3, vencen_hoy: 1, vencidos: 1, en_espera: 0 });
-  assert.deepStrictEqual(r.rezago, { total: 2, areas: [['Inventario', 1], ['Sistemas', 1]] }, 'el rezago va aparte, por área');
+  assert.deepStrictEqual(r.rezago, { total: 2, criticos: 1, tanda: 0, cerrados: 0, areas: [['Inventario', 1], ['Sistemas', 1]] },
+    'el rezago va aparte: cuántos, cuántos críticos, por área, y sin tanda mientras no haya fecha de arranque');
   assert.deepStrictEqual(r.avance, { desde: '2026-11-23', hasta: '2026-11-24', dias: [{ dia: '2026-11-23', nacen: 4, cierran: 5 }, { dia: '2026-11-24', nacen: 2, cierran: 0 }], nacen: 6, cierran: 5, siguen: 2 });
   assert.deepStrictEqual(r.meta.exactitud, [81.1, 98]);
-  assert.deepStrictEqual(r.meta.criticos_vencidos, [1, 0]);
+  assert.deepStrictEqual(r.meta.criticos_vencidos, [0, 0], 'el único crítico vencido del 203 es de rezago: no cuenta contra la meta');
+  assert.deepStrictEqual(w.portada('t31').meta.criticos_vencidos, [1, 0], 'en el 101 sí hay uno del día a día');
 });
 
 test('la red de seguridad borra del objeto todo lo que huela a dinero', () => {
@@ -372,7 +390,9 @@ test('la red de seguridad borra del objeto todo lo que huela a dinero', () => {
 test('del nivel 4 en adelante sí llegan los montos, con la pérdida y lo que está por cerrar por separado', () => {
   const w = wms();
   const coord = w.portada('t40');
-  assert.deepStrictEqual(coord.cuenta, { vencidos: 3, criticos_vencidos: 3, rezago: 2 }, 'vencidos del día a día; los críticos vencidos cuentan el rezago; el caso sin almacén no es de nadie');
+  assert.deepStrictEqual(coord.cuenta, { vencidos: 3, criticos_vencidos: 2, rezago: 2 }, 'vencidos del día a día; los críticos vencidos NO cuentan el rezago; el caso sin almacén no es de nadie');
+  assert.deepStrictEqual(coord.rezago, { total: 2, criticos: 1, tanda: 0, cerrados: 0 }, 'el rezago va aparte, con sus críticos');
+  assert.deepStrictEqual(coord.grupos.map((g) => [g.edificio, g.vencidos, g.criticos_vencidos, g.rezago, g.rezago_criticos]), [['101', 1, 1, 0, 0], ['202', 1, 1, 0, 0], ['203', 1, 0, 2, 1]]);
   assert.deepStrictEqual(coord.grupos.find((g) => g.edificio === '101').casos.map((c) => [c.id, c.monto, c.naturaleza]), [['b101-venc', MONTOS[1], 'por_cerrar']]);
   assert.deepStrictEqual([coord.lineaBase.fecha, coord.lineaBase.repetidos, coord.lineaBase.repiten.length, coord.lineaBase.senales.length], ['23/11/2026', 89, 5, 4]);
   assert.strictEqual(coord.topes, undefined, 'el Coordinador no firma: no recibe topes');
@@ -382,12 +402,15 @@ test('del nivel 4 en adelante sí llegan los montos, con la pérdida y lo que es
   assert.deepStrictEqual(suc.espera, [{ de: 'Compras del 202 sin recepción en el WMS', casos: 2, dias: 54, desde: '2026-10-02', edificios: ['202'], rd: Math.round((MONTOS[4] + 100) * 100) / 100 }],
     'lo que espera política va junto: una sola decisión, con su total y los días de la más vieja');
   assert.deepStrictEqual(suc.meta.con_responsable, [0, 100]);
+  assert.deepStrictEqual([suc.cuenta, suc.rezago], [{ criticos_vencidos: 1, por_resolver: 2, vencidos: 1, rezago: 0 }, { total: 0, criticos: 0, tanda: 0, cerrados: 0 }]);
   const dir = w.portada('t60');
   const T = kpiDe(CASOS);
   assert.deepStrictEqual([dir.dinero.perdida_rd, dir.dinero.perdida_casos, dir.dinero.por_cerrar_rd, dir.dinero.por_cerrar_casos], [T.perdida_rd, T.perdida_casos, T.por_cerrar_rd, T.por_cerrar_casos]);
   assert.deepStrictEqual([dir.dinero.merma_rd, dir.dinero.faltantes_rd, dir.dinero.sobrantes_rd, dir.dinero.fecha], [-2618402, -4703267, 2084865, '23/11/2026']);
   assert.deepStrictEqual(dir.decisiones.map((d) => [d.casos, d.rd]), [[2, Math.round((MONTOS[4] + 100) * 100) / 100]], 'las compras del 202 son una sola decisión');
-  assert.deepStrictEqual(dir.sucursales.map((s) => [s.edificio, s.merma_pct, s.exactitud, s.tolerancia, s.criticos_vencidos]), [['101', 0.22, 91.8, 58.1, 1], ['202', -6.31, 92.9, 45.1, 1], ['203', -7.91, 81.1, 46.9, 1]]);
+  assert.deepStrictEqual(dir.sucursales.map((s) => [s.edificio, s.merma_pct, s.exactitud, s.tolerancia, s.criticos_vencidos, s.rezago]),
+    [['101', 0.22, 91.8, 58.1, 1, 0], ['202', -6.31, 92.9, 45.1, 1, 0], ['203', -7.91, 81.1, 46.9, 0, 2]], 'por sucursal: los críticos vencidos sin el rezago, y el rezago en su columna');
+  assert.deepStrictEqual([dir.cuenta, dir.rezago], [{ criticos_vencidos: 2 }, { total: 2, criticos: 1, tanda: 0, cerrados: 0 }]);
   assert.deepStrictEqual([dir.faltantes.length, dir.faltantes[0].rd, dir.faltantes[0].lineas, dir.meses.length, dir.meses[2], dir.top20_pct], [5, -566390, 8, 12, { mes: '2026-02', rd: -1195326 }, 65]);
   assert.deepStrictEqual(dir.metas, LINEA_BASE.metas);
 });
@@ -402,11 +425,47 @@ test('Repartir: el cuadro área × edificio, el rezago por celda y cómo se muev
   assert.deepStrictEqual(r.porEdificio, { '203': { casos: 5, rezago: 2 }, '101': { casos: 2, rezago: 0 }, '202': { casos: 2, rezago: 0 } });
   assert.deepStrictEqual([r.movimiento.nacen, r.movimiento.cierran, r.movimiento.siguen, r.movimiento.por_dia], [10, 6, 3, { nacen: 5, quedan: 2 }]);
   assert.deepStrictEqual(r.espera, [{ de: 'Compras del 202 sin recepción en el WMS', casos: 2, dias: 54, desde: '2026-10-02', edificios: ['202'] }], 'lo que espera a la Directiva, sin monto');
-  assert.deepStrictEqual([r.cargador.carpeta, r.cargador.disparadores, r.cargador.casos, r.cargador.falla], ['sí', 0, 12, '']);
-  assert.ok(!/[A-Za-z0-9_-]{25,}/.test(JSON.stringify(r.cargador)), 'el cargador no enseña números de carpeta');
+  assert.deepStrictEqual(r.tanda, { total: 0, cerrados: 0, criticos: 1 }, 'sin fecha de arranque todavía no hay tanda');
+  assert.strictEqual(r.cargador, undefined, 'el cargador no va en la portada');
 });
 
-test('el Admin cuida el cargador desde la portada: cargar ahora, instalar y quitar el disparador', () => {
+test('con fecha de arranque en el cierre, cada portada trae el avance de la tanda del rezago', () => {
+  const w = wms({ cargado: false });
+  w.dejar(archivo(T0 - 10 * MIN, { tanda: { '203': 3, '202': 4, sin: 1 } }));      // ya se cerraron 3 del 203, 4 de la 202 y 1 sin almacén
+  w.cargar();
+  assert.deepStrictEqual(w.portada('t30').rezago, { total: 2, criticos: 1, tanda: 5, cerrados: 3, areas: [['Inventario', 1], ['Sistemas', 1]] }, 'Encargado del 203: quedan 2 de 5');
+  assert.deepStrictEqual(w.portada('t50').rezago, { total: 0, criticos: 0, tanda: 4, cerrados: 4 }, 'Sucursal 202: la tanda entera resuelta');
+  assert.deepStrictEqual(w.portada('t41').rezago, { total: 2, criticos: 1, tanda: 9, cerrados: 7 }, 'Coordinador de la 202 y el 203: la suma de sus dos almacenes');
+  assert.deepStrictEqual(w.portada('t60').rezago, { total: 2, criticos: 1, tanda: 9, cerrados: 7 }, 'Directiva: las tres sucursales');
+  assert.deepStrictEqual(w.portada('t1', 'repartir').tanda, { total: 11, cerrados: 8, criticos: 1 }, 'Repartir: todo, con lo que no tiene almacén');
+  assert.deepStrictEqual([w.portada('t40').cuenta.criticos_vencidos, w.portada('t30').meta.criticos_vencidos], [2, [0, 0]], 'y la tanda no cambia los críticos vencidos');
+  sinDinero(w.portada('t30'), 'el rezago y su tanda no traen dinero');
+});
+
+test('lo que se cargó con otra versión del formato no se enseña: la portada espera a la carga siguiente', () => {
+  const w = wms();
+  assert.strictEqual(w.portada('t60').sinDatos, undefined);
+  w.gas.props.set('MANDO_ESTADO', JSON.stringify(Object.assign(w.estado(), { formato: 1 })));      // como quedó un WMS que cargó con la versión anterior
+  for (const [tok, vista] of [['t30'], ['t40'], ['t50'], ['t60'], ['t1', 'repartir']]) {
+    const r = w.portada(tok, vista);
+    assert.deepStrictEqual([r.ok, r.sinDatos, r.casos, r.cuenta, r.dinero], [true, true, undefined, undefined, undefined], tok + ': ni un número de la carga vieja');
+  }
+  w.ahora = T0 + 30 * MIN;
+  w.dejar(archivo(T0 + 20 * MIN));
+  assert.strictEqual(w.cargar().nuevo, true, 'la carga siguiente, ya en el formato de ahora, entra');
+  assert.deepStrictEqual([w.portada('t60').sinDatos, w.portada('t40').cuenta.criticos_vencidos], [undefined, 2]);
+});
+
+test('el estado del cargador se pide aparte y solo lo recibe el Admin', () => {
+  const w = wms();
+  const c = w.c('mandoAdmin', 't1', 'estado').cargador;
+  assert.deepStrictEqual([c.carpeta, c.disparadores, c.casos, c.falla, c.senal], ['sí', 0, 12, '', null], 'sin disparador todavía no hay señal que enseñar');
+  assert.ok(!/[A-Za-z0-9_-]{25,}/.test(JSON.stringify(c)), 'el cargador no enseña números de carpeta');
+  for (const tok of ['t30', 't40', 't50', 't60', 't5']) assert.strictEqual(w.c('mandoAdmin', tok, 'estado'), null, tok + ' no es Admin: no recibe nada');
+  for (const [tok, vista] of [['t1', 'repartir'], ['t1', 'directiva'], ['t2', undefined], ['t60', undefined]]) assert.strictEqual(w.portada(tok, vista).cargador, undefined);
+});
+
+test('el Admin cuida el cargador desde «Mantenimiento»: cargar ahora, instalar y quitar el disparador', () => {
   const w = wms({ cargado: false });
   w.dejar(archivo(T0 - 10 * MIN));
   assert.match(w.c('mandoAdmin', 't1', 'cargar').texto, /Cargada la revisión/);

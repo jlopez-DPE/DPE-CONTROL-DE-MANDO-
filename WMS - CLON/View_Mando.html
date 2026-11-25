@@ -89,6 +89,14 @@
         #view-mando .md-leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 20px 14px; font-size: 12px; color: var(--s500); }
         #view-mando .md-leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
         #view-mando .md-pie { font-size: 13px; color: var(--s500); margin: 0; }
+        /* «Mantenimiento»: solo el Admin, abajo y cerrada. Lo que cuida el cargador no va en la portada. */
+        #view-mando .md-mant { background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
+        #view-mando .md-mant > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 20px; font-size: 15px; }
+        #view-mando .md-mant > summary::-webkit-details-marker { display: none; }
+        #view-mando .md-mant > summary::before { content: '\25B8'; color: var(--s500); }
+        #view-mando .md-mant[open] > summary::before { content: '\25BE'; }
+        #view-mando .md-mant > summary:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 12px; }
+        #view-mando .md-mant .md-pie { padding: 0 20px 12px; }
         #view-mando .md-montos { display: flex; flex-wrap: wrap; background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
         #view-mando .md-montos > div { flex: 1 1 260px; padding: 20px 24px; border-left: 1px solid var(--s200); }
         #view-mando .md-montos > div:first-child { border-left: 0; }

@@ -35,11 +35,22 @@
  *   Un archivo roto, o de otra versión de formato, NO se carga: las hojas se quedan con lo último bueno y queda anotado
  *   (MANDO_ESTADO.falla). Si el dato tiene más de una hora, cada portada lo avisa: es el caso de la laptop apagada.
  *
+ * LOS VENCIDOS Y EL REZAGO (decisión del 25/11/2026)
+ *
+ *   «Críticos vencidos» (meta 0) NO cuenta el rezago: es lo crítico del día a día que pasó su plazo. El rezago va aparte,
+ *   con sus críticos y con el avance de su tanda (tanda_total y tanda_cerrados; valen 0 mientras el cierre no tenga fecha
+ *   de arranque). Las cuentas las hace el cierre y llegan en el archivo: aquí no se recalculan.
+ *
+ * EL CUIDADO DEL CARGADOR
+ *
+ *   mandoAdmin (solo el Admin): el estado, cargar ahora e instalar o quitar el disparador. En la pantalla va abajo, en la
+ *   sección «Mantenimiento», cerrada; la portada no lo pide: se consulta al abrir esa sección.
+ *
  * LAS FUNCIONES QUE TERMINAN EN «_» NO SE PUEDEN LLAMAR DESDE EL NAVEGADOR.
  * ============================================================================
  */
 
-var MANDO_FORMATO = 1;
+var MANDO_FORMATO = 2;             // 2 (25/11/2026): «criticos_vencidos» ya no cuenta el rezago; llegan rezago_criticos y la tanda
 var MANDO_ARCHIVO = 'centro_mando.json';
 var MANDO_SUBCARPETA = 'centro_mando';
 var MANDO_PROP_CARPETA = 'MANDO_FOLDER_ID';
@@ -54,8 +65,9 @@ var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'Almace
   'Detectado', 'HorasHabiles', 'Plazo', 'VenceEn', 'Vencido', 'Rezago', 'Critico', 'Naturaleza', 'Monto', 'EnEsperaDe', 'NivelActual', 'ConResponsable'];
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
-var MANDO_INDICADORES = [['abiertos', 'Casos abiertos'], ['criticos', 'Críticos'], ['vencidos', 'Vencidos'], ['criticos_vencidos', 'Críticos vencidos'],
-  ['rezago', 'Rezago'], ['del_dia', 'Del día a día'], ['perdida_casos', 'Casos de pérdida'], ['perdida_rd', 'Pérdida abierta, RD$'],
+var MANDO_INDICADORES = [['abiertos', 'Casos abiertos'], ['criticos', 'Críticos'], ['vencidos', 'Vencidos'], ['criticos_vencidos', 'Críticos vencidos, sin el rezago'],
+  ['rezago', 'Rezago'], ['rezago_criticos', 'Rezago: críticos'], ['tanda_total', 'Tanda del rezago: casos'], ['tanda_cerrados', 'Tanda del rezago: ya cerrados'],
+  ['del_dia', 'Del día a día'], ['perdida_casos', 'Casos de pérdida'], ['perdida_rd', 'Pérdida abierta, RD$'],
   ['por_cerrar_casos', 'Casos por cerrar'], ['por_cerrar_rd', 'Por cerrar, RD$'], ['con_responsable', 'Casos con responsable'],
   ['en_espera_casos', 'Casos en espera de política'], ['en_espera_rd', 'En espera de política, RD$']];
 var MANDO_PORTADAS = ['encargado', 'coordinador', 'sucursal', 'directiva', 'repartir'];
@@ -299,25 +311,36 @@ function _mandoCargar_() {
   return { ok: true, nuevo: true, texto: 'Cargada la revisión de las ' + String(d.revision.hora).substring(11, 16) + ': ' + d.casos.length + ' casos.' };
 }
 
-/** ¿Lo llamó su disparador de verdad? (un disparador manda su número, que nadie más conoce) */
 /**
  * ¿La llamó un disparador de verdad? Hay dos maneras de saberlo:
- *   1. El disparador que dice ser existe en el proyecto y es el del Centro de mando. Pide el permiso de disparadores.
- *   2. Si el proyecto no tiene ese permiso (el WMS original declara los suyos a mano y no lo trae): el sobre que Apps
- *      Script le arma a un disparador trae `authMode` como un valor suyo, un objeto que se escribe «FULL». El navegador
- *      solo puede mandar textos, números, listas y objetos simples, y ninguno de esos se escribe «FULL» siendo objeto.
+ *   1. El disparador que dice ser existe en el proyecto y es el del Centro de mando (_mandoPorLista_). Pide el permiso de
+ *      disparadores.
+ *   2. Si el proyecto no tiene ese permiso (el WMS original declara los suyos a mano y no lo trae): por el sobre
+ *      (_mandoPorSobre_).
  */
 function _mandoEsDisparo_(e) {
-  if (!e || typeof e !== 'object' || !e.triggerUid) return false;
+  if (!e || typeof e !== 'object' || !e.triggerUid) return { pasa: false, lista: null, sobre: false };
+  var lista = _mandoPorLista_(e), sobre = _mandoPorSobre_(e);
+  return { pasa: lista === null ? sobre : lista, lista: lista, sobre: sobre };   // qué dijo cada manera, y cuál manda
+}
+/** La primera manera: true o false; null si este proyecto no deja mirar sus disparadores. */
+function _mandoPorLista_(e) {
   var lista = null;
-  try { lista = ScriptApp.getProjectTriggers(); } catch (err) { lista = null; }
-  if (lista) return lista.some(function (t) { return t.getHandlerFunction() === MANDO_DISPARADOR && String(t.getUniqueId()) === String(e.triggerUid); });
+  try { lista = ScriptApp.getProjectTriggers(); } catch (err) { return null; }
+  return lista.some(function (t) { return t.getHandlerFunction() === MANDO_DISPARADOR && String(t.getUniqueId()) === String(e.triggerUid); });
+}
+/**
+ * La segunda manera: el sobre que Apps Script le arma a un disparador trae `authMode` como un valor suyo, un objeto que se
+ * escribe «FULL». El navegador solo puede mandar textos, números, listas y objetos simples, y ninguno de esos se escribe
+ * «FULL» siendo objeto.
+ */
+function _mandoPorSobre_(e) {
   try {
     var a = e.authMode;
     return !!a && typeof a === 'object' && !Array.isArray(a) && String(a) === 'FULL';
-  } catch (err2) { return false; }
+  } catch (err) { return false; }
 }
-/** Cómo venía el sobre del disparador: sirve para comprobar en el clon la segunda manera de arriba antes de subir al original. */
+/** Cómo venía el sobre del disparador, en pocas letras (para decirlo si un día llega distinto). */
 function _mandoSobre_(e) {
   try { return (typeof e.authMode) + ':' + String(e.authMode).substring(0, 20) + (Array.isArray(e.authMode) ? ':lista' : ''); } catch (err) { return 'ilegible'; }
 }
@@ -325,11 +348,17 @@ function _mandoSobre_(e) {
 /**
  * Lo que corre el disparador. Es pública porque un disparador la tiene que encontrar, pero SOLO hace algo si la llama su
  * disparador: desde el navegador no carga nada ni devuelve datos. El Admin carga a mano con mandoAdmin(token, 'cargar').
+ *
+ * En cada disparo que pasa la guardia se anota cuándo fue y qué dice LA SEGUNDA MANERA de ese mismo sobre (`vale`), aunque
+ * haya pasado por la primera: así, donde las dos funcionan (el clon), se comprueba con un disparador de verdad la que
+ * usará un proyecto sin permiso de disparadores (el original). «Mantenimiento» lo enseña como «Señal del disparador».
  */
 function mandoCargarPublicacion(e) {
-  if (!_mandoEsDisparo_(e)) return null;
+  var g = _mandoEsDisparo_(e);
+  if (!g.pasa) return null;
   try {
-    PropertiesService.getScriptProperties().setProperty(MANDO_PROP_DISPARO, JSON.stringify({ ms: _accesoAhora_(), sobre: _mandoSobre_(e) }));
+    PropertiesService.getScriptProperties().setProperty(MANDO_PROP_DISPARO,
+      JSON.stringify({ ms: _accesoAhora_(), sobre: _mandoSobre_(e), vale: g.sobre, lista: g.lista }));
   } catch (err) { /* anotar el disparo no es motivo para no cargar */ }
   return _mandoCargar_().texto;
 }
@@ -360,7 +389,10 @@ function _mandoDiagnostico_() {
   var ms = d && Number(d.ms) ? Number(d.ms) : 0;
   return { carpeta: carpeta, disparadores: disparadores, cargado_ms: e.cargado_ms || 0, hora: e.hora || '', casos: e.casos || 0, falla: e.falla || '', falla_ms: e.falla_ms || 0,
     disparo_ms: ms, disparo: ms ? Utilities.formatDate(new Date(ms), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : '', hace_min: ms ? Math.round((_accesoAhora_() - ms) / 60000) : null,
-    sobre: d && d.sobre ? String(d.sobre).substring(0, 40) : '', cada_min: MANDO_CADA_MIN };
+    sobre: d && d.sobre ? String(d.sobre).substring(0, 40) : '',
+    // La señal del disparador: qué dijo la segunda manera de la guardia la última vez que corrió (null si todavía no ha corrido).
+    senal: !ms ? null : (d.vale === true || (d.vale === undefined && d.sobre === 'object:FULL')),
+    cada_min: MANDO_CADA_MIN };
 }
 
 // ── Lo que lee una portada ───────────────────────────────────────────────────
@@ -410,7 +442,8 @@ function _mandoLeerKpi_(fecha) {
 /** Todo lo cargado: {estado, casos, kpi, movimiento, lineaBase}, o null si todavía no hay ninguna carga buena. */
 function _mandoDatos_() {
   var estado = _mandoEstado_();
-  if (!estado.hora_ms) return null;
+  // Lo cargado con otra versión del formato no se enseña: sus cuentas significan otra cosa. Se espera a la carga siguiente.
+  if (!estado.hora_ms || estado.formato !== MANDO_FORMATO) return null;
   var k = _mandoLeerKpi_(estado.fecha);
   return { estado: estado, casos: _mandoLeerCasos_(), kpi: k.edificio, movimiento: k.movimiento, lineaBase: k.lineaBase };
 }
@@ -441,6 +474,19 @@ function _mandoMovimiento_(mv, edificios) {
   dias.forEach(function (x) { nacen += x.nacen; cierran += x.cierran; });
   return { desde: mv.desde, hasta: mv.hasta, dias: dias, nacen: nacen, cierran: cierran, siguen: _mandoSuma_(mv.siguen, edificios) };
 }
+/**
+ * El rezago de uno o varios edificios, aparte de lo del día a día: cuántos casos, cuántos críticos y cómo va su tanda
+ * (tanda = los que había el día del arranque; cerrados = los de esa tanda que ya se cerraron; los dos en 0 si no hay tanda).
+ */
+function _mandoRezago_(D, edificios) {
+  var r = { total: 0, criticos: 0, tanda: 0, cerrados: 0 };
+  edificios.forEach(function (ed) {
+    var k = D.kpi[ed] || {};
+    r.total += Number(k.rezago) || 0; r.criticos += Number(k.rezago_criticos) || 0;
+    r.tanda += Number(k.tanda_total) || 0; r.cerrados += Number(k.tanda_cerrados) || 0;
+  });
+  return r;
+}
 function _mandoMetaEdificio_(D, ed) {
   var lb = D.lineaBase, e = (lb.edificio || {})[ed] || {}, k = D.kpi[ed] || {}, m = lb.metas || {};
   return { fecha: lb.fecha || '', exactitud: [e.exactitud, m.exactitud], tolerancia: [e.tolerancia, m.tolerancia], merma_pct: [e.merma_pct, m.merma],
@@ -467,11 +513,13 @@ function _mandoPortadaEncargado_(D, ed, casos) {
   var mios = casos.filter(function (c) { return c.edificio === ed && !c.en_espera_de; });
   var dia = mios.filter(function (c) { return !c.rezago; }).sort(_mandoPorPlazo_), rez = mios.filter(function (c) { return c.rezago; }), areas = {};
   rez.forEach(function (c) { areas[c.area] = (areas[c.area] || 0) + 1; });
+  var z = _mandoRezago_(D, [ed]);
   return {
     casos: dia.map(function (c) { return _mandoCasoLista_(c, false); }),
     cuenta: { por_resolver: dia.length, vencen_hoy: dia.filter(function (c) { return !c.vencido && c.vence_en === 0; }).length,
       vencidos: dia.filter(function (c) { return c.vencido; }).length, en_espera: casos.filter(function (c) { return c.edificio === ed && c.en_espera_de; }).length },
-    rezago: { total: rez.length, areas: Object.keys(areas).sort(function (a, b) { return areas[b] - areas[a] || (a < b ? -1 : 1); }).map(function (a) { return [a, areas[a]]; }) },
+    rezago: { total: rez.length, criticos: z.criticos, tanda: z.tanda, cerrados: z.cerrados,
+      areas: Object.keys(areas).sort(function (a, b) { return areas[b] - areas[a] || (a < b ? -1 : 1); }).map(function (a) { return [a, areas[a]]; }) },
     avance: _mandoMovimiento_(D.movimiento, [ed]),
     meta: _mandoMetaEdificio_(D, ed)
   };
@@ -483,10 +531,10 @@ function _mandoPortadaCoordinador_(D, edificios, casos) {
     var k = D.kpi[ed] || {};
     var venc = casos.filter(function (c) { return c.edificio === ed && !c.en_espera_de && !c.rezago && c.vencido; }).sort(_mandoPorPlazo_);
     total.vencidos += venc.length; total.criticos_vencidos += k.criticos_vencidos || 0; total.rezago += k.rezago || 0;
-    return { edificio: ed, vencidos: venc.length, criticos_vencidos: k.criticos_vencidos || 0, rezago: k.rezago || 0,
+    return { edificio: ed, vencidos: venc.length, criticos_vencidos: k.criticos_vencidos || 0, rezago: k.rezago || 0, rezago_criticos: k.rezago_criticos || 0,
       casos: venc.map(function (c) { return _mandoCasoLista_(c, true); }) };
   });
-  return { grupos: grupos, cuenta: total,
+  return { grupos: grupos, cuenta: total, rezago: _mandoRezago_(D, edificios),
     lineaBase: { fecha: lb.fecha || '', repetidos: (lb.total || {}).repetidos, repiten: (lb.repiten || []).slice(0, 5), senales: lb.senales || [] } };
 }
 
@@ -496,6 +544,7 @@ function _mandoPortadaSucursal_(D, ed, casos) {
   return {
     dinero: { perdida_rd: k.perdida_rd || 0, perdida_casos: k.perdida_casos || 0, por_cerrar_rd: k.por_cerrar_rd || 0, por_cerrar_casos: k.por_cerrar_casos || 0 },
     cuenta: { criticos_vencidos: k.criticos_vencidos || 0, por_resolver: dia.length, vencidos: dia.filter(function (c) { return c.vencido; }).length, rezago: k.rezago || 0 },
+    rezago: _mandoRezago_(D, [ed]),
     casos: dia.map(function (c) { return _mandoCasoLista_(c, true); }),
     espera: _mandoEspera_(casos.filter(function (c) { return c.edificio === ed; }), D.estado.fecha, true),
     meta: _mandoMetaEdificio_(D, ed),
@@ -504,16 +553,21 @@ function _mandoPortadaSucursal_(D, ed, casos) {
 }
 
 function _mandoPortadaDirectiva_(D, edificios, casos) {
-  var lb = D.lineaBase, t = D.kpi.todos || {}, tot = lb.total || {};
+  var lb = D.lineaBase, t = D.kpi.todos || {}, tot = lb.total || {}, criticos = 0;
+  var sucursales = edificios.map(function (ed) {
+    var k = D.kpi[ed] || {}, e = (lb.edificio || {})[ed] || {};
+    criticos += k.criticos_vencidos || 0;
+    return { edificio: ed, merma_pct: e.merma_pct, exactitud: e.exactitud, tolerancia: e.tolerancia, perdida_rd: k.perdida_rd || 0, por_cerrar_rd: k.por_cerrar_rd || 0,
+      criticos_vencidos: k.criticos_vencidos || 0, rezago: k.rezago || 0, abiertos: k.abiertos || 0,
+      con_responsable: k.abiertos ? Math.round((k.con_responsable || 0) * 100 / k.abiertos) : 0 };
+  });
   return {
     dinero: { perdida_rd: t.perdida_rd || 0, perdida_casos: t.perdida_casos || 0, por_cerrar_rd: t.por_cerrar_rd || 0, por_cerrar_casos: t.por_cerrar_casos || 0,
       merma_rd: tot.merma_rd, faltantes_rd: tot.faltantes_rd, sobrantes_rd: tot.sobrantes_rd, nota_merma: lb.nota_merma || '', fecha: lb.fecha || '', periodo: lb.periodo || '' },
     decisiones: _mandoEspera_(casos, D.estado.fecha, true),
-    sucursales: edificios.map(function (ed) {
-      var k = D.kpi[ed] || {}, e = (lb.edificio || {})[ed] || {};
-      return { edificio: ed, merma_pct: e.merma_pct, exactitud: e.exactitud, tolerancia: e.tolerancia, perdida_rd: k.perdida_rd || 0, por_cerrar_rd: k.por_cerrar_rd || 0,
-        criticos_vencidos: k.criticos_vencidos || 0, abiertos: k.abiertos || 0, con_responsable: k.abiertos ? Math.round((k.con_responsable || 0) * 100 / k.abiertos) : 0 };
-    }),
+    sucursales: sucursales,
+    cuenta: { criticos_vencidos: criticos },
+    rezago: _mandoRezago_(D, edificios),
     metas: lb.metas || {},
     faltantes: (lb.faltantes || []).slice(0, 5), top20_pct: tot.top20_pct, meses: lb.meses || []
   };
@@ -537,13 +591,13 @@ function _mandoPortadaRepartir_(D, edificios, casos) {
   return {
     cuenta: { abiertos: vivos.length, sin_dueno: vivos.length - conDueno, del_dia: vivos.filter(function (c) { return !c.rezago; }).length,
       rezago: vivos.filter(function (c) { return c.rezago; }).length, celdas: Object.keys(celdas).length, celdas_sin_dueno: sinDueno },
+    tanda: { total: Number(t.tanda_total) || 0, cerrados: Number(t.tanda_cerrados) || 0, criticos: Number(t.rezago_criticos) || 0 },
     areas: Object.keys(areas).sort(function (a, b) { return areas[b] - areas[a] || (a < b ? -1 : 1); }),
     celdas: celdas, porEdificio: porEdificio, sinAlmacen: sinAlmacen,
     movimiento: { desde: mv.desde, hasta: mv.hasta, dias: mv.dias, nacen: mv.nacen, cierran: mv.cierran, siguen: mv.siguen,
       por_dia: { nacen: Math.round(mv.nacen / n), quedan: Math.round(mv.siguen / n) } },
     espera: _mandoEspera_(casos, D.estado.fecha, false),
-    en_espera: t.en_espera_casos || 0,
-    cargador: _mandoDiagnostico_()
+    en_espera: t.en_espera_casos || 0
   };
 }
 
@@ -577,7 +631,7 @@ function mandoPortada(token, vista, edificio) {
   if (!portada) return { ok: false, motivo: s.nivel ? 'sin_portada' : 'sin_nivel' };
   var nivel = MANDO_NIVEL_DE[portada], dinero = nivel >= 4, D = _mandoDatos_();
   var r = { ok: true, portada: portada, nivel: nivel, admin: s.admin, vistas: s.admin ? MANDO_PORTADAS.slice() : [portada] };
-  if (!D) { r.sinDatos = true; if (s.admin) r.cargador = _mandoDiagnostico_(); return JSON.parse(JSON.stringify(r)); }
+  if (!D) { r.sinDatos = true; return JSON.parse(JSON.stringify(r)); }   // el Admin carga la primera revisión desde «Mantenimiento» (mandoAdmin)
   var todos = _mandoEdificios_(D.estado.edificios.map(function (e) { return e.id; }).filter(function (e) { return e !== 'sin'; }));
   var verTodo = s.admin || s.nivel === 6;
   var permitidos = verTodo ? todos : todos.filter(function (e) { return s.edificios.indexOf(e) >= 0; });

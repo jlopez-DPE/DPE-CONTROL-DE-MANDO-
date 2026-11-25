@@ -6,6 +6,7 @@ banco_mando.py - Pruebas de lo que el cierre le publica al Centro de mando del W
      atras), dias habiles entre dos fechas, el tramo de monto.
   2. Un caso: vencido a los 7 dias habiles; lo que espera politica NO cuenta como vencido ni como rezago; rezago sin y con
      fecha de arranque.
+  2b. «Criticos vencidos» no cuenta el rezago (decision del 25/11); el rezago va aparte, con sus criticos y su tanda.
   3. Los indicadores, el cuadro de repartir, los tramos y el movimiento, con casos de mentira.
   4. Escribir: completo o nada. Con la escritura cortada, el archivo anterior queda como estaba y no queda ningun temporal.
   5. Contra la base (solo lee): las cifras de kpi_edificio cuadran con la cuenta directa sobre aud.vw_caso; todo caso tiene
@@ -129,10 +130,25 @@ casos = [M.armar_caso(crudo(50.0, caso="a", monto=1000.0), DET, REF, {}, P),
 k = M.kpi_edificio(casos)
 debe(k["todos"]["abiertos"] == 4 and k["todos"]["en_espera_casos"] == 1 and k["todos"]["en_espera_rd"] == 50000.0 and k["202"]["abiertos"] == 0
      and k["202"]["en_espera_casos"] == 1, "lo que espera política no cuenta en abiertos: va en su propia cuenta")
-debe(k["203"] == {"abiertos": 3, "criticos": 2, "vencidos": 2, "criticos_vencidos": 1, "rezago": 1, "del_dia": 2, "perdida_casos": 2, "perdida_rd": 31000.0,
-                  "por_cerrar_casos": 1, "por_cerrar_rd": 8000.0, "con_responsable": 0, "en_espera_casos": 0, "en_espera_rd": 0.0},
-     "por edificio: abiertos, críticos, vencidos, críticos vencidos, rezago, pérdida y por cerrar por separado, y casos con responsable")
-debe(set(k) == {"101", "202", "203", "todos"} and k["101"]["vencidos"] == 1 and k["todos"]["criticos_vencidos"] == 2, "los tres edificios y el total")
+debe(k["203"] == {"abiertos": 3, "criticos": 2, "vencidos": 2, "criticos_vencidos": 0, "rezago": 1, "del_dia": 2, "rezago_criticos": 1, "tanda_total": 0,
+                  "tanda_cerrados": 0, "perdida_casos": 2, "perdida_rd": 31000.0, "por_cerrar_casos": 1, "por_cerrar_rd": 8000.0, "con_responsable": 0,
+                  "en_espera_casos": 0, "en_espera_rd": 0.0},
+     "por edificio: abiertos, críticos, vencidos, críticos vencidos (sin el rezago), el rezago con sus críticos y su tanda, pérdida y por cerrar por separado")
+debe(set(k) == {"101", "202", "203", "todos"} and k["101"]["vencidos"] == 1 and k["todos"]["criticos_vencidos"] == 0 and k["todos"]["rezago_criticos"] == 2,
+     "los tres edificios y el total: los dos críticos vencidos de aquí son rezago, así que no cuentan en el indicador")
+del_dia = M.armar_caso(crudo(200.0, caso="f"), DET, REF, {}, P)               # crítico, vencido y del día a día
+suave = M.armar_caso(crudo(200.0, caso="g", severidad="A"), DET, REF, {}, P)   # vencido del día a día, pero no crítico
+kk = M.kpi_de(casos + [del_dia, suave])
+debe(kk["criticos_vencidos"] == 1 and kk["vencidos"] == 5 and kk["rezago"] == 2 and kk["rezago_criticos"] == 2,
+     "«críticos vencidos» cuenta solo lo crítico del día a día que pasó su plazo (1): ni el rezago ni lo que no es crítico")
+debe(kk["tanda_total"] == 0 and kk["tanda_cerrados"] == 0, "sin fecha de arranque no hay tanda: total y cerrados van en 0")
+kt = M.kpi_edificio(casos, {"203": 4, "101": 0, "sin": 2})
+debe((kt["203"]["tanda_total"], kt["203"]["tanda_cerrados"], kt["203"]["rezago"]) == (5, 4, 1) and (kt["101"]["tanda_total"], kt["101"]["tanda_cerrados"]) == (1, 0)
+     and (kt["202"]["tanda_total"], kt["202"]["tanda_cerrados"]) == (0, 0) and kt["sin"]["tanda_total"] == 2
+     and (kt["todos"]["tanda_total"], kt["todos"]["tanda_cerrados"]) == (8, 6),
+     "con fecha de arranque, la tanda de cada edificio es su rezago abierto más lo que ya se cerró; un edificio que solo tiene cerrados también sale")
+debe(M.kpi_edificio(casos, {})["todos"]["tanda_total"] == 2 and M.kpi_edificio(casos, None)["todos"]["tanda_total"] == 0,
+     "una tanda sin nada cerrado todavía es el rezago entero; sin tanda, 0")
 cuadro = M.cuadro_repartir(casos)
 debe([(x["area"], x["edificio"], x["casos"], x["rezago"], x["del_dia"], x["dias_mas_viejo"]) for x in cuadro] == [("Inventario", "203", 3, 1, 2, 12.5), ("Logística", "101", 1, 1, 0, 12.5)]
      and sum(x["casos"] for x in cuadro) == k["todos"]["abiertos"], "el cuadro área × edificio: casos, rezago, lo del día a día y los días del más viejo; suma los abiertos")
@@ -224,7 +240,8 @@ with B.conexion() as con:
                SUM(CASE WHEN aislado_por IS NULL THEN 1 ELSE 0 END),
                SUM(CASE WHEN aislado_por IS NULL AND severidad = 'B' THEN 1 ELSE 0 END),
                SUM(CASE WHEN aislado_por IS NULL AND horas_habiles >= %s THEN 1 ELSE 0 END),
-               SUM(CASE WHEN aislado_por IS NULL AND horas_habiles >= %s AND severidad = 'B' THEN 1 ELSE 0 END),
+               SUM(CASE WHEN aislado_por IS NULL AND horas_habiles >= %s AND severidad = 'B' AND NOT (%s) THEN 1 ELSE 0 END),
+               SUM(CASE WHEN aislado_por IS NULL AND severidad = 'B' AND %s THEN 1 ELSE 0 END),
                SUM(CASE WHEN aislado_por IS NULL AND %s THEN 1 ELSE 0 END),
                SUM(CASE WHEN aislado_por IS NULL AND naturaleza = 'perdida' THEN 1 ELSE 0 END),
                CAST(SUM(CASE WHEN aislado_por IS NULL AND naturaleza = 'perdida' THEN rd_en_riesgo ELSE 0 END) AS float),
@@ -232,9 +249,10 @@ with B.conexion() as con:
                CAST(SUM(CASE WHEN aislado_por IS NULL AND naturaleza = 'vigilar' THEN rd_en_riesgo ELSE 0 END) AS float),
                SUM(CASE WHEN aislado_por IS NOT NULL THEN 1 ELSE 0 END),
                CAST(SUM(CASE WHEN aislado_por IS NOT NULL THEN rd_en_riesgo ELSE 0 END) AS float)
-        FROM aud.vw_caso GROUP BY %s""" % (ED, p["plazo_dias"] * 24, p["plazo_dias"] * 24, REZ, ED)).fetchall()}
+        FROM aud.vw_caso GROUP BY %s""" % (ED, p["plazo_dias"] * 24, p["plazo_dias"] * 24, REZ, REZ, REZ, ED)).fetchall()}
     K = datos["kpi_edificio"]
-    campos = ("abiertos", "criticos", "vencidos", "criticos_vencidos", "rezago", "perdida_casos", "perdida_rd", "por_cerrar_casos", "por_cerrar_rd", "en_espera_casos", "en_espera_rd")
+    campos = ("abiertos", "criticos", "vencidos", "criticos_vencidos", "rezago_criticos", "rezago", "perdida_casos", "perdida_rd", "por_cerrar_casos", "por_cerrar_rd",
+              "en_espera_casos", "en_espera_rd")
     malos = []
     for ed, fila in directo.items():
         for campo, valor in zip(campos, fila):
@@ -246,6 +264,29 @@ with B.conexion() as con:
     debe(T["abiertos"] == sum(K[e]["abiertos"] for e in directo) and abs(T["perdida_rd"] - sum(K[e]["perdida_rd"] for e in directo)) < 0.05
          and T["del_dia"] + T["rezago"] == T["abiertos"], "el total es la suma de los edificios, y día a día más rezago da los abiertos (%d = %d + %d)"
          % (T["abiertos"], T["del_dia"], T["rezago"]))
+    debe(T["criticos_vencidos"] + T["rezago_criticos"] <= T["criticos"] and T["criticos_vencidos"] <= T["vencidos"] and T["rezago_criticos"] <= T["rezago"],
+         "críticos vencidos sin el rezago: %d; el rezago aparte: %d casos, %d de ellos críticos" % (T["criticos_vencidos"], T["rezago"], T["rezago_criticos"]))
+    if p["fecha_arranque"]:
+        debe(all(K[e]["tanda_total"] == K[e]["rezago"] + K[e]["tanda_cerrados"] for e in K), "hay fecha de arranque: la tanda de cada edificio es su rezago más lo ya cerrado")
+    else:
+        debe(M.leer_tanda(cur, None) is None and all(K[e]["tanda_total"] == 0 and K[e]["tanda_cerrados"] == 0 for e in K),
+             "sin fecha de arranque todavía no hay tanda: nada se cuenta como avance")
+    # La tanda, como si el arranque hubiera sido hace 10 días hábiles: se lee de verdad, sin tocar el parámetro.
+    ensayo = M.mover_habiles(rev["inicio"], -240.0, M.calendario(cur)).date()
+    pe = dict(p, fecha_arranque=ensayo)
+    crudos, det, nombres, exc = M.leer_casos(cur)
+    de_ensayo = [M.armar_caso(c, det.get(c["caso"], []), rev["inicio"], M.calendario(cur), pe, nombres, exc) for c in crudos]
+    cerrados = M.leer_tanda(cur, ensayo)
+    ke = M.kpi_edificio(de_ensayo, cerrados)
+    antes = cur.execute("""SELECT COUNT(*) FROM aud.vw_caso WHERE aislado_por IS NULL AND CAST(detectado_ts AS date) < ?""", ensayo).fetchone()[0]
+    debe(ke["todos"]["rezago"] == antes and ke["todos"]["tanda_total"] == antes + sum(cerrados.values()) and ke["todos"]["tanda_cerrados"] == sum(cerrados.values())
+         and all(v >= 0 for v in cerrados.values()),
+         "con el arranque el %s, la tanda sería de %d casos: %d siguen abiertos y %d ya se cerraron" % (ensayo.strftime("%d/%m"), ke["todos"]["tanda_total"], antes, sum(cerrados.values())))
+    sin_abiertos = cur.execute("""
+        SELECT COUNT(*) FROM (SELECT """ + M.LLAVE + """ AS caso FROM aud.hallazgo h
+                              WHERE h.es_heredado = 0 AND h.aislado_por IS NULL AND h.detectado_ts < ? GROUP BY """ + M.LLAVE + """
+                              HAVING SUM(CASE WHEN h.estado IN """ + M.ABIERTOS + """ THEN 1 ELSE 0 END) = 0) x""", dt.datetime.combine(ensayo, dt.time())).fetchone()[0]
+    debe(sum(cerrados.values()) <= sin_abiertos, "y los cerrados de la tanda son parte de los %d casos de antes de esa fecha que hoy no tienen nada abierto" % sin_abiertos)
     resp = cur.execute("SELECT COUNT(*) FROM aud.hallazgo WHERE es_heredado = 0 AND estado IN " + M.ABIERTOS + " AND NULLIF(LTRIM(RTRIM(responsable)), '') IS NOT NULL").fetchone()[0]
     debe((T["con_responsable"] > 0) == (resp > 0), "casos con responsable: %d (en la base hay %d renglones con responsable)" % (T["con_responsable"], resp))
     espera = [c for c in datos["casos"] if c["en_espera_de"]]

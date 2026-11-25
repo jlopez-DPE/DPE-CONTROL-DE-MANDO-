@@ -51,7 +51,8 @@ const PORTADAS = ['repartir', 'encargado', 'coordinador', 'sucursal', 'directiva
 const FOTO = { encargado: 'm1_3_encargado_almacen', coordinador: 'm1_4_coordinador', sucursal: 'm1_5_encargado_sucursal', directiva: 'm1_6_directiva', repartir: 'm1_7_repartir' };
 
 /** El WMS de verdad en Node, con el archivo del cierre ya cargado. `ahora` es la hora que cree el servidor. */
-function servidor(texto, ahora) {
+function servidor(texto, ahora, o) {
+  o = o || {};      // sinCargar: el WMS recién subido, antes de la primera carga (sin datos y sin disparador)
   const gas = crearGas({ archivos: ['Config.js', 'Auth.js', 'Controller_Usuarios.js', 'Controller_Exportador.js', 'Controller_Mando.js'] });
   const hoja = gas.hoja('WMS_Usuarios', [CABECERA].concat(PERSONAS.map((p) => [p.id, p.nombre, 'clave-de-prueba', p.almacenes, p.rol, true, p.vistas, '', '', '', p.nivel])));
   gas.props.set('WS_URL_DPE', 'ws-dpe');
@@ -65,11 +66,13 @@ function servidor(texto, ahora) {
   const raiz = new gas.drive.Carpeta('WMS instantaneas', null);
   gas.props.set('EXPORT_FOLDER_ID', raiz.getId());
   raiz.createFolder('centro_mando').createFile('centro_mando.json', texto, 'application/json');
-  s.carga = gas.ctx._mandoCargar_();
-  // Como queda en el WMS: el disparador instalado y corrido una vez, con el sobre de un disparador de verdad.
-  gas.ctx._mandoInstalarDisparador_();
-  gas.ctx.mandoCargarPublicacion({ triggerUid: gas.disparadores[0].uid, authMode: gas.ctx.ScriptApp.AuthMode.FULL });
-  s.pedir =(nombre, ...a) => { const r = gas.ctx[nombre](...a); return r === undefined || r === null ? null : JSON.parse(JSON.stringify(r)); };
+  if (!o.sinCargar) {
+    s.carga = gas.ctx._mandoCargar_();
+    // Como queda en el WMS: el disparador instalado y corrido una vez, con el sobre de un disparador de verdad.
+    gas.ctx._mandoInstalarDisparador_();
+    gas.ctx.mandoCargarPublicacion({ triggerUid: gas.disparadores[0].uid, authMode: gas.ctx.ScriptApp.AuthMode.FULL });
+  }
+  s.pedir = (nombre, ...a) => { const r = gas.ctx[nombre](...a); return r === undefined || r === null ? null : JSON.parse(JSON.stringify(r)); };
   s.usuario = (p) => {
     const L = gas.ctx._accesoLibro_(), fila = hoja.v.findIndex((f, i) => i > 0 && String(f[0]) === p.id);
     return JSON.parse(JSON.stringify(gas.ctx._accesoUsuario_(L, fila, 't' + p.id)));
@@ -89,7 +92,10 @@ function paginaDe(s, p, o) {
   const admin = s.pedir('usuariosAdmPuedo', 't' + p.id) === true;
   const extra = 'const TABLA = ' + JSON.stringify(tabla(s, p, admin)) + ';\n' +
     'RESPUESTAS.mandoPortada = function (tok, v, e) { window.__pedidos = (window.__pedidos || 0) + 1; const k = (v || "") + "|" + (e || ""); return k in TABLA ? TABLA[k] : TABLA[(v || "") + "|"]; };\n' +
-    'RESPUESTAS.mandoAdmin = function () { return { ok: true, texto: "En la página local no hay cargador." }; };';
+    // «Mantenimiento» pide el estado del cargador al abrirse: se contesta con lo que dice el servidor de verdad (null si no es Admin).
+    'const ESTADO = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'estado') : null) + ';\n' +
+    'RESPUESTAS.mandoAdmin = function (tok, accion) { window.__admin = (window.__admin || []).concat([String(accion)]); if (accion === "estado") return ESTADO; ' +
+    'return { ok: true, texto: "En la página local no hay cargador.", cargador: ESTADO && ESTADO.cargador }; };';
   // El Admin no cae en el Centro de mando al entrar: lo abre con su botón (que aparece cuando el servidor contesta que es Admin).
   const arranque = o.arranque || (admin ? 'await new Promise(function (r) { setTimeout(r, 350); }); document.getElementById("nav-mando").click();' : '');
   return pagina({ usuario: s.usuario(p), respuestas: { usuariosAdmPuedo: admin }, arranque, reposo: 900 }, { extra });
@@ -171,6 +177,10 @@ const MIRAR = `(function () {
     await espera(150);
   };
   const clic = (sel) => edge.evaluar('(function () { var x = document.querySelector(' + JSON.stringify(sel) + '); if (!x) return false; x.click(); return true; })()');
+  // «Mantenimiento»: si está, si está abierta, si es lo último de la pantalla y qué se le pidió al servidor por ella.
+  const MANT = '(function () { var d = document.querySelector("#mando-cuerpo details.md-mant"), c = document.getElementById("mando-cuerpo"); if (!d) return null; ' +
+    'return { abierta: d.open, ultima: c.lastElementChild === d, llamadas: (window.__admin || []).join(",") }; })()';
+  const abrirMant = async () => { await clic('#mando-cuerpo details.md-mant > summary'); await espera(450); return edge.evaluar(MIRAR); };
   const consolaLimpia = (desde) => edge.consola.slice(desde).filter((x) => x.indexOf('servidor de mentira: no conozco') < 0 && x.indexOf('[WMS] Usuario') < 0);
   const DINERO = /RD\s?\$|\$\s?\d/;
   const SOLO_MIRAR = (m, admin) => m.botones.every((b) => b === 'abrir' || (admin && (b === 'ver' || b === 'admin'))) && m.enlaces === 0 && m.seleccion.every((x) => x === 'edificio');
@@ -181,7 +191,8 @@ const MIRAR = `(function () {
       const desde = edge.consola.length, m = await abrir(p.clave, paginaDe(s, p), 1440, 900);
       prueba(p.clave + ': entra directo al Centro de mando, con su botón en «Análisis»', m.visible && m.boton && m.titulo && m.h1 === 'Centro de mando', JSON.stringify([m.visible, m.boton, m.titulo, m.h1]));
       prueba(p.clave + ': una sola llamada al servidor para abrir', m.pedidos === 1, m.pedidos);
-      prueba(p.clave + ': sin selector «Ver como» y sin el cargador', m.vercomo.length === 0 && !/El cargador|Admin · solo lectura/.test(m.texto));
+      prueba(p.clave + ': sin selector «Ver como», sin «Mantenimiento» y sin nada del cargador', m.vercomo.length === 0 && !/Mantenimiento|Cargar ahora|disparador|Admin · solo lectura/i.test(m.texto));
+      prueba(p.clave + ': en ningún sitio dice que los críticos vencidos cuentan el rezago', !/contando el rezago|con el rezago/.test(m.texto), (m.texto.match(/.{0,40}(contando el rezago|con el rezago).{0,20}/) || [''])[0]);
       prueba(p.clave + ': solo para mirar (ningún botón de acción, enlace ni campo)', SOLO_MIRAR(m, false), JSON.stringify([m.botones, m.enlaces, m.seleccion]));
       prueba(p.clave + ': dice en qué etapa llega lo que falta', /Todavía no: .*etapas? M2/.test(m.texto));
       prueba(p.clave + ': la hora del dato está a la vista y no avisa de dato viejo', /Revisado a las \d{1,2}:\d{2} [ap]\. m\. · se revisa cada 30 min/.test(m.texto) && !/no ha publicado desde entonces/.test(m.texto));
@@ -192,15 +203,38 @@ const MIRAR = `(function () {
         prueba('n3: por resolver, el rezago aparte, cómo avanza, frente a la meta y quién firma qué', /Por resolver/.test(m.texto) && /Rezago de antes del arranque/.test(m.texto) && /Cómo avanza el 203/.test(m.texto) &&
           /El 203 frente a la meta/.test(m.texto) && /Quién firma qué/.test(m.texto) && /firma el primer tramo/.test(m.texto));
         prueba('n3: la línea base va fija, con su fecha', /línea base fija al 23\/11\/2026/.test(m.texto));
+        const z3 = R.encargado.rezago, cv3 = R.encargado.meta.criticos_vencidos[0];
+        prueba('n3: los críticos vencidos van sin el rezago (' + cv3 + ', meta 0)', new RegExp('Casos críticos vencidos\\s*sin el rezago · cierre de hoy\\s*' + cv3 + '\\s*meta 0').test(m.texto),
+          (m.texto.match(/Casos críticos vencidos[\s\S]{0,60}/) || [''])[0].replace(/\s+/g, ' '));
+        prueba('n3: el rezago va aparte (' + z3.total + '), con sus críticos (' + z3.criticos + ') y su tanda, que todavía no arranca',
+          new RegExp('Rezago de antes del arranque\\s*' + z3.total + '\\b').test(m.texto) && m.texto.indexOf(z3.criticos + (z3.criticos === 1 ? ' es crítico. ' : ' son críticos. ') + 'La tanda todavía no arranca: se arma el día del arranque.') >= 0,
+          (m.texto.match(/Rezago de antes del arranque[\s\S]{0,260}/) || [''])[0].replace(/\s+/g, ' '));
         prueba('n3: solo su almacén, sin selector', /Almacén 203/.test(m.texto) && m.seleccion.length === 0);
       } else {
         prueba(p.clave + ': lleva montos', DINERO.test(m.texto) && /con montos/.test(m.texto));
       }
       if (p.portada === 'coordinador') prueba('n4: vencidos por almacén, los que más se repiten, señales y lo que todavía no se puede ver', /101 y 102 · vencidos/.test(m.texto) && /202 · vencidos/.test(m.texto) && /203 · vencidos/.test(m.texto) &&
         /Los que más se repiten/.test(m.texto) && /Señales en los datos/.test(m.texto) && /Todavía no se puede ver/.test(m.texto) && /patrón por persona/.test(m.texto) && /audita, no firma/.test(m.texto));
+      if (p.portada === 'coordinador') {
+        const k4 = R.coordinador.cuenta, z4 = R.coordinador.rezago;
+        prueba('n4: críticos vencidos sin el rezago (' + k4.criticos_vencidos + ', meta 0) y el rezago aparte (' + z4.total + ', ' + z4.criticos + ' críticos)',
+          new RegExp('Críticos vencidos\\s*' + k4.criticos_vencidos + '\\s*sin el rezago · meta 0').test(m.texto) && new RegExp('Rezago\\s*' + z4.total + '\\s*aparte · la tanda no ha arrancado').test(m.texto) &&
+          new RegExp('El rezago, aparte\\s*' + z4.total + '\\b').test(m.texto) && /No cuenta en los vencidos ni en los críticos vencidos/.test(m.texto) && m.texto.indexOf(z4.criticos + ' son críticos. La tanda todavía no arranca') >= 0,
+          (m.texto.match(/Críticos vencidos[\s\S]{0,80}/) || [''])[0].replace(/\s+/g, ' '));
+      }
       if (p.portada === 'sucursal') prueba('n5: pérdida abierta y por cerrar por separado, críticos vencidos, por resolver y frente a la meta', /Pérdida abierta/.test(m.texto) && /Por cerrar · no es pérdida/.test(m.texto) &&
         /Críticos vencidos/.test(m.texto) && /Por resolver/.test(m.texto) && /La 202 frente a la meta/.test(m.texto) && /Casos con responsable/.test(m.texto) && /Sucursal 202/.test(m.texto));
+      if (p.portada === 'sucursal') {
+        const k5 = R.sucursal.cuenta, z5 = R.sucursal.rezago;
+        prueba('n5: críticos vencidos sin el rezago (' + k5.criticos_vencidos + ', meta 0) y el rezago de la sucursal aparte (' + z5.total + ')',
+          new RegExp('Críticos vencidos\\s*' + k5.criticos_vencidos + '\\s*sin el rezago · meta 0').test(m.texto) && new RegExp('Rezago de antes del arranque\\s*' + z5.total + '\\b').test(m.texto) &&
+          /el rezago va aparte/.test(m.texto) && /La tanda todavía no arranca: se arma el día del arranque\./.test(m.texto), (m.texto.match(/Críticos vencidos[\s\S]{0,60}/) || [''])[0].replace(/\s+/g, ' '));
+      }
       if (p.portada === 'directiva') {
+        const z6 = R.directiva.rezago, cv6 = R.directiva.cuenta.criticos_vencidos;
+        prueba('n6: por sucursal, los críticos vencidos sin el rezago (' + cv6 + ') y el rezago en su columna (' + z6.total + ')', /Rezago,\s*aparte/.test(m.texto) &&
+          m.texto.indexOf('Críticos vencidos: ' + cv6 + ', sin contar el rezago. El rezago va aparte: ' + z6.total.toLocaleString('en-US') + (z6.total === 1 ? ' caso' : ' casos') + '. ') >= 0 &&
+          /La tanda todavía no arranca: se arma el día del arranque\./.test(m.texto), (m.texto.match(/Críticos vencidos: [\s\S]{0,160}/) || [''])[0].replace(/\s+/g, ' '));
         prueba('n6: la frase, los tres montos por separado, por sucursal, dónde se va el dinero y el ajuste por mes', m.h2.length > 20 && /Pérdida abierta/.test(m.texto) && /Por cerrar · no es pérdida/.test(m.texto) &&
           /Merma neta · últimos 12 meses/.test(m.texto) && /Por sucursal/.test(m.texto) && /Dónde se va el dinero/.test(m.texto) && /Ajuste neto por mes/.test(m.texto), m.h2);
         const dec = R.directiva.decisiones || [];
@@ -214,14 +248,28 @@ const MIRAR = `(function () {
     let desde = edge.consola.length, m = await abrir('admin', paginaDe(s, admin), 1440, 900);
     prueba('admin: no cae en el Centro de mando al entrar; lo abre con su botón y ve «Repartir»', m.visible && m.boton && m.marcada === 'repartir' && /Casos por área y almacén/.test(m.texto), m.marcada);
     prueba('admin: el selector «Ver como» tiene las cinco portadas', m.vercomo.join(',') === PORTADAS.join(','), m.vercomo.join(','));
-    prueba('admin: Repartir enseña el cuadro, la tanda del rezago, cómo se mueven los casos y el cargador', /La tanda del rezago/.test(m.texto) && /Cómo se mueven los casos/.test(m.texto) && /El cargador/.test(m.texto) && /Sin dueño/.test(m.texto));
-    prueba('admin: el cargador dice que el disparador está instalado, a qué hora corrió y que su señal llegó bien', /Disparador\s*instalado · corrió a las \d{1,2}:\d{2} [ap]\. m\./.test(m.texto) &&
-      /Señal del disparador\s*correcta/.test(m.texto), (m.texto.match(/Disparador[\s\S]{0,90}/) || [''])[0].replace(/\s+/g, ' '));
+    const tr = R.repartir.tanda;
+    prueba('admin: Repartir enseña el cuadro, la tanda del rezago (todavía sin arrancar) y cómo se mueven los casos', /La tanda del rezago/.test(m.texto) && /Cómo se mueven los casos/.test(m.texto) && /Sin dueño/.test(m.texto) &&
+      m.texto.indexOf(tr.criticos + ' son críticos. La tanda todavía no arranca: se arma el día del arranque.') >= 0 && !/contando el rezago|con el rezago/.test(m.texto));
     prueba('admin: Repartir no lleva montos', !DINERO.test(m.texto));
-    prueba('admin: en Repartir, los únicos botones son los suyos (ver como, desplegar y el cargador)', SOLO_MIRAR(m, true), JSON.stringify(m.botones));
+    let mant = await edge.evaluar(MANT);
+    prueba('admin: «Mantenimiento» está al final y cerrada; en la portada no hay nada del cargador', !!mant && !mant.abierta && mant.ultima && mant.llamadas === '' && /Mantenimiento\s*Solo para el Admin/.test(m.texto) &&
+      !/Cargar ahora|Instalar el disparador|Quitar el disparador|Última revisión cargada|Señal del disparador|Esta portada abrió/.test(m.texto), JSON.stringify(mant));
+    prueba('admin: en Repartir, los únicos botones son los de «Ver como» (ninguno del cargador)', m.botones.length === 5 && m.botones.every((b) => b === 'ver') && m.enlaces === 0, JSON.stringify(m.botones));
     const dias = await edge.evaluar('(function () { var l = Array.prototype.map.call(document.querySelectorAll("#mando-cuerpo .md-dias small"), function (e) { var r = e.getBoundingClientRect(); return [r.left, r.right, e.textContent]; }); var enc = 0; for (var i = 1; i < l.length; i++) if (l[i][0] < l[i - 1][1] - 0.5) enc++; return { n: l.length, encima: enc, textos: l.map(function (x) { return x[2]; }).join(" ") }; })()');
     prueba('admin: las fechas del gráfico de Repartir no se enciman (' + dias.n + ' días: ' + dias.textos + ')', dias.n >= 5 && dias.encima === 0, dias.encima + ' encimadas');
     await foto(FOTO.repartir, 1440);
+    // Al abrir «Mantenimiento» se le pide el estado al servidor (una vez) y salen el cargador y sus tres botones.
+    m = await abrirMant();
+    mant = await edge.evaluar(MANT);
+    prueba('admin: al abrir «Mantenimiento» pide el estado del cargador, una sola vez', mant.abierta && mant.llamadas === 'estado', JSON.stringify(mant));
+    prueba('admin: «Mantenimiento» dice cuánto tardó en abrir la portada, la última revisión cargada y que la carpeta se puede leer', /Esta portada abrió en \d+\.\d s · el servidor tardó [\d,]+ ms\./.test(m.texto) &&
+      /Última revisión cargada\s*\d{1,2}:\d{2} [ap]\. m\. · [\d,]+ casos/.test(m.texto) && /Carpeta del cierre\s*se puede leer/.test(m.texto), (m.texto.match(/Esta portada abrió[\s\S]{0,160}/) || [''])[0].replace(/\s+/g, ' '));
+    prueba('admin: y que el disparador está instalado, a qué hora corrió y que su señal llegó bien', /Disparador\s*instalado · corrió a las \d{1,2}:\d{2} [ap]\. m\./.test(m.texto) &&
+      /Señal del disparador\s*correcta/.test(m.texto), (m.texto.match(/Disparador[\s\S]{0,90}/) || [''])[0].replace(/\s+/g, ' '));
+    prueba('admin: los botones del cargador están ahí dentro, y son los únicos además de «Ver como»', m.botones.filter((b) => b === 'admin').length === 2 && /Cargar ahora/.test(m.texto) && /Quitar el disparador/.test(m.texto) &&
+      SOLO_MIRAR(m, true), JSON.stringify(m.botones));
+    await foto(FOTO.repartir + '_mantenimiento', 1440);
     for (const v of ['encargado', 'coordinador', 'sucursal', 'directiva']) {
       await clic('#mando-cuerpo [data-md="ver"][data-k="' + v + '"]');
       await espera(400);
@@ -236,14 +284,72 @@ const MIRAR = `(function () {
         prueba('admin: al cambiar de almacén se pinta el otro', /Almacén 202/.test(otro.h2 + otro.texto) && /Cómo avanza el 202/.test(otro.texto));
       }
     }
+    mant = await edge.evaluar(MANT);
+    prueba('admin: «Mantenimiento» sigue abierta al cambiar de portada, sin volver a preguntarle al servidor', !!mant && mant.abierta && mant.ultima && mant.llamadas === 'estado' && /Señal del disparador\s*correcta/.test(m.texto), JSON.stringify(mant));
+    await clic('#mando-cuerpo details.md-mant > summary');
+    await espera(250);
+    m = await edge.evaluar(MIRAR);
+    prueba('admin: y se cierra con un toque', !(await edge.evaluar(MANT)).abierta && !/Cargar ahora|Señal del disparador/.test(m.texto));
     prueba('admin: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
     {
-      // La señal del disparador, cuando llega distinta de la esperada: el cargador enseña lo que llegó (en el original no cargaría).
+      // La señal del disparador, cuando llega distinta de la esperada: «Mantenimiento» enseña lo que llegó (en el original no cargaría).
       const antes = s.gas.props.get('MANDO_DISPARO');
-      s.gas.props.set('MANDO_DISPARO', JSON.stringify({ ms: s.ahora - MIN, sobre: 'string:FULL' }));
-      m = await abrir('admin_senal', paginaDe(s, admin), 1440, 900);
-      prueba('admin: si la señal del disparador llega distinta, el cargador dice qué llegó', /Señal del disparador\s*distinta de la esperada \(string:FULL\)/.test(m.texto), (m.texto.match(/Señal del disparador[\s\S]{0,60}/) || [''])[0].replace(/\s+/g, ' '));
+      s.gas.props.set('MANDO_DISPARO', JSON.stringify({ ms: s.ahora - MIN, sobre: 'string:FULL', vale: false, lista: true }));
+      await abrir('admin_senal', paginaDe(s, admin), 1440, 900);
+      m = await abrirMant();
+      prueba('admin: si la señal del disparador llega distinta, «Mantenimiento» dice qué llegó', /Señal del disparador\s*distinta de la esperada \(string:FULL\)/.test(m.texto), (m.texto.match(/Señal del disparador[\s\S]{0,60}/) || [''])[0].replace(/\s+/g, ' '));
       s.gas.props.set('MANDO_DISPARO', antes);
+    }
+
+    console.log('== El WMS recién subido: sin ninguna revisión cargada');
+    {
+      const vacio = servidor(texto, datos.revision.hora_ms + 12 * MIN, { sinCargar: true });
+      desde = edge.consola.length;
+      m = await abrir('admin_vacio', paginaDe(vacio, admin), 1440, 900);
+      prueba('admin sin datos: la portada dice que no ha llegado nada y manda a «Mantenimiento»', /Todavía no ha llegado ninguna revisión del cierre\. Abre «Mantenimiento», aquí abajo, y pulsa «Cargar ahora»\./.test(m.texto) &&
+        !/Casos por área y almacén/.test(m.texto) && m.botones.indexOf('admin') < 0, m.texto.substring(0, 160).replace(/\s+/g, ' '));
+      m = await abrirMant();
+      prueba('admin sin datos: en «Mantenimiento» están «Cargar ahora» e «Instalar el disparador», y todavía no hay señal que enseñar', /Última revisión cargada\s*ninguna todavía/.test(m.texto) &&
+        /Disparador\s*sin instalar: los datos no se cargan solos · todavía no ha corrido/.test(m.texto) && /Cargar ahora/.test(m.texto) && /Instalar el disparador/.test(m.texto) && !/Señal del disparador/.test(m.texto),
+        (m.texto.match(/Última revisión cargada[\s\S]{0,200}/) || [''])[0].replace(/\s+/g, ' '));
+      const n3 = PERSONAS.find((x) => x.clave === 'n3');
+      m = await abrir('n3_vacio', paginaDe(vacio, n3), 1440, 900);
+      prueba('n3 sin datos: solo se le dice que no ha llegado nada (sin «Mantenimiento»)', /Todavía no ha llegado ninguna revisión del cierre\./.test(m.texto) && !/Mantenimiento|Cargar ahora/.test(m.texto) && m.botones.length === 0, m.texto.substring(0, 120).replace(/\s+/g, ' '));
+      prueba('sin datos: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+    }
+
+    console.log('== Con fecha de arranque en el cierre: el avance de la tanda del rezago');
+    {
+      // Como si el cierre ya tuviera fecha de arranque: a cada edificio se le pone cuántos casos de su tanda ya se cerraron.
+      const conTanda = JSON.parse(texto), CERRADOS = { '101': 14, '202': 9, '203': 0 };
+      let suma = 0;
+      Object.keys(conTanda.kpi_edificio).forEach((e) => {
+        if (e === 'todos') return;
+        const k = conTanda.kpi_edificio[e];
+        k.tanda_cerrados = CERRADOS[e] || 0; k.tanda_total = k.rezago + k.tanda_cerrados; suma += k.tanda_cerrados;
+      });
+      const T = conTanda.kpi_edificio.todos;
+      T.tanda_cerrados = suma; T.tanda_total = T.rezago + suma;
+      const st = servidor(JSON.stringify(conTanda), datos.revision.hora_ms + 12 * MIN);
+      const K = conTanda.kpi_edificio, por = (e) => Math.round(K[e].tanda_cerrados * 100 / K[e].tanda_total) + ' %', num = (x) => Number(x).toLocaleString('en-US');
+      const de = (clave) => PERSONAS.find((x) => x.clave === clave);
+      desde = edge.consola.length;
+      m = await abrir('n3_tanda', paginaDe(st, de('n3')), 1440, 900);
+      prueba('n3 con tanda: «Avance de la tanda: 0 resueltos de ' + K['203'].tanda_total + ' (0 %)»', m.texto.indexOf('Avance de la tanda: 0 resueltos de ' + num(K['203'].tanda_total) + ' (0 %).') >= 0 && !/La tanda todavía no arranca/.test(m.texto),
+        (m.texto.match(/Rezago de antes del arranque[\s\S]{0,260}/) || [''])[0].replace(/\s+/g, ' '));
+      m = await abrir('n5_tanda', paginaDe(st, de('n5')), 1440, 900);
+      prueba('n5 con tanda: «Avance de la tanda: 9 resueltos de ' + K['202'].tanda_total + ' (' + por('202') + ')»', m.texto.indexOf('Avance de la tanda: 9 resueltos de ' + num(K['202'].tanda_total) + ' (' + por('202') + ').') >= 0,
+        (m.texto.match(/Rezago de antes del arranque[\s\S]{0,260}/) || [''])[0].replace(/\s+/g, ' '));
+      const tres = ['101', '202', '203'].reduce((a, e) => ({ total: a.total + K[e].tanda_total, cerrados: a.cerrados + K[e].tanda_cerrados }), { total: 0, cerrados: 0 });
+      m = await abrir('n4_tanda', paginaDe(st, de('n4')), 1440, 900);
+      prueba('n4 con tanda: debajo del rezago, «tanda: ' + tres.cerrados + ' de ' + tres.total + ' resueltos»', m.texto.indexOf('tanda: ' + num(tres.cerrados) + ' de ' + num(tres.total) + ' resueltos') >= 0 &&
+        m.texto.indexOf('Avance de la tanda: ' + num(tres.cerrados) + ' resueltos de ' + num(tres.total)) >= 0, (m.texto.match(/Rezago[\s\S]{0,80}/) || [''])[0].replace(/\s+/g, ' '));
+      m = await abrir('n6_tanda', paginaDe(st, de('n6')), 1440, 900);
+      prueba('n6 con tanda: la línea de «Por sucursal» lleva el avance', m.texto.indexOf('Avance de la tanda: ' + num(tres.cerrados) + ' resueltos de ' + num(tres.total)) >= 0, (m.texto.match(/Críticos vencidos: [\s\S]{0,200}/) || [''])[0].replace(/\s+/g, ' '));
+      m = await abrir('admin_tanda', paginaDe(st, admin), 1440, 900);
+      prueba('admin con tanda: en Repartir, «tanda: ' + T.tanda_cerrados + ' de ' + T.tanda_total + ' resueltos»', m.texto.indexOf('tanda: ' + num(T.tanda_cerrados) + ' de ' + num(T.tanda_total) + ' resueltos') >= 0 &&
+        m.texto.indexOf('Avance de la tanda: ' + num(T.tanda_cerrados) + ' resueltos de ' + num(T.tanda_total)) >= 0, (m.texto.match(/La tanda del rezago[\s\S]{0,300}/) || [''])[0].replace(/\s+/g, ' '));
+      prueba('con tanda: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
     }
 
     console.log('== Quien no tiene portada');

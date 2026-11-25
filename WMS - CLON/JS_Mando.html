@@ -16,6 +16,7 @@ const VistaMando = (function () {
   let edificio = '';       // el almacén elegido, si tiene más de uno
   let abierto = {};        // las listas desplegadas
   let tiempos = null;      // cuánto tardó en abrir (solo se le enseña al Admin)
+  let mant = { abierto: false, cargador: null, falla: false };   // «Mantenimiento» (solo el Admin): cerrada; al abrirla se consulta el cargador
 
   const NIVELES = ['Operarios', 'Asistente', 'Encargado de Almacén', 'Coordinador', 'Encargado de Sucursal', 'Directiva'];
   const NOMBRE = { repartir: 'Admin · Repartir', encargado: '3 · Encargado de Almacén', coordinador: '4 · Coordinador', sucursal: '5 · Encargado de Sucursal', directiva: '6 · Directiva' };
@@ -124,11 +125,30 @@ const VistaMando = (function () {
       { sub: sub || ('Últimos ' + a.dias.length + ' días hábiles · del ' + fechaCorta(a.desde) + ' al ' + fechaCorta(a.hasta)) });
   }
   const llega = (p) => '<section class="md-caja punteada pad"><p class="md-mut" style="font-size:14px;margin:0">' + esc(LLEGA[p]) + '</p></section>';
+  /**
+   * El rezago va aparte de lo del día a día: cuántos son críticos y cómo va su tanda. z = {total, criticos, tanda, cerrados}.
+   * La tanda existe desde el día del arranque (son los casos que había ese día); antes no hay avance que enseñar.
+   */
+  function tanda(z) {
+    if (!z) return '';
+    const criticos = z.total ? (Number(z.criticos) === 1 ? '1 es crítico. ' : entero(z.criticos) + ' son críticos. ') : '';
+    if (!z.tanda) return criticos + 'La tanda todavía no arranca: se arma el día del arranque.';
+    return criticos + 'Avance de la tanda: ' + (Number(z.cerrados) === 1 ? '1 resuelto' : entero(z.cerrados) + ' resueltos') + ' de ' + entero(z.tanda) + ' (' + pct(z.cerrados * 100 / z.tanda) + ').';
+  }
+  /** Lo mismo en pocas letras, para debajo de una cifra. */
+  const tandaCorta = (z) => (z && z.tanda ? 'tanda: ' + entero(z.cerrados) + ' de ' + entero(z.tanda) + ' resueltos' : 'aparte · la tanda no ha arrancado');
+  /** La caja del rezago de un almacén o una sucursal (la del Encargado lleva además el botón de su pila). */
+  function cajaRezago(z, boton, dentro) {
+    return '<section class="md-caja punteada pad"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px">' +
+      '<div style="flex:1 1 320px;min-width:0"><h3 style="font-size:16px">Rezago de antes del arranque <span class="md-num md-mut">' + entero(z.total) + '</span></h3>' +
+      '<p class="md-mut" style="font-size:14px;margin:4px 0 0">Van en su propia pila, con plazo propio. No se mezclan con lo de hoy ni disparan avisos de vencido.</p>' +
+      '<p class="md-num" style="font-size:14px;margin:6px 0 0;color:var(--s700)">' + esc(tanda(z)) + '</p></div>' + (boton || '') + '</div>' + (dentro || '') + '</section>';
+  }
   function frenteALaMeta(titulo, m, extra) {
     return caja(titulo, '', '', meta('Exactitud del primer conteo', pct(m.exactitud[0]), pct(m.exactitud[1])) +
       meta('Líneas dentro de la tolerancia', pct(m.tolerancia[0]), pct(m.tolerancia[1])) +
       meta('Merma neta sobre lo contado', pctSigno(m.merma_pct[0]), '≤ ' + m.merma_pct[1] + ' %') +
-      meta('Casos críticos vencidos', entero(m.criticos_vencidos[0]), entero(m.criticos_vencidos[1]), 'contando el rezago · cierre de hoy') + (extra || ''),
+      meta('Casos críticos vencidos', entero(m.criticos_vencidos[0]), entero(m.criticos_vencidos[1]), 'sin el rezago · cierre de hoy') + (extra || ''),
       { sub: 'Conteos: línea base fija al ' + m.fecha + '. Se calcula cada día desde la etapa M4' });
   }
 
@@ -147,10 +167,7 @@ const VistaMando = (function () {
       ['Vencidos', entero(k.vencidos), 'sin contar el rezago', k.vencidos ? 'md-c-rojo' : '']]) +
       '<div class="md-dos"><div class="md-col-a">' +
         caja('Por resolver', entero(k.por_resolver), '', lista('resolver', R.casos, 12), { sub: 'Ordenados por plazo. Nadie cierra a mano: la revisión siguiente comprueba lo que se hizo.' }) +
-        '<section class="md-caja punteada pad"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px">' +
-          '<div style="flex:1 1 320px;min-width:0"><h3 style="font-size:16px">Rezago de antes del arranque <span class="md-num md-mut">' + entero(R.rezago.total) + '</span></h3>' +
-          '<p class="md-mut" style="font-size:14px;margin:4px 0 0">Van en su propia pila, con plazo propio. No se mezclan con lo de hoy ni disparan avisos de vencido.</p></div>' +
-          (R.rezago.total ? '<button type="button" class="md-btn" data-md="abrir" data-k="pila">' + (abierto.pila ? 'Cerrar la pila' : 'Ver la pila') + '</button>' : '') + '</div>' + pila + '</section>' +
+        cajaRezago(R.rezago, R.rezago.total ? '<button type="button" class="md-btn" data-md="abrir" data-k="pila">' + (abierto.pila ? 'Cerrar la pila' : 'Ver la pila') + '</button>' : '', pila) +
         (k.en_espera ? '<p class="md-pie">' + plural(k.en_espera, 'caso de este almacén espera', 'casos de este almacén esperan') + ' una decisión de la Directiva. No se cuentan aquí.</p>' : '') +
         llega('encargado') +
       '</div><aside class="md-col-b">' +
@@ -164,12 +181,17 @@ const VistaMando = (function () {
     const k = R.cuenta, lb = R.lineaBase, n = R.grupos.filter((g) => g.vencidos > 0).length;   // en cuántos almacenes hay vencidos
     const frase = k.vencidos ? plural(k.vencidos, 'caso vencido', 'casos vencidos') + ' en ' + plural(n, 'almacén', 'almacenes') + ', sin contar el rezago.' : 'Ningún caso vencido fuera del rezago.';
     const grupos = R.grupos.map((g) => caja(nombreEd(g.edificio) + ' · vencidos', entero(g.vencidos),
-      plural(g.criticos_vencidos, 'crítico vencido', 'críticos vencidos') + ' con el rezago · ' + entero(g.rezago) + ' de rezago',
+      plural(g.criticos_vencidos, 'crítico', 'críticos') + ' · aparte, ' + entero(g.rezago) + ' de rezago (' + plural(g.rezago_criticos, 'crítico', 'críticos') + ')',
       lista('venc-' + g.edificio, g.casos, 8), { tono: g.vencidos ? 'md-c-rojo' : 'md-mut' })).join('');
     return titular(fechaLarga(R.dato.hora) + ' · audita, no firma', frase, [
-      ['Vencidos', entero(k.vencidos), 'del día a día', k.vencidos ? 'md-c-rojo' : ''], ['Críticos vencidos', entero(k.criticos_vencidos), 'contando el rezago'],
-      ['Rezago', entero(k.rezago), 'va en una sola tanda']]) +
-      '<div class="md-dos"><div class="md-col-a">' + (grupos || '<section class="md-caja pad md-mut">Tu usuario no tiene almacenes.</section>') + llega('coordinador') + '</div><aside class="md-col-b">' +
+      ['Vencidos', entero(k.vencidos), 'del día a día', k.vencidos ? 'md-c-rojo' : ''],
+      ['Críticos vencidos', entero(k.criticos_vencidos), 'sin el rezago · meta 0', k.criticos_vencidos ? 'md-c-rojo' : ''],
+      ['Rezago', entero(k.rezago), tandaCorta(R.rezago)]]) +
+      '<div class="md-dos"><div class="md-col-a">' + (grupos || '<section class="md-caja pad md-mut">Tu usuario no tiene almacenes.</section>') +
+        (R.rezago && R.rezago.total ? '<section class="md-caja punteada pad"><h3 style="font-size:16px">El rezago, aparte <span class="md-num md-mut">' + entero(R.rezago.total) + '</span></h3>' +
+          '<p class="md-mut" style="font-size:14px;margin:4px 0 0">No cuenta en los vencidos ni en los críticos vencidos. Se reparte en una sola tanda, con plazo propio.</p>' +
+          '<p class="md-num" style="font-size:14px;margin:6px 0 0;color:var(--s700)">' + esc(tanda(R.rezago)) + '</p></section>' : '') +
+        llega('coordinador') + '</div><aside class="md-col-b">' +
         caja('Los que más se repiten', '', '', (lb.repiten || []).map((r) => '<div class="md-fila simple" style="padding:10px 20px"><span style="font-size:14px;min-width:0">' + esc(r.articulo) +
           '</span><b class="md-num">' + entero(r.veces) + '</b></div>').join(''),
           { sub: entero(lb.repetidos) + ' artículos tuvieron diferencia 3 veces o más · veces con diferencia · línea base al ' + lb.fecha }) +
@@ -187,10 +209,11 @@ const VistaMando = (function () {
     return titular(fechaLarga(R.dato.hora) + ' · Sucursal ' + suc, 'La ' + suc + ' tiene ' + rdCorto(d.perdida_rd) + ' de pérdida abierta en ' + plural(d.perdida_casos, 'caso', 'casos') + '.', [
       ['Pérdida abierta', rdCorto(d.perdida_rd), plural(d.perdida_casos, 'caso', 'casos'), 'md-c-perdida'],
       ['Por cerrar · no es pérdida', rdCorto(d.por_cerrar_rd), plural(d.por_cerrar_casos, 'caso de documentos', 'casos de documentos')],
-      ['Críticos vencidos', entero(k.criticos_vencidos), 'contando el rezago']]) +
+      ['Críticos vencidos', entero(k.criticos_vencidos), 'sin el rezago · meta 0', k.criticos_vencidos ? 'md-c-rojo' : '']]) +
       '<div class="md-dos"><div class="md-col-a">' +
-        caja('Por resolver', entero(k.por_resolver), plural(k.vencidos, 'vencido', 'vencidos') + ' · ' + entero(k.rezago) + ' más en el rezago', lista('resolver', R.casos, 12),
+        caja('Por resolver', entero(k.por_resolver), plural(k.vencidos, 'vencido', 'vencidos') + ' · el rezago va aparte', lista('resolver', R.casos, 12),
           { sub: 'Lo del día a día de la sucursal, por plazo. La pérdida y lo que está por cerrar van siempre por separado.' }) +
+        (R.rezago ? cajaRezago(R.rezago) : '') +
         (espera ? caja('Esperando a la Directiva', entero(R.espera.length), '', espera) : '') +
         llega('sucursal') +
       '</div><aside class="md-col-b">' +
@@ -215,11 +238,12 @@ const VistaMando = (function () {
       ' · una sola decisión de política</div><div class="md-det">La más vieja espera desde el ' + esc(fechaCorta(x.desde)) + ' (' + plural(x.dias, 'día', 'días') + ')</div></div>' +
       '<span class="md-monto md-num" style="font-size:18px;min-width:130px">' + esc(rdCorto(x.rd)) + '</span></div>').join('');
     // data-th: el nombre de cada columna, para cuando la tabla se apila en una pantalla angosta (View_Mando: .md-apila).
-    const COL = ['Merma neta', 'Pérdida abierta', 'Por cerrar', 'Exactitud del primer conteo', 'En tolerancia', 'Críticos vencidos', 'Con responsable'];
+    const COL = ['Merma neta', 'Pérdida abierta', 'Por cerrar', 'Exactitud del primer conteo', 'En tolerancia', 'Críticos vencidos, sin el rezago', 'Con responsable', 'Rezago, aparte'];
     const td = (i, v, mas) => '<td data-th="' + COL[i] + '"' + (mas || '') + '>' + esc(v) + '</td>';
     const filas = R.sucursales.map((s) => '<tr class="md-num"><th scope="row">' + esc(nombreEd(s.edificio)) + '</th>' +
       td(0, pctSigno(s.merma_pct), ' style="font-weight:700" class="' + (Number(s.merma_pct) >= 0 ? 'md-c-verde' : 'md-c-perdida') + '"') + td(1, rdCorto(s.perdida_rd)) + td(2, rdCorto(s.por_cerrar_rd)) +
-      td(3, pct(s.exactitud)) + td(4, pct(s.tolerancia)) + td(5, entero(s.criticos_vencidos)) + td(6, pct(s.con_responsable)) + '</tr>').join('');
+      td(3, pct(s.exactitud)) + td(4, pct(s.tolerancia)) + td(5, entero(s.criticos_vencidos), s.criticos_vencidos ? ' class="md-c-rojo" style="font-weight:700"' : '') + td(6, pct(s.con_responsable)) +
+      td(7, entero(s.rezago), ' class="md-mut"') + '</tr>').join('');
     const tope = Math.max.apply(null, (R.faltantes || []).map((f) => Math.abs(f.rd)).concat([1]));
     const dinero = (R.faltantes || []).map((f) => '<div class="md-dinero"><div class="md-l"><span style="min-width:0">' + esc(f.articulo) + '</span><span class="md-num" style="flex:0 0 auto">' + esc(rdCorto(f.rd)) + '</span></div>' +
       '<div class="md-b"><i style="width:' + Math.round(Math.abs(f.rd) / tope * 100) + '%"></i></div><small>' + plural(f.lineas, 'línea ajustada', 'líneas ajustadas') + '</small></div>').join('');
@@ -241,9 +265,13 @@ const VistaMando = (function () {
         caja('Esperan tu decisión', entero((R.decisiones || []).length), '', decisiones || '<div class="md-fila md-mut">Nada espera una decisión de política.</div>',
           { tono: 'md-c-azul', sub: 'Cada política es una sola decisión, tenga los casos que tenga. Decidir desde aquí llega en la etapa M2.' }) +
         caja('Por sucursal', '', '', '<div class="md-rueda"><table class="md-tabla md-apila"><thead><tr><th scope="col">Sucursal</th><th scope="col">Merma<br>neta</th><th scope="col">Pérdida<br>abierta</th>' +
-          '<th scope="col">Por<br>cerrar</th><th scope="col">Exactitud<br>1er conteo</th><th scope="col">En<br>tolerancia</th><th scope="col">Críticos<br>vencidos</th><th scope="col">Con<br>responsable</th></tr></thead><tbody>' + filas +
+          '<th scope="col">Por<br>cerrar</th><th scope="col">Exactitud<br>1er conteo</th><th scope="col">En<br>tolerancia</th><th scope="col">Críticos<br>vencidos</th><th scope="col">Con<br>responsable</th>' +
+          '<th scope="col">Rezago,<br>aparte</th></tr></thead><tbody>' + filas +
           '<tr class="pie md-num"><th scope="row">Meta</th>' + td(0, '≤ ' + mt.merma + ' %') + td(1, '—') + td(2, '—') + td(3, pct(mt.exactitud)) + td(4, pct(mt.tolerancia)) + td(5, entero(mt.criticos_vencidos)) +
-          td(6, pct(mt.con_responsable)) + '</tr></tbody></table></div>', { sub: 'Conteos: línea base fija al ' + d.fecha + '. Casos y dinero: cierre de hoy' }) +
+          td(6, pct(mt.con_responsable)) + td(7, '—') + '</tr></tbody></table></div>' +
+          '<div class="md-fila md-mut md-num" style="font-size:14px">Críticos vencidos: ' + entero((R.cuenta || {}).criticos_vencidos) + ', sin contar el rezago. El rezago va aparte: ' +
+          plural((R.rezago || {}).total, 'caso', 'casos') + '. ' + esc(tanda(R.rezago)) + '</div>',
+          { sub: 'Conteos: línea base fija al ' + d.fecha + '. Casos y dinero: cierre de hoy' }) +
         llega('directiva') +
       '</div><aside class="md-col-b" style="flex-basis:340px">' +
         caja('Dónde se va el dinero', '', '', dinero + '<div style="height:8px"></div>', { sub: 'Las 20 líneas más grandes explican el ' + pct(R.top20_pct) + ' del faltante · línea base al ' + d.fecha }) +
@@ -253,21 +281,35 @@ const VistaMando = (function () {
       '<p class="md-pie">' + esc(d.nota_merma) + ' Todavía no se mide: citas de proveedores, conteo a ciegas y quién aprueba cada ajuste. La foto diaria de cada indicador ya se guarda: la tendencia se enseña desde la etapa M4.</p>';
   }
 
-  function cajaCargador(c) {
-    if (!c) return '';
+  /** Lo que se ve del cargador dentro de «Mantenimiento»: cómo está y los tres botones que lo cuidan. No tocan ningún caso. */
+  function filasCargador(c) {
     const lineas = [
       ['Última revisión cargada', c.hora ? hora12(c.hora) + ' · ' + entero(c.casos) + ' casos' : 'ninguna todavía'],
       ['Carpeta del cierre', c.carpeta === 'sí' ? 'se puede leer' : c.carpeta],
       ['Disparador', (c.disparadores > 0 ? 'instalado' : c.disparadores === 0 ? 'sin instalar: los datos no se cargan solos' : 'no se puede mirar desde aquí') +
         (c.disparo ? ' · corrió a las ' + hora12(c.disparo) + (c.hace_min > 2 * c.cada_min + 1 ? ' (hace ' + plural(c.hace_min, 'minuto', 'minutos') + ')' : '') : ' · todavía no ha corrido')]];
-    // Cómo llegó el aviso del disparador la última vez. Donde el WMS no puede listar sus disparadores (el original), el cargador
-    // solo reconoce al suyo por esta señal: si aquí no sale «correcta», allá no cargaría nunca.
-    if (c.sobre) lineas.push(['Señal del disparador', c.sobre === 'object:FULL' ? 'correcta' : 'distinta de la esperada (' + c.sobre + ')']);
-    return caja('El cargador', '', '', lineas.map((l) => '<div class="md-fila simple"><span style="font-size:14px">' + esc(l[0]) + '</span><span class="md-chico md-mut" style="text-align:right">' + esc(l[1]) + '</span></div>').join('') +
+    // La señal del disparador: lo que dijo, la última vez que corrió, la manera de reconocerlo que no necesita listar los
+    // disparadores del proyecto. Es la única que tendrá el WMS original: si aquí no sale «correcta», allá no cargaría nunca.
+    if (c.senal !== null && c.senal !== undefined) lineas.push(['Señal del disparador', c.senal ? 'correcta' : 'distinta de la esperada (' + (c.sobre || 'sin dato') + ')']);
+    return lineas.map((l) => '<div class="md-fila simple"><span style="font-size:14px">' + esc(l[0]) + '</span><span class="md-chico md-mut" style="text-align:right">' + esc(l[1]) + '</span></div>').join('') +
       (c.falla ? '<div class="md-fila"><span class="md-chico" style="color:var(--ambar);font-weight:600">' + esc(c.falla) + '</span></div>' : '') +
       '<div class="md-fila"><button type="button" class="md-btn" data-md="admin" data-k="cargar">Cargar ahora</button>' +
-      '<button type="button" class="md-btn" data-md="admin" data-k="' + (c.disparadores > 0 ? 'quitar' : 'instalar') + '">' + (c.disparadores > 0 ? 'Quitar el disparador' : 'Instalar el disparador') + '</button></div>',
-      { sub: 'Solo para el Admin. El cargador lee el archivo que deja el cierre; no toca ningún caso.' });
+      '<button type="button" class="md-btn" data-md="admin" data-k="' + (c.disparadores > 0 ? 'quitar' : 'instalar') + '">' + (c.disparadores > 0 ? 'Quitar el disparador' : 'Instalar el disparador') + '</button></div>';
+  }
+  /**
+   * «Mantenimiento»: solo el Admin, abajo y cerrada (decisión del 25/11/2026). Lo que cuida el cargador no va en la portada.
+   * El estado del cargador se le pide al servidor al abrirla: la portada no lo trae.
+   */
+  function mantenimiento() {
+    if (!R || !R.admin) return '';
+    let dentro = '';
+    if (mant.abierto) {
+      dentro = (tiempos ? '<p class="md-pie md-num">Esta portada abrió en ' + (tiempos.total / 1000).toFixed(1) + ' s · el servidor tardó ' + entero(R.ms || 0) + ' ms.</p>' : '') +
+        (mant.cargador ? filasCargador(mant.cargador)
+          : '<div class="md-fila md-mut">' + (mant.falla ? 'No se pudo consultar el cargador. Cierra esta sección y vuelve a abrirla.' : '<i class="fa-solid fa-spinner fa-spin"></i> Consultando el cargador…') + '</div>');
+    }
+    return '<details class="md-mant" data-md-mant="1"' + (mant.abierto ? ' open' : '') + '><summary><b>Mantenimiento</b>' +
+      '<span class="md-chico md-mut">Solo para el Admin · el cargador del cierre. No toca ningún caso.</span></summary>' + dentro + '</details>';
   }
 
   function portadaRepartir() {
@@ -281,16 +323,18 @@ const VistaMando = (function () {
       }).join('')).join('');
     const dias = mv.dias.map((x) => '<div class="md-d"><div class="md-par"><i class="a" style="height:' + Math.round(x.nacen / tope * 78) + 'px" title="Nacen ' + x.nacen + '"></i><i class="b" style="height:' +
       Math.round(x.cierran / tope * 78) + 'px" title="Se cierran ' + x.cierran + '"></i></div><small class="md-num">' + (partes(x.dia) || [0, 0, ''])[2] + '</small></div>').join('');
-    const tanda = eds.map((e) => entero((R.porEdificio[e.id] || {}).rezago || 0) + ' del ' + e.nombre).join(', ');
+    const reparto = eds.map((e) => entero((R.porEdificio[e.id] || {}).rezago || 0) + ' del ' + e.nombre).join(', '), t = R.tanda || {};
     const solos = Math.max(0, mv.por_dia.nacen - mv.por_dia.quedan);
     return titular(fechaLarga(R.dato.hora) + ' · repartir', plural(k.sin_dueno, 'caso', 'casos') + ' sin dueño: ' + entero(k.del_dia) + ' del día a día y ' + entero(k.rezago) + ' de rezago.', [
       ['Sin dueño', entero(k.sin_dueno), 'de ' + plural(k.abiertos, 'caso abierto', 'casos abiertos'), k.sin_dueno ? 'md-c-azul' : 'md-c-verde'],
-      ['Celdas sin dueño', entero(k.celdas_sin_dueno), 'de ' + entero(k.celdas) + ': área por almacén'], ['Rezago', entero(k.rezago), 'va en una sola tanda']]) +
+      ['Celdas sin dueño', entero(k.celdas_sin_dueno), 'de ' + entero(k.celdas) + ': área por almacén'],
+      ['Rezago', entero(k.rezago), t.total ? 'tanda: ' + entero(t.cerrados) + ' de ' + entero(t.total) + ' resueltos' : 'va en una sola tanda']]) +
       '<div class="md-dos"><div class="md-col-a">' +
         '<section class="md-caja"><div class="md-tit"><h3>Casos por área y almacén</h3><span class="md-chico md-mut">Cuántos hay, cuánto es rezago y el más viejo de cada celda</span></div>' +
           '<div class="md-rueda"><div class="md-cuadro" style="--md-cols:' + eds.length + '">' + cuadro + '</div></div></section>' +
         '<section class="md-caja punteada pad"><h3 style="font-size:16px">La tanda del rezago <span class="md-num md-mut">' + entero(k.rezago) + '</span></h3>' +
-          '<p class="md-mut" style="font-size:14px;margin:4px 0 0">' + esc(tanda) + (R.sinAlmacen ? ' y ' + entero(R.sinAlmacen) + ' sin almacén' : '') + '. Se reparte de una vez, con plazo propio, y no dispara avisos de vencido.</p></section>' +
+          '<p class="md-mut" style="font-size:14px;margin:4px 0 0">' + esc(reparto) + (R.sinAlmacen ? ' y ' + entero(R.sinAlmacen) + ' sin almacén' : '') + '. Se reparte de una vez, con plazo propio, y no dispara avisos de vencido.</p>' +
+          '<p class="md-num" style="font-size:14px;margin:6px 0 0;color:var(--s700)">' + esc(tanda({ total: k.rezago, criticos: t.criticos, tanda: t.total, cerrados: t.cerrados })) + '</p></section>' +
         llega('repartir') +
       '</div><aside class="md-col-b">' +
         caja('Cómo se mueven los casos', '', '', '<div class="md-flujo"><div><b class="md-num">' + entero(mv.por_dia.nacen) + '</b><span>nacen por día hábil</span></div><div><b class="md-num">' + entero(solos) +
@@ -300,7 +344,6 @@ const VistaMando = (function () {
         caja('Lo que no se reparte aquí', '', '', (R.espera || []).map((x) => '<div class="md-fila simple"><span style="font-size:14px">Esperan a la Directiva<br><span class="md-chico md-mut">' + esc(x.de) +
           '</span></span><b class="md-num">' + entero(x.casos) + '</b></div>').join('') + (R.sinAlmacen ? '<div class="md-fila simple"><span style="font-size:14px">Sin almacén<br><span class="md-chico md-mut">No están en ninguna celda</span></span><b class="md-num">' +
           entero(R.sinAlmacen) + '</b></div>' : '') || '<div class="md-fila md-mut">Nada.</div>') +
-        cajaCargador(R.cargador) +
       '</aside></div>';
   }
 
@@ -332,11 +375,23 @@ const VistaMando = (function () {
     if (R === null) { c.innerHTML = '<div class="md-cargando">Tu sesión venció. Vuelve a entrar al WMS.</div>'; return; }
     if (!R.ok) { c.innerHTML = '<div class="md-cargando">Tu usuario no tiene portada en el Centro de mando.</div>'; return; }
     let h = cabeza();
-    if (R.sinDatos) h += '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>Todavía no ha llegado ninguna revisión del cierre.</span></div>' + cajaCargador(R.cargador);
+    if (R.sinDatos) h += '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>Todavía no ha llegado ninguna revisión del cierre.' +
+      (R.admin ? ' Abre «Mantenimiento», aquí abajo, y pulsa «Cargar ahora».' : '') + '</span></div>';
     else if (R.sinEdificio) h += '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>Tu usuario no tiene ningún almacén: pide que te lo pongan en «Usuarios y roles».</span></div>';
     else h += bandaViejo() + (R.dato && R.dato.falla ? '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>El último archivo no se cargó: ' + esc(R.dato.falla) + '. Se enseña lo último bueno.</span></div>' : '') + PORTADAS[R.portada]();
-    if (R.admin && tiempos) h += '<p class="md-pie md-num">Abrió en ' + (tiempos.total / 1000).toFixed(1) + ' s · el servidor tardó ' + entero(R.ms || 0) + ' ms.</p>';
-    c.innerHTML = h;
+    c.innerHTML = h + mantenimiento();
+  }
+
+  /** Al abrir «Mantenimiento»: cómo está el cargador. Solo contesta si la sesión es del Admin. */
+  async function consultarCargador() {
+    const mio = pedido;
+    mant.falla = false;
+    try {
+      const r = await runGoogleScript('mandoAdmin', token(), 'estado');
+      mant.cargador = (r && r.cargador) || null;
+      mant.falla = !mant.cargador;
+    } catch (err) { mant.cargador = null; mant.falla = true; }
+    if (mio === pedido && mant.abierto) pintar();
   }
 
   /** Pide la portada al servidor. v y e solo se mandan si la persona los eligió: el servidor decide lo que le toca. */
@@ -363,13 +418,14 @@ const VistaMando = (function () {
   async function admin(accion) {
     try {
       const r = await runGoogleScript('mandoAdmin', token(), accion);
+      if (r && r.cargador) { mant.cargador = r.cargador; mant.falla = false; }
       if (r && r.texto && typeof alert === 'function') alert(r.texto);
     } catch (err) { /* se vuelve a pintar con lo que haya */ }
-    return cargar();
+    return cargar();   // la portada, con lo que haya quedado cargado; «Mantenimiento» sigue abierta
   }
 
   function limpiar() {
-    pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null;
+    pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null; mant = { abierto: false, cargador: null, falla: false };
     const c = $('mando-cuerpo');
     if (c) c.innerHTML = '';
   }
@@ -391,6 +447,14 @@ const VistaMando = (function () {
       const el = ev.target;
       if (el.getAttribute && el.getAttribute('data-md') === 'edificio') { abierto = {}; cargar(undefined, el.value); }
     });
+    // «Mantenimiento» se abre y se cierra sola (es un <details>). «toggle» no sube por el árbol: se escucha en la bajada.
+    // Cada vez que se pinta, la sección nace como estaba; ese «toggle» no cambia nada y se deja pasar.
+    c.addEventListener('toggle', (ev) => {
+      const el = ev.target;
+      if (!el.getAttribute || !el.getAttribute('data-md-mant') || el.open === mant.abierto) return;
+      mant.abierto = el.open;
+      if (mant.abierto) { pintar(); consultarCargador(); }
+    }, true);
   }
 
   return { cargar: function (v, e) { return cargar(v, e); }, limpiar: limpiar };
