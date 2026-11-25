@@ -35,7 +35,7 @@ cierre_semanal\.venv\Scripts\python cierre_semanal\cotejo_mando.py --cifras cifr
 
 - Se hizo en esta PC: el servidor del WMS corre de verdad, pero sobre hojas de mentira (`pruebas_wms/gas_falso.js`).
   **Falta repetirlo dentro del clon**, con `WMS_Alertas` y `WMS_KPI_Diario` de verdad. M1 está en el clon desde el
-  25/11/2026 (versión 122); las dos hojas nacen con la primera carga, que se pide desde «Mantenimiento». Para
+  25/11/2026 (versión 123); las dos hojas nacen con la primera carga, que se pide desde «Mantenimiento». Para
   repetirlo ahí: en «Mantenimiento», «Cifras para el cotejo»; se copia el texto a un archivo y se le da a
   `cotejo_mando.py --cifras`, antes de la vuelta siguiente del cierre. Desde el 25/11 por la tarde las cifras de este
   cotejo las arma esa misma función del WMS, no la prueba.

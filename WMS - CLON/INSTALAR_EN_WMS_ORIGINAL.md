@@ -2628,9 +2628,9 @@ eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `AD
 
 ## 🧭 Centro de mando, M1 «Ver» (25/11/2026)
 
-Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @122**
-(commits `4f7fb86`, `5daa6c0`, `4026f43` y `472220b`; la @120 fue la primera subida, la @121 lleva las decisiones de esa
-tarde y la @122 agrega las cifras para el cotejo; con
+Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @123**
+(commits `4f7fb86`, `5daa6c0`, `4026f43`, `472220b` y `a5e0203`; la @120 fue la primera subida, la @121 lleva las
+decisiones de esa tarde, la @122 agrega las cifras para el cotejo y la @123 es un retoque de estilo; con
 ellas subió también la línea del exportador del 24/11, `c4e2f1f`). **Al original no va todavía:** sube después de la
 primera tanda de la Fase 0 y solo con «súbelo al original». Mientras el original se sirva sin cuenta, no se publican
 pérdidas caso por caso.
