@@ -260,6 +260,9 @@ const VistaMando = (function () {
       ['Carpeta del cierre', c.carpeta === 'sí' ? 'se puede leer' : c.carpeta],
       ['Disparador', (c.disparadores > 0 ? 'instalado' : c.disparadores === 0 ? 'sin instalar: los datos no se cargan solos' : 'no se puede mirar desde aquí') +
         (c.disparo ? ' · corrió a las ' + hora12(c.disparo) + (c.hace_min > 2 * c.cada_min + 1 ? ' (hace ' + plural(c.hace_min, 'minuto', 'minutos') + ')' : '') : ' · todavía no ha corrido')]];
+    // Cómo llegó el aviso del disparador la última vez. Donde el WMS no puede listar sus disparadores (el original), el cargador
+    // solo reconoce al suyo por esta señal: si aquí no sale «correcta», allá no cargaría nunca.
+    if (c.sobre) lineas.push(['Señal del disparador', c.sobre === 'object:FULL' ? 'correcta' : 'distinta de la esperada (' + c.sobre + ')']);
     return caja('El cargador', '', '', lineas.map((l) => '<div class="md-fila simple"><span style="font-size:14px">' + esc(l[0]) + '</span><span class="md-chico md-mut" style="text-align:right">' + esc(l[1]) + '</span></div>').join('') +
       (c.falla ? '<div class="md-fila"><span class="md-chico" style="color:var(--ambar);font-weight:600">' + esc(c.falla) + '</span></div>' : '') +
       '<div class="md-fila"><button type="button" class="md-btn" data-md="admin" data-k="cargar">Cargar ahora</button>' +

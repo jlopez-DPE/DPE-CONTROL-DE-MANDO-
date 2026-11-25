@@ -66,7 +66,10 @@ function servidor(texto, ahora) {
   gas.props.set('EXPORT_FOLDER_ID', raiz.getId());
   raiz.createFolder('centro_mando').createFile('centro_mando.json', texto, 'application/json');
   s.carga = gas.ctx._mandoCargar_();
-  s.pedir = (nombre, ...a) => { const r = gas.ctx[nombre](...a); return r === undefined || r === null ? null : JSON.parse(JSON.stringify(r)); };
+  // Como queda en el WMS: el disparador instalado y corrido una vez, con el sobre de un disparador de verdad.
+  gas.ctx._mandoInstalarDisparador_();
+  gas.ctx.mandoCargarPublicacion({ triggerUid: gas.disparadores[0].uid, authMode: gas.ctx.ScriptApp.AuthMode.FULL });
+  s.pedir =(nombre, ...a) => { const r = gas.ctx[nombre](...a); return r === undefined || r === null ? null : JSON.parse(JSON.stringify(r)); };
   s.usuario = (p) => {
     const L = gas.ctx._accesoLibro_(), fila = hoja.v.findIndex((f, i) => i > 0 && String(f[0]) === p.id);
     return JSON.parse(JSON.stringify(gas.ctx._accesoUsuario_(L, fila, 't' + p.id)));
@@ -212,6 +215,8 @@ const MIRAR = `(function () {
     prueba('admin: no cae en el Centro de mando al entrar; lo abre con su botón y ve «Repartir»', m.visible && m.boton && m.marcada === 'repartir' && /Casos por área y almacén/.test(m.texto), m.marcada);
     prueba('admin: el selector «Ver como» tiene las cinco portadas', m.vercomo.join(',') === PORTADAS.join(','), m.vercomo.join(','));
     prueba('admin: Repartir enseña el cuadro, la tanda del rezago, cómo se mueven los casos y el cargador', /La tanda del rezago/.test(m.texto) && /Cómo se mueven los casos/.test(m.texto) && /El cargador/.test(m.texto) && /Sin dueño/.test(m.texto));
+    prueba('admin: el cargador dice que el disparador está instalado, a qué hora corrió y que su señal llegó bien', /Disparador\s*instalado · corrió a las \d{1,2}:\d{2} [ap]\. m\./.test(m.texto) &&
+      /Señal del disparador\s*correcta/.test(m.texto), (m.texto.match(/Disparador[\s\S]{0,90}/) || [''])[0].replace(/\s+/g, ' '));
     prueba('admin: Repartir no lleva montos', !DINERO.test(m.texto));
     prueba('admin: en Repartir, los únicos botones son los suyos (ver como, desplegar y el cargador)', SOLO_MIRAR(m, true), JSON.stringify(m.botones));
     const dias = await edge.evaluar('(function () { var l = Array.prototype.map.call(document.querySelectorAll("#mando-cuerpo .md-dias small"), function (e) { var r = e.getBoundingClientRect(); return [r.left, r.right, e.textContent]; }); var enc = 0; for (var i = 1; i < l.length; i++) if (l[i][0] < l[i - 1][1] - 0.5) enc++; return { n: l.length, encima: enc, textos: l.map(function (x) { return x[2]; }).join(" ") }; })()');
@@ -232,6 +237,14 @@ const MIRAR = `(function () {
       }
     }
     prueba('admin: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+    {
+      // La señal del disparador, cuando llega distinta de la esperada: el cargador enseña lo que llegó (en el original no cargaría).
+      const antes = s.gas.props.get('MANDO_DISPARO');
+      s.gas.props.set('MANDO_DISPARO', JSON.stringify({ ms: s.ahora - MIN, sobre: 'string:FULL' }));
+      m = await abrir('admin_senal', paginaDe(s, admin), 1440, 900);
+      prueba('admin: si la señal del disparador llega distinta, el cargador dice qué llegó', /Señal del disparador\s*distinta de la esperada \(string:FULL\)/.test(m.texto), (m.texto.match(/Señal del disparador[\s\S]{0,60}/) || [''])[0].replace(/\s+/g, ' '));
+      s.gas.props.set('MANDO_DISPARO', antes);
+    }
 
     console.log('== Quien no tiene portada');
     for (const p of PERSONAS.filter((x) => !x.portada)) {
