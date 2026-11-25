@@ -80,7 +80,9 @@ def caption_dia(d):
         "📄 <b>Reporte gerencial del día</b> · %s %s" % (RP.DIAS[d["hoy"].weekday()][:3], d["hoy"].strftime("%d/%m")),
         "%s Pérdida de hoy %s · Nuevo a vigilar %s · Resuelto %s" % ("🔴" if x["perdida"] > 0 else "🟢", RP.rd_corto(x["perdida"]),
                                                                     RP.rd_corto(x["vigilar_rd"]), RP.rd_corto(x["resuelto_rd"])),
-        "📦 Acumulado: pérdida abierta %s · a vigilar %s · la semana %s" % (RP.rd_corto(d["perdida"][1]), RP.rd_corto(d["vigilar"][1]), sello.lower())])
+        "📦 Acumulado: pérdida abierta %s · a vigilar %s · la semana %s" % (RP.rd_corto(d["perdida"][1]), RP.rd_corto(d["vigilar"][1]), sello.lower())]
+        # 25/11/2026: el primer gerencial del dia despues de un cambio de valoracion lo avisa tambien en su mensaje.
+        + (["ℹ️ " + RP.P.esc(d["aviso_valor"])] if d.get("aviso_valor") else []))
 
 
 def caption_direccion(d):

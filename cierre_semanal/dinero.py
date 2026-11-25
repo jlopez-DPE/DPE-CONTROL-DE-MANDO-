@@ -10,8 +10,11 @@ en el WMS y un traspaso en papel con Optimar. La persona que opera decidio:
 
 PERDIDA es el monto de una discrepancia:
   · FALTANTE DE CONTEO: un conteo que el WMS cerro con ajuste encontro menos de
-    lo que dice el ERP. Al ultimo costo del kardex. Es lo que mide R12 con
-    diferencia negativa.
+    lo que dice el ERP. Es lo que mide R12 con diferencia negativa. Vale lo
+    que cuesta el articulo (reglas.costo_de): hasta el 25/11/2026, el costo de
+    su ultimo movimiento en el kardex; desde que valor.costo_fuente = maestro,
+    lo que costara su ajuste en el ERP, que es el costo del maestro de
+    articulos. Lo que ya se cerro sigue al ultimo costo del kardex.
   · AJUSTE NEGATIVO SIN JUSTIFICACION: un ajuste manual de salida (clases 18 y
     19) cuya observacion no cita origen ni explica (control_ajustes.auditable),
     menos lo que un ajuste positivo del mismo dia, edificio y familia compensa.
@@ -90,6 +93,47 @@ def documentos_de_salida(cur, documentos):
     return out
 
 
+# ── Con que costo se valora (25/11/2026) ────────────────────────────────────
+
+AL_KARDEX = "al último costo del kardex"
+AL_MAESTRO = "al costo del artículo en el ERP (lo cerrado, al último costo del kardex)"
+
+
+def como_se_valora(cur):
+    """La frase con que los gerenciales dicen a que costo va la perdida, segun valor.costo_fuente. Con «kardex», la de siempre."""
+    return AL_MAESTRO if R.fuente_del_costo(cur) == R.FUENTE_MAESTRO else AL_KARDEX
+
+
+def cambio_de_valoracion(cur):
+    """
+    Desde cuando rige valor.costo_fuente = maestro, si todavia hay que avisarlo; si no, None. Decision de la direccion: «el
+    primer PDF y el primer mensaje despues del cambio llevan una linea que lo avisa». El primer PDF con dinero que sale es el
+    gerencial del dia: se avisa hasta que uno posterior al cambio queda enviado (aud.pulso, pdf_dia, enviado = 1). Ese PDF y
+    su mensaje llevan la linea; mientras no sale, tambien lo que el bot contesta en «Inicio» y «Semana».
+    """
+    if R.fuente_del_costo(cur) != R.FUENTE_MAESTRO:
+        return None
+    f = cur.execute("""SELECT TOP 1 vigente_desde FROM ctl.parametro WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL
+                       ORDER BY vigente_desde DESC""").fetchone()
+    if not f or f[0] is None:
+        return None
+    ya = cur.execute("SELECT COUNT(*) FROM aud.pulso WHERE tipo = 'pdf_dia' AND enviado = 1 AND ts >= ?", f[0]).fetchone()[0]
+    return None if ya else f[0]
+
+
+def texto_del_cambio(desde, antes=None, ahora=None):
+    """
+    La linea que avisa del cambio de valoracion. desde: cuando empezo a regir. antes y ahora: la perdida abierta al ultimo
+    costo del kardex y como queda; si se dan y difieren en RD$ 1 o mas, la linea dice cuanto cambio solo por eso. Funcion pura.
+    """
+    L = ["Cambió la valoración (%s): un faltante abierto vale ahora lo que costará ajustarlo en el ERP." % desde.strftime("%d/%m")]
+    if antes is not None and ahora is not None and abs(ahora - antes) >= 1:
+        # El espacio entre «RD$» y la cifra es de los que no se parten: el monto no queda cortado al final de un renglon.
+        L.append("Solo por eso la pérdida abierta %s RD$ %s." % ("baja" if ahora < antes else "sube", "{:,.0f}".format(abs(ahora - antes))))
+    L.append("Lo cerrado no cambia.")
+    return " ".join(L)
+
+
 # ── Por semana, para la vista de direccion ──────────────────────────────────
 
 def lunes(d):
@@ -141,10 +185,13 @@ def faltantes(cur, hasta):
         q = -min(float(ultima["dif"] or 0), 0.0)
         if q <= 0:
             continue
-        costo = R.costo_de(cur, ultima["codigo"]) or 0.0
+        # 25/11/2026 (direccion): «se revaloran los casos abiertos; lo cerrado queda igual». Lo abierto vale lo que costara
+        # ajustarlo (R.costo_de); lo ya cerrado sigue como estaba, al ultimo costo del kardex.
+        abierto = ultima["estado"] in ABIERTO
+        costo = (R.costo_de(cur, ultima["codigo"]) if abierto else R.costo_kardex(cur, ultima["codigo"])) or 0.0
         out.append({"asunto": a, "desde": dt.date.fromisoformat(fs[0]["cierre"]), "ultima": dt.date.fromisoformat(ultima["cierre"]),
                     "codigo": ultima["codigo"], "alm": int(ultima["alm"]), "conteo": ultima["conteo"], "cantidad": q, "rd": q * costo,
-                    "abierto": ultima["estado"] in ABIERTO, "veces": len(fs), "primera_dif": float(fs[0]["dif"] or 0),
+                    "abierto": abierto, "veces": len(fs), "primera_dif": float(fs[0]["dif"] or 0),
                     "estado": ultima["estado"]})
     return out, docs_de_conteo
 

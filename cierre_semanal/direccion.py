@@ -216,7 +216,8 @@ def datos(cur, ahora, lunes=None):
     return {"ahora": ahora, "lunes": lunes, "viernes": viernes, "serie": serie, "actual": serie[-1], "previa": serie[-2] if len(serie) > 1 else None,
             "abierta": abierta, "n_abiertos": len(abiertos), "valor": valor_total, "foto": foto, "por_alm": por_alm,
             "vigilar": sorted(vigilar.items(), key=lambda kv: -kv[1][1]), "espera": espera, "decisiones": sorted(decisiones, key=lambda x: x["orden"])[:4],
-            "averias": averias, "estado": base["semana"]["estado"], "erp_ts": erp_ts, "wms_ts": wms_ts, "largo": largo, "proy": proy}
+            "averias": averias, "estado": base["semana"]["estado"], "erp_ts": erp_ts, "wms_ts": wms_ts, "largo": largo, "proy": proy,
+            "como_se_valora": D.como_se_valora(cur)}       # 25/11/2026: a que costo va la perdida («Cómo se mide»)
 
 
 def _fin_de_mes(d):
@@ -576,7 +577,7 @@ def pagina(d):
   <section class="dos">
     <div><h2>A vigilar <span>· no es pérdida todavía</span></h2><div class="vigilar">{vigilar}</div></div>
     <div><h2>Cómo se mide</h2>
-      <p class="gris" style="margin:0;font-size:7.8pt;color:var(--suave)"><b>Pérdida</b>: lo que un conteo cerrado con ajuste encontró de menos (en la semana en que se midió por primera vez, con su última medición) y los ajustes negativos sin justificación. Al último costo del kardex.<br>
+      <p class="gris" style="margin:0;font-size:7.8pt;color:var(--suave)"><b>Pérdida</b>: lo que un conteo cerrado con ajuste encontró de menos (en la semana en que se midió por primera vez, con su última medición) y los ajustes negativos sin justificación. {como_se_valora}.<br>
       <b>Exactitud</b>: conteos que cuadraron con el ERP (±1 unidad o 2 %); sin % con menos de {minc} contados ({mina} por almacén).<br>
       <b>Compras en el WMS</b>: líneas del ERP recibidas en el WMS, pasados sus {plazo} días hábiles; sin % con menos de {minl}. Optimar no cuenta.<br>
       <b>A vigilar</b>: operaciones abiertas que todavía no son pérdida.</p></div>
@@ -586,7 +587,8 @@ def pagina(d):
 </div>""".format(sem=sem, rango=RP.e(rango), preparada=RP.e(d["ahora"].strftime("%d/%m, %H:%M")), erp=RP.e(RP._hora(d["erp_ts"], d["ahora"].date())),
                   wms=RP.e(RP._hora(d["wms_ts"], d["ahora"].date())), resumen=" ".join(frases), tiles=tiles_html, etiquetas=etiquetas,
                   decisiones=decis, tabla=tabla, vigilar=vig or "<div><span>Nada abierto.</span><span></span></div>",
-                  minc=MIN_CONTADOS, mina=MIN_CONTADOS_ALM, minl=MIN_LINEAS, plazo=D.PLAZO_WMS_DIAS)
+                  minc=MIN_CONTADOS, mina=MIN_CONTADOS_ALM, minl=MIN_LINEAS, plazo=D.PLAZO_WMS_DIAS,
+                  como_se_valora=RP.e((lambda s: s[:1].upper() + s[1:])(d.get("como_se_valora") or D.AL_KARDEX)))
     return ('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Reporte gerencial · semana %d</title><style>%s%s%s</style></head><body>%s%s</body></html>'
             % (sem, RP.CSS, CSS, CSS_PROY, cuerpo, pagina_proyecciones(d)))
 

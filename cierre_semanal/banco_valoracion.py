@@ -1,0 +1,261 @@
+# -*- coding: utf-8 -*-
+"""
+banco_valoracion.py - Pruebas del cambio de valoracion (25/11/2026): el monto
+de un faltante es lo que costara su ajuste en el ERP, que es el CostoUltimo
+del maestro de articulos.
+
+  1. repartir_costos(): que es nuevo, que cambio y que salio (funcion pura), y
+     el maestro leido a medias.
+  2. cargar_costos(), con costos fabricados: guarda el anterior y desde cuando.
+  3. costo_de(): con «kardex», lo de siempre; con «maestro», el del maestro, y
+     el del kardex solo si el articulo no tiene costo en el maestro.
+  4. registrar(): lo abierto que la regla vuelve a ver se revalora; lo cerrado
+     guarda su monto.
+  5. Con la base de verdad y el interruptor prendido DENTRO de la transaccion:
+     la perdida abierta al kardex es la de antes, la linea de aviso dice la
+     diferencia, la llevan el gerencial del dia, su mensaje y el bot (no las
+     vistas de un almacen), los tres gerenciales dicen a que costo va, y en
+     dinero.faltantes lo abierto va al maestro y lo cerrado al kardex.
+  6. La linea sale hasta que queda enviado el primer gerencial del dia.
+
+Todo dentro de una transaccion que se deshace: no prende el interruptor, no
+manda nada y no deja nada escrito. No va al SIC. Con --pdf <ruta> deja ahi el
+gerencial del dia con la linea, para mirarlo.
+
+    python banco_valoracion.py
+"""
+import datetime as dt
+import sys
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+import base as B         # noqa: E402
+import cargar as C       # noqa: E402
+import dinero as D       # noqa: E402
+import direccion as DR   # noqa: E402
+import entrega as E      # noqa: E402
+import mensual as ME     # noqa: E402
+import pulso as P        # noqa: E402
+import reglas as R       # noqa: E402
+import reporte as RP     # noqa: E402
+
+sys.stdout.reconfigure(errors="replace")
+fallas = 0
+PDF = sys.argv[sys.argv.index("--pdf") + 1] if "--pdf" in sys.argv else None
+
+
+def debe(cond, msg):
+    global fallas
+    if not cond:
+        fallas += 1
+        print("  FALLO: " + msg)
+    else:
+        print("  ok  " + msg)
+
+
+def rd(x):
+    return "RD$ {:,.2f}".format(x)
+
+
+print("\n-- Que es nuevo, que cambio y que salio --")
+n, c, f = C.repartir_costos({"A": 1.0, "B": 2.5, "C": 3.0}, {"A": 1.0, "B": 2.0, "D": 9.0})
+debe(n == [("C", 3.0)] and c == [("B", 2.5, 2.0)] and f == ["D"], "C es nuevo, B cambio de 2.00 a 2.50 y D ya no tiene costo; A, igual, no se toca")
+debe(C.repartir_costos({"A": 1.00004}, {"A": 1.0}) == ([], [], []), "una diferencia de menos de un diezmilesimo no es un cambio")
+debe(C.repartir_costos({"A": 1.0}, {}) == ([("A", 1.0)], [], []), "la primera carga: todo es nuevo")
+try:
+    C.repartir_costos({"A": 1.0}, {"A": 1.0, "B": 2.0, "D": 9.0})
+    debe(False, "un maestro leido a medias se rechaza")
+except ValueError as e:
+    debe("no se toca" in str(e), "un maestro leido a medias (1 de 3) se rechaza: no borra los costos")
+
+print("\n-- La linea de aviso --")
+T = dt.datetime(2026, 11, 26, 9, 0)
+linea = D.texto_del_cambio(T, 1048424.42, 989346.00)
+debe(linea == "Cambió la valoración (26/11): un faltante abierto vale ahora lo que costará ajustarlo en el ERP. "
+              "Solo por eso la pérdida abierta baja RD$ 59,078. Lo cerrado no cambia.", "dice desde cuando, que cambio y cuanto baja la perdida solo por eso")
+debe("sube RD$ 250" in D.texto_del_cambio(T, 100.0, 350.0), "si la perdida sube, dice «sube» (y el monto no se parte del «RD$»)")
+debe("Solo por eso" not in D.texto_del_cambio(T, 100.0, 100.4) and "Solo por eso" not in D.texto_del_cambio(T),
+     "si cambia menos de RD$ 1, o no se sabe, no da el monto")
+
+ahora = dt.datetime.now().replace(microsecond=0)
+R._CACHE.clear()
+with B.conexion(autocommit=False) as con:
+    cur = con.cursor()
+    cur.execute(E.ESQUEMA)
+    real = {R._txt(r[0]): float(r[1]) for r in cur.execute("SELECT articulo_id, rd_costo FROM mod.costo_articulo").fetchall()}
+    debe(len(real) > 1000 and R.fuente_del_costo(cur) == R.FUENTE_KARDEX, "la base tiene el costo del maestro (%d articulos) y el interruptor esta en kardex" % len(real))
+
+    print("\n-- cargar_costos, con costos fabricados --")
+    # Dos articulos de verdad, con costo en el kardex y en el maestro, y de mas de RD$ 100: uno cambia de costo y otro lo pierde.
+    con_kardex = [R._txt(r[0]) for r in cur.execute("""
+        SELECT TOP 40 m.articulo_id FROM mod.costo_articulo m
+        WHERE m.rd_costo > 100 AND EXISTS (SELECT 1 FROM mod.fct_movimiento f WHERE f.articulo_id = m.articulo_id AND f.rd_costo > 0
+                                                AND f.borrado_en_origen_ts IS NULL)
+        ORDER BY m.articulo_id""").fetchall()]
+    art_c, art_f, art_n = con_kardex[0], con_kardex[1], "BANCO-VALORAC-1"
+    antes_c = cur.execute("SELECT rd_costo, desde_ts FROM mod.costo_articulo WHERE articulo_id = ?", art_c).fetchone()
+    otro = cur.execute("SELECT rd_costo, desde_ts, rd_costo_antes FROM mod.costo_articulo WHERE articulo_id = ?", con_kardex[2]).fetchone()
+    leidos = dict(real)
+    leidos[art_n] = 12.3456
+    leidos[art_c] = round(real[art_c] + 10, 4)
+    del leidos[art_f]
+    debe(C.cargar_costos(cur, leidos) == (1, 1, 1), "una carga con un articulo nuevo, uno que cambia y uno que pierde el costo: 1, 1 y 1")
+    fila = cur.execute("SELECT rd_costo, rd_costo_antes, desde_ts, leido_ts FROM mod.costo_articulo WHERE articulo_id = ?", art_c).fetchone()
+    debe(abs(float(fila[0]) - leidos[art_c]) < 0.00005 and abs(float(fila[1]) - real[art_c]) < 0.00005 and fila[2] == fila[3] and fila[2] > antes_c[1],
+         "el que cambia guarda su costo anterior (%s) y desde cuando tiene el nuevo (%s)" % (fila[1], fila[0]))
+    igual = cur.execute("SELECT rd_costo, desde_ts, rd_costo_antes, leido_ts FROM mod.costo_articulo WHERE articulo_id = ?", con_kardex[2]).fetchone()
+    debe(tuple(igual[:3]) == tuple(otro) and igual[3] == fila[3], "el que no cambia conserva su costo y su «desde»; solo se le anota que se volvio a leer")
+    debe(cur.execute("SELECT COUNT(*) FROM mod.costo_articulo WHERE articulo_id = ?", art_f).fetchone()[0] == 0
+         and abs(float(cur.execute("SELECT rd_costo FROM mod.costo_articulo WHERE articulo_id = ?", art_n).fetchone()[0]) - 12.3456) < 0.00005,
+         "el que pierde el costo en el maestro sale de la tabla; el nuevo entra")
+    cuantos = cur.execute("SELECT COUNT(*) FROM mod.costo_articulo").fetchone()[0]
+    try:
+        C.cargar_costos(cur, {art_c: 1.0})
+        debe(False, "un maestro leido a medias no se carga")
+    except SystemExit as e:
+        debe("no se toca" in str(e) and cur.execute("SELECT COUNT(*) FROM mod.costo_articulo").fetchone()[0] == cuantos,
+             "un maestro leido a medias no se carga y la tabla queda como estaba (el paso falla y lo dice)")
+
+    print("\n-- costo_de, con el interruptor en kardex --")
+    R._CACHE.clear()
+    debe(R.costo_de(cur, art_c) == R.costo_kardex(cur, art_c) and "costos_maestro" not in R._CACHE,
+         "apagado, el costo es el del ultimo movimiento del kardex y el maestro ni se lee")
+
+    print("\n-- costo_de, con el interruptor en maestro (dentro de la transaccion) --")
+    cur.execute("UPDATE ctl.parametro SET vigente_hasta = ? WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL", ahora)
+    cur.execute("""INSERT INTO ctl.parametro (clave, vigente_desde, valor, tipo, aprobado_por)
+                   VALUES ('valor.costo_fuente', ?, 'maestro', 'texto', 'banco')""", ahora)
+    R._CACHE.clear()
+    debe(R.fuente_del_costo(cur) == R.FUENTE_MAESTRO, "valor.costo_fuente = maestro")
+    debe(abs(R.costo_de(cur, art_c) - leidos[art_c]) < 0.00005 and abs(R.costo_de(cur, art_c) - R.costo_kardex(cur, art_c)) > 1,
+         "el costo es el del maestro (%s), no el del kardex (%s)" % (R.costo_de(cur, art_c), R.costo_kardex(cur, art_c)))
+    debe(R.costo_maestro(cur, art_f) is None and R.costo_de(cur, art_f) == R.costo_kardex(cur, art_f) and R.costo_de(cur, art_f) > 0,
+         "un articulo sin costo en el maestro cae al del kardex (%s)" % R.costo_de(cur, art_f))
+    debe(R.costo_de(cur, "NO-EXISTE-XYZ") is None and R.costo_de(cur, None) is None, "sin maestro y sin kardex no hay costo, y no se inventa")
+    cur.execute("UPDATE ctl.parametro SET valor = 'MAESTRO ' WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL")
+    R._CACHE.clear()
+    debe(R.fuente_del_costo(cur) == R.FUENTE_MAESTRO, "«MAESTRO », con mayusculas y un espacio, tambien lo prende")
+    cur.execute("UPDATE ctl.parametro SET valor = 'promedio' WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL")
+    R._CACHE.clear()
+    debe(R.fuente_del_costo(cur) == R.FUENTE_KARDEX, "un valor que no se entiende («promedio») deja lo de antes: kardex")
+    cur.execute("UPDATE ctl.parametro SET valor = 'maestro' WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL")
+    R._CACHE.clear()
+
+    print("\n-- registrar: lo abierto se revalora, lo cerrado guarda su monto --")
+    eid = R.abrir_ejecucion(cur, tipo="verificacion", modo="marcha_blanca")
+    sem = R._semana(dt.date.today())
+
+    def nace(doc, **k):
+        h = dict({"regla_id": "R05", "severidad": "B", "empresa": "DPE", "almacen_id": 101, "articulo_id": art_c, "documento_erp": doc,
+                  "semana_hecho": sem, "detalle": "prueba"}, **k)
+        R.registrar(cur, eid, h)
+        return cur.execute("""SELECT rd_impacto, costo_unitario, hallazgo_id, estado FROM aud.hallazgo
+                              WHERE regla_id = 'R05' AND documento_erp = ? AND articulo_id = ?""", doc, art_c).fetchone()
+
+    a = nace("BANCO-VALORAC-A", diferencia=-3.0)
+    b = nace("BANCO-VALORAC-B", diferencia=-3.0)
+    debe(abs(float(a[0]) - round(3 * leidos[art_c], 2)) < 0.01 and abs(float(a[1]) - leidos[art_c]) < 0.0001,
+         "nace valorado al costo del maestro: 3 x %s = %s" % (leidos[art_c], a[0]))
+    cur.execute("""UPDATE aud.hallazgo SET estado = 'Cerrada' WHERE hallazgo_id = ?""", b[2])
+    leidos[art_c] = round(real[art_c] + 25, 4)                       # el costo del maestro vuelve a cambiar
+    C.cargar_costos(cur, leidos)
+    R._CACHE.clear()
+    a2 = nace("BANCO-VALORAC-A", diferencia=-3.0)                    # la regla lo vuelve a ver
+    b2 = cur.execute("SELECT rd_impacto, costo_unitario, hallazgo_id, estado FROM aud.hallazgo WHERE hallazgo_id = ?", b[2]).fetchone()
+    debe(abs(float(a2[0]) - round(3 * leidos[art_c], 2)) < 0.01 and a2[3] == "Abierta", "el abierto, al volver a verlo, toma el costo nuevo: %s" % a2[0])
+    debe(float(b2[0]) == float(b[0]) and float(b2[1]) == float(b[1]) and b2[3] == "Cerrada", "el cerrado guarda el monto con que se cerro: %s" % b2[0])
+    cur.execute("DELETE FROM aud.hallazgo_evento WHERE hallazgo_id IN (?, ?)", a[2], b[2])
+    cur.execute("DELETE FROM aud.hallazgo WHERE hallazgo_id IN (?, ?)", a[2], b[2])
+
+    print("\n-- Con la base de verdad: lo abierto, antes y despues --")
+    C.cargar_costos(cur, real)                                       # el maestro de verdad otra vez
+    R._CACHE.clear()
+    semana = P.N.semana_actual(cur, ahora.date())
+    hs0 = P.anotar_naturaleza(cur, P.hallazgos_abiertos(cur, semana["id"]))
+    perdida0, vigilar0 = P.perdida(hs0), P.a_vigilar(hs0)
+    cerrado0 = cur.execute("""SELECT COUNT(*), SUM(ABS(ISNULL(rd_impacto, 0))) FROM aud.hallazgo
+                              WHERE estado NOT IN ('Abierta', 'Reabierta', 'En investigacion')""").fetchone()
+    # Lo que hara la proxima corrida de las reglas con cada hallazgo abierto que vuelva a ver: su diferencia por el costo de hoy.
+    tocados = cur.execute("""
+        UPDATE h SET rd_impacto = ROUND(ABS(h.diferencia) * m.rd_costo, 2), costo_unitario = m.rd_costo
+        FROM aud.hallazgo h JOIN mod.costo_articulo m ON m.articulo_id = h.articulo_id
+        WHERE h.estado IN ('Abierta', 'Reabierta', 'En investigacion') AND h.costo_unitario IS NOT NULL AND h.diferencia IS NOT NULL
+          AND ABS(ISNULL(h.rd_impacto, -1) - ROUND(ABS(h.diferencia) * h.costo_unitario, 2)) <= 0.02
+          AND ABS(h.costo_unitario - m.rd_costo) > 0.00005""").rowcount
+    hs1 = P.anotar_naturaleza(cur, P.hallazgos_abiertos(cur, semana["id"]))
+    perdida1, vigilar1 = P.perdida(hs1), P.a_vigilar(hs1)
+    al_kardex = P.perdida_al_kardex(cur, hs1)
+    cerrado1 = cur.execute("""SELECT COUNT(*), SUM(ABS(ISNULL(rd_impacto, 0))) FROM aud.hallazgo
+                              WHERE estado NOT IN ('Abierta', 'Reabierta', 'En investigacion')""").fetchone()
+    print("     hallazgos abiertos que cambian de monto: %d" % tocados)
+    print("     perdida abierta: %s  ->  %s   (%s)" % (rd(perdida0), rd(perdida1), rd(perdida1 - perdida0)))
+    print("     a vigilar:       %s  ->  %s   (%s)" % (rd(vigilar0), rd(vigilar1), rd(vigilar1 - vigilar0)))
+    debe(abs(al_kardex - perdida0) < 1.0, "la perdida «al ultimo costo del kardex», calculada despues del cambio, es la que habia antes (%s)" % rd(al_kardex))
+    debe(tuple(cerrado0) == tuple(cerrado1), "lo cerrado no cambia: %d hallazgos, %s" % (cerrado1[0], rd(float(cerrado1[1] or 0))))
+
+    print("\n-- La linea de aviso: quien la lleva --")
+    cambio = D.cambio_de_valoracion(cur)
+    debe(cambio == ahora, "hay un cambio que avisar, de las %s" % ahora.strftime("%H:%M"))
+    base = P.contexto(cur, ahora)
+    esperada = D.texto_del_cambio(ahora, al_kardex, perdida1)
+    debe(base["nota"] == esperada, "el contexto la trae con la diferencia de verdad")
+    print("     " + (base["nota"] or "(sin linea)"))
+    resumen, semana_txt = P._unir(P.armar_pulso(base)), P._unir(P.armar_ejecutivo(base))
+    debe(("ℹ️ " + P.esc(esperada)) in resumen and ("ℹ️ " + P.esc(esperada)) in semana_txt, "el bot la dice en «Inicio» y en «Semana»")
+    de_almacen = [P.vista(cur, base, f) for f in base["filtros"] if f["alms"]]
+    debe(de_almacen and all("ℹ️" not in P._unir(P.armar_pulso(v)) and "ℹ️" not in P._unir(P.armar_ejecutivo(v)) for v in de_almacen),
+         "las %d vistas de un solo almacen no la llevan (el monto es el de la perdida entera)" % len(de_almacen))
+    d = RP.datos(cur, ahora)
+    pagina = RP.portada(d)
+    debe(d["aviso_valor"] == esperada and ('<p class="cambio">%s</p>' % RP.e(esperada)) in pagina, "el gerencial del dia la lleva arriba, antes de las cifras")
+    debe("sin justificación, al costo del artículo en el ERP (lo cerrado, al último costo del kardex); los días" in pagina,
+         "y su pie dice a que costo va la perdida")
+    cap = E.caption_dia(d)
+    debe(cap.split("\n")[-1] == "ℹ️ " + esperada and cap.count("\n") == 3, "su mensaje la lleva en un cuarto renglon")
+    dd = DR.datos(cur, ahora)
+    debe("sin justificación. Al costo del artículo en el ERP (lo cerrado, al último costo del kardex).<br>" in DR.pagina(dd)
+         and "Cambió la valoración" not in E.caption_direccion(dd) and "Cambió la valoración" not in DR.pagina(dd),
+         "el gerencial de la semana dice a que costo va («Cómo se mide»); no repite la linea")
+    dm = ME.datos(cur, ahora, ME.mes_cerrado(cur, ahora))
+    debe("sin justificación, al costo del artículo en el ERP (lo cerrado, al último costo del kardex). <b>Exactitud</b>" in ME.pagina(dm),
+         "el gerencial del mes, tambien")
+    if PDF:
+        html_txt, top, top_perdida = RP.portada_que_cabe(d)
+        destino = RP.imprimir(html_txt, Path(PDF))
+        debe(RP.paginas(destino) == 1, "con la linea, el gerencial del dia sigue entrando en una hoja (%d renglones por tabla): %s" % (top, destino.name))
+
+    print("\n-- Los faltantes por asunto: lo abierto al maestro, lo cerrado al kardex --")
+    falt, _ = D.faltantes(cur, ahora.date())
+    ab, ce = [x for x in falt if x["abierto"]], [x for x in falt if not x["abierto"]]
+    debe(ab and all(abs(x["rd"] - x["cantidad"] * (R.costo_de(cur, x["codigo"]) or 0.0)) < 0.005 for x in ab),
+         "los %d abiertos valen lo que costara ajustarlos" % len(ab))
+    debe(ce and all(abs(x["rd"] - x["cantidad"] * (R.costo_kardex(cur, x["codigo"]) or 0.0)) < 0.005 for x in ce),
+         "los %d cerrados siguen al ultimo costo del kardex" % len(ce))
+    distintos = [x for x in ab if abs((R.costo_de(cur, x["codigo"]) or 0) - (R.costo_kardex(cur, x["codigo"]) or 0)) > 0.005]
+    print("     abiertos cuyo costo cambia: %d · faltantes sin resolver: %s (al kardex serian %s)" % (
+        len(distintos), rd(sum(x["rd"] for x in ab)), rd(sum(x["cantidad"] * (R.costo_kardex(cur, x["codigo"]) or 0.0) for x in ab))))
+
+    print("\n-- Hasta cuando sale la linea --")
+    E.anotar(cur, "pdf_dia", ahora - dt.timedelta(minutes=5), semana["id"], True, "banco: uno de antes del cambio")
+    E.anotar(cur, "pdf_dia", ahora + dt.timedelta(minutes=5), semana["id"], False, "banco: uno que n8n no recibio")
+    E.anotar(cur, "pdf_op", ahora + dt.timedelta(minutes=5), semana["id"], True, "banco: el operativo, que no lleva montos")
+    debe(D.cambio_de_valoracion(cur) == ahora, "un gerencial de antes del cambio, uno que no llego y el operativo no la apagan")
+    E.anotar(cur, "pdf_dia", ahora + dt.timedelta(minutes=6), semana["id"], True, "banco: el primero que sale")
+    debe(D.cambio_de_valoracion(cur) is None and P.contexto(cur, ahora)["nota"] is None, "cuando el primer gerencial del dia queda enviado, la linea no vuelve a salir")
+    debe(D.como_se_valora(cur) == D.AL_MAESTRO, "el pie de los gerenciales sigue diciendo a que costo va")
+    con.rollback()
+R._CACHE.clear()
+
+with B.conexion() as con:
+    cur = con.cursor()
+    queda = cur.execute("SELECT valor FROM ctl.parametro WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL").fetchall()
+    debe([R._txt(r[0]) for r in queda] == ["kardex"] and R.fuente_del_costo(cur) == R.FUENTE_KARDEX
+         and cur.execute("SELECT COUNT(*) FROM aud.hallazgo WHERE documento_erp LIKE 'BANCO-VALORAC-%'").fetchone()[0] == 0
+         and cur.execute("SELECT COUNT(*) FROM mod.costo_articulo WHERE articulo_id LIKE 'BANCO-%'").fetchone()[0] == 0
+         and cur.execute("SELECT COUNT(*) FROM aud.pulso WHERE texto LIKE 'banco: %'").fetchone()[0] == 0
+         and cur.execute("SELECT COUNT(*) FROM mod.costo_articulo").fetchone()[0] == len(real),
+         "el banco no deja nada escrito y el interruptor sigue en kardex")
+
+print("\n=== VALORACION: %s ===" % ("%d FALLOS" % fallas if fallas else "todo pasa"))
+sys.exit(1 if fallas else 0)

@@ -157,7 +157,7 @@ def datos(cur, ahora, mes=None):
     return {"ahora": ahora, "mes": mes, "fin": fin, "serie": serie, "actual": serie[-1], "previa": serie[-2], "abierta": abierta,
             "n_abiertos": len(abiertos), "valor": valor_total, "foto": foto, "por_alm": por_alm, "pesos": pesos[:TOP], "n_pesos": len(pesos),
             "top_pct": (100.0 * sum(x["rd"] for x in pesos[:TOP]) / total_mes) if total_mes else 0, "proy": proy,
-            "decisiones": dd["decisiones"], "erp_ts": erp_ts, "wms_ts": wms_ts,
+            "decisiones": dd["decisiones"], "erp_ts": erp_ts, "wms_ts": wms_ts, "como_se_valora": dd["como_se_valora"],
             "averias": sum(x["rd"] for x in ajs if mes <= x["fecha"] <= fin and x["clase"] == 19 and x["justificado"])}
 
 
@@ -261,12 +261,13 @@ def pagina(d):
     <h2>Por almacén <span>· {mes_txt}</span></h2>
     {tabla}
   </section>
-  <p class="aviso"><b>Pérdida</b>: lo que un conteo cerrado con ajuste encontró de menos (en el mes en que se midió por primera vez, con su última medición) y los ajustes negativos sin justificación, al último costo del kardex. <b>Exactitud</b>: productos contados cuyo último conteo del mes cuadró con el ERP (1 unidad o 2 %). <b>Compras en el WMS</b>: líneas de compra del ERP con recepción en el WMS; las de Optimar son traspasos y no cuentan.{averias}</p>
+  <p class="aviso"><b>Pérdida</b>: lo que un conteo cerrado con ajuste encontró de menos (en el mes en que se midió por primera vez, con su última medición) y los ajustes negativos sin justificación, {como_se_valora}. <b>Exactitud</b>: productos contados cuyo último conteo del mes cuadró con el ERP (1 unidad o 2 %). <b>Compras en el WMS</b>: líneas de compra del ERP con recepción en el WMS; las de Optimar son traspasos y no cuentan.{averias}</p>
   <footer><span>Cierre semanal ERP ↔ WMS · Reporte gerencial del mes. Las cifras de meses anteriores se recalculan con lo que se sabe hoy.</span><span>Página 1</span></footer>
 </div>""".format(Nombre=RP.e(nombre.capitalize()), dia_fin=d["fin"].day, mes_txt=RP.e(RP.MESES[mes.month - 1]),
                  preparada=RP.e(d["ahora"].strftime("%d/%m, %H:%M")), erp=RP.e(RP._hora(d["erp_ts"], d["ahora"].date())),
                  wms=RP.e(RP._hora(d["wms_ts"], d["ahora"].date())), resumen=" ".join(frases), tiles=tiles_html, etiquetas=etiquetas,
                  n_top=len(d["pesos"]), n_pesos=d["n_pesos"], top_pct=d["top_pct"], pesos=pesos, tabla=tabla,
+                 como_se_valora=RP.e(d.get("como_se_valora") or D.AL_KARDEX),
                  averias=(" Averías y vencidos dados de baja en el mes, justificados: %s." % RP.e(RP.rd_corto(d["averias"]))) if d["averias"] else "")
     return ('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Reporte gerencial · %s</title><style>%s%s%s%s</style></head><body>%s%s</body></html>'
             % (RP.e(nombre), RP.CSS, DR.CSS, DR.CSS_PROY, CSS, pagina1, pagina_proyecciones(d)))

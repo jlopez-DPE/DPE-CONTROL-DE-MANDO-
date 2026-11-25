@@ -72,8 +72,8 @@ EN_LINEA_BASE = {}     # regla -> True mientras la corrida que la estrena esta r
 _CACHE = {}        # por proceso: los costos, el ABC y el calendario no cambian dentro de una corrida
 
 
-def costo_de(cur, articulo):
-    """El ultimo costo unitario del articulo en el kardex (RD$), o None si nunca tuvo uno."""
+def costo_kardex(cur, articulo):
+    """El costo unitario del ultimo movimiento del articulo en el kardex (RD$), de cualquier clase, o None si nunca tuvo uno."""
     if "costos" not in _CACHE:
         _CACHE["costos"] = {P.cod(r[0]): float(r[1]) for r in cur.execute("""
             SELECT articulo_id, rd_costo FROM (
@@ -82,6 +82,46 @@ def costo_de(cur, articulo):
                 FROM mod.fct_movimiento WHERE rd_costo > 0 AND borrado_en_origen_ts IS NULL) x
             WHERE rn = 1""").fetchall()}
     return _CACHE["costos"].get(P.cod(articulo)) if articulo else None
+
+
+FUENTE_KARDEX, FUENTE_MAESTRO = "kardex", "maestro"
+
+
+def fuente_del_costo(cur):
+    """«maestro» o «kardex» (valor.costo_fuente). Lo que no sea «maestro» es «kardex»: ante un valor que no se entiende, lo de antes."""
+    if "fuente_costo" not in _CACHE:
+        valor = str(parametro(cur, "valor.costo_fuente", FUENTE_KARDEX) or "").strip().lower()
+        _CACHE["fuente_costo"] = FUENTE_MAESTRO if valor == FUENTE_MAESTRO else FUENTE_KARDEX
+    return _CACHE["fuente_costo"]
+
+
+def costo_maestro(cur, articulo):
+    """El CostoUltimo del articulo en el maestro del SIC, como lo dejo la ultima carga (mod.costo_articulo), o None si no tiene."""
+    if "costos_maestro" not in _CACHE:
+        _CACHE["costos_maestro"] = {P.cod(r[0]): float(r[1]) for r in cur.execute(
+            "SELECT articulo_id, rd_costo FROM mod.costo_articulo WHERE rd_costo > 0").fetchall()}
+    return _CACHE["costos_maestro"].get(P.cod(articulo)) if articulo else None
+
+
+def costo_de(cur, articulo):
+    """
+    Lo que cuesta una unidad del articulo (RD$), o None si no se sabe.
+
+    Decision de la direccion del 25/11/2026: el monto de un faltante es lo que
+    costara su ajuste en el SIC. El SIC le pone a un ajuste el CostoUltimo del
+    maestro de articulos, asi que con valor.costo_fuente = maestro el costo es
+    ese (mod.costo_articulo, que cargar.py refresca en cada vuelta); si el
+    articulo no tiene costo en el maestro, el del kardex. Con «kardex» (como
+    hasta ese dia) es el del ultimo movimiento, de cualquier clase: si lo
+    ultimo fue una compra, el precio de esa compra.
+    """
+    if not articulo:
+        return None
+    if fuente_del_costo(cur) == FUENTE_MAESTRO:
+        c = costo_maestro(cur, articulo)
+        if c is not None:
+            return c
+    return costo_kardex(cur, articulo)
 
 
 def abc_de(cur, articulo):
@@ -98,8 +138,8 @@ def registrar(cur, ejecucion_id, h):
     base (la primera corrida que la estrena), lo que nace es heredado.
 
     EL DINERO EN RIESGO (rd_impacto). Si la regla trae su monto, es ese. Si no,
-    son las unidades en juego (`en_riesgo` o, sin el, `diferencia`) al ultimo
-    costo del articulo en el kardex. Es lo que vale la mercancia cuya situacion
+    son las unidades en juego (`en_riesgo` o, sin el, `diferencia`) al costo
+    del articulo (costo_de). Es lo que vale la mercancia cuya situacion
     el ERP y el almacen no cuentan igual; no es una perdida confirmada. Diez
     diferencias de RD$ 100 no pesan lo que una de RD$ 1,500,000.
     """
@@ -493,8 +533,8 @@ def parametro(cur, clave, defecto):
 def residuo_fn(cur):
     """
     residuo(cantidad, articulo): True si la diferencia es un residuo, menos de
-    residuo.unidades (1) Y menos de residuo.rd (RD$ 500) al ultimo costo del
-    articulo en el kardex (sin costo conocido, basta la cantidad). Un residuo
+    residuo.unidades (1) Y menos de residuo.rd (RD$ 500) al costo del articulo
+    (costo_de; sin costo conocido, basta la cantidad). Un residuo
     no impide el cierre: queda como observacion (A).
 
     Decision del 05/10/2026: seis «criticos» de la semana eran 0.005, -0.005,

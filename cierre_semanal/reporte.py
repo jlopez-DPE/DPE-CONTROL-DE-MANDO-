@@ -272,6 +272,8 @@ def datos(cur, ahora):
             "vencidas": [a for a in acc if a["nivel"] >= 2], "por_area": sorted(por_area.items(), key=lambda kv: -kv[1][1]), "por_alm": por_alm,
             "espera": (n_esp, rd_esp, sorted(espera.items(), key=lambda kv: -kv[1][1])), "nuevas": (len(nuevas), sum(a["rd"] for a in nuevas)),
             "resueltas": _resueltas_hoy(cur, hoy), "erp_ts": erp_ts, "wms_ts": wms_ts,
+            # 25/11/2026: a que costo va la perdida (el pie) y, la primera vez despues del cambio, la linea que lo avisa.
+            "como_se_valora": D.como_se_valora(cur), "aviso_valor": base.get("nota"),
             "semana_txt": "Semana del %d al %d de %s" % (lunes_s.day, viernes_s.day, MESES[viernes_s.month - 1]) if lunes_s.month == viernes_s.month
             else "Semana del %d de %s al %d de %s" % (lunes_s.day, MESES[lunes_s.month - 1], viernes_s.day, MESES[viernes_s.month - 1])}
 
@@ -447,6 +449,8 @@ table.del-dia td.accion b, table.del-dia td.accion i { white-space: nowrap; over
 .cinco .rotulo { font-size: 7pt; color: var(--suave); text-transform: uppercase; letter-spacing: .07em; font-family: var(--f-titulo); }
 .cinco .valor { font-family: var(--f-titulo); font-weight: 600; font-size: 12.5pt; line-height: 1.2; margin-top: .4mm; }
 .cinco .nota { font-size: 7.4pt; color: var(--suave); }
+/* 25/11/2026: la linea que avisa de un cambio en como se valora (sale una vez). Azul de dato: no es un estado. */
+p.cambio { margin: 0; padding: 1.4mm 3mm; border-left: 1.2mm solid var(--dato); background: #eef2f6; font-size: 8.4pt; line-height: 1.35; }
 """
 
 
@@ -599,20 +603,22 @@ def portada(d, top=TOP, top_perdida=None):
     <div class="texto">{frase}<small>Lo del día: lo que se midió, nació o se resolvió {hoy_txt}, hasta la hora del corte.</small></div>
   </section>
 
-  <section class="cifras">{cifras}</section>
+  {aviso_valor}<section class="cifras">{cifras}</section>
   {perdida}
   <div class="dos-g">{vigilar}{resuelto}</div>
   {ajustes}
   {acumulado}
 
   <footer>
-    <span>Pérdida: lo que un conteo encontró de menos al medirlo por primera vez y los ajustes negativos sin justificación, al último costo del kardex; los días de una semana suman la pérdida de la semana. A vigilar: operaciones abiertas (compras sin registrar en el WMS, envíos, traslados) que todavía no son pérdida.</span>
+    <span>Pérdida: lo que un conteo encontró de menos al medirlo por primera vez y los ajustes negativos sin justificación, {como_se_valora}; los días de una semana suman la pérdida de la semana. A vigilar: operaciones abiertas (compras sin registrar en el WMS, envíos, traslados) que todavía no son pérdida.</span>
     <span>Página 1</span>
   </footer>
 </div>""".format(fecha=e(_fecha_larga(hoy)), que_mide="Solo lo de hoy" if x["desde"] == hoy else "Lo del %s al %s" % (
         x["desde"].strftime("%d/%m"), hoy.strftime("%d/%m")), corte=e(d["ahora"].strftime("%H:%M")), erp=e(_hora(d["erp_ts"], hoy)),
         wms=e(_hora(d["wms_ts"], hoy)), color=color, sello=e(sello), frase=" ".join(frases), hoy_txt=e(hoy_txt), cifras=cifras_html,
-        perdida=perdida, vigilar=vigilar, resuelto=resuelto, ajustes=ajustes, acumulado=acumulado)
+        perdida=perdida, vigilar=vigilar, resuelto=resuelto, ajustes=ajustes, acumulado=acumulado,
+        como_se_valora=e(d.get("como_se_valora") or D.AL_KARDEX),
+        aviso_valor='<p class="cambio">%s</p>\n  ' % e(d["aviso_valor"]) if d.get("aviso_valor") else "")
     return ('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Reporte gerencial · %s</title><style>%s%s</style></head>'
             '<body>%s</body></html>' % (e(hoy.strftime("%d/%m/%Y")), CSS, CSS_DIA, cuerpo))
 

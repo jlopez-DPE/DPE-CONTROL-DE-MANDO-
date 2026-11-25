@@ -407,6 +407,23 @@ def perdida(hs):
     return sum(c["rd"] for c in _casos_por(hs, D.PERDIDA))
 
 
+def perdida_al_kardex(cur, hs):
+    """
+    La perdida abierta si lo que se valora por costo siguiera al ultimo costo del kardex (25/11/2026): con ella se dice cuanto
+    cambio la perdida solo por el cambio de valoracion. Un renglon cuyo monto no es su diferencia por el costo de hoy trae el
+    monto de su regla, y ese no depende del costo: se queda como esta.
+    """
+    total = 0.0
+    for c in _casos_por(hs, D.PERDIDA):
+        for h in c["hs"]:
+            rd = abs(h.get("rd") or 0)
+            dif, hoy, kardex = h.get("diferencia"), N.R.costo_de(cur, h.get("articulo")), N.R.costo_kardex(cur, h.get("articulo"))
+            if dif is not None and hoy is not None and kardex is not None and abs(abs(dif) * hoy - rd) <= 0.02:
+                rd = round(abs(dif) * kardex, 2)
+            total += rd
+    return total
+
+
 def a_vigilar(hs):
     """Lo que hay que vigilar: operaciones abiertas que todavia no son perdida (compras sin registrar en el WMS, envios...)."""
     return sum(c["rd"] for c in _casos_por(hs, D.VIGILAR))
@@ -773,6 +790,14 @@ def _movimiento(ctx):
     return "Desde %s: 🆕 %s · ✅ %s" % (desde, N._plural(_n_casos(ctx["nuevos"]), "nuevo", "nuevos"), N._plural(ctx["resueltos"], "resuelto", "resueltos"))
 
 
+def _nota_de_valoracion(ctx):
+    """
+    La linea que avisa del cambio de valoracion (dinero.cambio_de_valoracion), mientras toque. Solo en la vista de todos los
+    almacenes: el monto que dice es el de la perdida entera, y junto a las cuentas de un solo almacen confundiria.
+    """
+    return ["", "ℹ️ " + esc(ctx["nota"])] if ctx.get("nota") and not _f(ctx)["alms"] else []
+
+
 def armar_pulso(ctx):
     """El pulso de media hora, para quien opera: la semana, su dinero y la operacion del dia."""
     a, ant = ctx["ahora"], ctx.get("anterior")
@@ -782,6 +807,7 @@ def armar_pulso(ctx):
         L.append("<i>A las %s había %s</i>" % (_hm(ant["ts"]), _sev(ant["b"], ant["a"])))
     if ctx.get("aviso"):
         L += ["", "⚠️ <b>OJO:</b> " + esc(ctx["aviso"])]
+    L += _nota_de_valoracion(ctx)
     return L + ["", _titulo_operacion(ctx)] + _operacion(ctx) + ["", _pie(ctx), "Toca un tema o un almacén para ver el detalle 👇"]
 
 
@@ -863,6 +889,7 @@ def armar_ejecutivo(ctx, mensaje=False):
     L.append(_movimiento(ctx))
     if ctx.get("aviso"):
         L += ["", "⚠️ <b>OJO:</b> " + esc(ctx["aviso"])]
+    L += _nota_de_valoracion(ctx)
     total = perdida(hs)
     if total >= 1:
         L += ["", "🔍 <b>De dónde sale la pérdida</b>"]
@@ -1095,7 +1122,10 @@ def contexto(cur, ahora, aviso=None, dia=False, fecha=None):
     abiertos = anotar_naturaleza(cur, hallazgos_abiertos(cur, semana["id"]))
     resueltos = resueltos_desde(cur, desde)
     erp_ts, wms_ts = edades(cur)
-    return {"ahora": ahora, "dia_op": dia_op, "filtro": TODOS, "filtros": filtros(cur), "semana": semana, "anterior": anterior,
+    # 25/11/2026: la linea que avisa del cambio de valoracion, hasta que sale el primer gerencial del dia posterior al cambio.
+    cambio = D.cambio_de_valoracion(cur)
+    nota = D.texto_del_cambio(cambio, perdida_al_kardex(cur, abiertos), perdida(abiertos)) if cambio else None
+    return {"ahora": ahora, "dia_op": dia_op, "filtro": TODOS, "filtros": filtros(cur), "semana": semana, "anterior": anterior, "nota": nota,
             "ops": operacion_del_dia(cur, dia_op), "det": detalle_del_dia(cur, dia_op), "abiertos": abiertos, "abiertos_todos": abiertos,
             "nuevos": [h for h in abiertos if h["detectado"] and h["detectado"] > desde], "resueltos": _n_casos(resueltos),
             # Las vistas por almacen no comparan contra el pulso anterior: cuentan desde que empezo el dia.

@@ -702,6 +702,74 @@ def cargar_articulos():
         derivar_fraccionable(cur)
 
 
+MINIMO_DEL_MAESTRO = 0.5      # si el SIC trae menos de la mitad de los costos que habia, es una lectura a medias: no se toca nada
+
+
+def repartir_costos(leidos, ya, minimo=MINIMO_DEL_MAESTRO):
+    """
+    Que hacer con mod.costo_articulo: (nuevos, cambian, fuera). leidos: {articulo: costo} del maestro de hoy, solo los que
+    tienen costo; ya: {articulo: costo} de la tabla. nuevos: [(articulo, costo)]; cambian: [(articulo, costo, el anterior)];
+    fuera: los que estaban y hoy no tienen costo. Si lo leido es menos de `minimo` de lo que habia, ValueError. Funcion pura.
+    """
+    if len(leidos) < minimo * len(ya):
+        raise ValueError("el maestro del SIC trajo %d articulos con costo y habia %d: no se toca mod.costo_articulo" % (len(leidos), len(ya)))
+    nuevos = sorted((a, c) for a, c in leidos.items() if a not in ya)
+    cambian = sorted((a, c, ya[a]) for a, c in leidos.items() if a in ya and abs(ya[a] - c) > 0.00005)
+    fuera = sorted(a for a in ya if a not in leidos)
+    return nuevos, cambian, fuera
+
+
+def cargar_costos(cur=None, leidos=None):
+    """
+    mod.costo_articulo: el CostoUltimo del maestro de articulos del SIC (25/11/2026). Es el costo que el SIC le pone a un
+    movimiento, tambien a un ajuste (ese dia, los 258 articulos con movimiento en diez dias lo llevaban): por eso es lo que
+    costara ajustar un faltante, y reglas.costo_de() lo usa cuando valor.costo_fuente = maestro. Los maestros de DPE y de
+    Optimar traen el mismo costo; se lee el de DPE, como el catalogo.
+
+    Guarda el costo de la ultima lectura y, cuando cambia, el anterior y desde cuando: un salto en el monto de lo abierto se
+    explica con esas dos columnas. Un articulo sin costo en el maestro (cero o vacio) no tiene fila: costo_de() cae entonces
+    al ultimo costo del kardex. Si el SIC contesta mucho menos de lo que habia no se toca nada y el paso falla: un maestro
+    leido a medias no borra los costos.
+
+    cur y leidos: los del banco (dentro de su transaccion, sin ir al SIC); sin ellos, lee el SIC y abre su conexion.
+    """
+    if leidos is None:
+        from src import sic
+        df = sic.consultar("SELECT a.ArticuloID art, a.CostoUltimo costo FROM {d}.dbo.TinvArticulos a WITH (NOLOCK)".format(d=DPE), DPE)
+        leidos = {}
+        for r in df.itertuples():
+            cod, c = _cod(r.art), _flo(r.costo)
+            if cod and c is not None and c > 0:
+                leidos[cod] = round(c, 4)
+    if cur is None:
+        with B.conexion() as con:
+            return cargar_costos(con.cursor(), leidos)
+    sello = dt.datetime.now().replace(microsecond=0)
+    ya = {_cod(r[0]): float(r[1]) for r in cur.execute("SELECT articulo_id, rd_costo FROM mod.costo_articulo").fetchall()}
+    try:
+        nuevos, cambian, fuera = repartir_costos(leidos, ya)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    cur.fast_executemany = True
+    for i in range(0, len(fuera), LOTE):
+        cur.executemany("DELETE FROM mod.costo_articulo WHERE articulo_id = ?", [(a,) for a in fuera[i:i + LOTE]])
+    for i in range(0, len(cambian), LOTE):
+        cur.executemany("UPDATE mod.costo_articulo SET rd_costo = ?, rd_costo_antes = ?, desde_ts = ? WHERE articulo_id = ?",
+                        [(c, antes, sello, a) for a, c, antes in cambian[i:i + LOTE]])
+    for i in range(0, len(nuevos), LOTE):
+        cur.executemany("INSERT INTO mod.costo_articulo (articulo_id, rd_costo, leido_ts, desde_ts) VALUES (?, ?, ?, ?)",
+                        [(a, c, sello, sello) for a, c in nuevos[i:i + LOTE]])
+    cur.execute("UPDATE mod.costo_articulo SET leido_ts = ?", sello)        # todo lo que queda se acaba de leer
+    n = cur.execute("SELECT COUNT(*) FROM mod.costo_articulo").fetchone()[0]
+    print("  mod.costo_articulo: %d articulos con costo en el maestro (%d nuevos, %d cambiaron, %d ya no tienen)"
+          % (n, len(nuevos), len(cambian), len(fuera)))
+    for a, c, antes in cambian[:5]:
+        print("    %s: de %.4f a %.4f" % (a, antes, c))
+    if len(cambian) > 5:
+        print("    ... y %d mas" % (len(cambian) - 5))
+    return len(nuevos), len(cambian), len(fuera)
+
+
 def derivar_fraccionable(cur=None, hasta=None):
     """
     es_fraccionable, derivado del kardex: 0 si en los ultimos 12 meses el
@@ -1787,6 +1855,8 @@ def diario():
         ("tareas de recepcion del WMS", cargar_recepciones_wms),
         ("clases de movimiento", cargar_clases),
         ("catalogo de articulos", cargar_articulos),
+        # 25/11/2026: el CostoUltimo del maestro, que es lo que costara ajustar un faltante (reglas.costo_de).
+        ("costo del maestro", cargar_costos),
         ("kardex del ERP", cargar_kardex),
         ("kardex al modelo", cargar_movimientos),
         ("revision del kardex", revisar_kardex),
