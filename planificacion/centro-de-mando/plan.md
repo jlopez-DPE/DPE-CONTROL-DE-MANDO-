@@ -2,7 +2,7 @@
 
 **Estado al 25/11/2026: el plan, la maqueta y `choques_fase0.md` tienen visto bueno.**
 
-- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 121, ya con las decisiones de esa tarde)
+- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 122, ya con las decisiones de esa tarde)
   y el cierre de la laptop publica en cada revisión. Falta lo que solo se puede mirar dentro del clon: está en «Cómo
   quedó M1».
 - M2, M3 y M4 no están programados. Al original no ha subido nada.
@@ -400,15 +400,18 @@ Lo decidió la dirección del proyecto, con M1 ya en el clon. Contesta las pregu
   aparte en cada portada, con cuántos son críticos y el avance de su tanda. La tanda existe desde que el cierre tiene
   fecha de arranque (`mando.fecha_arranque`): los casos de antes de esa fecha que seguían abiertos ese día. Mientras
   no la tenga, la portada dice «la tanda todavía no arranca». Por ese cambio el archivo es de formato 2.
-- **«Mantenimiento»:** solo el Admin, abajo y cerrada. Ahí están el estado del cargador, sus tres botones («Cargar
-  ahora», instalar o quitar el disparador), la señal del disparador y cuánto tardó en abrir la portada. La portada no
-  trae nada de eso: se le pide al servidor al abrir la sección.
+- **«Mantenimiento»:** solo el Admin, abajo y cerrada. Ahí están el estado del cargador, sus botones («Cargar ahora»,
+  instalar o quitar el disparador), la señal del disparador y cuánto tardó en abrir la portada. La portada no trae
+  nada de eso: se le pide al servidor al abrir la sección.
+- **«Cifras para el cotejo»** (en «Mantenimiento»): las cuentas de las cinco portadas como las tiene el WMS en ese
+  momento, sin casos ni productos, para copiarlas. Con ellas `cotejo_mando.py` compara las hojas de verdad con el
+  cierre de la misma revisión. Sirve en el clon y servirá el día del original.
 - **Lo que cuida el servidor en cada llamada:** el token, que el usuario siga activo, sus almacenes y su nivel (releídos de
   la hoja). A los niveles 1 a 3 no les manda ningún monto ni los topes.
 - **Pruebas:** `pruebas_wms/mando.test.js` (el servidor), `pruebas_wms/manual/mando_local.js` (las portadas en un navegador
   sin ventana, a 1440 y a 390 px), `cierre_semanal/banco_mando.py` y el cotejo de [cotejo_m1.md](cotejo_m1.md).
-- **En el clon desde el 25/11/2026:** implementación V40, versión 121 (la 120 fue la primera subida; la 121 lleva las
-  decisiones de la tarde). Antes de subir, el clon era igual, archivo por archivo, a su versión 118. Con M1 subió
+- **En el clon desde el 25/11/2026:** implementación V40, versión 122 (la 120 fue la primera subida; la 121 lleva las
+  decisiones de la tarde y la 122 agrega las cifras para el cotejo). Antes de subir, el clon era igual, archivo por archivo, a su versión 118. Con M1 subió
   también la línea del exportador del 24/11 (`WMS_Usuarios_Cambios` fuera de la copia), que estaba en el repositorio y
   no en el clon. No hizo falta ningún permiso nuevo de Google.
 - **La señal del disparador.** En cada disparo el cargador anota qué dijo la segunda manera de reconocerlo (la del
@@ -423,7 +426,8 @@ Lo decidió la dirección del proyecto, con M1 ya en el clon. Contesta las pregu
   4. Guardar un nivel en «Usuarios y roles» (crea la columna «Nivel») y pasar la copia del clon por la revisión del
      cierre.
   5. Con un archivo roto y con un dato de más de una hora: que la portada se quede con lo último bueno y que avise.
-  6. Repetir el cotejo con las hojas de verdad.
+  6. Repetir el cotejo con las hojas de verdad: «Cifras para el cotejo», copiar y pasarlas, justo después de una vuelta
+     del cierre.
 
 ## Preguntas abiertas
 

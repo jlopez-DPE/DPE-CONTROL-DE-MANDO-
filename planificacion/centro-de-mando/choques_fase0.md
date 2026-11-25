@@ -8,7 +8,7 @@ no mover y cuándo hay que hablar antes de subir.
 
 **Dónde está cada etapa (25/11/2026):**
 
-- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 121) y el cierre de la laptop publica en
+- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 122) y el cierre de la laptop publica en
   cada revisión. Lo que tocó de los archivos que ya existían está en la sección F, línea por línea.
 - **Al original no ha subido nada de M1.** Sube después de la primera tanda de la Fase 0 (sección G).
 - M2, M3 y M4 no están programados.
@@ -247,7 +247,7 @@ Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
   - Está en el repositorio desde el 24/11 (commit `c4e2f1f`) y en el clon desde el 25/11: subió con M1. En el original no.
   - No urge: el cierre ya ignora esa hoja. Pero es la misma línea que vas a tocar para `WMS_Auditoria`.
 
-**2. M1 completo (en el clon desde el 25/11/2026, versión 121). Espera a la primera tanda de la Fase 0:**
+**2. M1 completo (en el clon desde el 25/11/2026, versión 122). Espera a la primera tanda de la Fase 0:**
 
 | Qué | Archivos | De qué parte de la Fase 0 depende |
 |---|---|---|

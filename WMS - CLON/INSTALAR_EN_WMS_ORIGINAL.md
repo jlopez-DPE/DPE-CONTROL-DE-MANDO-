@@ -2628,8 +2628,9 @@ eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `AD
 
 ## 🧭 Centro de mando, M1 «Ver» (25/11/2026)
 
-Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @121**
-(commits `4f7fb86`, `5daa6c0` y `4026f43`; la @120 fue la primera subida y la @121 lleva las decisiones de esa tarde; con
+Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @122**
+(commits `4f7fb86`, `5daa6c0`, `4026f43` y `472220b`; la @120 fue la primera subida, la @121 lleva las decisiones de esa
+tarde y la @122 agrega las cifras para el cotejo; con
 ellas subió también la línea del exportador del 24/11, `c4e2f1f`). **Al original no va todavía:** sube después de la
 primera tanda de la Fase 0 y solo con «súbelo al original». Mientras el original se sirva sin cuenta, no se publican
 pérdidas caso por caso.
@@ -2649,6 +2650,9 @@ pérdidas caso por caso.
   los topes de firma. Los usuarios 1 y 2 (Admin) abren las cinco en lectura.
 - **«Mantenimiento»** (solo el Admin, abajo y cerrada): el estado del cargador, «Cargar ahora», instalar o quitar el
   disparador, la señal del disparador y cuánto tardó en abrir la portada. No toca ningún caso.
+- **«Cifras para el cotejo»** (en «Mantenimiento»): las cuentas de las cinco portadas como las tiene el WMS, sin
+  casos ni productos, en un cuadro para copiarlas. Se comparan con el cierre de la misma revisión:
+  `cierre_semanal\.venv\Scripts\python cierre_semanal\cotejo_mando.py --cifras <archivo con ese texto>`.
 - **«Usuarios y roles»** tiene el campo «Nivel» (1 a 6 o vacío), con su bitácora.
 - **El menú** tiene el título «Análisis», con Dashboard y Centro de mando. Los niveles 3 a 6 entran por su portada.
 - **M1 no consulta el SIC** y no escribe nada más que sus dos hojas, su estado y el nivel.
@@ -2688,6 +2692,8 @@ pérdidas caso por caso.
 3. A los cinco minutos, «Mantenimiento» debe decir «Disparador: instalado · corrió a las…» y «Señal del disparador:
    correcta». Ahí mismo dice cuánto tardó en abrir la portada: menos de 3 segundos.
 4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
+5. Para el cotejo con el cierre: justo después de una vuelta del cierre (a los 5 minutos ya cargó), «Cifras para el
+   cotejo», «Copiar», y pasarle el texto a quien mantiene el WMS.
 
 ### El día que suba al original (los pasos del dueño del WMS)
 
@@ -2713,13 +2719,13 @@ anota qué dijo esa segunda: por eso se puede comprobar aquí antes de llevarla 
 
 ### Cómo se prueba
 
-- `node --test pruebas_wms/mando.test.js` (25): el cargador (archivo bueno, igual, nuevo, roto, de otra versión, más
+- `node --test pruebas_wms/mando.test.js` (26): el cargador (archivo bueno, igual, nuevo, roto, de otra versión, más
   viejo), que solo cargue su disparador y qué dice su señal, un proyecto sin permiso de disparadores, sin sesión, sin
   nivel, cada nivel con su portada, el Admin con las cinco, otro almacén, el nivel 3 sin un solo monto ni tope en
   toda la respuesta, los críticos vencidos sin el rezago, la tanda, lo cargado con otro formato, el dato de más de
-  una hora, el exportador y el nivel con su bitácora.
-- `node pruebas_wms/manual/mando_local.js` (124): las portadas en un Edge sin ventana, con el servidor de verdad y el
+  una hora, las cifras para el cotejo, el exportador y el nivel con su bitácora.
+- `node pruebas_wms/manual/mando_local.js` (128): las portadas en un Edge sin ventana, con el servidor de verdad y el
   archivo del cierre, a 1440 y a 390 px; «Mantenimiento» cerrada, abierta y con el WMS recién subido; la tanda.
   Con `--fotos <carpeta>` guarda una foto por portada.
 - El cotejo de las cifras contra el cierre de la misma revisión (140): `planificacion/centro-de-mando/cotejo_m1.md`.
-- Suite completa (307) y bancos 130/49/114.
+- Suite completa (308) y bancos 130/49/114.
