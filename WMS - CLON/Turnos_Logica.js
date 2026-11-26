@@ -210,8 +210,8 @@ function turnosEsperaMinutos(llegadaMs, ahoraMs) {
 }
 
 // ── Lo pendiente de las OC ──────────────────────────────────────────────────
-function _turnosNum(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
-function _turnosR4(v) { return Math.round(v * 10000) / 10000; }
+function _turnosNum_(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function _turnosR4_(v) { return Math.round(v * 10000) / 10000; }
 
 /**
  * Lo pendiente por OC y master, en unidades del master.
@@ -235,14 +235,14 @@ function turnosCalcularPendiente(lineasOC, recs) {
   (lineasOC || []).forEach(function (l) {
     var master = String(l.masterId || l.articuloId).replace(/'/g, '').trim();
     var k = String(l.orden) + '|' + master;
-    var pend = (_turnosNum(l.cantidad) + _turnosNum(l.oferta)) - (_turnosNum(l.recCantidad) + _turnosNum(l.recOferta));
+    var pend = (_turnosNum_(l.cantidad) + _turnosNum_(l.oferta)) - (_turnosNum_(l.recCantidad) + _turnosNum_(l.recOferta));
     if (!porClave[k]) {
       porClave[k] = { orden: String(l.orden), fecha: String(l.fecha || ''), referencia: l.referencia || '', masterId: master,
                       descripcion: l.masterNombre || l.descripcion || '', umb: l.umb || '', articulos: [],
                       pendienteSIC: 0, reservado: 0, pendiente: 0, recs: [] };
       orden.push(k);
     }
-    porClave[k].pendienteSIC += Math.max(0, pend) * (_turnosNum(l.factor) || 1);
+    porClave[k].pendienteSIC += Math.max(0, pend) * (_turnosNum_(l.factor) || 1);
     if (porClave[k].articulos.indexOf(String(l.articuloId)) < 0) porClave[k].articulos.push(String(l.articuloId));
   });
   var resto = {};
@@ -254,9 +254,9 @@ function turnosCalcularPendiente(lineasOC, recs) {
       if (rec.entradaERP || String(rec.estadoLogistica || '').trim() === 'Exportado ERP') return;
       (rec.lineas || []).forEach(function (ln) {
         var master = String(ln.masterId).replace(/'/g, '').trim();
-        var recibido = (ln.recibido === null || ln.recibido === undefined || ln.recibido === '') ? null : _turnosNum(ln.recibido);
-        var queda = recibido !== null ? recibido : _turnosNum(ln.esperado);
-        var ocs = (ln.ordenes || []).map(function (o) { return { orden: String(o.orden), cantidad: (o.cantidad === undefined || o.cantidad === null || o.cantidad === '') ? null : _turnosNum(o.cantidad) }; })
+        var recibido = (ln.recibido === null || ln.recibido === undefined || ln.recibido === '') ? null : _turnosNum_(ln.recibido);
+        var queda = recibido !== null ? recibido : _turnosNum_(ln.esperado);
+        var ocs = (ln.ordenes || []).map(function (o) { return { orden: String(o.orden), cantidad: (o.cantidad === undefined || o.cantidad === null || o.cantidad === '') ? null : _turnosNum_(o.cantidad) }; })
           .filter(function (o) { return porClave[o.orden + '|' + master]; })
           .sort(function (a, b) { return porClave[a.orden + '|' + master].fecha.localeCompare(porClave[b.orden + '|' + master].fecha) || a.orden.localeCompare(b.orden); });
         ocs.forEach(function (o) {
@@ -276,9 +276,9 @@ function turnosCalcularPendiente(lineasOC, recs) {
 
   return orden.map(function (k) {
     var f = porClave[k];
-    f.pendienteSIC = _turnosR4(f.pendienteSIC);
-    f.reservado = _turnosR4(f.reservado);
-    f.pendiente = _turnosR4(Math.max(0, f.pendienteSIC - f.reservado));
+    f.pendienteSIC = _turnosR4_(f.pendienteSIC);
+    f.reservado = _turnosR4_(f.reservado);
+    f.pendiente = _turnosR4_(Math.max(0, f.pendienteSIC - f.reservado));
     return f;
   });
 }
@@ -447,9 +447,9 @@ function turnosVentanaDias(ventanas, proveedorId) {
 function turnosLineasDesdeSQL(rows) {
   return (rows || []).map(function (r) {
     var l = { orden: String(r.OrdenID), fecha: String(r.Fecha || '').substring(0, 10), referencia: r.ReferenciaID == null ? '' : String(r.ReferenciaID),
-              articuloId: String(r.ArticuloID), masterId: String(r.MasterID), factor: _turnosNum(r.Factor) || 1,
+              articuloId: String(r.ArticuloID), masterId: String(r.MasterID), factor: _turnosNum_(r.Factor) || 1,
               descripcion: r.Descripcion || '', masterNombre: r.MasterNombre || '', umb: r.UMB || '',
-              cantidad: _turnosNum(r.Cantidad), oferta: _turnosNum(r.Oferta), recCantidad: _turnosNum(r.RecCantidad), recOferta: _turnosNum(r.RecOferta) };
+              cantidad: _turnosNum_(r.Cantidad), oferta: _turnosNum_(r.Oferta), recCantidad: _turnosNum_(r.RecCantidad), recOferta: _turnosNum_(r.RecOferta) };
     if (r.ProveedorID !== undefined) {
       l.proveedorId = String(r.ProveedorID == null ? '' : r.ProveedorID).trim();
       l.proveedorNombre = String(r.ProveedorNombre == null ? '' : r.ProveedorNombre).replace(/\s+/g, ' ').trim();
@@ -482,7 +482,7 @@ function turnosArmarProveedores(resumen, lineasRecientes, hoyISO, ventanas) {
     if (!pid) return;
     prov[pid] = { id: pid, nombre: String(r.ProveedorNombre == null ? '' : r.ProveedorNombre).replace(/\s+/g, ' ').trim() || ('Proveedor ' + pid),
                   rnc: String(r.RNC == null ? '' : r.RNC).trim(), ocs: parseInt(r.OCs, 10) || 0, lineas: parseInt(r.Lineas, 10) || 0,
-                  unidades: _turnosR4(_turnosNum(r.Unidades)), esperadas: {} };
+                  unidades: _turnosR4_(_turnosNum_(r.Unidades)), esperadas: {} };
   });
   (lineasRecientes || []).forEach(function (l) {
     var pend = (l.cantidad + l.oferta) - (l.recCantidad + l.recOferta);
@@ -504,7 +504,7 @@ function turnosArmarProveedores(resumen, lineasRecientes, hoyISO, ventanas) {
       .map(function (e) {
         var prods = e.productos.slice().sort(function (a, b) { return b.cantidad - a.cantidad; });
         return { orden: e.orden, fecha: e.fecha, dias: e.dias,
-                 productos: prods.slice(0, 3).map(function (x) { return { articulo: x.articulo, nombre: x.nombre, cantidad: _turnosR4(x.cantidad), umb: x.umb }; }),
+                 productos: prods.slice(0, 3).map(function (x) { return { articulo: x.articulo, nombre: x.nombre, cantidad: _turnosR4_(x.cantidad), umb: x.umb }; }),
                  mas: Math.max(0, prods.length - 3) };
       });
     return { id: p.id, nombre: p.nombre, rnc: p.rnc, ocs: p.ocs, lineas: p.lineas, unidades: p.unidades, esperadas: esperadas };
@@ -537,7 +537,7 @@ function turnosOcsParaImprimir(lineas, enlaces, q, tope) {
 // ── Corte 1.1: lo que va y viene del servicio además de los turnos ──────────
 function turnosEstadoCodigo(estado) { return TURNOS_ESTADO_CODIGO[String(estado || '').trim()] || ''; }
 
-function _turnosISO(v) {
+function _turnosISO_(v) {
   if (v instanceof Date) return isNaN(v.getTime()) ? null : v.toISOString();
   if (!v) return null;
   var d = new Date(String(v).replace(' ', 'T'));
@@ -558,7 +558,7 @@ function turnosCargaSincronizar(objetos, fechas) {
     var alm = String(o.Almacen || '').replace(/^'/, '').trim();
     (cola[alm] = cola[alm] || []).push({
       servicio_id: sid, wms_id: String(o.TurnoID || ''), estado: turnosEstadoCodigo(o.Estado),
-      atencion_inicio: _turnosISO(o.AtencionInicio), atencion_fin: _turnosISO(o.AtencionFin), salida: _turnosISO(o.HoraSalida),
+      atencion_inicio: _turnosISO_(o.AtencionInicio), atencion_fin: _turnosISO_(o.AtencionFin), salida: _turnosISO_(o.HoraSalida),
       proveedor_id: String(o.ProveedorID || '').replace(/^'/, '').trim() || null, proveedor_nombre: String(o.ProveedorNombre || '').trim() || null
     });
   });
@@ -569,18 +569,18 @@ function turnosCargaSincronizar(objetos, fechas) {
 function turnosEvento(o, tipo, hora, usuarioId, extra) {
   var sid = String(o.ServicioID || '').replace(/^'/, '').trim();
   if (!sid) return null;
-  var e = { turno_id: sid, tipo: tipo, hora: _turnosISO(hora || new Date()), usuario: String(usuarioId || ''), wms_id: String(o.TurnoID || ''), origen: 'wms' };
+  var e = { turno_id: sid, tipo: tipo, hora: _turnosISO_(hora || new Date()), usuario: String(usuarioId || ''), wms_id: String(o.TurnoID || ''), origen: 'wms' };
   if (extra && extra.proveedorId) { e.proveedor_id = String(extra.proveedorId); e.proveedor_nombre = String(extra.proveedorNombre || ''); }
   // El tamaño de la REC (líneas y unidades esperadas): con él la recalibración conserva la escalera por unidades con datos reales.
-  if (extra && extra.lineas != null) { e.lineas = Number(extra.lineas) || 0; e.unidades = _turnosR4(Number(extra.unidades) || 0); }
+  if (extra && extra.lineas != null) { e.lineas = Number(extra.lineas) || 0; e.unidades = _turnosR4_(Number(extra.unidades) || 0); }
   return e;
 }
 
 /** Líneas y unidades esperadas de los items que van a crearTareaConteo (para el evento «atendido»). */
 function turnosTamanoREC(items) {
   var unidades = 0;
-  (items || []).forEach(function (i) { unidades += _turnosNum(i.cantidadEsperada); });
-  return { lineas: (items || []).length, unidades: _turnosR4(unidades) };
+  (items || []).forEach(function (i) { unidades += _turnosNum_(i.cantidadEsperada); });
+  return { lineas: (items || []).length, unidades: _turnosR4_(unidades) };
 }
 
 /**
