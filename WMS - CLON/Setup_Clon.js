@@ -121,7 +121,7 @@ function prepararClon() {
   var copiadas = 0, vacias = [];
   CLON_HOJAS.forEach(function (nombre) {
     try {
-      var n = _clonCopiarHoja(origen, destino, nombre);
+      var n = _clonCopiarHoja_(origen, destino, nombre);
       if (n === null) { vacias.push(nombre + ' (no está en el origen)'); return; }
       log.push(nombre + ': ' + n + ' filas');
       copiadas++;
@@ -155,7 +155,7 @@ function prepararClon() {
  *
  * Devuelve el numero de filas copiadas, o null si la hoja no esta en el origen.
  */
-function _clonCopiarHoja(origen, destino, nombre) {
+function _clonCopiarHoja_(origen, destino, nombre) {
   var hOrigen = origen.getSheetByName(nombre);
   if (!hOrigen) { return null; }
 
