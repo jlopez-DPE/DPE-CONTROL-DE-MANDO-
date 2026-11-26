@@ -209,7 +209,7 @@ function enviarReporteTransito(sucursalId, emailOpcional) {
     let destinatarios = [];
     
     if (emailOpcional && emailOpcional.includes('@')) destinatarios.push(emailOpcional);
-    else destinatarios = getEmailsPorAlmacen(sucursalId);
+    else destinatarios = getEmailsPorAlmacen_(sucursalId);
       
     if (destinatarios.length === 0) return { success: false, msg: "Sin destinatarios configurados." };
 

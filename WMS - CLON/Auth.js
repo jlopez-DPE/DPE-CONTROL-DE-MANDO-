@@ -905,7 +905,7 @@ function getPermisosUsuario(usuarioId) {
  * Obtiene los emails de los usuarios para notificaciones.
  * CORREGIDO: Busca específicamente la columna 'EmailNotificacion'.
  */
-function getEmailsPorAlmacen(almacenId) {
+function getEmailsPorAlmacen_(almacenId) {
   const ss = getWmsSheet();
   const hoja = ss.getSheetByName('WMS_Usuarios');
   if (!hoja) {

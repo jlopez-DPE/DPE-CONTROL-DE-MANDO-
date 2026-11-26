@@ -591,7 +591,7 @@ test('quien llega nuevo escribe su correo, recibe el código y al usarlo nace su
   assert.strictEqual(w.entrar('ana.nueva@prueba.test', 'ClaveDeAna123').user.id, 'DPE30', 'después entra con su correo');
   assert.strictEqual(w.entrar('dpe30', 'ClaveDeAna123').user.id, 'DPE30', 'o con su usuario');
   igual(w.gas.ctx.accesoRestablecerClave('ana.nueva@prueba.test', codigo, 'OtraClave456'), { success: false, msg: CODIGO_MALO }, 'el código no sirve dos veces');
-  assert.ok(!w.gas.ctx.getEmailsPorAlmacen('101').includes('ana.nueva@prueba.test'), 'no empieza a recibir los avisos del almacén');
+  assert.ok(!w.gas.ctx.getEmailsPorAlmacen_('101').includes('ana.nueva@prueba.test'), 'no empieza a recibir los avisos del almacén');
   igual(w.gas.ctx.getPermisosUsuario('DPE30'), ['101', '102']);
 });
 
@@ -866,7 +866,7 @@ test('las columnas del acceso se agregan una sola vez, al final, sin mover las q
   w.gas.ctx.accesoSolicitarCodigo('30');
   igual(w.hoja.v[0], CABECERA.concat(['ClaveSalV1', 'ClaveHashV1', 'CodigoHash', 'CodigoExpira', 'CodigoIntentos', 'BloqueoHasta', 'CorreoAcceso', 'EmpleadoSIC']));
   igual(w.gas.ctx.getPermisosUsuario('7'), ['101', '102'], 'lo que lee la hoja por posición sigue igual');
-  igual(w.gas.ctx.getEmailsPorAlmacen('202').sort(), ['compartido@prueba.test', 'dos@prueba.test']);
+  igual(w.gas.ctx.getEmailsPorAlmacen_('202').sort(), ['compartido@prueba.test', 'dos@prueba.test']);
 });
 
 test('desde el navegador solo se pueden llamar las cinco funciones del acceso', () => {

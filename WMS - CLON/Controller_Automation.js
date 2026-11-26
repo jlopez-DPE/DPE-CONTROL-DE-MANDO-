@@ -427,12 +427,12 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
       if (sucursalTarget.includes(',')) {
           const sucs = sucursalTarget.split(',');
           sucs.forEach(s => {
-              const mails = getEmailsPorAlmacen(s.trim());
+              const mails = getEmailsPorAlmacen_(s.trim());
               destinatarios = [...destinatarios, ...mails];
           });
           destinatarios = [...new Set(destinatarios)]; // Eliminar duplicados
       } else {
-          destinatarios = getEmailsPorAlmacen(sucursalTarget);
+          destinatarios = getEmailsPorAlmacen_(sucursalTarget);
       }
       Logger.log(`📧 Reporte ${tipoReporte}: Enviando a equipo sucursal ${sucursalTarget} (${destinatarios.length} dest.)`);
   }

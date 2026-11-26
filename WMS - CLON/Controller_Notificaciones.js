@@ -8,7 +8,7 @@
 
 // --- 1. NOTIFICACIÓN DE CREACIÓN (Recepción / Cíclico) ---
 function notificarCreacionTarea(tipo, id, referencia, almacen, usuarioCreador) {
-  const destinatarios = getEmailsPorAlmacen(almacen);
+  const destinatarios = getEmailsPorAlmacen_(almacen);
   
   // Debug para verificar envío
   console.log(`Intentando notificar a: ${destinatarios.length} personas. Almacén: ${almacen}`);
@@ -56,7 +56,7 @@ function notificarCreacionTarea(tipo, id, referencia, almacen, usuarioCreador) {
 
 // --- 2. NOTIFICACIÓN DE CIERRE (Reporte con Historial) ---
 function notificarCierreConteo(conteoId, almacen, esCierreFinal) {
-  const destinatarios = getEmailsPorAlmacen(almacen);
+  const destinatarios = getEmailsPorAlmacen_(almacen);
   if (destinatarios.length === 0) return;
 
   const hiloReportes = construirHiloReportes(conteoId); 
@@ -448,7 +448,7 @@ function generarHtmlReporteTransito(items, sucursalId) {
  * Confirma recepción física, fotos y documentos.
  */
 function notificarRecepcionFisica(recepcionId, almacenId, transporte, docs, nombreUsuario, items, fotosUrls) {
-  const destinatarios = getEmailsPorAlmacen(almacenId);
+  const destinatarios = getEmailsPorAlmacen_(almacenId);
   if (destinatarios.length === 0) return;
 
   // Construir filas de la tabla de items
@@ -566,7 +566,7 @@ function notificarRecepcionFisica(recepcionId, almacenId, transporte, docs, nomb
  * Reporte Final con Comparativa OC vs Real.
  */
 function notificarCierreFinalRecepcion(recepcionId, almacenId, conciliacion, items, usuarioAccion) {
-  const destinatarios = getEmailsPorAlmacen(almacenId);
+  const destinatarios = getEmailsPorAlmacen_(almacenId);
   if (destinatarios.length === 0) return;
 
   let totalEsperado = 0;
