@@ -464,10 +464,11 @@ var SESION_VENCIDA = 'Tu sesión venció. Vuelve a entrar.';
 var SESION_SIN_PERMISO = 'No tienes permiso para esto.';
 
 /**
- * La sesión de un token, o null (sin token, sesión vencida, usuario que ya no existe o está inactivo). No lanza.
- * Devuelve {id, nombre, rol, almacenes, vistas, moneda, ia, nivel, token, usuario, L, fila}:
+ * La sesión de un token, o null (sin token, sesión vencida, usuario que ya no existe o está inactivo).
+ * Devuelve {id, nombre, rol, almacenes, vistas, moneda, ia, nivel, token, usuario}:
  *   rol en mayúsculas; almacenes y vistas como listas de texto; moneda e ia, lo que la hoja dice HOY;
- *   usuario, el objeto que recibe el navegador al entrar (sin clave ni huellas); L y fila, la hoja ya leída y su fila.
+ *   usuario, el objeto que recibe el navegador al entrar (sin clave ni huellas).
+ * Si la hoja no se puede leer, lanza el error de la hoja: eso no es una sesión vencida.
  */
 function _sesionLeer_(token) {
   token = String(token == null ? '' : token);
@@ -475,24 +476,37 @@ function _sesionLeer_(token) {
   var cache = CacheService.getScriptCache(), llave = 'wms_tok_' + token, c = null;
   try { var raw = cache.get(llave); c = raw ? JSON.parse(raw) : null; } catch (e) { c = null; }
   if (!c || !c.id) return null;
-  var L = _accesoLibro_();
+  var L = _sesionLibro_();
   var fila = L ? _accesoFilaDeId_(L, c.id) : -1;
-  if (fila < 1 || !_accesoActivo_(L.data[fila][5])) {
-    try { cache.remove(llave); } catch (e) {}                 // la sesión de quien ya no puede entrar deja de servir
-    return null;
-  }
+  // Un usuario que ya no está o está inactivo no tiene sesión. NO se borra lo guardado: si la hoja se leyó mal un
+  // momento, no se saca a nadie del WMS a mitad del turno; y a quien de verdad lo desactivaron se le rechaza en cada llamada.
+  if (fila < 1 || !_accesoActivo_(L.data[fila][5])) return null;
   var u = _accesoUsuario_(L, fila, token);
   // Renovar: 6 horas desde esta llamada, y con lo que la hoja dice hoy. La llave y el campo «id» no cambian nunca.
   try {
     cache.put(llave, JSON.stringify({ id: u.id, verMoneda: u.verMoneda, verIA: u.verIA, almacenes: u.almacenes }), ACCESO_SESION_S);
   } catch (e) { /* si la caché no deja renovar, la sesión sigue hasta que venza: no es motivo para rechazar */ }
-  var s = { id: u.id, nombre: String(u.name == null || u.name === '' ? u.id : u.name), rol: String(u.rol || '').toUpperCase().trim(),
-            almacenes: (u.almacenes || []).map(String), vistas: u.vistas || [], moneda: u.verMoneda === true, ia: u.verIA === true,
-            nivel: u.nivel || 0, token: token, usuario: u };
-  // La hoja leída trae la columna de las claves: va escondida, para que nunca viaje si alguien devuelve la sesión por error.
-  Object.defineProperty(s, 'L', { value: L, enumerable: false });
-  Object.defineProperty(s, 'fila', { value: fila, enumerable: false });
-  return s;
+  return { id: u.id, nombre: String(u.name == null || u.name === '' ? u.id : u.name), rol: String(u.rol || '').toUpperCase().trim(),
+           almacenes: (u.almacenes || []).map(String), vistas: u.vistas || [], moneda: u.verMoneda === true, ia: u.verIA === true,
+           nivel: u.nivel || 0, token: token, usuario: u };
+}
+
+/**
+ * WMS_Usuarios para la sesión: todo MENOS la columna de la clave (la C). Esa solo la lee el acceso, al entrar y al
+ * cambiar la clave. Son dos lecturas (de la A a la B, y de la D al final) armadas con la forma de _accesoLibro_, con la
+ * C vacía: así las columnas siguen en su puesto de siempre.
+ */
+function _sesionLibro_() {
+  var hoja = getWmsSheet().getSheetByName(SHEET_USUARIOS);
+  if (!hoja) return null;
+  var filas = hoja.getLastRow(), cols = hoja.getLastColumn();
+  if (filas < 1) return null;
+  var ab = hoja.getRange(1, 1, filas, 2).getValues();
+  var resto = cols > 3 ? hoja.getRange(1, 4, filas, cols - 3).getValues() : [];
+  var data = ab.map(function (r, i) { return [r[0], r[1], ''].concat(resto[i] || []); });
+  var L = { data: data, enc: (data[0] || []).map(function (h) { return String(h).toUpperCase().trim(); }) };
+  L.col = function (n) { return L.enc.indexOf(String(n).toUpperCase()); };
+  return L;
 }
 
 /**

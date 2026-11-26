@@ -29,7 +29,11 @@ function wms() {
     ['12', 'Compras Cuatro', 'clave-de-prueba-12', 202, 'COMPRAS', true, 'logistica', '', '', '', 4],
     ['15', '', 'clave-de-prueba-15', 101102, 'ALMACEN', true, '', '', '', '', ''],
   ]);
-  const w = { gas, hoja, ahora: T0 };
+  // Qué columnas de la hoja de usuarios se leen: [desde, hasta], como en las pruebas del manual.
+  const leidas = [], rango = hoja.getRange.bind(hoja), todo = hoja.getDataRange.bind(hoja);
+  hoja.getRange = (f, c, nf, nc) => { leidas.push([c, c + (nc || 1) - 1]); return rango(f, c, nf, nc); };
+  hoja.getDataRange = () => { leidas.push([1, hoja.getLastColumn()]); return todo(); };
+  const w = { gas, hoja, leidas, ahora: T0 };
   gas.reloj = () => w.ahora;
   gas.ctx.__ahora = () => w.ahora;
   gas.correr('_accesoAhora_ = function () { return __ahora(); };');
@@ -94,15 +98,27 @@ test('se renueva con cada uso: vence a las 6 horas de no usarla, no a las 6 de h
   assert.strictEqual(w.leer(quieta), null);
 });
 
-test('un usuario desactivado pierde la sesión al instante, y ese token ya no sirve', () => {
+test('un usuario desactivado pierde la sesión al instante; si la hoja se lee mal un momento, nadie queda fuera', () => {
   const w = wms();
   const t = w.abrir('7');
   assert.ok(w.leer(t));
   w.fila('7')[5] = false;
-  assert.strictEqual(w.leer(t), null, 'desactivado: sin sesión');
-  assert.strictEqual(w.guardada(t), null, 'y su sesión guardada se borra');
+  assert.strictEqual(w.leer(t), null, 'desactivado: sin sesión, en cada llamada');
+  assert.throws(() => w.sesion(t), VENCIDA);
+  assert.ok(w.guardada(t), 'lo guardado no se borra: si fue un error y lo reactivan, sigue trabajando sin volver a entrar');
   w.fila('7')[5] = true;
-  assert.strictEqual(w.leer(t), null, 'aunque lo vuelvan a activar, tiene que entrar otra vez');
+  assert.strictEqual(w.leer(t).id, '7');
+  // La hoja de usuarios vacía un instante (un mal rato de Sheets): esa llamada no pasa, pero la sesión no se pierde.
+  const filas = w.hoja.v.splice(1);
+  assert.strictEqual(w.leer(t), null, 'sin usuarios a la vista, esa llamada no pasa');
+  w.hoja.v.push(...filas);
+  assert.strictEqual(w.leer(t).id, '7', 'y a la siguiente, sigue dentro');
+  // Si la hoja no se deja leer, sale ESE error: no se le dice a la persona que su sesión venció.
+  const leer = w.hoja.getRange;
+  w.hoja.getRange = () => { throw new Error('Servicio no disponible: Hojas de cálculo'); };
+  assert.throws(() => w.leer(t), { message: 'Servicio no disponible: Hojas de cálculo' });
+  w.hoja.getRange = leer;
+  assert.strictEqual(w.leer(t).id, '7');
   assert.strictEqual(w.leer(w.abrir('9')), null, 'un usuario inactivo no tiene sesión aunque alguien le guarde una');
   for (const inactivo of ['NO', 'FALSE', 0, '', 'inactivo']) {
     const otra = w.abrir('ADM');
@@ -127,13 +143,17 @@ test('_sesion_: el permiso de pantalla y el almacén se comprueban aquí; ADMIN 
   assert.throws(() => w.sesion('nada', 'recepcion', '101'), VENCIDA, 'sin sesión, lo primero que se dice es que venció');
 });
 
-test('nada de lo que se puede devolver al navegador trae la clave', () => {
+test('la sesión nunca lee la columna de la clave, y nada de lo que devuelve la trae', () => {
   const w = wms();
-  const s = w.cruda(w.abrir('7'));
-  const viaja = JSON.stringify(s);
-  assert.ok(!/clave-de-prueba/.test(viaja), 'la sesión, como viajaría, no trae ninguna clave');
+  const t = w.abrir('7');
+  w.leidas.length = 0;
+  const s = w.cruda(t);
+  w.sesion(t, 'recepcion', '101');
+  w.gas.ctx.accesoVerificarSesion(t);
+  assert.ok(w.leidas.length > 0, 'se leyó la hoja de usuarios');
+  assert.ok(w.leidas.every(([desde, hasta]) => hasta < 3 || desde > 3), 'columnas leídas: ' + JSON.stringify(w.leidas));
+  assert.ok(!/clave-de-prueba/.test(JSON.stringify(s)), 'la sesión, como viajaría, no trae ninguna clave');
   assert.deepStrictEqual(Object.keys(s).sort(), ['almacenes', 'ia', 'id', 'moneda', 'nivel', 'nombre', 'rol', 'token', 'usuario', 'vistas']);
-  assert.ok(s.L && s.fila > 0, 'la hoja ya leída sí está, para el servidor, pero escondida');
   assert.ok(!/clave-de-prueba/.test(JSON.stringify(s.usuario)), 'ni el usuario que recibe el navegador');
 });
 

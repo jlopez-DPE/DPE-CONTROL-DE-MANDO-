@@ -2571,7 +2571,7 @@ function getReporteSeguro(funcName, filtros, token) {
 function _reporteSesionViva_(token) {
   token = String(token == null ? '' : token);
   if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
-  try { return _sesionLeer_(token); } catch (e) { return null; }
+  return _sesionLeer_(token);          // si la hoja de usuarios no se puede leer, sale ese error: no es una sesión vencida
 }
 
 /**

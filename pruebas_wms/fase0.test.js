@@ -180,7 +180,7 @@ test('getReporteSeguro: quién ve montos lo dice la hoja de hoy, y un usuario de
   fila[5] = false;                              // lo desactivan
   assert.throws(() => pedir(t), /Tu sesión venció\. Vuelve a entrar\./, 'desactivado: ni un reporte más');
   fila[5] = true;
-  assert.throws(() => pedir(t), /Tu sesión venció\. Vuelve a entrar\./, 'y aunque lo reactiven, tiene que entrar otra vez');
+  assert.deepStrictEqual(pedir(t).data, [{ SKU: 'A', COSTO: 500 }], 'si fue un error y lo reactivan, sigue sin volver a entrar');
 });
 
 test('el Kárdex entra por la puerta con sus cuatro datos en un objeto, y el servidor lo sigue llamando con los cuatro sueltos', () => {
