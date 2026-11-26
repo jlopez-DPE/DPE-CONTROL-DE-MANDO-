@@ -37,8 +37,8 @@ const GRUPOS_REPORTE = [
 function triggerReporteMatutino() {
   SUCURSALES_ACTIVAS.forEach(suc => {
     try {
-      procesarEnvioReporte('STOCK', suc);
-      procesarEnvioReporte('AUDIT_ENTRADAS', suc);
+      procesarEnvioReporte_('STOCK', suc);
+      procesarEnvioReporte_('AUDIT_ENTRADAS', suc);
     } catch (e) {
       Logger.log(`❌ Error Matutino Sucursal ${suc}: ${e.message}`);
     }
@@ -48,8 +48,8 @@ function triggerReporteMatutino() {
 function triggerReporteVespertino() {
   SUCURSALES_ACTIVAS.forEach(suc => {
     try {
-      procesarEnvioReporte('AJUSTES_DIA', suc);
-      procesarEnvioReporte('PACKING_LIST', suc);
+      procesarEnvioReporte_('AJUSTES_DIA', suc);
+      procesarEnvioReporte_('PACKING_LIST', suc);
     } catch (e) {
       Logger.log(`❌ Error Vespertino Sucursal ${suc}: ${e.message}`);
     }
@@ -57,7 +57,7 @@ function triggerReporteVespertino() {
 }
 
 function triggerReporteCalidadSemanal() {
-  ejecutarReporteCalidadMasivo("Semanal");
+  ejecutarReporteCalidadMasivo_("Semanal");
 }
 
 /**
@@ -68,12 +68,12 @@ function triggerReporteCalidadSemanal() {
  */
 function triggerReporteSemanalConteos() {
   const hoy    = new Date();
-  const semana = calcularSemanaISO(hoy);   // FIX: getWeekNumber_ no estaba definida
+  const semana = calcularSemanaISO_(hoy);   // FIX: getWeekNumber_ no estaba definida
   const anio   = hoy.getFullYear();
 
   SUCURSALES_ACTIVAS.forEach(almacenId => {
     try {
-      generarYEnviarReporteSemanalConteos(semana, anio, almacenId);
+      generarYEnviarReporteSemanalConteos_(semana, anio, almacenId);
     } catch (e) {
       Logger.log('❌ Error Reporte Semanal Almacén ' + almacenId + ': ' + e.message);
     }
@@ -120,7 +120,7 @@ const SEG_AMBITO_MAP = {
  * @param conteoInicio,conteoFin  'yyyy-MM-dd' — rango de los CONTEOS del período.
  * @param etiquetaPeriodo  texto para el encabezado (ej. "Julio 2026").
  */
-function generarYEnviarSeguimientoPeriodo(almacenId, conteoInicio, conteoFin, etiquetaPeriodo) {
+function generarYEnviarSeguimientoPeriodo_(almacenId, conteoInicio, conteoFin, etiquetaPeriodo) {
   const anio = new Date(conteoFin + 'T00:00:00').getFullYear();
   const ajusteInicio = anio + '-01-01';   // ajustes ERP acumulados del año
   const ajusteFin    = conteoFin;
@@ -149,7 +149,7 @@ function generarYEnviarSeguimientoPeriodo(almacenId, conteoInicio, conteoFin, et
     conteoRango: etiquetaPeriodo
   };
 
-  const dests = almacenId ? getEmailsDeAlmacen(almacenId) : getEmailsAdminsOnly();
+  const dests = almacenId ? getEmailsDeAlmacen_(almacenId) : getEmailsAdminsOnly_();
   if (!dests || dests.length === 0) { Logger.log('⚠️ Seguimiento ' + etiquetaPeriodo + ' (' + (almacenId || 'consolidado') + '): sin destinatarios.'); return; }
 
   enviarSeguimientoPDF(payload, dests.join(','));
@@ -168,13 +168,13 @@ function triggerReporteSeguimientoSemanal() {
   lunes.setDate(hoy.getDate() - (dow - 1));
   const cIni = Utilities.formatDate(lunes, tz, 'yyyy-MM-dd');
   const cFin = Utilities.formatDate(hoy,   tz, 'yyyy-MM-dd');
-  const etq  = 'Semana ' + calcularSemanaISO(hoy) + ' (' + cIni + ' → ' + cFin + ')';
+  const etq  = 'Semana ' + calcularSemanaISO_(hoy) + ' (' + cIni + ' → ' + cFin + ')';
 
-  try { generarYEnviarSeguimientoPeriodo(null, cIni, cFin, etq); }
+  try { generarYEnviarSeguimientoPeriodo_(null, cIni, cFin, etq); }
   catch (e) { Logger.log('❌ Seguimiento Semanal consolidado: ' + e.message); }
 
   SUCURSALES_ACTIVAS.forEach(function(a) {
-    try { generarYEnviarSeguimientoPeriodo(a, cIni, cFin, etq); }
+    try { generarYEnviarSeguimientoPeriodo_(a, cIni, cFin, etq); }
     catch (e) { Logger.log('❌ Seguimiento Semanal ' + a + ': ' + e.message); }
   });
 }
@@ -194,11 +194,11 @@ function triggerReporteSeguimientoMensual() {
   const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   const etq  = MESES[finPrev.getMonth()] + ' ' + finPrev.getFullYear();
 
-  try { generarYEnviarSeguimientoPeriodo(null, cIni, cFin, etq); }
+  try { generarYEnviarSeguimientoPeriodo_(null, cIni, cFin, etq); }
   catch (e) { Logger.log('❌ Seguimiento Mensual consolidado: ' + e.message); }
 
   SUCURSALES_ACTIVAS.forEach(function(a) {
-    try { generarYEnviarSeguimientoPeriodo(a, cIni, cFin, etq); }
+    try { generarYEnviarSeguimientoPeriodo_(a, cIni, cFin, etq); }
     catch (e) { Logger.log('❌ Seguimiento Mensual ' + a + ': ' + e.message); }
   });
 }
@@ -260,12 +260,12 @@ function verificarVencimientoConteos() {
       shH.getRange(i + 1, 9).setValue(Utilities.formatDate(ahora, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss'));
       Logger.log(`🔴 Conteo ${id} cancelado automáticamente (${Math.floor(horasTranscurridas)}h)`);
 
-      const emails = getEmailsDeAlmacen(almacenId);
+      const emails = getEmailsDeAlmacen_(almacenId);
       if (emails.length > 0) {
         MailApp.sendEmail({
           to: emails.join(','),
           subject: `🔴 [WMS] Conteo Cancelado por Vencimiento — ${id}`,
-          htmlBody: generarHtmlAlertaVencimiento(row, 'CANCELADO', horasTranscurridas, sucursalNombre),
+          htmlBody: generarHtmlAlertaVencimiento_(row, 'CANCELADO', horasTranscurridas, sucursalNombre),
           name: 'WMS DPE Unified'
         });
         Logger.log(`📧 Email cancelación enviado (${emails.length} dest.) → ${id}`);
@@ -275,12 +275,12 @@ function verificarVencimientoConteos() {
 
     } else if (horasTranscurridas >= 72 && !warned72h[id]) {
       // ── ADVERTENCIA 72H (solo si no se ha enviado antes) ─────────────────
-      const emails = getEmailsDeAlmacen(almacenId);
+      const emails = getEmailsDeAlmacen_(almacenId);
       if (emails.length > 0) {
         MailApp.sendEmail({
           to: emails.join(','),
           subject: `⚠️ [WMS] Conteo en Riesgo de Vencimiento — ${id}`,
-          htmlBody: generarHtmlAlertaVencimiento(row, 'ADVERTENCIA', horasTranscurridas, sucursalNombre),
+          htmlBody: generarHtmlAlertaVencimiento_(row, 'ADVERTENCIA', horasTranscurridas, sucursalNombre),
           name: 'WMS DPE Unified'
         });
         Logger.log(`⚠️ Email advertencia 72h enviado (${emails.length} dest.) → ${id}`);
@@ -305,7 +305,7 @@ function verificarVencimientoConteos() {
  * @param {number} horas          - Horas transcurridas desde la creación
  * @param {string} sucursalNombre - Nombre legible de la sucursal
  */
-function generarHtmlAlertaVencimiento(row, tipo, horas, sucursalNombre) {
+function generarHtmlAlertaVencimiento_(row, tipo, horas, sucursalNombre) {
   const id          = String(row[0]);
   const tipoConteo  = String(row[2]);
   const referencia  = String(row[3]);
@@ -393,13 +393,13 @@ function generarHtmlAlertaVencimiento(row, tipo, horas, sucursalNombre) {
 }
 
 function triggerReporteCalidadMensual() {
-  ejecutarReporteCalidadMasivo("Mensual");
+  ejecutarReporteCalidadMasivo_("Mensual");
 }
 
-function ejecutarReporteCalidadMasivo(frecuencia) {
+function ejecutarReporteCalidadMasivo_(frecuencia) {
   GRUPOS_REPORTE.forEach(grupo => {
     try {
-      procesarEnvioReporte('CALIDAD_ABC', grupo.id, frecuencia);
+      procesarEnvioReporte_('CALIDAD_ABC', grupo.id, frecuencia);
     } catch (e) {
       Logger.log(`❌ Error Calidad ${grupo.id}: ${e.message}`);
     }
@@ -412,14 +412,14 @@ function ejecutarReporteCalidadMasivo(frecuencia) {
  * ----------------------------------------------------------------------------
  */
 
-function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
+function procesarEnvioReporte_(tipoReporte, sucursalTarget, frecuencia) {
   let destinatarios = [];
 
   // --- LÓGICA DE DESTINATARIOS (REGLA DE NEGOCIO ACTUALIZADA) ---
   
   if (tipoReporte === 'CALIDAD_ABC') {
       // CASO A: Reporte Monitor Global (Fugas) -> SOLO ADMINS
-      destinatarios = getEmailsAdminsOnly();
+      destinatarios = getEmailsAdminsOnly_();
       Logger.log(`🔒 Reporte Calidad: Enviando solo a ADMINS (${destinatarios.length} encontrados).`);
       
   } else {
@@ -472,7 +472,7 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
 
       if (stockRelevante.length === 0) return;
       subject = `📦 Stock Amanecer - Sucursal ${sucursalTarget}`;
-      htmlBody = generarHtmlStock(stockRelevante, sucursalTarget);
+      htmlBody = generarHtmlStock_(stockRelevante, sucursalTarget);
       break;
 
     case 'PACKING_LIST':
@@ -491,7 +491,7 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
       if (alertasPacking.length === 0) return; 
       
       subject = `🚨 Alerta Packing List - ${sucursalTarget} (${alertasPacking.length} Casos)`;
-      htmlBody = generarHtmlPacking(alertasPacking, sucursalTarget);
+      htmlBody = generarHtmlPacking_(alertasPacking, sucursalTarget);
       break;
 
     case 'AJUSTES_DIA':
@@ -505,7 +505,7 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
       });
       if (ajustesHoy.length === 0) return;
       subject = `📉 Ajustes de Inventario Hoy - ${sucursalTarget}`;
-      htmlBody = generarHtmlAjustes(ajustesHoy, sucursalTarget);
+      htmlBody = generarHtmlAjustes_(ajustesHoy, sucursalTarget);
       break;
 
     case 'AUDIT_ENTRADAS':
@@ -518,7 +518,7 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
 
       if (pendientesWMS.length === 0) return;
       subject = `🛡️ Auditoría Entradas ERP - ${sucursalTarget}`;
-      htmlBody = generarHtmlAuditEntradas(pendientesWMS, sucursalTarget);
+      htmlBody = generarHtmlAuditEntradas_(pendientesWMS, sucursalTarget);
       break;
 
     case 'CALIDAD_ABC':
@@ -543,7 +543,7 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
       }
       
       subject = `📊 [WMS] ${tituloReporte} - ${sucursalTarget}`;
-      htmlBody = generarHtmlCalidadABC(resultadoABC, sucursalTarget, tituloReporte, mensajeAlerta);
+      htmlBody = generarHtmlCalidadABC_(resultadoABC, sucursalTarget, tituloReporte, mensajeAlerta);
       break;
   }
 
@@ -562,7 +562,7 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
  * HELPER: Obtener correos de usuarios con acceso a un almacén específico.
  * Devuelve emails de todos los usuarios activos cuyo campo Almacenes contiene almacenId.
  */
-function getEmailsDeAlmacen(almacenId) {
+function getEmailsDeAlmacen_(almacenId) {
   try {
     const ss = getWmsSheet_();
     const sheet = ss.getSheetByName('WMS_Usuarios');
@@ -585,7 +585,7 @@ function getEmailsDeAlmacen(almacenId) {
 /**
  * HELPER: Obtener Correos de Administradores
  */
-function getEmailsAdminsOnly() {
+function getEmailsAdminsOnly_() {
   try {
     const ss = getWmsSheet_();
     const sheet = ss.getSheetByName('WMS_Usuarios');
@@ -617,7 +617,7 @@ function getEmailsAdminsOnly() {
  * ----------------------------------------------------------------------------
  */
 
-function generarHtmlStock(data, sucursal) {
+function generarHtmlStock_(data, sucursal) {
   const items = data.slice(0, 50);
   let rows = "";
   items.forEach(i => {
@@ -656,7 +656,7 @@ function generarHtmlStock(data, sucursal) {
   `;
 }
 
-function generarHtmlPacking(data, sucursal) {
+function generarHtmlPacking_(data, sucursal) {
   let rows = "";
   // Mapeo Claves V16.13 (Controller_Reportes.js)
   // "01_CHOFER", "03_FECHA", "04_PACKING", "10_DESC", "12_C_CONF", "13_C_FACT", "08_ESTADO"
@@ -692,7 +692,7 @@ function generarHtmlPacking(data, sucursal) {
   `;
 }
 
-function generarHtmlAjustes(data, sucursal) {
+function generarHtmlAjustes_(data, sucursal) {
   let rows = "";
   let totalAbs = 0;
   
@@ -732,7 +732,7 @@ function generarHtmlAjustes(data, sucursal) {
   `;
 }
 
-function generarHtmlAuditEntradas(data, sucursal) {
+function generarHtmlAuditEntradas_(data, sucursal) {
   let rows = "";
   // Claves de Controller_AuditoriaRecepciones
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -766,7 +766,7 @@ function generarHtmlAuditEntradas(data, sucursal) {
   `;
 }
 
-function generarHtmlCalidadABC(data, sucursal, titulo, alertaOpcional) {
+function generarHtmlCalidadABC_(data, sucursal, titulo, alertaOpcional) {
   const totalItems = data.items ? data.items.length : 0;
   const itemsA = data.resumen ? data.resumen.A : 0;
   const itemsB = data.resumen ? data.resumen.B : 0;
@@ -877,7 +877,7 @@ function generarHtmlCalidadABC(data, sucursal, titulo, alertaOpcional) {
  * @param {number} anio    - Año.
  * @param {string} almacenId - ID del almacén a filtrar (ej. '101'). Si es null/undefined, incluye todos.
  */
-function generarYEnviarReporteSemanalConteos(semana, anio, almacenId) {
+function generarYEnviarReporteSemanalConteos_(semana, anio, almacenId) {
   const config = getDbConfig_();
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
@@ -894,7 +894,7 @@ function generarYEnviarReporteSemanalConteos(semana, anio, almacenId) {
     : 'Todas las Sucursales';
 
   // --- 1. CALCULAR RANGO DE FECHAS DE LA SEMANA ---
-  const { fechaInicio, fechaFin } = getRangoDeSemana(semana, anio);
+  const { fechaInicio, fechaFin } = getRangoDeSemana_(semana, anio);
   const fDesde = Utilities.formatDate(fechaInicio, Session.getScriptTimeZone(), 'yyyy-MM-dd');
   const fHasta = Utilities.formatDate(fechaFin,   Session.getScriptTimeZone(), 'yyyy-MM-dd');
 
@@ -1109,8 +1109,8 @@ function generarYEnviarReporteSemanalConteos(semana, anio, almacenId) {
 
   // --- 7. ENVIAR: si hay almacén específico → usuarios de ese almacén; si no → solo admins ---
   const destinatarios = filtrarPorAlmacen
-    ? getEmailsDeAlmacen(almacenId)
-    : getEmailsAdminsOnly();
+    ? getEmailsDeAlmacen_(almacenId)
+    : getEmailsAdminsOnly_();
 
   if (destinatarios.length === 0) {
     Logger.log('⚠ Reporte Semanal ' + almacenLabel + ': Sin destinatarios.');
@@ -1141,7 +1141,7 @@ function generarYEnviarReporteSemanalConteos(semana, anio, almacenId) {
  * Calcula el número de semana ISO (1–53) de una fecha dada.
  * Definición ISO 8601: la semana comienza el lunes y la semana 1 contiene el primer jueves del año.
  */
-function calcularSemanaISO(fecha) {
+function calcularSemanaISO_(fecha) {
   const d = new Date(Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()));
   const dayNum = d.getUTCDay() || 7;          // 1=Lun … 7=Dom
   d.setUTCDate(d.getUTCDate() + 4 - dayNum);  // Mover al jueves de la misma semana ISO
@@ -1154,13 +1154,13 @@ function calcularSemanaISO(fecha) {
  * Usa UTC para evitar desfases de zona horaria en Apps Script.
  * Guard: si semana/anio son inválidos devuelve la semana actual.
  */
-function getRangoDeSemana(semana, anio) {
+function getRangoDeSemana_(semana, anio) {
   // Guard contra NaN / undefined (evita retornar epoch 1969-12-31)
   const s = parseInt(semana);
   const y = parseInt(anio);
   if (isNaN(s) || isNaN(y) || s < 1 || s > 53) {
     const hoy = new Date();
-    return getRangoDeSemana(calcularSemanaISO(hoy), hoy.getFullYear());
+    return getRangoDeSemana_(calcularSemanaISO_(hoy), hoy.getFullYear());
   }
 
   // Lunes de la semana ISO 1 del año (jan4 siempre cae en la semana 1)
