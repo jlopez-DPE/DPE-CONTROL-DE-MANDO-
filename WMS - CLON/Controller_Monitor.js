@@ -659,7 +659,7 @@ function getNombreUsuarioLocal_(uid) {
  * PRUEBA UNITARIA: Controller_Monitor
  * ============================================================================
  */
-function TEST_Controller_Monitor() {
+function TEST_Controller_Monitor_() {
   Logger.log("=== INICIANDO PRUEBA DE CONTROLLER_MONITOR ===");
   try {
     Logger.log("Probando BuscarProductosSQL (Texto: 'BOMBILLO')...");
