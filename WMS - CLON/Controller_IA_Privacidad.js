@@ -67,7 +67,7 @@ var IA_CLAVE_CONTEO   = /^(conteo|conteoid|tarea|conteo_padre)$/;
 var IA_CLAVE_ENLACE   = /escaneada|foto|url|archivo|link/;
 var IA_CLAVE_FUERA    = /^(id|familia|prefijo)$/;
 
-function _iaClaveNormal(k) {
+function _iaClaveNormal_(k) {
   return String(k).replace(/^\d+_/, '').replace(/^_+/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
@@ -137,7 +137,7 @@ function _iaMascara(opciones) {
     return ficha('Empresa', s);
   }
   // Las personas de la hoja de usuarios del WMS se cambian por su ficha donde aparezcan.
-  var conocidos = opciones.nombres !== undefined ? opciones.nombres : _iaNombresConocidos();
+  var conocidos = opciones.nombres !== undefined ? opciones.nombres : _iaNombresConocidos_();
   (conocidos || []).forEach(function (x) { ficha('Usuario', x); });
 
   // Parte un texto en [palabra, espacio, palabra, …] y dice cuántas palabras seguidas forman el nombre.
@@ -272,7 +272,7 @@ function _iaMascara(opciones) {
   // para que un producto que aparece en una lectura ya tenga su ficha.
   function registrar(v, kl) {
     if (Array.isArray(v)) { v.forEach(function (x) { registrar(x, kl); }); return; }
-    if (v && typeof v === 'object') { Object.keys(v).forEach(function (k) { registrar(v[k], _iaClaveNormal(k)); }); return; }
+    if (v && typeof v === 'object') { Object.keys(v).forEach(function (k) { registrar(v[k], _iaClaveNormal_(k)); }); return; }
     if (v === null || v === undefined || v === '' || !kl || IA_CLAVE_LIBRE.test(kl) || _iaEsMoneyKey(kl)) return;
     var esTexto = typeof v === 'string' && !/^-?[\d.,]+$/.test(v.trim());
     if (esTexto && /proveedor|suplidor/.test(kl)) ficha('Proveedor', v);
@@ -288,7 +288,7 @@ function _iaMascara(opciones) {
   }
 
   function par(k, v) {
-    var kl = _iaClaveNormal(k);
+    var kl = _iaClaveNormal_(k);
     var nombre = clave(/cliente/.test(kl) ? String(k).replace(/clientes?/gi, 'contraparte') : k);
     if (v === null || v === undefined || v === '') return [nombre, v];
     if (IA_CLAVE_LIBRE.test(kl)) {
@@ -350,7 +350,7 @@ function _iaMascara(opciones) {
  * Discrepancia»). Se guardan seis horas en caché. Las cuentas de área no entran.
  */
 var IA_CACHE_NOMBRES = 'ia_nombres_wms_v1';
-function _iaNombresConocidos() {
+function _iaNombresConocidos_() {
   try {
     var cache = CacheService.getScriptCache();
     var guardado = cache.get(IA_CACHE_NOMBRES);
@@ -413,7 +413,7 @@ function _iaVerificarValores(obj, leyenda) {
       Object.keys(v).forEach(function (k) {
         if (_iaEsMoneyKey(k) && typeof v[k] === 'number') throw new Error("Barrera IA: monto exacto en '" + k + "' (" + ruta + ')');
         if (reAlmacenClave.test(k.replace(/^\d+_/, '')) || /\b(DPE|OPT)\b/.test(k)) throw new Error('Barrera IA: un almacén o una empresa en el nombre de una columna (' + ruta + ')');
-        if (/^(almacen|almacenes|alm|sucursal|suc|edificio|destino|origen)$/.test(_iaClaveNormal(k)) && typeof v[k] === 'number') throw new Error('Barrera IA: un almacén en ' + ruta + '.' + k);
+        if (/^(almacen|almacenes|alm|sucursal|suc|edificio|destino|origen)$/.test(_iaClaveNormal_(k)) && typeof v[k] === 'number') throw new Error('Barrera IA: un almacén en ' + ruta + '.' + k);
         revisar(v[k], ruta + '.' + k);
       });
       return;
