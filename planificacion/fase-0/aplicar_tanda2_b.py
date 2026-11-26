@@ -49,6 +49,22 @@ A_MANO = {
     "quitarDisparadorExportacion": "quita el disparador de la copia a Drive; se corre a mano",
     "verificarConexionSIC": "prueba la conexión al SIC; se corre a mano",
 }
+# Las que nadie llama desde el servidor, leídas una por una el 26/11/2026.
+#   Se corren a mano desde el editor (su comentario lo dice, o son diagnósticos): se quedan públicas, con guardia en el bloque D.
+SIN_LLAMADAS_A_MANO = {
+    "instalarTriggers", "instalarDisparadorExportacion", "verificarExportador", "iaConfigurarKey_DESDE_EDITOR",
+    "probarNuevoWebService", "verificarConteosCierre", "turnosProbarProveedores", "turnosProbarRecogida",
+    "turnosSincronizarDisparador", "turnosLimpiarPruebasVer", "turnosLimpiarPruebasBorrar",
+}
+#   Pruebas y código que ya nadie usa: privadas, no borradas (decisión 6 de la dirección, 26/11/2026).
+#   OJO con ejecutarReporteSemanalAutomatico: por el nombre pudo ser de un disparador puesto a mano. En el clon no lo es;
+#   antes de subir algo al original hay que mirar su lista de Activadores.
+SIN_LLAMADAS_PRIVADAS = {
+    "TEST_Config_And_Connection", "TEST_Controller_Inventario", "TEST_Controller_Maestros", "TEST_Controller_Monitor",
+    "TEST_Controller_Recepcion", "TEST_Controller_Reportes",
+    "_tokenAlmacenes", "_recepDdMm", "_expRd", "getDashboardKPIs", "iaEstadoWMS", "crearTareaInventarioGeneral",
+    "invalidarCacheCatalogo", "ejecutarReporteSemanalAutomatico",
+}
 
 
 class Alto(Exception):
@@ -315,7 +331,12 @@ def aplicar_revisadas(a, carpeta, res, esperado):
     plantillas de correo, textos de registro, dos definiciones repetidas y el module.exports de Turnos_Logica.js.
     Solo se aceptan las que encajan en eso: sin uso como propiedad, abreviada ni variable, y con llave solo en el export."""
     N = ["definicion", "llamada", "comentario"] + list(RAROS)
-    dudosas = sorted(n for n, c in res.items() if c["archivo"] == a.archivo and clase_de(c) == "dudosa")
+    clase = "sin llamadas" if a.sin_llamadas else "dudosa"
+    if a.sin_llamadas:
+        # Las pruebas y el código que nadie usa, del archivo: solo las de la lista leída a mano.
+        dudosas = sorted(n for n, c in res.items() if c["archivo"] == a.archivo and clase_de(c) == "sin llamadas" and n in SIN_LLAMADAS_PRIVADAS)
+    else:
+        dudosas = sorted(n for n, c in res.items() if c["archivo"] == a.archivo and clase_de(c) == "dudosa")
     if a.solo:
         dudosas = [x.strip() for x in a.solo.split(",") if x.strip()]
     if not dudosas:
@@ -324,7 +345,7 @@ def aplicar_revisadas(a, carpeta, res, esperado):
     js, html = cargar(carpeta)
     for n in dudosas:
         e = esperado.get(n)
-        if not e or e["clase"] != "dudosa" or e["firma"] != firma(res[n]):
+        if not e or e["clase"] != clase or e["firma"] != firma(res[n]):
             raise Alto("%s: lo medido ahora %s no es lo congelado %s" % (n, firma(res.get(n, {})), e and e["firma"]))
         f = dict(zip(N, e["firma"]))
         if f["propiedad"] or f["abreviada"] or f["variable"]:
@@ -377,6 +398,8 @@ def main():
     ap.add_argument("--sobras", action="store_true")
     ap.add_argument("--solo", help="solo estos nombres, separados por coma (de las limpias del archivo)")
     ap.add_argument("--revisadas", action="store_true", help="las dudosas del archivo, ya revisadas una por una")
+    ap.add_argument("--sin-llamadas", dest="sin_llamadas", action="store_true",
+                    help="las pruebas y el código que nadie usa, del archivo (lista SIN_LLAMADAS_PRIVADAS)")
     a = ap.parse_args()
     carpeta = Path(a.carpeta)
 
@@ -432,7 +455,7 @@ def main():
     if not ESPERADO.exists():
         raise Alto("falta %s: corre primero --guardar" % ESPERADO.name)
     esperado = json.loads(leer(ESPERADO))
-    if a.revisadas:
+    if a.revisadas or a.sin_llamadas:
         return aplicar_revisadas(a, carpeta, res, esperado)
     limpias = sorted(n for n, c in res.items() if c["archivo"] == a.archivo and clase_de(c) == "limpia")
     if a.solo:
