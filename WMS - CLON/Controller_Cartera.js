@@ -973,7 +973,7 @@ function _carteraMotivosTop_(motivos, n) {
  * traduce al volver, y los motivos que escribió el personal viajan como su
  * familia («Cruce entre productos ×2»), no como texto. Montos en bandas.
  */
-function _carteraDigestoIA(kpis, data, opciones) {
+function _carteraDigestoIA_(kpis, data, opciones) {
   var masc = typeof _iaMascara === 'function' ? _iaMascara(opciones) : null;
   var sinDinero = !!(opciones && opciones.conDinero === false);
   var banda = function (v) {
@@ -990,7 +990,7 @@ function _carteraDigestoIA(kpis, data, opciones) {
     var cuenta = {};
     String(motivos || '').split(' · ').forEach(function (m) {
       var veces = /\(×(\d+)\)\s*$/.exec(m);
-      var familia = _carteraCategoria(m.replace(/\s*\(×\d+\)\s*$/, ''));
+      var familia = _carteraCategoria_(m.replace(/\s*\(×\d+\)\s*$/, ''));
       cuenta[familia] = (cuenta[familia] || 0) + (veces ? parseInt(veces[1], 10) : 1);
     });
     return Object.keys(cuenta).map(function (f) { return cuenta[f] > 1 ? f + ' ×' + cuenta[f] : f; }).join(' · ');
@@ -1210,7 +1210,7 @@ function _carteraNormalizar_(t) {
 }
 
 
-function _carteraCategoria(obs) {
+function _carteraCategoria_(obs) {
   var t = _carteraNormalizar_(obs);
   for (var i = 0; i < CARTERA_MOTIVOS.length; i++) {
     if (CARTERA_MOTIVOS[i][1].test(t)) return CARTERA_MOTIVOS[i][0];
@@ -1253,7 +1253,7 @@ function _carteraEvolucion_(rows, previas, ini, fin) {
     if (parseInt(row['ClaseMov'], 10) === CARTERA_DECIMALES) return null;
     var obs = String(row['Observacion'] || '').trim();
     if (!obs) return null;
-    var cat = _carteraCategoria(obs);
+    var cat = _carteraCategoria_(obs);
     var cant = Math.abs(parseFloat(row['Cantidad']) || 0);
     var costo = parseFloat(row['Costo']) || 0;
     var signo = String(row['Accion'] || '').toLowerCase() === 'entrada' ? 1 : -1;

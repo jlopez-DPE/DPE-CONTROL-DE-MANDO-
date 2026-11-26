@@ -85,8 +85,8 @@ function _iaClasificarTexto(t) {
       if (tipos.length) return tipos.join(', ');
     } catch (e) {}
   }
-  if (typeof _carteraCategoria === 'function') {
-    var cat = _carteraCategoria(s);
+  if (typeof _carteraCategoria_ === 'function') {
+    var cat = _carteraCategoria_(s);
     if (cat && cat !== 'Sin clasificar') return cat;
   }
   return 'sin lectura';
@@ -436,8 +436,8 @@ function _iaVerificarValores(obj, leyenda) {
  */
 function _iaDigestoPropio(tipo, kpis, data, extra, opciones) {
   var dg = null, pr = null;
-  if (tipo === 'cartera' && typeof _carteraDigestoIA === 'function') {
-    dg = _carteraDigestoIA(kpis, data, opciones);
+  if (tipo === 'cartera' && typeof _carteraDigestoIA_ === 'function') {
+    dg = _carteraDigestoIA_(kpis, data, opciones);
     pr = _carteraPromptIA_(dg.digesto);
   } else if (tipo === 'expediente' && typeof _expDigestoIA === 'function' && extra && extra.ficha) {
     dg = _expDigestoIA(kpis, extra, opciones);
