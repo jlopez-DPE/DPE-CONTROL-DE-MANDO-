@@ -119,15 +119,11 @@ function _mandoEdificios_(almacenes) {
  * usuario inactivo). Es la única puerta de las funciones públicas de este archivo.
  */
 function _mandoSesion_(token) {
-  var raw = token ? CacheService.getScriptCache().get('wms_tok_' + String(token)) : null, s = null;
-  try { s = raw ? JSON.parse(raw) : null; } catch (e) { s = null; }
-  if (!s || !s.id) return null;
-  var L = _accesoLibro_();
-  var fila = L ? _accesoFilaDeId_(L, String(s.id).trim()) : -1;
-  if (fila < 1 || !_accesoActivo_(L.data[fila][5])) return null;
-  var u = _accesoUsuario_(L, fila, '');
-  var admin = _usuAdmins_().indexOf(String(u.id).toUpperCase()) >= 0 && _usuRol_(L.data[fila]) === 'ADMIN';
-  return { id: u.id, nivel: u.nivel || 0, admin: admin, almacenes: u.almacenes, edificios: _mandoEdificios_(u.almacenes) };
+  // Fase 0, tanda 2 (26/11/2026): la sesión la lee _sesionLeer_, como en todo el WMS (relee al usuario y la renueva).
+  var s = _sesionLeer_(token);
+  if (!s) return null;
+  var admin = _usuAdmins_().indexOf(String(s.id).toUpperCase()) >= 0 && s.rol === 'ADMIN';
+  return { id: s.id, nivel: s.nivel || 0, admin: admin, almacenes: s.almacenes, edificios: _mandoEdificios_(s.almacenes) };
 }
 
 /** Qué portada le toca: la de su nivel; el Admin, la que pida (en lectura) o «Repartir». '' = no tiene. */
