@@ -1746,9 +1746,9 @@ function _expRecepciones(grupoInfo, almacenes, desde, fechaConteo, hoy, config) 
   if (typeof _recepConciliar !== 'function') return [];
   var fac = grupoInfo.factor, enGrupo = function (c) { return fac[c] !== undefined; };
   var margen = RECEP_DIAS_ANTES + RECEP_DIAS_DESPUES;
-  var edificio = almacenes.length ? _recepEdificio(almacenes[0]) : '';
-  var hasta = _recepSumarDias(fechaConteo, RECEP_DIAS_DESPUES);
-  var wms = _recepLeerWMS(_recepSumarDias(desde, -margen), _recepSumarDias(hasta, margen), edificio);
+  var edificio = almacenes.length ? _recepEdificio_(almacenes[0]) : '';
+  var hasta = _recepSumarDias_(fechaConteo, RECEP_DIAS_DESPUES);
+  var wms = _recepLeerWMS_(_recepSumarDias_(desde, -margen), _recepSumarDias_(hasta, margen), edificio);
   // Antes de recortar los renglones al grupo: el veredicto del conteo mira la
   // recepción entera, y dos líneas más abajo las líneas ya no están completas.
   var conteos = {};
@@ -1757,11 +1757,11 @@ function _expRecepciones(grupoInfo, almacenes, desde, fechaConteo, hoy, config) 
   tareas.forEach(function (t) { t.lineas = t.lineas.filter(function (l) { return enGrupo(l.articulo); }); });
   var ids = {};
   tareas.forEach(function (t) { t.tecleadas.forEach(function (x) { if (/^\d{1,9}$/.test(x.entrada)) ids[x.entrada] = 1; }); });
-  var donde = _recepSqlDonde(desde, hasta, margen, Object.keys(ids).sort(), edificio);
-  var cab = ejecutarConsultaSQL_(_recepSqlCabeceras(donde, config, grupoInfo.grupo)) || [];
-  var lin = cab.length ? (ejecutarConsultaSQL_(_recepSqlLineas(donde, config, grupoInfo.grupo)) || []) : [];
+  var donde = _recepSqlDonde_(desde, hasta, margen, Object.keys(ids).sort(), edificio);
+  var cab = ejecutarConsultaSQL_(_recepSqlCabeceras_(donde, config, grupoInfo.grupo)) || [];
+  var lin = cab.length ? (ejecutarConsultaSQL_(_recepSqlLineas_(donde, config, grupoInfo.grupo)) || []) : [];
   var r = _recepConciliar(tareas, cab, lin);
-  return _recepFilas(r, desde, hasta, hoy, wms.primera).filter(function (d) { return enGrupo(cleanID(d['02_ARTICULO'])); }).map(function (d) {
+  return _recepFilas_(r, desde, hasta, hoy, wms.primera).filter(function (d) { return enGrupo(cleanID(d['02_ARTICULO'])); }).map(function (d) {
     var sinWms = d['05_ESTADO'] === 'SIN REGISTRO WMS' || d['05_ESTADO'] === 'CANCELADA CON ENTRADA ERP';
     var c = conteos[d['07_CONTEO']] ||
             { estado: '', veredicto: '', renglones: 0, contados: 0, con_diferencia: 0, averias: 0, lineas: {} };

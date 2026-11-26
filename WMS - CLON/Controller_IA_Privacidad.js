@@ -444,7 +444,7 @@ function _iaDigestoPropio(tipo, kpis, data, extra, opciones) {
     pr = _expPromptIA(dg.digesto);
   } else if (tipo === 'audit_erp' && typeof _recepDigestoIA === 'function') {
     dg = _recepDigestoIA(kpis, data, opciones);
-    pr = _recepPromptIA(dg.digesto);
+    pr = _recepPromptIA_(dg.digesto);
   }
   if (!dg) return null;
   return { digesto: dg.digesto, leyenda: dg.leyenda || {}, system: pr.system, user: pr.user };

@@ -35,28 +35,28 @@ var RECEP_ENLACE_MOV = { DPE: 'documento', OPT: 'referencia' };
 var RECEP_ORDEN_ESTADO = { 'BRECHA': 0, 'EN WMS SIN ERP': 1, 'CANCELADA CON ENTRADA ERP': 2, 'SIN REGISTRO WMS': 3,
                            'PENDIENTE DE COMPRAS': 4, 'SIN CONFIRMAR EN WMS': 5, 'RECIBIDO EN CERO': 6, 'CONCILIADO': 7 };
 
-function _recepEdificio(a) { a = String(a === null || a === undefined ? '' : a).trim(); return a === '102' ? '101' : a; }
-function _recepDia(f) { var p = String(f).substring(0, 10).split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
-function _recepSumarDias(f, n) { return new Date(Date.UTC(+f.substring(0, 4), +f.substring(5, 7) - 1, +f.substring(8, 10) + n)).toISOString().substring(0, 10); }
-function _recepFecha(v) {
+function _recepEdificio_(a) { a = String(a === null || a === undefined ? '' : a).trim(); return a === '102' ? '101' : a; }
+function _recepDia_(f) { var p = String(f).substring(0, 10).split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
+function _recepSumarDias_(f, n) { return new Date(Date.UTC(+f.substring(0, 4), +f.substring(5, 7) - 1, +f.substring(8, 10) + n)).toISOString().substring(0, 10); }
+function _recepFecha_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, SCRIPT_TIMEZONE, 'yyyy-MM-dd');
   var s = String(v === null || v === undefined ? '' : v).trim();
   return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.substring(0, 10) : '';
 }
-function _recepNum(v) {
+function _recepNum_(v) {
   if (v === '' || v === null || v === undefined) return null;
   var n = parseFloat(String(v).replace(/,/g, ''));
   return isNaN(n) ? null : n;
 }
-function _recepJson(v) { var s = String(v === null || v === undefined ? '' : v).trim(); if (!s) return null; try { return JSON.parse(s); } catch (e) { return null; } }
-function _recepDigitos(s) { return String(s === null || s === undefined ? '' : s).replace(/\D/g, '').replace(/^0+/, ''); }
-function _recepRed(n) { return Math.round((n || 0) * 100) / 100; }
+function _recepJson_(v) { var s = String(v === null || v === undefined ? '' : v).trim(); if (!s) return null; try { return JSON.parse(s); } catch (e) { return null; } }
+function _recepDigitos_(s) { return String(s === null || s === undefined ? '' : s).replace(/\D/g, '').replace(/^0+/, ''); }
+function _recepRed_(n) { return Math.round((n || 0) * 100) / 100; }
 function _recepDdMm(f) { var p = String(f).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : f; }
-function _recepUnicos(a) { var v = {}; return a.filter(function (x) { if (!x || v[x]) return false; v[x] = 1; return true; }); }
+function _recepUnicos_(a) { var v = {}; return a.filter(function (x) { if (!x || v[x]) return false; v[x] = 1; return true; }); }
 
 /** ¿La factura tecleada en el WMS es la de la entrada del ERP? Compara los dígitos con la factura y el NCF. null = no hay número. */
-function _recepMismaFactura(doc, c) {
-  var d = _recepDigitos(doc), f = _recepDigitos(c.factura), n = _recepDigitos(c.ncf);
+function _recepMismaFactura_(doc, c) {
+  var d = _recepDigitos_(doc), f = _recepDigitos_(c.factura), n = _recepDigitos_(c.ncf);
   if (d.length < 3) return null;
   if (d === f || d === n) return true;
   if (d.length < 4) return false;
@@ -71,19 +71,19 @@ function _recepMismaFactura(doc, c) {
  * detalle de Logística. También la primera recepción de cada almacén en el WMS: antes
  * de esa fecha, una entrada del ERP sin recepción no es una falta.
  */
-function _recepLeerWMS(desde, hasta, edificio) {
+function _recepLeerWMS_(desde, hasta, edificio) {
   var ss = getWmsSheet_(), shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
   var tareas = [], porId = {}, primera = {};
   if (!shH || shH.getLastRow() <= 1) return { tareas: tareas, primera: primera };
   shH.getDataRange().getValues().slice(1).forEach(function (r) {
     if (String(r[2]).trim() !== 'Recepcion') return;
-    var f = _recepFecha(r[1]), alm = String(r[4]).trim();
+    var f = _recepFecha_(r[1]), alm = String(r[4]).trim();
     if (f && (!primera[alm] || f < primera[alm])) primera[alm] = f;
     if (!f || f < desde || f > hasta) return;
-    if (edificio && _recepEdificio(alm) !== edificio) return;
-    var ref = String(r[3] || ''), partes = ref.split(' - '), transp = _recepJson(r[13]) || {}, entrada = _recepJson(r[15]);
+    if (edificio && _recepEdificio_(alm) !== edificio) return;
+    var ref = String(r[3] || ''), partes = ref.split(' - '), transp = _recepJson_(r[13]) || {}, entrada = _recepJson_(r[15]);
     if (!Array.isArray(entrada)) entrada = /^\d+$/.test(String(r[15]).trim()) ? [{ doc: '', entryID: String(r[15]).trim() }] : [];
-    var t = { id: String(r[0]).trim(), fecha: f, dia: _recepDia(f), alm: alm, edificio: _recepEdificio(alm),
+    var t = { id: String(r[0]).trim(), fecha: f, dia: _recepDia_(f), alm: alm, edificio: _recepEdificio_(alm),
               proveedor: partes.length >= 2 ? partes[1].trim() : ref.trim(), estado: String(r[5] || '').trim(),
               estado_logistica: String(r[16] || '').trim(), ordenes: {}, lineas: [],
               tecleadas: entrada.map(function (x) {
@@ -96,14 +96,14 @@ function _recepLeerWMS(desde, hasta, edificio) {
     shD.getDataRange().getValues().slice(1).forEach(function (r) {
       var t = porId[String(r[1]).trim()];
       if (!t) return;
-      (_recepJson(r[15]) || []).forEach(function (o) { if (o && o.orden) t.ordenes[String(o.orden).trim()] = 1; });
+      (_recepJson_(r[15]) || []).forEach(function (o) { if (o && o.orden) t.ordenes[String(o.orden).trim()] = 1; });
       // Lo de la puerta (esperado / recibido) y lo del conteo (teórico / físico /
       // diferencia) son dos cosas distintas: una tarea de recepción también se
       // cuenta, y esa diferencia es la que termina en un ajuste.
-      t.lineas.push({ articulo: cleanID(r[2]), descripcion: String(r[3] || '').trim(), esperado: _recepNum(r[5]) || 0,
-                      recibido: _recepNum(r[16]), averia: _recepNum(r[10]) || 0,
-                      teorico: _recepNum(r[6]), fisico: _recepNum(r[12]), diferencia: _recepNum(r[14]),
-                      costo: _recepNum(r[7]) || 0,
+      t.lineas.push({ articulo: cleanID(r[2]), descripcion: String(r[3] || '').trim(), esperado: _recepNum_(r[5]) || 0,
+                      recibido: _recepNum_(r[16]), averia: _recepNum_(r[10]) || 0,
+                      teorico: _recepNum_(r[6]), fisico: _recepNum_(r[12]), diferencia: _recepNum_(r[14]),
+                      costo: _recepNum_(r[7]) || 0,
                       contado: String(r[8] === undefined ? '' : r[8]).trim() !== '' ||
                                String(r[9] === undefined ? '' : r[9]).trim() !== '' });
     });
@@ -113,22 +113,22 @@ function _recepLeerWMS(desde, hasta, edificio) {
 
 // ── 2. El ERP ──────────────────────────────────────────────────────────────
 
-function _recepSqlDonde(desde, hasta, margen, ids, edificio) {
+function _recepSqlDonde_(desde, hasta, margen, ids, edificio) {
   var w = "((rm.Fecha >= DATEADD(day, -" + margen + ", '" + desde + "') AND rm.Fecha < DATEADD(day, " + (margen + 1) + ", '" + hasta + "'))" +
           (ids.length ? " OR rm.RecepcionID IN (" + ids.join(',') + ")" : '') + ")";
   if (edificio) w += " AND rm.SucursalID IN (" + (edificio === '101' ? '101,102' : parseInt(edificio, 10)) + ")";
   return w + " AND rm.SucursalID NOT IN (0,204)";
 }
 
-function _recepSqlListaArt(articulos) {
+function _recepSqlListaArt_(articulos) {
   return (articulos || []).map(function (c) { return "'" + String(c).replace(/'/g, "''") + "'"; }).join(',');
 }
 
 /** Cabecera fiscal de las entradas de compra: orden, factura, NCF, proveedor y estado. Con `articulos`, solo las que los traen. */
-function _recepSqlCabeceras(donde, config, articulos) {
+function _recepSqlCabeceras_(donde, config, articulos) {
   var bloque = function (emp, base) {
     var filtro = articulos && articulos.length
-      ? " AND EXISTS (SELECT 1 FROM " + base + ".dbo.TsupRecepcionMercanciasDetalle x WITH (NOLOCK) WHERE x.RecepcionID = rm.RecepcionID AND x.ArticuloID IN (" + _recepSqlListaArt(articulos) + "))"
+      ? " AND EXISTS (SELECT 1 FROM " + base + ".dbo.TsupRecepcionMercanciasDetalle x WITH (NOLOCK) WHERE x.RecepcionID = rm.RecepcionID AND x.ArticuloID IN (" + _recepSqlListaArt_(articulos) + "))"
       : '';
     return "SELECT '" + emp + "' AS Emp, CAST(rm.RecepcionID AS varchar(30)) AS Id, rm.SucursalID AS Suc, CONVERT(varchar(10), rm.Fecha, 120) AS Fecha, " +
       "CAST(rm.OrdenID AS varchar(30)) AS Orden, LTRIM(RTRIM(ISNULL(rm.FacturaID, ''))) AS Factura, LTRIM(RTRIM(ISNULL(rm.ComprobanteFiscalID, ''))) AS NCF, " +
@@ -148,8 +148,8 @@ function _recepSqlCabeceras(donde, config, articulos) {
  * «la entrada no movió inventario» y mandaba a buscar mercancía que sí había
  * entrado, en otro libro. Quien compara es la conciliación, con el almacén al lado.
  */
-function _recepSqlLineas(donde, config, articulos) {
-  var D = config.dbDpe, enGrupo = articulos && articulos.length ? " AND COALESCE(dep.MasterID, %A) IN (" + _recepSqlListaArt(articulos) + ")" : '';
+function _recepSqlLineas_(donde, config, articulos) {
+  var D = config.dbDpe, enGrupo = articulos && articulos.length ? " AND COALESCE(dep.MasterID, %A) IN (" + _recepSqlListaArt_(articulos) + ")" : '';
   var detalle = function (emp, base) {
     return "SELECT '" + emp + "' AS Emp, 'D' AS Tipo, CAST(rm.RecepcionID AS varchar(30)) AS Id, COALESCE(dep.MasterID, d.ArticuloID) AS Master, " +
       "MAX(ISNULL(a.Nombre, '')) AS Nombre, SUM(d.Cantidad * COALESCE(dep.Factor, 1)) AS Cant, SUM(ISNULL(d.CantidadOferta, 0) * COALESCE(dep.Factor, 1)) AS Oferta, '' AS Kardex, " +
@@ -191,12 +191,12 @@ function _recepSqlLineas(donde, config, articulos) {
 function _recepConciliar(tareas, cabRows, linRows) {
   var TOL = RECEP_TOL, cab = {}, erp = [], wms = [];
   (cabRows || []).forEach(function (r) {
-    var c = { emp: String(r.Emp), id: String(r.Id).trim(), suc: String(r.Suc).trim(), edificio: _recepEdificio(r.Suc),
+    var c = { emp: String(r.Emp), id: String(r.Id).trim(), suc: String(r.Suc).trim(), edificio: _recepEdificio_(r.Suc),
               fecha: String(r.Fecha).substring(0, 10), orden: String(r.Orden || '').trim(), factura: String(r.Factura || '').trim(),
               ncf: String(r.NCF || '').trim(), fecha_factura: String(r.FechaFactura || '').substring(0, 10),
               proveedor: String(r.Proveedor || '').trim(), estado: String(r.Estado || '').trim(), kardex: '', mov: {}, cant: {}, oferta: {}, nombres: {},
               mov_otro: {}, otros_alm: {} };
-    c.dia = _recepDia(c.fecha);
+    c.dia = _recepDia_(c.fecha);
     (cab[c.id] = cab[c.id] || []).push(c);
   });
   (linRows || []).forEach(function (r) {
@@ -230,7 +230,7 @@ function _recepConciliar(tareas, cabRows, linRows) {
       var otros = Object.keys(c.otros_alm || {}).sort();
       erp.push({ recep: c, articulo: a, regular: c.cant[a] || 0, oferta: c.oferta[a] || 0, total: total,
                  sin_movimiento: !conMov, movio_en: conMov ? [] : otros,
-                 movido_otro: conMov ? 0 : _recepRed(c.mov_otro[a] || 0), rem: total, pares: [] });
+                 movido_otro: conMov ? 0 : _recepRed_(c.mov_otro[a] || 0), rem: total, pares: [] });
     });
   });
 
@@ -245,7 +245,7 @@ function _recepConciliar(tareas, cabRows, linRows) {
       else if (!c) e.lectura = 'la entrada tecleada ' + x.entrada + ' es del almacén ' + cs[0].suc;
       else {
         var dias = c.dia - t.dia, orden = !!t.ordenes[c.orden], apoyos = [];
-        e.recep = c; e.factura = _recepMismaFactura(x.doc, c);
+        e.recep = c; e.factura = _recepMismaFactura_(x.doc, c);
         if (orden) apoyos.push('la orden');
         if (e.factura === true) apoyos.push('la factura');
         if (apoyos.length || Math.abs(dias) <= RECEP_DIAS_TECLEADO) {
@@ -308,7 +308,7 @@ function _recepConciliar(tareas, cabRows, linRows) {
 
 // ── 4. El reporte ──────────────────────────────────────────────────────────
 
-function _recepFilas(r, desde, hasta, hoy, primera) {
+function _recepFilas_(r, desde, hasta, hoy, primera) {
   var data = [], enRango = function (f) { return f >= desde && f <= hasta; };
   var https = function (u) { return /^https:\/\//.test(String(u)); };
   var facturaERP = function (c) { return (c.factura ? 'Factura ' + c.factura : 'sin factura') + (c.ncf ? ' · NCF ' + c.ncf : ''); };
@@ -316,7 +316,7 @@ function _recepFilas(r, desde, hasta, hoy, primera) {
   r.wms.forEach(function (w) {
     var t = w.tarea;
     if (!enRango(t.fecha) || /^Cancelado/.test(t.estado)) return;
-    var receps = _recepUnicos(w.pares.map(function (p) { return p.linea.recep; }));
+    var receps = _recepUnicos_(w.pares.map(function (p) { return p.linea.recep; }));
     var reg = 0, ofe = 0, tot = 0, desc = w.descripcion;
     w.pares.forEach(function (p) { reg += p.linea.regular; ofe += p.linea.oferta; tot += p.linea.total; desc = desc || p.linea.recep.nombres[w.articulo]; });
     var estado;
@@ -325,7 +325,7 @@ function _recepFilas(r, desde, hasta, hoy, primera) {
     else if (w.brecha !== null && Math.abs(w.brecha) > RECEP_TOL) estado = 'BRECHA';
     else estado = 'CONCILIADO';
     var abierta = t.estado_logistica !== 'Exportado ERP' && !t.enlaces.some(function (e) { return e.valida; });
-    var diasAbierta = _recepDia(hoy) - t.dia;
+    var diasAbierta = _recepDia_(hoy) - t.dia;
     if (abierta && diasAbierta <= RECEP_DIAS_COMPRAS && (estado === 'EN WMS SIN ERP' || estado === 'BRECHA')) estado = 'PENDIENTE DE COMPRAS';
     var enlacesDe = function (c) { return t.enlaces.filter(function (e) { return e.recep === c; }); };
     var facturaWMS = [], coincide = [], enlace = [], archivos = [];
@@ -334,7 +334,7 @@ function _recepFilas(r, desde, hasta, hoy, primera) {
       if (es.length) {
         es.forEach(function (e) { facturaWMS.push(e.doc); if (e.factura !== null) coincide.push(e.factura); if (e.archivo) archivos.push(e.archivo); enlace.push(e.lectura); });
       } else {
-        t.tecleadas.forEach(function (x) { var m = _recepMismaFactura(x.doc, c); if (m !== null) coincide.push(m); facturaWMS.push(x.doc); });
+        t.tecleadas.forEach(function (x) { var m = _recepMismaFactura_(x.doc, c); if (m !== null) coincide.push(m); facturaWMS.push(x.doc); });
         enlace.push(via === 'orden' ? 'por la orden ' + c.orden + ': la entrada ' + c.id + ' no se tecleó en la recepción'
                                     : 'por artículo y cantidad a ' + Math.abs(c.dia - t.dia) + ' días: la entrada ' + c.id + ' no se tecleó en la recepción');
       }
@@ -346,9 +346,9 @@ function _recepFilas(r, desde, hasta, hoy, primera) {
     if (!facturaWMS.filter(Boolean).length) facturaWMS = t.docs;
     // Días entre el kardex y la recepción del WMS: positivo = el ERP la registró antes de recibirse.
     var conKardex = receps.filter(function (c) { return c.kardex; }), adelanto = null;
-    conKardex.forEach(function (c) { var d = t.dia - _recepDia(c.kardex); if (adelanto === null || d > adelanto) adelanto = d; });
-    var escaneada = _recepUnicos(archivos).filter(https), fotos = _recepUnicos(t.fotos).filter(https);
-    var hayNo = coincide.indexOf(false) >= 0, factTxt = _recepUnicos(facturaWMS).join(', ');
+    conKardex.forEach(function (c) { var d = t.dia - _recepDia_(c.kardex); if (adelanto === null || d > adelanto) adelanto = d; });
+    var escaneada = _recepUnicos_(archivos).filter(https), fotos = _recepUnicos_(t.fotos).filter(https);
+    var hayNo = coincide.indexOf(false) >= 0, factTxt = _recepUnicos_(facturaWMS).join(', ');
     var erpTxt = receps.map(facturaERP).join(' | ');
     // Una frase: que hacer. Las cifras, la factura y los dias ya estan en sus
     // columnas; repetirlas aqui hacia un parrafo por fila que nadie leia.
@@ -370,15 +370,15 @@ function _recepFilas(r, desde, hasta, hoy, primera) {
     if (hayNo) lectura = ('La factura no es la del ERP. ' + lectura).trim();
     data.push({
       '01_FECHA': t.fecha, '02_ARTICULO': w.articulo, '03_DESCRIPCION': desc || '', '04_ALM': t.alm, '05_ESTADO': estado,
-      '06_ENTRY_IDS': receps.length ? receps.map(function (c) { return c.id; }).join(', ') : _recepUnicos(t.tecleadas.map(function (x) { return x.entrada; })).join(', '),
-      '07_CONTEO': t.id, '08_QTY_ERP_REG': _recepRed(reg), '09_QTY_ERP_OFE': _recepRed(ofe), '10_QTY_ERP_TOT': _recepRed(tot),
-      '11_QTY_WMS': w.recibido === null ? '' : _recepRed(w.recibido), '12_DIFF': w.recibido === null ? '' : _recepRed(w.recibido - tot),
+      '06_ENTRY_IDS': receps.length ? receps.map(function (c) { return c.id; }).join(', ') : _recepUnicos_(t.tecleadas.map(function (x) { return x.entrada; })).join(', '),
+      '07_CONTEO': t.id, '08_QTY_ERP_REG': _recepRed_(reg), '09_QTY_ERP_OFE': _recepRed_(ofe), '10_QTY_ERP_TOT': _recepRed_(tot),
+      '11_QTY_WMS': w.recibido === null ? '' : _recepRed_(w.recibido), '12_DIFF': w.recibido === null ? '' : _recepRed_(w.recibido - tot),
       '13_PROVEEDOR': receps.length ? receps[0].proveedor : t.proveedor,
-      '14_ORDEN': receps.length ? _recepUnicos(receps.map(function (c) { return c.orden; })).join(', ') : Object.keys(t.ordenes).join(', '),
+      '14_ORDEN': receps.length ? _recepUnicos_(receps.map(function (c) { return c.orden; })).join(', ') : Object.keys(t.ordenes).join(', '),
       '15_FACTURA_WMS': factTxt, '16_FACTURA_ERP': erpTxt, '17_FACTURA_COINCIDE': hayNo ? 'NO' : coincide.length ? 'SÍ' : '—',
-      '18_ENLACE': _recepUnicos(enlace).join('; '), '19_FACTURA_ESCANEADA': escaneada.join(' '), '20_FOTOS': fotos.join(' '),
+      '18_ENLACE': _recepUnicos_(enlace).join('; '), '19_FACTURA_ESCANEADA': escaneada.join(' '), '20_FOTOS': fotos.join(' '),
       '21_LECTURA': lectura, '22_FECHA_ERP': receps.map(function (c) { return c.fecha; }).join(', '),
-      '23_FECHA_KARDEX': _recepUnicos(conKardex.map(function (c) { return c.kardex; })).join(', '),
+      '23_FECHA_KARDEX': _recepUnicos_(conKardex.map(function (c) { return c.kardex; })).join(', '),
       '24_DIAS_ERP_ANTES_DEL_WMS': adelanto === null ? '' : adelanto
     });
   });
@@ -405,12 +405,12 @@ function _recepFilas(r, desde, hasta, hoy, primera) {
           : '');
     data.push({
       '01_FECHA': c.fecha, '02_ARTICULO': x.articulo, '03_DESCRIPCION': c.nombres[x.articulo] || '', '04_ALM': c.suc, '05_ESTADO': estado,
-      '06_ENTRY_IDS': c.id, '07_CONTEO': t ? t.id : '—', '08_QTY_ERP_REG': _recepRed(x.regular), '09_QTY_ERP_OFE': _recepRed(x.oferta),
-      '10_QTY_ERP_TOT': _recepRed(x.total), '11_QTY_WMS': 0, '12_DIFF': _recepRed(-x.total), '13_PROVEEDOR': c.proveedor, '14_ORDEN': c.orden,
-      '15_FACTURA_WMS': t ? _recepUnicos(t.enlaces.filter(function (e) { return e.recep === c; }).map(function (e) { return e.doc; })).join(', ') : '',
+      '06_ENTRY_IDS': c.id, '07_CONTEO': t ? t.id : '—', '08_QTY_ERP_REG': _recepRed_(x.regular), '09_QTY_ERP_OFE': _recepRed_(x.oferta),
+      '10_QTY_ERP_TOT': _recepRed_(x.total), '11_QTY_WMS': 0, '12_DIFF': _recepRed_(-x.total), '13_PROVEEDOR': c.proveedor, '14_ORDEN': c.orden,
+      '15_FACTURA_WMS': t ? _recepUnicos_(t.enlaces.filter(function (e) { return e.recep === c; }).map(function (e) { return e.doc; })).join(', ') : '',
       '16_FACTURA_ERP': facturaERP(c), '17_FACTURA_COINCIDE': coincideERP.indexOf(false) >= 0 ? 'NO' : coincideERP.length ? 'SÍ' : '—',
       '18_ENLACE': t ? 'la recepción ' + t.id + ' tecleó esta entrada' : 'ninguna recepción del WMS tecleó esta entrada',
-      '19_FACTURA_ESCANEADA': _recepUnicos(archivos).filter(https).join(' '), '20_FOTOS': t ? _recepUnicos(t.fotos).filter(https).join(' ') : '',
+      '19_FACTURA_ESCANEADA': _recepUnicos_(archivos).filter(https).join(' '), '20_FOTOS': t ? _recepUnicos_(t.fotos).filter(https).join(' ') : '',
       '21_LECTURA': lectura, '22_FECHA_ERP': c.fecha, '23_FECHA_KARDEX': c.kardex, '24_DIAS_ERP_ANTES_DEL_WMS': ''
     });
   });
@@ -427,19 +427,19 @@ function getReporteAuditoriaRecepciones_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
-  var hasta = _recepFecha(filtros.fechaFin) || hoy, desde = _recepFecha(filtros.fechaInicio) || _recepSumarDias(hasta, -30);
+  var hasta = _recepFecha_(filtros.fechaFin) || hoy, desde = _recepFecha_(filtros.fechaInicio) || _recepSumarDias_(hasta, -30);
   if (hasta < desde) { var tmp = desde; desde = hasta; hasta = tmp; }
-  var suc = String(filtros.sucursal || '').trim(), edificio = /^\d+$/.test(suc) ? _recepEdificio(suc) : '';
+  var suc = String(filtros.sucursal || '').trim(), edificio = /^\d+$/.test(suc) ? _recepEdificio_(suc) : '';
   var margen = RECEP_DIAS_ANTES + RECEP_DIAS_DESPUES;
 
-  var wms = _recepLeerWMS(_recepSumarDias(desde, -margen), _recepSumarDias(hasta, margen), edificio), tareas = wms.tareas;
+  var wms = _recepLeerWMS_(_recepSumarDias_(desde, -margen), _recepSumarDias_(hasta, margen), edificio), tareas = wms.tareas;
   var ids = {};
   tareas.forEach(function (t) { t.tecleadas.forEach(function (x) { if (/^\d{1,9}$/.test(x.entrada)) ids[x.entrada] = 1; }); });
-  var donde = _recepSqlDonde(desde, hasta, margen, Object.keys(ids).sort(), edificio);
-  var cab = ejecutarConsultaSQL_(_recepSqlCabeceras(donde, config)) || [];
-  var lin = cab.length ? (ejecutarConsultaSQL_(_recepSqlLineas(donde, config)) || []) : [];
+  var donde = _recepSqlDonde_(desde, hasta, margen, Object.keys(ids).sort(), edificio);
+  var cab = ejecutarConsultaSQL_(_recepSqlCabeceras_(donde, config)) || [];
+  var lin = cab.length ? (ejecutarConsultaSQL_(_recepSqlLineas_(donde, config)) || []) : [];
   var r = _recepConciliar(tareas, cab, lin);
-  var data = _recepFilas(r, desde, hasta, hoy, wms.primera);
+  var data = _recepFilas_(r, desde, hasta, hoy, wms.primera);
 
   var enRango = function (f) { return f >= desde && f <= hasta; };
   var tareasRango = r.tareas.filter(function (t) { return enRango(t.fecha) && !/^Cancelado/.test(t.estado); });
@@ -575,7 +575,7 @@ function _recepDigestoIA(kpis, data, opciones) {
 
 
 /** El prompt de la Auditoría de Recepciones. Pide qué auditar con la factura física, no certezas. */
-function _recepPromptIA(digesto) {
+function _recepPromptIA_(digesto) {
   var system =
     'Eres auditor de recepciones de mercancía de una distribuidora. ' +
     'Recibes un DIGESTO ANÓNIMO de la «Auditoría de Recepciones»: ' +
