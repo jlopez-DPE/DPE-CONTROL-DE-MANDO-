@@ -24,7 +24,7 @@ function getDashboardKPIs() {
   if (cached) {
     try { return JSON.parse(cached); } catch(e) { /* cache corrupto → recalcular */ }
   }
-  return _computeAndCacheDashboard();
+  return _computeAndCacheDashboard_();
 }
 
 /**
@@ -33,7 +33,7 @@ function getDashboardKPIs() {
  */
 function triggerRefreshDashboardCache() {
   try {
-    _computeAndCacheDashboard();
+    _computeAndCacheDashboard_();
     Logger.log('[Dashboard] Caché actualizado: ' + new Date());
   } catch(e) {
     Logger.log('[Dashboard] Error actualizando caché: ' + e.message);
@@ -47,7 +47,7 @@ function triggerRefreshDashboardCache() {
  *   - Items contados esta semana · Tasa de cumplimiento (30d) · Sucursal más activa
  *   - Tendencia 4 semanas ISO
  */
-function _computeAndCacheDashboard() {
+function _computeAndCacheDashboard_() {
   const shH = getWmsSheet().getSheetByName('WMS_Conteos_Header');
   const shD = getWmsSheet().getSheetByName('WMS_Conteos_Detalle');
   if (!shH || shH.getLastRow() <= 1) return { kpis: {}, tareasPorEstado: [], tendencia: [], _cachedAt: null };
@@ -428,10 +428,10 @@ const BI_REINTENTO_MIN = 15;
 const BI_FORZAR_MIN    = 10;
 const BI_SECCIONES_SIC = ['inventario', 'ventas', 'merma', 'transito', 'auditoria'];   // ops sale de las hojas del WMS
 
-var _BI_FALLAS = null;   // las secciones que fallaron en el recálculo en curso; solo vive dentro de actualizarCacheDashboard
+var _BI_FALLAS = null;   // las secciones que fallaron en el recálculo en curso; solo vive dentro de actualizarCacheDashboard_
 
 /** Anota que una sección no se pudo calcular. El motivo que viaja al navegador es corto: nunca el texto del servidor. */
-function _biFalla(seccion, e) {
+function _biFalla_(seccion, e) {
   var msg = e && e.message ? String(e.message) : String(e || '');
   Logger.log('[BI] ' + seccion + ': ' + msg);
   if (!_BI_FALLAS || _BI_FALLAS.some(function (f) { return f.seccion === seccion; })) return;
@@ -444,13 +444,13 @@ function _biFalla(seccion, e) {
 }
 
 /** Una fecha de la hoja (Sheets puede devolverla como Date) en texto ISO; lo demás, en texto. */
-function _biTexto(v) {
+function _biTexto_(v) {
   if (v instanceof Date || Object.prototype.toString.call(v) === '[object Date]') return isNaN(v.getTime()) ? '' : v.toISOString();
   return v == null ? '' : String(v);
 }
 
 /** La copia de la hoja: {hora (del último intento), meta {fallas}, secciones {k: valor}, horas {k: ISO}}; null si no hay. */
-function _biLeerCopia() {
+function _biLeerCopia_() {
   const sh = getWmsSheet().getSheetByName(BI_CACHE_SHEET);
   if (!sh || sh.getLastRow() < 1) return null;
   const copia = { hora: '', meta: {}, secciones: {}, horas: {} };
@@ -458,31 +458,31 @@ function _biLeerCopia() {
     const k = String(r[0] || '');
     if (!k) return;
     if (k === '_meta') {
-      copia.hora = _biTexto(r[2]);
+      copia.hora = _biTexto_(r[2]);
       try { copia.meta = JSON.parse(r[1] || '{}') || {}; } catch (e) { copia.meta = {}; }
       return;
     }
     try { copia.secciones[k] = JSON.parse(r[1]); } catch (e) { copia.secciones[k] = null; }
-    copia.horas[k] = _biTexto(r[2]);
+    copia.horas[k] = _biTexto_(r[2]);
   });
   return copia.hora ? copia : null;
 }
 
-function _biFallasDe(copia) { return (copia && copia.meta && Array.isArray(copia.meta.fallas)) ? copia.meta.fallas : []; }
+function _biFallasDe_(copia) { return (copia && copia.meta && Array.isArray(copia.meta.fallas)) ? copia.meta.fallas : []; }
 
-function _biMinutosDesde(copia, ahora) {
+function _biMinutosDesde_(copia, ahora) {
   const t = copia ? new Date(copia.hora).getTime() : NaN;
   return isNaN(t) ? Infinity : (ahora.getTime() - t) / 60000;
 }
 
 /** La copia vence a las 12 horas; si el último intento dejó secciones sin actualizar, a los 15 minutos. */
-function _biVencida(copia, ahora) {
+function _biVencida_(copia, ahora) {
   if (!copia) return true;
-  return _biMinutosDesde(copia, ahora) > (_biFallasDe(copia).length ? BI_REINTENTO_MIN : BI_CACHE_TTL_H * 60);
+  return _biMinutosDesde_(copia, ahora) > (_biFallasDe_(copia).length ? BI_REINTENTO_MIN : BI_CACHE_TTL_H * 60);
 }
 
 /** Un solo recálculo a la vez. El candado del script se toma un instante (el acceso también lo usa); la marca dura 6 min. */
-function _biTomarTurno() {
+function _biTomarTurno_() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(3000)) return false;
   try {
@@ -492,7 +492,7 @@ function _biTomarTurno() {
     return true;
   } finally { lock.releaseLock(); }
 }
-function _biSoltarTurno() { try { CacheService.getScriptCache().remove('bi_recalculando'); } catch (e) {} }
+function _biSoltarTurno_() { try { CacheService.getScriptCache().remove('bi_recalculando'); } catch (e) {} }
 
 /**
  * ENTRADA PÚBLICA — Devuelve datos BI desde la copia de la hoja; recalcula si venció.
@@ -502,17 +502,17 @@ function _biSoltarTurno() { try { CacheService.getScriptCache().remove('bi_recal
  */
 function getDashboardBI(token, forzar) {
   const ahora = new Date();
-  let copia = _biLeerCopia();
+  let copia = _biLeerCopia_();
   // Auto-migración: caché en formato viejo (porAlmacen como arreglo, sin grano por almacén) → recalcular.
   const formatoViejo = !!(copia && copia.secciones.inventario && Array.isArray(copia.secciones.inventario.porAlmacen));
-  const forzarAhora = forzar === true && !!copia && (_biFallasDe(copia).length > 0 || _biMinutosDesde(copia, ahora) > BI_FORZAR_MIN);
+  const forzarAhora = forzar === true && !!copia && (_biFallasDe_(copia).length > 0 || _biMinutosDesde_(copia, ahora) > BI_FORZAR_MIN);
   let recalculando = false;
 
-  if (!copia || formatoViejo || forzarAhora || _biVencida(copia, ahora)) {
-    if (_biTomarTurno()) {
-      try { copia = actualizarCacheDashboard(); } finally { _biSoltarTurno(); }
+  if (!copia || formatoViejo || forzarAhora || _biVencida_(copia, ahora)) {
+    if (_biTomarTurno_()) {
+      try { copia = actualizarCacheDashboard_(); } finally { _biSoltarTurno_(); }
     } else if (!copia) {
-      copia = actualizarCacheDashboard();            // no hay nada que mostrar: se calcula aunque otro esté calculando
+      copia = actualizarCacheDashboard_();            // no hay nada que mostrar: se calcula aunque otro esté calculando
     } else {
       recalculando = true;                           // otro está recalculando: se entrega la copia que hay
     }
@@ -522,13 +522,13 @@ function getDashboardBI(token, forzar) {
   const result = {};
   Object.keys(copia.secciones).forEach(function (k) { result[k] = copia.secciones[k]; });
   result._cachedAt = copia.hora;
-  result._fallas = _biFallasDe(copia);
+  result._fallas = _biFallasDe_(copia);
   result._horas = copia.horas;
   if (recalculando) result._recalculando = true;
   if (forzar === true) result._forzado = forzarAhora && !recalculando;
 
   // C3: enmascarar valores en moneda del Dashboard si el token no tiene permiso.
-  if (!_tokenPuedeVerMoneda_(token)) _stripDashMoney(result);
+  if (!_tokenPuedeVerMoneda_(token)) _stripDashMoney_(result);
   return JSON.parse(JSON.stringify(result));
 }
 
@@ -536,7 +536,7 @@ function getDashboardBI(token, forzar) {
  * Anula (null) los campos de DINERO del blob del Dashboard para usuarios sin permiso.
  * Deja intactas unidades/SKUs/coberturas.
  */
-function _stripDashMoney(res) {
+function _stripDashMoney_(res) {
   if (!res) return res;
   try {
     if (res.inventario) {
@@ -560,27 +560,27 @@ function _stripDashMoney(res) {
 /**
  * RECÁLCULO COMPLETO — ejecuta todos los helpers y guarda en la hoja.
  */
-function actualizarCacheDashboard() {
+function actualizarCacheDashboard_() {
   const config = getDbConfig_();
   const ts     = new Date().toISOString();
-  const previa = _biLeerCopia();
+  const previa = _biLeerCopia_();
 
   Logger.log('[Cache] Iniciando actualización BI — ' + ts);
   _BI_FALLAS = [];
   // Una sección que revienta fuera de su consulta tampoco tumba a las demás: queda como falla y conserva su copia.
   const corre = function (k, fn) {
     Logger.log('[Cache] ' + k + '...');
-    try { return fn(); } catch (e) { _biFalla(k, e); return null; }
+    try { return fn(); } catch (e) { _biFalla_(k, e); return null; }
   };
   let nuevas, fallas;
   try {
     nuevas = {
-      inventario : corre('inventario', function () { return _biInventario(config); }),
-      ventas     : corre('ventas',     function () { return _biVentas(config); }),
-      merma      : corre('merma',      function () { return _biMerma(config); }),
-      transito   : corre('transito',   function () { return _biTransito(config); }),
-      ops        : corre('ops',        function () { return _biOps(); }),
-      auditoria  : corre('auditoria',  function () { return _biAuditoria(config); })
+      inventario : corre('inventario', function () { return _biInventario_(config); }),
+      ventas     : corre('ventas',     function () { return _biVentas_(config); }),
+      merma      : corre('merma',      function () { return _biMerma_(config); }),
+      transito   : corre('transito',   function () { return _biTransito_(config); }),
+      ops        : corre('ops',        function () { return _biOps_(); }),
+      auditoria  : corre('auditoria',  function () { return _biAuditoria_(config); })
     };
     fallas = _BI_FALLAS;
   } finally { _BI_FALLAS = null; }
@@ -623,7 +623,7 @@ function actualizarCacheDashboard() {
  */
 function triggerRefreshDashboardBI() {
   try {
-    actualizarCacheDashboard();
+    actualizarCacheDashboard_();
     Logger.log('[BI] Caché BI actualizado: ' + new Date());
   } catch(e) {
     Logger.log('[BI] Error: ' + e.message);
@@ -631,9 +631,9 @@ function triggerRefreshDashboardBI() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _biInventario — KPIs de inventario, semáforo y top críticos
+// _biInventario_ — KPIs de inventario, semáforo y top críticos
 // ─────────────────────────────────────────────────────────────────────────────
-function _biInventario(config) {
+function _biInventario_(config) {
   const db    = config.dbDpe;
   const dbSic = config.dbSic;
 
@@ -707,10 +707,10 @@ function _biInventario(config) {
     "HAVING GROUPING(MasterID) = 1 OR MAX(CASE WHEN Semaforo IN ('Agotado','Critico','Bajo') THEN 1 ELSE 0 END) = 1";
 
   var invRows = [];
-  try { invRows = ejecutarConsultaSQL_(sqlInv, config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
+  try { invRows = ejecutarConsultaSQL_(sqlInv, config.wsUrlDpe); } catch(e) { _biFalla_('inventario', e); }
   var kpisRows = invRows.filter(function (r) { return String(r.Tipo) === 'K'; });
   var critRows = invRows.filter(function (r) { return String(r.Tipo) === 'C'; });
-  if (!kpisRows.length) _biFalla('inventario', new Error('vacío'));     // un inventario sin artículos es el SIC que no contestó
+  if (!kpisRows.length) _biFalla_('inventario', new Error('vacío'));     // un inventario sin artículos es el SIC que no contestó
 
   // Agregados CONSOLIDADOS + por-almacén (el cliente suma el/los almacenes seleccionados)
   var totalValor = 0, totalSkus = 0, skusAgotados = 0, skusCriticos = 0;
@@ -802,9 +802,9 @@ function _biInventario(config) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _biVentas — Ventas netas mensuales 12 meses (DPE + Optimar)
+// _biVentas_ — Ventas netas mensuales 12 meses (DPE + Optimar)
 // ─────────────────────────────────────────────────────────────────────────────
-function _biVentas(config) {
+function _biVentas_(config) {
   var sqlVentas =
     "SELECT FORMAT(vf.Fecha,'yyyy-MM') AS Mes, " +
            "SUM(vfd.Neto) AS VentaTotal, " +
@@ -832,8 +832,8 @@ function _biVentas(config) {
     "ORDER BY Mes, Empresa";
 
   var rows = [];
-  try { rows = ejecutarConsultaSQL_(sqlVentas, config.wsUrlDpe); } catch(e) { _biFalla('ventas', e); }
-  if (!rows.length) _biFalla('ventas', new Error('vacío'));             // doce meses sin ventas es el SIC que no contestó
+  try { rows = ejecutarConsultaSQL_(sqlVentas, config.wsUrlDpe); } catch(e) { _biFalla_('ventas', e); }
+  if (!rows.length) _biFalla_('ventas', new Error('vacío'));             // doce meses sin ventas es el SIC que no contestó
 
   var mesesMap = {};
   rows.forEach(function(r) {
@@ -853,9 +853,9 @@ function _biVentas(config) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _biMerma — Impacto económico de ajustes manuales últimos 6 meses
+// _biMerma_ — Impacto económico de ajustes manuales últimos 6 meses
 // ─────────────────────────────────────────────────────────────────────────────
-function _biMerma(config) {
+function _biMerma_(config) {
   var sqlMerma =
     "SELECT FORMAT(d.MODIFICADO,'yyyy-MM') AS Mes, cm.Accion, " +
            "SUM(ABS(d.Cantidad) * ISNULL(art.CostoUltimo,0)) AS MontoAbs " +
@@ -868,8 +868,8 @@ function _biMerma(config) {
     "ORDER BY Mes, cm.Accion";
 
   var rows = [];
-  try { rows = ejecutarConsultaSQL_(sqlMerma, config.wsUrlDpe); } catch(e) { _biFalla('merma', e); }
-  if (!rows.length) _biFalla('merma', new Error('vacío'));              // seis meses sin un ajuste manual es el SIC que no contestó
+  try { rows = ejecutarConsultaSQL_(sqlMerma, config.wsUrlDpe); } catch(e) { _biFalla_('merma', e); }
+  if (!rows.length) _biFalla_('merma', new Error('vacío'));              // seis meses sin un ajuste manual es el SIC que no contestó
 
   var mesesMap = {};
   rows.forEach(function(r) {
@@ -893,9 +893,9 @@ function _biMerma(config) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _biTransito — Top 12 proveedores por monto pendiente en órdenes abiertas
+// _biTransito_ — Top 12 proveedores por monto pendiente en órdenes abiertas
 // ─────────────────────────────────────────────────────────────────────────────
-function _biTransito(config) {
+function _biTransito_(config) {
   var sqlTransito =
     "SELECT TOP 12 ISNULL(sup.Nombre,'Sin Proveedor') AS Proveedor, " +
            "COUNT(DISTINCT oc.OrdenID) AS Ordenes, " +
@@ -917,7 +917,7 @@ function _biTransito(config) {
     "ORDER BY Monto DESC";
 
   var rows = [];
-  try { rows = ejecutarConsultaSQL_(sqlTransito, config.wsUrlDpe); } catch(e) { _biFalla('transito', e); }
+  try { rows = ejecutarConsultaSQL_(sqlTransito, config.wsUrlDpe); } catch(e) { _biFalla_('transito', e); }
 
   return rows.map(function(r) {
     return {
@@ -930,23 +930,23 @@ function _biTransito(config) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _biOps — Métricas operativas WMS (reutiliza la hoja de Sheets)
+// _biOps_ — Métricas operativas WMS (reutiliza la hoja de Sheets)
 // ─────────────────────────────────────────────────────────────────────────────
-function _biOps() {
+function _biOps_() {
   try {
-    return _computeAndCacheDashboard();
+    return _computeAndCacheDashboard_();
   } catch(e) {
-    _biFalla('ops', e);
+    _biFalla_('ops', e);
     return { kpis: {}, tareasPorEstado: [], tendencia: [] };
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _biAuditoria — Resumen de calidad operacional para el dashboard
+// _biAuditoria_ — Resumen de calidad operacional para el dashboard
 //   ERP     : últimos 7 días  → tasa de conciliación, brechas, sin WMS
 //   Billing : mes en curso    → tasa de cumplimiento, bajo mínimo, monto riesgo
 // ─────────────────────────────────────────────────────────────────────────────
-function _biAuditoria(config) {
+function _biAuditoria_(config) {
   const tz   = Session.getScriptTimeZone();
   const hoy  = new Date();
   const fFin = Utilities.formatDate(hoy, tz, 'yyyy-MM-dd');
@@ -996,7 +996,7 @@ function _biAuditoria(config) {
     erp.tasaConciliacion = erp.recepciones > 0
       ? Math.round(erp.exportados / erp.recepciones * 100) : 0;
     Logger.log('[BI] audit_erp → exportados=' + erp.exportados + ' sinWMS=' + erp.sinWMS);
-  } catch(e) { _biFalla('auditoria', e); }
+  } catch(e) { _biFalla_('auditoria', e); }
 
   // ── Facturación: mes en curso (SQL compacto — solo conteos y monto) ─────────
   var fact = { totalLineas: 0, bajoMinimo: 0, sinPrecio: 0,
@@ -1063,7 +1063,7 @@ function _biAuditoria(config) {
       var okF = Math.max(0, fact.totalLineas - fact.bajoMinimo - fact.sinPrecio);
       fact.tasaCompliance = fact.totalLineas > 0 ? Math.round(okF / fact.totalLineas * 100) : 0;
     }
-  } catch(e) { _biFalla('auditoria', e); }
+  } catch(e) { _biFalla_('auditoria', e); }
 
   return { erp: erp, facturacion: fact };
 }

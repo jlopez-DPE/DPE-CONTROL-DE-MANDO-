@@ -163,7 +163,7 @@ test('sin copia anterior, lo que falla queda vacío (no en cero) y el tablero ig
 
 test('una sección que revienta fuera de su consulta no tumba a las demás', () => {
   const gas = servidor({ hace: 13 * 60 });
-  gas.correr("_biMerma = function () { throw new ReferenceError('SQL_AJUSTES_MANUALES is not defined'); };");
+  gas.correr("_biMerma_ = function () { throw new ReferenceError('SQL_AJUSTES_MANUALES is not defined'); };");
   contar(gas, sicBueno);
   const r = gas.correr('getDashboardBI("con")');
   assert.deepStrictEqual(secciones(r), ['merma'], 'solo la merma');
@@ -229,7 +229,7 @@ function inventarioCon(filas) {
   const gas = servidor({ hace: null });
   const sqls = [];
   gas.sql = (sql) => { sqls.push(sql); return /GROUPING SETS/.test(sql) ? filas : sicBueno(sql); };
-  const r = JSON.parse(gas.correr('JSON.stringify(_biInventario(getDbConfig_()))'));
+  const r = JSON.parse(gas.correr('JSON.stringify(_biInventario_(getDbConfig_()))'));
   return { r, sqls };
 }
 const K = (alm, sem, skus, valor, cob, comp) => ({ Tipo: 'K', AlmacenID: alm, Semaforo: sem, SemMax: sem, SkuCnt: String(skus), Valor: String(valor), CobProm: String(cob), CompraSug: String(comp) });
