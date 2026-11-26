@@ -49,24 +49,26 @@ Qué prueba, en Apps Script de verdad y no solo en las pruebas de esta PC:
 - La guardia de disparador rechaza al navegador, también cuando manda un disparador inventado.
 - La guardia de menú rechaza fuera del libro: desde el web app no hay interfaz del libro.
 
-## Parte 2 · El recorrido por pantalla — pendiente
+## Parte 2 · El recorrido por pantalla — como Admin, **las 13 pantallas y los 31 reportes abren** (26/11/2026)
+
+Las pantallas, a las 12:23 p. m.; los reportes, poco después. Falta el otro rol (un usuario de almacén, que no ve montos).
 
 | # | Pantalla | Admin | Otro rol | Nota |
 |---|---|---|---|---|
-| 1 | Dashboard | | | |
-| 2 | Recepción | | | |
-| 3 | Conteo cíclico | | | |
-| 4 | Mis tareas | | | |
-| 5 | Ejecución de un conteo | | | |
-| 6 | Logística · Almacén | | | |
-| 7 | Logística · Compras | | | |
-| 8 | Monitor · Kárdex | | | |
-| 9 | Centro de Reportes (los 31) | | | |
-| 10 | Expediente de producto | | | |
-| 11 | Control de ajuste | | | |
-| 12 | Usuarios y roles | | — | |
-| 13 | Manual | | | |
-| 14 | Centro de mando | | | |
+| 1 | Dashboard | OK | | |
+| 2 | Recepción | OK | | Una orden de compra con sus renglones |
+| 3 | Conteo cíclico | OK | | |
+| 4 | Mis tareas | OK | | |
+| 5 | Ejecución de un conteo | OK | | Sin cerrarlo |
+| 6 | Logística · Almacén | OK | | |
+| 7 | Logística · Compras | OK | | |
+| 8 | Monitor · Kárdex | OK | | Entra por la puerta de los reportes |
+| 9 | Centro de Reportes (los 31) | OK | | Los 31 abren con los filtros que la pantalla propone |
+| 10 | Expediente de producto | OK | | |
+| 11 | Control de ajuste | OK | | |
+| 12 | Usuarios y roles | OK | — | |
+| 13 | Manual | OK | | |
+| 14 | Centro de mando | OK | | Con el aviso del archivo roto: era el corte de prueba |
 
 ## Parte 3 · Lo que queda por mirar — pendiente
 
