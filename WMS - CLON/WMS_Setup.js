@@ -44,6 +44,8 @@ function onOpen() {
  * Verifica que el módulo Controller_Maestros esté cargado.
  */
 function wrapperSincronizacionSQL() {
+  // Fase 0 (26/11/2026): sigue pública porque el menú la busca por su nombre, pero solo corre desde el libro.
+  if (!_esMenuDelLibro_()) throw new Error('Solo desde el menú del libro.');
   const ui = SpreadsheetApp.getUi();
   const resp = ui.alert(
     'Confirmar Sincronización',
@@ -57,8 +59,8 @@ function wrapperSincronizacionSQL() {
     // Aseguramos que la estructura de hojas exista antes de escribir
     crearEstructuraBaseDatos();
     
-    if (typeof sincronizarMaestrosDesdeSQL === 'function') {
-      const resultado = sincronizarMaestrosDesdeSQL(); // Función de Controller_Maestros.gs
+    if (typeof sincronizarMaestrosDesdeSQL_ === 'function') {
+      const resultado = sincronizarMaestrosDesdeSQL_(); // Función de Controller_Maestros.gs
       ui.alert('✅ Sincronización Completada', resultado, ui.ButtonSet.OK);
     } else {
       ui.alert('⚠️ Error Crítico', 'No se encontró el módulo "Controller_Maestros".\nVerifique que el archivo .gs esté guardado.', ui.ButtonSet.OK);

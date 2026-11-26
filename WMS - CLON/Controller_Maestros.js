@@ -440,7 +440,7 @@ function getProveedoresCache() {
  * ----------------------------------------------------------------------------
  */
 
-function sincronizarMaestrosDesdeSQL() {
+function sincronizarMaestrosDesdeSQL_() {
   const ss = getWmsSheet();
 
   try {
