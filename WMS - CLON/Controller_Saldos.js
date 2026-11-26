@@ -233,7 +233,7 @@ function _saldosFotosWMS_(factor, almacenes) {
  * según el kardex. `factor` es {código: factor} del grupo del master.
  * Devuelve { resultado (serializable), historia (funciones para el Expediente) }.
  */
-function _saldosAuditarArticulo(master, factor, almacenes, fotosWMS, hoy, config) {
+function _saldosAuditarArticulo_(master, factor, almacenes, fotosWMS, hoy, config) {
   var grupo = Object.keys(factor).sort();
   var alms = almacenes.length ? almacenes : SALDOS_ALMACENES;
   var rows = ejecutarConsultaSQL_(_saldosSqlArticulo_(grupo, alms, config)) || [];

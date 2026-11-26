@@ -3310,11 +3310,11 @@ function getReporteExpediente_(filtros) {
   // La historia de existencias sale del kardex (Controller_Saldos): así un descuadre
   // de hoy no se empuja hacia atrás. Sin ese archivo se reconstruye desde lo guardado.
   var saldos = null, historia = null;
-  if (typeof _saldosAuditarArticulo === 'function') {
+  if (typeof _saldosAuditarArticulo_ === 'function') {
     var aud = fuente('la auditoría de saldos', function () {
       var almsSaldo = Object.keys(alms).map(Number), fotos = [];
       try { fotos = _saldosFotosWMS_(fg.factor, almsSaldo); } catch (e) { avisos.push('No se pudieron leer las fotos del saldo en el WMS: ' + e.message); }
-      return _saldosAuditarArticulo(art, fg.factor, almsSaldo, fotos, hoy, config);
+      return _saldosAuditarArticulo_(art, fg.factor, almsSaldo, fotos, hoy, config);
     });
     if (aud) { saldos = aud.resultado; historia = aud.historia; }
   }
