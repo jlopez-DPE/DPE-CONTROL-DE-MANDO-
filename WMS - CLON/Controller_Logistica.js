@@ -10,7 +10,7 @@ const SHEET_HISTORIAL_LOG = 'WMS_Logistica_Historial';
 /**
  * HELPER: Obtener Nombre Completo del Usuario por ID
  */
-function getNombreUsuario(uid) {
+function getNombreUsuario_(uid) {
   if (!uid) return 'Desconocido';
   try {
     const ss = getWmsSheet();
@@ -33,7 +33,7 @@ function getNombreUsuario(uid) {
  * @param {string} contexto - 'ALMACEN' o 'COMPRAS'
  * @param {string|number} [almacenId] - Requerido en contexto 'COMPRAS' para validar acceso por sucursal
  */
-function validarPermisoLogistica(usuarioId, contexto, almacenId) {
+function validarPermisoLogistica_(usuarioId, contexto, almacenId) {
   if (!usuarioId) throw new Error("Error de Seguridad: Usuario no identificado.");
 
   const ss = getWmsSheet();
@@ -195,8 +195,8 @@ function obtenerDetalleCierreLogistico(recepcionId) {
   }
 
   // 2. Obtener data
-  const itemsPadre = obtenerDetalleConteoRaw(recepcionId); 
-  const itemsAuditoria = (idUltimoConteo === recepcionId) ? itemsPadre : obtenerDetalleConteoRaw(idUltimoConteo);
+  const itemsPadre = obtenerDetalleConteoRaw_(recepcionId); 
+  const itemsAuditoria = (idUltimoConteo === recepcionId) ? itemsPadre : obtenerDetalleConteoRaw_(idUltimoConteo);
 
   // 3. Consolidar
   const mapa = {};
@@ -249,7 +249,7 @@ function obtenerDetalleCierreLogistico(recepcionId) {
 /**
  * Helper interno para lectura cruda.
  */
-function obtenerDetalleConteoRaw(conteoId) {
+function obtenerDetalleConteoRaw_(conteoId) {
   const ss = getWmsSheet();
   const shD = ss.getSheetByName('WMS_Conteos_Detalle');
   const dataD = shD.getDataRange().getValues();
@@ -279,9 +279,9 @@ function obtenerDetalleConteoRaw(conteoId) {
 function guardarLogisticaAlmacen(recepcionId, datosTransp, listaDocumentos, itemsConfirmados, filesData, usuarioId) {
   
   // 1. Validación de Seguridad
-  validarPermisoLogistica(usuarioId, 'ALMACEN');
+  validarPermisoLogistica_(usuarioId, 'ALMACEN');
   const bloqueoSrv = turnosBloqueoREC_(recepcionId); if (bloqueoSrv) throw new Error(bloqueoSrv);   // corte 2: REC de la mini app
-  const nombreUsuario = getNombreUsuario(usuarioId);
+  const nombreUsuario = getNombreUsuario_(usuarioId);
 
   const ss = getWmsSheet();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
@@ -292,7 +292,7 @@ function guardarLogisticaAlmacen(recepcionId, datosTransp, listaDocumentos, item
   
   if (row > 0) {
     // 2. Procesar Archivos (Múltiples)
-    const fotosUrls = procesarArchivosLogistica(filesData);
+    const fotosUrls = procesarArchivosLogistica_(filesData);
     
     // Recuperar fotos anteriores
     const currentJson = shH.getRange(row, 14).getValue();
@@ -427,8 +427,8 @@ function cerrarConciliacionCompras(recepcionId, conciliacionDocs, usuarioId) {
   const recepcionRow = dataH.find(r => String(r[0]) === String(recepcionId));
   const almacenIdRecepcion = recepcionRow ? String(recepcionRow[4]).trim() : null;
 
-  validarPermisoLogistica(usuarioId, 'COMPRAS', almacenIdRecepcion);
-  const nombreUsuario = getNombreUsuario(usuarioId);
+  validarPermisoLogistica_(usuarioId, 'COMPRAS', almacenIdRecepcion);
+  const nombreUsuario = getNombreUsuario_(usuarioId);
 
   const row = dataH.findIndex(r => String(r[0]) === String(recepcionId)) + 1;
   
@@ -437,7 +437,7 @@ function cerrarConciliacionCompras(recepcionId, conciliacionDocs, usuarioId) {
     const conciliacionFinal = conciliacionDocs.map(c => {
         let fileUrl = null;
         if (c.file) {
-            const urls = procesarArchivosLogistica([c.file]); 
+            const urls = procesarArchivosLogistica_([c.file]); 
             if(urls.length > 0) fileUrl = urls[0];
         }
         return { doc: c.doc, entryID: c.entryID, fileUrl: fileUrl };
@@ -467,7 +467,7 @@ function cerrarConciliacionCompras(recepcionId, conciliacionDocs, usuarioId) {
 /**
  * PROCESADOR DE ARCHIVOS MÚLTIPLES
  */
-function procesarArchivosLogistica(filesData) {
+function procesarArchivosLogistica_(filesData) {
    if (!filesData || !Array.isArray(filesData) || filesData.length === 0) return [];
    
    const config = getDbConfig_();
