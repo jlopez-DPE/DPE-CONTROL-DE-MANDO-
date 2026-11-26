@@ -86,9 +86,9 @@ function triggerReporteSemanalConteos() {
  */
 function triggerVerificarVencimientoConteos() {
   try {
-    verificarVencimientoConteos();
+    verificarVencimientoConteos_();
   } catch (e) {
-    Logger.log('❌ Error verificarVencimientoConteos: ' + e.message);
+    Logger.log('❌ Error verificarVencimientoConteos_: ' + e.message);
   }
 }
 
@@ -226,7 +226,7 @@ function instalarTriggers() {
  * - > 72h (y < 120h): envía email de advertencia UNA sola vez por conteo.
  * - > 120h: cambia estado a "Cancelado - No Cumplimiento", registra cierre, envía email final.
  */
-function verificarVencimientoConteos() {
+function verificarVencimientoConteos_() {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   if (!shH) { Logger.log('⚠️ WMS_Conteos_Header no encontrada.'); return; }
@@ -295,7 +295,7 @@ function verificarVencimientoConteos() {
   Object.keys(warned72h).forEach(k => { if (warned72h[k] < limite10d) delete warned72h[k]; });
   props.setProperty('WARNED_72H', JSON.stringify(warned72h));
 
-  Logger.log(`✅ verificarVencimientoConteos completado. Cambios: ${huboCambios}`);
+  Logger.log(`✅ verificarVencimientoConteos_ completado. Cambios: ${huboCambios}`);
 }
 
 /**
@@ -633,7 +633,7 @@ function generarHtmlStock_(data, sucursal) {
         <td style="padding:5px; font-size:11px; font-family:monospace;">${i["02_ID"]}</td>
         <td style="padding:5px; font-size:11px;">${i["01_DESC"]}</td>
         <td style="padding:5px; font-size:11px; text-align:right; color:#64748b;">${i["98_LINEA"] || '-'}</td>
-        <td style="padding:5px; font-size:12px; font-weight:bold; text-align:right; color:#1e40af;">${formatNum(stockLocal)}</td>
+        <td style="padding:5px; font-size:12px; font-weight:bold; text-align:right; color:#1e40af;">${formatNum_(stockLocal)}</td>
       </tr>`;
   });
 
@@ -667,7 +667,7 @@ function generarHtmlPacking_(data, sucursal) {
         <td style="padding:5px; font-size:11px;">${i["04_PACKING"]}</td>
         <td style="padding:5px; font-size:11px;">${i["01_CHOFER"]}</td>
         <td style="padding:5px; font-size:11px;">${i["10_DESC"]}</td>
-        <td style="padding:5px; font-size:11px; text-align:right;">${formatNum(i["12_C_CONF"])} / ${formatNum(i["13_C_FACT"])}</td>
+        <td style="padding:5px; font-size:11px; text-align:right;">${formatNum_(i["12_C_CONF"])} / ${formatNum_(i["13_C_FACT"])}</td>
         <td style="padding:5px; font-size:11px; color:#dc2626; font-weight:bold;">${i["08_ESTADO"]}</td>
       </tr>`;
   });
@@ -709,14 +709,14 @@ function generarHtmlAjustes_(data, sucursal) {
         <td style="padding:5px; font-size:11px;">${i["3_MOTIVO"]}</td>
         <td style="padding:5px; font-size:11px;">${i["4_PROD"]}</td>
         <td style="padding:5px; font-size:11px; text-align:right;">${i["6_USER"]}</td>
-        <td style="padding:5px; font-size:12px; font-weight:bold; text-align:right; color:${color};">${formatNum(cant)}</td>
+        <td style="padding:5px; font-size:12px; font-weight:bold; text-align:right; color:${color};">${formatNum_(cant)}</td>
       </tr>`;
   });
 
   return `
     <div style="font-family: Arial, sans-serif; color: #333;">
       <h3 style="color: #ea580c; border-bottom: 2px solid #ea580c; padding-bottom: 5px;">📉 Ajustes de Inventario - Hoy</h3>
-      <p style="font-size: 11px;">Total Movimiento Absoluto (Unidades): <strong>${formatNum(totalAbs)}</strong></p>
+      <p style="font-size: 11px;">Total Movimiento Absoluto (Unidades): <strong>${formatNum_(totalAbs)}</strong></p>
       <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
         <thead style="background-color: #fff7ed; color: #9a3412; font-size: 11px;">
           <tr>
@@ -792,8 +792,8 @@ function generarHtmlCalidadABC_(data, sucursal, titulo, alertaOpcional) {
         const colorBultos = bultos < 0 ? "#dc2626" : "#334155";
         const dinero = i.impactoDinero;
 
-        const histM1 = i.impM1 !== 0 ? `<span style="color:#64748b; font-size:9px;">M-1: ${formatNum(i.impM1)}</span><br>` : "";
-        const histM2 = i.impM2 !== 0 ? `<span style="color:#94a3b8; font-size:9px;">M-2: ${formatNum(i.impM2)}</span>` : "";
+        const histM1 = i.impM1 !== 0 ? `<span style="color:#64748b; font-size:9px;">M-1: ${formatNum_(i.impM1)}</span><br>` : "";
+        const histM2 = i.impM2 !== 0 ? `<span style="color:#94a3b8; font-size:9px;">M-2: ${formatNum_(i.impM2)}</span>` : "";
 
         rows += `
           <tr style="border-bottom: 1px solid #eee;">
@@ -808,7 +808,7 @@ function generarHtmlCalidadABC_(data, sucursal, titulo, alertaOpcional) {
                 ${histM1}${histM2}
             </td>
             <td style="padding:8px; text-align:right; font-weight:bold; font-size:12px; color:${colorBultos};">
-                ${formatNum(bultos)}
+                ${formatNum_(bultos)}
             </td>
             <td style="padding:8px; text-align:right; font-size:11px; color:#64748b;">
                 ${formatMoney(dinero)}
@@ -1028,7 +1028,7 @@ function generarYEnviarReporteSemanalConteos_(semana, anio, almacenId) {
           descripcion: String(row['Nombre'] || ''),
           linea: String(row['Linea'] || ''),
           sucursal: SUCURSAL_MAP[sucId] || ('Almacén ' + sucId),
-          cantidad: formatNum(cant),
+          cantidad: formatNum_(cant),
           costoFmt: formatMoney(costo),
           valorFmt: formatMoney(cant * costo),
           tipoMov: String(row['TipoMov'] || ''),
@@ -1181,5 +1181,5 @@ function getRangoDeSemana_(semana, anio) {
 }
 
 // Helpers locales para formato
-function formatNum(n) { return new Intl.NumberFormat('en-US').format(n); }
+function formatNum_(n) { return new Intl.NumberFormat('en-US').format(n); }
 function formatMoney(n) { return new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(n); }

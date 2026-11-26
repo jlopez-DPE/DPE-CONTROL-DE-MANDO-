@@ -188,10 +188,10 @@ function generarHtmlCorreoReporte_(tituloPrincipal, idPrincipal, listaReportes, 
             <div style="font-size: 10px; color: #94a3b8; font-family: monospace;">${i.articuloId}</div>
             ${badgeOrigen}
           </td>
-          <td style="padding: 10px; text-align: center; font-size: 12px; color: #64748b;">${formatNum(i.teorico)}</td>
-          <td style="padding: 10px; text-align: center; font-size: 12px; font-weight: bold; color: #0f172a;">${formatNum(i.fisico)}</td>
+          <td style="padding: 10px; text-align: center; font-size: 12px; color: #64748b;">${formatNum_(i.teorico)}</td>
+          <td style="padding: 10px; text-align: center; font-size: 12px; font-weight: bold; color: #0f172a;">${formatNum_(i.fisico)}</td>
           <td style="padding: 10px; text-align: center; font-size: 12px; font-weight: bold; color: ${i.diferencia < 0 ? '#dc2626' : '#16a34a'}; background-color: #f8fafc;">
-            ${formatNum(i.diferencia)}
+            ${formatNum_(i.diferencia)}
           </td>
           <td style="padding: 10px; text-align: right; font-size: 13px; font-weight: bold; color: ${colorImp};">
             ${formatMoney(i.impactoFinanciero)}
@@ -250,9 +250,9 @@ function generarHtmlCorreoReporte_(tituloPrincipal, idPrincipal, listaReportes, 
             <div style="font-weight: bold; color: #334155;">${i.descripcion}</div>
             <div style="font-size: 10px; color: #94a3b8;">${i.articuloId}</div>
           </td>
-          <td style="padding: 8px; text-align: right; font-size: 11px;">${formatNum(i.teorico)}</td>
-          <td style="padding: 8px; text-align: right; font-size: 11px; font-weight: bold;">${formatNum(i.fisico)}</td>
-          <td style="padding: 8px; text-align: right; font-size: 11px; font-weight: bold; color: ${colorDiff};">${formatNum(i.diferencia)}</td>
+          <td style="padding: 8px; text-align: right; font-size: 11px;">${formatNum_(i.teorico)}</td>
+          <td style="padding: 8px; text-align: right; font-size: 11px; font-weight: bold;">${formatNum_(i.fisico)}</td>
+          <td style="padding: 8px; text-align: right; font-size: 11px; font-weight: bold; color: ${colorDiff};">${formatNum_(i.diferencia)}</td>
           <td style="padding: 8px; text-align: right; font-size: 11px; color: ${colorDiff};">${formatMoney(i.impactoFinanciero)}</td>
         </tr>
       `;
@@ -308,7 +308,7 @@ function generarHtmlCorreoReporte_(tituloPrincipal, idPrincipal, listaReportes, 
 }
 
 // Helpers de formato
-function formatNum(n) { return new Intl.NumberFormat('en-US').format(n); }
+function formatNum_(n) { return new Intl.NumberFormat('en-US').format(n); }
 function formatMoney(n) { return new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(n); }
 
 /**
@@ -393,7 +393,7 @@ function generarHtmlReporteTransito_(items, sucursalId) {
                 </td>
                 <td style="padding: 8px 10px; text-align: right;">
                     <span style="background-color: #dbeafe; color: #1e40af; padding: 3px 8px; border-radius: 4px; font-weight: bold; font-size: 12px;">
-                        Total: ${formatNum(prod.totalPendiente)}
+                        Total: ${formatNum_(prod.totalPendiente)}
                     </span>
                 </td>
             </tr>
@@ -414,7 +414,7 @@ function generarHtmlReporteTransito_(items, sucursalId) {
                         ${det.antiguedad} días
                     </td>
                     <td style="padding: 4px 10px; font-size: 11px; color: #334155; font-weight: bold; text-align: right; width: 20%;">
-                        Cant: ${formatNum(det.cant)}
+                        Cant: ${formatNum_(det.cant)}
                     </td>
                 </tr>
             `;
@@ -592,9 +592,9 @@ function notificarCierreFinalRecepcion_(recepcionId, almacenId, conciliacion, it
           <div style="font-weight: bold; color: #334155;">${i.descripcion}</div>
           <div style="font-size: 10px; color: #94a3b8;">${i.articuloId}</div>
         </td>
-        <td style="text-align: right; padding: 5px;">${formatNum(i.esperado)}</td>
-        <td style="text-align: right; padding: 5px; font-weight: bold;">${formatNum(recibidoReal)}</td>
-        <td style="text-align: right; padding: 5px; color: ${colorDiff}; font-weight: bold;">${diff !== 0 ? formatNum(diff) : '-'}</td>
+        <td style="text-align: right; padding: 5px;">${formatNum_(i.esperado)}</td>
+        <td style="text-align: right; padding: 5px; font-weight: bold;">${formatNum_(recibidoReal)}</td>
+        <td style="text-align: right; padding: 5px; color: ${colorDiff}; font-weight: bold;">${diff !== 0 ? formatNum_(diff) : '-'}</td>
         <td style="text-align: right; padding: 5px; color: #dc2626;">${i.averiado > 0 ? i.averiado : '-'}</td>
       </tr>
     `;
@@ -641,10 +641,10 @@ function notificarCierreFinalRecepcion_(recepcionId, almacenId, conciliacion, it
           <tfoot>
             <tr style="background-color: #e2e8f0; font-weight: bold;">
               <td style="padding: 8px;">TOTALES</td>
-              <td style="text-align: right; padding: 8px;">${formatNum(totalEsperado)}</td>
-              <td style="text-align: right; padding: 8px;">${formatNum(totalRecibido)}</td>
+              <td style="text-align: right; padding: 8px;">${formatNum_(totalEsperado)}</td>
+              <td style="text-align: right; padding: 8px;">${formatNum_(totalRecibido)}</td>
               <td style="text-align: right; padding: 8px;"></td>
-              <td style="text-align: right; padding: 8px; color: #dc2626;">${formatNum(totalAveriado)}</td>
+              <td style="text-align: right; padding: 8px; color: #dc2626;">${formatNum_(totalAveriado)}</td>
             </tr>
           </tfoot>
         </table>
