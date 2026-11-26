@@ -303,7 +303,7 @@ function _expFicha(codigo, config) {
     if (rows.length) {
       var r = rows[0];
       var limpio = function (s) { return String(s || '').split(/\s+/).join(' ').trim(); };
-      return { codigo: cleanID(r['ArticuloID']), nombre: limpio(r['Nombre']),
+      return { codigo: cleanID_(r['ArticuloID']), nombre: limpio(r['Nombre']),
                unidad: (limpio(r['Medida']) || 'unidades').toLowerCase(),
                clase: limpio(r['Clase']), linea: limpio(r['Linea']),
                'RD$ costo': parseFloat(r['CostoPromedio']) || 0 };
@@ -323,7 +323,7 @@ function _expMaster(codigo, config) {
     var rows = ejecutarConsultaSQL_("SELECT MasterID, Factor FROM " + config.dbDpe + ".dbo.TinvArticulosDependientes WITH (NOLOCK) " +
                                    "WHERE ArticuloID = " + _expSqlLista([actual])) || [];
     if (!rows.length) break;
-    var master = cleanID(rows[0]['MasterID']), f = parseFloat(rows[0]['Factor']) || 1;
+    var master = cleanID_(rows[0]['MasterID']), f = parseFloat(rows[0]['Factor']) || 1;
     if (!master || master === actual || vistos[master]) break;   // autorreferencia o ciclo
     vistos[master] = 1; actual = master; factor *= f; niveles++;
   }
@@ -379,7 +379,7 @@ function _expNormalizar(r) {
   var accion = String(r['Accion'] || '').trim();
   var firmada = accion.toLowerCase() === 'entrada' ? cant : -cant;
   var claseMov = parseInt(r['ClaseMov'], 10);
-  var cod = cleanID(r['Codigo']);
+  var cod = cleanID_(r['Codigo']);
   return {
     empresa: String(r['Empresa'] || ''), mov: String(r['Mov'] || '').trim(), doc: String(r['Documento'] || '').trim(),
     sucursal: parseInt(r['Sucursal'], 10) || null, fecha: String(r['Fecha'] || '').substring(0, 10),
@@ -556,7 +556,7 @@ function _expNivel(fuerza, admision) {
 
 /** Lo que las cuatro pruebas y el texto dicen sobre un artículo concreto. */
 function _expSenales(articulo, A, pruebas, diferencia) {
-  var art = cleanID(articulo);
+  var art = cleanID_(articulo);
   var g = A.filter(function (r) { return r.codigo === art; });
   var sn = { articulo: art, diferencia: diferencia, sin_movimientos: !g.length };
   if (!g.length) return sn;
@@ -713,7 +713,7 @@ function _expCombinar(hip) {
 function _expExpediente(articulo, A, pruebas, diferencia, extras) {
   var sn = _expSenales(articulo, A, pruebas, diferencia);
   var hip = _expCombinar(_expHipotesis(sn).concat(extras || []));
-  return { articulo: cleanID(articulo), diferencia: diferencia, senales: sn, hipotesis: hip, principal: hip[0] };
+  return { articulo: cleanID_(articulo), diferencia: diferencia, senales: sn, hipotesis: hip, principal: hip[0] };
 }
 
 
@@ -991,7 +991,7 @@ function _expLineaWMS(r, h) {
   // Mientras el conteo está abierto la columna Diferencia no se ha calculado (nace en 0).
   var dif = cerrado && guardada !== null ? guardada : fisico - teorico;
   return { conteo: h.id, fecha: h.fecha, momento: h.momento, tipo: h.tipo, origen: h.origen, raiz: h.raiz, almacen: h.alm, estado: h.estado,
-           en_curso: !cerrado, codigo: cleanID(r[2]), descripcion: String(r[3] || '').trim(), umb: String(r[4] || '').trim(),
+           en_curso: !cerrado, codigo: cleanID_(r[2]), descripcion: String(r[3] || '').trim(), umb: String(r[4] || '').trim(),
            teorico: teorico, fisico: fisico, diferencia: Math.round(dif * 1000) / 1000, 'RD$ diferencia': Math.round(dif * costo), reemplazado_por: '' };
 }
 
@@ -1006,10 +1006,10 @@ function _expConteosWMS(codigos, almacenes, hasta, limite) {
   if (!shH || !shD || shH.getLastRow() <= 1 || shD.getLastRow() <= 1) return [];
   var H = _expCabecerasWMS(shH);
   var almSet = {}; almacenes.forEach(function (a) { almSet[String(a)] = 1; });
-  var quiero = {}; codigos.forEach(function (c) { quiero[cleanID(c)] = 1; });
+  var quiero = {}; codigos.forEach(function (c) { quiero[cleanID_(c)] = 1; });
   var out = [];
   shD.getDataRange().getValues().slice(1).forEach(function (r) {
-    var cod = cleanID(r[2]); if (!quiero[cod]) return;
+    var cod = cleanID_(r[2]); if (!quiero[cod]) return;
     var h = H[String(r[1] || '').trim()]; if (!h || /^cancelad/i.test(h.estado)) return;
     if (almacenes.length && !almSet[h.alm]) return;
     if (hasta && h.fecha && h.fecha > hasta) return;
@@ -1083,22 +1083,22 @@ var EXPEDIENTE_RX_OTRA = /([0-9A-Za-z]{3,})\s*[=:\t]\s*([+\-−]?\d+(?:\.\d+)?(?
 function _expLeerOtras(texto) {
   var s = String(texto || ''), out = [], m, rx = new RegExp(EXPEDIENTE_RX_OTRA.source, 'g');
   var num = function (t) { return parseFloat(String(t).replace('−', '-').replace(',', '.')); };
-  while ((m = rx.exec(s)) !== null) { var d = num(m[2]); if (!isNaN(d)) out.push({ codigo: cleanID(m[1]), diferencia: d }); }
+  while ((m = rx.exec(s)) !== null) { var d = num(m[2]); if (!isNaN(d)) out.push({ codigo: cleanID_(m[1]), diferencia: d }); }
   var resto = s.replace(new RegExp(EXPEDIENTE_RX_OTRA.source, 'g'), ' '), suelto = /[+\-−]?\d+(?:[.,]\d+)?/.exec(resto);
   return { diferencia: suelto ? num(suelto[0]) : null, otras: out };
 }
 
 /** ¿El código tecleado es alguno de estos? Tolera los ceros que Excel se come (1011010003 = 001011010003). */
 function _expMismoCodigo(c, lista) {
-  var a = cleanID(c), pad = /^\d+$/.test(a) && a.length < 12 ? ('000000000000' + a).slice(-12) : a;
-  return lista.some(function (x) { var b = cleanID(x); return b === a || b === pad; });
+  var a = cleanID_(c), pad = /^\d+$/.test(a) && a.length < 12 ? ('000000000000' + a).slice(-12) : a;
+  return lista.some(function (x) { var b = cleanID_(x); return b === a || b === pad; });
 }
 
 /** Nombre y unidad de varios códigos en una consulta. Resuelve los ceros a la izquierda. */
 function _expFichasLote(codigos, config) {
   var pedidos = {}, fichas = {}, alias = {};
   codigos.forEach(function (c) {
-    var a = cleanID(c); if (!a) return; pedidos[a] = 1;
+    var a = cleanID_(c); if (!a) return; pedidos[a] = 1;
     if (/^\d+$/.test(a) && a.length < 12) pedidos[('000000000000' + a).slice(-12)] = 1;
   });
   var lista = Object.keys(pedidos); if (!lista.length) return { fichas: fichas, alias: alias };
@@ -1107,9 +1107,9 @@ function _expFichasLote(codigos, config) {
     "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas m WITH (NOLOCK) ON m.MedidaID = a.MedidaID " +
     "WHERE a.ArticuloID IN (" + _expSqlLista(lista) + ")") || [];
   var limpio = function (s) { return String(s || '').split(/\s+/).join(' ').trim(); };
-  rows.forEach(function (r) { var c = cleanID(r['ArticuloID']); fichas[c] = { nombre: limpio(r['Nombre']), unidad: (limpio(r['Medida']) || 'unidades').toLowerCase() }; });
+  rows.forEach(function (r) { var c = cleanID_(r['ArticuloID']); fichas[c] = { nombre: limpio(r['Nombre']), unidad: (limpio(r['Medida']) || 'unidades').toLowerCase() }; });
   codigos.forEach(function (c) {
-    var a = cleanID(c), pad = /^\d+$/.test(a) && a.length < 12 ? ('000000000000' + a).slice(-12) : a;
+    var a = cleanID_(c), pad = /^\d+$/.test(a) && a.length < 12 ? ('000000000000' + a).slice(-12) : a;
     alias[a] = fichas[a] ? a : fichas[pad] ? pad : a;
   });
   return { fichas: fichas, alias: alias };
@@ -1131,7 +1131,7 @@ function _expCrucesConteo(articulo, dif, unidad, lineas, famSet, fichas, conteo,
   if (dif === null || dif === undefined || !dif || !lineas || !lineas.length) return out;
   var sumaOp = 0, sumaMis = 0, suma = 0, opuestas = [];
   lineas.forEach(function (l) {
-    var c = cleanID(l.codigo); if (!c || c === articulo) return;
+    var c = cleanID_(l.codigo); if (!c || c === articulo) return;
     if (!famSet[c]) { out.fuera_de_familia++; return; }
     var d = parseFloat(l.diferencia); if (isNaN(d) || Math.abs(d) < EXPEDIENTE_TOL_RESIDUO) return;
     var fi = fichas[c] || {}, misma = norm(fi.unidad || l.umb) === norm(unidad);
@@ -1190,7 +1190,7 @@ function _expSqlFracciones(codigos, almacenes, desde, hasta, config) {
 function _expFracciones(rows) {
   var h = {};
   rows.forEach(function (r) {
-    var c = cleanID(r.Codigo), x = h[c] || (h[c] = { movs: 0, fracc: 0, exist: 0 });
+    var c = cleanID_(r.Codigo), x = h[c] || (h[c] = { movs: 0, fracc: 0, exist: 0 });
     if (String(r.Tipo) === 'E') x.exist += parseFloat(r.Exist) || 0;
     else { x.movs += parseInt(r.Movs, 10) || 0; x.fracc += parseInt(r.Fracc, 10) || 0; }
   });
@@ -1274,7 +1274,7 @@ function _expFamiliaYGrupo(master, config) {
   var fam = {}, factor = {}, sub = {}, nombreSub = '', porPrefijo = 0;
   fam[master] = 1; factor[master] = 1;
   rows.forEach(function (r) {
-    var c = cleanID(r['ArticuloID']); if (!c) return;
+    var c = cleanID_(r['ArticuloID']); if (!c) return;
     var tipo = String(r['Tipo'] || 'F');
     if (tipo === 'D') { if (c !== master) factor[c] = parseFloat(r['Factor']) || 1; }
     else if (tipo === 'S') { sub[c] = 1; if (!nombreSub) nombreSub = String(r['Subclase'] || '').trim(); }
@@ -1524,7 +1524,7 @@ function _expTraslados(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
   };
   var porDoc = {}, orden = [];
   rows.filter(function (r) { return String(r.Tipo) === 'I'; }).forEach(function (r) {
-    var c = cleanID(r.Codigo); if (!enGrupo(c)) return;
+    var c = cleanID_(r.Codigo); if (!enGrupo(c)) return;
     var k = r.Empresa + '|' + r.Doc;
     if (!porDoc[k]) { porDoc[k] = nuevo(String(r.Empresa), String(r.Doc), false); orden.push(k); }
     var d = porDoc[k], cant = enUnidades(c, r.Cant), f = String(r.Fecha).substring(0, 10), alm = parseInt(r.Alm, 10);
@@ -1541,7 +1541,7 @@ function _expTraslados(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
 
   var linea = function (r) {
     return { empresa: r.Empresa, mov: r.Mov, doc: r.Doc, fecha: r.Fecha, alm: r.Alm, clase: r.Clase, accion: r.Accion,
-             codigo: cleanID(r.Codigo), cant: r.Cant, nombre: r.Nombre };
+             codigo: cleanID_(r.Codigo), cant: r.Cant, nombre: r.Nombre };
   };
   var conc = _expConciliarInter(rows.filter(function (r) { return String(r.Tipo) === 'X'; }).map(linea),
                                 rows.filter(function (r) { return String(r.Tipo) === 'O'; }).map(linea));
@@ -1676,9 +1676,9 @@ function _expRuta(rows, grupoInfo, almacenes, fechaConteo) {
   almacenes.forEach(function (a) { almSet[parseInt(a, 10)] = 1; });
   var n = function (v) { return parseFloat(v) || 0; };
   return (rows || []).filter(function (r) {
-    return fac[cleanID(r.Codigo)] !== undefined && (!almacenes.length || almSet[parseInt(r.Alm, 10)]) && String(r.Dia).substring(0, 10) <= fechaConteo;
+    return fac[cleanID_(r.Codigo)] !== undefined && (!almacenes.length || almSet[parseInt(r.Alm, 10)]) && String(r.Dia).substring(0, 10) <= fechaConteo;
   }).map(function (r) {
-    var c = cleanID(r.Codigo), f = fac[c] || 1, dia = String(r.Dia).substring(0, 10), est = String(r.EstadoEnvio || '').trim();
+    var c = cleanID_(r.Codigo), f = fac[c] || 1, dia = String(r.Dia).substring(0, 10), est = String(r.EstadoEnvio || '').trim();
     var tr = n(r.Transito) * f, ped = n(r.Pedido) * f, car = n(r.Cargado) * f, fa = n(r.Facturado) * f;
     var efecto = -Math.max(0, tr + fa - car), dias = _expDias(dia, fechaConteo), abierto = !est || /abiert/i.test(est);
     var estado, lectura;
@@ -1761,11 +1761,11 @@ function _expRecepciones(grupoInfo, almacenes, desde, fechaConteo, hoy, config) 
   var cab = ejecutarConsultaSQL_(_recepSqlCabeceras_(donde, config, grupoInfo.grupo)) || [];
   var lin = cab.length ? (ejecutarConsultaSQL_(_recepSqlLineas_(donde, config, grupoInfo.grupo)) || []) : [];
   var r = _recepConciliar(tareas, cab, lin);
-  return _recepFilas_(r, desde, hasta, hoy, wms.primera).filter(function (d) { return enGrupo(cleanID(d['02_ARTICULO'])); }).map(function (d) {
+  return _recepFilas_(r, desde, hasta, hoy, wms.primera).filter(function (d) { return enGrupo(cleanID_(d['02_ARTICULO'])); }).map(function (d) {
     var sinWms = d['05_ESTADO'] === 'SIN REGISTRO WMS' || d['05_ESTADO'] === 'CANCELADA CON ENTRADA ERP';
     var c = conteos[d['07_CONTEO']] ||
             { estado: '', veredicto: '', renglones: 0, contados: 0, con_diferencia: 0, averias: 0, lineas: {} };
-    var li = (c.lineas || {})[cleanID(d['02_ARTICULO'])] || {};
+    var li = (c.lineas || {})[cleanID_(d['02_ARTICULO'])] || {};
     return { conteo_estado: c.estado, conteo_veredicto: c.veredicto, conteo_renglones: c.renglones,
              conteo_contados: c.contados, conteo_con_diferencia: c.con_diferencia, conteo_averias: c.averias,
              conteo_teorico: li.teorico === undefined ? null : li.teorico,
@@ -1899,7 +1899,7 @@ function _expSqlGemelos(candidatos, config) {
 function _expMarcarDuplicados(filas, rows) {
   var g = {};
   (rows || []).forEach(function (r) {
-    g[String(r.Empresa) + '|' + String(r.Pedido) + '|' + cleanID(r.Codigo)] =
+    g[String(r.Empresa) + '|' + String(r.Pedido) + '|' + cleanID_(r.Codigo)] =
       { pedido: String(r.GEM_PEDIDO || ''), factura: String(r.GEM_FACTURA || ''), cantidad: parseFloat(r.GEM_FAC) || 0 };
   });
   filas.forEach(function (p) {
@@ -1971,11 +1971,11 @@ function _expHistoria(rows) {
 function _expPacking(rows, grupoInfo, historia) {
   var tol = EXPEDIENTE_TOL_CANT, g = {}, orden = [];
   rows.forEach(function (r) {
-    var k = [r.Empresa, r.Envio, r.Pedido, cleanID(r.Codigo)].join('|');
+    var k = [r.Empresa, r.Envio, r.Pedido, cleanID_(r.Codigo)].join('|');
     if (!g[k]) { g[k] = r; orden.push(k); }
   });
   return orden.map(function (k) {
-    var r = g[k], cod = cleanID(r.Codigo), f = grupoInfo.factor[cod] || 1;
+    var r = g[k], cod = cleanID_(r.Codigo), f = grupoInfo.factor[cod] || 1;
     var cnf = parseFloat(r.CNF) || 0, fac = parseFloat(r.FAC) || 0, anul = parseFloat(r.FAC_ANULADA) || 0;
     var estadoRuta = String(r.EstadoRuta || '').trim(), completo = /^Complet/i.test(estadoRuta);
     var lectura;
@@ -2039,7 +2039,7 @@ function _expVentas(rows) {
     else if (minimo > 0 && precio < minimo) estado = 'BAJO MÍNIMO';
     else return;
     out.push({ empresa: String(r.Empresa), doc: String(r.Doc), sucursal: parseInt(r.Suc, 10), fecha: String(r.Fecha).substring(0, 10),
-               codigo: cleanID(r.Codigo), cantidad: _expRed(cant), estado: estado,
+               codigo: cleanID_(r.Codigo), cantidad: _expRed(cant), estado: estado,
                'RD$ precio': Math.round(precio * 100) / 100, 'RD$ costo': Math.round(costo * 100) / 100, 'RD$ mínimo': Math.round(minimo * 100) / 100,
                'RD$ bajo costo': costo > precio ? Math.round((costo - precio) * cant) : 0,
                'RD$ bajo mínimo': minimo > precio ? Math.round((minimo - precio) * cant) : 0 });
@@ -2427,11 +2427,11 @@ function _expHoja(nombre, encabezado, crear) {
 function _expLeerCruces(codigo) {
   var sh = _expHoja(EXPEDIENTE_HOJA_CRUCES, EXPEDIENTE_ENC_CRUCES, false);
   if (!sh || sh.getLastRow() <= 1) return [];
-  var c = cleanID(codigo);
+  var c = cleanID_(codigo);
   return sh.getDataRange().getValues().slice(1).filter(function (r) {
-    return String(r[5]).toUpperCase() !== 'NO' && (cleanID(r[1]) === c || cleanID(r[2]) === c);
+    return String(r[5]).toUpperCase() !== 'NO' && (cleanID_(r[1]) === c || cleanID_(r[2]) === c);
   }).map(function (r) {
-    return { id: String(r[0]), socio: cleanID(r[1]) === c ? cleanID(r[2]) : cleanID(r[1]), motivo: String(r[3] || ''), nota: String(r[4] || ''),
+    return { id: String(r[0]), socio: cleanID_(r[1]) === c ? cleanID_(r[2]) : cleanID_(r[1]), motivo: String(r[3] || ''), nota: String(r[4] || ''),
              registrado_por: String(r[6] || ''), fecha: r[7] instanceof Date ? Utilities.formatDate(r[7], SCRIPT_TIMEZONE, 'yyyy-MM-dd') : String(r[7] || '').substring(0, 10) };
   });
 }
@@ -2512,14 +2512,14 @@ var EXPEDIENTE_CRUCE_OTRA_CAUSA = { declara_error: 1, declara_provisional: 1, de
 function _expCruceAjustes(matriz, filas, dif, fechaConteo, evaluados) {
   if (!dif) return [];
   var maestroDe = {};
-  filas.forEach(function (r) { if (String(r.Tipo) === 'Z') maestroDe[cleanID(r.Clase)] = cleanID(r.Master); });
+  filas.forEach(function (r) { if (String(r.Tipo) === 'Z') maestroDe[cleanID_(r.Clase)] = cleanID_(r.Master); });
   var tope = _expSumarDias(fechaConteo, EXPEDIENTE_CRUCE_DIAS), out = [];
   matriz.forEach(function (m) {
     var ev = evaluados.filter(function (e) { return e.socio === m.socio && e.lectura === 'sin conteo cercano'; })[0];
     if (!ev) return;
     var master = maestroDe[m.socio] || m.socio, docs = {}, orden = [];
     filas.forEach(function (r) {
-      if (String(r.Tipo) !== 'A' || cleanID(r.Master) !== master) return;
+      if (String(r.Tipo) !== 'A' || cleanID_(r.Master) !== master) return;
       var fecha = String(r.Fecha).substring(0, 10); if (fecha > tope) return;
       var k = r.Empresa + '|' + String(r.Doc).trim();
       if (!docs[k]) { docs[k] = { doc: String(r.Doc).trim(), fecha: fecha, clase: String(r.Clase || '').trim(), almacen: parseInt(r.Almacen, 10), neto: 0, obs: '' }; orden.push(k); }
@@ -2671,8 +2671,8 @@ function _expNuevoId(prefijo) { return prefijo + '-' + Utilities.formatDate(new 
 function _expLeerAcciones(codigo) {
   var sh = _expHoja(EXPEDIENTE_HOJA_ACCIONES, EXPEDIENTE_ENC_ACCIONES, false);
   if (!sh || sh.getLastRow() <= 1) return [];
-  var c = cleanID(codigo), txt = function (x) { return x instanceof Date ? Utilities.formatDate(x, SCRIPT_TIMEZONE, 'yyyy-MM-dd') : String(x === null || x === undefined ? '' : x); };
-  return sh.getDataRange().getValues().slice(1).filter(function (r) { return cleanID(r[2]) === c; }).map(function (r) {
+  var c = cleanID_(codigo), txt = function (x) { return x instanceof Date ? Utilities.formatDate(x, SCRIPT_TIMEZONE, 'yyyy-MM-dd') : String(x === null || x === undefined ? '' : x); };
+  return sh.getDataRange().getValues().slice(1).filter(function (r) { return cleanID_(r[2]) === c; }).map(function (r) {
     var o = {}; EXPEDIENTE_ENC_ACCIONES.forEach(function (k, i) { o[k.toLowerCase()] = txt(r[i]); }); o.abierta = !!EXPEDIENTE_ESTADOS_ACCION[o.estado]; return o;
   }).reverse().slice(0, 10);
 }
@@ -2681,7 +2681,7 @@ function _expLeerAcciones(codigo) {
 function expedienteRegistrarAccion(datos, token) {
   var u = _expUsuarioToken(token);
   datos = datos || {};
-  var codigo = cleanID(datos.codigo), causa = String(datos.causa || '').trim(), accion = String(datos.accion || '').trim();
+  var codigo = cleanID_(datos.codigo), causa = String(datos.causa || '').trim(), accion = String(datos.accion || '').trim();
   if (!codigo || !causa || !accion) throw new Error('Faltan el código, la causa o la acción.');
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -2713,7 +2713,7 @@ function expedienteActualizarAccion(id, estado, nota, token) {
 }
 
 function expedienteGuardarCruce(codigoA, codigoB, motivo, nota, token) {
-  var u = _expUsuarioToken(token), a = cleanID(codigoA), b = cleanID(codigoB);
+  var u = _expUsuarioToken(token), a = cleanID_(codigoA), b = cleanID_(codigoB);
   if (!/^\d{4,12}$/.test(a) || !/^\d{4,12}$/.test(b)) throw new Error('Los dos códigos tienen que ser numéricos.');
   if (a === b) throw new Error('Un código no se cruza consigo mismo.');
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
@@ -2885,7 +2885,7 @@ function _expDobleFacturacion(grupo, factor, almacenes, desdeDia, ventanaDocs, c
   var fac = {};
   porBase.forEach(function (b) {
     (ejecutarConsultaSQL_(_expSqlFacturasProducto(b[0], grupo, b[1], desdeDia)) || []).forEach(function (r) {
-      var doc = String(r.Doc || '').trim(), f = factor[cleanID(r.a)] || 1;
+      var doc = String(r.Doc || '').trim(), f = factor[cleanID_(r.a)] || 1;
       var x = fac[doc] = fac[doc] || { doc: doc, base: b[0], fecha: String(r.Fecha || ''), dia: String(r.Fecha || '').substring(0, 10), cliente: String(r.Cli || ''),
                                      estado: String(r.Estado || ''), pedido: /^(0|)$/.test(String(r.Ped || '').trim()) ? '' : String(r.Ped).trim(),
                                      cantidad: 0, kardex: 0, movimientos: {}, abierta: false, devuelto: 0, devoluciones: [] };
@@ -2911,7 +2911,7 @@ function _expDobleFacturacion(grupo, factor, almacenes, desdeDia, ventanaDocs, c
         var x = fac[String(r.Doc || '').trim()];
         if (!x) return;
         if (r.t === 'A') { x.abierta = true; return; }
-        var q = _expNum(r.q) * (factor[cleanID(r.a)] || 1);
+        var q = _expNum(r.q) * (factor[cleanID_(r.a)] || 1);
         if (r.t === 'K') { x.kardex = _expRed(x.kardex + q); x.movimientos[String(r.Mov)] = 1; }
         else { x.devuelto = _expRed(x.devuelto + q); if (x.devoluciones.indexOf(String(r.Dev).trim()) < 0) x.devoluciones.push(String(r.Dev).trim()); x.dia_devolucion = String(r.Fecha || ''); }
       });
@@ -2957,7 +2957,7 @@ function _expInvestigacion(e) {
       // Con hora (facturas, devoluciones): estrictamente entre los dos conteos. Sin hora: el día cuenta.
       if (conHora && ((ventana.desde && fecha <= ventana.desde.momento) || fecha > ventana.hasta.momento)) return;
       var k = r.Emp + '|' + r.Mov, x = porMov[k];
-      var q = _expNum(r.q) * (e.factor[cleanID(r.a)] || 1) * (/^entrada$/i.test(String(r.Accion || '').trim()) ? 1 : -1);
+      var q = _expNum(r.q) * (e.factor[cleanID_(r.a)] || 1) * (/^entrada$/i.test(String(r.Accion || '').trim()) ? 1 : -1);
       if (!x) x = porMov[k] = { empresa: r.Emp, mov: String(r.Mov), documento: String(r.Doc || '').trim(), dia: String(r.Dia), fecha: fecha, almacen: parseInt(r.Alm, 10),
                                 clase: parseInt(r.Clase, 10), cantidad: 0 };
       x.cantidad = _expRed(x.cantidad + q);
@@ -3004,8 +3004,8 @@ function _expInvestigacion(e) {
     if (tipo === 'Compra') {
       var r = recepPor[doc];
       if (r) {
-        var erp = _expNum(r.erp) * (e.factor[cleanID(r.articulo)] || 1), wms = _expNum(r.wms) * (e.factor[cleanID(r.articulo)] || 1);
-        var cd = r.conteo_diferencia === null || r.conteo_diferencia === undefined ? null : _expNum(r.conteo_diferencia) * (e.factor[cleanID(r.articulo)] || 1);
+        var erp = _expNum(r.erp) * (e.factor[cleanID_(r.articulo)] || 1), wms = _expNum(r.wms) * (e.factor[cleanID_(r.articulo)] || 1);
+        var cd = r.conteo_diferencia === null || r.conteo_diferencia === undefined ? null : _expNum(r.conteo_diferencia) * (e.factor[cleanID_(r.articulo)] || 1);
         var esLaPrimera = ventana && (ventana.hasta.raiz === r.tarea || ventana.hasta.conteo === r.tarea);
         var varios = function (q) { return Math.abs(Math.abs(q) - 1) > 1e-9; };
         if (Math.abs(erp - wms) >= EXPEDIENTE_TOL_DIF && (wms - erp) * s > 0) {
@@ -3172,7 +3172,7 @@ function getReporteExpediente_(filtros) {
   var avisos = [], config = getDbConfig_();
   var vacio = function (msg) { return { kpis: {}, data: [], avisos: avisos.concat([msg]) }; };
 
-  var pedido = cleanID(filtros.articuloId);
+  var pedido = cleanID_(filtros.articuloId);
   if (!pedido) return vacio('Escriba el código del artículo en el filtro de artículo y vuelva a generar.');
   var ficha = _expFicha(pedido, config);
   if (!ficha) return vacio('El artículo ' + pedido + ' no existe en el catálogo del ERP. Los códigos son de 12 dígitos.');
@@ -3265,7 +3265,7 @@ function getReporteExpediente_(filtros) {
   if (lineasConteo.length) {
     try { lote = _expFichasLote(lineasConteo.map(function (l) { return l.codigo; }), config); }
     catch (e) { avisos.push('No se pudo leer el catálogo de las otras líneas: ' + e.message); }
-    lineasConteo = lineasConteo.map(function (l) { var c = lote.alias[cleanID(l.codigo)] || cleanID(l.codigo); var x = {}; Object.keys(l).forEach(function (k) { x[k] = l[k]; }); x.codigo = c; return x; });
+    lineasConteo = lineasConteo.map(function (l) { var c = lote.alias[cleanID_(l.codigo)] || cleanID_(l.codigo); var x = {}; Object.keys(l).forEach(function (k) { x[k] = l[k]; }); x.codigo = c; return x; });
     var noExisten = lineasConteo.filter(function (l) { return origenLineas === 'tecleadas' && !lote.fichas[l.codigo]; }).map(function (l) { return l.codigo; });
     if (noExisten.length) avisos.push('Estos códigos tecleados no existen en el catálogo y no entran al cruce: ' + noExisten.join(', ') + '.');
   }

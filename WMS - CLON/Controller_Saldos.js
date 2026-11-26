@@ -215,7 +215,7 @@ function _saldosFotosWMS_(factor, almacenes) {
   });
   var out = [];
   shD.getDataRange().getValues().slice(1).forEach(function (r) {
-    var cod = cleanID(r[2]); if (factor[cod] === undefined) return;
+    var cod = cleanID_(r[2]); if (factor[cod] === undefined) return;
     var h = cab[String(r[1] || '').trim()];
     if (!h || !h.dia || h.estado === 'Cancelado' || (almacenes.length && !almSet[h.alm])) return;
     if (r[6] === '' || r[6] === null || r[6] === undefined || isNaN(parseFloat(r[6]))) return;
@@ -383,12 +383,12 @@ function getReporteSaldos_(filtros) {
     return art[k] = art[k] || { codigo: m, edificio: edif, libros: {}, dias_en_negativo: 0, episodios: 0, primer_negativo: '', minimo: '' };
   };
   tot.forEach(function (r) {
-    var m = cleanID(r.Master), a = parseInt(r.Alm, 10), x = fila(m, _saldosEdificioDe_(a));
+    var m = cleanID_(r.Master), a = parseInt(r.Alm, 10), x = fila(m, _saldosEdificioDe_(a));
     var lb = x.libros[a] = x.libros[a] || { kardex: 0, guardado: 0 };
     if (String(r.Tipo) === 'K') lb.kardex += parseFloat(r.Cant) || 0; else lb.guardado += parseFloat(r.Cant) || 0;
   });
   eps.forEach(function (r) {
-    var m = cleanID(r.Master), e = parseInt(r.Edif, 10), x = fila(m, _saldosEdificioDe_(e));
+    var m = cleanID_(r.Master), e = parseInt(r.Edif, 10), x = fila(m, _saldosEdificioDe_(e));
     x.dias_en_negativo = parseInt(r.DiasNegativo, 10) || 0; x.episodios = parseInt(r.Episodios, 10) || 0;
     x.primer_negativo = String(r.PrimerNegativo || '').substring(0, 10); x.minimo = _saldosRed_(r.Minimo);
   });
@@ -410,7 +410,7 @@ function getReporteSaldos_(filtros) {
     var bloque = marcadas.slice(i, i + 500).map(function (x) { return x.codigo; });
     (ejecutarConsultaSQL_("SELECT a.ArticuloID, a.Nombre, cl.Nombre AS Clase, a.CostoPromedio FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) " +
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvClases cl WITH (NOLOCK) ON cl.ClaseID = a.ClaseID WHERE a.ArticuloID IN (" + _saldosLista_(bloque) + ")") || [])
-      .forEach(function (r) { nombres[cleanID(r.ArticuloID)] = r; });
+      .forEach(function (r) { nombres[cleanID_(r.ArticuloID)] = r; });
   }
   var num = function (n) { return (n > 0 ? '+' : '') + _saldosRed_(n); };
   var data = marcadas.map(function (x) {

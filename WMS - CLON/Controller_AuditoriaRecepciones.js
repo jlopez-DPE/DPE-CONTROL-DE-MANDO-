@@ -100,7 +100,7 @@ function _recepLeerWMS_(desde, hasta, edificio) {
       // Lo de la puerta (esperado / recibido) y lo del conteo (teórico / físico /
       // diferencia) son dos cosas distintas: una tarea de recepción también se
       // cuenta, y esa diferencia es la que termina en un ajuste.
-      t.lineas.push({ articulo: cleanID(r[2]), descripcion: String(r[3] || '').trim(), esperado: _recepNum_(r[5]) || 0,
+      t.lineas.push({ articulo: cleanID_(r[2]), descripcion: String(r[3] || '').trim(), esperado: _recepNum_(r[5]) || 0,
                       recibido: _recepNum_(r[16]), averia: _recepNum_(r[10]) || 0,
                       teorico: _recepNum_(r[6]), fisico: _recepNum_(r[12]), diferencia: _recepNum_(r[14]),
                       costo: _recepNum_(r[7]) || 0,
@@ -202,7 +202,7 @@ function _recepConciliar(tareas, cabRows, linRows) {
   (linRows || []).forEach(function (r) {
     var c = (cab[String(r.Id).trim()] || []).filter(function (k) { return k.emp === String(r.Emp); })[0];
     if (!c) return;
-    var a = cleanID(r.Master), v = parseFloat(r.Cant) || 0;
+    var a = cleanID_(r.Master), v = parseFloat(r.Cant) || 0;
     if (String(r.Tipo) === 'M') {
       var alm = String(r.Alm === undefined || r.Alm === null ? '' : r.Alm).trim();
       if (alm && alm !== c.suc) {

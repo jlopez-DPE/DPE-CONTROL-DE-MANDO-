@@ -1270,7 +1270,7 @@ function _turnosRecsAbiertas_(almacen, ordenes, excluir) {
     if (!Array.isArray(ords)) continue;
     var rel = ords.filter(function (o) { return o && ordenes[String(o.orden)]; });
     if (!rel.length) continue;
-    rec.lineas.push({ masterId: cleanID(x[2]), esperado: x[5], recibido: (x[16] === '' || x[16] === null) ? null : x[16], ordenes: rel });
+    rec.lineas.push({ masterId: cleanID_(x[2]), esperado: x[5], recibido: (x[16] === '' || x[16] === null) ? null : x[16], ordenes: rel });
   }
   return Object.keys(recs).map(function (k) { return recs[k]; }).filter(function (r) { return r.lineas.length; });
 }
@@ -1401,7 +1401,7 @@ function _turnosCompletarREC_(conteoId, o, comentarios) {
   var shD = ss.getSheetByName(SHEET_DETALLE), d = shD.getDataRange().getValues();
   for (var j = 1; j < d.length; j++) {
     if (String(d[j][1]) !== String(conteoId)) continue;
-    var art = cleanID(d[j][2]);
+    var art = cleanID_(d[j][2]);
     if (comentarios[art] && String(d[j][11]) !== comentarios[art]) shD.getRange(j + 1, 12).setValue(comentarios[art]);
   }
 }

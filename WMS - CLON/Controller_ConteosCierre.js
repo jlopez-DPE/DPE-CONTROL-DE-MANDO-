@@ -219,7 +219,7 @@ function _ccLeerWMS() {
       var c = cab[_ccTxt_(r[1])];
       if (!c) return;
       var contado = _ccTxt_(r[8]) !== '' || _ccTxt_(r[9]) !== '';
-      lineas.push({ conteo: c.id, codigo: cleanID(r[2]), producto: _ccTxt_(r[3]), umb: _ccTxt_(r[4]),
+      lineas.push({ conteo: c.id, codigo: cleanID_(r[2]), producto: _ccTxt_(r[3]), umb: _ccTxt_(r[4]),
                     teorico: _ccNum_(r[6]), costo: _ccNum_(r[7]) || 0, fisico: _ccNum_(r[12]),
                     contado: contado, diferencia: contado ? _ccNum_(r[14]) : null, cab: c });
     });
@@ -250,7 +250,7 @@ function getReporteConteosCierre_(filtros) {
   // El master de cada código.
   var master = {};
   (ejecutarConsultaSQL_(_ccSqlMasters_(config)) || []).forEach(function (r) {
-    master[cleanID(r.Art)] = cleanID(r.Master);
+    master[cleanID_(r.Art)] = cleanID_(r.Master);
   });
   var delMaster = function (c) { return master[c] || c; };
 
@@ -289,7 +289,7 @@ function getReporteConteosCierre_(filtros) {
   var ajustes = {};
   if (claves.length) {
     (ejecutarConsultaSQL_(_ccSqlAjustes_(desdeAjustes, _ccSumar_(hastaAjustes, CCIERRE_LAG), config, Object.keys(masters))) || []).forEach(function (r) {
-      var k = cleanID(r.Master) + '|' + _ccEdificio_(r.Alm);
+      var k = cleanID_(r.Master) + '|' + _ccEdificio_(r.Alm);
       (ajustes[k] = ajustes[k] || []).push({ fecha: _ccTxt_(r.Fecha).substring(0, 10), doc: _ccTxt_(r.Doc),
                                              clase: _ccTxt_(r.Clase), cant: parseFloat(r.Cant) || 0 });
     });
@@ -651,7 +651,7 @@ function crearCiclicoDesdeConteosCierre(items, usuarioId, nombre) {
     //    (una por cadena de conteos) y se cuenta una vez.
     var porAlm = {}, orden = [];
     items.forEach(function (i) {
-      var codigo = cleanID(i.codigo), alm = _ccTxt_(i.alm);
+      var codigo = cleanID_(i.codigo), alm = _ccTxt_(i.alm);
       if (!codigo || !alm) return;
       if (!porAlm[alm]) { porAlm[alm] = { lista: [], visto: {} }; orden.push(alm); }
       if (porAlm[alm].visto[codigo]) return;

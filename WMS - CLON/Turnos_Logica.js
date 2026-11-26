@@ -745,7 +745,7 @@ function turnosDetalleDesdeCopia(c) {
   });
 }
 
-/** La fila de WMS_Conteos_Header de un recuento del servicio (rct.crear): como crearTareaRecuentoInterno, con ConteoPadreID. */
+/** La fila de WMS_Conteos_Header de un recuento del servicio (rct.crear): como crearTareaRecuentoInterno_, con ConteoPadreID. */
 function turnosHeaderRecuentoDesdeCopia(c) {
   var d = c.datos, creada = new Date(d.creada_en);
   return [String(d.conteo_id), isNaN(creada.getTime()) ? new Date() : creada, 'Recuento', String(d.referencia || ('Recuento de ' + d.padre_id)), String(d.almacen), 'Abierto',

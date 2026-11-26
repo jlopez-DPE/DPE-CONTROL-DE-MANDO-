@@ -97,7 +97,7 @@ function _trasSql_(desde, hasta, config) {
 function _trasInternos_(rows, desde, hasta, hoy) {
   var porLinea = {}, orden = [];
   rows.filter(function (r) { return String(r.Tipo) === 'I'; }).forEach(function (r) {
-    var c = cleanID(r.Codigo), k = r.Empresa + '|' + r.Doc + '|' + c;
+    var c = cleanID_(r.Codigo), k = r.Empresa + '|' + r.Doc + '|' + c;
     if (!porLinea[k]) {
       porLinea[k] = { empresa: String(r.Empresa), doc: String(r.Doc), codigo: c, producto: String(r.Producto || ''),
                       entre_empresas: false, origen: null, destino: null, clase_salida: '', clase_entrada: '',
@@ -138,7 +138,7 @@ function _trasEntreEmpresas_(rows, desde, hasta, hoy) {
   if (typeof _expConciliarInter !== 'function') return [];
   var lineas = [], otras = [], nombres = {};
   rows.forEach(function (r) {
-    var c = cleanID(r.Codigo);
+    var c = cleanID_(r.Codigo);
     if (String(r.Producto || '')) nombres[c] = String(r.Producto);
     var base = { empresa: String(r.Empresa), mov: String(r.Mov), doc: String(r.Doc), fecha: String(r.Fecha).substring(0, 10),
                  alm: parseInt(r.Alm, 10), clase: String(r.Clase), nombre: String(r.Nombre || ''), codigo: c, cant: parseFloat(r.Cant) || 0 };

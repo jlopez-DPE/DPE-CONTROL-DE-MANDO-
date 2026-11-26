@@ -13,7 +13,7 @@ const SHEET_HEADER = 'WMS_Conteos_Header';
 const SHEET_DETALLE = 'WMS_Conteos_Detalle';
 
 // Helper local para normalizar IDs
-function cleanID(id) {
+function cleanID_(id) {
   return String(id || "").replace(/['"]/g, '').trim().toUpperCase();
 }
 
@@ -38,7 +38,7 @@ function crearTareaCiclico(descripcion, items, almacen, usuarioId) {
     const datosMaestros = getDatosArticulosBatch(artIds, almacen); 
 
     const filasDetalle = items.map(i => {
-      const artIdLimpio = cleanID(i.articuloId);
+      const artIdLimpio = cleanID_(i.articuloId);
       const info = datosMaestros[artIdLimpio] || {};
       const umbReal = info.umb || i.umb || 'UNIDAD'; 
 
@@ -202,9 +202,9 @@ function crearTareaConteo(tipo, ref, items, suc, uid, parentId) {
   const consolidados = {}; 
   
   items.forEach(i => {
-    const artIdLimpio = cleanID(i.articuloId);
+    const artIdLimpio = cleanID_(i.articuloId);
     const info = masterData[artIdLimpio];
-    const masterId = (info && info.masterId) ? cleanID(info.masterId) : artIdLimpio;
+    const masterId = (info && info.masterId) ? cleanID_(info.masterId) : artIdLimpio;
     
     if (!consolidados[masterId]) {
       consolidados[masterId] = {
@@ -245,18 +245,18 @@ function obtenerDetalleConteo(conteoId) {
   const sh = ss.getSheetByName(SHEET_DETALLE);
   
   const data = sh.getDataRange().getValues(); 
-  const targetKey = cleanID(conteoId);
+  const targetKey = cleanID_(conteoId);
   
   const masters = [];
   const masterIds = [];
 
   for(let i=1; i<data.length; i++) {
-    const rowId = cleanID(data[i][1]); 
+    const rowId = cleanID_(data[i][1]); 
     
     if(rowId === targetKey) {
       const artIdRaw = String(data[i][2]);
       const artId = artIdRaw.replace(/'/g,'').trim(); 
-      const artIdKey = cleanID(artId);
+      const artIdKey = cleanID_(artId);
       
       masterIds.push(artIdKey);
       
@@ -301,7 +301,7 @@ function getDependientesDeMasters(masterIds) {
   const map = {};
 
   try {
-    const uniqueIds = [...new Set(masterIds)].map(function(i) { return "'" + cleanID(i) + "'"; }).join(',');
+    const uniqueIds = [...new Set(masterIds)].map(function(i) { return "'" + cleanID_(i) + "'"; }).join(',');
 
     const q =
       "SELECT d.MasterID, d.ArticuloID, a.Nombre, m.Nombre as UMB, d.Factor " +
@@ -314,7 +314,7 @@ function getDependientesDeMasters(masterIds) {
     const rows = ejecutarConsultaSQL_(q);
 
     rows.forEach(function(row) {
-      const mid = cleanID(row['MasterID']);
+      const mid = cleanID_(row['MasterID']);
       if (!map[mid]) map[mid] = [];
 
       map[mid].push({
@@ -337,7 +337,7 @@ function getDatosArticulosBatch(ids, suc) {
   const res = {};
 
   try {
-    const uniqueIds = [...new Set(ids)].map(function(i) { return "'" + cleanID(i) + "'"; }).join(',');
+    const uniqueIds = [...new Set(ids)].map(function(i) { return "'" + cleanID_(i) + "'"; }).join(',');
 
     const q =
       "SELECT " +
@@ -356,10 +356,10 @@ function getDatosArticulosBatch(ids, suc) {
 
     const rows = ejecutarConsultaSQL_(q);
     rows.forEach(function(row) {
-      res[cleanID(row['ArticuloID'])] = {
+      res[cleanID_(row['ArticuloID'])] = {
         umb: row['UMB_Real'] || 'UNIDAD',
         factor: parseFloat(row['FactorReal']) || 1,
-        masterId: cleanID(row['MasterID']),
+        masterId: cleanID_(row['MasterID']),
         masterDesc: row['MasterNombre'] || '',
         masterUmb: row['MasterUMB'] || 'UNIDAD'
       };
@@ -374,15 +374,15 @@ function getDatosArticulosBatch(ids, suc) {
  * ============================================================================
  */
 
-function capturarSnapshotSiNoExiste(conteoId) {
+function capturarSnapshotSiNoExiste_(conteoId) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const shD = ss.getSheetByName(SHEET_DETALLE);
   
   const dataH = shH.getDataRange().getValues();
-  const key = cleanID(conteoId);
-  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === key);
+  const key = cleanID_(conteoId);
+  const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === key);
   
   if (rowIdx === -1) return { success: false, msg: "Header no encontrado" };
   
@@ -400,11 +400,11 @@ function capturarSnapshotSiNoExiste(conteoId) {
 
   for (let i = 1; i < dataD.length; i++) {
     const valSnap = dataD[i][6];
-    if (cleanID(dataD[i][1]) === key && (valSnap === "" || valSnap == null)) {
+    if (cleanID_(dataD[i][1]) === key && (valSnap === "" || valSnap == null)) {
         let artId = String(dataD[i][2]).replace(/'/g,'');
         if(artId) {
             artIds.push(artId);
-            itemsToUpdate.push({ rowIndex: i + 1, artIdKey: cleanID(artId) });
+            itemsToUpdate.push({ rowIndex: i + 1, artIdKey: cleanID_(artId) });
         }
     }
   }
@@ -427,7 +427,7 @@ function capturarSnapshotSiNoExiste(conteoId) {
 }
 
 function registrarImpresionConteo(conteoId, responsable, usuarioId) {
-  const snapRes = capturarSnapshotSiNoExiste(conteoId);
+  const snapRes = capturarSnapshotSiNoExiste_(conteoId);
   if (!snapRes.success) {
       if (snapRes.isBlocked) return { success: false, msg: snapRes.msg };
       return { success: false, msg: "Error al capturar inventario: " + snapRes.msg };
@@ -456,7 +456,7 @@ function getStocksBatch(ids, almacenTarget) {
   const res = {};
 
   try {
-    const uniqueIds = [...new Set(ids)].map(function(i) { return "'" + cleanID(i) + "'"; }).join(',');
+    const uniqueIds = [...new Set(ids)].map(function(i) { return "'" + cleanID_(i) + "'"; }).join(',');
 
     const q =
       "WITH " +
@@ -490,7 +490,7 @@ function getStocksBatch(ids, almacenTarget) {
     const target = String(almacenTarget).trim();
 
     rows.forEach(function(row) {
-      const id = cleanID(row['MasterArticuloID']);
+      const id = cleanID_(row['MasterArticuloID']);
       const s101 = parseFloat(row['Stock101_102']) || 0;
       const s202 = parseFloat(row['Stock202']) || 0;
       const s203 = parseFloat(row['Stock203']) || 0;
@@ -521,8 +521,8 @@ function guardarAvanceConteo(conteoId, updates) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const dataH = shH.getDataRange().getValues();
-  const key = cleanID(conteoId);
-  const rowHeader = dataH.find(r => cleanID(r[0]) === key);
+  const key = cleanID_(conteoId);
+  const rowHeader = dataH.find(r => cleanID_(r[0]) === key);
   
   if (rowHeader) {
       const estado = String(rowHeader[5]);
@@ -552,7 +552,7 @@ function agregarProductoExtraConteo(conteoId, prod) {
   const shH = ss.getSheetByName(SHEET_HEADER);
   
   const dataH = shH.getDataRange().getValues();
-  const rowHeader = dataH.find(r => cleanID(r[0]) === cleanID(conteoId));
+  const rowHeader = dataH.find(r => cleanID_(r[0]) === cleanID_(conteoId));
   if (rowHeader) {
       const estado = String(rowHeader[5]);
       if (estado !== 'Abierto' && estado !== 'Alta') {
@@ -564,7 +564,7 @@ function agregarProductoExtraConteo(conteoId, prod) {
   const targetId = String(prod.articuloId).trim();
   const data = shD.getDataRange().getValues();
   
-  if(data.some(r => cleanID(r[1]) === cleanID(conteoId) && String(r[2]).includes(targetId))) {
+  if(data.some(r => cleanID_(r[1]) === cleanID_(conteoId) && String(r[2]).includes(targetId))) {
       return { success: false, msg: "El producto ya está en la lista." };
   }
   
@@ -579,16 +579,16 @@ function calcularDiferencias(conteoId) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const shD = ss.getSheetByName(SHEET_DETALLE);
-  const key = cleanID(conteoId);
+  const key = cleanID_(conteoId);
   
   const dataH = shH.getDataRange().getValues();
-  const headerRow = dataH.find(r => cleanID(r[0]) === key);
+  const headerRow = dataH.find(r => cleanID_(r[0]) === key);
   const padreId = headerRow ? headerRow[14] : null; 
   
   const mapPrevDiff = {};
   if (padreId) {
-    const dataPadre = shD.getDataRange().getValues().filter(r => cleanID(r[1]) === cleanID(padreId));
-    dataPadre.forEach(r => { mapPrevDiff[cleanID(r[2])] = parseFloat(r[14]) || 0; });
+    const dataPadre = shD.getDataRange().getValues().filter(r => cleanID_(r[1]) === cleanID_(padreId));
+    dataPadre.forEach(r => { mapPrevDiff[cleanID_(r[2])] = parseFloat(r[14]) || 0; });
   }
 
   const data = shD.getDataRange().getValues();
@@ -596,9 +596,9 @@ function calcularDiferencias(conteoId) {
   let hayDiff = false;
   
   for (let i = 1; i < data.length; i++) {
-    if (cleanID(data[i][1]) === key) {
+    if (cleanID_(data[i][1]) === key) {
       const artId = String(data[i][2]).replace(/'/g,'');
-      const artIdKey = cleanID(artId);
+      const artIdKey = cleanID_(artId);
       
       const teorico = parseFloat(data[i][6]) || 0;
       const fisico = parseFloat(data[i][12]) || 0;
@@ -636,7 +636,7 @@ function guardarYFinalizar(conteoId, updates, cierreData, uid) {
   if (diffRes.hayDiferencias) {
     // Incluir el contador de reenvíos actual para que el modal lo muestre
     const shH2 = getWmsSheet_().getSheetByName(SHEET_HEADER);
-    const rowH2 = shH2.getDataRange().getValues().find(r => cleanID(r[0]) === cleanID(conteoId));
+    const rowH2 = shH2.getDataRange().getValues().find(r => cleanID_(r[0]) === cleanID_(conteoId));
     const numReenvios = rowH2 ? (parseInt(rowH2[11]) || 0) : 0;
     return {
       success: true, status: 'DIFERENCIA',
@@ -648,7 +648,7 @@ function guardarYFinalizar(conteoId, updates, cierreData, uid) {
   
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
-  const rowIdx = shH.getDataRange().getValues().findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+  const rowIdx = shH.getDataRange().getValues().findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
   
   if(rowIdx > -1) {
     shH.getRange(rowIdx + 1, 6).setValue('Finalizado');
@@ -672,7 +672,7 @@ function cerrarConRecuento(conteoId, motivo, uid, itemsParaRecuento) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const dataH = shH.getDataRange().getValues();
-  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+  const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
 
   if (rowIdx === -1) return { success: false, msg: "Tarea no encontrada." };
 
@@ -697,7 +697,7 @@ function cerrarConRecuento(conteoId, motivo, uid, itemsParaRecuento) {
   shH.getRange(rowIdx + 1, 12).setValue(nuevoContador);  // contador en col 12
 
   const suc = dataH[rowIdx][4];
-  crearTareaRecuentoInterno(conteoId, itemsParaRecuento, uid, suc);
+  crearTareaRecuentoInterno_(conteoId, itemsParaRecuento, uid, suc);
 
   try {
     notificarCierreConteo_(conteoId, suc, false);
@@ -720,7 +720,7 @@ function cerrarConAjuste(conteoId, motivo, uid) {
   const shH = ss.getSheetByName(SHEET_HEADER);
   
   const dataH = shH.getDataRange().getValues();
-  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+  const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
   
   if(rowIdx > -1) {
     shH.getRange(rowIdx + 1, 6).setValue('Cerrado con Ajuste');
@@ -741,7 +741,7 @@ function guardarReferenciaSIC(conteoId, referenciaSic) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const dataH = shH.getDataRange().getValues();
-  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+  const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
 
   if (rowIdx > -1) {
     shH.getRange(rowIdx + 1, 11).setValue(referenciaSic);
@@ -766,7 +766,7 @@ function cancelarConteo(conteoId, motivo, uid) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const dataH = shH.getDataRange().getValues();
-  const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
+  const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
 
   if (rowIdx === -1) {
     return { success: false, msg: "Tarea no encontrada." };
@@ -783,7 +783,7 @@ function cancelarConteo(conteoId, motivo, uid) {
   return { success: true, msg: "Conteo " + conteoId + " cancelado exitosamente." };
 }
 
-function crearTareaRecuentoInterno(padreId, itemsDiff, uid, suc) {
+function crearTareaRecuentoInterno_(padreId, itemsDiff, uid, suc) {
   const items = itemsDiff.map(i => ({ articuloId: i.articuloId, descripcion: i.descripcion, cantidadEsperada: 0, ordenes: [] }));
   crearTareaConteo('Recuento', `Recuento de ${padreId}`, items, suc, uid, padreId);
 }

@@ -123,7 +123,7 @@ function _sobreventaEnriquecer(data, fIni, fFin, suc, config) {
 
   var packingsCon = {};
   data.forEach(function (row) {
-    var x = recon[String(row['PACKING']).trim() + '|' + cleanID(row['CODIGO'])];
+    var x = recon[String(row['PACKING']).trim() + '|' + cleanID_(row['CODIGO'])];
     if (!x) { _sobreventaSinDato(row); return; }
     var desp = Math.max(parseFloat(row['CNF']) || 0, parseFloat(row['FAC']) || 0);
     var existia = _sobreventaRed_(x.propio + x.par);
@@ -165,7 +165,7 @@ function _sobreventaReconstruir_(fIni, fFin, almacenes, config) {
   // con el almacén ligado incluido; la existencia se busca por lista IN.
   var masters = {}, alms = {}, presentes = {};
   art.forEach(function (r) {
-    masters[cleanID(r['MasterID'])] = 1;
+    masters[cleanID_(r['MasterID'])] = 1;
     presentes[parseInt(r['Alm'], 10)] = 1;
     _sobreventaGrupo_(parseInt(r['Alm'], 10)).forEach(function (a) { alms[a] = 1; });
   });
@@ -173,11 +173,11 @@ function _sobreventaReconstruir_(fIni, fFin, almacenes, config) {
   var mov = ejecutarConsultaSQL_(_sobreventaSQLMovimientos_(cab, desde, config, Object.keys(presentes))) || [];
 
   var exist = {};
-  exi.forEach(function (r) { exist[cleanID(r['MasterID']) + '|' + parseInt(r['Alm'], 10)] = parseFloat(r['Exist']) || 0; });
+  exi.forEach(function (r) { exist[cleanID_(r['MasterID']) + '|' + parseInt(r['Alm'], 10)] = parseFloat(r['Exist']) || 0; });
 
   var movs = {};
   mov.forEach(function (r) {
-    var k = cleanID(r['MasterID']) + '|' + parseInt(r['Alm'], 10);
+    var k = cleanID_(r['MasterID']) + '|' + parseInt(r['Alm'], 10);
     (movs[k] = movs[k] || []).push({ dia: String(r['Dia']).substring(0, 10), entrada: String(r['Accion']) === 'Entrada',
                                      interno: String(r['Interno']) === '1', firmada: parseFloat(r['Firmada']) || 0 });
   });
@@ -191,7 +191,7 @@ function _sobreventaReconstruir_(fIni, fFin, almacenes, config) {
 
   var out = {};
   art.forEach(function (r) {
-    var master = cleanID(r['MasterID']), alm = parseInt(r['Alm'], 10);
+    var master = cleanID_(r['MasterID']), alm = parseInt(r['Alm'], 10);
     var fe = String(r['FE']).substring(0, 10), factor = parseFloat(r['Factor']) || 1;
     var grupo = _sobreventaGrupo_(alm), ligado = grupo.length > 1;
     var propio = alDia(master, alm, fe), par = 0, almPar = '';
@@ -204,7 +204,7 @@ function _sobreventaReconstruir_(fIni, fFin, almacenes, config) {
         if (m.dia === fe && m.entrada && !(ligado && m.interno)) entr += m.firmada;
       });
     });
-    out[String(r['EnvioID']).trim() + '|' + cleanID(r['Articulo'])] = {
+    out[String(r['EnvioID']).trim() + '|' + cleanID_(r['Articulo'])] = {
       propio: propio / factor, par: par / factor, alm_par: almPar, entr: entr / factor
     };
   });
@@ -432,7 +432,7 @@ function _packingCarga(data, config) {
   //    fila cuenta (las demás van con REPETIDA = 1).
   var lineas = {}, orden = [];
   data.forEach(function (row) {
-    var k = String(row['PACKING']).trim() + '|' + String(row['PEDIDO']).trim() + '|' + cleanID(row['CODIGO']);
+    var k = String(row['PACKING']).trim() + '|' + String(row['PEDIDO']).trim() + '|' + cleanID_(row['CODIGO']);
     var l = lineas[k];
     if (!l) { l = lineas[k] = { filas: [], ped: 0, cnf: 0, fac: 0, facturas: {} }; orden.push(k); }
     l.filas.push(row);
@@ -502,7 +502,7 @@ function _packingCarga(data, config) {
 
   // 2. El producto de cada línea que se quedó: su master, con su nombre y su unidad.
   var codigos = {};
-  pendientes.forEach(function (l) { codigos[cleanID(l.filas[0]['CODIGO'])] = 1; });
+  pendientes.forEach(function (l) { codigos[cleanID_(l.filas[0]['CODIGO'])] = 1; });
   var info = {};
   if (typeof getDatosArticulosBatch === 'function') {
     try { info = getDatosArticulosBatch(Object.keys(codigos), '') || {}; } catch (e) { info = {}; }
@@ -510,7 +510,7 @@ function _packingCarga(data, config) {
   if (!Object.keys(info).length) res.avisos.push('No se pudo leer el catálogo de artículos: cada producto que se quedó sale con el código del pedido.');
   var productos = {};
   pendientes.forEach(function (l) {
-    var r0 = l.filas[0], cod = cleanID(r0['CODIGO']), x = info[cod] || {};
+    var r0 = l.filas[0], cod = cleanID_(r0['CODIGO']), x = info[cod] || {};
     var master = x.masterId || cod, alm = String(r0['ALM'] || '').trim();
     var k = master + '|' + alm, p = productos[k];
     if (!p) p = productos[k] = { master: master, alm: alm, primera: '', lineas: [] };
@@ -538,7 +538,7 @@ function _packingCarga(data, config) {
     Object.keys(productos).forEach(function (k) { masters[productos[k].master] = 1; familia[productos[k].master] = productos[k].master; });
     try {
       (ejecutarConsultaSQL_(_cargaSqlFamilia_(Object.keys(masters), config)) || []).forEach(function (r) {
-        familia[cleanID(r['Art'])] = cleanID(r['Master']);
+        familia[cleanID_(r['Art'])] = cleanID_(r['Master']);
       });
     } catch (e3) {
       res.avisos.push('No se pudieron leer los códigos dependientes: un conteo hecho con otro código del mismo producto no se reconoce.');

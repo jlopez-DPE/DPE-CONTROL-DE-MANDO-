@@ -1823,7 +1823,7 @@ function getReporteReconciliacionConteoERP_(filtros) {
       const cid = String(r[1]).trim();
       if (!conteosMap[cid]) return;
       const meta = conteosMap[cid];
-      const artId = cleanID(r[2]);
+      const artId = cleanID_(r[2]);
       if (!artId) return;
       const diff = parseFloat(r[14]) || 0;
       if (Math.abs(diff) < 0.001) return;
@@ -1864,7 +1864,7 @@ function getReporteReconciliacionConteoERP_(filtros) {
     const qERP = "WITH E AS (" + buildERP(config.dbDpe) + " UNION ALL " + buildERP(config.dbSic) + ") " +
       "SELECT AlmacenID, Master, SUM(Neta) AS Neta FROM E GROUP BY AlmacenID, Master";
     const erpMap = {};  // 'alm|master' -> neta
-    ejecutarConsultaSQL_(qERP).forEach(function(r){ erpMap[String(r['AlmacenID']).trim() + '|' + cleanID(r['Master'])] = parseFloat(r['Neta']) || 0; });
+    ejecutarConsultaSQL_(qERP).forEach(function(r){ erpMap[String(r['AlmacenID']).trim() + '|' + cleanID_(r['Master'])] = parseFloat(r['Neta']) || 0; });
 
     // ── PARTE 3: cruzar unión de llaves ────────────────────────────────────────
     const allKeys = {};
@@ -1941,8 +1941,8 @@ function _reconMasterInfo_(codigos, config) {
           "LEFT JOIN " + db + ".dbo.TinvArticulos am WITH (NOLOCK) ON dep.MasterID = am.ArticuloID " +
           "WHERE a.ArticuloID IN (" + lote + ")")
         .forEach(function(r){
-          const a = cleanID(r['ArticuloID']);
-          if (!out[a]) out[a] = { master: cleanID(r['Master']), costo: parseFloat(r['Costo'])||0, nombre: String(r['Nombre']||'') };
+          const a = cleanID_(r['ArticuloID']);
+          if (!out[a]) out[a] = { master: cleanID_(r['Master']), costo: parseFloat(r['Costo'])||0, nombre: String(r['Nombre']||'') };
         });
     });
   }
@@ -2161,11 +2161,11 @@ function getReporteAverias_(filtros) {
       const costo = parseFloat(r['Costo'])||0;
       const imp = parseFloat((-cant*costo).toFixed(2));
       totUnid += cant; totRD += imp;
-      prods[cleanID(r['Codigo'])] = true; lineas[r['Linea']||'SIN LINEA'] = true;
+      prods[cleanID_(r['Codigo'])] = true; lineas[r['Linea']||'SIN LINEA'] = true;
       data.push({
         '0_LINEA': r['Linea']||'SIN LINEA', '1_CLASE': r['Clase']||'SIN CLASE',
         '2_SUC': parseInt(r['Suc'])||0, '3_FECHA': r['Fecha']||'',
-        '4_CODIGO': cleanID(r['Codigo']), '5_PROD': r['Producto']||'',
+        '4_CODIGO': cleanID_(r['Codigo']), '5_PROD': r['Producto']||'',
         '6_UNID': -cant, '7_COSTO': parseFloat(costo.toFixed(2)), '8_IMPACTO': imp
       });
     });
@@ -2233,7 +2233,7 @@ function getReportePrestamos_(filtros) {
       else if (netoU < 0) { estado = 'PRÉSTAMO ABIERTO'; nDesc++; }
       else { estado = 'DESCUADRE (recibido)'; nDesc++; }
       data.push({
-        '0_ID': cleanID(r['Codigo']), '1_PROD': r['Producto']||'', '2_LINEA': r['Linea']||'SIN LINEA', '3_CLASE': r['Clase']||'SIN CLASE',
+        '0_ID': cleanID_(r['Codigo']), '1_PROD': r['Producto']||'', '2_LINEA': r['Linea']||'SIN LINEA', '3_CLASE': r['Clase']||'SIN CLASE',
         '4_SUC': parseInt(r['Suc'])||0,
         '5_SALIDA_U': parseFloat(salU.toFixed(2)), '6_ENTRADA_U': parseFloat(entU.toFixed(2)), '7_NETO_U': netoU,
         '8_COSTO': parseFloat(costo.toFixed(2)), '9_SALIDA_RD': salRD, '10_ENTRADA_RD': entRD, '11_NETO_RD': netoRD,
@@ -2322,7 +2322,7 @@ function getReporteAuditMovimientos_(filtros) {
         '4_REGISTRO': r['Registro'] || '',
         '5_DIASATRAS':dias,
         '6_DOC':      String(r['Documento'] || ''),
-        '7_CODIGO':   cleanID(r['Codigo']),
+        '7_CODIGO':   cleanID_(r['Codigo']),
         '8_PROD':     r['Producto'] || '',
         '9_CLASEART': r['Clase'] || 'SIN CLASE',
         '10_CANT':    accion === 'entrada' ? Math.abs(cant) : -Math.abs(cant),
@@ -2404,7 +2404,7 @@ function getReporteDevolucionesRetro_(filtros) {
         '5_REGISTRO': r['Registro'] || '',
         '6_DIASATRAS':dias,
         '7_NETO_DOC': parseFloat(netoDoc.toFixed(2)),  // Neto de la devolución (por documento)
-        '8_CODIGO':   cleanID(r['Codigo']),
+        '8_CODIGO':   cleanID_(r['Codigo']),
         '9_PRODUCTO': r['Producto'] || '',
         '10_CLASE':   r['Clase'] || 'SIN CLASE',
         '11_CANTIDAD':parseFloat(r['Cantidad']) || 0,
@@ -3208,7 +3208,7 @@ function getReporteSeguimientoConteos_(filtros) {
       const cid = String(r[1] || '').trim();
       const idx = stageIdx[cid];
       if (!idx) return; // conteo no incluido
-      const cod = cleanID(r[2]);
+      const cod = cleanID_(r[2]);
       if (!cod) return;
       const teorico = safeFloat_(r[6]);
       const costo   = safeFloat_(r[7]);
@@ -3536,7 +3536,7 @@ function _seguimientoNoContados_(codigosContados, almacenes, config) {
         "LEFT JOIN " + db + ".dbo.TinvClasesSub csub WITH (NOLOCK) ON a.ClaseID = csub.ClaseID AND a.ClaseSubID = csub.ClaseSubID " +
         "WHERE aa.AlmacenID IN (" + almList.join(',') + ") AND a.ClaseID IN (" + claseIds.join(',') + ") AND aa.Exist <> 0")
       .forEach(function(r) {
-        const cod = cleanID(r['ArticuloID']);
+        const cod = cleanID_(r['ArticuloID']);
         if (contadosSet[cod]) return;                 // ya contado → no es faltante
         out.push({ cod: cod, desc: String(r['Nombre'] || ''), exist: parseFloat(r['Exist']) || 0,
           costo: parseFloat(r['CostoUltimo']) || 0, linea: r['Linea'], clase: r['Clase'], subclase: r['SubClase'] });
@@ -3601,7 +3601,7 @@ function _seguimientoNoContadosGeneral_(codigosContados, almacenes, fechaCorte, 
       "           GROUP BY d.ArticuloID, d.AlmacenID) m ON m.ArticuloID = aa.ArticuloID AND m.AlmacenID = aa.AlmacenID " +
       "WHERE aa.AlmacenID IN (" + inAlm + ") AND (aa.Exist <> 0 OR m.ArticuloID IS NOT NULL)";
     run(sql).forEach(function(r) {
-      const cod = cleanID(r['ArticuloID']);
+      const cod = cleanID_(r['ArticuloID']);
       if (contadosSet[cod]) return;                              // ya contado → no es faltante
       const saldo = (parseFloat(r['Exist']) || 0) - (parseFloat(r['neto']) || 0);
       if (Math.abs(saldo) < 0.001) return;                       // existencia al corte ≈ 0 → sin ajuste
@@ -3642,7 +3642,7 @@ function _seguimientoSaldoBatch_(codigos, almacenes, fechaCorte, existNow, confi
           "JOIN " + config.dbDpe + ".dbo.TinvClaseMovimientos cm WITH (NOLOCK) ON d.ClaseMovimientoID = cm.ClaseMovimientoID " +
           "WHERE d.ArticuloID IN (" + lote + ") AND d.AlmacenID IN (" + almDpe.join(',') + ")" + cond +
           "GROUP BY d.ArticuloID, d.AlmacenID")
-        .forEach(function(r) { neto[cleanID(r['ArticuloID']) + '|' + String(r['AlmacenID']).trim()] = parseFloat(r['neto']) || 0; });
+        .forEach(function(r) { neto[cleanID_(r['ArticuloID']) + '|' + String(r['AlmacenID']).trim()] = parseFloat(r['neto']) || 0; });
     }
     if (use102) {
       run("SELECT d.ArticuloID, d.AlmacenID, SUM(CASE WHEN cm.Accion='Entrada' THEN d.Cantidad WHEN cm.Accion='Salida' THEN -d.Cantidad ELSE 0 END) AS neto " +
@@ -3650,7 +3650,7 @@ function _seguimientoSaldoBatch_(codigos, almacenes, fechaCorte, existNow, confi
           "JOIN " + config.dbSic + ".dbo.TinvClaseMovimientos cm WITH (NOLOCK) ON d.ClaseMovimientoID = cm.ClaseMovimientoID " +
           "WHERE d.ArticuloID IN (" + lote + ") AND d.AlmacenID = 102" + cond +
           "GROUP BY d.ArticuloID, d.AlmacenID")
-        .forEach(function(r) { neto[cleanID(r['ArticuloID']) + '|' + String(r['AlmacenID']).trim()] = parseFloat(r['neto']) || 0; });
+        .forEach(function(r) { neto[cleanID_(r['ArticuloID']) + '|' + String(r['AlmacenID']).trim()] = parseFloat(r['neto']) || 0; });
     }
   }
   Object.keys(existNow || {}).forEach(function(k) {
@@ -3679,18 +3679,18 @@ function _seguimientoExistenciaBatch_(codigos, almacenes, config) {
     if (almDpe.length) {
       run("SELECT ArticuloID, AlmacenID, Exist FROM " + config.dbDpe + ".dbo.TinvArticulosAlmacenes WITH (NOLOCK) " +
           "WHERE ArticuloID IN (" + lote + ") AND AlmacenID IN (" + almDpe.join(',') + ")")
-        .forEach(function(r) { exist[cleanID(r['ArticuloID']) + '|' + String(r['AlmacenID']).trim()] = parseFloat(r['Exist']) || 0; });
+        .forEach(function(r) { exist[cleanID_(r['ArticuloID']) + '|' + String(r['AlmacenID']).trim()] = parseFloat(r['Exist']) || 0; });
     }
     if (use102) {
       run("SELECT ArticuloID, AlmacenID, Exist FROM " + config.dbSic + ".dbo.TinvArticulosAlmacenes WITH (NOLOCK) " +
           "WHERE ArticuloID IN (" + lote + ") AND AlmacenID = 102")
-        .forEach(function(r) { exist[cleanID(r['ArticuloID']) + '|' + String(r['AlmacenID']).trim()] = parseFloat(r['Exist']) || 0; });
+        .forEach(function(r) { exist[cleanID_(r['ArticuloID']) + '|' + String(r['AlmacenID']).trim()] = parseFloat(r['Exist']) || 0; });
     }
     run("SELECT ArticuloID, CostoUltimo FROM " + config.dbDpe + ".dbo.TinvArticulos WITH (NOLOCK) WHERE ArticuloID IN (" + lote + ")")
-      .forEach(function(r) { costoDpe[cleanID(r['ArticuloID'])] = parseFloat(r['CostoUltimo']) || 0; });
+      .forEach(function(r) { costoDpe[cleanID_(r['ArticuloID'])] = parseFloat(r['CostoUltimo']) || 0; });
     if (use102) {
       run("SELECT ArticuloID, CostoUltimo FROM " + config.dbSic + ".dbo.TinvArticulos WITH (NOLOCK) WHERE ArticuloID IN (" + lote + ")")
-        .forEach(function(r) { costoSic[cleanID(r['ArticuloID'])] = parseFloat(r['CostoUltimo']) || 0; });
+        .forEach(function(r) { costoSic[cleanID_(r['ArticuloID'])] = parseFloat(r['CostoUltimo']) || 0; });
     }
   }
   return { exist: exist, costoDpe: costoDpe, costoSic: costoSic };
@@ -3721,7 +3721,7 @@ function _seguimientoJerarquiaBatch_(codigos, config) {
     try {
       const rows = ejecutarConsultaSQL_(q);
       rows.forEach(function(row) {
-        mapa[cleanID(row['ArticuloID'])] = {
+        mapa[cleanID_(row['ArticuloID'])] = {
           linea:    row['Linea']    || 'SIN CLASIFICAR',
           clase:    row['Clase']    || 'SIN CLASIFICAR',
           subclase: row['SubClase'] || 'SIN SUBCLASE'
@@ -3777,7 +3777,7 @@ function _seguimientoAjustesERP_(fIni, fFin, sucF, config) {
     const undSig = signo * Math.abs(cant);
     const impacto = parseFloat((undSig * costo).toFixed(2));
     impactoNeto += impacto;
-    const cod = cleanID(row['Codigo']);
+    const cod = cleanID_(row['Codigo']);
 
     if (!porProducto[cod]) porProducto[cod] = { movs: 0, und: 0, rd: 0 };
     porProducto[cod].movs++;

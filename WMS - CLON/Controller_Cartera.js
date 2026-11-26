@@ -408,7 +408,7 @@ function _carteraAlmacenes_(sucursal, avisos) {
 function _carteraPerfilar_(rows, avisos) {
   var p = {}, sospechosos = [];
   rows.forEach(function (row) {
-    var cod = cleanID(row['Codigo']);
+    var cod = cleanID_(row['Codigo']);
     if (!cod) return;
 
     var cant = Math.abs(parseFloat(row['Cantidad']) || 0);
@@ -870,7 +870,7 @@ function _carteraKpis_(cartera, perfiles, rows, umbral, pareto, ventana) {
   cartera.forEach(function (x) { enCartera[x.codigo] = 1; });
   var manN = 0, manVacia = 0, conN = 0, conVacia = 0;
   rows.forEach(function (row) {
-    if (!enCartera[cleanID(row['Codigo'])]) return;
+    if (!enCartera[cleanID_(row['Codigo'])]) return;
     var vacia = !String(row['Observacion'] || '').trim();
     if (CARTERA_MANUALES[parseInt(row['ClaseMov'], 10)]) { manN++; if (vacia) manVacia++; }
     else { conN++; if (vacia) conVacia++; }
@@ -1265,7 +1265,7 @@ function _carteraEvolucion_(rows, previas, ini, fin) {
       // El documento se cuenta por MovimientoID: los números de documento se
       // repiten entre años y sumarían dos movimientos distintos como uno.
       mov: String(row['Mov'] || row['Documento'] || ''),
-      codigo: cleanID(row['Codigo']),
+      codigo: cleanID_(row['Codigo']),
       producto: row['Producto'] || '',
       unidad: _carteraUnidad_(row['Medida'])
     };
