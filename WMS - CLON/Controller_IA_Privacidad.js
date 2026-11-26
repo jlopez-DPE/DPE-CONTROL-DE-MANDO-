@@ -441,7 +441,7 @@ function _iaDigestoPropio(tipo, kpis, data, extra, opciones) {
     pr = _carteraPromptIA_(dg.digesto);
   } else if (tipo === 'expediente' && typeof _expDigestoIA === 'function' && extra && extra.ficha) {
     dg = _expDigestoIA(kpis, extra, opciones);
-    pr = _expPromptIA(dg.digesto);
+    pr = _expPromptIA_(dg.digesto);
   } else if (tipo === 'audit_erp' && typeof _recepDigestoIA === 'function') {
     dg = _recepDigestoIA(kpis, data, opciones);
     pr = _recepPromptIA_(dg.digesto);

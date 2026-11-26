@@ -114,7 +114,7 @@ function _ccTxt_(v) { return String(v === null || v === undefined ? '' : v).trim
  * «Tue Sep 01 2026 17:00:00 GMT-0400»: comparado contra un rango 'YYYY-MM-DD'
  * queda siempre fuera, y el reporte sale vacío teniendo diferencias. El texto
  * se toma tal cual, sin `new Date`, que lo leería en UTC y correría el día.
- * Es la misma regla de `_expMomento` del Expediente, escrita aquí para que el
+ * Es la misma regla de `_expMomento_` del Expediente, escrita aquí para que el
  * módulo no dependa de otro controlador.
  */
 function _ccMomento_(v) {

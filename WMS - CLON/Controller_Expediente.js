@@ -91,7 +91,7 @@
  *
  *   La pregunta que manda es CUÁNDO apareció la diferencia: el último conteo
  *   del WMS que cuadró y el primero que ya la tenía marcan una ventana, y solo
- *   lo que se movió dentro de ella puede explicarla (_expInvestigacion). Cada
+ *   lo que se movió dentro de ella puede explicarla (_expInvestigacion_). Cada
  *   movimiento de la ventana lleva su veredicto; se revisa la doble facturación
  *   del producto, los antecedentes y si el ajuste que el WMS cerró llegó al
  *   SIC. La respuesta dice «Causa confirmada», «Causa probable» o «Sin
@@ -211,14 +211,14 @@ var EXPEDIENTE_PATRONES = [
 ];
 
 /** El fragmento literal alrededor de la coincidencia, con elipsis si se cortó. */
-function _expCita(texto, indice, largo, margen) {
+function _expCita_(texto, indice, largo, margen) {
   margen = margen || 42;
   var i = Math.max(0, indice - margen), j = Math.min(texto.length, indice + largo + margen);
   var frag = texto.substring(i, j).replace(/\n/g, ' ').trim().replace(/\s+/g, ' ');
   return (i ? '…' : '') + frag + (j < texto.length ? '…' : '');
 }
 
-function _expTodas(rx, texto) {
+function _expTodas_(rx, texto) {
   var out = [], m; rx.lastIndex = 0;
   while ((m = rx.exec(texto)) !== null) { out.push(m); if (m[0].length === 0) rx.lastIndex++; }
   rx.lastIndex = 0;
@@ -241,37 +241,37 @@ function _expExtraer(texto, opciones) {
     if (!m) return;
     // «no procede» ya niega el movimiento entero: no se lee como error propio
     if (p[0] === 'declara_error' && improcedente && m.index >= improcedente.index) return;
-    add(p[0], _expCita(t, m.index, m[0].length));
+    add(p[0], _expCita_(t, m.index, m[0].length));
   });
 
-  _expTodas(EXPEDIENTE_CONTEO_WMS, t).forEach(function (m) { add('cita_conteo_wms', _expCita(t, m.index, m[0].length), m[0].toUpperCase()); });
+  _expTodas_(EXPEDIENTE_CONTEO_WMS, t).forEach(function (m) { add('cita_conteo_wms', _expCita_(t, m.index, m[0].length), m[0].toUpperCase()); });
   var sinConteos = t.replace(EXPEDIENTE_CONTEO_WMS, function (s) { return new Array(s.length + 1).join('#'); });
   var vistos = {};
-  _expTodas(EXPEDIENTE_DOCUMENTO_ERP, sinConteos).forEach(function (m) {
+  _expTodas_(EXPEDIENTE_DOCUMENTO_ERP, sinConteos).forEach(function (m) {
     var num = m[1] || m[2] || m[3];
     if (vistos[num]) return;
     vistos[num] = 1;
-    add('cita_documento', _expCita(t, m.index, m[0].length), num);
+    add('cita_documento', _expCita_(t, m.index, m[0].length), num);
   });
-  _expTodas(EXPEDIENTE_ARTICULO, t).forEach(function (m) { add('cita_articulo', _expCita(t, m.index, m[0].length), m[0]); });
-  _expTodas(EXPEDIENTE_RESPONSABLE, t).forEach(function (m) { add('responsable', _expCita(t, m.index, m[0].length), m[1].trim()); });
+  _expTodas_(EXPEDIENTE_ARTICULO, t).forEach(function (m) { add('cita_articulo', _expCita_(t, m.index, m[0].length), m[0]); });
+  _expTodas_(EXPEDIENTE_RESPONSABLE, t).forEach(function (m) { add('responsable', _expCita_(t, m.index, m[0].length), m[1].trim()); });
   // Capa aproximada (sección 10). {exacto: true} la apaga: así se compara con el motor Python.
   if (!(opciones && opciones.exacto)) {
     var presentes = {}; claims.forEach(function (c) { presentes[c.tipo] = 1; });
-    _expAproximadas(t, presentes).forEach(function (c) { claims.push(c); });
+    _expAproximadas_(t, presentes).forEach(function (c) { claims.push(c); });
   }
   return claims;
 }
 
 /** Un ajuste tiene origen si cita el conteo o el documento que lo motiva. */
-function _expTieneOrigen(claims) {
+function _expTieneOrigen_(claims) {
   return claims.some(function (c) { return c.tipo === 'cita_conteo_wms' || c.tipo === 'cita_documento' || c.tipo === 'declara_conteo'; });
 }
 
 
 // ══════════════════════════ 2. Cargar los ajustes ══════════════════════════
 
-function _expAlmacenes(sucursal, avisos) {
+function _expAlmacenes_(sucursal, avisos) {
   var s = String(sucursal || '').trim();
   if (!s) return [];
   var base = parseInt(s.replace(/\+.*$/, ''), 10);
@@ -284,12 +284,12 @@ function _expAlmacenes(sucursal, avisos) {
   return lista;
 }
 
-function _expSqlLista(codigos) {
+function _expSqlLista_(codigos) {
   return codigos.map(function (c) { return "'" + String(c).replace(/'/g, "''") + "'"; }).join(',');
 }
 
 /** Nombre, unidad, clase y costo. Prueba también el código rellenado con ceros. */
-function _expFicha(codigo, config) {
+function _expFicha_(codigo, config) {
   var intentos = [String(codigo).trim()];
   if (intentos[0].length < 12 && /^\d+$/.test(intentos[0])) intentos.push(('000000000000' + intentos[0]).slice(-12));
   for (var i = 0; i < intentos.length; i++) {
@@ -299,7 +299,7 @@ function _expFicha(codigo, config) {
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas m WITH (NOLOCK) ON m.MedidaID = a.MedidaID " +
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvClases cl WITH (NOLOCK) ON cl.ClaseID = a.ClaseID " +
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvLineas lin WITH (NOLOCK) ON lin.LineaID = a.LineaID " +
-      "WHERE a.ArticuloID = " + _expSqlLista([intentos[i]])) || [];
+      "WHERE a.ArticuloID = " + _expSqlLista_([intentos[i]])) || [];
     if (rows.length) {
       var r = rows[0];
       var limpio = function (s) { return String(s || '').split(/\s+/).join(' ').trim(); };
@@ -316,12 +316,12 @@ function _expFicha(codigo, config) {
  * Si el código es dependiente, su master terminal y el factor acumulado.
  * Devuelve null si ya es master. Corta a los cuatro niveles y ante un ciclo.
  */
-function _expMaster(codigo, config) {
+function _expMaster_(codigo, config) {
   var actual = codigo, factor = 1, niveles = 0, vistos = {};
   vistos[actual] = 1;
   for (var n = 0; n < 4; n++) {
     var rows = ejecutarConsultaSQL_("SELECT MasterID, Factor FROM " + config.dbDpe + ".dbo.TinvArticulosDependientes WITH (NOLOCK) " +
-                                   "WHERE ArticuloID = " + _expSqlLista([actual])) || [];
+                                   "WHERE ArticuloID = " + _expSqlLista_([actual])) || [];
     if (!rows.length) break;
     var master = cleanID_(rows[0]['MasterID']), f = parseFloat(rows[0]['Factor']) || 1;
     if (!master || master === actual || vistos[master]) break;   // autorreferencia o ciclo
@@ -337,8 +337,8 @@ function _expMaster(codigo, config) {
  * renglones (Pedido = 0 para los de otros códigos): el descuadre de un par se
  * mide sobre el documento entero.
  */
-function _expLeerERP(desde, hasta, familia, almacenes, config, avisos) {
-  var lista = _expSqlLista(familia);
+function _expLeerERP_(desde, hasta, familia, almacenes, config, avisos) {
+  var lista = _expSqlLista_(familia);
   var almF = almacenes.length ? ' AND d.AlmacenID IN (' + almacenes.join(',') + ')' : '';
   var almF2 = almacenes.length ? ' AND d2.AlmacenID IN (' + almacenes.join(',') + ')' : '';
   var rango = function (alias) {
@@ -394,17 +394,17 @@ function _expNormalizar(r) {
 
 // ══════════════════════════ 3. Las cuatro pruebas ══════════════════════════
 
-function _expDias(a, b) {   // días de a a b, sobre 'YYYY-MM-DD'
+function _expDias_(a, b) {   // días de a a b, sobre 'YYYY-MM-DD'
   return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
 }
-function _expSumarDias(fecha, n) {
+function _expSumarDias_(fecha, n) {
   var d = new Date(fecha + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().substring(0, 10);
 }
-function _expUnicos(arr) { var v = {}; return arr.filter(function (x) { if (v[x]) return false; v[x] = 1; return true; }); }
+function _expUnicos_(arr) { var v = {}; return arr.filter(function (x) { if (v[x]) return false; v[x] = 1; return true; }); }
 
 /** Un renglón por documento, que es la unidad en que alguien decide. */
-function _expPorDocumento(A) {
+function _expPorDocumento_(A) {
   var g = {}, orden = [];
   A.forEach(function (r) {
     var k = [r.doc, r.fecha, r.almacen, r.familia, r.accion].join('|');
@@ -417,8 +417,8 @@ function _expPorDocumento(A) {
 }
 
 /** Cruces que no cierran en cero: mismo día, almacén y familia, entradas y salidas. */
-function _expParesDesbalanceados(A) {
-  var D = _expPorDocumento(A.filter(function (r) { return r.manual; }));
+function _expParesDesbalanceados_(A) {
+  var D = _expPorDocumento_(A.filter(function (r) { return r.manual; }));
   var g = {}, orden = [];
   D.forEach(function (d) { var k = [d.fecha, d.almacen, d.familia].join('|'); if (!g[k]) { g[k] = []; orden.push(k); } g[k].push(d); });
   var filas = [];
@@ -441,7 +441,7 @@ function _expParesDesbalanceados(A) {
 }
 
 /** Dos documentos que se cancelan renglón por renglón dentro de pocos días. */
-function _expParesQueSeAnulan(A) {
+function _expParesQueSeAnulan_(A) {
   var M = A.filter(function (r) { return r.manual; });
   var huella = {}, orden = [];
   M.forEach(function (r) {
@@ -461,7 +461,7 @@ function _expParesQueSeAnulan(A) {
     orden.forEach(function (k2) {
       var h2 = huella[k2];
       if (h2.accion !== 'Salida' || h1.almacen !== h2.almacen || h1.clave !== h2.clave) return;
-      if (Math.abs(_expDias(h1.fecha, h2.fecha)) > EXPEDIENTE_DIAS_PAR || vistos[h1.doc + '|' + h2.doc]) return;
+      if (Math.abs(_expDias_(h1.fecha, h2.fecha)) > EXPEDIENTE_DIAS_PAR || vistos[h1.doc + '|' + h2.doc]) return;
       vistos[h1.doc + '|' + h2.doc] = 1;
       filas.push({ doc_entrada: h1.doc, doc_salida: h2.doc, fecha: h1.fecha < h2.fecha ? h1.fecha : h2.fecha, almacen: h1.almacen,
                    articulos: h1.pares.length, cantidad: h1.pares.reduce(function (s, p) { return s + p[1]; }, 0), 'RD$': h1['RD$'],
@@ -472,39 +472,39 @@ function _expParesQueSeAnulan(A) {
 }
 
 /** Ajustes declarados provisionales que nadie reversó, renglón por renglón. */
-function _expReversoPendiente(A) {
+function _expReversoPendiente_(A) {
   var M = A.filter(function (r) { return r.manual; });
   var prov = M.filter(function (r) { return EXPEDIENTE_PROVISIONAL.test(r.obs) && r.firmada !== 0; });
   if (!prov.length) return [];
   var hoy = A.reduce(function (m, r) { return r.fecha > m ? r.fecha : m; }, '');
   var filas = [];
   prov.forEach(function (r) {
-    var tope = _expSumarDias(r.fecha, EXPEDIENTE_DIAS_REVERSO);
+    var tope = _expSumarDias_(r.fecha, EXPEDIENTE_DIAS_REVERSO);
     var rev = M.some(function (x) {
       return x.codigo === r.codigo && x.almacen === r.almacen && x.fecha >= r.fecha && x.fecha <= tope &&
              x.doc !== r.doc && Math.abs(x.firmada + r.firmada) < 0.01;
     });
     if (rev) return;
     filas.push({ documento: r.doc, fecha: r.fecha, almacen: r.almacen, articulo: r.codigo, producto: r.producto,
-                 cantidad: r.firmada, 'RD$': r['RD$'], dias_sin_reversar: _expDias(r.fecha, hoy), obs: r.obs.substring(0, 160) });
+                 cantidad: r.firmada, 'RD$': r['RD$'], dias_sin_reversar: _expDias_(r.fecha, hoy), obs: r.obs.substring(0, 160) });
   });
   return filas.sort(function (a, b) { return Math.abs(b['RD$']) - Math.abs(a['RD$']); });
 }
 
 /** Ajustes que no nacen de un conteo ni citan el documento que los motiva. */
-function _expSinOrigen(A) {
-  var D = _expPorDocumento(A.filter(function (r) { return r.manual; }));
-  D.forEach(function (d) { d.tiene_origen = _expTieneOrigen(_expExtraer(d.obs)); d.sin_observacion = d.obs.length === 0; });
+function _expSinOrigen_(A) {
+  var D = _expPorDocumento_(A.filter(function (r) { return r.manual; }));
+  D.forEach(function (d) { d.tiene_origen = _expTieneOrigen_(_expExtraer(d.obs)); d.sin_observacion = d.obs.length === 0; });
   return D.filter(function (d) { return !d.tiene_origen; }).sort(function (a, b) { return Math.abs(b['RD$']) - Math.abs(a['RD$']); });
 }
 
-function _expEvidencia(A) {
-  var pares = _expParesDesbalanceados(A), anulan = _expParesQueSeAnulan(A);
-  var pendientes = _expReversoPendiente(A), huerfanos = _expSinOrigen(A);
-  var D = _expPorDocumento(A.filter(function (r) { return r.manual; }));
-  var docsManuales = _expUnicos(D.map(function (d) { return d.doc; })).length;
-  var docsConteo = _expUnicos(A.filter(function (r) { return !r.manual; }).map(function (r) { return r.doc; })).length;
-  var docsHuerfanos = _expUnicos(huerfanos.map(function (d) { return d.doc; })).length;
+function _expEvidencia_(A) {
+  var pares = _expParesDesbalanceados_(A), anulan = _expParesQueSeAnulan_(A);
+  var pendientes = _expReversoPendiente_(A), huerfanos = _expSinOrigen_(A);
+  var D = _expPorDocumento_(A.filter(function (r) { return r.manual; }));
+  var docsManuales = _expUnicos_(D.map(function (d) { return d.doc; })).length;
+  var docsConteo = _expUnicos_(A.filter(function (r) { return !r.manual; }).map(function (r) { return r.doc; })).length;
+  var docsHuerfanos = _expUnicos_(huerfanos.map(function (d) { return d.doc; })).length;
   var senales = {
     documentos_manuales: docsManuales, documentos_de_conteo: docsConteo,
     pares_desbalanceados: pares.length, descuadre_de_pares: pares.reduce(function (s, p) { return s + p.neto; }, 0),
@@ -518,44 +518,44 @@ function _expEvidencia(A) {
 
 // ══════════════════════════ 4. Hipótesis ═══════════════════════════════════
 
-function _expNum(n, dec) {
+function _expNum_(n, dec) {
   dec = dec === undefined ? 2 : dec;
   var s = Math.abs(n).toFixed(dec), partes = s.split('.');
   partes[0] = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return partes.join('.');
 }
 /** +1,234.50 / −1,234.50, como los imprime el redactor. */
-function _expCant(n, dec) {
+function _expCant_(n, dec) {
   if (n === null || n === undefined || isNaN(n)) return '—';
   if (!n) return (0).toFixed(dec === undefined ? 2 : dec);
-  return (n > 0 ? '+' : '−') + _expNum(n, dec);
+  return (n > 0 ? '+' : '−') + _expNum_(n, dec);
 }
 function _expRd(n) {
   if (n === null || n === undefined || isNaN(n)) return '—';
-  return (n > 0 ? '+' : n < 0 ? '−' : '') + 'RD$ ' + _expNum(n, 0);
+  return (n > 0 ? '+' : n < 0 ? '−' : '') + 'RD$ ' + _expNum_(n, 0);
 }
-function _expDdMm(fecha) { var p = String(fecha).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : fecha; }
-function _expDdMmAaaa(fecha) { var p = String(fecha).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : fecha; }
+function _expDdMm_(fecha) { var p = String(fecha).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : fecha; }
+function _expDdMmAaaa_(fecha) { var p = String(fecha).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : fecha; }
 
 /** Cuánto se parecen dos magnitudes: razón simétrica, no cobertura. */
-function _expFuerza(magnitud, diferencia) {
+function _expFuerza_(magnitud, diferencia) {
   var a = Math.abs(magnitud || 0), b = Math.abs(diferencia || 0);
   if (!a || !b) return 0;
   return Math.min(a, b) / Math.max(a, b);
 }
 /** Un ajuste solo explica una diferencia si apunta en sentido contrario. null si falta un lado. */
-function _expCoherente(magnitud, diferencia) {
+function _expCoherente_(magnitud, diferencia) {
   if (!magnitud || !diferencia) return null;
   return (magnitud > 0) !== (diferencia > 0);
 }
-function _expNivel(fuerza, admision) {
+function _expNivel_(fuerza, admision) {
   var base = fuerza >= EXPEDIENTE_UMBRAL_ALTO ? 'Alto' : fuerza >= EXPEDIENTE_UMBRAL_MEDIO ? 'Medio' : 'Bajo';
   if (admision && fuerza >= EXPEDIENTE_PISO_ADMISION) base = { 'Bajo': 'Medio', 'Medio': 'Alto', 'Alto': 'Alto' }[base];
   return base;
 }
 
 /** Lo que las cuatro pruebas y el texto dicen sobre un artículo concreto. */
-function _expSenales(articulo, A, pruebas, diferencia) {
+function _expSenales_(articulo, A, pruebas, diferencia) {
   var art = cleanID_(articulo);
   var g = A.filter(function (r) { return r.codigo === art; });
   var sn = { articulo: art, diferencia: diferencia, sin_movimientos: !g.length };
@@ -581,10 +581,10 @@ function _expSenales(articulo, A, pruebas, diferencia) {
   if (rev.length) {
     sn.reverso_pendiente = { cantidad: rev.reduce(function (s, p) { return s + p.cantidad; }, 0),
                              dias: Math.max.apply(null, rev.map(function (p) { return p.dias_sin_reversar; })),
-                             docs: _expUnicos(rev.map(function (p) { return p.documento; })).sort().join(' y '), cita: rev[0].obs };
+                             docs: _expUnicos_(rev.map(function (p) { return p.documento; })).sort().join(' y '), cita: rev[0].obs };
   }
   var huer = (pruebas.sin_origen || []).filter(function (d) { return docs[d.doc]; });
-  var nHuer = _expUnicos(huer.map(function (d) { return d.doc; })).length;
+  var nHuer = _expUnicos_(huer.map(function (d) { return d.doc; })).length;
   if (nHuer) sn.sin_origen = { n: nHuer, de: nDocs, proporcion: Math.round(nHuer / nDocs * 100) / 100 };
 
   var dichos = {}, vistos = {};
@@ -597,38 +597,38 @@ function _expSenales(articulo, A, pruebas, diferencia) {
 }
 
 /** De las señales de un artículo a causas candidatas, con su contraevidencia. */
-function _expHipotesis(sn) {
+function _expHipotesis_(sn) {
   var hip = [], dif = sn.diferencia, dicho = sn.declarado || {};
   var prop = function (causa, confianza, razon, contra) { hip.push({ causa: causa, confianza: confianza, razonamiento: razon, contra: contra || '' }); };
   if (sn.sin_movimientos) return hip;
 
   var par = sn.par_desbalanceado;
   if (par) {
-    var movio = par.movio_de_este, f = _expFuerza(movio, dif), coh = _expCoherente(movio, dif), nivel, contra;
+    var movio = par.movio_de_este, f = _expFuerza_(movio, dif), coh = _expCoherente_(movio, dif), nivel, contra;
     if (coh === false) {
       nivel = 'Bajo';
-      contra = 'El ajuste movió ' + _expCant(movio) + ' y el conteo encontró ' + _expCant(dif) + ': van en el mismo sentido. ' +
+      contra = 'El ajuste movió ' + _expCant_(movio) + ' y el conteo encontró ' + _expCant_(dif) + ': van en el mismo sentido. ' +
                'Un ajuste solo explica una diferencia si apunta al contrario, así que este la agrava en vez de justificarla.';
     } else if (dif) {
-      nivel = _expNivel(f);
-      contra = 'El par movió ' + _expCant(movio) + ' de este artículo contra una diferencia de ' + _expCant(dif) +
+      nivel = _expNivel_(f);
+      contra = 'El par movió ' + _expCant_(movio) + ' de este artículo contra una diferencia de ' + _expCant_(dif) +
                ': las magnitudes coinciden en un ' + Math.round(f * 100) + '%.';
     } else {
       nivel = 'Bajo'; contra = 'Sin la diferencia del conteo no se puede medir cuánto pesa este ajuste.';
     }
     prop('Ajuste incorrecto', nivel,
-         'El ' + _expDdMm(par.fecha) + ' un par de ajustes (' + par.docs + ') movió ' + _expCant(movio) +
-         ' unidades de este artículo y dejó el conjunto descuadrado en ' + _expCant(par.neto_par) +
+         'El ' + _expDdMm_(par.fecha) + ' un par de ajustes (' + par.docs + ') movió ' + _expCant_(movio) +
+         ' unidades de este artículo y dejó el conjunto descuadrado en ' + _expCant_(par.neto_par) +
          '. Un cruce entre códigos debería netear cero.', contra);
   }
 
   var rev = sn.reverso_pendiente;
   if (rev) {
-    var fr = _expFuerza(rev.cantidad, dif);
-    if (_expCoherente(rev.cantidad, dif) === false) fr = 0;
+    var fr = _expFuerza_(rev.cantidad, dif);
+    if (_expCoherente_(rev.cantidad, dif) === false) fr = 0;
     var varios = rev.docs.indexOf(' y ') >= 0;
-    prop('Movimiento pendiente', _expNivel(fr, true),
-         (varios ? 'Los documentos ' : 'El documento ') + rev.docs + (varios ? ' entraron ' : ' entró ') + _expCant(rev.cantidad) +
+    prop('Movimiento pendiente', _expNivel_(fr, true),
+         (varios ? 'Los documentos ' : 'El documento ') + rev.docs + (varios ? ' entraron ' : ' entró ') + _expCant_(rev.cantidad) +
          ' unidades declarándolas transitorias y lleva ' + rev.dias + ' días sin reversarse. Su propia observación dice: «' +
          rev.cita.substring(0, 90) + '»',
          'Un ajuste provisional puede haberse consumido por ventas posteriores sin que nadie lo reversara formalmente.');
@@ -643,12 +643,12 @@ function _expHipotesis(sn) {
 
   if (dicho.declara_error) {
     var d = dicho.declara_error[0], neto = sn.neto_ajustes || 0, nivelE, contraE;
-    if (_expCoherente(neto, dif) === false) {
+    if (_expCoherente_(neto, dif) === false) {
       nivelE = 'Bajo';
-      contraE = 'El error está admitido, pero los ajustes de este artículo netean ' + _expCant(neto) + ' y el conteo encontró ' +
-                _expCant(dif) + ': van en el mismo sentido, así que ese error no explica esta diferencia.';
+      contraE = 'El error está admitido, pero los ajustes de este artículo netean ' + _expCant_(neto) + ' y el conteo encontró ' +
+                _expCant_(dif) + ': van en el mismo sentido, así que ese error no explica esta diferencia.';
     } else {
-      nivelE = _expNivel(_expFuerza(neto, dif), true);
+      nivelE = _expNivel_(_expFuerza_(neto, dif), true);
       contraE = 'El texto admite el error pero no dice si llegó a corregirse.';
     }
     prop('Error de registro', nivelE, 'El documento ' + d.doc + ' admite un error en su propia observación: «' + d.cita.substring(0, 100) + '»', contraE);
@@ -682,7 +682,7 @@ function _expHipotesis(sn) {
 }
 
 /** Deduplica por causa, quedándose con la mayor confianza y acumulando razones. */
-function _expCombinar(hip) {
+function _expCombinar_(hip) {
   var por = {}, orden = [];
   hip.forEach(function (h) {
     if (!por[h.causa]) {
@@ -697,8 +697,8 @@ function _expCombinar(hip) {
   });
   var r = orden.map(function (c) {
     var p = por[c];
-    return { causa: p.causa, confianza: p.confianza, razonamiento: _expUnicos(p.razones).join(' '),
-             contra: _expUnicos(p.contras).join(' '), apoyos: p.razones.length, origen: p.origen, prioridad: p.prioridad, soporte: p.soporte };
+    return { causa: p.causa, confianza: p.confianza, razonamiento: _expUnicos_(p.razones).join(' '),
+             contra: _expUnicos_(p.contras).join(' '), apoyos: p.razones.length, origen: p.origen, prioridad: p.prioridad, soporte: p.soporte };
   });
   if (!r.length) {
     r = [{ causa: EXPEDIENTE_SIN_CAUSA, confianza: '-', apoyos: 0, contra: '', origen: 'ajuste', prioridad: 9, soporte: null,
@@ -710,16 +710,16 @@ function _expCombinar(hip) {
   return r;
 }
 
-function _expExpediente(articulo, A, pruebas, diferencia, extras) {
-  var sn = _expSenales(articulo, A, pruebas, diferencia);
-  var hip = _expCombinar(_expHipotesis(sn).concat(extras || []));
+function _expExpediente_(articulo, A, pruebas, diferencia, extras) {
+  var sn = _expSenales_(articulo, A, pruebas, diferencia);
+  var hip = _expCombinar_(_expHipotesis_(sn).concat(extras || []));
   return { articulo: cleanID_(articulo), diferencia: diferencia, senales: sn, hipotesis: hip, principal: hip[0] };
 }
 
 
 // ══════════════════════════ 5. El verificador ══════════════════════════════
 
-function _expDocsCitados(sn, causa) {
+function _expDocsCitados_(sn, causa) {
   var claves = EXPEDIENTE_SOPORTE[causa] || ['par_desbalanceado', 'par_que_se_anula', 'reverso_pendiente', 'declarado'];
   var docs = {};
   claves.forEach(function (k) {
@@ -731,43 +731,43 @@ function _expDocsCitados(sn, causa) {
 }
 
 /** ¿La principal se sostiene en documentos del sistema (cerco) o en el conteo del código cruzado? */
-function _expSoporteSistema(exp) { var h = exp.principal; return h.origen && h.origen !== 'ajuste' && h.soporte ? h.soporte : null; }
+function _expSoporteSistema_(exp) { var h = exp.principal; return h.origen && h.origen !== 'ajuste' && h.soporte ? h.soporte : null; }
 
-function _expTemporalidad(exp, A, fechaConteo) {
+function _expTemporalidad_(exp, A, fechaConteo) {
   if (!fechaConteo) return ['temporalidad', 'no_aplica', 'Sin fecha de conteo no se puede ordenar causa y efecto.'];
-  var sop = _expSoporteSistema(exp);
+  var sop = _expSoporteSistema_(exp);
   if (sop) {
     if (sop.tipo === 'cruce') {
       if (sop.via === 'conteo') return ['temporalidad', 'pasa', 'Las diferencias salen del mismo conteo: son del mismo momento.'];
       if (sop.via !== 'ajuste') return ['temporalidad', 'pasa', 'El conteo del código cruzado es del mismo evento (±' + EXPEDIENTE_CRUCE_DIAS + ' días).'];
-      var limite = _expSumarDias(fechaConteo, EXPEDIENTE_CRUCE_DIAS);
+      var limite = _expSumarDias_(fechaConteo, EXPEDIENTE_CRUCE_DIAS);
       if ((sop.fechas || []).some(function (f) { return f > limite; })) {
         return ['temporalidad', 'falla', 'El ajuste del código cruzado es posterior a los días del conteo: no puede explicar lo que el conteo encontró.'];
       }
       return ['temporalidad', 'pasa', 'El ajuste del código cruzado es anterior al conteo o de esos mismos días.'];
     }
     var tardias = (sop.fechas || []).filter(function (f) { return f > fechaConteo; });
-    if (tardias.length) return ['temporalidad', 'falla', 'Hay documentos posteriores al conteo del ' + _expDdMmAaaa(fechaConteo) + ': no pueden explicar una diferencia que ya existía.'];
+    if (tardias.length) return ['temporalidad', 'falla', 'Hay documentos posteriores al conteo del ' + _expDdMmAaaa_(fechaConteo) + ': no pueden explicar una diferencia que ya existía.'];
     var ult = (sop.fechas || []).reduce(function (m, f) { return f > m ? f : m; }, '');
-    return ['temporalidad', 'pasa', 'Los documentos son anteriores al conteo (el último, ' + _expDdMmAaaa(ult) + ').'];
+    return ['temporalidad', 'pasa', 'Los documentos son anteriores al conteo (el último, ' + _expDdMmAaaa_(ult) + ').'];
   }
-  var docs = _expDocsCitados(exp.senales, exp.principal.causa);
+  var docs = _expDocsCitados_(exp.senales, exp.principal.causa);
   var g = A.filter(function (r) { return docs[r.doc]; });
   if (!g.length) return ['temporalidad', 'no_aplica', 'La hipótesis no cita documentos.'];
   var tarde = g.filter(function (r) { return r.fecha > fechaConteo; });
   if (tarde.length) {
-    return ['temporalidad', 'falla', _expUnicos(tarde.map(function (r) { return r.doc; })).sort().join(', ') + ' es posterior al conteo del ' +
-            _expDdMmAaaa(fechaConteo) + ': no puede explicar una diferencia que ya existía.'];
+    return ['temporalidad', 'falla', _expUnicos_(tarde.map(function (r) { return r.doc; })).sort().join(', ') + ' es posterior al conteo del ' +
+            _expDdMmAaaa_(fechaConteo) + ': no puede explicar una diferencia que ya existía.'];
   }
   var ultima = g.reduce(function (m, r) { return r.fecha > m ? r.fecha : m; }, '');
-  return ['temporalidad', 'pasa', 'Todas las señales son anteriores al conteo (la última, ' + _expDdMmAaaa(ultima) + ').'];
+  return ['temporalidad', 'pasa', 'Todas las señales son anteriores al conteo (la última, ' + _expDdMmAaaa_(ultima) + ').'];
 }
 
-function _expUnicidad(exp, A) {
-  var sopU = _expSoporteSistema(exp);
+function _expUnicidad_(exp, A) {
+  var sopU = _expSoporteSistema_(exp);
   if (sopU && sopU.via === 'conteo') return ['unicidad_documental', 'no_aplica', 'El soporte es el propio conteo, no documentos del ERP.'];
   if (sopU) return ['unicidad_documental', 'no_aplica', 'Documentos del sistema con numeración propia, no ajustes manuales.'];
-  var docs = _expDocsCitados(exp.senales, exp.principal.causa);
+  var docs = _expDocsCitados_(exp.senales, exp.principal.causa);
   var lista = Object.keys(docs);
   if (!lista.length) return ['unicidad_documental', 'no_aplica', 'No hay documentos citados.'];
   var movs = {};
@@ -780,12 +780,12 @@ function _expUnicidad(exp, A) {
   return ['unicidad_documental', 'pasa', 'Los ' + lista.length + ' documentos citados son un movimiento cada uno.'];
 }
 
-function _expExclusividad(exp, A) {
-  var sop = _expSoporteSistema(exp);
+function _expExclusividad_(exp, A) {
+  var sop = _expSoporteSistema_(exp);
   if (sop && sop.via === 'conteo') return ['exclusividad', 'pasa', 'Los códigos son de la misma familia y se contaron en el mismo conteo.'];
   if (sop) return sop.tipo === 'cruce' ? ['exclusividad', 'pasa', 'El par está declarado en la matriz de cruces: la señal es de estos dos códigos.']
                                        : ['exclusividad', 'no_aplica', 'La cantidad se mide renglón por renglón para este artículo, no por documento.'];
-  var docs = _expDocsCitados(exp.senales, exp.principal.causa);
+  var docs = _expDocsCitados_(exp.senales, exp.principal.causa);
   if (!Object.keys(docs).length) return ['exclusividad', 'no_aplica', 'No hay documentos citados.'];
   var arts = {}; A.forEach(function (r) { if (docs[r.doc]) arts[r.codigo] = 1; });
   var n = Object.keys(arts).length;
@@ -795,12 +795,12 @@ function _expExclusividad(exp, A) {
   return ['exclusividad', 'pasa', 'Los documentos citados tocan ' + n + ' artículos: la señal es acotada.'];
 }
 
-function _expReproducibilidad(exp, A) {
-  var sop = _expSoporteSistema(exp);
+function _expReproducibilidad_(exp, A) {
+  var sop = _expSoporteSistema_(exp);
   if (sop) {
     var suma = Math.round((sop.partes || []).reduce(function (s, x) { return s + (parseFloat(x) || 0); }, 0) * 100) / 100;
-    if (Math.abs(suma - Math.round(sop.efecto * 100) / 100) > 0.01) return ['reproducibilidad', 'falla', 'El efecto declarado es ' + _expCant(sop.efecto) + ' y los documentos suman ' + _expCant(suma) + '.'];
-    return ['reproducibilidad', 'pasa', 'El efecto de ' + _expCant(suma) + (sop.via === 'conteo' ? ' sale de las diferencias del mismo conteo.'
+    if (Math.abs(suma - Math.round(sop.efecto * 100) / 100) > 0.01) return ['reproducibilidad', 'falla', 'El efecto declarado es ' + _expCant_(sop.efecto) + ' y los documentos suman ' + _expCant_(suma) + '.'];
+    return ['reproducibilidad', 'pasa', 'El efecto de ' + _expCant_(suma) + (sop.via === 'conteo' ? ' sale de las diferencias del mismo conteo.'
             : ' se reproduce desde los ' + (sop.partes || []).length + ' documentos.')];
   }
   var sn = exp.senales, g = A.filter(function (r) { return r.codigo === sn.articulo; });
@@ -808,31 +808,31 @@ function _expReproducibilidad(exp, A) {
   var neto = Math.round(g.reduce(function (s, r) { return s + r.firmada; }, 0) * 100) / 100;
   var declarado = Math.round((sn.neto_ajustes || 0) * 100) / 100;
   if (Math.abs(neto - declarado) > 0.01) {
-    return ['reproducibilidad', 'falla', 'El razonamiento usa un neto de ' + _expCant(declarado) + ' y los renglones suman ' + _expCant(neto) + '.'];
+    return ['reproducibilidad', 'falla', 'El razonamiento usa un neto de ' + _expCant_(declarado) + ' y los renglones suman ' + _expCant_(neto) + '.'];
   }
   var par = sn.par_desbalanceado;
   if (par) {
     var docs = {}; par.docs.replace(/\//g, ' ').split(/\s+/).forEach(function (d) { if (d) docs[d] = 1; });
     var recalc = Math.round(g.filter(function (r) { return docs[r.doc]; }).reduce(function (s, r) { return s + r.firmada; }, 0) * 100) / 100;
     if (Math.abs(recalc - Math.round(par.movio_de_este * 100) / 100) > 0.01) {
-      return ['reproducibilidad', 'falla', 'El par declara mover ' + _expCant(par.movio_de_este) + ' de este artículo y los renglones dan ' + _expCant(recalc) + '.'];
+      return ['reproducibilidad', 'falla', 'El par declara mover ' + _expCant_(par.movio_de_este) + ' de este artículo y los renglones dan ' + _expCant_(recalc) + '.'];
     }
   }
-  return ['reproducibilidad', 'pasa', 'El neto de ' + _expCant(neto) + ' se reproduce desde los renglones.'];
+  return ['reproducibilidad', 'pasa', 'El neto de ' + _expCant_(neto) + ' se reproduce desde los renglones.'];
 }
 
-function _expCoherenciaInterna(exp) {
+function _expCoherenciaInterna_(exp) {
   var sn = exp.senales, h = exp.principal, dif = exp.diferencia;
   if (h.causa === EXPEDIENTE_SIN_CAUSA) return ['coherencia_interna', 'no_aplica', 'No hay causa que verificar.'];
   if (!dif) return ['coherencia_interna', 'no_aplica', 'Sin diferencia no hay escala.'];
-  var par = sn.par_desbalanceado || {}, rev = sn.reverso_pendiente || {}, sop = _expSoporteSistema(exp);
+  var par = sn.par_desbalanceado || {}, rev = sn.reverso_pendiente || {}, sop = _expSoporteSistema_(exp);
   var magnitud = sop ? sop.efecto : h.causa === 'Movimiento pendiente' ? rev.cantidad
                : (par.movio_de_este !== undefined ? par.movio_de_este : (sn.neto_ajustes || 0));
-  var f = _expFuerza(magnitud, dif), coh = _expCoherente(magnitud, dif);
-  var esperada = sop ? _expTope(_expNivel(f), EXPEDIENTE_TOPES[h.causa]) : _expNivel(f, h.causa === 'Movimiento pendiente');
+  var f = _expFuerza_(magnitud, dif), coh = _expCoherente_(magnitud, dif);
+  var esperada = sop ? _expTope_(_expNivel_(f), EXPEDIENTE_TOPES[h.causa]) : _expNivel_(f, h.causa === 'Movimiento pendiente');
   if (coh === false) esperada = 'Bajo';
   if (EXPEDIENTE_ORDEN_CONF[h.confianza] < EXPEDIENTE_ORDEN_CONF[esperada]) {
-    return ['coherencia_interna', 'falla', 'El motor declara «' + h.confianza + '» y las magnitudes (' + _expCant(magnitud) + ' contra ' + _expCant(dif) +
+    return ['coherencia_interna', 'falla', 'El motor declara «' + h.confianza + '» y las magnitudes (' + _expCant_(magnitud) + ' contra ' + _expCant_(dif) +
             ', ' + Math.round(f * 100) + '% de parecido' + (coh ? ', sentidos opuestos' : ', mismo sentido') + ') sostienen como mucho «' + esperada + '».'];
   }
   return ['coherencia_interna', 'pasa', 'La confianza declarada «' + h.confianza + '» no supera a la que dan las magnitudes (' + Math.round(f * 100) + '% de parecido).'];
@@ -841,9 +841,9 @@ function _expCoherenciaInterna(exp) {
 var EXPEDIENTE_ABSOLUTAS = { temporalidad: 1, reproducibilidad: 1 };
 
 /** Somete la hipótesis principal a las seis pruebas. La confianza nunca sube. */
-function _expVerificar(exp, A, fechaConteo) {
-  var pruebas = [_expTemporalidad(exp, A, fechaConteo), _expUnicidad(exp, A), _expExclusividad(exp, A),
-                 _expReproducibilidad(exp, A), _expCoherenciaInterna(exp), _expAuditabilidad(exp, A)];
+function _expVerificar_(exp, A, fechaConteo) {
+  var pruebas = [_expTemporalidad_(exp, A, fechaConteo), _expUnicidad_(exp, A), _expExclusividad_(exp, A),
+                 _expReproducibilidad_(exp, A), _expCoherenciaInterna_(exp), _expAuditabilidad_(exp, A)];
   var fallas = pruebas.filter(function (p) { return p[1] === 'falla'; });
   var graves = fallas.filter(function (p) { return EXPEDIENTE_ABSOLUTAS[p[0]]; });
   var declarada = exp.principal.confianza, veredicto, ajustada;
@@ -863,7 +863,7 @@ function _expVerificar(exp, A, fechaConteo) {
 // ══════════════════════════ 6. El redactor ═════════════════════════════════
 
 /** Cómo se puede nombrar la causa según lo que sobrevivió; null si no se puede. */
-function _expFraseCausa(v) {
+function _expFraseCausa_(v) {
   var L = EXPEDIENTE_LENGUAJE[v.veredicto] || EXPEDIENTE_LENGUAJE['NO VERIFICABLE'];
   if (!L.verbo || v.causa === EXPEDIENTE_SIN_CAUSA) return null;
   var verbo = L.verbo;
@@ -872,20 +872,20 @@ function _expFraseCausa(v) {
   return verbo + ' ' + v.causa.toLowerCase();
 }
 
-function _expAfirmada(texto, palabra) {
+function _expAfirmada_(texto, palabra) {
   var rx = new RegExp('\\b' + palabra + '\\b', 'g'), m;
   while ((m = rx.exec(texto)) !== null) { if (!EXPEDIENTE_NEGACION.test(texto.substring(0, m.index))) return true; }
   return false;
 }
 
 /** Revisa el texto generado (sin las citas del ERP) contra el vocabulario vetado. */
-function _expRevisar(texto, permitirPerdida) {
+function _expRevisar_(texto, permitirPerdida) {
   var bajo = String(texto || '').replace(/«[^»]*»/g, '').toLowerCase(), problemas = [];
   Object.keys(EXPEDIENTE_VETADAS).forEach(function (p) {
     if (new RegExp('\\b' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(bajo)) problemas.push('«' + p + '» — ' + EXPEDIENTE_VETADAS[p]);
   });
   if (!permitirPerdida) {
-    EXPEDIENTE_CONDICIONADAS.forEach(function (p) { if (_expAfirmada(bajo, p)) problemas.push('«' + p + '» — solo se admite con un veredicto de Pérdida física confirmado'); });
+    EXPEDIENTE_CONDICIONADAS.forEach(function (p) { if (_expAfirmada_(bajo, p)) problemas.push('«' + p + '» — solo se admite con un veredicto de Pérdida física confirmado'); });
   }
   return problemas;
 }
@@ -895,12 +895,12 @@ function _expRevisar(texto, permitirPerdida) {
  * viene calculado; aquí solo se ordena con el matiz que el veredicto autoriza.
  * Devuelve piezas, no HTML: el Monitor las pinta y decide si muestra dinero.
  */
-function _expNarrativa(v, nombre, unidad) {
+function _expNarrativa_(v, nombre, unidad) {
   var out = { estatus: '', clase: '', frase: '', cuerpo: '', contra: '', verificacion: '', problemas: [] };
   if (!v) return out;
   var L = EXPEDIENTE_LENGUAJE[v.veredicto] || EXPEDIENTE_LENGUAJE['NO VERIFICABLE'];
   out.estatus = L.estatus; out.clase = L.clase;
-  var frase = _expFraseCausa(v);
+  var frase = _expFraseCausa_(v);
   if (!frase) {
     out.cuerpo = 'No se identificó causa que explique esta diferencia. Los movimientos del período no contienen ajustes, documentos ni observaciones que la sostengan.';
   } else {
@@ -917,7 +917,7 @@ function _expNarrativa(v, nombre, unidad) {
     }
   }
   var permitir = v.veredicto === 'CONFIRMADA' && v.causa === 'Pérdida física';
-  out.problemas = _expRevisar([out.cuerpo, out.contra, out.verificacion].join(' '), permitir);
+  out.problemas = _expRevisar_([out.cuerpo, out.contra, out.verificacion].join(' '), permitir);
   if (out.problemas.length) {
     // No se publica una frase que la gerencia ya rechazó: se retiene y se dice por qué.
     out.cuerpo = 'La redacción automática se retuvo por vocabulario no autorizado (' + out.problemas.join('; ') + '). ' +
@@ -947,7 +947,7 @@ function _expNarrativa(v, nombre, unidad) {
 var EXPEDIENTE_CERRADOS = { 'Finalizado': 1, 'Cerrado': 1, 'Cerrado con Ajuste': 1, 'Exportado ERP': 1, 'Completado': 1, 'Ajustado': 1 };
 
 /** 'YYYY-MM-DD HH:mm:ss' de una celda: Date o texto ISO. El texto se toma tal cual (new Date lo leería en UTC). */
-function _expMomento(v) {
+function _expMomento_(v) {
   if (v === '' || v === null || v === undefined) return '';
   if (typeof v === 'string') {
     var m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(v.trim());
@@ -960,11 +960,11 @@ function _expMomento(v) {
 }
 
 /** Las cabeceras de conteo con su momento y la raíz de su cadena de recuentos. */
-function _expCabecerasWMS(shH) {
+function _expCabecerasWMS_(shH) {
   var H = {};
   shH.getDataRange().getValues().slice(1).forEach(function (r) {
     var id = String(r[0] || '').trim(); if (!id) return;
-    var creado = _expMomento(r[1]), cierre = _expMomento(r[8]), momento = cierre || creado;
+    var creado = _expMomento_(r[1]), cierre = _expMomento_(r[8]), momento = cierre || creado;
     H[id] = { id: id, creado: creado, cierre: cierre, momento: momento, fecha: momento.substring(0, 10), tipo: String(r[2] || '').trim(),
               alm: String(r[4] || '').trim(), estado: String(r[5] || '').trim(), padre: String(r[14] || '').trim() };
   });
@@ -980,7 +980,7 @@ function _expCabecerasWMS(shH) {
 }
 
 /** Un renglón del detalle, o null si nadie lo contó. */
-function _expLineaWMS(r, h) {
+function _expLineaWMS_(r, h) {
   var vacio = function (v) { return v === '' || v === null || v === undefined; };
   if (vacio(r[12]) && vacio(r[9])) return null;                    // sin cantidad física: no se contó
   var cerrado = !!EXPEDIENTE_CERRADOS[h.estado];
@@ -1000,11 +1000,11 @@ function _expLineaWMS(r, h) {
  * o en curso, sin los cancelados ni los renglones que nadie contó. Un renglón
  * que un recuento posterior volvió a contar queda marcado con reemplazado_por.
  */
-function _expConteosWMS(codigos, almacenes, hasta, limite) {
+function _expConteosWMS_(codigos, almacenes, hasta, limite) {
   var ss = getWmsSheet_();
   var shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
   if (!shH || !shD || shH.getLastRow() <= 1 || shD.getLastRow() <= 1) return [];
-  var H = _expCabecerasWMS(shH);
+  var H = _expCabecerasWMS_(shH);
   var almSet = {}; almacenes.forEach(function (a) { almSet[String(a)] = 1; });
   var quiero = {}; codigos.forEach(function (c) { quiero[cleanID_(c)] = 1; });
   var out = [];
@@ -1013,7 +1013,7 @@ function _expConteosWMS(codigos, almacenes, hasta, limite) {
     var h = H[String(r[1] || '').trim()]; if (!h || /^cancelad/i.test(h.estado)) return;
     if (almacenes.length && !almSet[h.alm]) return;
     if (hasta && h.fecha && h.fecha > hasta) return;
-    var l = _expLineaWMS(r, h); if (l) out.push(l);
+    var l = _expLineaWMS_(r, h); if (l) out.push(l);
   });
   var porCodigo = {};
   out.forEach(function (l) { (porCodigo[l.codigo] = porCodigo[l.codigo] || []).push(l); });
@@ -1037,17 +1037,17 @@ function _expConteosWMS(codigos, almacenes, hasta, limite) {
  * de cada código, lo último que se contó. Son las otras diferencias del mismo
  * conteo, donde se busca el cruce.
  */
-function _expLineasConteo(conteoId) {
+function _expLineasConteo_(conteoId) {
   if (!conteoId) return [];
   var ss = getWmsSheet_();
   var shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
   if (!shH || !shD || shH.getLastRow() <= 1 || shD.getLastRow() <= 1) return [];
-  var H = _expCabecerasWMS(shH), yo = H[conteoId]; if (!yo) return [];
+  var H = _expCabecerasWMS_(shH), yo = H[conteoId]; if (!yo) return [];
   var cadena = {}; Object.keys(H).forEach(function (id) { if (H[id].raiz === yo.raiz && !/^cancelad/i.test(H[id].estado)) cadena[id] = 1; });
   var ultimo = {};
   shD.getDataRange().getValues().slice(1).forEach(function (r) {
     var id = String(r[1] || '').trim(); if (!cadena[id]) return;
-    var l = _expLineaWMS(r, H[id]); if (!l) return;
+    var l = _expLineaWMS_(r, H[id]); if (!l) return;
     if (!ultimo[l.codigo] || l.momento > ultimo[l.codigo].momento) ultimo[l.codigo] = l;
   });
   return Object.keys(ultimo).map(function (c) { return ultimo[c]; });
@@ -1065,7 +1065,7 @@ function _expLineasConteo(conteoId) {
 
 /** La unidad del catálogo en plural para las frases: «de las 9.00 unidades», no «unidad». */
 var EXPEDIENTE_PLURAL = { fardo: 'fardos', unidad: 'unidades', caja: 'cajas', paquete: 'paquetes', rollo: 'rollos', saco: 'sacos', galon: 'galones', libra: 'libras', docena: 'docenas' };
-function _expUnidades(u) {
+function _expUnidades_(u) {
   var x = String(u || '').replace(/\s+/g, ' ').trim().toLowerCase();
   if (!x) return 'unidades';
   if (EXPEDIENTE_PLURAL[x]) return EXPEDIENTE_PLURAL[x];
@@ -1080,7 +1080,7 @@ var EXPEDIENTE_RX_OTRA = /([0-9A-Za-z]{3,})\s*[=:\t]\s*([+\-−]?\d+(?:\.\d+)?(?
  * sale al pegar de Excel), separadas por coma, punto y coma o salto de línea.
  * El número suelto que queda es la diferencia del artículo.
  */
-function _expLeerOtras(texto) {
+function _expLeerOtras_(texto) {
   var s = String(texto || ''), out = [], m, rx = new RegExp(EXPEDIENTE_RX_OTRA.source, 'g');
   var num = function (t) { return parseFloat(String(t).replace('−', '-').replace(',', '.')); };
   while ((m = rx.exec(s)) !== null) { var d = num(m[2]); if (!isNaN(d)) out.push({ codigo: cleanID_(m[1]), diferencia: d }); }
@@ -1089,13 +1089,13 @@ function _expLeerOtras(texto) {
 }
 
 /** ¿El código tecleado es alguno de estos? Tolera los ceros que Excel se come (1011010003 = 001011010003). */
-function _expMismoCodigo(c, lista) {
+function _expMismoCodigo_(c, lista) {
   var a = cleanID_(c), pad = /^\d+$/.test(a) && a.length < 12 ? ('000000000000' + a).slice(-12) : a;
   return lista.some(function (x) { var b = cleanID_(x); return b === a || b === pad; });
 }
 
 /** Nombre y unidad de varios códigos en una consulta. Resuelve los ceros a la izquierda. */
-function _expFichasLote(codigos, config) {
+function _expFichasLote_(codigos, config) {
   var pedidos = {}, fichas = {}, alias = {};
   codigos.forEach(function (c) {
     var a = cleanID_(c); if (!a) return; pedidos[a] = 1;
@@ -1105,7 +1105,7 @@ function _expFichasLote(codigos, config) {
   var rows = ejecutarConsultaSQL_(
     "SELECT a.ArticuloID, a.Nombre, m.Nombre AS Medida FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) " +
     "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas m WITH (NOLOCK) ON m.MedidaID = a.MedidaID " +
-    "WHERE a.ArticuloID IN (" + _expSqlLista(lista) + ")") || [];
+    "WHERE a.ArticuloID IN (" + _expSqlLista_(lista) + ")") || [];
   var limpio = function (s) { return String(s || '').split(/\s+/).join(' ').trim(); };
   rows.forEach(function (r) { var c = cleanID_(r['ArticuloID']); fichas[c] = { nombre: limpio(r['Nombre']), unidad: (limpio(r['Medida']) || 'unidades').toLowerCase() }; });
   codigos.forEach(function (c) {
@@ -1123,7 +1123,7 @@ function _expFichasLote(codigos, config) {
  * faltante, ninguno se lo lleva entero. Es una función pura: el banco la
  * compara con cruces_conteo.py línea por línea.
  */
-function _expCrucesConteo(articulo, dif, unidad, lineas, famSet, fichas, conteo, fechaConteo) {
+function _expCrucesConteo_(articulo, dif, unidad, lineas, famSet, fichas, conteo, fechaConteo) {
   var red = function (x) { return Math.round(x * 1000) / 1000; };
   var norm = function (u) { return String(u || '').trim().toLowerCase(); };
   var out = { conteo: conteo || '', lineas: [], fuera_de_familia: 0, opuestas: 0, cubierto: 0, fuerza: 0,
@@ -1154,12 +1154,12 @@ function _expCrucesConteo(articulo, dif, unidad, lineas, famSet, fichas, conteo,
   var socios = out.lineas.filter(function (l) { return l.relacion === 'opuesta'; });
   var uno = socios.length === 1;
   out.hipotesis = {
-    causa: 'Cruce dentro del conteo', confianza: _expNivel(out.fuerza), origen: 'cruce', prioridad: 0,
+    causa: 'Cruce dentro del conteo', confianza: _expNivel_(out.fuerza), origen: 'cruce', prioridad: 0,
     razonamiento: 'En el mismo conteo' + (conteo ? ' (' + conteo + ')' : '') + (uno ? ', el código ' : ', los códigos ') +
-      socios.map(function (l) { return l.codigo + ' (' + _expCant(l.diferencia) + ')'; }).join(', ') +
+      socios.map(function (l) { return l.codigo + ' (' + _expCant_(l.diferencia) + ')'; }).join(', ') +
       (socios.some(function (l) { return l.matriz; }) ? ', de la misma familia o de la matriz de cruces, y de la misma unidad, ' : ', de la misma familia y la misma unidad, ') +
-      (uno ? 'dio' : 'dieron') + ' la diferencia contraria: lo que le sobra a uno le falta al otro. Cubre' + (uno ? '' : 'n') + ' ' + _expNum(cubierto) +
-      ' de las ' + _expNum(a) + ' ' + _expUnidades(unidad) + ' de este artículo' + (out.residuo ? '; quedan ' + _expCant(out.residuo) + ', que es la diferencia real.' : ': no queda diferencia.'),
+      (uno ? 'dio' : 'dieron') + ' la diferencia contraria: lo que le sobra a uno le falta al otro. Cubre' + (uno ? '' : 'n') + ' ' + _expNum_(cubierto) +
+      ' de las ' + _expNum_(a) + ' ' + _expUnidades_(unidad) + ' de este artículo' + (out.residuo ? '; quedan ' + _expCant_(out.residuo) + ', que es la diferencia real.' : ': no queda diferencia.'),
     contra: 'Las diferencias salen del mismo conteo, pero el cruce no dice en qué estante está la mercancía: se confirma revisando los códigos juntos.' +
       (sumaMis ? ' Otras líneas del mismo sentido comparten las opuestas; a este artículo le toca la parte proporcional.' : ''),
     soporte: { tipo: 'cruce', via: 'conteo', docs: [conteo || 'conteo tecleado'], fechas: [fechaConteo], partes: [efecto], efecto: efecto,
@@ -1169,10 +1169,10 @@ function _expCrucesConteo(articulo, dif, unidad, lineas, famSet, fichas, conteo,
 }
 
 /** Movimientos y movimientos en fracción de cada código en el último año: un artículo que nunca se fraccionó no puede contar 6.33. */
-function _expSqlFracciones(codigos, almacenes, desde, hasta, config) {
+function _expSqlFracciones_(codigos, almacenes, desde, hasta, config) {
   var almF = almacenes.length ? ' AND d.AlmacenID IN (' + almacenes.join(',') + ')' : '';
   var aaF = almacenes.length ? ' AND AlmacenID IN (' + almacenes.join(',') + ')' : '';
-  var lista = _expSqlLista(codigos);
+  var lista = _expSqlLista_(codigos);
   var bloque = function (base) {
     return "SELECT 'F' AS Tipo, d.ArticuloID AS Codigo, COUNT(*) AS Movs, " +
            "SUM(CASE WHEN d.Cantidad <> ROUND(d.Cantidad, 0) THEN 1 ELSE 0 END) AS Fracc, CAST(0 AS float) AS Exist " +
@@ -1187,7 +1187,7 @@ function _expSqlFracciones(codigos, almacenes, desde, hasta, config) {
   return [bloque(config.dbDpe), bloque(config.dbSic), exist(config.dbDpe), exist(config.dbSic)].join(' UNION ALL ');
 }
 
-function _expFracciones(rows) {
+function _expFracciones_(rows) {
   var h = {};
   rows.forEach(function (r) {
     var c = cleanID_(r.Codigo), x = h[c] || (h[c] = { movs: 0, fracc: 0, exist: 0 });
@@ -1198,15 +1198,15 @@ function _expFracciones(rows) {
 }
 
 /** true si el físico trae fracción y el artículo nunca se movió en fracciones (con historia suficiente). */
-function _expFraccionImposible(fisico, h) {
+function _expFraccionImposible_(fisico, h) {
   if (fisico === null || fisico === undefined || isNaN(fisico) || !h || h.movs < 5 || h.fracc > 0) return false;
   return Math.abs(fisico - Math.round(fisico)) > 0.001;
 }
 
 /** Último movimiento del artículo, su última toma física y la última toma física del almacén. */
-function _expSqlUltimos(grupo, almacenes, config) {
+function _expSqlUltimos_(grupo, almacenes, config) {
   var almF = almacenes.length ? ' AND d.AlmacenID IN (' + almacenes.join(',') + ')' : '';
-  var lista = _expSqlLista(grupo), partes = [];
+  var lista = _expSqlLista_(grupo), partes = [];
   [config.dbDpe, config.dbSic].forEach(function (base) {
     var de = "FROM " + base + ".dbo.TinvMovimientosDetalle d WITH (NOLOCK) JOIN " + base + ".dbo.TinvMovimientos m WITH (NOLOCK) ON m.MovimientoID = d.MovimientoID " +
              "JOIN " + base + ".dbo.TinvClaseMovimientos cm WITH (NOLOCK) ON cm.ClaseMovimientoID = d.ClaseMovimientoID ";
@@ -1222,7 +1222,7 @@ function _expSqlUltimos(grupo, almacenes, config) {
   return partes.join(' UNION ALL ');
 }
 
-function _expUltimos(rows, hoy) {
+function _expUltimos_(rows, hoy) {
   var out = { movimiento: null, toma_articulo: null, toma_almacen: null };
   var mejor = function (k, x) { if (x.fecha && (!out[k] || x.fecha > out[k].fecha)) out[k] = x; };
   rows.forEach(function (r) {
@@ -1230,7 +1230,7 @@ function _expUltimos(rows, hoy) {
     var x = { fecha: f, doc: String(r.Doc || '').trim(), clase: String(r.Clase || '').trim().toLowerCase() };
     mejor({ M: 'movimiento', T: 'toma_articulo', W: 'toma_almacen' }[String(r.Tipo)], x);
   });
-  ['toma_articulo', 'toma_almacen'].forEach(function (k) { if (out[k]) out[k].dias = _expDias(out[k].fecha, hoy); });
+  ['toma_articulo', 'toma_almacen'].forEach(function (k) { if (out[k]) out[k].dias = _expDias_(out[k].fecha, hoy); });
   return out;
 }
 
@@ -1247,7 +1247,7 @@ var EXPEDIENTE_DIAS_TRANSITO = 5;      // recibido dentro de estos días = trán
 var EXPEDIENTE_DIAS_BUSQUEDA = 31;     // hasta cuántos días después se busca el entrante
 var EXPEDIENTE_TOL_CANT = 0.001;
 
-function _expRed(n) { return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
+function _expRed_(n) { return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
 
 /**
  * La familia y el grupo del master en una sola consulta. La familia es el
@@ -1260,8 +1260,8 @@ function _expRed(n) { return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
  * unidades del dependiente a unidades del master, igual que en la capa de
  * sobreventa.
  */
-function _expFamiliaYGrupo(master, config) {
-  var D = config.dbDpe, pre = master.substring(0, EXPEDIENTE_NIVEL_FAMILIA).replace(/'/g, "''"), ml = _expSqlLista([master]);
+function _expFamiliaYGrupo_(master, config) {
+  var D = config.dbDpe, pre = master.substring(0, EXPEDIENTE_NIVEL_FAMILIA).replace(/'/g, "''"), ml = _expSqlLista_([master]);
   var rows = ejecutarConsultaSQL_(
     "SELECT ArticuloID, CAST(1 AS float) AS Factor, 'F' AS Tipo, '' AS Subclase FROM " + D + ".dbo.TinvArticulos WITH (NOLOCK) WHERE ArticuloID LIKE '" + pre + "%' " +
     "UNION ALL SELECT ArticuloID, CAST(Factor AS float) AS Factor, 'D' AS Tipo, '' AS Subclase FROM " + D + ".dbo.TinvArticulosDependientes WITH (NOLOCK) " +
@@ -1468,8 +1468,8 @@ function _expConciliarInter(lineas, otras) {
  *      compiten por una entrada.
  *   O  salidas del grupo con otras clases: explican entradas sin traslado de salida.
  */
-function _expSqlTraslados(desde, hasta, grupo, config) {
-  var lista = _expSqlLista(grupo), mas = EXPEDIENTE_DIAS_BUSQUEDA + 1, otra = mas + EXPEDIENTE_CONCILIA_OTRA_CLASE;
+function _expSqlTraslados_(desde, hasta, grupo, config) {
+  var lista = _expSqlLista_(grupo), mas = EXPEDIENTE_DIAS_BUSQUEDA + 1, otra = mas + EXPEDIENTE_CONCILIA_OTRA_CLASE;
   var fin = "DATEADD(day, " + mas + ", '" + hasta + "')", ini = "DATEADD(day, -" + mas + ", '" + desde + "')";
   var sel = function (emp, base, tipo) {
     return "SELECT '" + emp + "' AS Empresa, '" + tipo + "' AS Tipo, CAST(m.MovimientoID AS varchar(30)) AS Mov, CAST(m.DocumentoID AS varchar(30)) AS Doc, " +
@@ -1500,7 +1500,7 @@ var EXPEDIENTE_TRAS_DOCUMENTAL = { 'CUADRA': 1, 'CUADRA CON CLASE EQUIVOCADA': 1
                                    'SALIDA CON OTRA CLASE': 1, 'CORREGIDO EN LA MISMA EMPRESA': 1 };
 var EXPEDIENTE_CLASE_INTER = { '27': 'A OPT', '28': 'DESDE OPT', '29': 'A DPE', '30': 'DESDE DPE' };
 
-function _expClaseInter(c) { return c + (EXPEDIENTE_CLASE_INTER[c] ? ' «' + EXPEDIENTE_CLASE_INTER[c] + '»' : ''); }
+function _expClaseInter_(c) { return c + (EXPEDIENTE_CLASE_INTER[c] ? ' «' + EXPEDIENTE_CLASE_INTER[c] + '»' : ''); }
 
 /**
  * Una fila por traslado que tocó el grupo, con su estado AL MOMENTO DEL
@@ -1509,7 +1509,7 @@ function _expClaseInter(c) { return c + (EXPEDIENTE_CLASE_INTER[c] ? ' «' + EXP
  * tiene salida, la que entró con otro código y la que la otra empresa sacó con
  * otra clase. Solo entran las de la ventana que tocan el almacén pedido.
  */
-function _expTraslados(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
+function _expTraslados_(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
   var fac = grupoInfo.factor, almSet = {};
   almacenes.forEach(function (a) { almSet[parseInt(a, 10)] = 1; });
   var toca = function (a) { return !almacenes.length || (a !== null && almSet[a]); };
@@ -1561,14 +1561,14 @@ function _expTraslados(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
       if (!d.fecha_recepcion || e.fecha > d.fecha_recepcion) d.fecha_recepcion = e.fecha;
       if (e.clase !== esperada && !d.clase_equivocada) {
         d.clase_equivocada = true;
-        d.hallazgos.push('La entrada ' + e.doc + ' usó la clase ' + _expClaseInter(e.clase) + '; correspondía la ' + _expClaseInter(esperada) + '.');
+        d.hallazgos.push('La entrada ' + e.doc + ' usó la clase ' + _expClaseInter_(e.clase) + '; correspondía la ' + _expClaseInter_(esperada) + '.');
       }
       if (e.dia < s.dia) antes = true;
     });
     s.cambios.forEach(function (x) {
       if (!enGrupo(x.codigo_salida)) return;
       d.cambiado += enUnidades(x.codigo_salida, x.cant); entradas[x.entrada.doc] = 1; d.destino = x.entrada.alm;
-      d.hallazgos.push(_expNum(x.cant) + ' salieron como ' + x.codigo_salida + ' y la entrada ' + x.entrada.doc + ' los registró como ' + x.codigo_entrada + '.');
+      d.hallazgos.push(_expNum_(x.cant) + ' salieron como ' + x.codigo_salida + ' y la entrada ' + x.entrada.doc + ' los registró como ' + x.codigo_entrada + '.');
     });
     d.entradas = Object.keys(entradas).length;
     d.doc_entrada = Object.keys(entradas).join(', ');
@@ -1576,7 +1576,7 @@ function _expTraslados(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
     if (antes) d.hallazgos.push('La entrada quedó registrada un día antes que la salida.');
     if (s.lectura === 'misma_empresa') {
       d.estado = 'CORREGIDO EN LA MISMA EMPRESA'; d.destino = s.corrige.alm; d.doc_entrada = s.corrige.doc;
-      d.hallazgos.push('La entrada ' + s.corrige.doc + ' con clase ' + _expClaseInter(s.corrige.clase) + ' se registró en ' + s.empresa +
+      d.hallazgos.push('La entrada ' + s.corrige.doc + ' con clase ' + _expClaseInter_(s.corrige.clase) + ' se registró en ' + s.empresa +
                        ', la misma empresa que envió: salida y entrada se anulan y ' + otraEmpresa(s.empresa) + ' no participa.');
     }
     out.push(d);
@@ -1594,19 +1594,19 @@ function _expTraslados(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
     e.cambios.forEach(function (x) {
       if (!enGrupo(x.codigo_entrada)) return;
       fila('ENTRÓ POR OTRO CÓDIGO', enUnidades(x.codigo_entrada, x.cant),
-           'Registró ' + _expNum(x.cant) + ' de ' + x.codigo_entrada + ' que el traslado ' + x.salida.doc + ' de ' + x.salida.empresa + ' había sacado como ' + x.codigo_salida + '.', true);
+           'Registró ' + _expNum_(x.cant) + ' de ' + x.codigo_entrada + ' que el traslado ' + x.salida.doc + ' de ' + x.salida.empresa + ' había sacado como ' + x.codigo_salida + '.', true);
     });
     var sobra = Object.keys(e.rem).filter(function (c) { return enGrupo(c) && e.rem[c] > EXPEDIENTE_TOL_CANT; })
       .reduce(function (t, c) { return t + enUnidades(c, e.rem[c]); }, 0);
     if (sobra && e.lectura === 'duplicada') {
-      fila('ENTRADA DUPLICADA', sobra, 'Repite la entrada ' + e.duplica.doc + ' del ' + _expDdMm(e.duplica.fecha) + ': la misma mercancía entró dos veces a ' + e.empresa + '.', true);
+      fila('ENTRADA DUPLICADA', sobra, 'Repite la entrada ' + e.duplica.doc + ' del ' + _expDdMm_(e.duplica.fecha) + ': la misma mercancía entró dos veces a ' + e.empresa + '.', true);
     } else if (sobra && e.lectura === 'sin_salida') {
-      fila('ENTRADA SIN SALIDA', sobra, 'Registró ' + _expNum(sobra) + ' y ' + otraEmpresa(e.empresa) + ' no tiene una salida por esa cantidad.', true);
+      fila('ENTRADA SIN SALIDA', sobra, 'Registró ' + _expNum_(sobra) + ' y ' + otraEmpresa(e.empresa) + ' no tiene una salida por esa cantidad.', true);
     }
     e.otras.forEach(function (o) {
       if (!enGrupo(o.codigo)) return;
       fila('SALIDA CON OTRA CLASE', enUnidades(o.codigo, o.cant), o.salida.empresa + ' la sacó con el ' + o.salida.doc + ' clase ' + o.salida.clase +
-           ' «' + o.salida.nombre + '» el ' + _expDdMm(o.salida.fecha) + ', no con un traslado.', false);
+           ' «' + o.salida.nombre + '» el ' + _expDdMm_(o.salida.fecha) + ', no con un traslado.', false);
     });
   });
 
@@ -1619,9 +1619,9 @@ function _expTraslados(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
     else if (d.cambiado > tol) estado = 'CÓDIGO CAMBIADO';
     else if (Math.abs(pend) <= tol) estado = d.clase_equivocada ? 'CUADRA CON CLASE EQUIVOCADA' : d.entradas > 1 ? 'CUADRA EN VARIAS ENTRADAS' : 'CUADRA';
     else if (Math.abs(d.enviado - d.recibido) <= tol) {
-      estado = d.fecha_recepcion && _expDias(d.fecha_envio, d.fecha_recepcion) <= EXPEDIENTE_DIAS_TRANSITO ? 'EN TRÁNSITO AL CONTEO' : 'RECIBIDO TARDE';
+      estado = d.fecha_recepcion && _expDias_(d.fecha_envio, d.fecha_recepcion) <= EXPEDIENTE_DIAS_TRANSITO ? 'EN TRÁNSITO AL CONTEO' : 'RECIBIDO TARDE';
     }
-    else if (d.recibido <= tol) estado = hoy && _expDias(d.fecha_envio, hoy) <= EXPEDIENTE_DIAS_TRANSITO ? 'EN TRÁNSITO' : 'SIN RECIBIR';
+    else if (d.recibido <= tol) estado = hoy && _expDias_(d.fecha_envio, hoy) <= EXPEDIENTE_DIAS_TRANSITO ? 'EN TRÁNSITO' : 'SIN RECIBIR';
     else if (d.recibido > d.enviado) estado = 'RECIBIDO DE MÁS';
     else estado = 'RECIBIDO INCOMPLETO';
     var ligados = EXPEDIENTE_LIGADOS[d.origen];
@@ -1630,8 +1630,8 @@ function _expTraslados(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
              origen: d.origen, destino: d.destino,
              ruta: d.entrada ? otraEmpresa(d.empresa) + ' a ' + d.destino : d.origen + ' a ' + (d.destino === null ? '?' : d.destino),
              fecha_envio: d.fecha_envio, fecha_recepcion: d.fecha_recepcion,
-             enviado: _expRed(d.enviado), recibido: _expRed(d.recibido), recibido_al_conteo: _expRed(d.recibido_al_conteo),
-             pendiente_al_conteo: _expRed(pend), estado: estado, hallazgos: d.hallazgos };
+             enviado: _expRed_(d.enviado), recibido: _expRed_(d.recibido), recibido_al_conteo: _expRed_(d.recibido_al_conteo),
+             pendiente_al_conteo: _expRed_(pend), estado: estado, hallazgos: d.hallazgos };
   }).sort(function (a, b) { return a.fecha_envio < b.fecha_envio ? 1 : a.fecha_envio > b.fecha_envio ? -1 : 0; });
 }
 
@@ -1645,8 +1645,8 @@ function _expTraslados(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
 var EXPEDIENTE_RUTA_DIAS = 2;   // un envío abierto de hasta 2 días antes del conteo puede estar en la calle
 var EXPEDIENTE_RUTA_MINIMO = 1; // menos de una unidad del master es residuo de decimales, no causa
 
-function _expSqlRuta(desde, fechaConteo, grupo, almacenes, config) {
-  var lista = _expSqlLista(grupo);
+function _expSqlRuta_(desde, fechaConteo, grupo, almacenes, config) {
+  var lista = _expSqlLista_(grupo);
   var almF = almacenes.length ? ' AND dt.AlmacenID IN (' + almacenes.join(',') + ')' : ' AND dt.AlmacenID NOT IN (0,204)';
   var bloque = function (emp, base) {
     var envio = "CAST(ed.EnvioID AS varchar(30)) = CAST(m.DocumentoID AS varchar(30))";
@@ -1671,7 +1671,7 @@ function _expSqlRuta(desde, fechaConteo, grupo, almacenes, config) {
 }
 
 /** Una fila por envío y código del grupo, en unidades del master, con lo que el tránsito dejó descontado de más. */
-function _expRuta(rows, grupoInfo, almacenes, fechaConteo) {
+function _expRuta_(rows, grupoInfo, almacenes, fechaConteo) {
   var fac = grupoInfo.factor, almSet = {}, tol = EXPEDIENTE_TOL_CANT;
   almacenes.forEach(function (a) { almSet[parseInt(a, 10)] = 1; });
   var n = function (v) { return parseFloat(v) || 0; };
@@ -1680,27 +1680,27 @@ function _expRuta(rows, grupoInfo, almacenes, fechaConteo) {
   }).map(function (r) {
     var c = cleanID_(r.Codigo), f = fac[c] || 1, dia = String(r.Dia).substring(0, 10), est = String(r.EstadoEnvio || '').trim();
     var tr = n(r.Transito) * f, ped = n(r.Pedido) * f, car = n(r.Cargado) * f, fa = n(r.Facturado) * f;
-    var efecto = -Math.max(0, tr + fa - car), dias = _expDias(dia, fechaConteo), abierto = !est || /abiert/i.test(est);
+    var efecto = -Math.max(0, tr + fa - car), dias = _expDias_(dia, fechaConteo), abierto = !est || /abiert/i.test(est);
     var estado, lectura;
     if (Math.abs(efecto) <= tol) {
       estado = 'CUADRA';
       lectura = 'Lo cargado cubre el tránsito: la mercancía sí salió' + (fa + tol < car ? '; lo cargado sin factura se revisa en el packing.' : '.');
     } else if (Math.abs(efecto) < EXPEDIENTE_RUTA_MINIMO) {
       estado = 'RESIDUO DECIMAL';
-      lectura = 'El tránsito dejó ' + _expNum(-efecto, 3) + ' de menos: residuo de decimales, no explica una diferencia de conteo.';
+      lectura = 'El tránsito dejó ' + _expNum_(-efecto, 3) + ' de menos: residuo de decimales, no explica una diferencia de conteo.';
     } else if (!est) {
       estado = 'SIN ENVÍO';
-      lectura = 'El tránsito ' + r.Envio + ' descontó ' + _expNum(tr) + ' y no existe un envío con ese número.';
+      lectura = 'El tránsito ' + r.Envio + ' descontó ' + _expNum_(tr) + ' y no existe un envío con ese número.';
     } else if (abierto && dias <= EXPEDIENTE_RUTA_DIAS) {
       estado = 'EN RUTA AL CONTEO';
       lectura = 'El envío salió ' + (dias ? dias + (dias === 1 ? ' día' : ' días') + ' antes del conteo' : 'el mismo día del conteo') + ' y sigue abierto: puede estar en la calle.';
     } else {
       estado = abierto ? 'ENVÍO ABIERTO' : 'ENVÍO CERRADO SIN REVERSO';
-      lectura = 'El tránsito descontó ' + _expNum(tr) + (car > tol ? ', se cargaron ' + _expNum(car) : ' y no se cargó nada') +
-                (fa > tol ? ' y se facturaron ' + _expNum(fa) : ' ni se facturó') + ': el sistema tiene ' + _expNum(-efecto) + ' de menos.';
+      lectura = 'El tránsito descontó ' + _expNum_(tr) + (car > tol ? ', se cargaron ' + _expNum_(car) : ' y no se cargó nada') +
+                (fa > tol ? ' y se facturaron ' + _expNum_(fa) : ' ni se facturó') + ': el sistema tiene ' + _expNum_(-efecto) + ' de menos.';
     }
     return { empresa: String(r.Empresa), envio: String(r.Envio), dia: dia, almacen: parseInt(r.Alm, 10), codigo: c, estado_envio: est || '—',
-             pedido: _expRed(ped), cargado: _expRed(car), facturado: _expRed(fa), transito: _expRed(tr), efecto: _expRed(efecto),
+             pedido: _expRed_(ped), cargado: _expRed_(car), facturado: _expRed_(fa), transito: _expRed_(tr), efecto: _expRed_(efecto),
              estado: estado, lectura: lectura };
   }).sort(function (a, b) { return a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : 0; });
 }
@@ -1723,10 +1723,10 @@ function _expRuta(rows, grupoInfo, almacenes, fechaConteo) {
  * la misma recepción del 20/04 el ENV DELI salió +6 y los vasos foam −446, y eso
  * dice cuánto creerle al conteo entero.
  */
-function _expConteoRecepcion(t) {
+function _expConteoRecepcion_(t) {
   var lineas = t.lineas || [], contados = 0, conDif = 0, averias = 0, porArt = {};
   // Sin dato no es cero: un teórico vacío se queda vacío.
-  var r3 = function (v) { return v === null || v === undefined || v === '' ? null : _expRed(v); };
+  var r3 = function (v) { return v === null || v === undefined || v === '' ? null : _expRed_(v); };
   lineas.forEach(function (l) {
     averias += l.averia || 0;
     var dif = l.diferencia;
@@ -1739,10 +1739,10 @@ function _expConteoRecepcion(t) {
   var veredicto = /abierto|iniciad/i.test(t.estado || '') ? 'ABIERTO'
     : !lineas.length ? '' : !contados ? 'SIN CONTAR' : conDif ? 'CON DIFERENCIAS' : 'CUADRÓ';
   return { estado: t.estado || '', veredicto: veredicto, renglones: lineas.length,
-           contados: contados, con_diferencia: conDif, averias: _expRed(averias), lineas: porArt };
+           contados: contados, con_diferencia: conDif, averias: _expRed_(averias), lineas: porArt };
 }
 
-function _expRecepciones(grupoInfo, almacenes, desde, fechaConteo, hoy, config) {
+function _expRecepciones_(grupoInfo, almacenes, desde, fechaConteo, hoy, config) {
   if (typeof _recepConciliar !== 'function') return [];
   var fac = grupoInfo.factor, enGrupo = function (c) { return fac[c] !== undefined; };
   var margen = RECEP_DIAS_ANTES + RECEP_DIAS_DESPUES;
@@ -1752,7 +1752,7 @@ function _expRecepciones(grupoInfo, almacenes, desde, fechaConteo, hoy, config) 
   // Antes de recortar los renglones al grupo: el veredicto del conteo mira la
   // recepción entera, y dos líneas más abajo las líneas ya no están completas.
   var conteos = {};
-  wms.tareas.forEach(function (t) { conteos[t.id] = _expConteoRecepcion(t); });
+  wms.tareas.forEach(function (t) { conteos[t.id] = _expConteoRecepcion_(t); });
   var tareas = wms.tareas.filter(function (t) { return t.lineas.some(function (l) { return enGrupo(l.articulo); }); });
   tareas.forEach(function (t) { t.lineas = t.lineas.filter(function (l) { return enGrupo(l.articulo); }); });
   var ids = {};
@@ -1788,8 +1788,8 @@ function _expRecepciones(grupoInfo, almacenes, desde, fechaConteo, hoy, config) 
 // el ERP reingresa todas completas: el riesgo que queda no es el reingreso que
 // falta, es el reingreso automático de mercancía que nadie inspeccionó.
 
-function _expSqlDevoluciones(desde, hasta, grupo, almacenes, config) {
-  var lista = _expSqlLista(grupo);
+function _expSqlDevoluciones_(desde, hasta, grupo, almacenes, config) {
+  var lista = _expSqlLista_(grupo);
   var sucF = almacenes.length ? ' AND dv.SucursalID IN (' + almacenes.join(',') + ')' : '';
   var bloque = function (emp, base) {
     var dagg = "(SELECT dv.SucursalID AS Suc, dv.SucursalIDfactura AS SucFactura, dv.DevolucionID AS Dev, " +
@@ -1821,7 +1821,7 @@ function _expSqlDevoluciones(desde, hasta, grupo, almacenes, config) {
 }
 
 /** Las devoluciones del grupo con sus tres vías y la bandera que corresponda. */
-function _expDevoluciones(rows, fechaConteo) {
+function _expDevoluciones_(rows, fechaConteo) {
   var tol = 0.01;
   return rows.map(function (r) {
     var devuelta = parseFloat(r.Devuelta) || 0, facturada = parseFloat(r.Facturada) || 0, reing = parseFloat(r.Reingresada) || 0;
@@ -1834,17 +1834,17 @@ function _expDevoluciones(rows, fechaConteo) {
     else if (parseInt(r.Suc, 10) !== parseInt(r.SucFactura, 10)) { flag = 'EN OTRA SUCURSAL'; efecto = reing; }
     return { empresa: String(r.Empresa), sucursal: parseInt(r.Suc, 10), sucursal_factura: parseInt(r.SucFactura, 10),
              devolucion: String(r.Dev), doc: String(r.DevDoc || r.Dev), fecha: fecha, factura: String(r.DocFactura || ''),
-             devuelta: _expRed(devuelta), facturada: _expRed(facturada), reingresada: _expRed(reing),
+             devuelta: _expRed_(devuelta), facturada: _expRed_(facturada), reingresada: _expRed_(reing),
              'RD$ neto': Math.round(parseFloat(r.NetoRD) || 0), observacion: String(r.Observacion || '').trim(),
-             bandera: flag, efecto: _expRed(efecto), antes_del_conteo: fecha <= fechaConteo };
+             bandera: flag, efecto: _expRed_(efecto), antes_del_conteo: fecha <= fechaConteo };
   }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0; });
 }
 
 
 // ── Packing: lo cargado frente a lo facturado ──
 
-function _expSqlPacking(desde, hasta, grupo, almacenes, config) {
-  var lista = _expSqlLista(grupo);
+function _expSqlPacking_(desde, hasta, grupo, almacenes, config) {
+  var lista = _expSqlLista_(grupo);
   var sucF = almacenes.length ? ' AND env.SucursalID IN (' + almacenes.join(',') + ')' : '';
   var bloque = function (emp, base) {
     var fac = function (cond) {
@@ -1878,7 +1878,7 @@ function _expSqlPacking(desde, hasta, grupo, almacenes, config) {
  * candidatos porque hacerlo dentro de la consulta de packing costaba 1.1 s en cada
  * expediente, y los candidatos casi siempre son cero.
  */
-function _expSqlGemelos(candidatos, config) {
+function _expSqlGemelos_(candidatos, config) {
   var partes = [];
   candidatos.forEach(function (c) {
     var base = c.empresa === 'OPT' ? config.dbSic : config.dbDpe;
@@ -1896,7 +1896,7 @@ function _expSqlGemelos(candidatos, config) {
 }
 
 /** Marca como «PEDIDO DUPLICADO» los renglones sin factura cuyo gemelo facturado cubre lo cargado. */
-function _expMarcarDuplicados(filas, rows) {
+function _expMarcarDuplicados_(filas, rows) {
   var g = {};
   (rows || []).forEach(function (r) {
     g[String(r.Empresa) + '|' + String(r.Pedido) + '|' + cleanID_(r.Codigo)] =
@@ -1907,7 +1907,7 @@ function _expMarcarDuplicados(filas, rows) {
     var x = g[p.empresa + '|' + p.pedido + '|' + p.codigo];
     if (!x || !x.pedido || x.cantidad < p.cargada - EXPEDIENTE_TOL_CANT) return;
     p.lectura = 'PEDIDO DUPLICADO'; p.pedido_gemelo = x.pedido; p.factura_gemela = x.factura;
-    p.facturada_gemela = _expRed(x.cantidad); p.sin_cobrar = 0;
+    p.facturada_gemela = _expRed_(x.cantidad); p.sin_cobrar = 0;
   });
   return filas;
 }
@@ -1918,10 +1918,10 @@ function _expMarcarDuplicados(filas, rows) {
  * documentos anulados. Una consulta: filas E (existencia actual por almacén)
  * y filas M (movimientos por almacén, día, acción y si es traslado interno).
  */
-function _expSqlHistoria(master, grupo, alms, desdeMov, config) {
-  var D = config.dbDpe, lista = _expSqlLista(grupo), la = alms.join(',');
+function _expSqlHistoria_(master, grupo, alms, desdeMov, config) {
+  var D = config.dbDpe, lista = _expSqlLista_(grupo), la = alms.join(',');
   var exi = function (base) {
-    return "SELECT AlmacenID, Exist FROM " + base + ".dbo.TinvArticulosAlmacenes WITH (NOLOCK) WHERE ArticuloID = " + _expSqlLista([master]) + " AND AlmacenID IN (" + la + ")";
+    return "SELECT AlmacenID, Exist FROM " + base + ".dbo.TinvArticulosAlmacenes WITH (NOLOCK) WHERE ArticuloID = " + _expSqlLista_([master]) + " AND AlmacenID IN (" + la + ")";
   };
   var mov = function (base) {
     return "SELECT d.AlmacenID AS Alm, CONVERT(varchar(10), d.MODIFICADO, 120) AS Dia, d.ClaseMovimientoID AS Clase, " +
@@ -1950,7 +1950,7 @@ function _expSqlHistoria(master, grupo, alms, desdeMov, config) {
 }
 
 /** De las filas E/M a tres preguntas: existía al inicio de un día, quedó al cierre, entró ese día. */
-function _expHistoria(rows) {
+function _expHistoria_(rows) {
   var exist = {}, movs = [];
   rows.forEach(function (r) {
     var alm = parseInt(r.Alm, 10);
@@ -1968,7 +1968,7 @@ function _expHistoria(rows) {
 }
 
 /** Las líneas de packing del grupo, con la lectura de despacho y la de sobreventa. */
-function _expPacking(rows, grupoInfo, historia) {
+function _expPacking_(rows, grupoInfo, historia) {
   var tol = EXPEDIENTE_TOL_CANT, g = {}, orden = [];
   rows.forEach(function (r) {
     var k = [r.Empresa, r.Envio, r.Pedido, cleanID_(r.Codigo)].join('|');
@@ -1988,11 +1988,11 @@ function _expPacking(rows, grupoInfo, historia) {
     var fila = { empresa: String(r.Empresa), envio: String(r.Envio), fecha: String(r.Fecha).substring(0, 10),
                  fecha_envio: String(r.FE || r.Fecha).substring(0, 10), almacen: parseInt(r.Alm, 10), estado_ruta: estadoRuta,
                  completo: completo, pedido: String(r.Pedido), factura: String(r.Factura || ''), codigo: cod,
-                 pedida: _expRed(r.PED), cargada: _expRed(cnf), facturada: _expRed(fac), facturada_anulada: _expRed(anul),
+                 pedida: _expRed_(r.PED), cargada: _expRed_(cnf), facturada: _expRed_(fac), facturada_anulada: _expRed_(anul),
                  cliente: r.Cliente === undefined || r.Cliente === null ? '' : String(r.Cliente),
                  fecha_pedido: String(r.FechaPedido || '').substring(0, 10),
                  pedido_gemelo: '', factura_gemela: '', facturada_gemela: '',
-                 lectura: lectura, sin_cobrar: _expRed((cnf - fac) * f),
+                 lectura: lectura, sin_cobrar: _expRed_((cnf - fac) * f),
                  existia: '', entradas: '', quedo: '', sobreventa: '', factor: f };
     if (historia) {
       var grupo = EXPEDIENTE_LIGADOS[fila.almacen] || [fila.almacen], ligado = grupo.length > 1;
@@ -2000,7 +2000,7 @@ function _expPacking(rows, grupoInfo, historia) {
       grupo.forEach(function (a) { existia += historia.alInicio(a, fila.fecha_envio); entr += historia.entradas(a, fila.fecha_envio, ligado); });
       var desp = Math.max(cnf, fac) * f, quedo = existia + entr - desp;
       // Una línea que no despachó nada no sobrevende, aunque el sistema ya estuviera en negativo.
-      fila.existia = _expRed(existia / f); fila.entradas = _expRed(entr / f); fila.quedo = _expRed(quedo / f); fila.sobreventa = desp > tol && quedo < -0.0005;
+      fila.existia = _expRed_(existia / f); fila.entradas = _expRed_(entr / f); fila.quedo = _expRed_(quedo / f); fila.sobreventa = desp > tol && quedo < -0.0005;
     }
     return fila;
   }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0; });
@@ -2009,8 +2009,8 @@ function _expPacking(rows, grupoInfo, historia) {
 
 // ── Ventas con merma: bajo costo o bajo el precio mínimo (Auditoría de Facturación) ──
 
-function _expSqlVentas(desde, hasta, grupo, almacenes, config) {
-  var lista = _expSqlLista(grupo);
+function _expSqlVentas_(desde, hasta, grupo, almacenes, config) {
+  var lista = _expSqlLista_(grupo);
   var sucF = almacenes.length ? ' AND vf.SucursalID IN (' + almacenes.join(',') + ')' : '';
   var excl = (typeof EXCLUIR_CLIENTES_BI !== 'undefined' && EXCLUIR_CLIENTES_BI) ? " AND vf.ClienteID NOT IN (" + EXCLUIR_CLIENTES_BI + ")" : '';
   var bloque = function (emp, base) {
@@ -2028,7 +2028,7 @@ function _expSqlVentas(desde, hasta, grupo, almacenes, config) {
 }
 
 /** Solo las líneas con merma. Una línea sin cobro se separa: suele ser promoción, no descuento. */
-function _expVentas(rows) {
+function _expVentas_(rows) {
   var out = [];
   rows.forEach(function (r) {
     var cant = parseFloat(r.Cantidad) || 0; if (cant <= 0) return;
@@ -2039,7 +2039,7 @@ function _expVentas(rows) {
     else if (minimo > 0 && precio < minimo) estado = 'BAJO MÍNIMO';
     else return;
     out.push({ empresa: String(r.Empresa), doc: String(r.Doc), sucursal: parseInt(r.Suc, 10), fecha: String(r.Fecha).substring(0, 10),
-               codigo: cleanID_(r.Codigo), cantidad: _expRed(cant), estado: estado,
+               codigo: cleanID_(r.Codigo), cantidad: _expRed_(cant), estado: estado,
                'RD$ precio': Math.round(precio * 100) / 100, 'RD$ costo': Math.round(costo * 100) / 100, 'RD$ mínimo': Math.round(minimo * 100) / 100,
                'RD$ bajo costo': costo > precio ? Math.round((costo - precio) * cant) : 0,
                'RD$ bajo mínimo': minimo > precio ? Math.round((minimo - precio) * cant) : 0 });
@@ -2075,10 +2075,10 @@ var EXPEDIENTE_APROX = {
 // Palabras reales a una letra de una clave, vistas en el corpus o previsibles.
 var EXPEDIENTE_APROX_EXCLUIR = { crece: 1, vendido: 1, recortado: 1, presta: 1, prestan: 1, devuelvo: 0 };
 
-function _expSinAcentos(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+function _expSinAcentos_(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
 
 /** Distancia de edición con transposición (OSA). Se corta en 2: solo interesa si es 0 o 1. */
-function _expDistancia(a, b) {
+function _expDistancia_(a, b) {
   if (Math.abs(a.length - b.length) > 1) return 2;
   var d = [], i, j;
   for (i = 0; i <= a.length; i++) { d[i] = [i]; }
@@ -2093,25 +2093,25 @@ function _expDistancia(a, b) {
   return d[a.length][b.length];
 }
 
-function _expParecida(w, k, esUltima) {
+function _expParecida_(w, k, esUltima) {
   if (w === k || EXPEDIENTE_APROX_EXCLUIR[w] || w[0] !== k[0]) return false;
-  if (w.length >= 5 && _expDistancia(w, k) <= 1) return true;
-  if (w.length === 4 && k.length === 5 && w.substring(0, 2) === k.substring(0, 2) && _expDistancia(w, k) <= 1) return true;
+  if (w.length >= 5 && _expDistancia_(w, k) <= 1) return true;
+  if (w.length === 4 && k.length === 5 && w.substring(0, 2) === k.substring(0, 2) && _expDistancia_(w, k) <= 1) return true;
   // Palabra cortada al final del campo: «no proce», «provisio».
   return !!esUltima && k.indexOf(w) === 0 && w.length >= 4 && w.length >= 0.7 * k.length;
 }
 
 /** Lecturas aproximadas de los tipos que la regla exacta no encontró. */
-function _expAproximadas(texto, presentes) {
-  var norm = _expSinAcentos(texto), tokens = [], rx = /[a-zñ]+/g, m, out = [];
+function _expAproximadas_(texto, presentes) {
+  var norm = _expSinAcentos_(texto), tokens = [], rx = /[a-zñ]+/g, m, out = [];
   while ((m = rx.exec(norm)) !== null) tokens.push({ w: m[0], i: m.index });
   if (!tokens.length) return out;
   var ultima = tokens[tokens.length - 1];
   var fuente = norm.length === texto.length ? texto : norm;
-  var cita = function (tk) { return _expCita(fuente, tk.i, tk.w.length); };
+  var cita = function (tk) { return _expCita_(fuente, tk.i, tk.w.length); };
   if (!presentes.declara_improcedente) {
     for (var i = 0; i + 1 < tokens.length; i++) {
-      if (tokens[i].w === 'no' && _expParecida(tokens[i + 1].w, 'procede', tokens[i + 1] === ultima)) {
+      if (tokens[i].w === 'no' && _expParecida_(tokens[i + 1].w, 'procede', tokens[i + 1] === ultima)) {
         out.push({ tipo: 'declara_improcedente', cita: cita(tokens[i + 1]), valor: tokens[i + 1].w, aproximada: true });
         presentes.declara_improcedente = 1;
         break;
@@ -2124,7 +2124,7 @@ function _expAproximadas(texto, presentes) {
     var claves = EXPEDIENTE_APROX[tipo];
     for (var j = 0; j < tokens.length; j++) {
       for (var c = 0; c < claves.length; c++) {
-        if (_expParecida(tokens[j].w, claves[c], tokens[j] === ultima)) {
+        if (_expParecida_(tokens[j].w, claves[c], tokens[j] === ultima)) {
           out.push({ tipo: tipo, cita: cita(tokens[j]), valor: tokens[j].w, aproximada: true });
           return;
         }
@@ -2150,48 +2150,48 @@ var EXPEDIENTE_PALABRAS_VACIAS = {};
  'ajuste ajustes ajustar entrada salida mercancia almacen inventario sistema positivo negativo producto productos articulo articulos movimiento existencia')
   .split(' ').forEach(function (w) { EXPEDIENTE_PALABRAS_VACIAS[w] = 1; });
 
-function _expAuditable(obs, claseMov) {
+function _expAuditable_(obs, claseMov) {
   if (EXPEDIENTE_TOMA_FISICA[claseMov]) return { auditable: null, motivo: 'toma física: el ERP no guarda motivo' };
   var t = String(obs || '').trim();
   if (!t) return { auditable: false, motivo: 'sin observación' };
   var claims = _expExtraer(t, { exacto: true });
-  if (_expTieneOrigen(claims)) return { auditable: true, motivo: 'cita el conteo o documento de origen' };
+  if (_expTieneOrigen_(claims)) return { auditable: true, motivo: 'cita el conteo o documento de origen' };
   if (claims.some(function (c) { return c.tipo === 'cita_articulo' || c.tipo === 'responsable'; })) {
     return { auditable: true, motivo: 'nombra el artículo o al responsable' };
   }
-  var n = (_expSinAcentos(t).match(/[a-zñ]{3,}|\d+/g) || []).filter(function (w) { return !EXPEDIENTE_PALABRAS_VACIAS[w]; }).length;
+  var n = (_expSinAcentos_(t).match(/[a-zñ]{3,}|\d+/g) || []).filter(function (w) { return !EXPEDIENTE_PALABRAS_VACIAS[w]; }).length;
   if (n >= EXPEDIENTE_AUDITABLE_PALABRAS) return { auditable: true, motivo: 'explica con detalle' };
   return { auditable: false, motivo: 'plantilla: no cita origen ni explica' };
 }
 
 /** Qué parte de lo ajustado a mano en este artículo se puede ir a comprobar. */
-function _expFiabilidad(A, articulo) {
+function _expFiabilidad_(A, articulo) {
   var total = 0, buenas = 0, docs = {}, malos = {};
   A.forEach(function (r) {
     if (r.codigo !== articulo || !r.manual) return;
-    var a = _expAuditable(r.obs, r.claseMov); if (a.auditable === null) return;
+    var a = _expAuditable_(r.obs, r.claseMov); if (a.auditable === null) return;
     var u = Math.abs(r.firmada); total += u; docs[r.doc] = 1;
     if (a.auditable) buenas += u; else malos[r.doc] = 1;
   });
-  return { unidades: _expRed(total), pct_auditable: total ? Math.round(buenas / total * 100) : null,
+  return { unidades: _expRed_(total), pct_auditable: total ? Math.round(buenas / total * 100) : null,
            documentos: Object.keys(docs).length, no_auditables: Object.keys(malos).length };
 }
 
 /** Sexta prueba: una hipótesis que se sostiene en ajustes que no se pueden comprobar queda debilitada. */
-function _expAuditabilidad(exp, A) {
+function _expAuditabilidad_(exp, A) {
   var h = exp.principal;
   if (h.causa === EXPEDIENTE_SIN_CAUSA) return ['auditabilidad', 'no_aplica', 'No hay causa que verificar.'];
   if (h.origen && h.origen !== 'ajuste') return ['auditabilidad', 'no_aplica', 'La hipótesis se sostiene en documentos del sistema, no en texto escrito a mano.'];
-  var docs = _expDocsCitados(exp.senales, h.causa);
+  var docs = _expDocsCitados_(exp.senales, h.causa);
   var filas = A.filter(function (r) { return docs[r.doc] && r.manual && r.codigo === exp.senales.articulo; });
   var total = 0, malas = 0, docsMalos = {};
   filas.forEach(function (r) {
-    var a = _expAuditable(r.obs, r.claseMov); if (a.auditable === null) return;
+    var a = _expAuditable_(r.obs, r.claseMov); if (a.auditable === null) return;
     var u = Math.abs(r.firmada); total += u;
     if (a.auditable === false) { malas += u; docsMalos[r.doc] = a.motivo; }
   });
   if (!total) return ['auditabilidad', 'no_aplica', 'Los documentos que la sostienen no tienen renglones manuales de este artículo.'];
-  var nDocs = _expUnicos(filas.map(function (r) { return r.doc; })).length, nMalos = Object.keys(docsMalos).length;
+  var nDocs = _expUnicos_(filas.map(function (r) { return r.doc; })).length, nMalos = Object.keys(docsMalos).length;
   var pct = Math.round(malas / total * 100);
   if (malas / total > EXPEDIENTE_AUDITABLE_UMBRAL) {
     return ['auditabilidad', 'falla', nMalos + ' de los ' + nDocs + ' documentos que la sostienen no son auditables (' + pct +
@@ -2220,32 +2220,32 @@ var EXPEDIENTE_DIAS_INSPECCION = 30;   // una devolución de hace meses ya la ha
 // factura, 10 tenían gemelo facturado del mismo cliente en un día.
 var EXPEDIENTE_GEMELO_DIAS = 1;
 
-function _expTope(nivel, tope) {
+function _expTope_(nivel, tope) {
   if (!tope) return nivel;
   return EXPEDIENTE_ORDEN_CONF[nivel] < EXPEDIENTE_ORDEN_CONF[tope] ? tope : nivel;
 }
 
-function _expListaDocs(docs) {
-  var u = _expUnicos(docs);
+function _expListaDocs_(docs) {
+  var u = _expUnicos_(docs);
   return u.length <= 3 ? u.join(', ') : u.slice(0, 3).join(', ') + ' y ' + (u.length - 3) + ' más';
 }
 
-function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad) {
+function _expHipotesisCerco_(fuentes, dif, fechaConteo, existenciaConteo, unidad) {
   var hip = [];
   var proponer = function (causa, efecto, razon, contraExtra, soporte) {
-    var f = _expFuerza(efecto, dif), coh = _expCoherente(efecto, dif), tope = EXPEDIENTE_TOPES[causa] || null, nivel, contra;
+    var f = _expFuerza_(efecto, dif), coh = _expCoherente_(efecto, dif), tope = EXPEDIENTE_TOPES[causa] || null, nivel, contra;
     if (!dif) { nivel = 'Bajo'; contra = 'Sin la diferencia del conteo no se puede medir cuánto pesa.'; }
     else if (coh === false) {
       nivel = 'Bajo';
-      contra = 'Deja el sistema en ' + _expCant(efecto) + ' frente al físico y el conteo encontró ' + _expCant(dif) +
+      contra = 'Deja el sistema en ' + _expCant_(efecto) + ' frente al físico y el conteo encontró ' + _expCant_(dif) +
                ': van en el mismo sentido, así que no explica esta diferencia.';
     } else {
-      nivel = _expTope(_expNivel(f), tope);
-      contra = 'Deja el sistema en ' + _expCant(efecto) + ' frente al físico contra una diferencia de ' + _expCant(dif) +
+      nivel = _expTope_(_expNivel_(f), tope);
+      contra = 'Deja el sistema en ' + _expCant_(efecto) + ' frente al físico contra una diferencia de ' + _expCant_(dif) +
                ': las magnitudes coinciden en un ' + Math.round(f * 100) + '%. ' + (contraExtra || '') +
-               (tope && _expNivel(f) !== nivel ? ' Por eso no pasa de «' + tope + '» aunque los tamaños coincidan.' : '');
+               (tope && _expNivel_(f) !== nivel ? ' Por eso no pasa de «' + tope + '» aunque los tamaños coincidan.' : '');
     }
-    soporte.efecto = _expRed(efecto);
+    soporte.efecto = _expRed_(efecto);
     // Una causa que va en sentido contrario a la diferencia no puede ser la principal a igual confianza.
     hip.push({ causa: causa, confianza: nivel, razonamiento: razon, contra: contra.trim(), origen: 'cerco',
                prioridad: coh === false ? 9 : EXPEDIENTE_PRIORIDAD[causa] === undefined ? 0 : EXPEDIENTE_PRIORIDAD[causa], soporte: soporte });
@@ -2269,11 +2269,11 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
     var razon = g.slice(0, 3).map(function (t) {
       if (t.entrada) {
         var dicho = (t.hallazgos || []).join(' ');
-        return 'La entrada ' + t.doc + ' del ' + _expDdMm(t.fecha_envio) + ' (' + t.ruta + ') ' + dicho.charAt(0).toLowerCase() + dicho.substring(1);
+        return 'La entrada ' + t.doc + ' del ' + _expDdMm_(t.fecha_envio) + ' (' + t.ruta + ') ' + dicho.charAt(0).toLowerCase() + dicho.substring(1);
       }
-      var f = 'El traslado ' + t.doc + ' (' + t.ruta + ') salió el ' + _expDdMm(t.fecha_envio) + ' con ' + _expNum(t.enviado) + ' ' + unidad +
-          ' y al conteo había recibido ' + _expNum(t.recibido_al_conteo) +
-          (t.fecha_recepcion && t.fecha_recepcion > fechaConteo ? ' (la entrada llegó el ' + _expDdMm(t.fecha_recepcion) + ')' : '') + ': ' + t.estado.toLowerCase() + '.';
+      var f = 'El traslado ' + t.doc + ' (' + t.ruta + ') salió el ' + _expDdMm_(t.fecha_envio) + ' con ' + _expNum_(t.enviado) + ' ' + unidad +
+          ' y al conteo había recibido ' + _expNum_(t.recibido_al_conteo) +
+          (t.fecha_recepcion && t.fecha_recepcion > fechaConteo ? ' (la entrada llegó el ' + _expDdMm_(t.fecha_recepcion) + ')' : '') + ': ' + t.estado.toLowerCase() + '.';
       return f + (esCambio(t) && t.hallazgos && t.hallazgos.length ? ' ' + t.hallazgos.join(' ') : '');
     }).join(' ') + (g.length > 3 ? ' Y ' + (g.length - 3) + ' más.' : '');
     if (edificio) razon += ' Es un cambio de libro entre el 101 y el 102: la mercancía no salió del edificio.';
@@ -2285,17 +2285,17 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
   // Tránsito de ruta sin cerrar: el sistema descontó mercancía que no salió.
   var rutas = (fuentes.rutas || []).filter(function (x) { return x.estado === 'ENVÍO ABIERTO' || x.estado === 'ENVÍO CERRADO SIN REVERSO' || x.estado === 'SIN ENVÍO'; });
   if (rutas.length) {
-    var envios = _expUnicos(rutas.map(function (x) { return x.envio; }));
+    var envios = _expUnicos_(rutas.map(function (x) { return x.envio; }));
     proponer('Tránsito de ruta sin cerrar', rutas.reduce(function (s, x) { return s + x.efecto; }, 0),
       envios.slice(0, 3).map(function (e) {
         var g = rutas.filter(function (x) { return x.envio === e; }), x = g[0];
         var tr = g.reduce(function (s, y) { return s + y.transito; }, 0), car = g.reduce(function (s, y) { return s + y.cargado; }, 0), fa = g.reduce(function (s, y) { return s + y.facturado; }, 0);
-        return 'El envío ' + e + ' del ' + _expDdMm(x.dia) + ' (almacén ' + x.almacen + ', ' + (x.estado === 'SIN ENVÍO' ? 'sin envío en el ERP' : 'estado «' + x.estado_envio + '»') +
-               ') sacó ' + _expNum(tr) + ' ' + unidad + ' con el tránsito de ruta; se cargaron ' + _expNum(car) + ' y se facturaron ' + _expNum(fa) + '.';
+        return 'El envío ' + e + ' del ' + _expDdMm_(x.dia) + ' (almacén ' + x.almacen + ', ' + (x.estado === 'SIN ENVÍO' ? 'sin envío en el ERP' : 'estado «' + x.estado_envio + '»') +
+               ') sacó ' + _expNum_(tr) + ' ' + unidad + ' con el tránsito de ruta; se cargaron ' + _expNum_(car) + ' y se facturaron ' + _expNum_(fa) + '.';
       }).join(' ') + (envios.length > 3 ? ' Y ' + (envios.length - 3) + ' envíos más.' : '') +
       ' El tránsito de ruta casi siempre va en cero; este sí descontó, y el sistema quedó por debajo de lo que hay en el almacén.',
       'Si la mercancía se montó y nadie confirmó la carga, sí salió: confirmarlo con el despacho del envío antes de reversar.',
-      { tipo: 'ruta', docs: envios, fechas: _expUnicos(rutas.map(function (x) { return x.dia; })), partes: rutas.map(function (x) { return x.efecto; }) });
+      { tipo: 'ruta', docs: envios, fechas: _expUnicos_(rutas.map(function (x) { return x.dia; })), partes: rutas.map(function (x) { return x.efecto; }) });
   }
 
   // Recepciones: lo que Logística confirmó contra la compra del ERP. Efecto = sistema − físico.
@@ -2304,8 +2304,8 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
   if (brechas.length) {
     proponer('Recepción con brecha', sumar(brechas, function (x) { return x.erp - x.wms; }),
       brechas.slice(0, 3).map(function (x) {
-        return 'En la recepción ' + x.tarea + ' del ' + _expDdMm(x.fecha_wms) + ' Logística confirmó ' + _expNum(x.wms) + ' ' + unidad + ' y la entrada ' + x.entrada +
-               ' del ERP registró ' + _expNum(x.erp) + (x.factura_coincide === 'NO' ? ' (la factura tecleada en el WMS no es la del ERP)' : '') + '.';
+        return 'En la recepción ' + x.tarea + ' del ' + _expDdMm_(x.fecha_wms) + ' Logística confirmó ' + _expNum_(x.wms) + ' ' + unidad + ' y la entrada ' + x.entrada +
+               ' del ERP registró ' + _expNum_(x.erp) + (x.factura_coincide === 'NO' ? ' (la factura tecleada en el WMS no es la del ERP)' : '') + '.';
       }).join(' ') + ' Lo que el ERP registró de más o de menos frente a lo recibido queda en el sistema.',
       'Cuál de los dos lados está mal lo dice la factura del proveedor' + (brechas.some(function (x) { return x.factura_escaneada; }) ? ', que está escaneada en la recepción.' : ', que no está escaneada.'),
       { tipo: 'recepcion', docs: brechas.map(function (x) { return x.entrada; }), fechas: brechas.map(function (x) { return x.fecha_wms; }), partes: brechas.map(function (x) { return x.erp - x.wms; }) });
@@ -2314,7 +2314,7 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
   if (sinErp.length) {
     proponer('Recepción sin entrada en el ERP', -sumar(sinErp, function (x) { return x.wms; }),
       sinErp.slice(0, 3).map(function (x) {
-        return 'Logística confirmó ' + _expNum(x.wms) + ' ' + unidad + ' en la recepción ' + x.tarea + ' del ' + _expDdMm(x.fecha_wms) +
+        return 'Logística confirmó ' + _expNum_(x.wms) + ' ' + unidad + ' en la recepción ' + x.tarea + ' del ' + _expDdMm_(x.fecha_wms) +
                (x.estado === 'PENDIENTE DE COMPRAS' ? ' y Compras todavía no la cierra' : ' y el ERP no tiene una entrada de compra con este artículo') + '.';
       }).join(' ') + ' La mercancía está en físico y falta en el sistema.',
       'Si Compras registró la entrada con otro código, el faltante está en ese código.',
@@ -2324,7 +2324,7 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
   if (sinWms.length) {
     proponer('Entrada sin recepción en el WMS', sumar(sinWms, function (x) { return x.erp; }),
       sinWms.slice(0, 3).map(function (x) {
-        return 'La entrada ' + x.entrada + ' del ' + _expDdMm(x.fecha_erp) + ' registró ' + _expNum(x.erp) + ' ' + unidad + (x.proveedor ? ' de ' + x.proveedor : '') +
+        return 'La entrada ' + x.entrada + ' del ' + _expDdMm_(x.fecha_erp) + ' registró ' + _expNum_(x.erp) + ' ' + unidad + (x.proveedor ? ' de ' + x.proveedor : '') +
                (x.estado === 'CANCELADA CON ENTRADA ERP' ? ' y la recepción ' + x.tarea + ' está cancelada en el WMS' : ' y ninguna recepción del WMS la registra') + '.';
       }).join(' ') + ' Si la mercancía no llegó, el sistema la tiene de más.',
       'Que el WMS no la registre no prueba que no llegó: confirmar con la factura física y con el almacén.',
@@ -2334,8 +2334,8 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
   if (antesLlegar.length) {
     proponer('Compra registrada antes de llegar', sumar(antesLlegar, function (x) { return x.erp; }),
       antesLlegar.slice(0, 3).map(function (x) {
-        return 'La entrada ' + x.entrada + ' movió el kardex el ' + _expDdMm(x.fecha_kardex) + ' (fecha de la factura) y el WMS la recibió el ' + _expDdMm(x.fecha_wms) +
-               ', después del conteo del ' + _expDdMm(fechaConteo) + ': al contar, el sistema ya tenía ' + _expNum(x.erp) + ' ' + unidad + ' que no habían llegado.';
+        return 'La entrada ' + x.entrada + ' movió el kardex el ' + _expDdMm_(x.fecha_kardex) + ' (fecha de la factura) y el WMS la recibió el ' + _expDdMm_(x.fecha_wms) +
+               ', después del conteo del ' + _expDdMm_(fechaConteo) + ': al contar, el sistema ya tenía ' + _expNum_(x.erp) + ' ' + unidad + ' que no habían llegado.';
       }).join(' '),
       'La diferencia se cierra sola cuando la mercancía llega. Si el almacén la recibió antes de crear la tarea en el WMS, la fecha del WMS no es la llegada.',
       { tipo: 'recepcion', docs: antesLlegar.map(function (x) { return x.entrada; }), fechas: antesLlegar.map(function (x) { return x.fecha_kardex; }), partes: antesLlegar.map(function (x) { return x.erp; }) });
@@ -2347,17 +2347,17 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
   if (mal.length) {
     proponer('Devolución mal procesada', mal.reduce(function (s, d) { return s + d.efecto; }, 0),
       mal.slice(0, 3).map(function (d) {
-        return 'La devolución ' + d.doc + ' del ' + _expDdMm(d.fecha) + ' (sucursal ' + d.sucursal + ') devolvió ' + _expNum(d.devuelta) +
-               ', la factura tenía ' + _expNum(d.facturada) + ' y reingresó ' + _expNum(d.reingresada) + ': ' + d.bandera.toLowerCase() + '.';
+        return 'La devolución ' + d.doc + ' del ' + _expDdMm_(d.fecha) + ' (sucursal ' + d.sucursal + ') devolvió ' + _expNum_(d.devuelta) +
+               ', la factura tenía ' + _expNum_(d.facturada) + ' y reingresó ' + _expNum_(d.reingresada) + ': ' + d.bandera.toLowerCase() + '.';
       }).join(' '), '',
       { tipo: 'devolucion', docs: mal.map(function (d) { return d.doc; }), fechas: mal.map(function (d) { return d.fecha; }), partes: mal.map(function (d) { return d.efecto; }) });
   }
-  var sinInsp = dv.filter(function (d) { return !d.bandera && d.reingresada > 0 && _expDias(d.fecha, fechaConteo) <= EXPEDIENTE_DIAS_INSPECCION; });
+  var sinInsp = dv.filter(function (d) { return !d.bandera && d.reingresada > 0 && _expDias_(d.fecha, fechaConteo) <= EXPEDIENTE_DIAS_INSPECCION; });
   if (sinInsp.length && dif < 0) {
     var total = sinInsp.reduce(function (s, d) { return s + d.reingresada; }, 0);
     proponer('Devolución sin inspección', total,
-      sinInsp.length + (sinInsp.length === 1 ? ' devolución reingresó ' : ' devoluciones reingresaron ') + _expNum(total) + ' ' + unidad +
-      ' en los ' + EXPEDIENTE_DIAS_INSPECCION + ' días previos al conteo (' + _expListaDocs(sinInsp.map(function (d) { return d.doc; })) + ') y el conteo encontró de menos.',
+      sinInsp.length + (sinInsp.length === 1 ? ' devolución reingresó ' : ' devoluciones reingresaron ') + _expNum_(total) + ' ' + unidad +
+      ' en los ' + EXPEDIENTE_DIAS_INSPECCION + ' días previos al conteo (' + _expListaDocs_(sinInsp.map(function (d) { return d.doc; })) + ') y el conteo encontró de menos.',
       'El ERP reingresa la devolución de forma automática; que la mercancía no volviera, o volviera dañada, no se puede comprobar desde el registro.',
       { tipo: 'devolucion', docs: sinInsp.map(function (d) { return d.doc; }), fechas: sinInsp.map(function (d) { return d.fecha; }), partes: sinInsp.map(function (d) { return d.reingresada; }) });
   }
@@ -2368,8 +2368,8 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
   if (sinCobro.length) {
     proponer('Despacho sin factura', sinCobro.reduce(function (s, p) { return s + p.sin_cobrar; }, 0),
       sinCobro.slice(0, 3).map(function (p) {
-        return 'El packing ' + p.envio + ' del ' + _expDdMm(p.fecha) + ' cargó ' + _expNum(p.cargada) + ' del pedido ' + p.pedido +
-               ' y se facturaron ' + _expNum(p.facturada) + (p.facturada_anulada ? ' (' + _expNum(p.facturada_anulada) + ' en factura anulada)' : '') + '.';
+        return 'El packing ' + p.envio + ' del ' + _expDdMm_(p.fecha) + ' cargó ' + _expNum_(p.cargada) + ' del pedido ' + p.pedido +
+               ' y se facturaron ' + _expNum_(p.facturada) + (p.facturada_anulada ? ' (' + _expNum_(p.facturada_anulada) + ' en factura anulada)' : '') + '.';
       }).join(' ') + ' Lo cargado sin factura salió del almacén sin salir del sistema.',
       'Si la mercancía volvió al almacén sin facturarse no hay faltante: confirmar con la liquidación de la ruta.',
       { tipo: 'packing', docs: sinCobro.map(function (p) { return p.envio; }), fechas: sinCobro.map(function (p) { return p.fecha_envio; }), partes: sinCobro.map(function (p) { return p.sin_cobrar; }) });
@@ -2379,8 +2379,8 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
   if (sobreventaPropuesta) {
     proponer('Despacho con sobreventa', existenciaConteo,
       sobre.length + (sobre.length === 1 ? ' despacho salió' : ' despachos salieron') + ' con más de lo que el sistema tenía (' +
-      sobre.slice(0, 3).map(function (p) { return 'packing ' + p.envio + ': existía ' + _expNum(p.existia) + ', quedó ' + _expCant(p.quedo); }).join('; ') +
-      ') y al cierre del ' + _expDdMm(fechaConteo) + ' el sistema seguía en ' + _expCant(existenciaConteo) + ': falta registrar una entrada.', '',
+      sobre.slice(0, 3).map(function (p) { return 'packing ' + p.envio + ': existía ' + _expNum_(p.existia) + ', quedó ' + _expCant_(p.quedo); }).join('; ') +
+      ') y al cierre del ' + _expDdMm_(fechaConteo) + ' el sistema seguía en ' + _expCant_(existenciaConteo) + ': falta registrar una entrada.', '',
       { tipo: 'sobreventa', docs: sobre.map(function (p) { return p.envio; }), fechas: sobre.map(function (p) { return p.fecha_envio; }), partes: [existenciaConteo] });
   }
   // Sin un despacho con sobreventa que lo explique, un kardex negativo al cierre del
@@ -2389,8 +2389,8 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
     var ep = (fuentes.episodios || []).filter(function (e) { return e.inicio <= fechaConteo && (!e.fin || e.fin > fechaConteo); })[0];
     var abrio = ep && ep.abrio ? ep.abrio : [];
     proponer('Salidas antes de la entrada', existenciaConteo,
-      'Al cierre del ' + _expDdMm(fechaConteo) + ' el kardex estaba en ' + _expCant(existenciaConteo) + ' ' + unidad +
-      (ep ? ': entró en negativo el ' + _expDdMmAaaa(ep.inicio) + (abrio.length ? ' con ' + abrio.map(function (d) { return d.clase.toLowerCase() + ' ' + d.doc; }).join(', ') : '') : '') +
+      'Al cierre del ' + _expDdMm_(fechaConteo) + ' el kardex estaba en ' + _expCant_(existenciaConteo) + ' ' + unidad +
+      (ep ? ': entró en negativo el ' + _expDdMmAaaa_(ep.inicio) + (abrio.length ? ' con ' + abrio.map(function (d) { return d.clase.toLowerCase() + ' ' + d.doc; }).join(', ') : '') : '') +
       '. Se registraron salidas sin la entrada que las cubra: la mercancía estaba en físico y faltaba en el sistema.', '',
       { tipo: 'saldo', docs: abrio.map(function (d) { return d.doc; }), fechas: ep ? [ep.inicio] : [], partes: [existenciaConteo] });
   }
@@ -2398,8 +2398,8 @@ function _expHipotesisCerco(fuentes, dif, fechaConteo, existenciaConteo, unidad)
   if (fuentes.teorico_descuadrado) {
     var td = fuentes.teorico_descuadrado;
     proponer('Saldo guardado descuadrado', td.efecto,
-      'El conteo ' + td.conteo + ' se hizo contra un teórico de ' + _expNum(td.teorico) + ' ' + unidad + ', pero el kardex del ' + _expDdMm(td.dia) +
-      ' dice ' + _expNum(td.kardex) + ': el saldo guardado del ERP estaba descuadrado en ' + _expCant(td.efecto) +
+      'El conteo ' + td.conteo + ' se hizo contra un teórico de ' + _expNum_(td.teorico) + ' ' + unidad + ', pero el kardex del ' + _expDdMm_(td.dia) +
+      ' dice ' + _expNum_(td.kardex) + ': el saldo guardado del ERP estaba descuadrado en ' + _expCant_(td.efecto) +
       '. Esa parte de la diferencia es del registro, no del físico.', '',
       { tipo: 'saldo', docs: [td.conteo], fechas: [td.dia], partes: [td.efecto] });
   }
@@ -2418,14 +2418,14 @@ var EXPEDIENTE_ENC_CRUCES = ['ID', 'Codigo_A', 'Codigo_B', 'Motivo', 'Nota', 'Ac
 var EXPEDIENTE_CRUCE_DIAS = 3;
 var EXPEDIENTE_CRUCE_FUERZA = 0.75;
 
-function _expHoja(nombre, encabezado, crear) {
+function _expHoja_(nombre, encabezado, crear) {
   var ss = getWmsSheet_(), sh = ss.getSheetByName(nombre);
   if (!sh && crear) { sh = ss.insertSheet(nombre); sh.appendRow(encabezado); sh.setFrozenRows(1); }
   return sh;
 }
 
-function _expLeerCruces(codigo) {
-  var sh = _expHoja(EXPEDIENTE_HOJA_CRUCES, EXPEDIENTE_ENC_CRUCES, false);
+function _expLeerCruces_(codigo) {
+  var sh = _expHoja_(EXPEDIENTE_HOJA_CRUCES, EXPEDIENTE_ENC_CRUCES, false);
   if (!sh || sh.getLastRow() <= 1) return [];
   var c = cleanID_(codigo);
   return sh.getDataRange().getValues().slice(1).filter(function (r) {
@@ -2437,27 +2437,27 @@ function _expLeerCruces(codigo) {
 }
 
 /** El conteo del socio más cercano al del artículo, con diferencia opuesta. */
-function _expHipotesisCruce(matriz, conteosSocios, dif, fechaConteo) {
+function _expHipotesisCruce_(matriz, conteosSocios, dif, fechaConteo) {
   if (!dif || !matriz.length) return { hipotesis: [], evaluados: [] };
   var evaluados = [], mejor = null;
   matriz.forEach(function (m) {
     var cs = conteosSocios.filter(function (c) {
-      return c.codigo === m.socio && c.fecha && Math.abs(_expDias(c.fecha, fechaConteo)) <= EXPEDIENTE_CRUCE_DIAS;
+      return c.codigo === m.socio && c.fecha && Math.abs(_expDias_(c.fecha, fechaConteo)) <= EXPEDIENTE_CRUCE_DIAS;
     });
     var elegido = null;
-    cs.forEach(function (c) { if (_expCoherente(c.diferencia, dif) && (!elegido || _expFuerza(c.diferencia, dif) > _expFuerza(elegido.diferencia, dif))) elegido = c; });
+    cs.forEach(function (c) { if (_expCoherente_(c.diferencia, dif) && (!elegido || _expFuerza_(c.diferencia, dif) > _expFuerza_(elegido.diferencia, dif))) elegido = c; });
     var ev = { socio: m.socio, motivo: m.motivo, conteo: elegido ? elegido.conteo : '', fecha: elegido ? elegido.fecha : '',
-               diferencia: elegido ? elegido.diferencia : '', parecido: elegido ? Math.round(_expFuerza(elegido.diferencia, dif) * 100) : '',
+               diferencia: elegido ? elegido.diferencia : '', parecido: elegido ? Math.round(_expFuerza_(elegido.diferencia, dif) * 100) : '',
                lectura: elegido ? 'diferencia opuesta en un conteo de ±' + EXPEDIENTE_CRUCE_DIAS + ' días' : (cs.length ? 'contado, pero sin diferencia opuesta' : 'sin conteo cercano') };
     evaluados.push(ev);
     if (elegido && (!mejor || ev.parecido > mejor.ev.parecido)) mejor = { ev: ev, c: elegido, m: m };
   });
   if (!mejor) return { hipotesis: [], evaluados: evaluados };
-  var f = _expFuerza(mejor.c.diferencia, dif);
+  var f = _expFuerza_(mejor.c.diferencia, dif);
   return { evaluados: evaluados, hipotesis: [{
-    causa: 'Cruce fuera de familia', confianza: _expNivel(f), origen: 'cruce', prioridad: 2,
+    causa: 'Cruce fuera de familia', confianza: _expNivel_(f), origen: 'cruce', prioridad: 2,
     razonamiento: 'El código ' + mejor.m.socio + ', registrado en la matriz de cruces' + (mejor.m.motivo ? ' por «' + mejor.m.motivo + '»' : '') +
-                  ', contó ' + _expCant(mejor.c.diferencia) + ' el ' + _expDdMm(mejor.c.fecha) + ' (' + mejor.c.conteo + '): lo que le sobra a uno le falta al otro.',
+                  ', contó ' + _expCant_(mejor.c.diferencia) + ' el ' + _expDdMm_(mejor.c.fecha) + ' (' + mejor.c.conteo + '): lo que le sobra a uno le falta al otro.',
     contra: 'Las dos diferencias coinciden en un ' + Math.round(f * 100) + '%. Un cruce solo se confirma contando los dos códigos juntos.',
     soporte: { tipo: 'cruce', docs: [mejor.c.conteo], fechas: [mejor.c.fecha], partes: [mejor.c.diferencia], efecto: mejor.c.diferencia, socio: mejor.m.socio }
   }] };
@@ -2470,8 +2470,8 @@ function _expHipotesisCruce(matriz, conteosSocios, dif, fechaConteo) {
  * contando los dos códigos juntos. Una consulta para todos los socios: filas A
  * (ajustes llevados a unidades del master del socio) y filas Z (socio → master).
  */
-function _expSqlAjustesSocios(socios, almacenes, desde, fechaConteo, config) {
-  var D = config.dbDpe, sl = _expSqlLista(socios);
+function _expSqlAjustesSocios_(socios, almacenes, desde, fechaConteo, config) {
+  var D = config.dbDpe, sl = _expSqlLista_(socios);
   var almF = almacenes.length ? ' AND d.AlmacenID IN (' + almacenes.join(',') + ')' : '';
   var codigos = "SELECT ArticuloID FROM " + D + ".dbo.TinvArticulos WITH (NOLOCK) WHERE ArticuloID IN (" + sl + ") " +
     "UNION SELECT MasterID FROM " + D + ".dbo.TinvArticulosDependientes WITH (NOLOCK) WHERE ArticuloID IN (" + sl + ") " +
@@ -2509,11 +2509,11 @@ var EXPEDIENTE_CRUCE_OTRA_CAUSA = { declara_error: 1, declara_provisional: 1, de
   declara_decimales: 1, declara_facturado: 1, declara_cambio: 1, declara_reempaque: 1, prueba_de_sistema: 1, proposito_traslado: 1,
   proposito_despacho: 1, declara_improcedente: 1, declara_robo: 1, declara_disponibilidad: 1, declara_no_sumado: 1, cita_documento: 1 };
 
-function _expCruceAjustes(matriz, filas, dif, fechaConteo, evaluados) {
+function _expCruceAjustes_(matriz, filas, dif, fechaConteo, evaluados) {
   if (!dif) return [];
   var maestroDe = {};
   filas.forEach(function (r) { if (String(r.Tipo) === 'Z') maestroDe[cleanID_(r.Clase)] = cleanID_(r.Master); });
-  var tope = _expSumarDias(fechaConteo, EXPEDIENTE_CRUCE_DIAS), out = [];
+  var tope = _expSumarDias_(fechaConteo, EXPEDIENTE_CRUCE_DIAS), out = [];
   matriz.forEach(function (m) {
     var ev = evaluados.filter(function (e) { return e.socio === m.socio && e.lectura === 'sin conteo cercano'; })[0];
     if (!ev) return;
@@ -2528,8 +2528,8 @@ function _expCruceAjustes(matriz, filas, dif, fechaConteo, evaluados) {
     });
     var grupos = { cruce: [], muda: [], otra: [] };
     orden.forEach(function (k) {
-      var d = docs[k]; d.neto = _expRed(d.neto);
-      if (_expCoherente(d.neto, dif) !== true) return;
+      var d = docs[k]; d.neto = _expRed_(d.neto);
+      if (_expCoherente_(d.neto, dif) !== true) return;
       var tipos = {}; _expExtraer(d.obs).forEach(function (c) { tipos[c.tipo] = 1; });
       if (tipos.declara_cruce) d.lectura = 'cruce';
       else if (Object.keys(tipos).some(function (t) { return EXPEDIENTE_CRUCE_OTRA_CAUSA[t]; })) d.lectura = 'otra';
@@ -2538,7 +2538,7 @@ function _expCruceAjustes(matriz, filas, dif, fechaConteo, evaluados) {
     });
     var elegir = function (lista) {
       var mejor = null;
-      lista.forEach(function (d) { if (!mejor || _expFuerza(d.neto, dif) > _expFuerza(mejor.neto, dif)) mejor = d; });
+      lista.forEach(function (d) { if (!mejor || _expFuerza_(d.neto, dif) > _expFuerza_(mejor.neto, dif)) mejor = d; });
       return mejor;
     };
     var mejor = elegir(grupos.cruce) || elegir(grupos.muda);
@@ -2548,12 +2548,12 @@ function _expCruceAjustes(matriz, filas, dif, fechaConteo, evaluados) {
                         : 'sin conteo cercano ni ajustes en sentido contrario';
       return;
     }
-    var f = _expFuerza(mejor.neto, dif), declara = mejor.lectura === 'cruce';
+    var f = _expFuerza_(mejor.neto, dif), declara = mejor.lectura === 'cruce';
     ev.conteo = 'ajuste ' + mejor.doc; ev.fecha = mejor.fecha; ev.diferencia = mejor.neto; ev.parecido = Math.round(f * 100);
     ev.lectura = 'sin conteo cercano; ajuste en sentido contrario' + (declara ? ' que declara cruce' : ' sin explicación');
-    out.push({ causa: 'Cruce fuera de familia', confianza: declara ? _expTope(_expNivel(f), 'Medio') : 'Bajo', origen: 'cruce', prioridad: 2,
+    out.push({ causa: 'Cruce fuera de familia', confianza: declara ? _expTope_(_expNivel_(f), 'Medio') : 'Bajo', origen: 'cruce', prioridad: 2,
       razonamiento: 'El código ' + m.socio + ', registrado en la matriz de cruces' + (m.motivo ? ' por «' + m.motivo + '»' : '') +
-        ', no se contó cerca del conteo, pero el ' + _expDdMm(mejor.fecha) + ' le hicieron el ajuste ' + mejor.doc + ' por ' + _expCant(mejor.neto) +
+        ', no se contó cerca del conteo, pero el ' + _expDdMm_(mejor.fecha) + ' le hicieron el ajuste ' + mejor.doc + ' por ' + _expCant_(mejor.neto) +
         ' (' + mejor.clase.toLowerCase() + ', almacén ' + mejor.almacen + '): lo que le sobra a uno se lo quitaron al otro con un ajuste.' +
         (mejor.obs ? ' Su observación dice: «' + mejor.obs.substring(0, 100) + '»' : ' El ajuste no tiene observación.'),
       contra: 'Las magnitudes coinciden en un ' + Math.round(f * 100) + '%. Un ajuste no prueba el cruce: se confirma contando los dos códigos juntos. ' +
@@ -2564,25 +2564,25 @@ function _expCruceAjustes(matriz, filas, dif, fechaConteo, evaluados) {
 }
 
 /** De todas las evidencias de cruce, la más fuerte: la confianza primero; a igual confianza, el conteo antes que el ajuste. */
-function _expMejorCruce(hip, dif) {
+function _expMejorCruce_(hip, dif) {
   if (hip.length <= 1) return hip;
   return [hip.slice().sort(function (a, b) {
     return (EXPEDIENTE_ORDEN_CONF[a.confianza] - EXPEDIENTE_ORDEN_CONF[b.confianza]) ||
            ((a.soporte.via === 'ajuste' ? 1 : 0) - (b.soporte.via === 'ajuste' ? 1 : 0)) ||
-           (_expFuerza(b.soporte.efecto, dif) - _expFuerza(a.soporte.efecto, dif));
+           (_expFuerza_(b.soporte.efecto, dif) - _expFuerza_(a.soporte.efecto, dif));
   })[0]];
 }
 
 /** Candidatos a la matriz: diferencia opuesta en el mismo conteo, o movidos en sentido contrario en el mismo ajuste. */
-function _expCandidatosCruce(articulo, dif, detalleConteo, A, matriz, famSet) {
+function _expCandidatosCruce_(articulo, dif, detalleConteo, A, matriz, famSet) {
   var fam = articulo.substring(0, EXPEDIENTE_NIVEL_FAMILIA), ya = {}, out = [];
   var enFamilia = function (cod) { return (famSet && famSet[cod]) || cod.substring(0, EXPEDIENTE_NIVEL_FAMILIA) === fam; };
   matriz.forEach(function (m) { ya[m.socio] = 1; });
   var ok = function (cod, cant) {
-    return cod !== articulo && !enFamilia(cod) && !ya[cod] && _expCoherente(cant, dif) && _expFuerza(cant, dif) >= EXPEDIENTE_CRUCE_FUERZA;
+    return cod !== articulo && !enFamilia(cod) && !ya[cod] && _expCoherente_(cant, dif) && _expFuerza_(cant, dif) >= EXPEDIENTE_CRUCE_FUERZA;
   };
   if (dif) (detalleConteo || []).forEach(function (d) {
-    if (ok(d.codigo, d.diferencia)) { out.push({ codigo: d.codigo, descripcion: d.descripcion || '', fuente: 'mismo conteo ' + (d.conteo || 'tecleado'), cantidad: d.diferencia, parecido: Math.round(_expFuerza(d.diferencia, dif) * 100) }); ya[d.codigo] = 1; }
+    if (ok(d.codigo, d.diferencia)) { out.push({ codigo: d.codigo, descripcion: d.descripcion || '', fuente: 'mismo conteo ' + (d.conteo || 'tecleado'), cantidad: d.diferencia, parecido: Math.round(_expFuerza_(d.diferencia, dif) * 100) }); ya[d.codigo] = 1; }
   });
   var propios = {}, mio = 0;
   A.forEach(function (r) { if (r.codigo === articulo && r.manual) { propios[r.doc] = 1; mio += r.firmada; } });
@@ -2591,8 +2591,8 @@ function _expCandidatosCruce(articulo, dif, detalleConteo, A, matriz, famSet) {
   Object.keys(otros).forEach(function (cod) {
     var o = otros[cod];
     var otraFamilia = !enFamilia(cod);
-    if (mio && otraFamilia && !ya[cod] && _expCoherente(o.cant, mio) === true && _expFuerza(o.cant, mio) >= EXPEDIENTE_CRUCE_FUERZA) {
-      out.push({ codigo: cod, descripcion: o.producto, fuente: 'mismo ajuste ' + Object.keys(o.docs).slice(0, 2).join(', '), cantidad: _expRed(o.cant), parecido: Math.round(_expFuerza(o.cant, mio) * 100) });
+    if (mio && otraFamilia && !ya[cod] && _expCoherente_(o.cant, mio) === true && _expFuerza_(o.cant, mio) >= EXPEDIENTE_CRUCE_FUERZA) {
+      out.push({ codigo: cod, descripcion: o.producto, fuente: 'mismo ajuste ' + Object.keys(o.docs).slice(0, 2).join(', '), cantidad: _expRed_(o.cant), parecido: Math.round(_expFuerza_(o.cant, mio) * 100) });
     }
   });
   return out.sort(function (a, b) { return b.parecido - a.parecido; }).slice(0, 5);
@@ -2639,37 +2639,37 @@ var EXPEDIENTE_REMEDIOS = {
 };
 var EXPEDIENTE_REMEDIO_INVESTIGAR = ['Recuento ciego', 'Supervisor de inventario', 2, 'Recuento ciego de {codigo} y revisión de sus últimas recepciones y despachos; no ajustar hasta tener causa.'];
 
-function _expDocsHipotesis(exp) {
+function _expDocsHipotesis_(exp) {
   var h = exp.principal;
-  if (h.soporte && h.soporte.docs) return _expUnicos(h.soporte.docs.map(String));
-  return Object.keys(_expDocsCitados(exp.senales, h.causa));
+  if (h.soporte && h.soporte.docs) return _expUnicos_(h.soporte.docs.map(String));
+  return Object.keys(_expDocsCitados_(exp.senales, h.causa));
 }
 
-function _expCierre(v, exp, codigo, hoy) {
+function _expCierre_(v, exp, codigo, hoy) {
   var investigar = !v || v.veredicto === 'REFUTADA' || v.veredicto === 'NO VERIFICABLE' || v.causa === EXPEDIENTE_SIN_CAUSA;
   var rem = investigar ? EXPEDIENTE_REMEDIO_INVESTIGAR : (EXPEDIENTE_REMEDIOS[v.causa] || EXPEDIENTE_REMEDIO_INVESTIGAR);
   var obligatoria = !investigar && v.veredicto === 'CONFIRMADA' && v.confianza_verificada !== 'Bajo';
-  var docs = investigar ? [] : _expDocsHipotesis(exp);
+  var docs = investigar ? [] : _expDocsHipotesis_(exp);
   var socio = exp.principal.soporte && exp.principal.soporte.socio ? exp.principal.soporte.socio : '';
-  var texto = rem[3].split('{codigo}').join(codigo).split('{socio}').join(socio).split('{docs}').join(docs.length ? _expListaDocs(docs) : 'los documentos citados');
+  var texto = rem[3].split('{codigo}').join(codigo).split('{socio}').join(socio).split('{docs}').join(docs.length ? _expListaDocs_(docs) : 'los documentos citados');
   return { nivel: investigar ? 'Investigación' : obligatoria ? 'Obligatoria' : 'Recomendada', obligatoria: obligatoria,
            causa: investigar ? EXPEDIENTE_SIN_CAUSA : v.causa, veredicto: v ? v.veredicto : 'sin veredicto', tipo: rem[0], responsable: rem[1],
-           plazo_dias: rem[2], fecha_limite: _expSumarDias(hoy, rem[2]), accion: texto, documentos: docs.join(', '),
+           plazo_dias: rem[2], fecha_limite: _expSumarDias_(hoy, rem[2]), accion: texto, documentos: docs.join(', '),
            nota: obligatoria ? '' : investigar ? 'No hay causa verificada: la acción es investigar, no corregir.' : 'Confirmar la causa antes de ejecutar: la verificación no la sostuvo completa.' };
 }
 
-function _expUsuarioToken(token) {
+function _expUsuarioToken_(token) {
   // Fase 0, tanda 2 (26/11/2026): la sesión la lee _sesionLeer_ (relee al usuario y la renueva); el nombre sale de ahí.
   var s = _sesionLeer_(token);
   if (!s) throw new Error(SESION_VENCIDA);
   return { id: s.id, nombre: s.nombre };
 }
 
-function _expAhora() { return Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm'); }
-function _expNuevoId(prefijo) { return prefijo + '-' + Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 900 + 100); }
+function _expAhora_() { return Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm'); }
+function _expNuevoId_(prefijo) { return prefijo + '-' + Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 900 + 100); }
 
-function _expLeerAcciones(codigo) {
-  var sh = _expHoja(EXPEDIENTE_HOJA_ACCIONES, EXPEDIENTE_ENC_ACCIONES, false);
+function _expLeerAcciones_(codigo) {
+  var sh = _expHoja_(EXPEDIENTE_HOJA_ACCIONES, EXPEDIENTE_ENC_ACCIONES, false);
   if (!sh || sh.getLastRow() <= 1) return [];
   var c = cleanID_(codigo), txt = function (x) { return x instanceof Date ? Utilities.formatDate(x, SCRIPT_TIMEZONE, 'yyyy-MM-dd') : String(x === null || x === undefined ? '' : x); };
   return sh.getDataRange().getValues().slice(1).filter(function (r) { return cleanID_(r[2]) === c; }).map(function (r) {
@@ -2679,59 +2679,59 @@ function _expLeerAcciones(codigo) {
 
 /** Registra la acción del cierre. Una acción abierta por artículo y causa: no se duplica. */
 function expedienteRegistrarAccion(datos, token) {
-  var u = _expUsuarioToken(token);
+  var u = _expUsuarioToken_(token);
   datos = datos || {};
   var codigo = cleanID_(datos.codigo), causa = String(datos.causa || '').trim(), accion = String(datos.accion || '').trim();
   if (!codigo || !causa || !accion) throw new Error('Faltan el código, la causa o la acción.');
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
-    var abierta = _expLeerAcciones(codigo).filter(function (a) { return a.abierta && a.causa === causa; })[0];
-    if (abierta) return { ok: true, duplicada: true, acciones: _expLeerAcciones(codigo) };
-    var sh = _expHoja(EXPEDIENTE_HOJA_ACCIONES, EXPEDIENTE_ENC_ACCIONES, true);
-    sh.appendRow([_expNuevoId('ACC'), _expAhora(), "'" + codigo, String(datos.producto || ''), String(datos.almacenes || ''), causa,
+    var abierta = _expLeerAcciones_(codigo).filter(function (a) { return a.abierta && a.causa === causa; })[0];
+    if (abierta) return { ok: true, duplicada: true, acciones: _expLeerAcciones_(codigo) };
+    var sh = _expHoja_(EXPEDIENTE_HOJA_ACCIONES, EXPEDIENTE_ENC_ACCIONES, true);
+    sh.appendRow([_expNuevoId_('ACC'), _expAhora_(), "'" + codigo, String(datos.producto || ''), String(datos.almacenes || ''), causa,
                   String(datos.veredicto || ''), String(datos.nivel || ''), String(datos.tipo || ''), accion, String(datos.responsable || ''),
                   parseInt(datos.plazo_dias, 10) || '', String(datos.fecha_limite || ''), String(datos.documentos || ''), 'Solicitada',
                   u.nombre, '', '', String(datos.nota || '')]);
   } finally { lock.releaseLock(); }
-  return { ok: true, acciones: _expLeerAcciones(codigo) };
+  return { ok: true, acciones: _expLeerAcciones_(codigo) };
 }
 
 function expedienteActualizarAccion(id, estado, nota, token) {
-  var u = _expUsuarioToken(token);
+  var u = _expUsuarioToken_(token);
   if (!(estado in EXPEDIENTE_ESTADOS_ACCION)) throw new Error('Estado no válido: ' + estado);
-  var sh = _expHoja(EXPEDIENTE_HOJA_ACCIONES, EXPEDIENTE_ENC_ACCIONES, false);
+  var sh = _expHoja_(EXPEDIENTE_HOJA_ACCIONES, EXPEDIENTE_ENC_ACCIONES, false);
   if (!sh) throw new Error('No hay acciones registradas.');
   var vals = sh.getDataRange().getValues();
   for (var i = 1; i < vals.length; i++) {
     if (String(vals[i][0]) !== String(id)) continue;
     sh.getRange(i + 1, 15).setValue(estado);
-    if (!EXPEDIENTE_ESTADOS_ACCION[estado]) { sh.getRange(i + 1, 17).setValue(_expAhora()); sh.getRange(i + 1, 18).setValue(u.nombre); }
+    if (!EXPEDIENTE_ESTADOS_ACCION[estado]) { sh.getRange(i + 1, 17).setValue(_expAhora_()); sh.getRange(i + 1, 18).setValue(u.nombre); }
     if (nota) sh.getRange(i + 1, 19).setValue(String(vals[i][18] || '') + (vals[i][18] ? ' | ' : '') + nota);
-    return { ok: true, acciones: _expLeerAcciones(vals[i][2]) };
+    return { ok: true, acciones: _expLeerAcciones_(vals[i][2]) };
   }
   throw new Error('No se encontró la acción ' + id + '.');
 }
 
 function expedienteGuardarCruce(codigoA, codigoB, motivo, nota, token) {
-  var u = _expUsuarioToken(token), a = cleanID_(codigoA), b = cleanID_(codigoB);
+  var u = _expUsuarioToken_(token), a = cleanID_(codigoA), b = cleanID_(codigoB);
   if (!/^\d{4,12}$/.test(a) || !/^\d{4,12}$/.test(b)) throw new Error('Los dos códigos tienen que ser numéricos.');
   if (a === b) throw new Error('Un código no se cruza consigo mismo.');
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
-    if (_expLeerCruces(a).some(function (m) { return m.socio === b; })) return { ok: true, duplicado: true, cruces: _expLeerCruces(a) };
-    _expHoja(EXPEDIENTE_HOJA_CRUCES, EXPEDIENTE_ENC_CRUCES, true)
-      .appendRow([_expNuevoId('CRU'), "'" + a, "'" + b, String(motivo || ''), String(nota || ''), 'SI', u.nombre, _expAhora()]);
+    if (_expLeerCruces_(a).some(function (m) { return m.socio === b; })) return { ok: true, duplicado: true, cruces: _expLeerCruces_(a) };
+    _expHoja_(EXPEDIENTE_HOJA_CRUCES, EXPEDIENTE_ENC_CRUCES, true)
+      .appendRow([_expNuevoId_('CRU'), "'" + a, "'" + b, String(motivo || ''), String(nota || ''), 'SI', u.nombre, _expAhora_()]);
   } finally { lock.releaseLock(); }
-  return { ok: true, cruces: _expLeerCruces(a) };
+  return { ok: true, cruces: _expLeerCruces_(a) };
 }
 
 function expedienteQuitarCruce(id, codigo, token) {
-  _expUsuarioToken(token);
-  var sh = _expHoja(EXPEDIENTE_HOJA_CRUCES, EXPEDIENTE_ENC_CRUCES, false);
+  _expUsuarioToken_(token);
+  var sh = _expHoja_(EXPEDIENTE_HOJA_CRUCES, EXPEDIENTE_ENC_CRUCES, false);
   if (!sh) throw new Error('No hay cruces registrados.');
   var vals = sh.getDataRange().getValues();
   for (var i = 1; i < vals.length; i++) {
-    if (String(vals[i][0]) === String(id)) { sh.getRange(i + 1, 6).setValue('NO'); return { ok: true, cruces: _expLeerCruces(codigo) }; }
+    if (String(vals[i][0]) === String(id)) { sh.getRange(i + 1, 6).setValue('NO'); return { ok: true, cruces: _expLeerCruces_(codigo) }; }
   }
   throw new Error('No se encontró el cruce ' + id + '.');
 }
@@ -2771,42 +2771,42 @@ var EXPEDIENTE_TIPO_MOV = {
 };
 
 // «1 fardo», «3 fardos»: el catálogo trae la unidad en singular o en plural, en mayúscula.
-function _expUnidadDe(u, n) {
+function _expUnidadDe_(u, n) {
   var x = String(u || '').replace(/\s+/g, ' ').trim().toLowerCase() || 'unidad';
-  if (Math.abs(n) !== 1) return _expUnidades(x);
+  if (Math.abs(n) !== 1) return _expUnidades_(x);
   var singular = {};
   Object.keys(EXPEDIENTE_PLURAL).forEach(function (k) { singular[EXPEDIENTE_PLURAL[k]] = k; });
   return singular[x] || x;
 }
-function _expCuanto(n, u) {
+function _expCuanto_(n, u) {
   var x = Math.abs(n), t = Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : String(Math.round(x * 1000) / 1000);
-  var femenina = /^(caja|unidad|libra|docena|pieza|cajita|funda|bandeja|resma)$/.test(_expUnidadDe(u, 1));
-  return (x === 1 ? (femenina ? 'una' : 'un') : t) + ' ' + _expUnidadDe(u, x);
+  var femenina = /^(caja|unidad|libra|docena|pieza|cajita|funda|bandeja|resma)$/.test(_expUnidadDe_(u, 1));
+  return (x === 1 ? (femenina ? 'una' : 'un') : t) + ' ' + _expUnidadDe_(u, x);
 }
-function _expCantLimpia(n) { return (Math.round((parseFloat(n) || 0) * 1000) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
-function _expSigno(n) { var x = Math.round(n * 1000) / 1000; return (x > 0 ? '+' : x < 0 ? '−' : '') + String(Math.abs(x)); }
-function _expMes(dia) { return EXPEDIENTE_MESES[parseInt(String(dia).substring(5, 7), 10) - 1] || ''; }
-function _expDocFactura(documento) {
+function _expCantLimpia_(n) { return (Math.round((parseFloat(n) || 0) * 1000) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+function _expSigno_(n) { var x = Math.round(n * 1000) / 1000; return (x > 0 ? '+' : x < 0 ? '−' : '') + String(Math.abs(x)); }
+function _expMes_(dia) { return EXPEDIENTE_MESES[parseInt(String(dia).substring(5, 7), 10) - 1] || ''; }
+function _expDocFactura_(documento) {
   // En el kardex el documento de una factura es la sucursal seguida del número: 10110039474 → 101010039474.
   var s = String(documento || '');
   return s.length > 3 ? s.substring(0, 3) + ('000000000' + s.substring(3)).slice(-9) : s;
 }
 
 /** La línea de conteos del producto (de la más vieja a la más nueva), en unidades del master. */
-function _expLineaConteos(codigos, almacenes, factor, hastaMomento) {
-  return _expConteosWMS(codigos, almacenes, null, EXPEDIENTE_LINEA_MAX)
+function _expLineaConteos_(codigos, almacenes, factor, hastaMomento) {
+  return _expConteosWMS_(codigos, almacenes, null, EXPEDIENTE_LINEA_MAX)
     .filter(function (c) { return c.fisico !== null && c.fisico !== undefined && c.fisico !== '' && c.diferencia !== null && c.diferencia !== undefined; })
     .filter(function (c) { return !hastaMomento || (c.momento || c.fecha) <= hastaMomento; })
     .map(function (c) {
       var f = factor[c.codigo] || 1;
       return { conteo: c.conteo, momento: c.momento || c.fecha, dia: c.fecha, tipo: String(c.conteo).substring(0, 3).toUpperCase(), origen: c.origen,
-               raiz: c.raiz, estado: c.estado, en_curso: !!c.en_curso, teorico: _expRed(c.teorico * f), fisico: _expRed(c.fisico * f), diferencia: _expRed(c.diferencia * f) };
+               raiz: c.raiz, estado: c.estado, en_curso: !!c.en_curso, teorico: _expRed_(c.teorico * f), fisico: _expRed_(c.fisico * f), diferencia: _expRed_(c.diferencia * f) };
     })
     .sort(function (a, b) { return a.momento < b.momento ? -1 : a.momento > b.momento ? 1 : 0; });
 }
 
 /** La ventana: el último conteo que cuadró antes de la racha actual y el primero de la racha. */
-function _expVentanaConteos(linea, diferencia) {
+function _expVentanaConteos_(linea, diferencia) {
   if (!linea.length || diferencia === null || Math.abs(diferencia) < EXPEDIENTE_TOL_DIF) return null;
   var s = diferencia > 0 ? 1 : -1, j = linea.length;
   while (j > 0 && linea[j - 1].diferencia * s > EXPEDIENTE_TOL_DIF) j--;
@@ -2817,8 +2817,8 @@ function _expVentanaConteos(linea, diferencia) {
            racha: linea.length - j };
 }
 
-function _expSqlMovsVentana(grupo, almacenes, desdeDia, hastaDia, config) {
-  var lista = _expSqlLista(grupo), fin = _expSumarDias(hastaDia, 1);
+function _expSqlMovsVentana_(grupo, almacenes, desdeDia, hastaDia, config) {
+  var lista = _expSqlLista_(grupo), fin = _expSumarDias_(hastaDia, 1);
   var bloque = function (base, emp, alms) {
     return "SELECT '" + emp + "' AS Emp, m.MovimientoID AS Mov, m.Documento AS Doc, RTRIM(ISNULL(m.DocumentoID, '')) AS DocID, CONVERT(varchar(19), m.Fecha, 120) AS Fecha, " +
       "CONVERT(varchar(10), d.MODIFICADO, 120) AS Dia, d.AlmacenID AS Alm, d.ClaseMovimientoID AS Clase, RTRIM(cm.Accion) AS Accion, RTRIM(d.ArticuloID) AS a, SUM(d.Cantidad) AS q " +
@@ -2837,17 +2837,17 @@ function _expSqlMovsVentana(grupo, almacenes, desdeDia, hastaDia, config) {
 }
 
 /** Las facturas del producto desde una fecha, por base: renglones del grupo sumados por artículo. */
-function _expSqlFacturasProducto(base, grupo, sucursales, desdeDia) {
+function _expSqlFacturasProducto_(base, grupo, sucursales, desdeDia) {
   return "SELECT RTRIM(f.DocumentoID) AS Doc, f.SucursalID AS Suc, f.FacturaID AS Fid, CONVERT(varchar(19), f.Fecha, 120) AS Fecha, f.ClienteID AS Cli, RTRIM(f.Estado) AS Estado, " +
     "RTRIM(ISNULL(f.DocPedidoID, '')) AS Ped, RTRIM(d.ArticuloID) AS a, SUM(d.Cantidad) AS q " +
     "FROM " + base + ".dbo.TvenFacturasDetalle d WITH (NOLOCK) JOIN " + base + ".dbo.TvenFacturas f WITH (NOLOCK) ON f.FacturaID = d.FacturaID AND f.SucursalID = d.SucursalID " +
-    "WHERE d.ArticuloID IN (" + _expSqlLista(grupo) + ") AND f.Fecha >= '" + desdeDia.replace(/-/g, '') + "'" + (sucursales ? " AND f.SucursalID IN (" + sucursales.join(',') + ")" : "") +
+    "WHERE d.ArticuloID IN (" + _expSqlLista_(grupo) + ") AND f.Fecha >= '" + desdeDia.replace(/-/g, '') + "'" + (sucursales ? " AND f.SucursalID IN (" + sucursales.join(',') + ")" : "") +
     " GROUP BY f.DocumentoID, f.SucursalID, f.FacturaID, f.Fecha, f.ClienteID, f.Estado, f.DocPedidoID, RTRIM(d.ArticuloID)";
 }
 
 /** De unas facturas: lo que sacó el kardex del grupo ('K'), su comprobante sin cerrar ('A') y lo devuelto del grupo ('V'). */
-function _expSqlFacturasEfecto(base, grupo, docs) {
-  var L = _expSqlLista(docs), G = _expSqlLista(grupo);
+function _expSqlFacturasEfecto_(base, grupo, docs) {
+  var L = _expSqlLista_(docs), G = _expSqlLista_(grupo);
   var ref = "CAST(f.SucursalID AS varchar(10)) + CAST(f.FacturaID AS varchar(20))";
   return "SELECT 'K' AS t, RTRIM(f.DocumentoID) AS Doc, m.MovimientoID AS Mov, '' AS Dev, '' AS Fecha, RTRIM(d.ArticuloID) AS a, SUM(d.Cantidad) AS q " +
     "FROM " + base + ".dbo.TvenFacturas f WITH (NOLOCK) JOIN " + base + ".dbo.TinvMovimientos m WITH (NOLOCK) ON m.Documento = CAST(" + ref + " AS bigint) AND m.SucursalID = f.SucursalID " +
@@ -2862,11 +2862,11 @@ function _expSqlFacturasEfecto(base, grupo, docs) {
 }
 
 /** Los ajustes del grupo en los almacenes desde un día: ¿llegó al SIC el ajuste que el WMS cerró? */
-function _expSqlAjustesDesde(base, grupo, almacenes, dia) {
+function _expSqlAjustesDesde_(base, grupo, almacenes, dia) {
   return "SELECT CONVERT(varchar(10), d.MODIFICADO, 120) AS Dia, m.Documento AS Doc, d.ClaseMovimientoID AS Clase, RTRIM(cm.Accion) AS Accion, RTRIM(d.ArticuloID) AS a, SUM(d.Cantidad) AS q " +
     "FROM " + base + ".dbo.TinvMovimientosDetalle d WITH (NOLOCK) JOIN " + base + ".dbo.TinvMovimientos m WITH (NOLOCK) ON m.MovimientoID = d.MovimientoID " +
     "JOIN " + base + ".dbo.TinvClaseMovimientos cm WITH (NOLOCK) ON cm.ClaseMovimientoID = d.ClaseMovimientoID " +
-    "WHERE d.ArticuloID IN (" + _expSqlLista(grupo) + ") AND d.ClaseMovimientoID IN (8, 9, 17, 18) AND d.MODIFICADO >= '" + dia.replace(/-/g, '') + "'" +
+    "WHERE d.ArticuloID IN (" + _expSqlLista_(grupo) + ") AND d.ClaseMovimientoID IN (8, 9, 17, 18) AND d.MODIFICADO >= '" + dia.replace(/-/g, '') + "'" +
     (almacenes ? " AND d.AlmacenID IN (" + almacenes.join(',') + ")" : "") +
     " GROUP BY CONVERT(varchar(10), d.MODIFICADO, 120), m.Documento, d.ClaseMovimientoID, cm.Accion, RTRIM(d.ArticuloID)";
 }
@@ -2876,7 +2876,7 @@ function _expSqlAjustesDesde(base, grupo, almacenes, dia) {
  * dos facturas o más; una factura que se guardó a medias; o una cuyo kardex no es lo facturado. Devuelve
  * { grupos: [...], porFactura: { doc: {...} } } con el efecto de cada una (en unidades del master).
  */
-function _expDobleFacturacion(grupo, factor, almacenes, desdeDia, ventanaDocs, config) {
+function _expDobleFacturacion_(grupo, factor, almacenes, desdeDia, ventanaDocs, config) {
   var porBase = [];
   var dpe = almacenes.length ? almacenes.filter(function (a) { return a !== 102; }) : null;
   var opt = almacenes.length ? almacenes.filter(function (a) { return a === 102; }) : null;
@@ -2884,12 +2884,12 @@ function _expDobleFacturacion(grupo, factor, almacenes, desdeDia, ventanaDocs, c
   if (!opt || opt.length) porBase.push([config.dbSic, opt]);
   var fac = {};
   porBase.forEach(function (b) {
-    (ejecutarConsultaSQL_(_expSqlFacturasProducto(b[0], grupo, b[1], desdeDia)) || []).forEach(function (r) {
+    (ejecutarConsultaSQL_(_expSqlFacturasProducto_(b[0], grupo, b[1], desdeDia)) || []).forEach(function (r) {
       var doc = String(r.Doc || '').trim(), f = factor[cleanID_(r.a)] || 1;
       var x = fac[doc] = fac[doc] || { doc: doc, base: b[0], fecha: String(r.Fecha || ''), dia: String(r.Fecha || '').substring(0, 10), cliente: String(r.Cli || ''),
                                      estado: String(r.Estado || ''), pedido: /^(0|)$/.test(String(r.Ped || '').trim()) ? '' : String(r.Ped).trim(),
                                      cantidad: 0, kardex: 0, movimientos: {}, abierta: false, devuelto: 0, devoluciones: [] };
-      x.cantidad = _expRed(x.cantidad + _expNum(r.q) * f);
+      x.cantidad = _expRed_(x.cantidad + _expNum_(r.q) * f);
     });
   });
   // Los candidatos: dos o más facturas vivas del mismo cliente, día y cantidad; y las de la ventana.
@@ -2907,24 +2907,24 @@ function _expDobleFacturacion(grupo, factor, almacenes, desdeDia, ventanaDocs, c
   porBase.forEach(function (b) {
     var docs = Object.keys(quiero).filter(function (d) { return quiero[d] === b[0]; });
     for (var i = 0; i < docs.length; i += 400) {
-      (ejecutarConsultaSQL_(_expSqlFacturasEfecto(b[0], grupo, docs.slice(i, i + 400))) || []).forEach(function (r) {
+      (ejecutarConsultaSQL_(_expSqlFacturasEfecto_(b[0], grupo, docs.slice(i, i + 400))) || []).forEach(function (r) {
         var x = fac[String(r.Doc || '').trim()];
         if (!x) return;
         if (r.t === 'A') { x.abierta = true; return; }
-        var q = _expNum(r.q) * (factor[cleanID_(r.a)] || 1);
-        if (r.t === 'K') { x.kardex = _expRed(x.kardex + q); x.movimientos[String(r.Mov)] = 1; }
-        else { x.devuelto = _expRed(x.devuelto + q); if (x.devoluciones.indexOf(String(r.Dev).trim()) < 0) x.devoluciones.push(String(r.Dev).trim()); x.dia_devolucion = String(r.Fecha || ''); }
+        var q = _expNum_(r.q) * (factor[cleanID_(r.a)] || 1);
+        if (r.t === 'K') { x.kardex = _expRed_(x.kardex + q); x.movimientos[String(r.Mov)] = 1; }
+        else { x.devuelto = _expRed_(x.devuelto + q); if (x.devoluciones.indexOf(String(r.Dev).trim()) < 0) x.devoluciones.push(String(r.Dev).trim()); x.dia_devolucion = String(r.Fecha || ''); }
       });
     }
   });
   var salida = grupos.map(function (g) {
     g.sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
-    var salio = _expRed(g.reduce(function (s, x) { return s + x.kardex; }, 0));
-    var devuelto = _expRed(g.reduce(function (s, x) { return s + x.devuelto; }, 0));
-    var deMas = _expRed(salio - devuelto - g[0].cantidad);
+    var salio = _expRed_(g.reduce(function (s, x) { return s + x.kardex; }, 0));
+    var devuelto = _expRed_(g.reduce(function (s, x) { return s + x.devuelto; }, 0));
+    var deMas = _expRed_(salio - devuelto - g[0].cantidad);
     return { dia: g[0].dia, docs: g.map(function (x) { return x.doc; }), cantidad: g[0].cantidad, salio: salio, devuelto: devuelto, de_mas: deMas,
              // Corregida si lo devuelto cubre lo repetido; si se devolvió más (el cliente regresó también la venta buena), también.
-             corregida: deMas < EXPEDIENTE_TOL_DIF, devuelto_de_mas: deMas < -EXPEDIENTE_TOL_DIF ? _expRed(-deMas) : 0,
+             corregida: deMas < EXPEDIENTE_TOL_DIF, devuelto_de_mas: deMas < -EXPEDIENTE_TOL_DIF ? _expRed_(-deMas) : 0,
              a_medio: g.filter(function (x) { return x.abierta; }).map(function (x) { return x.doc; }),
              devoluciones: [].concat.apply([], g.map(function (x) { return x.devoluciones; })),
              dia_devolucion: g.map(function (x) { return x.dia_devolucion || ''; }).filter(Boolean).sort().pop() || '' };
@@ -2936,11 +2936,11 @@ function _expDobleFacturacion(grupo, factor, almacenes, desdeDia, ventanaDocs, c
  * Todo lo de la investigación. `e` trae lo que getReporteExpediente_ ya calculó: el artículo, la diferencia, los
  * conteos, el grupo con sus factores, los almacenes, las fuentes del cerco y los ajustes.
  */
-function _expInvestigacion(e) {
+function _expInvestigacion_(e) {
   var unidad = e.ficha.unidad, D = e.diferencia, s = D > 0 ? 1 : -1, avisos = e.avisos, config = e.config;
-  var codigos = _expUnicos([e.art].concat(e.grupo));
-  var linea = _expLineaConteos(codigos, e.almacenes, e.factor, e.hastaMomento);
-  var ventana = _expVentanaConteos(linea, D);
+  var codigos = _expUnicos_([e.art].concat(e.grupo));
+  var linea = _expLineaConteos_(codigos, e.almacenes, e.factor, e.hastaMomento);
+  var ventana = _expVentanaConteos_(linea, D);
   var inv = { linea: linea, ventana: ventana, movimientos: [], descartado: [], doble_facturacion: [], antecedentes: [], acciones: [], respuesta: null, en_sic: null };
   var hayDif = D !== null && D !== undefined && Math.abs(D) >= EXPEDIENTE_TOL_DIF;
   var ddmm = function (d) { var p = String(d || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] : String(d || ''); };
@@ -2949,18 +2949,18 @@ function _expInvestigacion(e) {
   // ── Lo que se movió en la ventana ──
   var movs = [], tran = 0;
   if (ventana) {
-    var desdeDia = ventana.desde ? ventana.desde.dia : _expSumarDias(ventana.hasta.dia, -31);
-    var rows = ejecutarConsultaSQL_(_expSqlMovsVentana(codigos, e.almacenes, desdeDia, ventana.hasta.dia, config)) || [];
+    var desdeDia = ventana.desde ? ventana.desde.dia : _expSumarDias_(ventana.hasta.dia, -31);
+    var rows = ejecutarConsultaSQL_(_expSqlMovsVentana_(codigos, e.almacenes, desdeDia, ventana.hasta.dia, config)) || [];
     var porMov = {};
     rows.forEach(function (r) {
       var fecha = String(r.Fecha || ''), conHora = fecha.length >= 19 && fecha.substring(11) !== '00:00:00';
       // Con hora (facturas, devoluciones): estrictamente entre los dos conteos. Sin hora: el día cuenta.
       if (conHora && ((ventana.desde && fecha <= ventana.desde.momento) || fecha > ventana.hasta.momento)) return;
       var k = r.Emp + '|' + r.Mov, x = porMov[k];
-      var q = _expNum(r.q) * (e.factor[cleanID_(r.a)] || 1) * (/^entrada$/i.test(String(r.Accion || '').trim()) ? 1 : -1);
+      var q = _expNum_(r.q) * (e.factor[cleanID_(r.a)] || 1) * (/^entrada$/i.test(String(r.Accion || '').trim()) ? 1 : -1);
       if (!x) x = porMov[k] = { empresa: r.Emp, mov: String(r.Mov), documento: String(r.Doc || '').trim(), dia: String(r.Dia), fecha: fecha, almacen: parseInt(r.Alm, 10),
                                 clase: parseInt(r.Clase, 10), cantidad: 0 };
-      x.cantidad = _expRed(x.cantidad + q);
+      x.cantidad = _expRed_(x.cantidad + q);
     });
     movs = Object.keys(porMov).map(function (k) { return porMov[k]; }).filter(function (m) {
       if (m.clase === 26 && Math.abs(m.cantidad) < EXPEDIENTE_TOL_DIF) { tran++; return false; }
@@ -2969,17 +2969,17 @@ function _expInvestigacion(e) {
   }
 
   // ── La doble facturación del producto ──
-  var ventas = movs.filter(function (m) { return m.clase === 6; }).map(function (m) { return _expDocFactura(m.documento); });
+  var ventas = movs.filter(function (m) { return m.clase === 6; }).map(function (m) { return _expDocFactura_(m.documento); });
   var dobles = { grupos: [], porFactura: {} };
-  try { dobles = _expDobleFacturacion(e.grupo.length ? _expUnicos([e.art].concat(e.grupo)) : [e.art], e.factor, e.almacenes, e.desde, ventas, config); }
+  try { dobles = _expDobleFacturacion_(e.grupo.length ? _expUnicos_([e.art].concat(e.grupo)) : [e.art], e.factor, e.almacenes, e.desde, ventas, config); }
   catch (er) { avisos.push('No se pudo revisar la doble facturación del producto (' + String(er.message).substring(0, 120) + ').'); }
   inv.doble_facturacion = dobles.grupos.map(function (d) {
     var fuera = !ventana ? false : ventana.desde && d.dia < ventana.desde.dia ? 'antes' : d.dia > ventana.hasta.dia ? 'después' : false;
-    var texto = 'El ' + ddmm(d.dia) + ', ' + _expCantLimpia(d.cantidad) + ' ' + _expUnidadDe(unidad, d.cantidad) + (d.salio >= 2 * d.cantidad - EXPEDIENTE_TOL_DIF ? (Math.abs(d.cantidad - 1) < 1e-9 ? ' salió' : ' salieron') + ' dos veces del inventario' : (Math.abs(d.cantidad - 1) < 1e-9 ? ' se facturó' : ' se facturaron') + ' dos veces') +
+    var texto = 'El ' + ddmm(d.dia) + ', ' + _expCantLimpia_(d.cantidad) + ' ' + _expUnidadDe_(unidad, d.cantidad) + (d.salio >= 2 * d.cantidad - EXPEDIENTE_TOL_DIF ? (Math.abs(d.cantidad - 1) < 1e-9 ? ' salió' : ' salieron') + ' dos veces del inventario' : (Math.abs(d.cantidad - 1) < 1e-9 ? ' se facturó' : ' se facturaron') + ' dos veces') +
       ' (facturas ' + d.docs.join(' y ') + ').' + (d.corregida ? ' Se corrigió' + (d.dia_devolucion ? ' el ' + ddmm(d.dia_devolucion) : '') + ' con ' +
       (d.devoluciones.length > 1 ? 'las devoluciones ' + d.devoluciones.slice(0, -1).join(', ') + ' y ' + d.devoluciones[d.devoluciones.length - 1] : d.devoluciones.length ? 'la devolución ' + d.devoluciones[0] : 'su anulación') + '.' +
-      (d.devuelto_de_mas ? ' Se devolvió ' + _expCantLimpia(d.devuelto_de_mas) + ' más de lo repetido: volvió también parte de la venta.' : '')
-      : ' Sigue sin corregir: salió ' + _expCuanto(d.de_mas, unidad) + ' de más.');
+      (d.devuelto_de_mas ? ' Se devolvió ' + _expCantLimpia_(d.devuelto_de_mas) + ' más de lo repetido: volvió también parte de la venta.' : '')
+      : ' Sigue sin corregir: salió ' + _expCuanto_(d.de_mas, unidad) + ' de más.');
     return { dia: d.dia, docs: d.docs, cantidad: d.cantidad, salio: d.salio, devuelto: d.devuelto, de_mas: d.de_mas, corregida: d.corregida, a_medio: d.a_medio,
              fuera_de_ventana: fuera, texto: texto };
   });
@@ -2996,7 +2996,7 @@ function _expInvestigacion(e) {
   (e.fuentes.traslados || []).forEach(function (t) { [t.doc, t.doc_entrada].forEach(function (k) { if (k) trasPor[String(k).trim()] = t; }); });
   var devPor = {};
   (e.fuentes.devoluciones || []).forEach(function (d) { [d.doc, d.devolucion].forEach(function (k) { if (k) devPor[String(k).trim()] = d; }); });
-  var buscar = function (mapa, doc) { return mapa[doc] || mapa[_expDocFactura(doc)] || null; };
+  var buscar = function (mapa, doc) { return mapa[doc] || mapa[_expDocFactura_(doc)] || null; };
   inv.movimientos = movs.map(function (m) {
     var tipo = EXPEDIENTE_TIPO_MOV[m.clase] || 'Movimiento', veredicto = 'Revisar', porque = '', causa = '', quien = '', accion = '', exacta = false;
     var mismoSentido = m.cantidad * s > 0;      // sube el sistema si sobra, baja si falta: va en el otro sentido
@@ -3004,22 +3004,22 @@ function _expInvestigacion(e) {
     if (tipo === 'Compra') {
       var r = recepPor[doc];
       if (r) {
-        var erp = _expNum(r.erp) * (e.factor[cleanID_(r.articulo)] || 1), wms = _expNum(r.wms) * (e.factor[cleanID_(r.articulo)] || 1);
-        var cd = r.conteo_diferencia === null || r.conteo_diferencia === undefined ? null : _expNum(r.conteo_diferencia) * (e.factor[cleanID_(r.articulo)] || 1);
+        var erp = _expNum_(r.erp) * (e.factor[cleanID_(r.articulo)] || 1), wms = _expNum_(r.wms) * (e.factor[cleanID_(r.articulo)] || 1);
+        var cd = r.conteo_diferencia === null || r.conteo_diferencia === undefined ? null : _expNum_(r.conteo_diferencia) * (e.factor[cleanID_(r.articulo)] || 1);
         var esLaPrimera = ventana && (ventana.hasta.raiz === r.tarea || ventana.hasta.conteo === r.tarea);
         var varios = function (q) { return Math.abs(Math.abs(q) - 1) > 1e-9; };
         if (Math.abs(erp - wms) >= EXPEDIENTE_TOL_DIF && (wms - erp) * s > 0) {
-          veredicto = 'Probable'; exacta = true; porque = 'Se registraron ' + _expCantLimpia(erp) + ' y el WMS recibió ' + _expCantLimpia(wms) + '.';
-          causa = (s > 0 ? (varios(wms - erp) ? 'llegaron ' : 'llegó ') : (varios(wms - erp) ? 'faltaron ' : 'faltó ')) + _expCuanto(wms - erp, unidad) + ' ' + (s > 0 ? 'de más con' : 'en') + ' la recepción ' + doc + ' del ' + ddmm(m.dia);
+          veredicto = 'Probable'; exacta = true; porque = 'Se registraron ' + _expCantLimpia_(erp) + ' y el WMS recibió ' + _expCantLimpia_(wms) + '.';
+          causa = (s > 0 ? (varios(wms - erp) ? 'llegaron ' : 'llegó ') : (varios(wms - erp) ? 'faltaron ' : 'faltó ')) + _expCuanto_(wms - erp, unidad) + ' ' + (s > 0 ? 'de más con' : 'en') + ' la recepción ' + doc + ' del ' + ddmm(m.dia);
         } else if (Math.abs(erp - wms) >= EXPEDIENTE_TOL_DIF) {
-          veredicto = 'Descartado'; porque = (wms ? 'Se registraron ' + _expCantLimpia(erp) + ' y el WMS recibió ' + _expCantLimpia(wms) : 'Entró al sistema sin recepción en el WMS') + ': va en el otro sentido.';
+          veredicto = 'Descartado'; porque = (wms ? 'Se registraron ' + _expCantLimpia_(erp) + ' y el WMS recibió ' + _expCantLimpia_(wms) : 'Entró al sistema sin recepción en el WMS') + ': va en el otro sentido.';
         } else if ((cd !== null && cd * s > EXPEDIENTE_TOL_DIF) || esLaPrimera) {
           veredicto = 'Probable';
-          porque = 'Se registraron ' + _expCantLimpia(erp) + ' y el WMS recibió ' + _expCantLimpia(wms) + (cd !== null && Math.abs(cd) >= EXPEDIENTE_TOL_DIF ? ', pero el conteo de la recepción dio ' + _expSigno(cd) : '') +
+          porque = 'Se registraron ' + _expCantLimpia_(erp) + ' y el WMS recibió ' + _expCantLimpia_(wms) + (cd !== null && Math.abs(cd) >= EXPEDIENTE_TOL_DIF ? ', pero el conteo de la recepción dio ' + _expSigno_(cd) : '') +
             (esLaPrimera ? '; desde ese conteo la diferencia no se ha ido' : '') + '. Se confirma con el conduce del proveedor.';
-          causa = (s > 0 ? 'llegó mercancía de más con' : 'faltó mercancía en') + ' la recepción ' + doc + ' del ' + ddmm(m.dia) + (cd !== null && Math.abs(cd) >= EXPEDIENTE_TOL_DIF ? ' (al contarla dio ' + _expSigno(cd) + ')' : '');
+          causa = (s > 0 ? 'llegó mercancía de más con' : 'faltó mercancía en') + ' la recepción ' + doc + ' del ' + ddmm(m.dia) + (cd !== null && Math.abs(cd) >= EXPEDIENTE_TOL_DIF ? ' (al contarla dio ' + _expSigno_(cd) + ')' : '');
         } else {
-          veredicto = 'Descartado'; porque = 'Se registraron ' + _expCantLimpia(erp) + ' y el WMS contó ' + _expCantLimpia(wms) + ' al recibir. Cuadra.';
+          veredicto = 'Descartado'; porque = 'Se registraron ' + _expCantLimpia_(erp) + ' y el WMS contó ' + _expCantLimpia_(wms) + ' al recibir. Cuadra.';
         }
         if (veredicto === 'Probable') { quien = 'Compras'; accion = 'Pedir el conduce del proveedor de la recepción ' + doc + '. Si confirma la diferencia, corregir la entrada.'; }
       } else if (s < 0) {
@@ -3028,17 +3028,17 @@ function _expInvestigacion(e) {
         quien = 'Compras'; accion = 'Confirmar con el almacén si la mercancía de la compra ' + doc + ' llegó.';
       } else { veredicto = 'Descartado'; porque = 'Va en el otro sentido: una entrada no deja sobrante en el sistema.'; }
     } else if (tipo === 'Venta') {
-      var fd = _expDocFactura(doc), fx = dobles.porFactura[fd], dd = dobleDe[fd];
+      var fd = _expDocFactura_(doc), fx = dobles.porFactura[fd], dd = dobleDe[fd];
       if (dd && !dd.corregida && s > 0) {
         veredicto = 'Probable'; exacta = true; porque = 'Es una de las facturas repetidas: ' + dd.texto;
         causa = 'la factura ' + fd + ' sacó del inventario lo mismo que la ' + dd.docs.filter(function (x) { return x !== fd; }).join(', ');
         quien = 'Ventas'; accion = 'Hacer la devolución de la factura ' + fd + '.';
       } else if (fx && Math.abs(fx.kardex - fx.cantidad) >= EXPEDIENTE_TOL_DIF && (fx.kardex - fx.cantidad) * s > 0) {
-        veredicto = 'Probable'; exacta = true; porque = 'Se facturaron ' + _expCantLimpia(fx.cantidad) + ' y el kardex sacó ' + _expCantLimpia(fx.kardex) + '.';
-        causa = 'la factura ' + fd + ' sacó del kardex ' + _expCuanto(fx.kardex - fx.cantidad, unidad) + ' más de lo facturado';
+        veredicto = 'Probable'; exacta = true; porque = 'Se facturaron ' + _expCantLimpia_(fx.cantidad) + ' y el kardex sacó ' + _expCantLimpia_(fx.kardex) + '.';
+        causa = 'la factura ' + fd + ' sacó del kardex ' + _expCuanto_(fx.kardex - fx.cantidad, unidad) + ' más de lo facturado';
         quien = 'Ventas'; accion = 'Revisar la factura ' + fd + ' con Contabilidad: el kardex no es lo facturado.';
       } else if (fx) {
-        veredicto = 'Descartado'; porque = 'Se facturaron ' + _expCantLimpia(fx.cantidad) + ' y el kardex sacó ' + _expCantLimpia(fx.kardex) + (fx.pedido ? '. Del pedido ' + fx.pedido : '') + '.';
+        veredicto = 'Descartado'; porque = 'Se facturaron ' + _expCantLimpia_(fx.cantidad) + ' y el kardex sacó ' + _expCantLimpia_(fx.kardex) + (fx.pedido ? '. Del pedido ' + fx.pedido : '') + '.';
       } else { veredicto = 'Descartado'; porque = 'Una salida normal de venta.'; }
     } else if (tipo === 'Traslado') {
       var t = buscar(trasPor, doc);
@@ -3049,15 +3049,15 @@ function _expInvestigacion(e) {
       if (dv && dv.bandera) { veredicto = 'Revisar'; porque = String(dv.bandera); quien = 'Ventas'; accion = 'Revisar la devolución ' + doc + '.'; }
       else { veredicto = 'Descartado'; porque = mismoSentido ? 'Va en el otro sentido.' : 'Reingresó lo devuelto.'; }
     } else if ((tipo === 'Ajuste' || tipo === 'Toma física') && ventana && ventana.desde && !ventana.desde.cuadro && m.dia >= ventana.desde.dia &&
-               _expDias(ventana.desde.dia, m.dia) <= EXPEDIENTE_DIAS_PAR && Math.abs(m.cantidad - ventana.desde.diferencia) < EXPEDIENTE_TOL_DIF) {
-      veredicto = 'Descartado'; porque = 'Es el ajuste que cerró el conteo del ' + ddmm(ventana.desde.dia) + ' (' + _expSigno(ventana.desde.diferencia) + ').';
+               _expDias_(ventana.desde.dia, m.dia) <= EXPEDIENTE_DIAS_PAR && Math.abs(m.cantidad - ventana.desde.diferencia) < EXPEDIENTE_TOL_DIF) {
+      veredicto = 'Descartado'; porque = 'Es el ajuste que cerró el conteo del ' + ddmm(ventana.desde.dia) + ' (' + _expSigno_(ventana.desde.diferencia) + ').';
     } else if (tipo === 'Ajuste' || tipo === 'Toma física' || tipo === 'Avería') {
-      if (!mismoSentido) { veredicto = 'Revisar'; porque = 'Un ' + tipo.toLowerCase() + ' de ' + _expSigno(m.cantidad) + ' en la ventana: si fue de más, explica la diferencia.'; quien = 'Inventario'; accion = 'Revisar el ' + tipo.toLowerCase() + ' ' + doc + ' con quien lo hizo.'; }
+      if (!mismoSentido) { veredicto = 'Revisar'; porque = 'Un ' + tipo.toLowerCase() + ' de ' + _expSigno_(m.cantidad) + ' en la ventana: si fue de más, explica la diferencia.'; quien = 'Inventario'; accion = 'Revisar el ' + tipo.toLowerCase() + ' ' + doc + ' con quien lo hizo.'; }
       else { veredicto = 'Descartado'; porque = 'Va en el otro sentido.'; }
     } else if (tipo === 'Tránsito de ruta') {
       veredicto = 'Revisar'; porque = 'Un tránsito de ruta con cantidad: el envío ' + doc + ' puede no haberse cargado.'; quien = 'Despacho'; accion = 'Confirmar si el envío ' + doc + ' salió.';
-    } else { veredicto = 'Revisar'; porque = 'Un movimiento de ' + _expSigno(m.cantidad) + ' que no es compra, venta, traslado ni ajuste.'; }
-    return { dia: m.dia, fecha: m.fecha, tipo: tipo, doc: tipo === 'Venta' ? _expDocFactura(doc) : doc, almacen: m.almacen, empresa: m.empresa, cantidad: m.cantidad,
+    } else { veredicto = 'Revisar'; porque = 'Un movimiento de ' + _expSigno_(m.cantidad) + ' que no es compra, venta, traslado ni ajuste.'; }
+    return { dia: m.dia, fecha: m.fecha, tipo: tipo, doc: tipo === 'Venta' ? _expDocFactura_(doc) : doc, almacen: m.almacen, empresa: m.empresa, cantidad: m.cantidad,
              veredicto: veredicto, porque: porque, causa: causa, quien: quien, accion: accion, exacta: exacta };
   });
 
@@ -3088,13 +3088,13 @@ function _expInvestigacion(e) {
   // ── Antecedentes ──
   var recs = linea.filter(function (c) { return c.tipo === 'REC' && c.diferencia * s > EXPEDIENTE_TOL_DIF; });
   if (hayDif && recs.length >= 2) {
-    var provs = _expUnicos((e.fuentes.recepciones || []).filter(function (x) { return x.conteo_diferencia !== null && x.conteo_diferencia !== undefined && _expNum(x.conteo_diferencia) * s > EXPEDIENTE_TOL_DIF; })
+    var provs = _expUnicos_((e.fuentes.recepciones || []).filter(function (x) { return x.conteo_diferencia !== null && x.conteo_diferencia !== undefined && _expNum_(x.conteo_diferencia) * s > EXPEDIENTE_TOL_DIF; })
       .map(function (x) { return String(x.proveedor || '').trim(); }).filter(Boolean));
-    inv.antecedentes.push('Los conteos de recepción dieron ' + deMasMenos + ' ' + recs.length + ' veces: ' + recs.map(function (c) { return ddmm(c.dia) + ' ' + _expSigno(c.diferencia); }).join(' · ') + '.' +
+    inv.antecedentes.push('Los conteos de recepción dieron ' + deMasMenos + ' ' + recs.length + ' veces: ' + recs.map(function (c) { return ddmm(c.dia) + ' ' + _expSigno_(c.diferencia); }).join(' · ') + '.' +
       (provs.length === 1 ? ' Todas son del mismo proveedor.' : ''));
   }
   (e.A || []).filter(function (r) { return r.codigo === e.art && hayDif && r.firmada * s > 0 && (!ventana || r.fecha < (ventana.desde ? ventana.desde.dia : ventana.hasta.dia)); }).slice(-3).forEach(function (r) {
-    inv.antecedentes.push('En ' + _expMes(r.fecha) + ' ya se ajustó ' + _expSigno(r.firmada) + ' (' + (r.claseMov === 8 || r.claseMov === 9 ? 'toma física' : 'transacción') + ' ' + r.doc + ')' +
+    inv.antecedentes.push('En ' + _expMes_(r.fecha) + ' ya se ajustó ' + _expSigno_(r.firmada) + ' (' + (r.claseMov === 8 || r.claseMov === 9 ? 'toma física' : 'transacción') + ' ' + r.doc + ')' +
       (/compra|recepci|proveedor|conduce/i.test(r.obs) ? ' y quien lo hizo escribió que surgió en una compra.' : '.'));
   });
 
@@ -3104,8 +3104,8 @@ function _expInvestigacion(e) {
     var llegados = [];
     try {
       var dpeA = e.almacenes.length ? e.almacenes.filter(function (a) { return a !== 102; }) : null, optA = e.almacenes.length ? e.almacenes.filter(function (a) { return a === 102; }) : null;
-      if (!dpeA || dpeA.length) llegados = llegados.concat(ejecutarConsultaSQL_(_expSqlAjustesDesde(config.dbDpe, codigos, dpeA, ultimo.dia)) || []);
-      if (!optA || optA.length) llegados = llegados.concat(ejecutarConsultaSQL_(_expSqlAjustesDesde(config.dbSic, codigos, optA, ultimo.dia)) || []);
+      if (!dpeA || dpeA.length) llegados = llegados.concat(ejecutarConsultaSQL_(_expSqlAjustesDesde_(config.dbDpe, codigos, dpeA, ultimo.dia)) || []);
+      if (!optA || optA.length) llegados = llegados.concat(ejecutarConsultaSQL_(_expSqlAjustesDesde_(config.dbSic, codigos, optA, ultimo.dia)) || []);
     } catch (er) { avisos.push('No se pudo revisar si el ajuste del WMS llegó al SIC (' + String(er.message).substring(0, 120) + ').'); llegados = null; }
     if (llegados) {
       var enSentido = llegados.filter(function (r) { return (/^entrada$/i.test(String(r.Accion || '').trim()) ? 1 : -1) * ultimo.diferencia > 0; });
@@ -3132,7 +3132,7 @@ function _expInvestigacion(e) {
   if (hayDif && recs.length >= EXPEDIENTE_RECURRENTE && probables.some(function (m) { return m.tipo === 'Compra'; })) {
     inv.acciones.push({ quien: 'Compras', texto: 'Con el proveedor: la diferencia se repite en sus entregas; acordar cómo se registra.' });
   }
-  var frase = !hayDif ? 'El último conteo cuadró' : (s > 0 ? 'Sobra ' : 'Falta ') + _expCantLimpia(Math.abs(D)) + ' ' + _expUnidadDe(unidad, D);
+  var frase = !hayDif ? 'El último conteo cuadró' : (s > 0 ? 'Sobra ' : 'Falta ') + _expCantLimpia_(Math.abs(D)) + ' ' + _expUnidadDe_(unidad, D);
   var estado, detalle;
   if (!hayDif) { estado = 'sin diferencia'; detalle = 'No hay diferencia que explicar.'; }
   else if (ventana) {
@@ -3154,7 +3154,7 @@ function _expInvestigacion(e) {
 }
 
 
-function _expFechaISO(v) {
+function _expFechaISO_(v) {
   if (!v) return null;
   var s = String(v).substring(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
@@ -3174,20 +3174,20 @@ function getReporteExpediente_(filtros) {
 
   var pedido = cleanID_(filtros.articuloId);
   if (!pedido) return vacio('Escriba el código del artículo en el filtro de artículo y vuelva a generar.');
-  var ficha = _expFicha(pedido, config);
+  var ficha = _expFicha_(pedido, config);
   if (!ficha) return vacio('El artículo ' + pedido + ' no existe en el catálogo del ERP. Los códigos son de 12 dígitos.');
 
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
-  var hasta = _expFechaISO(filtros.fechaFin) || hoy;
-  var desde = _expFechaISO(filtros.fechaInicio) || (hasta.substring(0, 4) + '-01-01');
+  var hasta = _expFechaISO_(filtros.fechaFin) || hoy;
+  var desde = _expFechaISO_(filtros.fechaInicio) || (hasta.substring(0, 4) + '-01-01');
   if (desde > hasta) { var t = desde; desde = hasta; hasta = t; avisos.push('El rango estaba al revés y se invirtió.'); }
-  var almacenes = _expAlmacenes(filtros.sucursal, avisos);
+  var almacenes = _expAlmacenes_(filtros.sucursal, avisos);
 
   // Capa 0.5: si el código es dependiente, el kardex está en su master.
   var art = ficha.codigo, homologacion = null;
-  var hom = _expMaster(art, config);
+  var hom = _expMaster_(art, config);
   if (hom) {
-    var fm = _expFicha(hom.master, config);
+    var fm = _expFicha_(hom.master, config);
     homologacion = { original: art, master: hom.master, master_nombre: fm ? fm.nombre : '', factor: hom.factor, niveles: hom.niveles, unidad_original: ficha.unidad };
     art = hom.master;
     if (fm) ficha = fm;
@@ -3196,7 +3196,7 @@ function getReporteExpediente_(filtros) {
   }
 
   // La familia (prefijo + subclase) y el grupo del master, antes que los conteos: el cruce del conteo los necesita.
-  var fg = _expFamiliaYGrupo(art, config), familia = fg.familia, grupo = fg.grupo;
+  var fg = _expFamiliaYGrupo_(art, config), familia = fg.familia, grupo = fg.grupo;
   var famSet = {}; familia.forEach(function (c) { famSet[c] = 1; });
   if (fg.subclase.articulos && !fg.subclase.usada) {
     avisos.push('La subclase ' + (fg.subclase.nombre || '') + ' tiene ' + fg.subclase.articulos + ' artículos: es un rubro, no un grupo de gemelos, ' +
@@ -3205,16 +3205,16 @@ function getReporteExpediente_(filtros) {
 
   // La diferencia: tecleada (con o sin las otras líneas del mismo conteo) o la del último conteo del WMS.
   var conteos = [];
-  try { conteos = _expConteosWMS([ficha.codigo, pedido], almacenes, hasta); }
+  try { conteos = _expConteosWMS_([ficha.codigo, pedido], almacenes, hasta); }
   catch (e) { avisos.push('No se pudieron leer los conteos del WMS: ' + e.message); }
   var diferencia = null, origenDif = '', fechaConteo = hasta, difEnMaster = false, conteoUsado = '', usado = null;
-  var tecleo = _expLeerOtras([filtros.diferencia, filtros.otras].filter(function (x) { return x !== undefined && x !== null; }).join(' ; '));
+  var tecleo = _expLeerOtras_([filtros.diferencia, filtros.otras].filter(function (x) { return x !== undefined && x !== null; }).join(' ; '));
   var propios = [ficha.codigo, pedido].concat(homologacion ? [homologacion.original] : []);
   if (tecleo.diferencia === null) {
-    var propia = tecleo.otras.filter(function (o) { return _expMismoCodigo(o.codigo, propios); })[0];
+    var propia = tecleo.otras.filter(function (o) { return _expMismoCodigo_(o.codigo, propios); })[0];
     if (propia) tecleo.diferencia = propia.diferencia;
   }
-  var otrasTecleadas = tecleo.otras.filter(function (o) { return !_expMismoCodigo(o.codigo, propios); });
+  var otrasTecleadas = tecleo.otras.filter(function (o) { return !_expMismoCodigo_(o.codigo, propios); });
   if (tecleo.diferencia !== null) {
     diferencia = tecleo.diferencia; origenDif = 'digitada';
   } else {
@@ -3225,14 +3225,14 @@ function getReporteExpediente_(filtros) {
     if (elegido && Math.abs(elegido.diferencia) > 0) {
       usado = elegido; diferencia = elegido.diferencia; conteoUsado = elegido.conteo;
       origenDif = (elegido.origen === 'recepción' ? 'auditoría de existencia en la recepción ' : 'conteo ') + elegido.conteo + ' del ' +
-                  _expDdMmAaaa(elegido.fecha) + (elegido.en_curso ? ' (en curso, sin cerrar)' : '');
+                  _expDdMmAaaa_(elegido.fecha) + (elegido.en_curso ? ' (en curso, sin cerrar)' : '');
       if (elegido.fecha && elegido.fecha < hasta) { hasta = elegido.fecha; fechaConteo = elegido.fecha; }
       // Si se contó el master, la diferencia ya viene en unidades de master.
       difEnMaster = elegido.codigo === ficha.codigo;
     } else if (elegido) {
       var previo = vigentes.filter(function (c) { return c !== elegido && Math.abs(c.diferencia) > 0; })[0];
-      avisos.push('El último conteo del artículo (' + elegido.conteo + ', ' + _expDdMmAaaa(elegido.fecha) + ') cuadró: no hay diferencia que explicar.' +
-                  (previo ? ' El anterior con diferencia fue ' + previo.conteo + ' (' + _expDdMmAaaa(previo.fecha) + ', ' + _expCant(previo.diferencia) +
+      avisos.push('El último conteo del artículo (' + elegido.conteo + ', ' + _expDdMmAaaa_(elegido.fecha) + ') cuadró: no hay diferencia que explicar.' +
+                  (previo ? ' El anterior con diferencia fue ' + previo.conteo + ' (' + _expDdMmAaaa_(previo.fecha) + ', ' + _expCant_(previo.diferencia) +
                             '): use «Usar» en la tabla de conteos para investigarlo.' : '') +
                   ' Si contó después fuera del WMS, teclee la diferencia al generar.');
     } else {
@@ -3247,8 +3247,8 @@ function getReporteExpediente_(filtros) {
     if (Math.abs(conv - Math.round(conv)) > 1e-9) {
       var enteros = conv < 0 ? Math.ceil(conv) : Math.floor(conv);
       desglose = { masters_enteros: enteros, unidades_sueltas: Math.round((conv - enteros) / homologacion.factor * 1000) / 1000 };
-      avisos.push('La diferencia convertida a master es ' + _expCant(conv, 4) + ': una fracción de master no se puede ajustar. ' +
-                  'Iría en dos partes: ' + _expCant(enteros, 0) + ' en el master y ' + _expCant(desglose.unidades_sueltas) + ' ' +
+      avisos.push('La diferencia convertida a master es ' + _expCant_(conv, 4) + ': una fracción de master no se puede ajustar. ' +
+                  'Iría en dos partes: ' + _expCant_(enteros, 0) + ' en el master y ' + _expCant_(desglose.unidades_sueltas) + ' ' +
                   homologacion.unidad_original + ' en el dependiente.');
     }
     diferencia = conv;
@@ -3258,12 +3258,12 @@ function getReporteExpediente_(filtros) {
   var lineasConteo = [], origenLineas = '';
   if (otrasTecleadas.length) { lineasConteo = otrasTecleadas; origenLineas = 'tecleadas'; }
   else if (conteoUsado) {
-    try { lineasConteo = _expLineasConteo(conteoUsado); origenLineas = conteoUsado; }
+    try { lineasConteo = _expLineasConteo_(conteoUsado); origenLineas = conteoUsado; }
     catch (e) { avisos.push('No se pudieron leer las otras líneas del conteo: ' + e.message); }
   }
   var lote = { fichas: {}, alias: {} };
   if (lineasConteo.length) {
-    try { lote = _expFichasLote(lineasConteo.map(function (l) { return l.codigo; }), config); }
+    try { lote = _expFichasLote_(lineasConteo.map(function (l) { return l.codigo; }), config); }
     catch (e) { avisos.push('No se pudo leer el catálogo de las otras líneas: ' + e.message); }
     lineasConteo = lineasConteo.map(function (l) { var c = lote.alias[cleanID_(l.codigo)] || cleanID_(l.codigo); var x = {}; Object.keys(l).forEach(function (k) { x[k] = l[k]; }); x.codigo = c; return x; });
     var noExisten = lineasConteo.filter(function (l) { return origenLineas === 'tecleadas' && !lote.fichas[l.codigo]; }).map(function (l) { return l.codigo; });
@@ -3271,23 +3271,23 @@ function getReporteExpediente_(filtros) {
   }
   // Los socios de la matriz de cruces también cuentan dentro del mismo conteo, aunque sean de otra familia.
   var matriz = [];
-  try { matriz = _expLeerCruces(art); } catch (e) { avisos.push('No se pudo leer la matriz de cruces (' + e.message + ').'); }
+  try { matriz = _expLeerCruces_(art); } catch (e) { avisos.push('No se pudo leer la matriz de cruces (' + e.message + ').'); }
   var setCruce = {}; Object.keys(famSet).forEach(function (c) { setCruce[c] = 1; });
   matriz.forEach(function (m) {
     // En la matriz el código va como se tecleó: 1015030001 es el 001015030001 del catálogo.
     var pad = /^\d+$/.test(m.socio) && m.socio.length < 12 ? ('000000000000' + m.socio).slice(-12) : m.socio;
     [m.socio, pad].forEach(function (c) { if (!setCruce[c]) setCruce[c] = 'matriz'; });
   });
-  var cruce = _expCrucesConteo(art, diferencia, ficha.unidad, lineasConteo, setCruce, lote.fichas,
+  var cruce = _expCrucesConteo_(art, diferencia, ficha.unidad, lineasConteo, setCruce, lote.fichas,
                                origenLineas === 'tecleadas' ? 'conteo tecleado' : conteoUsado, fechaConteo);
   cruce.origen = origenLineas;
 
   // Los ajustes de la familia en las dos bases. La prueba de pares agrupa por
   // familia: los hermanos que entran por la subclase llevan la misma etiqueta.
-  var A = _expLeerERP(desde, hasta, familia, almacenes, config, avisos);
+  var A = _expLeerERP_(desde, hasta, familia, almacenes, config, avisos);
   var etiqueta = art.substring(0, EXPEDIENTE_NIVEL_FAMILIA);
   A.forEach(function (r) { if (famSet[r.codigo]) r.familia = etiqueta; });
-  var ev = _expEvidencia(A);
+  var ev = _expEvidencia_(A);
 
   // El cerco transaccional. Una fuente que falla no tumba el expediente.
   var fuente = function (nombre, fn) {
@@ -3295,12 +3295,12 @@ function getReporteExpediente_(filtros) {
   };
   var fuentes = {};
   fuentes.traslados = fuente('los traslados', function () {
-    return _expTraslados(ejecutarConsultaSQL_(_expSqlTraslados(desde, hasta, grupo, config)) || [], fg, almacenes, desde, fechaConteo, hoy);
+    return _expTraslados_(ejecutarConsultaSQL_(_expSqlTraslados_(desde, hasta, grupo, config)) || [], fg, almacenes, desde, fechaConteo, hoy);
   }) || [];
   fuentes.devoluciones = fuente('las devoluciones', function () {
-    return _expDevoluciones(ejecutarConsultaSQL_(_expSqlDevoluciones(desde, hasta, grupo, almacenes, config)) || [], fechaConteo);
+    return _expDevoluciones_(ejecutarConsultaSQL_(_expSqlDevoluciones_(desde, hasta, grupo, almacenes, config)) || [], fechaConteo);
   }) || [];
-  var pkRows = fuente('los packing', function () { return ejecutarConsultaSQL_(_expSqlPacking(desde, hasta, grupo, almacenes, config)) || []; }) || [];
+  var pkRows = fuente('los packing', function () { return ejecutarConsultaSQL_(_expSqlPacking_(desde, hasta, grupo, almacenes, config)) || []; }) || [];
   var alms = {}, desdeMov = desde;
   (almacenes.length ? almacenes : [101, 102, 202, 203]).forEach(function (a) { alms[a] = 1; });
   pkRows.forEach(function (r) {
@@ -3319,26 +3319,26 @@ function getReporteExpediente_(filtros) {
     if (aud) { saldos = aud.resultado; historia = aud.historia; }
   }
   if (!historia) historia = fuente('la existencia histórica', function () {
-    return _expHistoria(ejecutarConsultaSQL_(_expSqlHistoria(art, grupo, Object.keys(alms).map(Number), desdeMov, config)) || []);
+    return _expHistoria_(ejecutarConsultaSQL_(_expSqlHistoria_(art, grupo, Object.keys(alms).map(Number), desdeMov, config)) || []);
   });
-  fuentes.packing = _expPacking(pkRows, fg, historia);
+  fuentes.packing = _expPacking_(pkRows, fg, historia);
   // Lo cargado sin factura puede ser el mismo camión contado dos veces: se busca el gemelo.
   var candidatos = fuentes.packing.filter(function (p) { return p.lectura === 'SIN FACTURA' && p.cliente && p.fecha_pedido; })
     .map(function (p) { return { empresa: p.empresa, pedido: p.pedido, codigo: p.codigo, cliente: p.cliente, fecha: p.fecha_pedido }; });
   if (candidatos.length) {
     fuente('los pedidos gemelos del packing', function () {
-      return _expMarcarDuplicados(fuentes.packing, ejecutarConsultaSQL_(_expSqlGemelos(candidatos, config)) || []);
+      return _expMarcarDuplicados_(fuentes.packing, ejecutarConsultaSQL_(_expSqlGemelos_(candidatos, config)) || []);
     });
   }
   var existenciaConteo = null;
   if (historia) {
-    existenciaConteo = _expRed((almacenes.length ? almacenes : historia.almacenes)
+    existenciaConteo = _expRed_((almacenes.length ? almacenes : historia.almacenes)
       .reduce(function (s, a) { return s + historia.alCierre(a, fechaConteo); }, 0));
   }
-  fuentes.ventas = fuente('las ventas', function () { return _expVentas(ejecutarConsultaSQL_(_expSqlVentas(desde, hasta, grupo, almacenes, config)) || []); }) || [];
-  fuentes.recepciones = fuente('las recepciones', function () { return _expRecepciones(fg, almacenes, desde, fechaConteo, hoy, config); }) || [];
+  fuentes.ventas = fuente('las ventas', function () { return _expVentas_(ejecutarConsultaSQL_(_expSqlVentas_(desde, hasta, grupo, almacenes, config)) || []); }) || [];
+  fuentes.recepciones = fuente('las recepciones', function () { return _expRecepciones_(fg, almacenes, desde, fechaConteo, hoy, config); }) || [];
   fuentes.rutas = fuente('los tránsitos de ruta', function () {
-    return _expRuta(ejecutarConsultaSQL_(_expSqlRuta(desde, fechaConteo, grupo, almacenes, config)) || [], fg, almacenes, fechaConteo);
+    return _expRuta_(ejecutarConsultaSQL_(_expSqlRuta_(desde, fechaConteo, grupo, almacenes, config)) || [], fg, almacenes, fechaConteo);
   }) || [];
 
   fuentes.episodios = saldos ? saldos.episodios : [];
@@ -3351,44 +3351,44 @@ function getReporteExpediente_(filtros) {
       var teoM = usado.teorico * (fg.factor[usado.codigo] || 1), jz = historia.juzgarFoto(teoM, almCu, usado.fecha);
       if (jz.estado === 'no cuadra') {
         var cercano = Math.abs(teoM - jz.inicio) <= Math.abs(teoM - jz.cierre) ? jz.inicio : jz.cierre;
-        fuentes.teorico_descuadrado = { conteo: usado.conteo, dia: usado.fecha, teorico: _expRed(teoM), kardex: _expRed(cercano), efecto: _expRed(teoM - cercano) };
+        fuentes.teorico_descuadrado = { conteo: usado.conteo, dia: usado.fecha, teorico: _expRed_(teoM), kardex: _expRed_(cercano), efecto: _expRed_(teoM - cercano) };
       }
     }
   }
-  var extras = _expHipotesisCerco(fuentes, diferencia, fechaConteo, existenciaConteo, ficha.unidad);
+  var extras = _expHipotesisCerco_(fuentes, diferencia, fechaConteo, existenciaConteo, ficha.unidad);
   if (cruce.hipotesis) extras = extras.concat([cruce.hipotesis]);
-  var exp = _expExpediente(art, A, ev.pruebas, diferencia, extras);
+  var exp = _expExpediente_(art, A, ev.pruebas, diferencia, extras);
 
   // Si no cierra dentro de la familia, se busca en la matriz de cruces.
   var cruceMatriz = { hipotesis: [], evaluados: [] };
   if (matriz.length && diferencia) {
     cruceMatriz = fuente('los conteos de los códigos cruzados', function () {
-      var cs = _expConteosWMS(matriz.map(function (m) { return m.socio; }), almacenes, null, 200).filter(function (c) { return !c.reemplazado_por; });
-      return _expHipotesisCruce(matriz, cs, diferencia, fechaConteo);
+      var cs = _expConteosWMS_(matriz.map(function (m) { return m.socio; }), almacenes, null, 200).filter(function (c) { return !c.reemplazado_por; });
+      return _expHipotesisCruce_(matriz, cs, diferencia, fechaConteo);
     }) || cruceMatriz;
     // Socios sin conteo cercano: se buscan los ajustes que les hicieron en sentido contrario.
     var sinConteo = cruceMatriz.evaluados.filter(function (e) { return e.lectura === 'sin conteo cercano'; }).map(function (e) { return e.socio; });
     if (sinConteo.length) {
       var porAjuste = fuente('los ajustes de los códigos cruzados', function () {
-        return _expCruceAjustes(matriz, ejecutarConsultaSQL_(_expSqlAjustesSocios(sinConteo, almacenes, desde, fechaConteo, config)) || [],
+        return _expCruceAjustes_(matriz, ejecutarConsultaSQL_(_expSqlAjustesSocios_(sinConteo, almacenes, desde, fechaConteo, config)) || [],
                                 diferencia, fechaConteo, cruceMatriz.evaluados);
       });
-      if (porAjuste && porAjuste.length) cruceMatriz.hipotesis = _expMejorCruce(cruceMatriz.hipotesis.concat(porAjuste), diferencia);
+      if (porAjuste && porAjuste.length) cruceMatriz.hipotesis = _expMejorCruce_(cruceMatriz.hipotesis.concat(porAjuste), diferencia);
     }
     var cierraEnFamilia = exp.principal.causa !== EXPEDIENTE_SIN_CAUSA && exp.principal.confianza !== 'Bajo';
     // El cruce del mismo conteo ya incluyó a los socios de la matriz: no se cuentan dos veces.
     if (cruce.hipotesis) cruceMatriz.hipotesis = [];
-    if (cruceMatriz.hipotesis.length && !cierraEnFamilia) exp = _expExpediente(art, A, ev.pruebas, diferencia, extras.concat(cruceMatriz.hipotesis));
+    if (cruceMatriz.hipotesis.length && !cierraEnFamilia) exp = _expExpediente_(art, A, ev.pruebas, diferencia, extras.concat(cruceMatriz.hipotesis));
   }
   var candidatos = fuente('los candidatos a cruce', function () {
-    return _expCandidatosCruce(art, diferencia, lineasConteo, A, matriz, famSet);
+    return _expCandidatosCruce_(art, diferencia, lineasConteo, A, matriz, famSet);
   }) || [];
 
-  var v = diferencia !== null ? _expVerificar(exp, A, fechaConteo) : null;
-  var cierre = _expCierre(v, exp, art, hoy);
-  var acciones = fuente('las acciones registradas', function () { return _expLeerAcciones(art); }) || [];
-  var fiabilidad = _expFiabilidad(A, art);
-  var narrativa = _expNarrativa(v, ficha.nombre, ficha.unidad);
+  var v = diferencia !== null ? _expVerificar_(exp, A, fechaConteo) : null;
+  var cierre = _expCierre_(v, exp, art, hoy);
+  var acciones = fuente('las acciones registradas', function () { return _expLeerAcciones_(art); }) || [];
+  var fiabilidad = _expFiabilidad_(A, art);
+  var narrativa = _expNarrativa_(v, ficha.nombre, ficha.unidad);
   if (narrativa.problemas.length) avisos.push('Redacción retenida: ' + narrativa.problemas.join('; '));
 
   // La diferencia real: lo que queda después del cruce se investiga aparte, con el mismo motor.
@@ -3396,42 +3396,42 @@ function getReporteExpediente_(filtros) {
   if (cruce.hipotesis) {
     residuo = { diferencia: cruce.residuo, cubierto: cruce.cubierto, neto_familia: cruce.neto_familia, 'RD$ residuo': Math.round(cruce.residuo * ficha['RD$ costo']) };
     if (Math.abs(cruce.residuo) >= EXPEDIENTE_TOL_RESIDUO) {
-      var expR = _expExpediente(art, A, ev.pruebas, cruce.residuo, _expHipotesisCerco(fuentes, cruce.residuo, fechaConteo, existenciaConteo, ficha.unidad));
-      var vR = _expVerificar(expR, A, fechaConteo), nR = _expNarrativa(vR, ficha.nombre, ficha.unidad);
+      var expR = _expExpediente_(art, A, ev.pruebas, cruce.residuo, _expHipotesisCerco_(fuentes, cruce.residuo, fechaConteo, existenciaConteo, ficha.unidad));
+      var vR = _expVerificar_(expR, A, fechaConteo), nR = _expNarrativa_(vR, ficha.nombre, ficha.unidad);
       if (nR.problemas.length) avisos.push('Redacción del residuo retenida: ' + nR.problemas.join('; '));
-      residuo.hipotesis = expR.hipotesis; residuo.veredicto = vR; residuo.narrativa = nR; residuo.cierre = _expCierre(vR, expR, art, hoy);
+      residuo.hipotesis = expR.hipotesis; residuo.veredicto = vR; residuo.narrativa = nR; residuo.cierre = _expCierre_(vR, expR, art, hoy);
     }
   }
 
   // Lo que el conteo no puede ser: fracciones de un artículo que nunca se fraccionó.
-  var codsFr = _expUnicos([art].concat(cruce.lineas.map(function (l) { return l.codigo; })));
+  var codsFr = _expUnicos_([art].concat(cruce.lineas.map(function (l) { return l.codigo; })));
   var fr = fuente('el historial de fracciones', function () {
-    return _expFracciones(ejecutarConsultaSQL_(_expSqlFracciones(codsFr, almacenes, _expSumarDias(hasta, -365), hasta, config)) || []);
+    return _expFracciones_(ejecutarConsultaSQL_(_expSqlFracciones_(codsFr, almacenes, _expSumarDias_(hasta, -365), hasta, config)) || []);
   }) || {};
-  var fisicoArt = usado ? usado.fisico * (fg.factor[usado.codigo] || 1) : (existenciaConteo !== null && diferencia !== null ? _expRed(existenciaConteo + diferencia) : null);
-  var fracciones = { articulo: _expFraccionImposible(fisicoArt, fr[art]), fisico: fisicoArt, historia: fr[art] || null };
+  var fisicoArt = usado ? usado.fisico * (fg.factor[usado.codigo] || 1) : (existenciaConteo !== null && diferencia !== null ? _expRed_(existenciaConteo + diferencia) : null);
+  var fracciones = { articulo: _expFraccionImposible_(fisicoArt, fr[art]), fisico: fisicoArt, historia: fr[art] || null };
   if (fracciones.articulo) {
-    avisos.push('El conteo deja un físico de ' + _expNum(fisicoArt, 3) + ' ' + _expUnidades(ficha.unidad) + ', con fracción, y en el ERP este artículo no se ha movido en fracciones en el último año (' +
+    avisos.push('El conteo deja un físico de ' + _expNum_(fisicoArt, 3) + ' ' + _expUnidades_(ficha.unidad) + ', con fracción, y en el ERP este artículo no se ha movido en fracciones en el último año (' +
                 fr[art].movs + ' movimientos, todos enteros). Una fracción de esa unidad no existe: revise la conversión de la planilla (sueltos divididos entre un factor que no aplica) antes de ajustar.');
   }
   cruce.lineas.forEach(function (l) {
-    var h = fr[l.codigo], fis = h ? _expRed(h.exist + l.diferencia) : null;
-    l.fraccion_imposible = _expFraccionImposible(fis, h);
+    var h = fr[l.codigo], fis = h ? _expRed_(h.exist + l.diferencia) : null;
+    l.fraccion_imposible = _expFraccionImposible_(fis, h);
   });
 
   // Cuánto hace que alguien contó, y si la ventana deja fuera movimientos.
-  var ultimos = fuente('los últimos movimientos', function () { return _expUltimos(ejecutarConsultaSQL_(_expSqlUltimos(grupo, almacenes, config)) || [], hoy); }) || null;
+  var ultimos = fuente('los últimos movimientos', function () { return _expUltimos_(ejecutarConsultaSQL_(_expSqlUltimos_(grupo, almacenes, config)) || [], hoy); }) || null;
   if (ultimos) {
     var wmsInv = conteos.filter(function (c) { return c.origen === 'conteo'; })[0] || null;
     ultimos.conteo_wms = wmsInv ? { conteo: wmsInv.conteo, fecha: wmsInv.fecha } : null;
     ultimos.recepcion_wms = (conteos.filter(function (c) { return c.origen === 'recepción'; })[0] || {}).fecha || null;
     if (usado && ultimos.movimiento && ultimos.movimiento.fecha > usado.fecha) {
-      avisos.push('El conteo usado es del ' + _expDdMmAaaa(usado.fecha) + ' y el artículo tuvo movimientos después (el último, ' + ultimos.movimiento.clase + ' ' +
-                  ultimos.movimiento.doc + ' del ' + _expDdMmAaaa(ultimos.movimiento.fecha) + '): quedan fuera de la ventana. Si hubo un conteo más reciente fuera del WMS, teclee su diferencia.');
+      avisos.push('El conteo usado es del ' + _expDdMmAaaa_(usado.fecha) + ' y el artículo tuvo movimientos después (el último, ' + ultimos.movimiento.clase + ' ' +
+                  ultimos.movimiento.doc + ' del ' + _expDdMmAaaa_(ultimos.movimiento.fecha) + '): quedan fuera de la ventana. Si hubo un conteo más reciente fuera del WMS, teclee su diferencia.');
     }
     if (almacenes.length && (!ultimos.toma_almacen || ultimos.toma_almacen.dias > 365)) {
-      avisos.push('El almacén ' + almacenes.join('/') + (ultimos.toma_almacen ? ' no tiene toma física en el ERP desde el ' + _expDdMmAaaa(ultimos.toma_almacen.fecha) +
-                  ' (' + _expNum(ultimos.toma_almacen.dias, 0) + ' días)' : ' no tiene ninguna toma física en el ERP') + ': la diferencia puede haberse acumulado en todo ese tiempo.');
+      avisos.push('El almacén ' + almacenes.join('/') + (ultimos.toma_almacen ? ' no tiene toma física en el ERP desde el ' + _expDdMmAaaa_(ultimos.toma_almacen.fecha) +
+                  ' (' + _expNum_(ultimos.toma_almacen.dias, 0) + ' días)' : ' no tiene ninguna toma física en el ERP') + ': la diferencia puede haberse acumulado en todo ese tiempo.');
     }
   }
 
@@ -3442,31 +3442,31 @@ function getReporteExpediente_(filtros) {
       if (vistos[c.tipo]) return; vistos[c.tipo] = 1;
       lee.push(c.aproximada ? '≈' + c.tipo + ' («' + c.valor + '»)' : c.tipo);
     });
-    var au = _expAuditable(r.obs, r.claseMov);
+    var au = _expAuditable_(r.obs, r.claseMov);
     return { fecha: r.fecha, doc: r.doc, mov: r.mov, empresa: r.empresa, almacen: r.almacen, clase: r.clase,
              origen: EXPEDIENTE_ORIGEN[r.claseMov] || ('Clase ' + r.claseMov), cantidad: r.firmada, 'RD$': Math.round(r['RD$']),
              observacion: r.obs, lee: lee.sort().join(', '),
              auditable: au.auditable === null ? 'no aplica' : au.auditable ? 'sí' : 'no', motivo_auditable: au.motivo };
   });
-  var docsArt = _expUnicos(data.map(function (r) { return r.doc; })).length;
+  var docsArt = _expUnicos_(data.map(function (r) { return r.doc; })).length;
   var netoArt = data.reduce(function (s, r) { return s + r.cantidad; }, 0);
 
   // La investigación por ventana (13/11/2026): cuándo apareció, qué se movió en esa ventana y lo que corresponde.
   var investigacion = fuente('la investigación por conteos', function () {
-    return _expInvestigacion({ art: art, ficha: ficha, diferencia: diferencia, grupo: fg.grupo, factor: fg.factor, almacenes: almacenes, desde: desde,
+    return _expInvestigacion_({ art: art, ficha: ficha, diferencia: diferencia, grupo: fg.grupo, factor: fg.factor, almacenes: almacenes, desde: desde,
                                fuentes: fuentes, A: A, avisos: avisos, config: config, veredicto: v, principal: exp.principal,
                                hastaMomento: usado ? usado.momento : null });
   });
 
   var kpis = {};
-  kpis['Diferencia del conteo'] = diferencia === null ? 'sin diferencia' : _expCant(diferencia) + ' ' + ficha.unidad;
+  kpis['Diferencia del conteo'] = diferencia === null ? 'sin diferencia' : _expCant_(diferencia) + ' ' + ficha.unidad;
   kpis['Causa principal'] = exp.principal.causa + (exp.principal.confianza !== '-' ? ' · confianza ' + exp.principal.confianza.toLowerCase() : '');
   kpis['Veredicto'] = v ? v.veredicto + ' → ' + narrativa.estatus : 'sin veredicto';
   if (residuo) {
-    kpis['Diferencia real (residuo)'] = _expCant(residuo.diferencia) + ' ' + ficha.unidad + ' · ' +
+    kpis['Diferencia real (residuo)'] = _expCant_(residuo.diferencia) + ' ' + ficha.unidad + ' · ' +
       (!residuo.veredicto ? 'todo es cruce' : residuo.narrativa.frase ? residuo.veredicto.causa.toLowerCase() : 'sin causa verificada');
   }
-  kpis['Ajustes en la ventana'] = docsArt + (docsArt === 1 ? ' documento' : ' documentos') + ' · neto ' + _expCant(netoArt);
+  kpis['Ajustes en la ventana'] = docsArt + (docsArt === 1 ? ' documento' : ' documentos') + ' · neto ' + _expCant_(netoArt);
   kpis['Fiabilidad del registro'] = fiabilidad.pct_auditable === null ? 'sin ajustes manuales' : fiabilidad.pct_auditable + '% auditable';
   if (diferencia !== null) kpis['RD$ de la diferencia'] = Math.round(diferencia * ficha['RD$ costo']);
   if (residuo) kpis['RD$ del residuo'] = residuo['RD$ residuo'];
@@ -3480,10 +3480,10 @@ function getReporteExpediente_(filtros) {
     : fiabilidad.no_auditables + ' de ' + fiabilidad.documentos + ' documentos manuales no citan origen ni explican: no se pueden ir a comprobar.';
   resumen['Veredicto'] = v ? (v.fallas.length ? 'Falló: ' + v.fallas.join(', ') + '.' : v.veredicto === 'CONFIRMADA' ? 'Superó las pruebas de refutación que se le pudieron aplicar.' : 'Ninguna prueba se pudo aplicar.')
                           : 'El verificador necesita la diferencia del conteo.';
-  resumen['Ajustes en la ventana'] = 'Documentos de ajuste que tocaron este artículo del ' + _expDdMmAaaa(desde) + ' al ' + _expDdMmAaaa(hasta) + '.';
+  resumen['Ajustes en la ventana'] = 'Documentos de ajuste que tocaron este artículo del ' + _expDdMmAaaa_(desde) + ' al ' + _expDdMmAaaa_(hasta) + '.';
   if (residuo) {
-    resumen['Diferencia real (residuo)'] = 'Lo que queda después de netear el cruce con las otras líneas del mismo conteo (' + _expCant(cruce.cubierto) +
-      ' ' + ficha.unidad + ' son cruce). La familia entera queda en ' + _expCant(cruce.neto_familia) + ' en este conteo.';
+    resumen['Diferencia real (residuo)'] = 'Lo que queda después de netear el cruce con las otras líneas del mismo conteo (' + _expCant_(cruce.cubierto) +
+      ' ' + ficha.unidad + ' son cruce). La familia entera queda en ' + _expCant_(cruce.neto_familia) + ' en este conteo.';
     resumen['RD$ del residuo'] = 'El residuo al costo promedio del artículo.';
   }
 
@@ -3497,7 +3497,7 @@ function getReporteExpediente_(filtros) {
     var dinero = {};
     Object.keys(kpis).forEach(function (k) { if (/RD\$/.test(k)) dinero[k] = kpis[k]; });
     kpis = {}; resumen = {};
-    kpis['Diferencia'] = diferencia === null ? 'sin diferencia' : _expSigno(diferencia) + ' ' + _expUnidadDe(ficha.unidad, diferencia);
+    kpis['Diferencia'] = diferencia === null ? 'sin diferencia' : _expSigno_(diferencia) + ' ' + _expUnidadDe_(ficha.unidad, diferencia);
     resumen['Diferencia'] = origenDif === 'digitada' ? 'tecleada al generar' : ult ? ({ RCT: 'recuento', CIC: 'conteo cíclico', REC: 'conteo de recepción' }[ult.tipo] || 'conteo') + ' del ' + ddmmK(ult.dia) : '';
     kpis['Apareció'] = vent ? (vent.desde ? ddmmK(vent.desde.dia) + ' → ' + ddmmK(vent.hasta.dia) : 'antes del ' + ddmmK(vent.hasta.dia)) : '—';
     resumen['Apareció'] = vent ? (vent.desde ? 'entre dos conteos' : 'ningún conteo anterior cuadró') : 'sin conteos para ubicarla';
@@ -3527,7 +3527,7 @@ function getReporteExpediente_(filtros) {
       resumen: {
         traslados_abiertos: fuentes.traslados.filter(function (t) { return !EXPEDIENTE_TRAS_DOCUMENTAL[t.estado]; }).length,
         traslados_con_error_de_documento: fuentes.traslados.filter(function (t) { return EXPEDIENTE_TRAS_DOCUMENTAL[t.estado] && t.estado !== 'CUADRA'; }).length,
-        rutas_sin_cerrar: _expUnicos(fuentes.rutas.filter(function (x) { return x.estado === 'ENVÍO ABIERTO' || x.estado === 'ENVÍO CERRADO SIN REVERSO' || x.estado === 'SIN ENVÍO'; }).map(function (x) { return x.envio; })).length,
+        rutas_sin_cerrar: _expUnicos_(fuentes.rutas.filter(function (x) { return x.estado === 'ENVÍO ABIERTO' || x.estado === 'ENVÍO CERRADO SIN REVERSO' || x.estado === 'SIN ENVÍO'; }).map(function (x) { return x.envio; })).length,
         recepciones_con_diferencia: fuentes.recepciones.filter(function (x) { return x.estado !== 'CONCILIADO' && x.estado !== 'RECIBIDO EN CERO'; }).length,
         recepciones_registradas_antes: fuentes.recepciones.filter(function (x) { return x.adelanto !== '' && x.adelanto >= 1; }).length,
         recepciones_con_conteo_descuadrado: fuentes.recepciones.filter(function (x) {
@@ -3670,7 +3670,7 @@ function _expDigestoIA(kpis, res, opciones) {
 
 
 /** El prompt del Expediente. La IA explica lo que el motor probó; no agrega causas. */
-function _expPromptIA(digesto) {
+function _expPromptIA_(digesto) {
   var system =
     'Eres auditor de inventarios de una distribuidora y explicas en palabras de almacén el Expediente de un ' +
     'producto. Recibes un DIGESTO ANÓNIMO: la diferencia ' +
