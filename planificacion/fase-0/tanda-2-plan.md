@@ -1,6 +1,7 @@
 # Fase 0 · Segunda tanda: que ninguna función conteste sin sesión — plan
 
-**Fecha:** 26/11/2026. **Estado:** plan para visto bueno. **No he programado nada de esta tanda.**
+**Fecha:** 26/11/2026. **Estado:** con visto bueno de la dirección el 26/11/2026, por la tarde. Sus decisiones y lo que
+agregó están al final («Decidido por la dirección»), y mandan sobre lo que este plan proponía.
 
 El encargo es de la dirección (26/11/2026, mediodía): la sesión que se renueva con el uso, `_sesion_` en todas las
 funciones públicas, y `WMS_Auditoria` con `CasoID` y candados. Entran además dos cosas ya decididas: el % de margen del
@@ -91,7 +92,8 @@ Las 87 dudosas, a mano y de una en una.
   cancelar, imprimir, guardar la recepción de logística y cerrar la conciliación de Compras.
 - Candado del script alrededor de cada una de esas escrituras, corto: si está ocupado más de 10 segundos, la pantalla
   dice «Otra persona está guardando. Intenta de nuevo.»
-- La hoja no viaja en la copia al cierre, y el cierre la conoce desde el mismo cambio: no puede tumbar la carga.
+- ~~La hoja no viaja en la copia al cierre~~ **La hoja sí viaja en la copia** (decisión del 26/11: es su respaldo de
+  cada noche) y el cierre la ignora desde el mismo cambio: no puede tumbar la carga.
 
 **6. El margen del Kárdex.** A quien no ve montos no le llega el % de margen ni su alerta, y la pantalla no pinta esa
 columna.
@@ -153,3 +155,62 @@ claves en texto, las fotos compartidas, el acceso del web app y bajar ADMINs.
 3. **Dos miradas de un minuto en el clon,** cuando toque el bloque D:
    - En el editor, la lista de funciones para «Ejecutar»: si ofrece alguna terminada en «_».
    - Correr desde el editor una función con la guardia de menú, para confirmar que la deja pasar.
+
+## Decidido por la dirección (26/11/2026, por la tarde)
+
+**Visto bueno al plan y a su orden (A a F).** Las seis decisiones:
+
+| # | La decisión | Qué cambia de lo que proponía |
+|---|---|---|
+| 1 | Las 464 internas, privadas | Nada |
+| 2 | El token, siempre de primero y por un solo envoltorio, **incluidas las llamadas directas a `google.script.run` y el `runGS` del Manual** | Nada: ya iban |
+| 3 | Releer los usuarios en cada llamada | Nada |
+| 4 | Activadores del original: guardia, no permiso nuevo | Nada |
+| 5 | **`WMS_Auditoria` SÍ va en la copia** (es el respaldo de cada noche) **y el cierre la ignora en el mismo cambio.** Se leerá cuando M4 necesite los patrones por persona | Yo proponía dejarla fuera de la copia. Va dentro |
+| 6 | Las pruebas `TEST_*` y el código sin llamadas: privados, no borrados | Nada |
+
+**Sobre `WMS_Auditoria`, antes de programarla:**
+
+- **No una fila por cada autoguardado.** Solo cuando cambia el valor de una línea, con el antes y el después.
+- La dirección pide saber **cuántas filas por día** se esperan. Va en «Cuántas filas», abajo.
+
+### Cuántas filas tendría `WMS_Auditoria`
+
+Medido el 26/11/2026 en la base del cierre, sobre los últimos 60 días del WMS (solo lectura):
+
+| Qué | Lo medido |
+|---|---|
+| Días con conteos | 42 |
+| Renglones contados por día | Promedio 17 · mediana 13 · nueve de cada diez días, menos de 32 · el día más cargado, 117 (22/10) |
+| Conteos por día | Promedio 4 · el día más cargado, 13 |
+| De qué son | 383 renglones de conteos y 313 de recepciones |
+
+- La pantalla guarda **un renglón por vez, cuando la persona cambia el dato y sale de la casilla**. No guarda por reloj.
+  Un renglón con varias presentaciones (cajas y unidades) se guarda una vez por casilla: dos o tres cambios.
+- Con la regla de la dirección (una fila solo si el valor cambia), cada renglón contado deja de una a tres filas, y cada
+  conteo, unas tres más (imprimir, finalizar y cómo se cerró).
+
+| | Filas esperadas |
+|---|---|
+| Un día normal | **Unas 50** |
+| El día más cargado de los últimos 60 | Unas 300 |
+| Un año | Unas 12 mil (120 mil celdas: la hoja aguanta 10 millones) |
+
+Es una estimación. El número de verdad lo mido en el clon cuando el bloque E esté dentro, contando un conteo completo.
+
+**Lo que la dirección agregó a la tanda 2:**
+
+| Bloque | Qué | Antes de hacerlo |
+|---|---|---|
+| G | **Claves:** `ACCESO_ACEPTAR_TEXTO=NO` y `ACCESO_BORRAR_TEXTO=SI` | Comprobar que ningún usuario activo se queda sin poder entrar |
+| H | **Fotos y documentos de logística nuevos:** sin «cualquiera con el enlace» | Ver quién abre hoy esos enlaces y cómo los verá después |
+
+**Para una tanda 3 (integridad), solo anotado:** `FechaCierre` y `UsuarioCierre` en todo cierre, el contador de
+recuentos fuera de la columna L, los identificadores sin choque, no editar conteos cerrados y los dos correos rotos.
+
+**Sigue sin nombrarse** (fuera hasta que la dirección diga): congelar la diferencia al cerrar, los otros dos errores de
+reportes (el de tránsito y la lectura de Optimar), el acceso del web app y bajar ADMINs.
+
+**«Centro de Mando completo» quiere decir M1 a M4.** Transportación va aparte. Hasta entonces nada sube al original.
+
+**El activador viejo `motorImportarAutomatico` del clon se borra.**
