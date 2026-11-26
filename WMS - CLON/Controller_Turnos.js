@@ -1149,11 +1149,11 @@ function _turnoAtenderBase_(token, turnoId) {
 /**
  * El catálogo compacto (código, descripción y unidad de los masters activos) para buscar productos no esperados
  * en el navegador. Una llamada por sesión en vez de una por cada búsqueda: cada búsqueda en el servidor pagaba
- * leer el catálogo entero de la caché (15/10: «muy lenta»). Sale de getCatalogoProductos (Controller_Maestros).
+ * leer el catálogo entero de la caché (15/10: «muy lenta»). Sale de getCatalogoProductos_ (Controller_Maestros).
  */
 function turnoCatalogoProductos(token) {
   _turnosSesion_(token);
-  var cat = getCatalogoProductos(false) || {}, items = [];
+  var cat = getCatalogoProductos_(false) || {}, items = [];
   (cat.items || []).forEach(function (p) {
     if (!p || !p.activo || !p.esMaster) return;
     items.push({ articuloId: String(p.articuloId || '').trim(), descripcion: String(p.descripcion || ''), umb: String(p.umb || '') });

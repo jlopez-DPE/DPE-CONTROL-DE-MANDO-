@@ -370,7 +370,7 @@ test('cola: «En patio» con «Camión salió», avisos del servicio, marca de f
 
 test('el catálogo compacto para los no esperados: solo masters activos, con código, descripción y unidad', () => {
   const p = preparar();
-  p.gas.ctx.getCatalogoProductos = () => ({ fuente: 'SQL', actualizado: '2026-10-15', items: [
+  p.gas.ctx.getCatalogoProductos_ = () => ({ fuente: 'SQL', actualizado: '2026-10-15', items: [
     { articuloId: ' 001 ', descripcion: 'VASO 7', umb: 'CAJA', activo: true, esMaster: true, linea: 'X', e101: 5 },
     { articuloId: '002', descripcion: 'VASO 7 x 50', umb: 'PAQ', activo: true, esMaster: false },
     { articuloId: '003', descripcion: 'VIEJO', umb: 'CAJA', activo: false, esMaster: true }] });

@@ -128,7 +128,7 @@ function getCatalogoProductosLive_() {
  * @param {boolean} forceRefresh - Ignora la caché y vuelve a consultar SQL.
  * @return {{items: Array, fuente: string, actualizado: string, error: string}}
  */
-function getCatalogoProductos(forceRefresh) {
+function getCatalogoProductos_(forceRefresh) {
   if (!forceRefresh) {
     const cached = cacheGetChunked_(CACHE_KEY_CATALOGO);
     if (cached) {
@@ -293,7 +293,7 @@ function cacheRemoveChunked_(key) {
 function buscarProductosAvanzadoEx(filtros) {
   filtros = filtros || {};
 
-  const cat   = getCatalogoProductos(filtros.forceRefresh === true);
+  const cat   = getCatalogoProductos_(filtros.forceRefresh === true);
   const items = cat.items || [];
 
   const texto  = String(filtros.texto  || '').toUpperCase().trim();
@@ -354,7 +354,7 @@ function buscarProductosAvanzado(filtros) {
  * Solo considera Masters activos, que es lo que se puede contar.
  */
 function getFiltrosDisponibles() {
-  const cat = getCatalogoProductos(false);
+  const cat = getCatalogoProductos_(false);
   const vistos = {};
   const pares = [];
 
@@ -379,8 +379,8 @@ function getFiltrosDisponibles() {
 /**
  * Metadatos del catálogo para mostrar frescura en la interfaz.
  */
-function getEstadoCatalogo(forceRefresh) {
-  const cat = getCatalogoProductos(forceRefresh === true);
+function getEstadoCatalogo_(forceRefresh) {
+  const cat = getCatalogoProductos_(forceRefresh === true);
   const items = cat.items || [];
 
   let activos = 0, masters = 0;
@@ -459,7 +459,7 @@ function sincronizarMaestrosDesdeSQL_() {
     }
 
     // --- 2. PRODUCTOS (desde el mismo catálogo en vivo que usa el buscador) ---
-    const cat = getCatalogoProductos(true);
+    const cat = getCatalogoProductos_(true);
     if (cat.fuente !== 'SQL') {
       throw new Error('No se pudo leer el catálogo desde SQL: ' + (cat.error || 'sin detalle'));
     }
@@ -505,13 +505,13 @@ function TEST_Controller_Maestros() {
   Logger.log('=== INICIANDO PRUEBA DE CONTROLLER_MAESTROS V17 ===');
   try {
     Logger.log('1) Catálogo en vivo (forzando lectura SQL)...');
-    const cat = getCatalogoProductos(true);
+    const cat = getCatalogoProductos_(true);
     Logger.log('   Fuente: ' + cat.fuente + ' | Artículos: ' + cat.items.length);
     if (cat.error) Logger.log('   ⚠️ ' + cat.error);
     if (cat.items.length > 0) Logger.log('   📦 Muestra: ' + JSON.stringify(cat.items[0]));
 
     Logger.log('2) Estado del catálogo...');
-    Logger.log('   ' + JSON.stringify(getEstadoCatalogo(false)));
+    Logger.log('   ' + JSON.stringify(getEstadoCatalogo_(false)));
 
     Logger.log('3) Búsqueda SIN filtros (debe devolver TODOS los Masters activos)...');
     const todos = buscarProductosAvanzadoEx({});

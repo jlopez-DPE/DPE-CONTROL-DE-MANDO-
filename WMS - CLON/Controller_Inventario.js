@@ -73,7 +73,7 @@ function crearInventarioPorClase(clase, linea, almacen, usuarioId) {
     if (!clase) return { success: false, msg: 'Debe seleccionar una Clase.' };
     const ss = getWmsSheet();
 
-    const cat = getCatalogoProductos(false);
+    const cat = getCatalogoProductos_(false);
     if (!cat.items || cat.items.length === 0) {
       return { success: false, msg: 'No se pudo obtener el catálogo de productos. ' + (cat.error || '') };
     }
@@ -125,7 +125,7 @@ function crearInventarioGeneral(linea, almacen, usuarioId) {
   try {
     const ss = getWmsSheet();
 
-    const cat = getCatalogoProductos(false);
+    const cat = getCatalogoProductos_(false);
     if (!cat.items || cat.items.length === 0) {
       return { success: false, msg: 'No se pudo obtener el catálogo de productos. ' + (cat.error || '') };
     }

@@ -178,7 +178,7 @@ function getProductosProveedor(proveedorId) {
   const targetProv = String(proveedorId).trim();
   if (!targetProv) return [];
 
-  const cat = getCatalogoProductos(false);
+  const cat = getCatalogoProductos_(false);
 
   return (cat.items || [])
     .filter(p => p.activo && p.esMaster && String(p.proveedorId).trim() === targetProv)
