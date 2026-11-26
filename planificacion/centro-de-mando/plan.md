@@ -2,7 +2,7 @@
 
 **Estado al 25/11/2026: el plan, la maqueta y `choques_fase0.md` tienen visto bueno.**
 
-- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 125, ya con las decisiones de esa tarde)
+- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 126 desde el 26/11, ya con las decisiones de esa tarde)
   y el cierre de la laptop publica en cada revisión. Falta lo que solo se puede mirar dentro del clon: está en «Cómo
   quedó M1».
 - M2, M3 y M4 no están programados. Al original no ha subido nada.
@@ -442,9 +442,10 @@ Tercera tanda de la dirección, con el informe de la tarde del 25/11.
   la hoja). A los niveles 1 a 3 no les manda ningún monto ni los topes.
 - **Pruebas:** `pruebas_wms/mando.test.js` (el servidor), `pruebas_wms/manual/mando_local.js` (las portadas en un navegador
   sin ventana, a 1440 y a 390 px), `cierre_semanal/banco_mando.py` y el cotejo de [cotejo_m1.md](cotejo_m1.md).
-- **En el clon desde el 25/11/2026:** implementación V40, versión 125 (la 120 fue la primera subida; la 121 lleva las
+- **En el clon desde el 25/11/2026:** implementación V40, versión 126 (la 120 fue la primera subida; la 121 lleva las
   decisiones de la tarde, la 122 agrega las cifras para el cotejo, la 123 es un retoque de estilo, la 124 deja las
-  portadas armadas con cada carga y la 125 mide una llamada vacía). Antes de subir, el clon era igual, archivo por archivo, a su versión 118. Con M1 subió
+  portadas armadas con cada carga, la 125 mide una llamada vacía y la 126, del 26/11, saca de la copia las dos hojas
+  del módulo de turnos, `WMS_Diferencias` y `WMS_OC_Enlaces`). Antes de subir, el clon era igual, archivo por archivo, a su versión 118. Con M1 subió
   también la línea del exportador del 24/11 (`WMS_Usuarios_Cambios` fuera de la copia), que estaba en el repositorio y
   no en el clon. No hizo falta ningún permiso nuevo de Google.
 - **La señal del disparador.** En cada disparo el cargador anota qué dijo la segunda manera de reconocerlo (la del

@@ -35,8 +35,11 @@ var EXPORT_PREFIJO = 'WMS_';
 // ni la bitácora de «Usuarios y roles» (24/11/2026: al llegar sin declarar, el cierre rechazó la instantánea entera desde el 23/11).
 // WMS_Alertas y WMS_KPI_Diario (25/11/2026, Centro de mando M1): las llena el WMS con lo que le publica el cierre. Son salida
 // del cierre: devolvérselas sería darle la vuelta al círculo. Se excluyen en el mismo cambio en que se crean.
+// WMS_Diferencias y WMS_OC_Enlaces (26/11/2026): las llena el módulo de turnos con lo que le manda el servicio de recepción; el
+// WMS solo las enseña. El cierre ya lee esos datos del servicio, que es su dueño, y los enlaces de entrada de cada orden de
+// compra no tienen por qué salir del libro. El cierre las ignora desde el 25/11; desde hoy tampoco viajan en la copia.
 var EXPORT_HOJAS_FUERA = { 'WMS_Dashboard_Cache': true, 'WMS_Log_Accesos': true, 'WMS_Capacitacion': true, 'WMS_Usuarios_Cambios': true,
-                           'WMS_Alertas': true, 'WMS_KPI_Diario': true };
+                           'WMS_Alertas': true, 'WMS_KPI_Diario': true, 'WMS_Diferencias': true, 'WMS_OC_Enlaces': true };
 // Lo que el motor local publica en el libro (indicadores, productos, UOM,
 // calibracion, bitacora) no es dato del WMS: es su propia salida. Copiarlo de
 // vuelta seria darle la vuelta al circulo, y ademas ninguna regla lo lee.

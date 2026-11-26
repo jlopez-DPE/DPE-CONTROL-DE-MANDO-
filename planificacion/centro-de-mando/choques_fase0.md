@@ -1,15 +1,17 @@
 # Choques entre la Fase 0 y el Centro de mando (M1 a M4)
 
 **Para:** la persona que hace la Fase 0 (seguridad y trazabilidad del WMS).
-**De:** quien hace M1 a M4. **Fecha:** 24/11/2026. **Al día el 25/11/2026.**
+**De:** quien hace M1 a M4. **Fecha:** 26/11/2026 (primera versión: 24/11/2026).
 
 Los dos vamos a tocar el mismo proyecto de Apps Script. Esta lista dice qué no renombrar sin avisar, qué hojas y columnas
 no mover y cuándo hay que hablar antes de subir.
 
-**Dónde está cada etapa (25/11/2026):**
+**Los avisos van al dueño del WMS, que me los pasa** (sección F, punto 6). Donde este documento dice «avisa», es a él.
 
-- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40, versión 125) y el cierre de la laptop publica en
-  cada revisión. Lo que tocó de los archivos que ya existían está en la sección F, línea por línea.
+**Dónde está cada etapa (26/11/2026):**
+
+- **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40; versión 126 desde el 26/11) y el cierre de la
+  laptop publica en cada revisión. Lo que tocó de los archivos que ya existían está en la sección F, línea por línea.
 - **Al original no ha subido nada de M1.** Sube después de la primera tanda de la Fase 0 (sección G).
 - M2, M3 y M4 no están programados.
 
@@ -18,9 +20,9 @@ no mover y cuándo hay que hablar antes de subir.
 - El 24/11 bajé el editor del WMS original (`clasp pull` a una carpeta aparte, solo lectura). Son 70 archivos.
 - Es **igual a la versión 140** publicada el 23/11 e **igual a `codigo_snapshot/`** del paquete. Nadie ha cambiado nada.
 - Los números de línea de abajo son de esa versión. Antes de usarlos, vuelve a bajar y compara.
-- El clon de pruebas **no es una copia del original**: tiene 9 archivos propios (turnos, diferencias, instalación del clon) y
-  10 distintos. Nunca se copia la carpeta del clon al original. Cada subida sale de «lo bajado del original + los archivos
-  que cambian».
+- El clon de pruebas **no es una copia del original**: tiene 12 archivos que el original no tiene (9 de turnos,
+  diferencias e instalación del clon, y los 3 de M1) y 15 distintos. Nunca se copia la carpeta del clon al original. Cada
+  subida sale de «lo bajado del original + los archivos que cambian».
 
 ## Tres cosas que tumban algo si no se coordinan
 
@@ -28,7 +30,7 @@ no mover y cuándo hay que hablar antes de subir.
    - El exportador copia toda hoja que empiece por `WMS_` (`_expoEntra`, `Controller_Exportador.js:72`).
    - El cierre rechaza la instantánea **entera** si trae una hoja que no conoce. Pasó el 23/11 con `WMS_Usuarios_Cambios`:
      19 horas sin datos.
-   - Antes de crear `WMS_Auditoria` en el original, avísame un día antes. Yo la declaro en el cierre y después tú la creas.
+   - Antes de crear `WMS_Auditoria` en el original, avisa un día antes. Yo la declaro en el cierre y después tú la creas.
    - Vale para **cualquier** hoja nueva `WMS_*`, también las de prueba.
 2. **Una columna nueva en medio de una hoja rompe el WMS y el cierre.**
    - El código lee las hojas por posición (columna A, B, C…).
@@ -37,7 +39,7 @@ no mover y cuándo hay que hablar antes de subir.
      renombrar las que ya existen.
 3. **Renombrar una función que yo llamo rompe mi código al subir.**
    - El paquete propone agregar `_` al final de 411 funciones. Varias las uso (tabla A).
-   - Si renombras una de la tabla A, dime el nombre nuevo antes de subir.
+   - Si renombras una de la tabla A, avisa el nombre nuevo antes de subir.
 
 ## A. Funciones que M1 a M4 van a llamar
 
@@ -78,7 +80,7 @@ nivel (del 4 en adelante), no por «ve montos». Por M1 las puedes privatizar o 
 | `_REPORTES_PERMITIDOS` | `Controller_Reportes.js:2525` | La lista de reportes que se pueden abrir | M2 | Cambia al privatizar las `getReporte*` |
 | `exportarInstantaneaADrive` | `Controller_Exportador.js:188` | Por aquí le llega al cierre lo que hace la gente | M2 | Queda pública con guardia de disparador |
 | `obtenerMisConteos` | `Controller_Dashboard.js:300` | Los conteos del día en las portadas 1 a 3 | Sin etapa | Queda pública con `_sesion_`; cambia sus parámetros |
-| `verificarVencimientoConteos` | `Controller_Automation.js:229` | No la llamo: las portadas enseñan su regla de 120 horas | — | Privatizar. Si cambia la regla, dímelo |
+| `verificarVencimientoConteos` | `Controller_Automation.js:229` | No la llamo: las portadas enseñan su regla de 120 horas | — | Privatizar. Si cambia la regla, avísalo |
 
 **En el navegador** (no son funciones del servidor, pero mis pantallas las usan):
 
@@ -107,7 +109,7 @@ Si tú también las tocas, hay que subir en orden (sección F).
 | `_usuFicha_` | `Controller_Usuarios.js:120` | Incluye el nivel en la ficha | M1 (hecho en el clon) |
 | `_usuValidar_` | `Controller_Usuarios.js:310` | Valida el nivel (1 a 6 o vacío) | M1 (hecho en el clon) |
 | `_usuVersion_` | `Controller_Usuarios.js:111` | El nivel entra en la «versión» de la ficha: si dos Admin la cambian a la vez, el segundo se entera. **No estaba en esta tabla el 24/11** | M1 (hecho en el clon) |
-| `EXPORT_HOJAS_FUERA` | `Controller_Exportador.js:35` | Saca `WMS_Alertas` y `WMS_KPI_Diario` de la instantánea | M1 (hecho en el clon) |
+| `EXPORT_HOJAS_FUERA` | `Controller_Exportador.js:35` | Saca de la instantánea `WMS_Alertas` y `WMS_KPI_Diario` (M1) y, desde el 26/11, `WMS_Diferencias` y `WMS_OC_Enlaces` (el módulo de turnos) | M1 (hecho en el clon) |
 | `doGet` | `Main.js:7` | Lee `?caso=` para el botón del bot | M3 |
 
 **Lo nuevo que M1 agregó dentro de archivos que ya existían** (nombres que ya no están libres):
@@ -118,7 +120,7 @@ Si tú también las tocas, hay que subir en orden (sección F).
 - `View_Usuarios.html` y `JS_Usuarios.html`: el campo `usu-v-nivel`.
 
 No toqué `instalarTriggers` (`Controller_Automation.js:211`). El disparador del Centro de mando tiene su propio instalador
-(`_mandoInstalarDisparador_`, que el Admin llama desde su portada con `mandoAdmin`).
+(`_mandoInstalarDisparador_`, que el Admin llama desde «Mantenimiento», con `mandoAdmin`).
 
 ## C. Archivos que tocamos los dos
 
@@ -147,8 +149,8 @@ y las clases de estilo `md-…`.
 | Función | Qué hace | Cómo se cuida |
 |---|---|---|
 | `mandoPortada(token, vista, edificio)` | Devuelve la portada del usuario de la sesión. Solo lee | Sin token válido no devuelve nada. Relee `WMS_Usuarios`: usuario activo, almacenes y nivel. `vista` solo se le respeta al Admin; `edificio`, solo si es de los suyos. A los niveles 1 a 3 no les manda montos ni topes |
-| `mandoAdmin(token, accion)` | Estado del cargador, «cargar ahora», instalar o quitar el disparador | Solo los usuarios 1 y 2 con rol ADMIN. A los demás no les devuelve nada |
-| `mandoCargarPublicacion(e)` | La función del disparador: carga el archivo del cierre | Solo corre si la llama su propio disparador (compara `e.triggerUid` con los disparadores del proyecto). Llamada desde el navegador no hace nada |
+| `mandoAdmin(token, accion)` | Estado del cargador, «cargar ahora», instalar o quitar el disparador, las cifras para el cotejo y una llamada vacía para medir | Solo los usuarios 1 y 2 con rol ADMIN. A los demás no les devuelve nada |
+| `mandoCargarPublicacion(e)` | La función del disparador: carga el archivo del cierre | Solo corre si la llama su propio disparador: lo reconoce por la lista de disparadores del proyecto (`e.triggerUid`) o, donde no se puede listar (el original), por el sobre del disparo. Llamada desde el navegador no hace nada |
 
 El día que exista `_sesion_`, las dos primeras cambian su primera línea para usarla. La tercera es la guardia de
 disparador que pide el paquete para las `trigger*`.
@@ -158,7 +160,7 @@ disparador que pide el paquete para las `trigger*`.
 | Hoja | Quién la crea | Qué cuidar |
 |---|---|---|
 | `WMS_Auditoria` | Fase 0 | Avisar antes de crearla (punto 1). Pido que nazca con una columna `CasoID`, para que M2 anote ahí las acciones de un caso sin cambiar la hoja después |
-| `WMS_Usuarios` | Existe | `Auth.js` y `Controller_Usuarios.js` leen las 7 primeras columnas por posición: número, nombre, clave, almacenes, rol, activo y pantallas. El cierre declara 8 en orden. La columna «Nivel» va **al final**: la crea «Usuarios y roles» la primera vez que se guarda un nivel (en el clon todavía no existe; en el original, tampoco). El cierre ya la conoce (`extraer_wms.py`, `AL_FINAL`) |
+| `WMS_Usuarios` | Existe | `Auth.js` y `Controller_Usuarios.js` leen las 7 primeras columnas por posición: número, nombre, clave, almacenes, rol, activo y pantallas. El cierre declara 8 en orden. La columna «Nivel» va **al final**: la crea «Usuarios y roles» la primera vez que se guarda un nivel. **En el clon ya existe** (se guardó el primer nivel el 25/11/2026; la copia de esa noche la trae al final y sin la clave). En el original todavía no. El cierre ya la conoce (`extraer_wms.py`, `AL_FINAL`) |
 | `WMS_Conteos_Header` | Existe (17 columnas, A a Q) | El código las lee por letra y el cierre exige las 17 en ese orden. `UsuarioCierre` y el contador de recuentos: columnas R, S… |
 | `WMS_Conteos_Detalle` | Existe (17 columnas, A a Q) | Igual |
 | `WMS_Logistica_Historial` | Existe (16 columnas) | Igual |
@@ -167,7 +169,7 @@ disparador que pide el paquete para las `trigger*`.
 | `WMS_Usuarios_Cambios` | Existe desde el 23/11 | El cierre ya la conoce. Su exclusión del exportador está en el clon y **falta en el original** (sección G) |
 | `WMS_Log_Accesos`, `WMS_Capacitacion`, `WMS_Dashboard_Cache` | Existen | Ya están fuera de la instantánea |
 | `WMS_Alertas`, `WMS_KPI_Diario` | M1 | Las crea el cargador la primera vez que carga. Son salida del cierre: están fuera de la instantánea (`EXPORT_HOJAS_FUERA`) y el cierre las ignora (`extraer_wms.py`, `IGNORAR`) desde el mismo cambio. Solo las escribe el cargador, con candado corto (`LockService`, hasta 8 segundos de espera). `WMS_Alertas` se reescribe entera en cada carga; en `WMS_KPI_Diario` se reescribe la foto de hoy y quedan arriba los indicadores por edificio de los días anteriores |
-| `WMS_Diferencias`, `WMS_OC_Enlaces` | El módulo de turnos (hoy solo en el clon) | Las llena el WMS con lo que le manda el servicio de recepción; el WMS solo las enseña. El cierre las **ignora** desde el 25/11/2026 (`extraer_wms.py`, `IGNORAR`; lo comprueba `banco_extraccion.py`): las diferencias ya las lee del servicio, que es su dueño, y `WMS_OC_Enlaces` no es inventario (son los enlaces de entrada de cada orden de compra). Así, el día que el módulo suba al original, la instantánea no se rechaza. **Siguen viajando en la copia del WMS**: no están en `EXPORT_HOJAS_FUERA`. Conviene sacarlas de ahí también antes de que el módulo suba (los enlaces de entrada no tienen por qué salir del libro); es la misma línea de la sección G y no la toqué: no estaba pedido |
+| `WMS_Diferencias`, `WMS_OC_Enlaces` | El módulo de turnos (hoy solo en el clon) | Las llena el WMS con lo que le manda el servicio de recepción; el WMS solo las enseña. El cierre las **ignora** desde el 25/11/2026 (`extraer_wms.py`, `IGNORAR`; lo comprueba `banco_extraccion.py`): las diferencias ya las lee del servicio, que es su dueño, y `WMS_OC_Enlaces` no es inventario (son los enlaces de entrada de cada orden de compra). Así, el día que el módulo suba al original, la instantánea no se rechaza. **Desde el 26/11/2026 tampoco viajan en la copia del clon:** están en `EXPORT_HOJAS_FUERA` (versión 126). Los enlaces de entrada ya no salen del libro. En el original esa línea va con lo pendiente de la sección G |
 | `WMS_Mando_Areas`, `WMS_Casos` | M2 | Se declaran en el cierre en el mismo cambio |
 | `WMS_TR_*` | Transportación | Prefijo nuevo: se excluye o se declara antes de crear la primera |
 
@@ -195,11 +197,13 @@ M1 (solo mirar) puede empezar sin esto. M2 no. Si al llegar a M2 no existe, lo d
 4. **Avisar siempre, aunque no toque nada mío, cuando:**
    - se crea una hoja `WMS_*` o se agrega una columna a una hoja de la tabla D;
    - se renombra algo de la tabla A;
-   - cambia `runGoogleScript` o cualquier llamada directa a `google.script.run`;
+   - cambia `runGoogleScript` o cualquier llamada directa a `google.script.run` (el envoltorio del token);
    - cambia lo que guarda la sesión en caché;
    - cambia el acceso del web app (`appsscript.json`): la portada del Operario se usa desde el teléfono.
-5. **Quién publica.** Hoy publico yo en el original cuando me dicen «súbelo al original». Quién publica lo de la Fase 0
-   no está decidido: está en las preguntas abiertas del plan.
+5. **Quién publica.** Un solo publicador del original: el dueño del WMS, o yo cuando él diga «súbelo al original»
+   (decidido el 25/11/2026).
+6. **A quién se avisa.** Todos los avisos van al dueño del WMS, que me los pasa: subidas, hojas nuevas, columnas,
+   renombres y cambios del envoltorio del token. Lo que yo tenga que avisar te llega por el mismo camino.
 
 **Orden decidido el 25/11/2026:**
 
@@ -211,7 +215,7 @@ M1 (solo mirar) puede empezar sin esto. M2 no. Si al llegar a M2 no existe, lo d
    las líneas de abajo.
 4. El envoltorio del token y `_sesion_` van juntos, en una subida avisada. Ese día adapto mis llamadas.
 
-### Lo que M1 tocó en los dos archivos de riesgo alto (25/11/2026, solo en el clon)
+### Lo que M1 tocó en los dos archivos de riesgo alto (25 y 26/11/2026, solo en el clon)
 
 Son líneas agregadas; no se movió ni se renombró nada. Los números son de la versión 140.
 
@@ -230,10 +234,13 @@ las de «Usuarios y roles».
 
 **`Controller_Exportador.js`** (una constante, `:35`):
 
-- Respecto a la versión 140, `EXPORT_HOJAS_FUERA` gana tres hojas: `'WMS_Usuarios_Cambios': true` (ya estaba en el clon
-  desde el 24/11; es lo pendiente de la sección G), `'WMS_Alertas': true` y `'WMS_KPI_Diario': true` (M1). La línea se
-  partió en dos y tiene dos líneas de comentario encima.
-- Si agregas `WMS_Auditoria` a esa constante, es la misma línea: avísame y la subo yo con las mías, o súbela tú y parto
+- Respecto a la versión 140, `EXPORT_HOJAS_FUERA` gana cinco hojas:
+  - `'WMS_Usuarios_Cambios': true` (en el repositorio desde el 24/11; es lo pendiente de la sección G);
+  - `'WMS_Alertas': true` y `'WMS_KPI_Diario': true` (M1, 25/11);
+  - `'WMS_Diferencias': true` y `'WMS_OC_Enlaces': true` (26/11: las hojas del módulo de turnos, que hoy solo existe en
+    el clon).
+- La línea se partió en dos y lleva encima cinco líneas de comentario nuevas.
+- Si agregas `WMS_Auditoria` a esa constante, es la misma línea: avisa y la subo yo con las mías, o súbela tú y parto
   de ahí.
 - No toqué `exportarInstantanea`, `exportarInstantaneaADrive` ni `_expoEntra`. Leo `EXPORT_PROP_CARPETA` (`:44`) para
   encontrar la carpeta.
@@ -247,15 +254,19 @@ Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
 - `Controller_Exportador.js:35`: agregar `'WMS_Usuarios_Cambios': true` a `EXPORT_HOJAS_FUERA`.
   - Está en el repositorio desde el 24/11 (commit `c4e2f1f`) y en el clon desde el 25/11: subió con M1. En el original no.
   - No urge: el cierre ya ignora esa hoja. Pero es la misma línea que vas a tocar para `WMS_Auditoria`.
+- **Desde el 26/11 esa línea lleva también `'WMS_Diferencias': true` y `'WMS_OC_Enlaces': true`** (en el clon, versión 126).
+  - En el original esas dos hojas todavía no existen: el módulo de turnos no ha subido.
+  - Van en la misma subida que la línea. Así, el día que el módulo suba, ya están fuera de la copia.
+  - Tampoco urge: el cierre las ignora desde el 25/11.
 
-**2. M1 completo (en el clon desde el 25/11/2026, versión 125). Espera a la primera tanda de la Fase 0:**
+**2. M1 completo (en el clon desde el 25/11/2026; versión 126 desde el 26/11). Espera a la primera tanda de la Fase 0:**
 
 | Qué | Archivos | De qué parte de la Fase 0 depende |
 |---|---|---|
 | Las portadas y el cargador | `Controller_Mando.js`, `View_Mando.html`, `JS_Mando.html` (nuevos) | De la primera tanda (cerrar las funciones que hoy contestan sin sesión): mientras el original se sirva sin cuenta, no se publican pérdidas caso por caso |
 | El botón, el título «Análisis» y la entrada | `Index.html`, `Global_JS.html` | De lo que haya cambiado en `Global_JS.html` (el envoltorio del token): parto de esa versión |
 | El nivel | `Auth.js`, `Controller_Usuarios.js`, `View_Usuarios.html`, `JS_Usuarios.html` | De nada. Sin el Centro de mando, el nivel no hace nada: puede subir solo si se quiere ir poniendo los niveles antes |
-| Las hojas fuera de la instantánea | `Controller_Exportador.js` (la línea de arriba, con las dos hojas nuevas) | De si esa línea ya lleva `WMS_Auditoria` |
+| Las hojas fuera de la instantánea | `Controller_Exportador.js` (la línea de arriba, con las dos hojas de M1 y las dos del módulo de turnos) | De si esa línea ya lleva `WMS_Auditoria` |
 
 **Lo que hay que hacer en el original el día que suba** (no es código):
 
@@ -270,8 +281,8 @@ Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
    correcta»).
 4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
 
-El cierre no espera nada de esto: desde el 25/11 ya ignora las dos hojas nuevas y acepta la columna «Nivel», así que
-ninguna subida de M1 puede dejarlo sin datos del WMS.
+El cierre no espera nada de esto: desde el 25/11 ya ignora las hojas nuevas (las dos de M1 y las dos del módulo de
+turnos) y acepta la columna «Nivel», así que ninguna subida de M1 puede dejarlo sin datos del WMS.
 
 ## H. El tamaño del código y lo que tarda una llamada (medido el 25/11/2026)
 

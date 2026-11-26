@@ -2628,7 +2628,8 @@ eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `AD
 
 ## 🧭 Centro de mando, M1 «Ver» (25/11/2026)
 
-Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @125**
+Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @126**
+(la @126, del 26/11, solo saca de la copia las dos hojas del módulo de turnos, `WMS_Diferencias` y `WMS_OC_Enlaces`; lo de M1 llegó hasta la @125)
 (commits `4f7fb86`, `5daa6c0`, `4026f43`, `472220b`, `a5e0203`, `8ce916e` y `6f78b7e`; la @120 fue la primera subida, la
 @121 lleva las decisiones de esa tarde, la @122 agrega las cifras para el cotejo, la @123 es un retoque de estilo, la
 @124 deja las portadas armadas con cada carga y la @125 mide una llamada vacía; con
