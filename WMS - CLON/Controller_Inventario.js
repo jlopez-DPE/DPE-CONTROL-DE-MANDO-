@@ -311,7 +311,7 @@ function getDependientesDeMasters(masterIds) {
       "WHERE d.MasterID IN (" + uniqueIds + ") AND d.ArticuloID <> d.MasterID " +
       "ORDER BY d.Factor DESC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
 
     rows.forEach(function(row) {
       const mid = cleanID(row['MasterID']);
@@ -354,7 +354,7 @@ function getDatosArticulosBatch(ids, suc) {
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas masterMed WITH (NOLOCK) ON master.MedidaID = masterMed.MedidaID " +
       "WHERE a.ArticuloID IN (" + uniqueIds + ")";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     rows.forEach(function(row) {
       res[cleanID(row['ArticuloID'])] = {
         umb: row['UMB_Real'] || 'UNIDAD',
@@ -486,7 +486,7 @@ function getStocksBatch(ids, almacenTarget) {
         "AND (ib.ArticuloID IN (" + uniqueIds + ") OR dep.MasterID IN (" + uniqueIds + ")) " +
       "GROUP BY COALESCE(dep.MasterID, ib.ArticuloID)";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const target = String(almacenTarget).trim();
 
     rows.forEach(function(row) {
@@ -801,7 +801,7 @@ function crearTareaInventarioGeneral(almacen, descripcion, usuarioId) {
       "WHERE a.Activo = 1 AND st.AlmacenID = " + almacenSafe + " " +
       "ORDER BY a.Nombre";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const items = rows.map(function(row) {
       return {
         articuloId: String(row['ArticuloID'] || '').trim(),

@@ -252,7 +252,7 @@ function crearGas(opciones) {
     'Controller_Recepcion.js', 'Controller_Logistica.js', 'Turnos_Logica.js', 'Controller_Turnos.js', 'Controller_Diferencias.js'];
   for (const a of archivos) vm.runInContext(fs.readFileSync(path.join(WMS, a), 'utf8'), contexto, { filename: a });
   // El SIC: la prueba responde por el texto de la consulta.
-  vm.runInContext('ejecutarConsultaSQL = function (sql, url) { return __sql(sql, url); };', Object.assign(contexto, {
+  vm.runInContext('ejecutarConsultaSQL_ = function (sql, url) { return __sql(sql, url); };', Object.assign(contexto, {
     __sql: (sql, url) => { if (!gas.sql) throw new Error('consulta al SIC sin respuesta en la prueba: ' + sql.slice(0, 80)); return gas.sql(sql, url); } }));
   gas.ctx = contexto;
   gas.libro = libro;

@@ -494,7 +494,7 @@ function _accesoFichas_() {
   empresas.forEach(function (par) {
     try {
       if (!/^[A-Za-z0-9_]+$/.test(String(par[1] || ''))) throw new Error('el nombre de la base de ' + par[0] + ' no es válido');
-      ejecutarConsultaSQL(ACCESO_SQL_FICHAS.replace('%BASE%', par[1])).forEach(function (f) {
+      ejecutarConsultaSQL_(ACCESO_SQL_FICHAS.replace('%BASE%', par[1])).forEach(function (f) {
         var correo = String(f.Correo || '').trim().toLowerCase(), numero = parseInt(String(f.EmpleadoID), 10);
         if (!ACCESO_RE_CORREO.test(correo) || isNaN(numero)) return;
         r.fichas.push({ e: par[0], i: numero, s: String(parseInt(String(f.SucursalID), 10) || ''), n: String(f.Nombre || '').replace(/\s+/g, ' ').trim(), c: correo });

@@ -66,7 +66,7 @@ function getTrasladosEntrantes(sucursalDestino, sucursalOrigenFiltro) {
         "AND u.Fecha >= DATEADD(day, -60, GETDATE()) " +
       "ORDER BY u.Fecha DESC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     return rows.map(function(row) {
       var fechaStr = row['Fecha'] || '';
       if (fechaStr) fechaStr = String(fechaStr).split(' ')[0];
@@ -125,7 +125,7 @@ function getOrdenesCompraSQL(pid, suc) {
         "AND SucursalID = " + sucSafe + " " +
       "ORDER BY FechaOrden DESC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     return rows.map(function(row) {
       var fechaStr = row['FechaOrden'] || '';
       if (fechaStr) fechaStr = String(fechaStr).split(' ')[0];
@@ -263,7 +263,7 @@ function getReporteTransitoGlobal(sucursalId) {
         "AND DATEDIFF(day, FechaOrden, GETDATE()) BETWEEN 0 AND 31 " +
       "ORDER BY DiasAntiguedad DESC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     return rows.map(function(row) {
       var fechaStr = row['FechaOrden'] || '';
       if (fechaStr) fechaStr = String(fechaStr).split(' ')[0];

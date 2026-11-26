@@ -1,7 +1,7 @@
 /**
  * Banco del reporte «Auditoría de documentos del SIC» (WMS - CLON/Controller_AuditoriaDocumentos.js).
  *
- * Corre el controlador tal cual, en Node, con un «ejecutarConsultaSQL» que manda el mismo SQL al SIC de verdad por el
+ * Corre el controlador tal cual, en Node, con un «ejecutarConsultaSQL_» que manda el mismo SQL al SIC de verdad por el
  * puente de solo lectura (puente_sic.py). Mide cada consulta y comprueba lo que no depende de los datos del día:
  * que ningún texto lleve montos ni nombres de usuario, que _stripMoney (el de verdad, de Controller_Reportes.js) quite el
  * dinero y el diccionario de personas, que las tarjetas cuadren con las filas y que no quede un marcador sin resolver.
@@ -45,7 +45,7 @@ function puente(argumentos, entrada) {
 
 const bases = puente(['--bases']);
 const consultas = [];
-function ejecutarConsultaSQL(sql) {
+function ejecutarConsultaSQL_(sql) {
   if (/--|;\s*\S|\bWITH\s+\w+\s+AS\s*\(/i.test(sql)) throw new Error('el SQL trae comentario de línea, dos sentencias o un CTE: el WMS no lo admite');
   const llave = CACHE ? path.join(CACHE, crypto.createHash('sha1').update(sql).digest('hex') + '.json') : null;
   let o;
@@ -57,7 +57,7 @@ function ejecutarConsultaSQL(sql) {
 
 const contexto = vm.createContext({
   console,
-  ejecutarConsultaSQL,
+  ejecutarConsultaSQL_,
   getDbConfig: () => ({ dbDpe: bases.dpe, dbSic: bases.opt }),
   SCRIPT_TIMEZONE: 'America/Santo_Domingo',
   Utilities: { formatDate: () => hoy }

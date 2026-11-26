@@ -43,7 +43,7 @@ function getDbConfig() {
  * @param {string} [wsUrlOverride] - Opcional. URL de la API (por defecto DPE).
  * @return {Array<Object>} Array de objetos {columna: valor}.
  */
-function ejecutarConsultaSQL(sql, wsUrlOverride) {
+function ejecutarConsultaSQL_(sql, wsUrlOverride) {
   const config = getDbConfig();
   // Por defecto usa la URL de DPE, pero permite inyectar la de Optimar si se requiere
   const url = wsUrlOverride || config.wsUrlDpe;
@@ -201,7 +201,7 @@ function TEST_Config_And_Connection() {
     
     Logger.log("--- Ejecutando Ping (SELECT TOP 1) a Base de Datos DPE ---");
     const testSql = "SELECT TOP 1 ArticuloID, Nombre FROM TinvArticulos";
-    const result = ejecutarConsultaSQL(testSql, config.wsUrlDpe);
+    const result = ejecutarConsultaSQL_(testSql, config.wsUrlDpe);
     
     if (result && result.length > 0) {
       Logger.log("✅ Conexión EXITOSA. Parseo XML correcto.");

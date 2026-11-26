@@ -98,7 +98,7 @@ function getCatalogoProductosLive_() {
     "WHERE a.Activo = 1 OR ISNULL(st.ETotal, 0) <> 0 " +
     "ORDER BY a.Nombre";
 
-  const rows = ejecutarConsultaSQL(q);
+  const rows = ejecutarConsultaSQL_(q);
 
   return rows.map(function(row) {
     const item = {
@@ -413,7 +413,7 @@ function getProveedoresCache() {
   try {
     const sql = "SELECT ProveedorID, Nombre FROM " + config.dbDpe +
                 ".dbo.TsupProveedores WITH (NOLOCK) ORDER BY Nombre";
-    const rows = ejecutarConsultaSQL(sql);
+    const rows = ejecutarConsultaSQL_(sql);
     if (rows && rows.length > 0) {
       return rows.map(function(r) {
         return { id: String(r['ProveedorID'] || '').trim(), nombre: r['Nombre'] || '' };

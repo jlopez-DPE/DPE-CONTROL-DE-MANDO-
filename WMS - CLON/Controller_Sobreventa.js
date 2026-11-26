@@ -159,7 +159,7 @@ function _sobreventaReconstruir(fIni, fFin, almacenes, config) {
   var desde = String(fIni).substring(0, 10), hasta = String(fFin).substring(0, 10);
   var cab = _sobreventaCabecera(desde, hasta, almacenes, config);
 
-  var art = ejecutarConsultaSQL(_sobreventaSQLArticulos(cab)) || [];
+  var art = ejecutarConsultaSQL_(_sobreventaSQLArticulos(cab)) || [];
   if (!art.length) return {};
   // Los masters y almacenes que hacen falta salen de la primera consulta,
   // con el almacén ligado incluido; la existencia se busca por lista IN.
@@ -169,8 +169,8 @@ function _sobreventaReconstruir(fIni, fFin, almacenes, config) {
     presentes[parseInt(r['Alm'], 10)] = 1;
     _sobreventaGrupo(parseInt(r['Alm'], 10)).forEach(function (a) { alms[a] = 1; });
   });
-  var exi = ejecutarConsultaSQL(_sobreventaSQLExistencia(Object.keys(masters), Object.keys(alms), config)) || [];
-  var mov = ejecutarConsultaSQL(_sobreventaSQLMovimientos(cab, desde, config, Object.keys(presentes))) || [];
+  var exi = ejecutarConsultaSQL_(_sobreventaSQLExistencia(Object.keys(masters), Object.keys(alms), config)) || [];
+  var mov = ejecutarConsultaSQL_(_sobreventaSQLMovimientos(cab, desde, config, Object.keys(presentes))) || [];
 
   var exist = {};
   exi.forEach(function (r) { exist[cleanID(r['MasterID']) + '|' + parseInt(r['Alm'], 10)] = parseFloat(r['Exist']) || 0; });
@@ -537,7 +537,7 @@ function _packingCarga(data, config) {
     var familia = {}, masters = {};
     Object.keys(productos).forEach(function (k) { masters[productos[k].master] = 1; familia[productos[k].master] = productos[k].master; });
     try {
-      (ejecutarConsultaSQL(_cargaSqlFamilia(Object.keys(masters), config)) || []).forEach(function (r) {
+      (ejecutarConsultaSQL_(_cargaSqlFamilia(Object.keys(masters), config)) || []).forEach(function (r) {
         familia[cleanID(r['Art'])] = cleanID(r['Master']);
       });
     } catch (e3) {

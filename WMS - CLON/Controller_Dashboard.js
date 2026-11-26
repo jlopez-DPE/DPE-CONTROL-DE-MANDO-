@@ -707,7 +707,7 @@ function _biInventario(config) {
     "HAVING GROUPING(MasterID) = 1 OR MAX(CASE WHEN Semaforo IN ('Agotado','Critico','Bajo') THEN 1 ELSE 0 END) = 1";
 
   var invRows = [];
-  try { invRows = ejecutarConsultaSQL(sqlInv, config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
+  try { invRows = ejecutarConsultaSQL_(sqlInv, config.wsUrlDpe); } catch(e) { _biFalla('inventario', e); }
   var kpisRows = invRows.filter(function (r) { return String(r.Tipo) === 'K'; });
   var critRows = invRows.filter(function (r) { return String(r.Tipo) === 'C'; });
   if (!kpisRows.length) _biFalla('inventario', new Error('vacío'));     // un inventario sin artículos es el SIC que no contestó
@@ -832,7 +832,7 @@ function _biVentas(config) {
     "ORDER BY Mes, Empresa";
 
   var rows = [];
-  try { rows = ejecutarConsultaSQL(sqlVentas, config.wsUrlDpe); } catch(e) { _biFalla('ventas', e); }
+  try { rows = ejecutarConsultaSQL_(sqlVentas, config.wsUrlDpe); } catch(e) { _biFalla('ventas', e); }
   if (!rows.length) _biFalla('ventas', new Error('vacío'));             // doce meses sin ventas es el SIC que no contestó
 
   var mesesMap = {};
@@ -868,7 +868,7 @@ function _biMerma(config) {
     "ORDER BY Mes, cm.Accion";
 
   var rows = [];
-  try { rows = ejecutarConsultaSQL(sqlMerma, config.wsUrlDpe); } catch(e) { _biFalla('merma', e); }
+  try { rows = ejecutarConsultaSQL_(sqlMerma, config.wsUrlDpe); } catch(e) { _biFalla('merma', e); }
   if (!rows.length) _biFalla('merma', new Error('vacío'));              // seis meses sin un ajuste manual es el SIC que no contestó
 
   var mesesMap = {};
@@ -917,7 +917,7 @@ function _biTransito(config) {
     "ORDER BY Monto DESC";
 
   var rows = [];
-  try { rows = ejecutarConsultaSQL(sqlTransito, config.wsUrlDpe); } catch(e) { _biFalla('transito', e); }
+  try { rows = ejecutarConsultaSQL_(sqlTransito, config.wsUrlDpe); } catch(e) { _biFalla('transito', e); }
 
   return rows.map(function(r) {
     return {
@@ -967,7 +967,7 @@ function _biAuditoria(config) {
       "FROM " + config.dbDpe + ".dbo.TsupRecepcionMercancias WITH (NOLOCK) " +
       "WHERE Fecha >= CONVERT(DATETIME,'" + f7 + " 00:00:00',120) " +
         "AND Fecha <= CONVERT(DATETIME,'" + fFin + " 23:59:59',120)";
-    var erpRows = ejecutarConsultaSQL(qERP);
+    var erpRows = ejecutarConsultaSQL_(qERP);
     Logger.log('[BI] audit_erp SQL → ' + erpRows.length + ' recepciones');
 
     var erpSet = {};
@@ -1054,7 +1054,7 @@ function _biAuditoria(config) {
              "ROUND(SUM(CASE WHEN PM>0 AND PU<PM THEN VN ELSE 0 END),0) AS MR " +
       "FROM F";
 
-    var rf = ejecutarConsultaSQL(qFact);
+    var rf = ejecutarConsultaSQL_(qFact);
     if (rf.length > 0) {
       fact.totalLineas = parseInt(rf[0]['TL'] || 0);
       fact.bajoMinimo  = parseInt(rf[0]['BM'] || 0);

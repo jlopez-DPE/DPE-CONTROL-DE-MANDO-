@@ -236,7 +236,7 @@ function _saldosFotosWMS(factor, almacenes) {
 function _saldosAuditarArticulo(master, factor, almacenes, fotosWMS, hoy, config) {
   var grupo = Object.keys(factor).sort();
   var alms = almacenes.length ? almacenes : SALDOS_ALMACENES;
-  var rows = ejecutarConsultaSQL(_saldosSqlArticulo(grupo, alms, config)) || [];
+  var rows = ejecutarConsultaSQL_(_saldosSqlArticulo(grupo, alms, config)) || [];
   var libros = {}, guardado = {}, tomas = [];
   rows.forEach(function (r) {
     var a = parseInt(r.Alm, 10), tipo = String(r.Tipo);
@@ -328,7 +328,7 @@ function _saldosAuditarArticulo(master, factor, almacenes, fotosWMS, hoy, config
     });
   });
   if (Object.keys(pares).length) {
-    var docs = ejecutarConsultaSQL(_saldosSqlDocs(grupo, Object.keys(pares).map(function (x) { return pares[x]; }), config)) || [];
+    var docs = ejecutarConsultaSQL_(_saldosSqlDocs(grupo, Object.keys(pares).map(function (x) { return pares[x]; }), config)) || [];
     var elegir = function (e, dia, signo) {
       var alms2 = e.edificio.split('+').map(Number);
       return docs.filter(function (d) { return String(d.Dia).substring(0, 10) === dia && alms2.indexOf(parseInt(d.Alm, 10)) >= 0 && signo * (parseFloat(d.Neto) || 0) > 0; })
@@ -375,8 +375,8 @@ function getReporteSaldos(filtros) {
   var almacenes = suc ? (SALDOS_LIGADOS[suc] || [suc]) : SALDOS_ALMACENES;
   if (suc && SALDOS_LIGADOS[suc]) avisos.push('El ' + suc + ' se consultó con el ' + SALDOS_LIGADOS[suc].filter(function (a) { return a !== suc; }).join(', ') + ': los negativos se miden sobre el edificio.');
 
-  var tot = ejecutarConsultaSQL(_saldosSqlListadoTotales(almacenes, config)) || [];
-  var eps = ejecutarConsultaSQL(_saldosSqlListadoEpisodios(almacenes, desde, hasta, config)) || [];
+  var tot = ejecutarConsultaSQL_(_saldosSqlListadoTotales(almacenes, config)) || [];
+  var eps = ejecutarConsultaSQL_(_saldosSqlListadoEpisodios(almacenes, desde, hasta, config)) || [];
   var art = {};
   var fila = function (m, edif) {
     var k = m + '|' + edif;
@@ -408,7 +408,7 @@ function getReporteSaldos(filtros) {
   var nombres = {};
   for (var i = 0; i < marcadas.length; i += 500) {
     var bloque = marcadas.slice(i, i + 500).map(function (x) { return x.codigo; });
-    (ejecutarConsultaSQL("SELECT a.ArticuloID, a.Nombre, cl.Nombre AS Clase, a.CostoPromedio FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) " +
+    (ejecutarConsultaSQL_("SELECT a.ArticuloID, a.Nombre, cl.Nombre AS Clase, a.CostoPromedio FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) " +
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvClases cl WITH (NOLOCK) ON cl.ClaseID = a.ClaseID WHERE a.ArticuloID IN (" + _saldosLista(bloque) + ")") || [])
       .forEach(function (r) { nombres[cleanID(r.ArticuloID)] = r; });
   }

@@ -1015,7 +1015,7 @@ function generarYEnviarReporteSemanalConteos(semana, anio, almacenId) {
       "GROUP BY r.ArticuloID, r.AlmacenID " +
       "ORDER BY (MAX(r.CostoUltimo) * SUM(r.Cantidad)) DESC";
 
-    const rowsRec = ejecutarConsultaSQL(qRecibidos);
+    const rowsRec = ejecutarConsultaSQL_(qRecibidos);
     rowsRec.forEach(function(row) {
       const sucId = String(row['AlmacenID']).trim();
       const artId = String(row['ArticuloID']).trim().toUpperCase();

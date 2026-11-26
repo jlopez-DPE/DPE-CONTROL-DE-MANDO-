@@ -249,7 +249,7 @@ function getReporteConteosCierre(filtros) {
 
   // El master de cada código.
   var master = {};
-  (ejecutarConsultaSQL(_ccSqlMasters(config)) || []).forEach(function (r) {
+  (ejecutarConsultaSQL_(_ccSqlMasters(config)) || []).forEach(function (r) {
     master[cleanID(r.Art)] = cleanID(r.Master);
   });
   var delMaster = function (c) { return master[c] || c; };
@@ -288,7 +288,7 @@ function getReporteConteosCierre(filtros) {
   // hasta el último + el lag.
   var ajustes = {};
   if (claves.length) {
-    (ejecutarConsultaSQL(_ccSqlAjustes(desdeAjustes, _ccSumar(hastaAjustes, CCIERRE_LAG), config, Object.keys(masters))) || []).forEach(function (r) {
+    (ejecutarConsultaSQL_(_ccSqlAjustes(desdeAjustes, _ccSumar(hastaAjustes, CCIERRE_LAG), config, Object.keys(masters))) || []).forEach(function (r) {
       var k = cleanID(r.Master) + '|' + _ccEdificio(r.Alm);
       (ajustes[k] = ajustes[k] || []).push({ fecha: _ccTxt(r.Fecha).substring(0, 10), doc: _ccTxt(r.Doc),
                                              clase: _ccTxt(r.Clase), cant: parseFloat(r.Cant) || 0 });

@@ -355,7 +355,7 @@ function _carteraLeerERP(ini, fin, almacenes, avisos) {
 
   var rows = [];
   try {
-    rows = ejecutarConsultaSQL(q) || [];
+    rows = ejecutarConsultaSQL_(q) || [];
   } catch (e) {
     throw new Error('No se pudo leer los ajustes del ERP: ' + e.message);
   }

@@ -236,7 +236,7 @@ function getReporteTraslados(filtros) {
   var suc = String(filtros.sucursal || '').trim();
   var almacenes = suc === '101' || suc === '102' ? [101, 102] : suc ? [parseInt(suc, 10)] : [];
 
-  var rows = ejecutarConsultaSQL(_trasSql(desde, hasta, config)) || [];
+  var rows = ejecutarConsultaSQL_(_trasSql(desde, hasta, config)) || [];
   var data = _trasInternos(rows, desde, hasta, hoy).concat(_trasEntreEmpresas(rows, desde, hasta, hoy));
 
   var texto = String(filtros.texto || '').trim().toUpperCase();

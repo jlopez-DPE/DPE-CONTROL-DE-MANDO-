@@ -436,8 +436,8 @@ function getReporteAuditoriaRecepciones(filtros) {
   var ids = {};
   tareas.forEach(function (t) { t.tecleadas.forEach(function (x) { if (/^\d{1,9}$/.test(x.entrada)) ids[x.entrada] = 1; }); });
   var donde = _recepSqlDonde(desde, hasta, margen, Object.keys(ids).sort(), edificio);
-  var cab = ejecutarConsultaSQL(_recepSqlCabeceras(donde, config)) || [];
-  var lin = cab.length ? (ejecutarConsultaSQL(_recepSqlLineas(donde, config)) || []) : [];
+  var cab = ejecutarConsultaSQL_(_recepSqlCabeceras(donde, config)) || [];
+  var lin = cab.length ? (ejecutarConsultaSQL_(_recepSqlLineas(donde, config)) || []) : [];
   var r = _recepConciliar(tareas, cab, lin);
   var data = _recepFilas(r, desde, hasta, hoy, wms.primera);
 

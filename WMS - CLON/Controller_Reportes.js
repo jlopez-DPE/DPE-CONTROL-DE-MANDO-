@@ -85,7 +85,7 @@ function getReporteStock(filtros) {
       "WHERE art.Activo = 1 " + whereClause + " " +
       "GROUP BY COALESCE(dep.MasterID, ib.ArticuloID)";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     var rawData = [];
 
     rows.forEach(function(row) {
@@ -399,7 +399,7 @@ function getReporteRotacion(filtros) {
       // por hash son 2-4 s con el mismo resultado; las sucursales sueltas siguen en 1-2 s (medido 16/10/2026).
       "OPTION (HASH JOIN)";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     if (!rows || rows.length === 0) return { kpis: {}, data: [], resumenABC: {} };
 
     // ─────────────────────────────────────────────────────────────────
@@ -653,7 +653,7 @@ function getReportePackingList(filtros) {
       ") AS AuditoriaRuta " +
       "ORDER BY Chofer ASC, FechaRuta DESC, EnvioID DESC, Sort_Index ASC, Descripcion ASC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     var kpiEnRuta = 0, kpiAlertas = 0, kpiDescartados = 0;
 
@@ -788,7 +788,7 @@ function getReporteHuesos(filtros) {
       "ORDER BY CASE WHEN us.UltimaSalida IS NULL THEN 9999 ELSE DATEDIFF(DAY, us.UltimaSalida, GETDATE()) END DESC, " +
               "st.Stock * ISNULL(a.CostoUltimo, 0) DESC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     let kpiFantasma = 0, kpiInmovil = 0, totalValor = 0;
 
@@ -905,7 +905,7 @@ function getReporteAjustes(filtros) {
       ") AjustesUnion " +
       "ORDER BY _Ord DESC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     var impactoNeto = 0;
     const porMotivo = {};
@@ -1097,7 +1097,7 @@ function getReporteMermaClase(filtros) {
       "GROUP BY Linea, Clase, TipoAjuste, AlmacenID, ArticuloMaster " +
       "ORDER BY Linea, Clase, TipoAjuste, MAX(NombreProducto)";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     let totalPos = 0, totalNeg = 0;
     let totalNetoRD = 0;
@@ -1200,7 +1200,7 @@ function getReporteTransito(filtros) {
       "WHERE Pendiente > 0.001 " +
       "ORDER BY Proveedor, OrdenID, NombreArticulo";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     var totalPendiente = 0, totalMonto = 0;
     var ordenes = new Set(), proveedores = new Set();
@@ -1319,7 +1319,7 @@ function getReporteObsoletos(filtros) {
         "OR MAX(COALESCE(um.UltimaFecha, um_master.UltimaFecha)) IS NULL " +
       "ORDER BY DiasInmovil DESC, ValorInventario DESC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     let totalValor = 0;
     let count365 = 0;
@@ -1421,7 +1421,7 @@ function getReporteKardexDiario(filtros) {
       "GROUP BY Fecha, AlmacenID, ArticuloMaster, TipoMovimiento " +
       "ORDER BY Fecha DESC, MAX(Nombre), AlmacenID";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     // Agrupar por Producto Master — estructura: producto con movimientos anidados
     const productMap = {};
     let totalEnt = 0, totalSal = 0;
@@ -1551,7 +1551,7 @@ function getReporteKardexSemanal(filtros) {
       "GROUP BY Anio, SemanaISO, ArticuloMaster " +
       "ORDER BY Anio DESC, SemanaISO DESC, MAX(Nombre)";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     let totalEnt = 0, totalSal = 0, totalAjPos = 0, totalAjNeg = 0;
 
@@ -1714,7 +1714,7 @@ function getReporteCierresVsERP(filtros) {
       "FROM ERPAjustes " +
       "GROUP BY ArticuloMaster";
 
-    const erpRows = ejecutarConsultaSQL(qERP);
+    const erpRows = ejecutarConsultaSQL_(qERP);
     const erpMap = {};
     erpRows.forEach(function(r) {
       const id = String(r['ArticuloMaster'] || '').trim();
@@ -1864,7 +1864,7 @@ function getReporteReconciliacionConteoERP(filtros) {
     const qERP = "WITH E AS (" + buildERP(config.dbDpe) + " UNION ALL " + buildERP(config.dbSic) + ") " +
       "SELECT AlmacenID, Master, SUM(Neta) AS Neta FROM E GROUP BY AlmacenID, Master";
     const erpMap = {};  // 'alm|master' -> neta
-    ejecutarConsultaSQL(qERP).forEach(function(r){ erpMap[String(r['AlmacenID']).trim() + '|' + cleanID(r['Master'])] = parseFloat(r['Neta']) || 0; });
+    ejecutarConsultaSQL_(qERP).forEach(function(r){ erpMap[String(r['AlmacenID']).trim() + '|' + cleanID(r['Master'])] = parseFloat(r['Neta']) || 0; });
 
     // ── PARTE 3: cruzar unión de llaves ────────────────────────────────────────
     const allKeys = {};
@@ -1925,7 +1925,7 @@ function getReporteReconciliacionConteoERP(filtros) {
 function _reconMasterInfo(codigos, config) {
   const out = {};
   if (!codigos || !codigos.length) return out;
-  const run = function(sql){ try { return ejecutarConsultaSQL(sql); } catch(e){ return []; } };
+  const run = function(sql){ try { return ejecutarConsultaSQL_(sql); } catch(e){ return []; } };
   const dbs = [config.dbDpe, config.dbSic];
   for (let i = 0; i < codigos.length; i += 400) {
     const lote = codigos.slice(i, i+400).map(function(c){ return "'" + String(c).replace(/'/g,"''") + "'"; }).join(',');
@@ -1985,7 +1985,7 @@ function getReporteExposicionClase(filtros) {
     };
     const q = "WITH B AS (" + build(config.dbDpe) + " UNION ALL " + build(config.dbSic) + ") " +
       "SELECT Linea, Clase, Mes, SUM(Bruta) AS Bruta, SUM(Neta) AS Neta, SUM(Movs) AS Movs FROM B GROUP BY Linea, Clase, Mes";
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
 
     const MES = ['','ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
     const maxMes = anio === hoy.getFullYear() ? (hoy.getMonth() + 1) : 12;
@@ -2153,7 +2153,7 @@ function getReporteAverias(filtros) {
           almFilter + linea + clase;
     };
     const q = "SELECT TOP 5000 * FROM (" + build(config.dbDpe) + " UNION ALL " + build(config.dbSic) + ") T ORDER BY Fecha DESC";
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     let totUnid=0, totRD=0; const prods={}, lineas={};
     rows.forEach(function(r){
@@ -2218,7 +2218,7 @@ function getReportePrestamos(filtros) {
     const q = "WITH P AS (" + build(config.dbDpe) + " UNION ALL " + build(config.dbSic) + ") " +
       "SELECT Linea, Clase, Suc, Codigo, MAX(Producto) AS Producto, MAX(Costo) AS Costo, " +
       "SUM(SalidaU) AS SalidaU, SUM(EntradaU) AS EntradaU FROM P GROUP BY Linea, Clase, Suc, Codigo";
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     let totSalU=0, totEntU=0, totSalRD=0, totEntRD=0, nDesc=0;
     rows.forEach(function(r){
@@ -2301,7 +2301,7 @@ function getReporteAuditMovimientos(filtros) {
         "AND d.ClaseMovimientoID NOT IN (26) " + almFilter + " " +
       "ORDER BY DATEDIFF(day, m.Fecha, m.MODIFICADO) DESC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     let totExpos = 0, sumDias = 0, maxDias = 0; const porClase = {};
     rows.forEach(function(r) {
@@ -2382,7 +2382,7 @@ function getReporteDevolucionesRetro(filtros) {
         "AND CONVERT(date, dv.Fecha) <> CONVERT(date, dv.MODIFICADO) " + sucFilter + " " +
       "ORDER BY DATEDIFF(day, dv.Fecha, dv.MODIFICADO) DESC, dv.DocumentoID";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     const docs = {};                 // 'suc-doc' -> {neto, dias, usuario}
     const porUsuario = {};           // usuario -> #devoluciones (distintas)
@@ -2468,7 +2468,7 @@ function getReporteNotasRetro(filtros) {
         "AND CONVERT(date, m.Fecha) <> CONVERT(date, m.MODIFICADO) " + sucFilter + " " +
       "ORDER BY DATEDIFF(day, m.Fecha, m.MODIFICADO) DESC, m.DocumentoID";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     const docs = {};
     let nCred = 0, nDeb = 0;
@@ -2709,7 +2709,7 @@ function getReporteFugaABC(filtros) {
       "GROUP BY p.ArticuloMaster " +
       "ORDER BY ABS(" + totalNegExpr + " - " + totalPosExpr + ") * MAX(art.CostoUltimo) DESC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     let totalImpacto = 0, alertasSinConteo = 0;
 
@@ -2876,7 +2876,7 @@ function getReporteAuditoriaFacturacion(filtros) {
       (soloMin ? "WHERE PrecioUnit < PrecioM * FImp OR PrecioUnit < CostoUltimo * FImp " : "") +
       "ORDER BY MargenVsMinPct ASC";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     const data = [];
     const docsAfectados = new Set();
     let bajoCosto = 0, bajoMinimo = 0, sinPrecio = 0;
@@ -2997,7 +2997,7 @@ function getReporteKardexDetalle(filtros) {
       "GROUP BY MovimientoID, DocumentoID, Fecha, AlmacenID, ArticuloMaster, TipoMovimiento, Accion " +
       "ORDER BY Fecha DESC, AlmacenID, DocumentoID, MovimientoID";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     // Consolidar por Producto Master con movimientos anidados
     const productMap = {};
     let totalEnt = 0, totalSal = 0;
@@ -3496,7 +3496,7 @@ function _seguimientoNoContados(codigosContados, almacenes, config) {
   const contadosSet = {}; codigosContados.forEach(function(c) { contadosSet[c] = true; });
   const almDpe = almacenes.filter(function(a) { return String(a) !== '102' && !isNaN(parseInt(a)); }).map(function(a) { return parseInt(a); });
   const use102 = almacenes.indexOf('102') >= 0 || almacenes.indexOf(102) >= 0;
-  const run = function(sql) { try { return ejecutarConsultaSQL(sql); } catch (e) { return []; } };
+  const run = function(sql) { try { return ejecutarConsultaSQL_(sql); } catch (e) { return []; } };
   const inList = codigosContados.map(function(c) { return "'" + String(c).replace(/'/g, "''") + "'"; });
 
   // ClaseIDs de los artículos contados (alcance del conteo), por empresa
@@ -3558,7 +3558,7 @@ function _seguimientoNoContadosGeneral(codigosContados, almacenes, fechaCorte, c
   const contadosSet = {}; (codigosContados || []).forEach(function(c) { contadosSet[c] = true; });
   const almDpe = almacenes.filter(function(a) { return String(a) !== '102' && !isNaN(parseInt(a)); }).map(function(a) { return parseInt(a); });
   const use102 = almacenes.indexOf('102') >= 0 || almacenes.indexOf(102) >= 0;
-  const run = function(sql) { try { return ejecutarConsultaSQL(sql); } catch (e) { return []; } };
+  const run = function(sql) { try { return ejecutarConsultaSQL_(sql); } catch (e) { return []; } };
   const corte = "CONVERT(DATETIME, '" + fechaCorte + " 23:59:59', 120)";
 
   const fetchDb = function(db, almList) {
@@ -3615,7 +3615,7 @@ function _seguimientoSaldoBatch(codigos, almacenes, fechaCorte, existNow, config
   const almDpe = almacenes.filter(function(a) { return String(a) !== '102' && !isNaN(parseInt(a)); }).map(function(a) { return parseInt(a); });
   const use102 = almacenes.indexOf('102') >= 0 || almacenes.indexOf(102) >= 0;
   const CHUNK = 400;
-  const run = function(sql) { try { return ejecutarConsultaSQL(sql); } catch (e) { return []; } };
+  const run = function(sql) { try { return ejecutarConsultaSQL_(sql); } catch (e) { return []; } };
   const neto = {};
   const cond = " AND d.MODIFICADO > CONVERT(DATETIME, '" + fechaCorte + " 23:59:59', 120) ";
   for (let i = 0; i < codigos.length; i += CHUNK) {
@@ -3655,7 +3655,7 @@ function _seguimientoExistenciaBatch(codigos, almacenes, config) {
   const almDpe = almacenes.filter(function(a) { return String(a) !== '102' && !isNaN(parseInt(a)); }).map(function(a) { return parseInt(a); });
   const use102 = almacenes.indexOf('102') >= 0 || almacenes.indexOf(102) >= 0;
   const CHUNK = 400;
-  const run = function(sql) { try { return ejecutarConsultaSQL(sql); } catch (e) { return []; } };
+  const run = function(sql) { try { return ejecutarConsultaSQL_(sql); } catch (e) { return []; } };
 
   for (let i = 0; i < codigos.length; i += CHUNK) {
     const lote = codigos.slice(i, i + CHUNK).map(function(c) { return "'" + String(c).replace(/'/g, "''") + "'"; }).join(',');
@@ -3703,7 +3703,7 @@ function _seguimientoJerarquiaBatch(codigos, config) {
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvClasesSub csub WITH (NOLOCK) ON a.ClaseID = csub.ClaseID AND a.ClaseSubID = csub.ClaseSubID " +
       "WHERE a.ArticuloID IN (" + lote + ")";
     try {
-      const rows = ejecutarConsultaSQL(q);
+      const rows = ejecutarConsultaSQL_(q);
       rows.forEach(function(row) {
         mapa[cleanID(row['ArticuloID'])] = {
           linea:    row['Linea']    || 'SIN CLASIFICAR',
@@ -3751,7 +3751,7 @@ function _seguimientoAjustesERP(fIni, fFin, sucF, config) {
   let impactoNeto = 0;
 
   let rows = [];
-  try { rows = ejecutarConsultaSQL(q); } catch (e) { rows = []; }
+  try { rows = ejecutarConsultaSQL_(q); } catch (e) { rows = []; }
 
   rows.forEach(function(row) {
     const cant   = parseFloat(row['Cantidad'])  || 0;

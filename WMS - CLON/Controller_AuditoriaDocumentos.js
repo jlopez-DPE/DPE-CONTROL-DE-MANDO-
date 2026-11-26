@@ -225,7 +225,7 @@ function _adocPorTrozos(lista, armar, ctx) {
 }
 function _adocSql(sql, ctx) {
   var t0 = new Date().getTime();
-  var filas = ejecutarConsultaSQL(sql) || [];
+  var filas = ejecutarConsultaSQL_(sql) || [];
   if (ctx) { ctx.consultas += 1; ctx.ms += new Date().getTime() - t0; }
   return filas;
 }

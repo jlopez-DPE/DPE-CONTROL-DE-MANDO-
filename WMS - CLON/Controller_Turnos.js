@@ -546,9 +546,9 @@ function turnosPublicarProveedores() {
     TURNOS_ALMACENES.forEach(function (alm) {
       var t0 = Date.now(), medida = {};
       try {
-        var resumen = ejecutarConsultaSQL(turnosSqlProveedoresResumen(cfg.dbDpe, alm));
+        var resumen = ejecutarConsultaSQL_(turnosSqlProveedoresResumen(cfg.dbDpe, alm));
         medida.msResumen = Date.now() - t0;
-        var t1 = Date.now(), recientes = turnosLineasDesdeSQL(ejecutarConsultaSQL(turnosSqlOCsAbiertas(cfg.dbDpe, alm, desde)));
+        var t1 = Date.now(), recientes = turnosLineasDesdeSQL(ejecutarConsultaSQL_(turnosSqlOCsAbiertas(cfg.dbDpe, alm, desde)));
         medida.msRecientes = Date.now() - t1;
         var lista = turnosArmarProveedores(resumen, recientes, hoy, ventanas);
         var t2 = Date.now();
@@ -1286,9 +1286,9 @@ function _turnosRecsAbiertas_(almacen, ordenes, excluir) {
 function _turnosLeerOCs_(proveedorId, almacen, excluirConteo) {
   var cfg = getDbConfig(), pid = parseInt(proveedorId, 10);
   if (!pid) throw new Error('Elija un proveedor.');
-  var prov = ejecutarConsultaSQL(turnosSqlProveedor(cfg.dbDpe, pid))[0];
+  var prov = ejecutarConsultaSQL_(turnosSqlProveedor(cfg.dbDpe, pid))[0];
   if (!prov) throw new Error('El proveedor ' + pid + ' no existe en el SIC.');
-  var lineas = turnosLineasDesdeSQL(ejecutarConsultaSQL(turnosSqlOCs(cfg.dbDpe, pid, almacen)));
+  var lineas = turnosLineasDesdeSQL(ejecutarConsultaSQL_(turnosSqlOCs(cfg.dbDpe, pid, almacen)));
   var ordenes = {};
   lineas.forEach(function (l) { ordenes[l.orden] = true; });
   return {
@@ -1492,7 +1492,7 @@ function turnosOcsImprimibles(token, almacen, q) {
   var texto = String(q || '').replace(/\s+/g, ' ').trim();
   if (texto.length < 3 && !/^\d+$/.test(texto)) return { ocs: [], sinEnlaces: false };
   var cfg = getDbConfig();
-  var lineas = turnosLineasDesdeSQL(ejecutarConsultaSQL(turnosSqlOCsAbiertas(cfg.dbDpe, alm, turnosRestarDias(_turnosHoy_(), 120))));
+  var lineas = turnosLineasDesdeSQL(ejecutarConsultaSQL_(turnosSqlOCsAbiertas(cfg.dbDpe, alm, turnosRestarDias(_turnosHoy_(), 120))));
   var enlaces = _turnosOcEnlaces_(alm);
   return { ocs: turnosOcsParaImprimir(lineas, enlaces, texto, 40), sinEnlaces: !Object.keys(enlaces).length };
 }

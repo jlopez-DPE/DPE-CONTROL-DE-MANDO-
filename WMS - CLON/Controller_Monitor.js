@@ -195,7 +195,7 @@ function getDashboardCalidad(filtros) {
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvArticulos art_m WITH (NOLOCK) ON dep.MasterID = art_m.ArticuloID " +
       "GROUP BY p.ArticuloMaster, p.Mes";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     rows.forEach(function(row) {
       const id       = String(row['ArticuloID'] || '').trim();
       const dPos     = parseFloat(row['DiferenciaPos']) || 0;
@@ -398,7 +398,7 @@ function getReporteKardex(sku, sucursal, fechaInicio, fechaFin) {
       "JOIN " + config.dbDpe + ".dbo.TinvClaseMovimientos cm WITH (NOLOCK) ON u.ClaseMovimientoID = cm.ClaseMovimientoID " +
       "WHERE u.EstadoDocumento NOT IN ('C', 'N', 'Anulado', 'Cancelado')";
 
-    const rowsSaldo = ejecutarConsultaSQL(qSaldo);
+    const rowsSaldo = ejecutarConsultaSQL_(qSaldo);
     let saldoInicial = 0;
     if (rowsSaldo.length > 0) {
         saldoInicial = parseFloat(rowsSaldo[0]['SaldoInicial']) || 0;
@@ -495,7 +495,7 @@ function getReporteKardex(sku, sucursal, fechaInicio, fechaFin) {
       "WHERE u.EstadoDocumento NOT IN ('C', 'N', 'Anulado', 'Cancelado') " +
       "ORDER BY u.MovimientoID ASC";
 
-    const rowsMovs = ejecutarConsultaSQL(qMovs);
+    const rowsMovs = ejecutarConsultaSQL_(qMovs);
 
     const movs = [];
     const resumenOps = {};
@@ -598,7 +598,7 @@ function buscarProductosSQL(texto) {
         "AND (a.ArticuloID LIKE '%" + cleanTxt + "%' OR a.Nombre LIKE '%" + cleanTxt + "%') " +
       "ORDER BY a.Nombre";
 
-    const rows = ejecutarConsultaSQL(q);
+    const rows = ejecutarConsultaSQL_(q);
     return rows.map(function(row) {
       return { id: row['ArticuloID'] || '', nombre: row['Nombre'] || '' };
     });

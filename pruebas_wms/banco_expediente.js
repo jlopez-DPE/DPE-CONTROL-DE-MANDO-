@@ -84,7 +84,7 @@ function entorno() {
   });
   gas.hoja('WMS_Cruces_Frecuentes', [['ID', 'Codigo_A', 'Codigo_B', 'Motivo', 'Nota', 'Activo', 'Registrado_Por', 'Fecha_Registro']]);
   gas.hoja('WMS_Expediente_Acciones', [['ID', 'Fecha', 'Articulo']]);
-  // El servicio del SIC no se usa (ejecutarConsultaSQL va al puente), pero Config.js pide que esté configurado.
+  // El servicio del SIC no se usa (ejecutarConsultaSQL_ va al puente), pero Config.js pide que esté configurado.
   gas.props.set('WS_URL_DPE', 'http://sic-por-el-puente');
   gas.props.set('WS_URL_SIC', 'http://sic-por-el-puente');
   gas.props.set('DB_NAME_DPE', bases.dpe);

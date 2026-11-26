@@ -293,7 +293,7 @@ function _expFicha(codigo, config) {
   var intentos = [String(codigo).trim()];
   if (intentos[0].length < 12 && /^\d+$/.test(intentos[0])) intentos.push(('000000000000' + intentos[0]).slice(-12));
   for (var i = 0; i < intentos.length; i++) {
-    var rows = ejecutarConsultaSQL(
+    var rows = ejecutarConsultaSQL_(
       "SELECT a.ArticuloID, a.Nombre, m.Nombre AS Medida, a.CostoPromedio, cl.Nombre AS Clase, lin.Nombre AS Linea " +
       "FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) " +
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas m WITH (NOLOCK) ON m.MedidaID = a.MedidaID " +
@@ -320,7 +320,7 @@ function _expMaster(codigo, config) {
   var actual = codigo, factor = 1, niveles = 0, vistos = {};
   vistos[actual] = 1;
   for (var n = 0; n < 4; n++) {
-    var rows = ejecutarConsultaSQL("SELECT MasterID, Factor FROM " + config.dbDpe + ".dbo.TinvArticulosDependientes WITH (NOLOCK) " +
+    var rows = ejecutarConsultaSQL_("SELECT MasterID, Factor FROM " + config.dbDpe + ".dbo.TinvArticulosDependientes WITH (NOLOCK) " +
                                    "WHERE ArticuloID = " + _expSqlLista([actual])) || [];
     if (!rows.length) break;
     var master = cleanID(rows[0]['MasterID']), f = parseFloat(rows[0]['Factor']) || 1;
@@ -365,7 +365,7 @@ function _expLeerERP(desde, hasta, familia, almacenes, config, avisos) {
   var q = 'SELECT TOP ' + EXPEDIENTE_TOPE + ' * FROM (' + bloque(config.dbDpe, 'DPE') + ' UNION ALL ' +
           bloque(config.dbSic, 'OPT') + ') x ORDER BY x.Fecha, x.Mov';
   var rows;
-  try { rows = ejecutarConsultaSQL(q) || []; }
+  try { rows = ejecutarConsultaSQL_(q) || []; }
   catch (e) { throw new Error('No se pudo leer los ajustes del ERP: ' + e.message); }
   if (rows.length >= EXPEDIENTE_TOPE && avisos) {
     avisos.push('La consulta alcanzó el tope de ' + EXPEDIENTE_TOPE + ' renglones: la familia es grande. Acorte la ventana.');
@@ -1102,7 +1102,7 @@ function _expFichasLote(codigos, config) {
     if (/^\d+$/.test(a) && a.length < 12) pedidos[('000000000000' + a).slice(-12)] = 1;
   });
   var lista = Object.keys(pedidos); if (!lista.length) return { fichas: fichas, alias: alias };
-  var rows = ejecutarConsultaSQL(
+  var rows = ejecutarConsultaSQL_(
     "SELECT a.ArticuloID, a.Nombre, m.Nombre AS Medida FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) " +
     "LEFT JOIN " + config.dbDpe + ".dbo.TinvMedidas m WITH (NOLOCK) ON m.MedidaID = a.MedidaID " +
     "WHERE a.ArticuloID IN (" + _expSqlLista(lista) + ")") || [];
@@ -1262,7 +1262,7 @@ function _expRed(n) { return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
  */
 function _expFamiliaYGrupo(master, config) {
   var D = config.dbDpe, pre = master.substring(0, EXPEDIENTE_NIVEL_FAMILIA).replace(/'/g, "''"), ml = _expSqlLista([master]);
-  var rows = ejecutarConsultaSQL(
+  var rows = ejecutarConsultaSQL_(
     "SELECT ArticuloID, CAST(1 AS float) AS Factor, 'F' AS Tipo, '' AS Subclase FROM " + D + ".dbo.TinvArticulos WITH (NOLOCK) WHERE ArticuloID LIKE '" + pre + "%' " +
     "UNION ALL SELECT ArticuloID, CAST(Factor AS float) AS Factor, 'D' AS Tipo, '' AS Subclase FROM " + D + ".dbo.TinvArticulosDependientes WITH (NOLOCK) " +
     "WHERE MasterID = " + ml + " " +
@@ -1758,8 +1758,8 @@ function _expRecepciones(grupoInfo, almacenes, desde, fechaConteo, hoy, config) 
   var ids = {};
   tareas.forEach(function (t) { t.tecleadas.forEach(function (x) { if (/^\d{1,9}$/.test(x.entrada)) ids[x.entrada] = 1; }); });
   var donde = _recepSqlDonde(desde, hasta, margen, Object.keys(ids).sort(), edificio);
-  var cab = ejecutarConsultaSQL(_recepSqlCabeceras(donde, config, grupoInfo.grupo)) || [];
-  var lin = cab.length ? (ejecutarConsultaSQL(_recepSqlLineas(donde, config, grupoInfo.grupo)) || []) : [];
+  var cab = ejecutarConsultaSQL_(_recepSqlCabeceras(donde, config, grupoInfo.grupo)) || [];
+  var lin = cab.length ? (ejecutarConsultaSQL_(_recepSqlLineas(donde, config, grupoInfo.grupo)) || []) : [];
   var r = _recepConciliar(tareas, cab, lin);
   return _recepFilas(r, desde, hasta, hoy, wms.primera).filter(function (d) { return enGrupo(cleanID(d['02_ARTICULO'])); }).map(function (d) {
     var sinWms = d['05_ESTADO'] === 'SIN REGISTRO WMS' || d['05_ESTADO'] === 'CANCELADA CON ENTRADA ERP';
@@ -2884,7 +2884,7 @@ function _expDobleFacturacion(grupo, factor, almacenes, desdeDia, ventanaDocs, c
   if (!opt || opt.length) porBase.push([config.dbSic, opt]);
   var fac = {};
   porBase.forEach(function (b) {
-    (ejecutarConsultaSQL(_expSqlFacturasProducto(b[0], grupo, b[1], desdeDia)) || []).forEach(function (r) {
+    (ejecutarConsultaSQL_(_expSqlFacturasProducto(b[0], grupo, b[1], desdeDia)) || []).forEach(function (r) {
       var doc = String(r.Doc || '').trim(), f = factor[cleanID(r.a)] || 1;
       var x = fac[doc] = fac[doc] || { doc: doc, base: b[0], fecha: String(r.Fecha || ''), dia: String(r.Fecha || '').substring(0, 10), cliente: String(r.Cli || ''),
                                      estado: String(r.Estado || ''), pedido: /^(0|)$/.test(String(r.Ped || '').trim()) ? '' : String(r.Ped).trim(),
@@ -2907,7 +2907,7 @@ function _expDobleFacturacion(grupo, factor, almacenes, desdeDia, ventanaDocs, c
   porBase.forEach(function (b) {
     var docs = Object.keys(quiero).filter(function (d) { return quiero[d] === b[0]; });
     for (var i = 0; i < docs.length; i += 400) {
-      (ejecutarConsultaSQL(_expSqlFacturasEfecto(b[0], grupo, docs.slice(i, i + 400))) || []).forEach(function (r) {
+      (ejecutarConsultaSQL_(_expSqlFacturasEfecto(b[0], grupo, docs.slice(i, i + 400))) || []).forEach(function (r) {
         var x = fac[String(r.Doc || '').trim()];
         if (!x) return;
         if (r.t === 'A') { x.abierta = true; return; }
@@ -2950,7 +2950,7 @@ function _expInvestigacion(e) {
   var movs = [], tran = 0;
   if (ventana) {
     var desdeDia = ventana.desde ? ventana.desde.dia : _expSumarDias(ventana.hasta.dia, -31);
-    var rows = ejecutarConsultaSQL(_expSqlMovsVentana(codigos, e.almacenes, desdeDia, ventana.hasta.dia, config)) || [];
+    var rows = ejecutarConsultaSQL_(_expSqlMovsVentana(codigos, e.almacenes, desdeDia, ventana.hasta.dia, config)) || [];
     var porMov = {};
     rows.forEach(function (r) {
       var fecha = String(r.Fecha || ''), conHora = fecha.length >= 19 && fecha.substring(11) !== '00:00:00';
@@ -3104,8 +3104,8 @@ function _expInvestigacion(e) {
     var llegados = [];
     try {
       var dpeA = e.almacenes.length ? e.almacenes.filter(function (a) { return a !== 102; }) : null, optA = e.almacenes.length ? e.almacenes.filter(function (a) { return a === 102; }) : null;
-      if (!dpeA || dpeA.length) llegados = llegados.concat(ejecutarConsultaSQL(_expSqlAjustesDesde(config.dbDpe, codigos, dpeA, ultimo.dia)) || []);
-      if (!optA || optA.length) llegados = llegados.concat(ejecutarConsultaSQL(_expSqlAjustesDesde(config.dbSic, codigos, optA, ultimo.dia)) || []);
+      if (!dpeA || dpeA.length) llegados = llegados.concat(ejecutarConsultaSQL_(_expSqlAjustesDesde(config.dbDpe, codigos, dpeA, ultimo.dia)) || []);
+      if (!optA || optA.length) llegados = llegados.concat(ejecutarConsultaSQL_(_expSqlAjustesDesde(config.dbSic, codigos, optA, ultimo.dia)) || []);
     } catch (er) { avisos.push('No se pudo revisar si el ajuste del WMS llegó al SIC (' + String(er.message).substring(0, 120) + ').'); llegados = null; }
     if (llegados) {
       var enSentido = llegados.filter(function (r) { return (/^entrada$/i.test(String(r.Accion || '').trim()) ? 1 : -1) * ultimo.diferencia > 0; });
@@ -3295,12 +3295,12 @@ function getReporteExpediente(filtros) {
   };
   var fuentes = {};
   fuentes.traslados = fuente('los traslados', function () {
-    return _expTraslados(ejecutarConsultaSQL(_expSqlTraslados(desde, hasta, grupo, config)) || [], fg, almacenes, desde, fechaConteo, hoy);
+    return _expTraslados(ejecutarConsultaSQL_(_expSqlTraslados(desde, hasta, grupo, config)) || [], fg, almacenes, desde, fechaConteo, hoy);
   }) || [];
   fuentes.devoluciones = fuente('las devoluciones', function () {
-    return _expDevoluciones(ejecutarConsultaSQL(_expSqlDevoluciones(desde, hasta, grupo, almacenes, config)) || [], fechaConteo);
+    return _expDevoluciones(ejecutarConsultaSQL_(_expSqlDevoluciones(desde, hasta, grupo, almacenes, config)) || [], fechaConteo);
   }) || [];
-  var pkRows = fuente('los packing', function () { return ejecutarConsultaSQL(_expSqlPacking(desde, hasta, grupo, almacenes, config)) || []; }) || [];
+  var pkRows = fuente('los packing', function () { return ejecutarConsultaSQL_(_expSqlPacking(desde, hasta, grupo, almacenes, config)) || []; }) || [];
   var alms = {}, desdeMov = desde;
   (almacenes.length ? almacenes : [101, 102, 202, 203]).forEach(function (a) { alms[a] = 1; });
   pkRows.forEach(function (r) {
@@ -3319,7 +3319,7 @@ function getReporteExpediente(filtros) {
     if (aud) { saldos = aud.resultado; historia = aud.historia; }
   }
   if (!historia) historia = fuente('la existencia histórica', function () {
-    return _expHistoria(ejecutarConsultaSQL(_expSqlHistoria(art, grupo, Object.keys(alms).map(Number), desdeMov, config)) || []);
+    return _expHistoria(ejecutarConsultaSQL_(_expSqlHistoria(art, grupo, Object.keys(alms).map(Number), desdeMov, config)) || []);
   });
   fuentes.packing = _expPacking(pkRows, fg, historia);
   // Lo cargado sin factura puede ser el mismo camión contado dos veces: se busca el gemelo.
@@ -3327,7 +3327,7 @@ function getReporteExpediente(filtros) {
     .map(function (p) { return { empresa: p.empresa, pedido: p.pedido, codigo: p.codigo, cliente: p.cliente, fecha: p.fecha_pedido }; });
   if (candidatos.length) {
     fuente('los pedidos gemelos del packing', function () {
-      return _expMarcarDuplicados(fuentes.packing, ejecutarConsultaSQL(_expSqlGemelos(candidatos, config)) || []);
+      return _expMarcarDuplicados(fuentes.packing, ejecutarConsultaSQL_(_expSqlGemelos(candidatos, config)) || []);
     });
   }
   var existenciaConteo = null;
@@ -3335,10 +3335,10 @@ function getReporteExpediente(filtros) {
     existenciaConteo = _expRed((almacenes.length ? almacenes : historia.almacenes)
       .reduce(function (s, a) { return s + historia.alCierre(a, fechaConteo); }, 0));
   }
-  fuentes.ventas = fuente('las ventas', function () { return _expVentas(ejecutarConsultaSQL(_expSqlVentas(desde, hasta, grupo, almacenes, config)) || []); }) || [];
+  fuentes.ventas = fuente('las ventas', function () { return _expVentas(ejecutarConsultaSQL_(_expSqlVentas(desde, hasta, grupo, almacenes, config)) || []); }) || [];
   fuentes.recepciones = fuente('las recepciones', function () { return _expRecepciones(fg, almacenes, desde, fechaConteo, hoy, config); }) || [];
   fuentes.rutas = fuente('los tránsitos de ruta', function () {
-    return _expRuta(ejecutarConsultaSQL(_expSqlRuta(desde, fechaConteo, grupo, almacenes, config)) || [], fg, almacenes, fechaConteo);
+    return _expRuta(ejecutarConsultaSQL_(_expSqlRuta(desde, fechaConteo, grupo, almacenes, config)) || [], fg, almacenes, fechaConteo);
   }) || [];
 
   fuentes.episodios = saldos ? saldos.episodios : [];
@@ -3370,7 +3370,7 @@ function getReporteExpediente(filtros) {
     var sinConteo = cruceMatriz.evaluados.filter(function (e) { return e.lectura === 'sin conteo cercano'; }).map(function (e) { return e.socio; });
     if (sinConteo.length) {
       var porAjuste = fuente('los ajustes de los códigos cruzados', function () {
-        return _expCruceAjustes(matriz, ejecutarConsultaSQL(_expSqlAjustesSocios(sinConteo, almacenes, desde, fechaConteo, config)) || [],
+        return _expCruceAjustes(matriz, ejecutarConsultaSQL_(_expSqlAjustesSocios(sinConteo, almacenes, desde, fechaConteo, config)) || [],
                                 diferencia, fechaConteo, cruceMatriz.evaluados);
       });
       if (porAjuste && porAjuste.length) cruceMatriz.hipotesis = _expMejorCruce(cruceMatriz.hipotesis.concat(porAjuste), diferencia);
@@ -3406,7 +3406,7 @@ function getReporteExpediente(filtros) {
   // Lo que el conteo no puede ser: fracciones de un artículo que nunca se fraccionó.
   var codsFr = _expUnicos([art].concat(cruce.lineas.map(function (l) { return l.codigo; })));
   var fr = fuente('el historial de fracciones', function () {
-    return _expFracciones(ejecutarConsultaSQL(_expSqlFracciones(codsFr, almacenes, _expSumarDias(hasta, -365), hasta, config)) || []);
+    return _expFracciones(ejecutarConsultaSQL_(_expSqlFracciones(codsFr, almacenes, _expSumarDias(hasta, -365), hasta, config)) || []);
   }) || {};
   var fisicoArt = usado ? usado.fisico * (fg.factor[usado.codigo] || 1) : (existenciaConteo !== null && diferencia !== null ? _expRed(existenciaConteo + diferencia) : null);
   var fracciones = { articulo: _expFraccionImposible(fisicoArt, fr[art]), fisico: fisicoArt, historia: fr[art] || null };
@@ -3420,7 +3420,7 @@ function getReporteExpediente(filtros) {
   });
 
   // Cuánto hace que alguien contó, y si la ventana deja fuera movimientos.
-  var ultimos = fuente('los últimos movimientos', function () { return _expUltimos(ejecutarConsultaSQL(_expSqlUltimos(grupo, almacenes, config)) || [], hoy); }) || null;
+  var ultimos = fuente('los últimos movimientos', function () { return _expUltimos(ejecutarConsultaSQL_(_expSqlUltimos(grupo, almacenes, config)) || [], hoy); }) || null;
   if (ultimos) {
     var wmsInv = conteos.filter(function (c) { return c.origen === 'conteo'; })[0] || null;
     ultimos.conteo_wms = wmsInv ? { conteo: wmsInv.conteo, fecha: wmsInv.fecha } : null;
