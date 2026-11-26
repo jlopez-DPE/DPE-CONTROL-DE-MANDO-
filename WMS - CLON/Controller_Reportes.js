@@ -4595,7 +4595,7 @@ function enviarSeguimientoPDF(payload, email) {
  * PRUEBA UNITARIA: Controller_Reportes
  * ============================================================================
  */
-function TEST_Controller_Reportes() {
+function TEST_Controller_Reportes_() {
   Logger.log("=== INICIANDO PRUEBA DE CONTROLLER_REPORTES ===");
   try {
     const fechaHoy = new Date();
