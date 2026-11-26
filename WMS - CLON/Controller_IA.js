@@ -15,7 +15,7 @@
  *       · Los USUARIOS viajan TOKENIZADOS (Usuario-1…); la leyenda queda local
  *         y se re-vincula en la respuesta para el usuario autorizado.
  *       · Los códigos/IDs internos se descartan (inútiles para la IA).
- *       · BARRERA `_iaVerificarPayload`: aborta si aparece una clave prohibida
+ *       · BARRERA `_iaVerificarPayload_`: aborta si aparece una clave prohibida
  *         (nombre, cédula, teléfono, correo, dirección, rnc) — defensa en profundidad.
  *  4) FALLBACK: si no hay key/permiso/cuota, el reporte sigue funcionando igual.
  *     La IA es una capa, no una dependencia.
@@ -72,7 +72,7 @@ function iaConfigurarKey_DESDE_EDITOR() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Convierte un monto RD$ a su BANDA (nunca viaja la cifra exacta hacia la IA). */
-function _iaBandaMonto(valor) {
+function _iaBandaMonto_(valor) {
   var v = parseFloat(valor);
   if (isNaN(v)) return 'sin dato';
   var signo = v < 0 ? 'pérdida ' : '';
@@ -93,7 +93,7 @@ function _iaBandaMonto(valor) {
 }
 
 // Clasificadores de columnas (sobre la clave SIN el prefijo numérico)
-function _iaEsMoneyKey(k) { return /IMPACTO|COSTO|PRECIO|SUBTOTAL|VALOR|EXPOSI|PERDIDA|BRUTA|NET[AO]?_?RD|RIESGO|MONTO|INVERSION|DEBITO|CREDITO|RD\$|AJ_ERP|_RD($|_)/i.test(k); }
+function _iaEsMoneyKey_(k) { return /IMPACTO|COSTO|PRECIO|SUBTOTAL|VALOR|EXPOSI|PERDIDA|BRUTA|NET[AO]?_?RD|RIESGO|MONTO|INVERSION|DEBITO|CREDITO|RD\$|AJ_ERP|_RD($|_)/i.test(k); }
 function _iaEsIdKey_(k)    { return /^(COD|CODIGO|ID|DOC|DOCUMENTO|REFERENCIA|REF|SERIE|NCF|ENTRY|ENTRY_IDS|MOV|MOVID|FACTURA|PLACA|ARTICULO)$/i.test(k) || /_IDS?$/i.test(k); }
 function _iaEsUserKey_(k)  { return /USUARIO|USER|OWNER|VENDEDOR|CAJERO|EMPLEAD|RESPONSABLE|REGISTRA/i.test(k); }
 
@@ -104,7 +104,7 @@ var _IA_PROHIBIDAS = ['nombrecliente','cliente','cedula','rnc','telefono','celul
  * BARRERA: aborta si el digesto contiene una clave prohibida (recursivo).
  * El digesto se construye por whitelist, así que esto es la SEGUNDA barrera.
  */
-function _iaVerificarPayload(obj, ruta) {
+function _iaVerificarPayload_(obj, ruta) {
   ruta = ruta || 'raíz';
   if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
     for (var k in obj) {
@@ -115,10 +115,10 @@ function _iaVerificarPayload(obj, ruta) {
           throw new Error("Barrera IA: clave prohibida '" + k + "' en " + ruta);
         }
       }
-      _iaVerificarPayload(obj[k], ruta + '.' + k);
+      _iaVerificarPayload_(obj[k], ruta + '.' + k);
     }
   } else if (Array.isArray(obj)) {
-    for (var j = 0; j < obj.length; j++) _iaVerificarPayload(obj[j], ruta + '[' + j + ']');
+    for (var j = 0; j < obj.length; j++) _iaVerificarPayload_(obj[j], ruta + '[' + j + ']');
   }
 }
 
@@ -155,7 +155,7 @@ function _iaDigestoReporte_(tipo, titulo, kpis, data, opciones) {
       var v = kpis[k];
       var nombre = masc ? masc.clave(k) : k;
       if (v === '🔒' || v === null || v === undefined) { indicadores[nombre] = 'restringido'; return; }
-      if (_iaEsMoneyKey(k) && !isNaN(parseFloat(v))) { if (!masc || !opciones || opciones.conDinero !== false) indicadores[nombre] = _iaBandaMonto(v); return; }
+      if (_iaEsMoneyKey_(k) && !isNaN(parseFloat(v))) { if (!masc || !opciones || opciones.conDinero !== false) indicadores[nombre] = _iaBandaMonto_(v); return; }
       indicadores[nombre] = masc ? masc.escalar(v) : v;
     });
   }
@@ -171,7 +171,7 @@ function _iaDigestoReporte_(tipo, titulo, kpis, data, opciones) {
       if (_iaEsIdKey_(key)) return;                       // descartar IDs internos
       if (_iaEsUserKey_(key)) { var t = tokenUsuario(val); if (t) limpia[masc ? masc.clave(key) : key] = t; return; }
       if (masc) { var p = masc.par(key, val); if (p) limpia[p[0]] = p[1]; return; }
-      if (_iaEsMoneyKey(key) && !isNaN(parseFloat(val))) { limpia[key] = _iaBandaMonto(val); return; }
+      if (_iaEsMoneyKey_(key) && !isNaN(parseFloat(val))) { limpia[key] = _iaBandaMonto_(val); return; }
       limpia[key] = val;                                 // dimensión/medida no identificable
     });
     if (Object.keys(limpia).length) muestra.push(limpia);
@@ -185,7 +185,7 @@ function _iaDigestoReporte_(tipo, titulo, kpis, data, opciones) {
     indicadores: indicadores,
     muestra: muestra
   };
-  _iaVerificarPayload(digesto);    // barrera: aborta si algo identificable se filtró
+  _iaVerificarPayload_(digesto);    // barrera: aborta si algo identificable se filtró
   return { digesto: digesto, leyenda: leyenda };
 }
 

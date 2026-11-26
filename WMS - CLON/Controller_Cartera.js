@@ -924,7 +924,7 @@ function _carteraKpis_(cartera, perfiles, rows, umbral, pareto, ventana) {
 /**
  * Deja el motivo sin lo que identifica a alguien.
  *
- * La barrera de la IA (_iaVerificarPayload) bloquea por NOMBRE de clave, no
+ * La barrera de la IA (_iaVerificarPayload_) bloquea por NOMBRE de clave, no
  * por contenido. Un motivo real dice «Entrada parcial para despachar cliente
  * 5571»: pasaría la barrera con el cliente adentro. Por eso se limpia aquí,
  * antes de que el texto entre a la fila.
@@ -978,12 +978,12 @@ function _carteraDigestoIA_(kpis, data, opciones) {
   var sinDinero = !!(opciones && opciones.conDinero === false);
   var banda = function (v) {
     if (sinDinero) return 'restringido';
-    return typeof _iaBandaMonto === 'function' && !isNaN(parseFloat(v)) ? _iaBandaMonto(v) : 'restringido';
+    return typeof _iaBandaMonto_ === 'function' && !isNaN(parseFloat(v)) ? _iaBandaMonto_(v) : 'restringido';
   };
   var ficha = function (tipo, v) { return masc && v ? masc.ficha(tipo, v) : v; };
   var limpio = function (t) { return masc ? masc.texto(t) : t; };
-  // «Toma física RD$» también es dinero: sin _iaEsMoneyKey salía con la cifra exacta.
-  var esDinero = function (k) { return /Pérdida real|Movimiento sin/.test(k) || (typeof _iaEsMoneyKey === 'function' && _iaEsMoneyKey(k)); };
+  // «Toma física RD$» también es dinero: sin _iaEsMoneyKey_ salía con la cifra exacta.
+  var esDinero = function (k) { return /Pérdida real|Movimiento sin/.test(k) || (typeof _iaEsMoneyKey_ === 'function' && _iaEsMoneyKey_(k)); };
   // Los motivos del personal, por familia: «Cruce entre productos ×2 · Entrada provisional».
   var familias = function (motivos) {
     if (!masc) return motivos;
@@ -1064,7 +1064,7 @@ function _carteraDigestoIA_(kpis, data, opciones) {
         'Los motivos del ERP viajan por familia, no como texto.'
       : 'Montos en bandas. Sin códigos ni documentos. Los motivos del ERP vienen limpios de clientes y números.'
   };
-  if (typeof _iaVerificarPayload === 'function') _iaVerificarPayload(digesto);
+  if (typeof _iaVerificarPayload_ === 'function') _iaVerificarPayload_(digesto);
   return { digesto: digesto, leyenda: masc ? masc.leyenda : {} };
 }
 

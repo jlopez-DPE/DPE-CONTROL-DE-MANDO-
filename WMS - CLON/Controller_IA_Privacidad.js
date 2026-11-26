@@ -226,7 +226,7 @@ function _iaMascara(opciones) {
     t = t.replace(/\b(DPE|OPT)\b/gi, function (x) { return ficha('Empresa', x.toUpperCase()); });
     t = t.replace(/(?:[−-]\s?)?RD\$\s?[−-]?[\d,]+(?:\.\d+)?/g, function (x) {
       var v = parseFloat(x.replace(/[−]/g, '-').replace(/[^\d.-]/g, ''));
-      return conDinero && !isNaN(v) ? _iaBandaMonto(v) : '[monto]';
+      return conDinero && !isNaN(v) ? _iaBandaMonto_(v) : '[monto]';
     });
     t = t.replace(/\b[A-Z]{2,4}-\d{8}-\d{2,4}(?:-\d+)?\b/g, function (x) { return ficha('Conteo', x); });
     t = t.replace(/\b[BE]\d{10,12}\b/g, function (x) { return ficha('NCF', x); });
@@ -273,7 +273,7 @@ function _iaMascara(opciones) {
   function registrar(v, kl) {
     if (Array.isArray(v)) { v.forEach(function (x) { registrar(x, kl); }); return; }
     if (v && typeof v === 'object') { Object.keys(v).forEach(function (k) { registrar(v[k], _iaClaveNormal_(k)); }); return; }
-    if (v === null || v === undefined || v === '' || !kl || IA_CLAVE_LIBRE.test(kl) || _iaEsMoneyKey(kl)) return;
+    if (v === null || v === undefined || v === '' || !kl || IA_CLAVE_LIBRE.test(kl) || _iaEsMoneyKey_(kl)) return;
     var esTexto = typeof v === 'string' && !/^-?[\d.,]+$/.test(v.trim());
     if (esTexto && /proveedor|suplidor/.test(kl)) ficha('Proveedor', v);
     else if (esTexto && /cliente/.test(kl)) ficha('Cliente', v);
@@ -297,9 +297,9 @@ function _iaMascara(opciones) {
     }
     if (IA_CLAVE_ALMACEN.test(kl) && (Array.isArray(v) || typeof v !== 'object')) return [nombre, almacen(v)];
     if (v && typeof v === 'object' && !(Array.isArray(v) && IA_CLAVE_DOC.test(kl))) return [nombre, convertir(v)];
-    if (_iaEsMoneyKey(kl)) {
+    if (_iaEsMoneyKey_(kl)) {
       var n = parseFloat(v);
-      return isNaN(n) || !conDinero ? null : [nombre, _iaBandaMonto(n)];
+      return isNaN(n) || !conDinero ? null : [nombre, _iaBandaMonto_(n)];
     }
     // Nombres y enlaces solo si el valor es texto: «Registradas en el ERP antes de recibirse: 85»
     // y «Sin factura escaneada: 46» son recuentos, no un usuario ni un archivo.
@@ -339,7 +339,7 @@ function _iaMascara(opciones) {
     registrar: function (v) { registrar(v, ''); },
     objeto: function (v) { registrar(v, ''); return convertir(v); },
     leyenda: leyenda,
-    banda: function (v) { var n = parseFloat(v); return conDinero && !isNaN(n) ? _iaBandaMonto(n) : undefined; }
+    banda: function (v) { var n = parseFloat(v); return conDinero && !isNaN(n) ? _iaBandaMonto_(n) : undefined; }
   };
 }
 
@@ -411,7 +411,7 @@ function _iaVerificarValores(obj, leyenda) {
     if (Array.isArray(v)) { v.forEach(function (x, i) { revisar(x, ruta + '[' + i + ']'); }); return; }
     if (v && typeof v === 'object') {
       Object.keys(v).forEach(function (k) {
-        if (_iaEsMoneyKey(k) && typeof v[k] === 'number') throw new Error("Barrera IA: monto exacto en '" + k + "' (" + ruta + ')');
+        if (_iaEsMoneyKey_(k) && typeof v[k] === 'number') throw new Error("Barrera IA: monto exacto en '" + k + "' (" + ruta + ')');
         if (reAlmacenClave.test(k.replace(/^\d+_/, '')) || /\b(DPE|OPT)\b/.test(k)) throw new Error('Barrera IA: un almacén o una empresa en el nombre de una columna (' + ruta + ')');
         if (/^(almacen|almacenes|alm|sucursal|suc|edificio|destino|origen)$/.test(_iaClaveNormal_(k)) && typeof v[k] === 'number') throw new Error('Barrera IA: un almacén en ' + ruta + '.' + k);
         revisar(v[k], ruta + '.' + k);
