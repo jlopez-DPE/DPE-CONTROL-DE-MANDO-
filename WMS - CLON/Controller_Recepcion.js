@@ -287,7 +287,7 @@ function getReporteTransitoGlobal_(sucursalId) {
   }
 }
 
-function ejecutarReporteSemanalAutomatico() {
+function ejecutarReporteSemanalAutomatico_() {
   const sucursalesActivas = ['101', '102', '202', '203']; 
   const logResumen = [];
 
@@ -311,7 +311,7 @@ function ejecutarReporteSemanalAutomatico() {
  * PRUEBA UNITARIA: Controller_Recepcion
  * ============================================================================
  */
-function TEST_Controller_Recepcion() {
+function TEST_Controller_Recepcion_() {
   Logger.log("=== INICIANDO PRUEBA DE CONTROLLER_RECEPCION ===");
   try {
     Logger.log("Probando getTrasladosEntrantes_ (Destino: 101, Origen: 202)...");
