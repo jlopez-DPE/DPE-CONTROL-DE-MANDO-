@@ -272,7 +272,7 @@ function _iaLlamar_(system, userMsg, pensamientoOverride, maxTokensOverride) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Estado de la IA para la UI (no expone la key). Gatea por permiso de IA del token. */
-function iaEstadoWMS(token) {
+function iaEstadoWMS_(token) {
   return JSON.parse(JSON.stringify({
     success: true,
     configurada: _iaConfigurada_(),
