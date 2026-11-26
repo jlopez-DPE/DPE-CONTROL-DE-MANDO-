@@ -377,7 +377,7 @@ function _sobreventaSQLMovimientos_(cab, desde, config, presentes) {
 //
 // INSTALACIÓN: este bloque, cuatro columnas en la consulta de
 // getReportePackingList_ (ALM, ESTADO_RUTA, F_PEDIDO, F_FACTURA) y su llamada.
-// Usa, si están, getDatosArticulosBatch (Controller_Inventario) y _ccLeerWMS
+// Usa, si están, getDatosArticulosBatch (Controller_Inventario) y _ccLeerWMS_
 // (Controller_ConteosCierre); sin ellos esas columnas dicen «SIN DATO» y el
 // resto sale igual.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -526,8 +526,8 @@ function _packingCarga(data, config) {
 
   // 3. ¿Se contó después? Los conteos del WMS, por el master de cada código contado.
   var conteos = null;
-  if (typeof _ccLeerWMS === 'function') {
-    try { conteos = _ccLeerWMS(); }
+  if (typeof _ccLeerWMS_ === 'function') {
+    try { conteos = _ccLeerWMS_(); }
     catch (e2) { res.avisos.push('No se pudieron leer los conteos del WMS (' + e2.message + '): la columna de conteo queda sin dato.'); }
   } else {
     res.avisos.push('Este WMS no tiene el lector de conteos (Controller_ConteosCierre): la columna de conteo queda sin dato.');

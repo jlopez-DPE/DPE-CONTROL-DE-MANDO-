@@ -184,7 +184,7 @@ function _ccSqlMasters_(config) {
  * Los renglones de conteo del WMS con su cabecera, ya convertidos.
  * Un renglón sin cantidad tecleada NO es un cero: es que nadie lo contó.
  */
-function _ccLeerWMS() {
+function _ccLeerWMS_() {
   var ss = getWmsSheet_();
   var shH = ss.getSheetByName('WMS_Conteos_Header');
   var shD = ss.getSheetByName('WMS_Conteos_Detalle');
@@ -244,7 +244,7 @@ function getReporteConteosCierre_(filtros) {
   var suc = _ccTxt_(filtros.sucursal);
   var almacenes = suc === '101' || suc === '102' ? ['101', '102'] : suc ? [suc] : [];
 
-  var wms = _ccLeerWMS();
+  var wms = _ccLeerWMS_();
   if (!wms.lineas.length) return { kpis: { 'Sin datos del WMS': 0 }, data: [], avisos: ['El WMS no devolvió conteos.'] };
 
   // El master de cada código.
@@ -662,7 +662,7 @@ function crearCiclicoDesdeConteosCierre(items, usuarioId, nombre) {
 
     // 2. Lo que ya está en un conteo abierto se deja fuera, con el nombre del conteo.
     var abierto = {};
-    _ccLeerWMS().lineas.forEach(function (l) {
+    _ccLeerWMS_().lineas.forEach(function (l) {
       if (CCIERRE_ABIERTOS[l.cab.estado]) abierto[l.codigo + '|' + l.cab.alm] = l.conteo;
     });
     var omitidos = [];
@@ -748,7 +748,7 @@ function verificarConteosCierre() {
   });
 
   // Los filtros de la cabecera, uno por uno.
-  var wms = _ccLeerWMS();
+  var wms = _ccLeerWMS_();
   var ids = Object.keys(wms.cab);
   var vivos = 0, enRango = 0, estados = {};
   ids.forEach(function (id) {
