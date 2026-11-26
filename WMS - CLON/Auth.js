@@ -455,6 +455,68 @@ function accesoCerrarSesion(token) {
   return { success: true };
 }
 
+// ── _sesion_: el único lector de la sesión (Fase 0, tanda 2, bloque A; 26/11/2026) ───────────────────────────────────
+//
+// Hasta esta tanda cada módulo leía la caché de la sesión a su manera (diez lugares en siete archivos) y nadie la
+// renovaba: a las 6 horas de haber entrado, se acababa. Ahora hay un solo lector:
+//   - lee la sesión que dejó el acceso (caché wms_tok_<token>);
+//   - relee la fila del usuario en WMS_Usuarios: un usuario desactivado pierde el acceso al instante, y un cambio de
+//     rol, de almacenes o de permisos vale desde la llamada siguiente;
+//   - RENUEVA la sesión: 6 horas desde esta llamada (decisión de la dirección: desde la última acción, no desde que entró).
+// El usuario sale siempre de aquí, nunca de un dato que mande el navegador.
+
+var SESION_VENCIDA = 'Tu sesión venció. Vuelve a entrar.';
+var SESION_SIN_PERMISO = 'No tienes permiso para esto.';
+
+/**
+ * La sesión de un token, o null (sin token, sesión vencida, usuario que ya no existe o está inactivo). No lanza.
+ * Devuelve {id, nombre, rol, almacenes, vistas, moneda, ia, nivel, token, usuario, L, fila}:
+ *   rol en mayúsculas; almacenes y vistas como listas de texto; moneda e ia, lo que la hoja dice HOY;
+ *   usuario, el objeto que recibe el navegador al entrar (sin clave ni huellas); L y fila, la hoja ya leída y su fila.
+ */
+function _sesionLeer_(token) {
+  token = String(token == null ? '' : token);
+  if (!token || token.length > 64) return null;
+  var cache = CacheService.getScriptCache(), llave = 'wms_tok_' + token, c = null;
+  try { var raw = cache.get(llave); c = raw ? JSON.parse(raw) : null; } catch (e) { c = null; }
+  if (!c || !c.id) return null;
+  var L = _accesoLibro_();
+  var fila = L ? _accesoFilaDeId_(L, c.id) : -1;
+  if (fila < 1 || !_accesoActivo_(L.data[fila][5])) {
+    try { cache.remove(llave); } catch (e) {}                 // la sesión de quien ya no puede entrar deja de servir
+    return null;
+  }
+  var u = _accesoUsuario_(L, fila, token);
+  // Renovar: 6 horas desde esta llamada, y con lo que la hoja dice hoy. La llave y el campo «id» no cambian nunca.
+  try {
+    cache.put(llave, JSON.stringify({ id: u.id, verMoneda: u.verMoneda, verIA: u.verIA, almacenes: u.almacenes }), ACCESO_SESION_S);
+  } catch (e) { /* si la caché no deja renovar, la sesión sigue hasta que venza: no es motivo para rechazar */ }
+  var s = { id: u.id, nombre: String(u.name == null || u.name === '' ? u.id : u.name), rol: String(u.rol || '').toUpperCase().trim(),
+            almacenes: (u.almacenes || []).map(String), vistas: u.vistas || [], moneda: u.verMoneda === true, ia: u.verIA === true,
+            nivel: u.nivel || 0, token: token, usuario: u };
+  // La hoja leída trae la columna de las claves: va escondida, para que nunca viaje si alguien devuelve la sesión por error.
+  Object.defineProperty(s, 'L', { value: L, enumerable: false });
+  Object.defineProperty(s, 'fila', { value: fila, enumerable: false });
+  return s;
+}
+
+/**
+ * Quién llama, o lanza. Es la puerta de toda función pública que usa el navegador.
+ *   permiso: una pantalla de PermisosVista ('recepcion', 'conteo'…). Vacío = basta con la sesión viva.
+ *   almacen: si viene, la persona debe tenerlo entre los suyos.
+ * El rol ADMIN pasa las dos comprobaciones, como en el resto del WMS.
+ */
+function _sesion_(token, permiso, almacen) {
+  var s = _sesionLeer_(token);
+  if (!s) throw new Error(SESION_VENCIDA);
+  if (s.rol === 'ADMIN') return s;
+  if (permiso && s.vistas.indexOf(String(permiso).toLowerCase().trim()) < 0) throw new Error(SESION_SIN_PERMISO);
+  if (almacen !== undefined && almacen !== null && String(almacen).trim() !== '' && s.almacenes.indexOf(String(almacen).trim()) < 0) {
+    throw new Error(SESION_SIN_PERMISO);
+  }
+  return s;
+}
+
 // ── Las fichas de empleado del SIC ───────────────────────────────────────────
 
 function _accesoJson_(raw) {
