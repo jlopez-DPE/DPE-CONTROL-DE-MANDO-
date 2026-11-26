@@ -277,7 +277,7 @@ function _iaMascara(opciones) {
     var esTexto = typeof v === 'string' && !/^-?[\d.,]+$/.test(v.trim());
     if (esTexto && /proveedor|suplidor/.test(kl)) ficha('Proveedor', v);
     else if (esTexto && /cliente/.test(kl)) ficha('Cliente', v);
-    else if (esTexto && (_iaEsUserKey(kl) || /chofer|conductor/.test(kl))) ficha('Usuario', v);
+    else if (esTexto && (_iaEsUserKey_(kl) || /chofer|conductor/.test(kl))) ficha('Usuario', v);
     else if (esTexto && IA_CLAVE_PRODUCTO.test(kl)) ficha('Producto', v);
     else if (esTexto && IA_CLAVE_CLASE.test(kl)) ficha('Clase', v);
     else if (esTexto && IA_CLAVE_LINEA.test(kl)) ficha('Linea', v);
@@ -307,7 +307,7 @@ function _iaMascara(opciones) {
     if (esTexto && IA_CLAVE_EMPRESA.test(kl)) return [nombre, empresa(v)];
     if (esTexto && /proveedor|suplidor/.test(kl)) return [nombre, ficha('Proveedor', v)];
     if (/cliente/.test(kl)) return [nombre, esTexto ? ficha('Cliente', v) : escalar(v)];
-    if (esTexto && (_iaEsUserKey(kl) || /chofer|conductor/.test(kl))) return [nombre, ficha('Usuario', v)];
+    if (esTexto && (_iaEsUserKey_(kl) || /chofer|conductor/.test(kl))) return [nombre, ficha('Usuario', v)];
     if (esTexto && IA_CLAVE_VEHICULO.test(kl)) return [nombre, ficha('Vehiculo', v)];
     if (esTexto && IA_CLAVE_ENLACE.test(kl)) return [nombre, 'sí'];
     if (IA_CLAVE_FUERA.test(kl)) return null;

@@ -44,12 +44,12 @@ var IA_PROP_MODELO   = 'IA_MODELO';
 var IA_PROP_ACTIVA   = 'IA_ACTIVA';       // 'SI' | 'NO' — interruptor global
 var IA_PROP_PENS     = 'IA_PENSAMIENTO';  // 'on' | 'off'
 
-function _iaProps()       { return PropertiesService.getScriptProperties(); }
-function _iaApiKey()      { return (_iaProps().getProperty(IA_PROP_API_KEY) || '').trim(); }
-function _iaConfigurada() { return !!_iaApiKey(); }
-function _iaModelo()      { return _iaProps().getProperty(IA_PROP_MODELO) || IA_MODELO_DEF; }
-function _iaActiva()      { return _iaConfigurada() && _iaProps().getProperty(IA_PROP_ACTIVA) !== 'NO'; }
-function _iaPensamiento() { return _iaProps().getProperty(IA_PROP_PENS) || IA_PENS_DEF; }
+function _iaProps_()       { return PropertiesService.getScriptProperties(); }
+function _iaApiKey_()      { return (_iaProps_().getProperty(IA_PROP_API_KEY) || '').trim(); }
+function _iaConfigurada_() { return !!_iaApiKey_(); }
+function _iaModelo_()      { return _iaProps_().getProperty(IA_PROP_MODELO) || IA_MODELO_DEF; }
+function _iaActiva_()      { return _iaConfigurada_() && _iaProps_().getProperty(IA_PROP_ACTIVA) !== 'NO'; }
+function _iaPensamiento_() { return _iaProps_().getProperty(IA_PROP_PENS) || IA_PENS_DEF; }
 
 /**
  * Helper de configuración — ejecutar UNA VEZ desde el editor de Apps Script
@@ -63,7 +63,7 @@ function iaConfigurarKey_DESDE_EDITOR() {
     Logger.log('⚠️  Edita la constante KEY con tu API key de NVIDIA antes de ejecutar.');
     return;
   }
-  _iaProps().setProperty(IA_PROP_API_KEY, String(KEY).trim());
+  _iaProps_().setProperty(IA_PROP_API_KEY, String(KEY).trim());
   Logger.log('✅ NVIDIA_API_KEY guardada en ScriptProperties. Borra el valor del código por seguridad.');
 }
 
@@ -94,8 +94,8 @@ function _iaBandaMonto(valor) {
 
 // Clasificadores de columnas (sobre la clave SIN el prefijo numérico)
 function _iaEsMoneyKey(k) { return /IMPACTO|COSTO|PRECIO|SUBTOTAL|VALOR|EXPOSI|PERDIDA|BRUTA|NET[AO]?_?RD|RIESGO|MONTO|INVERSION|DEBITO|CREDITO|RD\$|AJ_ERP|_RD($|_)/i.test(k); }
-function _iaEsIdKey(k)    { return /^(COD|CODIGO|ID|DOC|DOCUMENTO|REFERENCIA|REF|SERIE|NCF|ENTRY|ENTRY_IDS|MOV|MOVID|FACTURA|PLACA|ARTICULO)$/i.test(k) || /_IDS?$/i.test(k); }
-function _iaEsUserKey(k)  { return /USUARIO|USER|OWNER|VENDEDOR|CAJERO|EMPLEAD|RESPONSABLE|REGISTRA/i.test(k); }
+function _iaEsIdKey_(k)    { return /^(COD|CODIGO|ID|DOC|DOCUMENTO|REFERENCIA|REF|SERIE|NCF|ENTRY|ENTRY_IDS|MOV|MOVID|FACTURA|PLACA|ARTICULO)$/i.test(k) || /_IDS?$/i.test(k); }
+function _iaEsUserKey_(k)  { return /USUARIO|USER|OWNER|VENDEDOR|CAJERO|EMPLEAD|RESPONSABLE|REGISTRA/i.test(k); }
 
 /** Claves que JAMÁS pueden viajar a la IA (defensa en profundidad). */
 var _IA_PROHIBIDAS = ['nombrecliente','cliente','cedula','rnc','telefono','celular','correo','email','direccion','contacto'];
@@ -130,7 +130,7 @@ function _iaVerificarPayload(obj, ruta) {
  *    proveedores y documentos → fichas; lo que escribió el personal → solo su lectura.
  *    Sin ese archivo, las dimensiones viajan tal cual.
  */
-function _iaDigestoReporte(tipo, titulo, kpis, data, opciones) {
+function _iaDigestoReporte_(tipo, titulo, kpis, data, opciones) {
   var leyenda = {};              // token → valor real (solo local)
   var userMap = {};             // valor real → token (para consistencia)
   var nextUser = 1;
@@ -168,8 +168,8 @@ function _iaDigestoReporte(tipo, titulo, kpis, data, opciones) {
     Object.keys(row).forEach(function(rawKey) {
       var key = String(rawKey).replace(/^\d+_/, '');   // quita prefijo numérico de orden
       var val = row[rawKey];
-      if (_iaEsIdKey(key)) return;                       // descartar IDs internos
-      if (_iaEsUserKey(key)) { var t = tokenUsuario(val); if (t) limpia[masc ? masc.clave(key) : key] = t; return; }
+      if (_iaEsIdKey_(key)) return;                       // descartar IDs internos
+      if (_iaEsUserKey_(key)) { var t = tokenUsuario(val); if (t) limpia[masc ? masc.clave(key) : key] = t; return; }
       if (masc) { var p = masc.par(key, val); if (p) limpia[p[0]] = p[1]; return; }
       if (_iaEsMoneyKey(key) && !isNaN(parseFloat(val))) { limpia[key] = _iaBandaMonto(val); return; }
       limpia[key] = val;                                 // dimensión/medida no identificable
@@ -196,7 +196,7 @@ function _iaDigestoReporte(tipo, titulo, kpis, data, opciones) {
  * modelos escriben como no separable (‑) o raya (–), el espacio y el acento que la ficha no
  * lleva («Almacén-1», «Línea-2»).
  */
-function _iaReVincular(texto, leyenda) {
+function _iaReVincular_(texto, leyenda) {
   var out = String(texto || '');
   if (!leyenda) return out;
   var porClave = {};
@@ -213,7 +213,7 @@ function _iaReVincular(texto, leyenda) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Texto útil del mensaje Nemotron, tolerando bloques <think>…</think> y reasoning_content. */
-function _iaExtraerTexto(msg) {
+function _iaExtraerTexto_(msg) {
   var crudo = String((msg && msg.content) || '');
   var t = crudo.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   if (t) return t;
@@ -224,13 +224,13 @@ function _iaExtraerTexto(msg) {
   return crudo.replace(/<\/?think>/gi, '').trim();
 }
 
-function _iaLlamar(system, userMsg, pensamientoOverride, maxTokensOverride) {
-  var key = _iaApiKey();
+function _iaLlamar_(system, userMsg, pensamientoOverride, maxTokensOverride) {
+  var key = _iaApiKey_();
   if (!key) return { ok: false, error: 'IA no configurada (falta NVIDIA_API_KEY).' };
   var payload = {
-    model: _iaModelo(),
+    model: _iaModelo_(),
     messages: [
-      { role: 'system', content: 'detailed thinking ' + (pensamientoOverride || _iaPensamiento()) },
+      { role: 'system', content: 'detailed thinking ' + (pensamientoOverride || _iaPensamiento_()) },
       { role: 'system', content: system },
       { role: 'user',   content: userMsg }
     ],
@@ -255,7 +255,7 @@ function _iaLlamar(system, userMsg, pensamientoOverride, maxTokensOverride) {
       if (code < 200 || code >= 300) return { ok: false, error: 'Servicio de IA no disponible (HTTP ' + code + ').' };
       var json = JSON.parse(resp.getContentText());
       var msg = (json && json.choices && json.choices[0] && json.choices[0].message) ? json.choices[0].message : {};
-      var texto = _iaExtraerTexto(msg);
+      var texto = _iaExtraerTexto_(msg);
       if (!texto) return { ok: false, error: 'La IA no devolvió respuesta (intenta de nuevo).' };
       return { ok: true, texto: texto };
     } catch (e) {
@@ -275,11 +275,11 @@ function _iaLlamar(system, userMsg, pensamientoOverride, maxTokensOverride) {
 function iaEstadoWMS(token) {
   return JSON.parse(JSON.stringify({
     success: true,
-    configurada: _iaConfigurada(),
-    activa: _iaActiva(),
-    modelo: _iaModelo(),
+    configurada: _iaConfigurada_(),
+    activa: _iaActiva_(),
+    modelo: _iaModelo_(),
     puedeUsar: _tokenPuedeVerIA_(token),                 // permiso por rol (server-side)
-    disponible: _iaActiva() && _tokenPuedeVerIA_(token)
+    disponible: _iaActiva_() && _tokenPuedeVerIA_(token)
   }));
 }
 
@@ -306,8 +306,8 @@ function iaSugerenciasReporte(token, tipo, titulo, kpis, data, extra) {
       return JSON.parse(JSON.stringify({ success: false, error: 'Este reporte no se analiza con IA: lleva nombres de clientes y de proveedores y textos de los documentos, y esos no salen del WMS.' }));
     }
     // 2) Disponibilidad. El Expediente no trae filas: su contenido llega en `extra`.
-    if (!_iaConfigurada()) return JSON.parse(JSON.stringify({ success: false, error: 'La IA no está configurada. Un administrador debe añadir la API key de NVIDIA (NVIDIA_API_KEY) en Configuración del proyecto.' }));
-    if (!_iaActiva())      return JSON.parse(JSON.stringify({ success: false, error: 'La IA está desactivada (IA_ACTIVA = NO).' }));
+    if (!_iaConfigurada_()) return JSON.parse(JSON.stringify({ success: false, error: 'La IA no está configurada. Un administrador debe añadir la API key de NVIDIA (NVIDIA_API_KEY) en Configuración del proyecto.' }));
+    if (!_iaActiva_())      return JSON.parse(JSON.stringify({ success: false, error: 'La IA está desactivada (IA_ACTIVA = NO).' }));
     var hayDatos = (data && data.length) || (tipo === 'expediente' && extra && extra.ficha);
     if (!hayDatos) return JSON.parse(JSON.stringify({ success: false, error: 'Genera primero un reporte con datos.' }));
 
@@ -316,7 +316,7 @@ function iaSugerenciasReporte(token, tipo, titulo, kpis, data, extra) {
     //    genérico (whitelist + bandas + fichas). Sin permiso de moneda, los montos no viajan.
     var propio = typeof _iaDigestoPropio === 'function'
       ? _iaDigestoPropio(tipo, kpis, data || [], extra, { conDinero: _tokenPuedeVerMoneda_(token) }) : null;
-    var dg = propio || _iaDigestoReporte(tipo, titulo, kpis, data, { conDinero: _tokenPuedeVerMoneda_(token) });
+    var dg = propio || _iaDigestoReporte_(tipo, titulo, kpis, data, { conDinero: _tokenPuedeVerMoneda_(token) });
     // 3b) Segunda barrera, sobre VALORES: si queda un enlace, un NCF, un documento, un monto
     //     exacto, un almacén, la empresa o un producto, clase o proveedor de la leyenda, no sale.
     if (typeof _iaVerificarValores === 'function') _iaVerificarValores(dg.digesto, dg.leyenda);
@@ -337,16 +337,16 @@ function iaSugerenciasReporte(token, tipo, titulo, kpis, data, extra) {
     if (propio) { system = propio.system; user = propio.user; }
 
     // 5) Llamada
-    var res = _iaLlamar(system, user);
+    var res = _iaLlamar_(system, user);
     if (!res.ok) return JSON.parse(JSON.stringify({ success: false, error: res.error }));
 
     // 6) Re-vincular tokens al valor real (el usuario autorizado sí puede verlos)
-    var texto = _iaReVincular(res.texto, dg.leyenda);
+    var texto = _iaReVincular_(res.texto, dg.leyenda);
 
     return JSON.parse(JSON.stringify({
       success: true,
       texto: texto,
-      modelo: _iaModelo(),
+      modelo: _iaModelo_(),
       disclaimer: IA_DISCLAIMER
     }));
   } catch (e) {

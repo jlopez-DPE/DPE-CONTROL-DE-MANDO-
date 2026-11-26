@@ -468,7 +468,7 @@ m.api.cerrar();
   const pisar = (nombre) => () => { pasos.push(nombre); throw new Error('se pasó del corte: ' + nombre); };
   const cx = vm.createContext({
     _tokenPuedeVerIA_: (t) => t === 'con-permiso', _tokenPuedeVerMoneda_: () => true,
-    _iaConfigurada: pisar('_iaConfigurada'), _iaActiva: pisar('_iaActiva'), _iaDigestoPropio: pisar('_iaDigestoPropio'), _iaDigestoReporte: pisar('_iaDigestoReporte'),
+    _iaConfigurada_: pisar('_iaConfigurada_'), _iaActiva_: pisar('_iaActiva_'), _iaDigestoPropio: pisar('_iaDigestoPropio'), _iaDigestoReporte_: pisar('_iaDigestoReporte_'),
     _iaVerificarValores: pisar('_iaVerificarValores'), UrlFetchApp: { fetch: pisar('UrlFetchApp.fetch') }, console
   });
   vm.runInContext(ia.substring(ini, fin) + '\nthis.__ia = iaSugerenciasReporte;', cx, { filename: 'iaSugerenciasReporte' });
@@ -478,7 +478,7 @@ m.api.cerrar();
   const sin = cx.__ia('sin-permiso', 'audit_docs', 't', {}, casos().data, null);
   comprobar('sin permiso de IA sigue saliendo el mensaje de permiso', sin && sin.success === false && /permiso/.test(sin.error || ''));
   const otro = cx.__ia('con-permiso', 'traslados', 't', {}, casos().data, null);
-  comprobar('los demás reportes siguen su camino', pasos.indexOf('_iaConfigurada') >= 0 && otro && otro.success === false);
+  comprobar('los demás reportes siguen su camino', pasos.indexOf('_iaConfigurada_') >= 0 && otro && otro.success === false);
 }
 
 // ── 6. Con los datos de verdad, si se pasan ─────────────────────────────────
