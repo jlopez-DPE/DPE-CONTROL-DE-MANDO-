@@ -418,7 +418,7 @@ Tercera tanda de la dirección, con el informe de la tarde del 25/11.
 
 - **Ya no la hace otra persona.** La hago yo, con el dueño del WMS, que es el único que publica en el original.
 - **Primera tanda: cerrar la puerta del servidor.** Plan con visto bueno el 26/11 (`planificacion/fase-0/tanda-1-plan.md`).
-  Hecha en el repositorio, un commit por cambio. Al clon sube el mismo 26/11, después del corte de prueba.
+  Hecha en el repositorio, un commit por cambio. En el clon desde el 26/11 a las 12:01 p. m. (V40, versión 127).
 - **Qué quedó privado, qué lleva guardia y qué pasa a la segunda tanda:** `choques_fase0.md`, sección I.
   - Privadas: `ejecutarConsultaSQL_`, `getDbConfig_`, `exportarInstantanea_`, `exportarHoja_`, `getEmailsPorAlmacen_`,
     `sincronizarMaestrosDesdeSQL_`, `configurarConexionSIC_` y las 34 `getReporte*_`.

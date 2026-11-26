@@ -158,8 +158,11 @@ entrada es `doGet`, que solo sirve la página.
   privada. Falta la otra mitad, que es la que le importa al original (allí los disparadores se crean a mano en el
   editor, porque no trae el permiso para crearlos por código): si el editor ofrece una función terminada en «_» al
   agregar un activador. Se mira en el clon, en la parte 3 de la hoja de prueba.
-- **Lo que falta:** subir al clon (el mismo 26/11, después del corte de prueba), la prueba dentro del clon (las tres
-  partes; la hace esta semana quien entra al clon como Admin), una corrida de cada disparador y la copia de la noche.
+- **En el clon desde el 26/11/2026 a las 12:01 p. m.:** implementación V40, versión 127. Antes de subir, el clon tenía
+  exactamente lo de la versión 126; después, el editor y la versión 127 quedaron iguales a la carpeta local (84 archivos).
+  Volver atrás en el clon: apuntar la V40 a la versión 126.
+- **Lo que falta:** la prueba dentro del clon (las tres partes; la hace esta semana quien entra al clon como Admin), una
+  corrida de cada disparador y la copia de la noche.
 - **Lo que ya no falta por ahora:** el paquete del original y las dos fotos. Esperan a que el Centro de Mando esté
   completo.
 - **Después de la prueba en el clon:** el plan de la tanda 2 (`tanda-2-notas.md`). Plan primero, sin programar.
