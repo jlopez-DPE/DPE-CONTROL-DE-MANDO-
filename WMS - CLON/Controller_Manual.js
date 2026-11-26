@@ -53,9 +53,9 @@ function webApp_manualInicio(token) {
   try {
     var ctx = _manualContexto_(token);
     if (!ctx.ok) return ctx;
-    var lec = manualLeccionesDe(ctx.pages, ctx.rol);
-    return { ok: true, rol: ctx.rol, nombre: ctx.nombre, lecciones: lec, avance: manualAvance(lec, _manualFilas_(), ctx.id),
-             capturas: _manualCapturas_(), verEquipo: manualVeEquipo(ctx.rol), aprobada: MANUAL_APROBADA, paginas: ctx.pages };
+    var lec = manualLeccionesDe_(ctx.pages, ctx.rol);
+    return { ok: true, rol: ctx.rol, nombre: ctx.nombre, lecciones: lec, avance: manualAvance_(lec, _manualFilas_(), ctx.id),
+             capturas: _manualCapturas_(), verEquipo: manualVeEquipo_(ctx.rol), aprobada: MANUAL_APROBADA, paginas: ctx.pages };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -71,7 +71,7 @@ function webApp_manualMarcar(token, leccion, d) {
     if (!ctx.ok) return ctx;
     d = d || {};
     var id = _manualTexto_(leccion);
-    var lec = manualLeccionesDe(ctx.pages, ctx.rol);
+    var lec = manualLeccionesDe_(ctx.pages, ctx.rol);
     if (!lec.some(function(l) { return l.id === id; })) return { ok: false, error: 'Lección inexistente' };
     if (['hecha', 'vista', 'pendiente'].indexOf(d.estado) < 0) return { ok: false, error: 'Estado inválido' };
     var candado = LockService.getScriptLock();
@@ -83,7 +83,7 @@ function webApp_manualMarcar(token, leccion, d) {
       var i = -1;
       for (var k = 0; k < datos.length; k++) if (_manualTexto_(datos[k][0]) === llave) { i = k; break; }
       var prev = i >= 0 ? { Estado: _manualTexto_(datos[i][3]), Puntaje: datos[i][4], Intentos: datos[i][5] } : null;
-      var fila = manualFila(prev, ctx.id, id, d, Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'));
+      var fila = manualFila_(prev, ctx.id, id, d, Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'));
       if (fila) {
         // La llave y el usuario van como texto: un usuario «7» no debe volverse el número 7.
         var escrita = fila.map(function(v, c) { return (c === 0 || c === 1 || c === 6) ? "'" + v : v; });
@@ -93,7 +93,7 @@ function webApp_manualMarcar(token, leccion, d) {
     } finally {
       try { candado.releaseLock(); } catch (e2) {}
     }
-    return { ok: true, avance: manualAvance(lec, _manualFilas_(), ctx.id) };
+    return { ok: true, avance: manualAvance_(lec, _manualFilas_(), ctx.id) };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -118,13 +118,13 @@ function webApp_manualEquipo(token) {
   try {
     var ctx = _manualContexto_(token);
     if (!ctx.ok) return ctx;
-    if (!manualVeEquipo(ctx.rol)) return { ok: false, error: 'Solo quien administra el WMS' };
+    if (!manualVeEquipo_(ctx.rol)) return { ok: false, error: 'Solo quien administra el WMS' };
     var filas = _manualFilas_();
     var usuarios = _manualUsuarios_().filter(function(u) { return u.activo && u.id; }).map(function(u) {
-      var av = manualAvance(manualLeccionesDe(u.pages, u.rol), filas, u.id);
+      var av = manualAvance_(manualLeccionesDe_(u.pages, u.rol), filas, u.id);
       return { id: u.id, nombre: u.nombre, rol: u.rol, hechas: av.hechas, total: av.total, pct: av.pct, prueba: av.prueba, ultima: av.ultima };
     });
-    return { ok: true, usuarios: manualOrdenEquipo(usuarios), aprobada: MANUAL_APROBADA };
+    return { ok: true, usuarios: manualOrdenEquipo_(usuarios), aprobada: MANUAL_APROBADA };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -135,7 +135,7 @@ function webApp_manualEquipo(token) {
 // ----------------------------------------------------------------------------
 
 /** Las lecciones que aplican a quien puede abrir `pages` con el rol `rol`. */
-function manualLeccionesDe(pages, rol) {
+function manualLeccionesDe_(pages, rol) {
   var p = pages || [], r = String(rol || '').toUpperCase();
   return MANUAL_LECCIONES.filter(function(l) {
     if (l.pagina && p.indexOf(l.pagina) < 0) return false;
@@ -144,12 +144,12 @@ function manualLeccionesDe(pages, rol) {
 }
 
 /** ¿Ve el avance del equipo? Quien administra el WMS. */
-function manualVeEquipo(rol) {
+function manualVeEquipo_(rol) {
   return String(rol || '').toUpperCase() === 'ADMIN';
 }
 
 /** Avance de una persona: {total, hechas, pct, siguiente, porLeccion, prueba, ultima}. */
-function manualAvance(lecciones, filas, usuario) {
+function manualAvance_(lecciones, filas, usuario) {
   var yo = _manualId_(usuario), por = {};
   (filas || []).forEach(function(r) {
     if (_manualId_(r.UsuarioID) !== yo) return;
@@ -168,7 +168,7 @@ function manualAvance(lecciones, filas, usuario) {
  * La fila nueva de WMS_Capacitacion, o null si no cambia nada. Ver otra vez una lección aprendida no la deshace y se
  * guarda el mejor puntaje; cada puntaje enviado cuenta como un intento.
  */
-function manualFila(prev, usuario, leccion, d, ahora) {
+function manualFila_(prev, usuario, leccion, d, ahora) {
   var estado = d.estado;
   if (prev && prev.Estado === 'hecha' && estado === 'vista') estado = 'hecha';
   var trae = d.puntaje !== undefined && d.puntaje !== null && d.puntaje !== '';
@@ -181,7 +181,7 @@ function manualFila(prev, usuario, leccion, d, ahora) {
 }
 
 /** El equipo: primero quien menos lleva (para ayudarle), luego por nombre. */
-function manualOrdenEquipo(usuarios) {
+function manualOrdenEquipo_(usuarios) {
   return (usuarios || []).slice().sort(function(a, b) { return a.pct - b.pct || String(a.nombre).localeCompare(String(b.nombre)); });
 }
 

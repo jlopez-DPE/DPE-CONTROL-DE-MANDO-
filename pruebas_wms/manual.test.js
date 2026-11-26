@@ -68,31 +68,31 @@ const fotosUsadas = (vista.match(/FIG\('([a-z0-9_]+)'/g) || []).map((s) => /'([^
 // ── Puras del servidor ───────────────────────────────────────────────────────────────────────────────────────────
 test('lecciones: cada quien ve las de las pantallas que puede abrir', () => {
   const { c } = wms();
-  igual(c.manualLeccionesDe(['recepcion', 'conteo'], 'ALMACEN').map((l) => l.id), DEL_7);
-  igual(c.manualLeccionesDe(['conteo'], 'ALMACEN').map((l) => l.id), SOLO_CONTEO);
-  igual(c.manualLeccionesDe(['recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'], 'ALMACEN').map((l) => l.id), ALMACEN_TODO);
-  igual(c.manualLeccionesDe(['dashboard', 'recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'], 'admin').map((l) => l.id), TODAS);
-  igual(c.manualLeccionesDe(['ciclico'], 'ALMACEN').map((l) => l.id), BASE.concat(['ciclico'], FIN));
+  igual(c.manualLeccionesDe_(['recepcion', 'conteo'], 'ALMACEN').map((l) => l.id), DEL_7);
+  igual(c.manualLeccionesDe_(['conteo'], 'ALMACEN').map((l) => l.id), SOLO_CONTEO);
+  igual(c.manualLeccionesDe_(['recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'], 'ALMACEN').map((l) => l.id), ALMACEN_TODO);
+  igual(c.manualLeccionesDe_(['dashboard', 'recepcion', 'ciclico', 'conteo', 'monitor', 'logistica'], 'admin').map((l) => l.id), TODAS);
+  igual(c.manualLeccionesDe_(['ciclico'], 'ALMACEN').map((l) => l.id), BASE.concat(['ciclico'], FIN));
   // El cierre de Compras pide la pantalla Y el rol
-  igual(c.manualLeccionesDe(['logistica'], 'COMPRAS').map((l) => l.id), BASE.concat(['logistica', 'cierre-compras'], FIN));
-  igual(c.manualLeccionesDe(['logistica'], 'ALMACEN').map((l) => l.id), BASE.concat(['logistica'], FIN));
-  igual(c.manualLeccionesDe(['conteo'], 'COMPRAS').map((l) => l.id), SOLO_CONTEO, 'el rol sin la pantalla no alcanza');
-  igual(c.manualLeccionesDe(['dashboard', 'monitor'], 'COMPRAS').map((l) => l.id), DEL_21);
-  igual(c.manualLeccionesDe([], '').map((l) => l.id), SIN_PANTALLAS);
-  igual(c.manualLeccionesDe(null, null).map((l) => l.id), SIN_PANTALLAS);
-  igual(c.manualLeccionesDe(['conteo'], 'ALMACEN')[4], { id: 'tareas', titulo: 'Mis tareas' }, 'solo sale el id y el título (ni la pantalla ni los roles)');
+  igual(c.manualLeccionesDe_(['logistica'], 'COMPRAS').map((l) => l.id), BASE.concat(['logistica', 'cierre-compras'], FIN));
+  igual(c.manualLeccionesDe_(['logistica'], 'ALMACEN').map((l) => l.id), BASE.concat(['logistica'], FIN));
+  igual(c.manualLeccionesDe_(['conteo'], 'COMPRAS').map((l) => l.id), SOLO_CONTEO, 'el rol sin la pantalla no alcanza');
+  igual(c.manualLeccionesDe_(['dashboard', 'monitor'], 'COMPRAS').map((l) => l.id), DEL_21);
+  igual(c.manualLeccionesDe_([], '').map((l) => l.id), SIN_PANTALLAS);
+  igual(c.manualLeccionesDe_(null, null).map((l) => l.id), SIN_PANTALLAS);
+  igual(c.manualLeccionesDe_(['conteo'], 'ALMACEN')[4], { id: 'tareas', titulo: 'Mis tareas' }, 'solo sale el id y el título (ni la pantalla ni los roles)');
 });
 
 test('el avance del equipo lo ve solo quien administra', () => {
   const { c } = wms();
-  assert.strictEqual(c.manualVeEquipo('ADMIN'), true);
-  assert.strictEqual(c.manualVeEquipo('admin'), true);
-  ['ALMACEN', 'COMPRAS', 'SUPERVISOR', '', null, undefined].forEach((r) => assert.strictEqual(c.manualVeEquipo(r), false, String(r)));
+  assert.strictEqual(c.manualVeEquipo_('ADMIN'), true);
+  assert.strictEqual(c.manualVeEquipo_('admin'), true);
+  ['ALMACEN', 'COMPRAS', 'SUPERVISOR', '', null, undefined].forEach((r) => assert.strictEqual(c.manualVeEquipo_(r), false, String(r)));
 });
 
 test('avance: cuenta solo lo de la persona y solo sus lecciones', () => {
   const { c } = wms();
-  const lec = c.manualLeccionesDe(['conteo'], 'ALMACEN');
+  const lec = c.manualLeccionesDe_(['conteo'], 'ALMACEN');
   const filas = [
     { UsuarioID: '7', Leccion: 'como-usar', Estado: 'hecha', Puntaje: '', Intentos: 0, Fecha: '2026-11-16 08:00:00' },
     { UsuarioID: 7, Leccion: 'idea', Estado: 'vista', Puntaje: '', Intentos: 0, Fecha: '2026-11-17 09:30:00' },
@@ -100,7 +100,7 @@ test('avance: cuenta solo lo de la persona y solo sus lecciones', () => {
     { UsuarioID: '7', Leccion: 'leccion-vieja', Estado: 'hecha', Puntaje: '', Intentos: 0, Fecha: '2026-11-10 10:00:00' },
     { UsuarioID: 'ADM', Leccion: 'idea', Estado: 'hecha', Puntaje: '', Intentos: 0, Fecha: '2026-11-18 11:00:00' },
   ];
-  const a = c.manualAvance(lec, filas, '7');
+  const a = c.manualAvance_(lec, filas, '7');
   assert.strictEqual(a.total, 9);
   assert.strictEqual(a.hechas, 2, 'una lección que ya no existe no cuenta, ni las de otra persona');
   assert.strictEqual(a.pct, 22);
@@ -108,33 +108,33 @@ test('avance: cuenta solo lo de la persona y solo sus lecciones', () => {
   assert.strictEqual(a.prueba, 88);
   assert.strictEqual(a.ultima, '2026-11-18');
   assert.strictEqual(a.porLeccion.idea.estado, 'vista');
-  const vacio = c.manualAvance(lec, [], '7');
+  const vacio = c.manualAvance_(lec, [], '7');
   igual([vacio.total, vacio.hechas, vacio.pct, vacio.siguiente, vacio.prueba, vacio.ultima], [9, 0, 0, 'como-usar', null, '']);
-  igual(c.manualAvance([], filas, '7').pct, 0, 'sin lecciones no divide entre cero');
-  assert.strictEqual(c.manualAvance(lec, filas, ' adm ').hechas, 1, 'el usuario se compara sin espacios ni mayúsculas');
+  igual(c.manualAvance_([], filas, '7').pct, 0, 'sin lecciones no divide entre cero');
+  assert.strictEqual(c.manualAvance_(lec, filas, ' adm ').hechas, 1, 'el usuario se compara sin espacios ni mayúsculas');
 });
 
 test('fila: ver otra vez no deshace lo aprendido, se guarda el mejor puntaje y cada puntaje es un intento', () => {
   const { c } = wms();
   const T = '2026-11-18 10:00:00';
-  igual(c.manualFila(null, '7', 'idea', { estado: 'hecha' }, T), ['7|idea', '7', 'idea', 'hecha', '', 0, T]);
-  igual(c.manualFila({ Estado: 'hecha', Puntaje: '', Intentos: 0 }, '7', 'idea', { estado: 'vista' }, T), null, 'verla otra vez no cambia nada');
-  igual(c.manualFila({ Estado: 'vista', Puntaje: '', Intentos: 0 }, '7', 'idea', { estado: 'hecha' }, T)[3], 'hecha');
-  igual(c.manualFila({ Estado: 'hecha', Puntaje: '', Intentos: 0 }, '7', 'idea', { estado: 'pendiente' }, T)[3], 'pendiente', 'desmarcar sí se puede');
-  igual(c.manualFila(null, '7', 'prueba', { estado: 'vista', puntaje: 50 }, T).slice(3, 6), ['vista', 50, 1]);
-  igual(c.manualFila({ Estado: 'vista', Puntaje: 50, Intentos: 1 }, '7', 'prueba', { estado: 'hecha', puntaje: 88 }, T).slice(3, 6), ['hecha', 88, 2]);
-  igual(c.manualFila({ Estado: 'hecha', Puntaje: 88, Intentos: 2 }, '7', 'prueba', { estado: 'vista', puntaje: 63 }, T).slice(3, 6), ['hecha', 88, 3], 'un intento peor no baja el puntaje ni lo aprendido');
-  igual(c.manualFila(null, '7', 'prueba', { estado: 'hecha', puntaje: 250 }, T)[4], 100, 'el puntaje no pasa de 100');
-  igual(c.manualFila(null, '7', 'prueba', { estado: 'vista', puntaje: -5 }, T)[4], 0);
-  igual(c.manualFila(null, '7', 'prueba', { estado: 'vista', puntaje: 0 }, T).slice(4, 6), [0, 1], 'cero es un puntaje, no «sin puntaje»');
-  igual(c.manualFila(null, ' adm ', 'idea', { estado: 'hecha' }, T).slice(0, 2), ['ADM|idea', 'ADM']);
+  igual(c.manualFila_(null, '7', 'idea', { estado: 'hecha' }, T), ['7|idea', '7', 'idea', 'hecha', '', 0, T]);
+  igual(c.manualFila_({ Estado: 'hecha', Puntaje: '', Intentos: 0 }, '7', 'idea', { estado: 'vista' }, T), null, 'verla otra vez no cambia nada');
+  igual(c.manualFila_({ Estado: 'vista', Puntaje: '', Intentos: 0 }, '7', 'idea', { estado: 'hecha' }, T)[3], 'hecha');
+  igual(c.manualFila_({ Estado: 'hecha', Puntaje: '', Intentos: 0 }, '7', 'idea', { estado: 'pendiente' }, T)[3], 'pendiente', 'desmarcar sí se puede');
+  igual(c.manualFila_(null, '7', 'prueba', { estado: 'vista', puntaje: 50 }, T).slice(3, 6), ['vista', 50, 1]);
+  igual(c.manualFila_({ Estado: 'vista', Puntaje: 50, Intentos: 1 }, '7', 'prueba', { estado: 'hecha', puntaje: 88 }, T).slice(3, 6), ['hecha', 88, 2]);
+  igual(c.manualFila_({ Estado: 'hecha', Puntaje: 88, Intentos: 2 }, '7', 'prueba', { estado: 'vista', puntaje: 63 }, T).slice(3, 6), ['hecha', 88, 3], 'un intento peor no baja el puntaje ni lo aprendido');
+  igual(c.manualFila_(null, '7', 'prueba', { estado: 'hecha', puntaje: 250 }, T)[4], 100, 'el puntaje no pasa de 100');
+  igual(c.manualFila_(null, '7', 'prueba', { estado: 'vista', puntaje: -5 }, T)[4], 0);
+  igual(c.manualFila_(null, '7', 'prueba', { estado: 'vista', puntaje: 0 }, T).slice(4, 6), [0, 1], 'cero es un puntaje, no «sin puntaje»');
+  igual(c.manualFila_(null, ' adm ', 'idea', { estado: 'hecha' }, T).slice(0, 2), ['ADM|idea', 'ADM']);
 });
 
 test('el equipo sale del que menos lleva al que más, y a igual avance por nombre', () => {
   const { c } = wms();
-  const orden = c.manualOrdenEquipo([{ nombre: 'Zoe', pct: 50 }, { nombre: 'Ana', pct: 100 }, { nombre: 'Beto', pct: 0 }, { nombre: 'Ada', pct: 50 }]);
+  const orden = c.manualOrdenEquipo_([{ nombre: 'Zoe', pct: 50 }, { nombre: 'Ana', pct: 100 }, { nombre: 'Beto', pct: 0 }, { nombre: 'Ada', pct: 50 }]);
   igual(orden.map((u) => u.nombre), ['Beto', 'Ada', 'Zoe', 'Ana']);
-  igual(c.manualOrdenEquipo(null), []);
+  igual(c.manualOrdenEquipo_(null), []);
 });
 
 // ── Las llamadas, con su sesión ──────────────────────────────────────────────────────────────────────────────────

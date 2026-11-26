@@ -36,27 +36,27 @@ const extra = `
     ['14', 'Persona Cinco', 'ALMACEN', ['recepcion', 'conteo', 'ciclico'], 7, 88, '2026-10-19'],
   ];
   RESPUESTAS.webApp_manualInicio = () => {
-    const lec = manualLeccionesDe(YO.vistas, YO.rol);
-    return { ok: true, rol: YO.rol, nombre: YO.name, lecciones: lec, avance: manualAvance(lec, filas.map(objeto), YO.id), capturas: CAPTURAS,
-             verEquipo: manualVeEquipo(YO.rol), aprobada: MANUAL_APROBADA, paginas: YO.vistas };
+    const lec = manualLeccionesDe_(YO.vistas, YO.rol);
+    return { ok: true, rol: YO.rol, nombre: YO.name, lecciones: lec, avance: manualAvance_(lec, filas.map(objeto), YO.id), capturas: CAPTURAS,
+             verEquipo: manualVeEquipo_(YO.rol), aprobada: MANUAL_APROBADA, paginas: YO.vistas };
   };
   RESPUESTAS.webApp_manualMarcar = (token, leccion, d) => {
-    const lec = manualLeccionesDe(YO.vistas, YO.rol);
+    const lec = manualLeccionesDe_(YO.vistas, YO.rol);
     if (!lec.some((l) => l.id === leccion)) return { ok: false, error: 'Lección inexistente' };
     const i = filas.findIndex((f) => f[0] === YO.id + '|' + leccion);
     const prev = i >= 0 ? { Estado: filas[i][3], Puntaje: filas[i][4], Intentos: filas[i][5] } : null;
-    const fila = manualFila(prev, YO.id, leccion, d || {}, '2026-10-19 08:30:00');
+    const fila = manualFila_(prev, YO.id, leccion, d || {}, '2026-10-19 08:30:00');
     if (fila) { if (i >= 0) filas[i] = fila; else filas.push(fila); guardar(); }
-    return { ok: true, avance: manualAvance(lec, filas.map(objeto), YO.id) };
+    return { ok: true, avance: manualAvance_(lec, filas.map(objeto), YO.id) };
   };
   RESPUESTAS.webApp_manualImagen = (token, id) => (IMAGENES[id] ? { ok: true, id: id, src: IMAGENES[id] } : { ok: false, error: 'Imagen no disponible' });
   RESPUESTAS.webApp_manualEquipo = () => {
-    if (!manualVeEquipo(YO.rol)) return { ok: false, error: 'Solo quien administra el WMS' };
-    const yo = manualAvance(manualLeccionesDe(YO.vistas, YO.rol), filas.map(objeto), YO.id);
-    const usuarios = EQUIPO.map((u) => { const total = manualLeccionesDe(u[3], u[2]).length, hechas = Math.min(u[4], total);
+    if (!manualVeEquipo_(YO.rol)) return { ok: false, error: 'Solo quien administra el WMS' };
+    const yo = manualAvance_(manualLeccionesDe_(YO.vistas, YO.rol), filas.map(objeto), YO.id);
+    const usuarios = EQUIPO.map((u) => { const total = manualLeccionesDe_(u[3], u[2]).length, hechas = Math.min(u[4], total);
       return { id: u[0], nombre: u[1], rol: u[2], hechas: hechas, total: total, pct: Math.round(100 * hechas / total), prueba: u[5], ultima: u[6] }; })
       .concat([{ id: YO.id, nombre: YO.name, rol: YO.rol, hechas: yo.hechas, total: yo.total, pct: yo.pct, prueba: yo.prueba, ultima: yo.ultima }]);
-    return { ok: true, usuarios: manualOrdenEquipo(usuarios), aprobada: MANUAL_APROBADA };
+    return { ok: true, usuarios: manualOrdenEquipo_(usuarios), aprobada: MANUAL_APROBADA };
   };`;
 
 // El usuario lo decide la página según ?rol=; por eso aquí se entra con el que dejó el servidor de mentira.
