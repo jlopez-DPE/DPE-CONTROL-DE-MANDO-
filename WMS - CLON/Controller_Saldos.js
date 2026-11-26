@@ -65,18 +65,18 @@ var SALDOS_ALMACENES = [101, 102, 202, 203];
 var SALDOS_MAX_EPISODIOS = 20;
 var SALDOS_MAX_FOTOS = 40;
 
-function _saldosLista(xs) { return xs.map(function (x) { return "'" + String(x).replace(/'/g, "''") + "'"; }).join(','); }
-function _saldosEdificioDe(alm) { var g = SALDOS_LIGADOS[alm]; return g ? g.join('+') : String(alm); }
-function _saldosRed(n) { return Math.round((parseFloat(n) || 0) * 10000) / 10000; }
-function _saldosDias(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }
-function _saldosIso(v) { var s = String(v || '').substring(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; }
+function _saldosLista_(xs) { return xs.map(function (x) { return "'" + String(x).replace(/'/g, "''") + "'"; }).join(','); }
+function _saldosEdificioDe_(alm) { var g = SALDOS_LIGADOS[alm]; return g ? g.join('+') : String(alm); }
+function _saldosRed_(n) { return Math.round((parseFloat(n) || 0) * 10000) / 10000; }
+function _saldosDias_(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }
+function _saldosIso_(v) { var s = String(v || '').substring(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; }
 
 
 // ══════════════════════════ Consultas ══════════════════════════════════════
 
 /** K: kardex por almacén y día · E: existencia guardada por almacén · T: teórico de cada toma física. */
-function _saldosSqlArticulo(grupo, almacenes, config) {
-  var D = config.dbDpe, g = _saldosLista(grupo), la = almacenes.join(',');
+function _saldosSqlArticulo_(grupo, almacenes, config) {
+  var D = config.dbDpe, g = _saldosLista_(grupo), la = almacenes.join(',');
   var sg = "CASE WHEN cm.Accion = 'Entrada' THEN 1 ELSE -1 END", f = "COALESCE(dep.Factor, 1)";
   var k = function (db) {
     return "SELECT d.AlmacenID AS Alm, CONVERT(varchar(10), d.MODIFICADO, 120) AS Dia, " +
@@ -109,8 +109,8 @@ function _saldosSqlArticulo(grupo, almacenes, config) {
 }
 
 /** Los documentos de ciertos (almacén, día): los que abrieron y cerraron cada episodio. */
-function _saldosSqlDocs(grupo, pares, config) {
-  var D = config.dbDpe, g = _saldosLista(grupo);
+function _saldosSqlDocs_(grupo, pares, config) {
+  var D = config.dbDpe, g = _saldosLista_(grupo);
   var cond = pares.map(function (p) {
     return "(d.AlmacenID = " + parseInt(p[0], 10) + " AND d.MODIFICADO >= '" + p[1] + "' AND d.MODIFICADO < DATEADD(day,1,'" + p[1] + "'))";
   }).join(' OR ');
@@ -126,7 +126,7 @@ function _saldosSqlDocs(grupo, pares, config) {
 }
 
 /** Listado 1: saldo total del kardex (K) y existencia guardada (E) por master y almacén. */
-function _saldosSqlListadoTotales(almacenes, config) {
+function _saldosSqlListadoTotales_(almacenes, config) {
   var D = config.dbDpe, la = almacenes.join(',');
   var k = function (db) {
     return "SELECT COALESCE(dep.MasterID, d.ArticuloID) AS Master, d.AlmacenID AS Alm, " +
@@ -145,7 +145,7 @@ function _saldosSqlListadoTotales(almacenes, config) {
 }
 
 /** Listado 2: saldo corrido por día del edificio y lo que pasó en negativo dentro del período. */
-function _saldosSqlListadoEpisodios(almacenes, desde, hasta, config) {
+function _saldosSqlListadoEpisodios_(almacenes, desde, hasta, config) {
   var D = config.dbDpe, la = almacenes.join(','), tol = SALDOS_TOL;
   var lin = function (db) {
     return "SELECT COALESCE(dep.MasterID, d.ArticuloID) AS Master, CASE WHEN d.AlmacenID IN (101,102) THEN 101 ELSE d.AlmacenID END AS Edif, " +
@@ -174,7 +174,7 @@ function _saldosSqlListadoEpisodios(almacenes, desde, hasta, config) {
 // ══════════════════════════ La serie de saldo ══════════════════════════════
 
 /** Saldo por día de un libro o de un edificio: inicio y cierre de cualquier día por prefijos. */
-function _saldosSerie(porDia) {
+function _saldosSerie_(porDia) {
   var dias = Object.keys(porDia).sort(), f = dias.map(function (d) { return porDia[d]; }), acum = [], s = 0;
   f.forEach(function (x) { s += x.neto; acum.push(s); });
   var buscar = function (dia, incluir) {   // cuántos días son < dia (o <= dia)
@@ -193,7 +193,7 @@ function _saldosSerie(porDia) {
 }
 
 /** Una foto del saldo guardado contra el kardex de ese día. */
-function _saldosJuzgar(valor, serie, dia, excluirToma) {
+function _saldosJuzgar_(valor, serie, dia, excluirToma) {
   var x = serie.delDia(dia), ini = serie.inicio(dia), cie = ini + x.neto - (excluirToma ? x.toma : 0);
   if (Math.abs(valor - ini) <= SALDOS_TOL || Math.abs(valor - cie) <= SALDOS_TOL) return { estado: 'cuadra', inicio: ini, cierre: cie };
   var ambiguo = valor >= ini - x.salidas - SALDOS_TOL && valor <= ini + x.entradas + SALDOS_TOL;
@@ -201,7 +201,7 @@ function _saldosJuzgar(valor, serie, dia, excluirToma) {
 }
 
 /** El Stock_Snapshot de cada conteo del WMS de estos códigos, en unidades del master. */
-function _saldosFotosWMS(factor, almacenes) {
+function _saldosFotosWMS_(factor, almacenes) {
   var ss = getWmsSheet(), shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
   if (!shH || !shD || shH.getLastRow() <= 1 || shD.getLastRow() <= 1) return [];
   var almSet = {}; almacenes.forEach(function (a) { almSet[parseInt(a, 10)] = 1; });
@@ -236,7 +236,7 @@ function _saldosFotosWMS(factor, almacenes) {
 function _saldosAuditarArticulo(master, factor, almacenes, fotosWMS, hoy, config) {
   var grupo = Object.keys(factor).sort();
   var alms = almacenes.length ? almacenes : SALDOS_ALMACENES;
-  var rows = ejecutarConsultaSQL_(_saldosSqlArticulo(grupo, alms, config)) || [];
+  var rows = ejecutarConsultaSQL_(_saldosSqlArticulo_(grupo, alms, config)) || [];
   var libros = {}, guardado = {}, tomas = [];
   rows.forEach(function (r) {
     var a = parseInt(r.Alm, 10), tipo = String(r.Tipo);
@@ -248,40 +248,40 @@ function _saldosAuditarArticulo(master, factor, almacenes, fotosWMS, hoy, config
   });
   var series = {}, edif = {};
   Object.keys(libros).forEach(function (a) {
-    series[a] = _saldosSerie(libros[a]);
-    var k = _saldosEdificioDe(parseInt(a, 10)), tgt = edif[k] = edif[k] || {};
+    series[a] = _saldosSerie_(libros[a]);
+    var k = _saldosEdificioDe_(parseInt(a, 10)), tgt = edif[k] = edif[k] || {};
     Object.keys(libros[a]).forEach(function (d) {
       var x = libros[a][d], y = tgt[d] = tgt[d] || { neto: 0, entradas: 0, externas: 0, salidas: 0, toma: 0 };
       Object.keys(y).forEach(function (c) { y[c] += x[c]; });
     });
   });
-  var sEdif = {}; Object.keys(edif).forEach(function (k) { sEdif[k] = _saldosSerie(edif[k]); });
-  var serieDe = function (a) { return series[a] || _saldosSerie({}); };
+  var sEdif = {}; Object.keys(edif).forEach(function (k) { sEdif[k] = _saldosSerie_(edif[k]); });
+  var serieDe = function (a) { return series[a] || _saldosSerie_({}); };
 
   var res = { master: master, libros: [], edificios: [], fotos: [], episodios: [], resumen: '' };
   var todos = {}; Object.keys(libros).concat(Object.keys(guardado)).forEach(function (a) { todos[a] = 1; });
   Object.keys(todos).map(Number).sort(function (a, b) { return a - b; }).forEach(function (a) {
     var k = serieDe(a).total(), g = guardado[a] || 0;
-    res.libros.push({ almacen: a, guardado: _saldosRed(g), kardex: _saldosRed(k), descuadre: _saldosRed(g - k) });
+    res.libros.push({ almacen: a, guardado: _saldosRed_(g), kardex: _saldosRed_(k), descuadre: _saldosRed_(g - k) });
   });
   Object.keys(sEdif).forEach(function (k) {
     var g = 0; k.split('+').forEach(function (a) { g += guardado[a] || 0; });
-    res.edificios.push({ edificio: k, guardado: _saldosRed(g), kardex: _saldosRed(sEdif[k].total()), descuadre: _saldosRed(g - sEdif[k].total()) });
+    res.edificios.push({ edificio: k, guardado: _saldosRed_(g), kardex: _saldosRed_(sEdif[k].total()), descuadre: _saldosRed_(g - sEdif[k].total()) });
   });
 
   tomas.forEach(function (t) {
-    var j = _saldosJuzgar(t.valor, serieDe(t.alm), t.dia, true);
-    res.fotos.push({ dia: t.dia, hora: '', almacen: t.alm, fuente: 'toma física del ERP', doc: t.doc, guardado: _saldosRed(t.valor),
-                     kardex_inicio: _saldosRed(j.inicio), kardex_cierre: _saldosRed(j.cierre), estado: j.estado });
+    var j = _saldosJuzgar_(t.valor, serieDe(t.alm), t.dia, true);
+    res.fotos.push({ dia: t.dia, hora: '', almacen: t.alm, fuente: 'toma física del ERP', doc: t.doc, guardado: _saldosRed_(t.valor),
+                     kardex_inicio: _saldosRed_(j.inicio), kardex_cierre: _saldosRed_(j.cierre), estado: j.estado });
   });
   (fotosWMS || []).forEach(function (f) {
-    var j = _saldosJuzgar(f.valor, serieDe(f.alm), f.dia, false), k = _saldosEdificioDe(f.alm), estado = j.estado;
+    var j = _saldosJuzgar_(f.valor, serieDe(f.alm), f.dia, false), k = _saldosEdificioDe_(f.alm), estado = j.estado;
     if (estado !== 'cuadra' && k.indexOf('+') >= 0) {
       // En el 101/102 el Stock_Snapshot puede ser del edificio o de otro libro: si no cuadra con ninguno no se usa.
-      estado = sEdif[k] && _saldosJuzgar(f.valor, sEdif[k], f.dia, false).estado === 'cuadra' ? 'cuadra con el edificio' : 'no comparable';
+      estado = sEdif[k] && _saldosJuzgar_(f.valor, sEdif[k], f.dia, false).estado === 'cuadra' ? 'cuadra con el edificio' : 'no comparable';
     }
-    res.fotos.push({ dia: f.dia, hora: f.hora, almacen: f.alm, fuente: 'conteo del WMS', doc: f.doc, guardado: _saldosRed(f.valor),
-                     kardex_inicio: _saldosRed(j.inicio), kardex_cierre: _saldosRed(j.cierre), estado: estado });
+    res.fotos.push({ dia: f.dia, hora: f.hora, almacen: f.alm, fuente: 'conteo del WMS', doc: f.doc, guardado: _saldosRed_(f.valor),
+                     kardex_inicio: _saldosRed_(j.inicio), kardex_cierre: _saldosRed_(j.cierre), estado: estado });
   });
   res.fotos.sort(function (a, b) { var x = a.dia + a.hora, y = b.dia + b.hora; return x < y ? -1 : x > y ? 1 : 0; });
 
@@ -317,23 +317,23 @@ function _saldosAuditarArticulo(master, factor, almacenes, fotosWMS, hoy, config
         if (!abierto) abierto = { edificio: k, inicio: dia, minimo: saldo };
         else abierto.minimo = Math.min(abierto.minimo, saldo);
       } else if (abierto) {
-        abierto.fin = dia; abierto.dias = _saldosDias(abierto.inicio, dia); eps.push(abierto); abierto = null;
+        abierto.fin = dia; abierto.dias = _saldosDias_(abierto.inicio, dia); eps.push(abierto); abierto = null;
       }
     });
-    if (abierto) { abierto.fin = ''; abierto.dias = _saldosDias(abierto.inicio, hoy); abierto.sigue = true; eps.push(abierto); }
+    if (abierto) { abierto.fin = ''; abierto.dias = _saldosDias_(abierto.inicio, hoy); abierto.sigue = true; eps.push(abierto); }
     eps.slice(-SALDOS_MAX_EPISODIOS).forEach(function (e) {
-      e.minimo = _saldosRed(e.minimo); e.sigue = !!e.sigue; e.abrio = []; e.cerro = [];
+      e.minimo = _saldosRed_(e.minimo); e.sigue = !!e.sigue; e.abrio = []; e.cerro = [];
       res.episodios.push(e);
       k.split('+').forEach(function (a) { pares[a + '|' + e.inicio] = [a, e.inicio]; if (e.fin) pares[a + '|' + e.fin] = [a, e.fin]; });
     });
   });
   if (Object.keys(pares).length) {
-    var docs = ejecutarConsultaSQL_(_saldosSqlDocs(grupo, Object.keys(pares).map(function (x) { return pares[x]; }), config)) || [];
+    var docs = ejecutarConsultaSQL_(_saldosSqlDocs_(grupo, Object.keys(pares).map(function (x) { return pares[x]; }), config)) || [];
     var elegir = function (e, dia, signo) {
       var alms2 = e.edificio.split('+').map(Number);
       return docs.filter(function (d) { return String(d.Dia).substring(0, 10) === dia && alms2.indexOf(parseInt(d.Alm, 10)) >= 0 && signo * (parseFloat(d.Neto) || 0) > 0; })
         .sort(function (a, b) { return (Math.abs(parseFloat(b.Neto)) - Math.abs(parseFloat(a.Neto))) || (String(a.Doc) < String(b.Doc) ? -1 : 1); }).slice(0, 3)
-        .map(function (d) { return { doc: String(d.Doc), clase: String(d.Clase || '').trim(), almacen: parseInt(d.Alm, 10), cantidad: _saldosRed(d.Neto) }; });
+        .map(function (d) { return { doc: String(d.Doc), clase: String(d.Clase || '').trim(), almacen: parseInt(d.Alm, 10), cantidad: _saldosRed_(d.Neto) }; });
     };
     res.episodios.forEach(function (e) { e.abrio = elegir(e, e.inicio, -1); if (e.fin) e.cerro = elegir(e, e.fin, 1); });
   }
@@ -352,7 +352,7 @@ function _saldosAuditarArticulo(master, factor, almacenes, fotosWMS, hoy, config
     alInicio: function (a, dia) { return serieDe(a).inicio(dia); },
     alCierre: function (a, dia) { return serieDe(a).cierre(dia); },
     entradas: function (a, dia, sinInternos) { var x = serieDe(a).delDia(dia); return sinInternos ? x.externas : x.entradas; },
-    juzgarFoto: function (valor, a, dia) { return _saldosJuzgar(valor, serieDe(a), dia, false); }
+    juzgarFoto: function (valor, a, dia) { return _saldosJuzgar_(valor, serieDe(a), dia, false); }
   };
   return { resultado: res, historia: historia };
 }
@@ -369,28 +369,28 @@ function getReporteSaldos_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_(), avisos = [];
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
-  var hasta = _saldosIso(filtros.fechaFin) || hoy, desde = _saldosIso(filtros.fechaInicio) || (hasta.substring(0, 4) + '-01-01');
+  var hasta = _saldosIso_(filtros.fechaFin) || hoy, desde = _saldosIso_(filtros.fechaInicio) || (hasta.substring(0, 4) + '-01-01');
   if (desde > hasta) { var t = desde; desde = hasta; hasta = t; avisos.push('El rango estaba al revés y se invirtió.'); }
   var suc = parseInt(String(filtros.sucursal || '').replace(/\+.*$/, ''), 10);
   var almacenes = suc ? (SALDOS_LIGADOS[suc] || [suc]) : SALDOS_ALMACENES;
   if (suc && SALDOS_LIGADOS[suc]) avisos.push('El ' + suc + ' se consultó con el ' + SALDOS_LIGADOS[suc].filter(function (a) { return a !== suc; }).join(', ') + ': los negativos se miden sobre el edificio.');
 
-  var tot = ejecutarConsultaSQL_(_saldosSqlListadoTotales(almacenes, config)) || [];
-  var eps = ejecutarConsultaSQL_(_saldosSqlListadoEpisodios(almacenes, desde, hasta, config)) || [];
+  var tot = ejecutarConsultaSQL_(_saldosSqlListadoTotales_(almacenes, config)) || [];
+  var eps = ejecutarConsultaSQL_(_saldosSqlListadoEpisodios_(almacenes, desde, hasta, config)) || [];
   var art = {};
   var fila = function (m, edif) {
     var k = m + '|' + edif;
     return art[k] = art[k] || { codigo: m, edificio: edif, libros: {}, dias_en_negativo: 0, episodios: 0, primer_negativo: '', minimo: '' };
   };
   tot.forEach(function (r) {
-    var m = cleanID(r.Master), a = parseInt(r.Alm, 10), x = fila(m, _saldosEdificioDe(a));
+    var m = cleanID(r.Master), a = parseInt(r.Alm, 10), x = fila(m, _saldosEdificioDe_(a));
     var lb = x.libros[a] = x.libros[a] || { kardex: 0, guardado: 0 };
     if (String(r.Tipo) === 'K') lb.kardex += parseFloat(r.Cant) || 0; else lb.guardado += parseFloat(r.Cant) || 0;
   });
   eps.forEach(function (r) {
-    var m = cleanID(r.Master), e = parseInt(r.Edif, 10), x = fila(m, _saldosEdificioDe(e));
+    var m = cleanID(r.Master), e = parseInt(r.Edif, 10), x = fila(m, _saldosEdificioDe_(e));
     x.dias_en_negativo = parseInt(r.DiasNegativo, 10) || 0; x.episodios = parseInt(r.Episodios, 10) || 0;
-    x.primer_negativo = String(r.PrimerNegativo || '').substring(0, 10); x.minimo = _saldosRed(r.Minimo);
+    x.primer_negativo = String(r.PrimerNegativo || '').substring(0, 10); x.minimo = _saldosRed_(r.Minimo);
   });
 
   var marcadas = [];
@@ -398,9 +398,9 @@ function getReporteSaldos_(filtros) {
     var x = art[k], g = 0, kx = 0, descLibros = [];
     Object.keys(x.libros).forEach(function (a) {
       var lb = x.libros[a]; g += lb.guardado; kx += lb.kardex;
-      if (Math.abs(lb.guardado - lb.kardex) > SALDOS_TOL) descLibros.push(a + ': ' + (lb.guardado - lb.kardex > 0 ? '+' : '') + _saldosRed(lb.guardado - lb.kardex));
+      if (Math.abs(lb.guardado - lb.kardex) > SALDOS_TOL) descLibros.push(a + ': ' + (lb.guardado - lb.kardex > 0 ? '+' : '') + _saldosRed_(lb.guardado - lb.kardex));
     });
-    x.guardado = _saldosRed(g); x.kardex = _saldosRed(kx); x.descuadre = _saldosRed(g - kx); x.libros_descuadrados = descLibros.join(' · ');
+    x.guardado = _saldosRed_(g); x.kardex = _saldosRed_(kx); x.descuadre = _saldosRed_(g - kx); x.libros_descuadrados = descLibros.join(' · ');
     if (descLibros.length || x.guardado < -SALDOS_TOL || x.kardex < -SALDOS_TOL || x.dias_en_negativo > 0) marcadas.push(x);
   });
   if (!marcadas.length) return { kpis: { 'Artículos auditados': Object.keys(art).length }, data: [], avisos: avisos.concat(['Ningún saldo negativo ni descuadrado en esos almacenes.']) };
@@ -409,10 +409,10 @@ function getReporteSaldos_(filtros) {
   for (var i = 0; i < marcadas.length; i += 500) {
     var bloque = marcadas.slice(i, i + 500).map(function (x) { return x.codigo; });
     (ejecutarConsultaSQL_("SELECT a.ArticuloID, a.Nombre, cl.Nombre AS Clase, a.CostoPromedio FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) " +
-      "LEFT JOIN " + config.dbDpe + ".dbo.TinvClases cl WITH (NOLOCK) ON cl.ClaseID = a.ClaseID WHERE a.ArticuloID IN (" + _saldosLista(bloque) + ")") || [])
+      "LEFT JOIN " + config.dbDpe + ".dbo.TinvClases cl WITH (NOLOCK) ON cl.ClaseID = a.ClaseID WHERE a.ArticuloID IN (" + _saldosLista_(bloque) + ")") || [])
       .forEach(function (r) { nombres[cleanID(r.ArticuloID)] = r; });
   }
-  var num = function (n) { return (n > 0 ? '+' : '') + _saldosRed(n); };
+  var num = function (n) { return (n > 0 ? '+' : '') + _saldosRed_(n); };
   var data = marcadas.map(function (x) {
     var n = nombres[x.codigo] || {}, costo = parseFloat(n.CostoPromedio) || 0, lect = [];
     if (x.kardex < -SALDOS_TOL) lect.push('El kardex está en ' + num(x.kardex) + ': hay salidas registradas sin la entrada que las cubra.');

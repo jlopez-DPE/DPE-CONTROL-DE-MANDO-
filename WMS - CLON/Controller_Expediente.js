@@ -3313,7 +3313,7 @@ function getReporteExpediente_(filtros) {
   if (typeof _saldosAuditarArticulo === 'function') {
     var aud = fuente('la auditoría de saldos', function () {
       var almsSaldo = Object.keys(alms).map(Number), fotos = [];
-      try { fotos = _saldosFotosWMS(fg.factor, almsSaldo); } catch (e) { avisos.push('No se pudieron leer las fotos del saldo en el WMS: ' + e.message); }
+      try { fotos = _saldosFotosWMS_(fg.factor, almsSaldo); } catch (e) { avisos.push('No se pudieron leer las fotos del saldo en el WMS: ' + e.message); }
       return _saldosAuditarArticulo(art, fg.factor, almsSaldo, fotos, hoy, config);
     });
     if (aud) { saldos = aud.resultado; historia = aud.historia; }
