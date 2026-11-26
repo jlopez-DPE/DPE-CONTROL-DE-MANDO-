@@ -298,10 +298,10 @@ test('un token inventado, vacío o con otra forma no abre nada', () => {
 test('cerrar sesión mata el token en el servidor', () => {
   const w = wms();
   const t = w.entrar('7', 'clave-vieja-7').user.token;
-  assert.ok(w.gas.ctx._tokenAlmacenes(t).length === 2);
+  assert.ok(w.gas.ctx._tokenAlmacenes_(t).length === 2);
   igual(w.gas.ctx.accesoCerrarSesion(t), { success: true });
   igual(w.gas.ctx.accesoVerificarSesion(t), { success: false });
-  igual(w.gas.ctx._tokenAlmacenes(t), [], 'los módulos que miran el token tampoco lo aceptan');
+  igual(w.gas.ctx._tokenAlmacenes_(t), [], 'los módulos que miran el token tampoco lo aceptan');
 });
 
 test('si desactivan al usuario, su sesión no se retoma', () => {
@@ -309,7 +309,7 @@ test('si desactivan al usuario, su sesión no se retoma', () => {
   const t = w.entrar('7', 'clave-vieja-7').user.token;
   w.poner('7', 'Activo', false);
   igual(w.gas.ctx.accesoVerificarSesion(t), { success: false });
-  igual(w.gas.ctx._tokenAlmacenes(t), [], 'y el token se borra');
+  igual(w.gas.ctx._tokenAlmacenes_(t), [], 'y el token se borra');
 });
 
 test('la sesión dura seis horas desde el último uso (antes, desde que la persona entró)', () => {

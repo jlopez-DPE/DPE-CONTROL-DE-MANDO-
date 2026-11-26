@@ -923,7 +923,7 @@ function _tokenPuedeVerIA_(token) {
  * Server-side: almacenes permitidos según el token (para validar el scope del Dashboard).
  * Devuelve [] si no hay token válido.
  */
-function _tokenAlmacenes(token) {
+function _tokenAlmacenes_(token) {
   try { const s = _sesionLeer_(token); return s ? s.almacenes.slice() : []; } catch (e) { return []; }
 }
 
