@@ -438,7 +438,7 @@ function _iaDigestoPropio(tipo, kpis, data, extra, opciones) {
   var dg = null, pr = null;
   if (tipo === 'cartera' && typeof _carteraDigestoIA === 'function') {
     dg = _carteraDigestoIA(kpis, data, opciones);
-    pr = _carteraPromptIA(dg.digesto);
+    pr = _carteraPromptIA_(dg.digesto);
   } else if (tipo === 'expediente' && typeof _expDigestoIA === 'function' && extra && extra.ficha) {
     dg = _expDigestoIA(kpis, extra, opciones);
     pr = _expPromptIA(dg.digesto);

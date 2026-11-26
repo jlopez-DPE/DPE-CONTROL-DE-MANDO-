@@ -176,7 +176,7 @@ var CARTERA_EXCLUIDOS = [
 
 
 /** ¿Este renglón es de un documento descartado? */
-function _carteraExcluido(row) {
+function _carteraExcluido_(row) {
   var doc = String(row['Documento'] || '').trim();
   var emp = String(row['Empresa'] || '').trim();
   var fecha = String(row['Fecha'] || '').substring(0, 10);
@@ -196,7 +196,7 @@ function _carteraExcluido(row) {
 var CARTERA_PLURAL = { fardo: 'fardos', unidad: 'unidades', caja: 'cajas', cajita: 'cajitas',
                        paquete: 'paquetes', blister: 'blísters', libra: 'libras', saco: 'sacos',
                        galon: 'galones', rollo: 'rollos', docena: 'docenas', pieza: 'piezas' };
-function _carteraUnidad(medida) {
+function _carteraUnidad_(medida) {
   var u = String(medida || '').replace(/\s+/g, ' ').trim().toLowerCase();
   if (!u) return 'unidades';
   if (CARTERA_PLURAL[u]) return CARTERA_PLURAL[u];
@@ -219,9 +219,9 @@ function getReporteCarteraReincidente_(filtros) {
   var avisos = [];
 
   var hoy = new Date();
-  var ini = _carteraFecha(filtros.fechaInicio) ||
+  var ini = _carteraFecha_(filtros.fechaInicio) ||
             new Date(hoy.getTime() - 280 * 24 * 3600000);
-  var fin = _carteraFecha(filtros.fechaFin) || hoy;
+  var fin = _carteraFecha_(filtros.fechaFin) || hoy;
 
   // Un rango al revés devolvería cero filas y parecería "no hay ajustes".
   if (ini > fin) {
@@ -229,10 +229,10 @@ function getReporteCarteraReincidente_(filtros) {
     avisos.push('El rango estaba al revés: INICIO era posterior a FIN. Se ' +
                 'invirtieron para poder calcular.');
   }
-  var ventana = _carteraISO(ini) + ' a ' + _carteraISO(fin);
+  var ventana = _carteraISO_(ini) + ' a ' + _carteraISO_(fin);
 
-  var almacenes = _carteraAlmacenes(filtros.sucursal, avisos);
-  var filas = _carteraLeerERP(ini, fin, almacenes, avisos);
+  var almacenes = _carteraAlmacenes_(filtros.sucursal, avisos);
+  var filas = _carteraLeerERP_(ini, fin, almacenes, avisos);
   if (!filas.length) {
     return { kpis: { 'Ventana': ventana, 'Artículos ajustados': 0 }, resumen: {},
              data: [], avisos: avisos.concat(['Ningún ajuste cae en ese rango de fechas.']) };
@@ -248,14 +248,14 @@ function getReporteCarteraReincidente_(filtros) {
   // contra 2025 entero diría que se mejoró aunque no fuera cierto.
   var previas = [];
   try {
-    previas = _carteraLeerERP(_carteraRestarAnio(ini), _carteraMinFecha(_carteraRestarAnio(fin), _carteraDiaAntes(ini)),
+    previas = _carteraLeerERP_(_carteraRestarAnio_(ini), _carteraMinFecha_(_carteraRestarAnio_(fin), _carteraDiaAntes_(ini)),
                               almacenes, null);
   } catch (e) {
     avisos.push('No se pudo traer el año anterior para el comparativo: ' + e.message);
   }
-  var evolucion = _carteraEvolucion(filas, previas, ini, fin);
+  var evolucion = _carteraEvolucion_(filas, previas, ini, fin);
 
-  var perfiles = _carteraPerfilar(filas, avisos);
+  var perfiles = _carteraPerfilar_(filas, avisos);
   var cartera = [];
   for (var cod in perfiles) {
     if (perfiles[cod].ajustes >= CARTERA_MINIMO) cartera.push(perfiles[cod]);
@@ -269,17 +269,17 @@ function getReporteCarteraReincidente_(filtros) {
   }
 
   cartera.sort(function (a, b) { return b.rd_movido - a.rd_movido; });
-  _carteraGemelos(cartera);
-  var umbral = _carteraUmbral(cartera);
-  _carteraDecidir(cartera, umbral);
-  var pareto = _carteraPareto(cartera);
-  var baseFraccion = _carteraBaseFraccion(perfiles, cartera);
-  cartera.forEach(function (x) { _carteraConcluir(x, baseFraccion, ini, fin); });
+  _carteraGemelos_(cartera);
+  var umbral = _carteraUmbral_(cartera);
+  _carteraDecidir_(cartera, umbral);
+  var pareto = _carteraPareto_(cartera);
+  var baseFraccion = _carteraBaseFraccion_(perfiles, cartera);
+  cartera.forEach(function (x) { _carteraConcluir_(x, baseFraccion, ini, fin); });
 
-  var data = _carteraFilas(cartera, pareto);
-  data = _carteraFiltrar(data, filtros);
+  var data = _carteraFilas_(cartera, pareto);
+  data = _carteraFiltrar_(data, filtros);
 
-  var k = _carteraKpis(cartera, perfiles, filas, umbral, pareto, ventana);
+  var k = _carteraKpis_(cartera, perfiles, filas, umbral, pareto, ventana);
   return {
     kpis: k.kpis,
     resumen: k.resumen,
@@ -311,9 +311,9 @@ function getReporteCarteraReincidente_(filtros) {
  * mezcla con todas las demás. Medido el 2026-09-17: el 100% de los 1,643
  * artículos de cada empresa tiene subclase válida.
  */
-function _carteraLeerERP(ini, fin, almacenes, avisos) {
+function _carteraLeerERP_(ini, fin, almacenes, avisos) {
   var config = getDbConfig_();
-  var desde = _carteraISO(ini), hasta = _carteraISO(fin);
+  var desde = _carteraISO_(ini), hasta = _carteraISO_(fin);
   var almF = almacenes.length ? ' AND d.AlmacenID IN (' + almacenes.join(',') + ')' : '';
 
   var bloque = function (base, empresa) {
@@ -364,7 +364,7 @@ function _carteraLeerERP(ini, fin, almacenes, avisos) {
   // cualquier cuenta: el reporte, la evolución y las tarjetas ven lo mismo.
   var fuera = {};
   rows = rows.filter(function (row) {
-    var x = _carteraExcluido(row);
+    var x = _carteraExcluido_(row);
     if (!x) return true;
     var f = fuera[x.doc] || (fuera[x.doc] = { n: 0, motivo: x.motivo, fecha: x.fecha });
     f.n++;
@@ -389,7 +389,7 @@ function _carteraLeerERP(ini, fin, almacenes, avisos) {
 
 
 /** Qué almacenes consultar. Elegir el 101 trae también el 102 y viceversa. */
-function _carteraAlmacenes(sucursal, avisos) {
+function _carteraAlmacenes_(sucursal, avisos) {
   var s = parseInt(sucursal, 10);
   if (!s) return [];
   var lista = CARTERA_LIGADOS[s] || [s];
@@ -405,7 +405,7 @@ function _carteraAlmacenes(sucursal, avisos) {
 // ─────────────────────────── el cálculo ────────────────────────────────────
 
 /** De renglones a una fila por artículo, con todo lo que la causa necesita. */
-function _carteraPerfilar(rows, avisos) {
+function _carteraPerfilar_(rows, avisos) {
   var p = {}, sospechosos = [];
   rows.forEach(function (row) {
     var cod = cleanID(row['Codigo']);
@@ -436,7 +436,7 @@ function _carteraPerfilar(rows, avisos) {
         linea: String(row['Linea'] || 'SIN LINEA').trim() || 'SIN LINEA',
         clase: String(row['Clase'] || 'SIN CLASE').trim() || 'SIN CLASE',
         subclase: String(row['Subclase'] || 'SIN SUBCLASE').trim() || 'SIN SUBCLASE',
-        unidad: _carteraUnidad(row['Medida']),
+        unidad: _carteraUnidad_(row['Medida']),
         familia: cod.substring(0, 6),
         ajustes: 0, bruto: 0, neto: 0, rd_movido: 0, rd_neto: 0, rd_pos: 0, rd_neg: 0,
         rd_toma_movido: 0, rd_toma_neto: 0, tomas: 0,
@@ -463,7 +463,7 @@ function _carteraPerfilar(rows, avisos) {
     if (!String(row['Observacion'] || '').trim()) x.sin_causa++;
     // El motivo que dejó quien ajustó, ya sin clientes ni números. Es lo que
     // más vale para la IA y para quien abre la fila: dice por qué se hizo.
-    var motivo = _carteraLimpiarMotivo(row['Observacion']);
+    var motivo = _carteraLimpiarMotivo_(row['Observacion']);
     if (motivo) x.motivos[motivo] = (x.motivos[motivo] || 0) + 1;
     if (Math.abs(cant - Math.round(cant)) > 0.001) x.fraccionarios++;
     // Un manual cuyo motivo cita un conteo NO es un "ajuste sin contar".
@@ -483,8 +483,8 @@ function _carteraPerfilar(rows, avisos) {
     x.firma = x.compensacion === null ? 'MIXTO'
             : x.compensacion > CARTERA_COMPENSA_ALTA ? 'RUIDO'
             : x.compensacion < CARTERA_COMPENSA_BAJA ? 'SANGRIA' : 'MIXTO';
-    x.frecuencia = _carteraCadencia(x.movs.map(function (m) { return m.fecha; }));
-    x.anulados = _carteraParesAnulados(x.movs);
+    x.frecuencia = _carteraCadencia_(x.movs.map(function (m) { return m.fecha; }));
+    x.anulados = _carteraParesAnulados_(x.movs);
   }
 
   if (sospechosos.length && avisos) {
@@ -506,7 +506,7 @@ function _carteraPerfilar(rows, avisos) {
  * Un solo ajuste no tiene cadencia: devuelve vacío y no cero, que en la
  * columna «Frecuencia» se leería como "se ajusta todos los días".
  */
-function _carteraCadencia(fechas) {
+function _carteraCadencia_(fechas) {
   if (!fechas || fechas.length < 2) return '';
   var o = fechas.slice().sort();
   var huecos = [];
@@ -514,7 +514,7 @@ function _carteraCadencia(fechas) {
     huecos.push(Math.round((new Date(o[i]) - new Date(o[i - 1])) / 86400000));
   }
   huecos.sort(function (a, b) { return a - b; });
-  return _carteraMediana(huecos);
+  return _carteraMediana_(huecos);
 }
 
 
@@ -525,7 +525,7 @@ function _carteraCadencia(fechas) {
  * 63.5. Son la misma cifra calculada dos veces, y en cuanto discrepan alguien
  * tiene que decidir a cuál creerle.
  */
-function _carteraMediana(ordenados) {
+function _carteraMediana_(ordenados) {
   if (!ordenados.length) return '';
   var m = Math.floor(ordenados.length / 2);
   return ordenados.length % 2 ? ordenados[m] : (ordenados[m - 1] + ordenados[m]) / 2;
@@ -537,7 +537,7 @@ function _carteraMediana(ordenados) {
  * Alguien corrigió y otro deshizo la corrección. Cada movimiento entra en un
  * solo par para no contar el mismo deshacer dos veces.
  */
-function _carteraParesAnulados(movs) {
+function _carteraParesAnulados_(movs) {
   var usados = {}, pares = [];
   for (var i = 0; i < movs.length; i++) {
     if (usados[i]) continue;
@@ -561,7 +561,7 @@ function _carteraParesAnulados(movs) {
 
 
 /** Dentro de cada familia, el artículo cuyo neto es el opuesto. */
-function _carteraGemelos(cartera) {
+function _carteraGemelos_(cartera) {
   var fam = {};
   cartera.forEach(function (x) {
     x.gemelo = ''; x.gemelo_neto = '';
@@ -600,7 +600,7 @@ function _carteraGemelos(cartera) {
  * Un número fijo envejece: sirve para una ventana y miente en la siguiente.
  * Éste se recalcula con el rango que se pidió y se publica en el resumen.
  */
-function _carteraUmbral(cartera) {
+function _carteraUmbral_(cartera) {
   var p = cartera.filter(function (x) { return x.rd_neto < 0; })
                  .map(function (x) { return Math.abs(x.rd_neto); })
                  .sort(function (a, b) { return b - a; });
@@ -616,7 +616,7 @@ function _carteraUmbral(cartera) {
 
 
 /** Criticidad por fila. Gana la primera regla que aplica. */
-function _carteraDecidir(cartera, umbral) {
+function _carteraDecidir_(cartera, umbral) {
   cartera.forEach(function (x) {
     var conGemelo = !!x.gemelo;
     var perdidaAlta = x.rd_neto < -umbral;
@@ -640,7 +640,7 @@ function _carteraDecidir(cartera, umbral) {
 
 
 /** Los diez de mayor pérdida, con su cuota y la acumulada. */
-function _carteraPareto(cartera) {
+function _carteraPareto_(cartera) {
   var perdedores = cartera.filter(function (x) { return x.rd_neto < 0; })
                           .sort(function (a, b) { return a.rd_neto - b.rd_neto; });
   var total = perdedores.reduce(function (s, x) { return s + x.rd_neto; }, 0);
@@ -668,7 +668,7 @@ function _carteraPareto(cartera) {
  * señal existe; la causa, no. Desde que el reporte trae todo artículo ajustado,
  * la base ya no son «los que no están en la cartera» sino los de uno o dos ajustes.
  */
-function _carteraBaseFraccion(perfiles, cartera) {
+function _carteraBaseFraccion_(perfiles, cartera) {
   var n = 0, altos = 0;
   for (var cod in perfiles) {
     if (perfiles[cod].ajustes >= CARTERA_REINCIDE) continue;
@@ -688,7 +688,7 @@ function _carteraBaseFraccion(perfiles, cartera) {
  * vuelve describe un comportamiento; el ajuste sin conteo describe un hábito.
  * Cuando no aplica ninguna, se dice — no se rellena.
  */
-function _carteraConcluir(x, baseFraccion, ini, fin) {
+function _carteraConcluir_(x, baseFraccion, ini, fin) {
   var n = x.ajustes;
   var cada = x.frecuencia === '' ? '' : ' uno cada ' + x.frecuencia + ' días,';
   var direccion = x.negativos === n ? 'todos hacia abajo'
@@ -780,7 +780,7 @@ function _carteraConcluir(x, baseFraccion, ini, fin) {
 
 // ───────────────────────── lo que se entrega ───────────────────────────────
 
-function _carteraFilas(cartera, pareto) {
+function _carteraFilas_(cartera, pareto) {
   return cartera.map(function (x) {
     var pr = pareto.rango[x.codigo];
     return {
@@ -826,7 +826,7 @@ function _carteraFilas(cartera, pareto) {
       pct_sin_causa: Math.round(x.sin_causa / x.ajustes * 1000) / 10,
       senal_fraccion: x.senal_fraccion,
       // Los motivos del ERP, limpios. Van al detalle y a la IA; nunca crudos.
-      motivos: _carteraMotivosTop(x.motivos, 3),
+      motivos: _carteraMotivosTop_(x.motivos, 3),
       pct_manual_con_conteo: x.manuales
         ? Math.round(x.manuales_con_conteo / x.manuales * 1000) / 10 : '',
       // Cada ajuste con su documento: la frecuencia se ve con los ojos, y con
@@ -840,7 +840,7 @@ function _carteraFilas(cartera, pareto) {
 }
 
 
-function _carteraFiltrar(data, filtros) {
+function _carteraFiltrar_(data, filtros) {
   var t = String(filtros.texto || '').trim().toUpperCase();
   var l = String(filtros.linea || '').trim().toUpperCase();
   var c = String(filtros.clase || '').trim().toUpperCase();
@@ -856,7 +856,7 @@ function _carteraFiltrar(data, filtros) {
 }
 
 
-function _carteraKpis(cartera, perfiles, rows, umbral, pareto, ventana) {
+function _carteraKpis_(cartera, perfiles, rows, umbral, pareto, ventana) {
   var suma = function (f) { return cartera.reduce(function (s, x) { return s + f(x); }, 0); };
 
   var totalArticulos = 0;
@@ -936,7 +936,7 @@ function _carteraKpis(cartera, perfiles, rows, umbral, pareto, ventana) {
  * ayudan a leer el motivo. Un apellido suelto sin palabra guía puede pasar;
  * por eso el descargo de la IA sigue vigente.
  */
-function _carteraLimpiarMotivo(texto) {
+function _carteraLimpiarMotivo_(texto) {
   var t = String(texto || '').replace(/\s+/g, ' ').trim();
   if (!t) return '';
   t = t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[correo]');
@@ -953,7 +953,7 @@ function _carteraLimpiarMotivo(texto) {
 
 
 /** Los motivos más repetidos de un artículo, con cuántas veces aparecen. */
-function _carteraMotivosTop(motivos, n) {
+function _carteraMotivosTop_(motivos, n) {
   var lista = Object.keys(motivos || {}).map(function (m) { return { m: m, k: motivos[m] }; })
                     .sort(function (a, b) { return b.k - a.k; }).slice(0, n);
   return lista.map(function (e) { return e.k > 1 ? e.m + ' (×' + e.k + ')' : e.m; }).join(' · ');
@@ -1070,7 +1070,7 @@ function _carteraDigestoIA(kpis, data, opciones) {
 
 
 /** El prompt de la Cartera. Pide causas con su grado de evidencia, no certezas. */
-function _carteraPromptIA(digesto) {
+function _carteraPromptIA_(digesto) {
   var system =
     'Eres un consultor senior de control de inventarios para una distribuidora. Recibes un ' +
     'DIGESTO ANÓNIMO del reporte «Control de Ajuste de inventario»: todos los artículos que se ' +
@@ -1204,14 +1204,14 @@ var CARTERA_MOTIVO_REAL = {
 
 
 /** Como en Python: NFKD, fuera acentos y todo lo no ASCII, minúsculas, un solo espacio. */
-function _carteraNormalizar(t) {
+function _carteraNormalizar_(t) {
   return String(t || '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
     .replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/\s+/g, ' ');
 }
 
 
 function _carteraCategoria(obs) {
-  var t = _carteraNormalizar(obs);
+  var t = _carteraNormalizar_(obs);
   for (var i = 0; i < CARTERA_MOTIVOS.length; i++) {
     if (CARTERA_MOTIVOS[i][1].test(t)) return CARTERA_MOTIVOS[i][0];
   }
@@ -1240,7 +1240,7 @@ function _carteraCategoria(obs) {
  * Sin RD$ bruto ni RD$ neto: queda solo el neto de lo real. El producto más
  * afectado se elige y se muestra por unidades netas, no por dinero.
  */
-function _carteraEvolucion(rows, previas, ini, fin) {
+function _carteraEvolucion_(rows, previas, ini, fin) {
   var porAnio = {}, porMes = {}, sinMotivo = 0, conMotivo = 0, decimales = 0;
   var nuevo = function (p) {
     return { periodo: p, rengl: 0, docs: {}, netoProducto: {},
@@ -1267,7 +1267,7 @@ function _carteraEvolucion(rows, previas, ini, fin) {
       mov: String(row['Mov'] || row['Documento'] || ''),
       codigo: cleanID(row['Codigo']),
       producto: row['Producto'] || '',
-      unidad: _carteraUnidad(row['Medida'])
+      unidad: _carteraUnidad_(row['Medida'])
     };
   };
   var acumular = function (g, r) {
@@ -1334,12 +1334,12 @@ function _carteraEvolucion(rows, previas, ini, fin) {
   // las filas previas. Así 2026-hasta-septiembre se compara con
   // 2025-hasta-septiembre, y un año completo con el anterior completo.
   var todas = rows.concat(previas || []);
-  var iniISO = _carteraISO(ini), finISO = _carteraISO(fin);
+  var iniISO = _carteraISO_(ini), finISO = _carteraISO_(fin);
   var anios = lista(porAnio).map(function (a) {
     var Y = a.periodo;
     var d0 = iniISO > Y + '-01-01' ? iniISO : Y + '-01-01';
     var d1 = finISO < Y + '-12-31' ? finISO : Y + '-12-31';
-    var p0 = _carteraRestarAnioISO(d0), p1 = _carteraRestarAnioISO(d1);
+    var p0 = _carteraRestarAnioISO_(d0), p1 = _carteraRestarAnioISO_(d1);
     var g = nuevo(String(parseInt(Y, 10) - 1));
     todas.forEach(function (row) {
       var f = String(row['Fecha'] || '').substring(0, 10);
@@ -1376,33 +1376,33 @@ function _carteraEvolucion(rows, previas, ini, fin) {
 
 // ───────────────────────────── fechas ──────────────────────────────────────
 
-function _carteraFecha(v) {
+function _carteraFecha_(v) {
   if (!v) return null;
   var d = new Date(String(v).length <= 10 ? v + 'T00:00:00' : v);
   return isNaN(d.getTime()) ? null : d;
 }
 
 
-function _carteraISO(d) {
+function _carteraISO_(d) {
   return d ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
 }
 
 
 /** El mismo día, un año antes. El 29 de febrero cae al 28. */
-function _carteraRestarAnioISO(iso) {
+function _carteraRestarAnioISO_(iso) {
   var y = parseInt(iso.substring(0, 4), 10) - 1, md = iso.substring(5);
   if (md === '02-29') md = '02-28';
   return y + '-' + md;
 }
 
-function _carteraRestarAnio(d) {
-  return _carteraFecha(_carteraRestarAnioISO(_carteraISO(d)));
+function _carteraRestarAnio_(d) {
+  return _carteraFecha_(_carteraRestarAnioISO_(_carteraISO_(d)));
 }
 
-function _carteraDiaAntes(d) {
+function _carteraDiaAntes_(d) {
   return new Date(d.getTime() - 24 * 3600000);
 }
 
-function _carteraMinFecha(a, b) {
+function _carteraMinFecha_(a, b) {
   return a < b ? a : b;
 }
