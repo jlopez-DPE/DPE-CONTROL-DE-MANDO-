@@ -35,7 +35,7 @@ function crearTareaCiclico(descripcion, items, almacen, usuarioId) {
     sheetHeader.appendRow([id, formatDateISO_(now), 'Ciclico', descripcion, almacen, 'Abierto', usuarioId, 'Media', '', '', '']);
     
     const artIds = items.map(i => i.articuloId);
-    const datosMaestros = getDatosArticulosBatch(artIds, almacen); 
+    const datosMaestros = getDatosArticulosBatch_(artIds, almacen); 
 
     const filasDetalle = items.map(i => {
       const artIdLimpio = cleanID_(i.articuloId);
@@ -186,7 +186,7 @@ function crearInventarioGeneral(linea, almacen, usuarioId) {
 }
 
 
-function crearTareaConteo(tipo, ref, items, suc, uid, parentId) {
+function crearTareaConteo_(tipo, ref, items, suc, uid, parentId) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const shD = ss.getSheetByName(SHEET_DETALLE);
@@ -197,7 +197,7 @@ function crearTareaConteo(tipo, ref, items, suc, uid, parentId) {
   shH.appendRow([id, new Date(), tipo, ref, suc, 'Abierto', uid, 'Alta', '', '', '', '', '', '', parentId || '']);
   
   const artIds = items.map(i => i.articuloId);
-  const masterData = getDatosArticulosBatch(artIds, suc);
+  const masterData = getDatosArticulosBatch_(artIds, suc);
   const rows = [];
   const consolidados = {}; 
   
@@ -277,7 +277,7 @@ function obtenerDetalleConteo(conteoId) {
   }
 
   if (masters.length > 0) {
-    const deps = getDependientesDeMasters(masterIds);
+    const deps = getDependientesDeMasters_(masterIds);
     masters.forEach(m => { 
       if (deps[m.articuloIdKey]) {
         m.dependientes = deps[m.articuloIdKey];
@@ -294,7 +294,7 @@ function obtenerDetalleConteo(conteoId) {
   return masters;
 }
 
-function getDependientesDeMasters(masterIds) {
+function getDependientesDeMasters_(masterIds) {
   if (!masterIds || masterIds.length === 0) return {};
 
   const config = getDbConfig_();
@@ -331,7 +331,7 @@ function getDependientesDeMasters(masterIds) {
   }
 }
 
-function getDatosArticulosBatch(ids, suc) {
+function getDatosArticulosBatch_(ids, suc) {
   if (!ids || ids.length === 0) return {};
   const config = getDbConfig_();
   const res = {};
@@ -410,7 +410,7 @@ function capturarSnapshotSiNoExiste_(conteoId) {
   }
 
   if (itemsToUpdate.length > 0) {
-      const stocks = getStocksBatch(artIds, almacenId);
+      const stocks = getStocksBatch_(artIds, almacenId);
       itemsToUpdate.forEach(item => {
         const data = stocks[item.artIdKey];
         const stk = (data && data.stock !== undefined) ? data.stock : 0; 
@@ -450,7 +450,7 @@ function registrarImpresionConteo(conteoId, responsable, usuarioId) {
   return { success: true, msg: "Listo" };
 }
 
-function getStocksBatch(ids, almacenTarget) {
+function getStocksBatch_(ids, almacenTarget) {
   if (!ids || ids.length === 0) return {};
   const config = getDbConfig_();
   const res = {};
@@ -785,7 +785,7 @@ function cancelarConteo(conteoId, motivo, uid) {
 
 function crearTareaRecuentoInterno_(padreId, itemsDiff, uid, suc) {
   const items = itemsDiff.map(i => ({ articuloId: i.articuloId, descripcion: i.descripcion, cantidadEsperada: 0, ordenes: [] }));
-  crearTareaConteo('Recuento', `Recuento de ${padreId}`, items, suc, uid, padreId);
+  crearTareaConteo_('Recuento', `Recuento de ${padreId}`, items, suc, uid, padreId);
 }
 
 function crearTareaInventarioGeneral(almacen, descripcion, usuarioId) {
@@ -813,7 +813,7 @@ function crearTareaInventarioGeneral(almacen, descripcion, usuarioId) {
 
     if (items.length === 0) return { success: false, msg: "No se encontraron productos en este almacén." };
 
-    const resultado = crearTareaConteo('Inventario General', descripcion, items, almacen, usuarioId);
+    const resultado = crearTareaConteo_('Inventario General', descripcion, items, almacen, usuarioId);
     return resultado;
 
   } catch (e) {
@@ -842,13 +842,13 @@ function getEstadoLogistico(conteoId) {
 function TEST_Controller_Inventario() {
   Logger.log("=== INICIANDO PRUEBA DE CONTROLLER_INVENTARIO ===");
   try {
-    Logger.log("Probando getDependientesDeMasters (Buscando factores de conversión)...");
+    Logger.log("Probando getDependientesDeMasters_ (Buscando factores de conversión)...");
     const testIds = ["002026010004", "002001010016"]; // Ajusta con IDs reales de tu BD
-    const dependientes = getDependientesDeMasters(testIds);
+    const dependientes = getDependientesDeMasters_(testIds);
     Logger.log("✅ Dependencias obtenidas. Resultado de las llaves: " + Object.keys(dependientes).join(", "));
     
-    Logger.log("Probando getStocksBatch (Destino: 101)...");
-    const stocks = getStocksBatch(testIds, "101");
+    Logger.log("Probando getStocksBatch_ (Destino: 101)...");
+    const stocks = getStocksBatch_(testIds, "101");
     Logger.log("✅ Stocks obtenidos exitosamente.");
     if(Object.keys(stocks).length > 0) {
       const sampleKey = Object.keys(stocks)[0];

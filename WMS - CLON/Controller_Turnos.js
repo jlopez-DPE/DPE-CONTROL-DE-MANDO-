@@ -12,7 +12,7 @@
  * EL ALMACÉN LO ATIENDE
  *   La cola (Recepción → «Cola de llegadas») lista los turnos en espera. Al
  *   atender, el encargado elige proveedor y OC, marca lo que trae la factura y
- *   crea la REC con crearTareaConteo('Recepcion', …), igual que hoy.
+ *   crea la REC con crearTareaConteo_('Recepcion', …), igual que hoy.
  *
  * SEGURIDAD
  *   Todas las funciones que la pantalla llama exigen el token de sesión: el
@@ -1316,7 +1316,7 @@ function turnoOCs(token, turnoId, proveedorId, meses) {
 /**
  * sel: {proveedorId, ocs: [orden], marcados: [{orden, masterId}], noEsperados: [{articuloId, descripcion}]}
  * Las OC se vuelven a leer del SIC aquí: lo que manda el navegador no es la verdad.
- * El ConteoID se escribe en el turno apenas crearTareaConteo lo devuelve, antes de todo lo demás:
+ * El ConteoID se escribe en el turno apenas crearTareaConteo_ lo devuelve, antes de todo lo demás:
  * si algo falla después, un reintento termina con esa misma REC y no crea otra.
  */
 function turnoCrearREC(token, turnoId, sel) {
@@ -1353,7 +1353,7 @@ function turnoCrearREC(token, turnoId, sel) {
     var referencia = turnosReferenciaREC(info.proveedor.nombre, Utilities.formatDate(ahora, SCRIPT_TIMEZONE, 'dd/MM'));
 
     if (!conteoId) {
-      var r = crearTareaConteo('Recepcion', referencia, armado.items, alm, u.id);
+      var r = crearTareaConteo_('Recepcion', referencia, armado.items, alm, u.id);
       if (!r || !r.conteoId) throw new Error('No se pudo crear la REC.');
       conteoId = r.conteoId;
       _turnosGuardar_(datos, f, { ConteoID: conteoId, ProveedorID: info.proveedor.id, ProveedorNombre: info.proveedor.nombre,

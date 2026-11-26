@@ -576,7 +576,7 @@ function turnosEvento(o, tipo, hora, usuarioId, extra) {
   return e;
 }
 
-/** Líneas y unidades esperadas de los items que van a crearTareaConteo (para el evento «atendido»). */
+/** Líneas y unidades esperadas de los items que van a crearTareaConteo_ (para el evento «atendido»). */
 function turnosTamanoREC(items) {
   var unidades = 0;
   (items || []).forEach(function (i) { unidades += _turnosNum_(i.cantidadEsperada); });
@@ -730,7 +730,7 @@ function turnosFilaDesdeCopia(c, ahora) {
   return o;
 }
 
-/** La fila de WMS_Conteos_Header de una REC del servicio (rec.crear): la misma forma que crearTareaConteo. */
+/** La fila de WMS_Conteos_Header de una REC del servicio (rec.crear): la misma forma que crearTareaConteo_. */
 function turnosHeaderDesdeCopia(c, transporte) {
   var d = c.datos, creada = new Date(d.creada_en);
   return [String(d.rec_id), isNaN(creada.getTime()) ? new Date() : creada, 'Recepcion', String(d.referencia || ''), String(d.almacen), 'Abierto',

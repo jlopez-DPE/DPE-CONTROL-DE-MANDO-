@@ -193,8 +193,8 @@ function getProductosProveedor(proveedorId) {
 
 function crearTareaRecepcion(items, provNombre, suc, uid) {
   const referencia = "REC - " + provNombre + " - " + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM");
-  if (typeof crearTareaConteo !== 'function') throw new Error("Error: Controller_Inventario no cargado.");
-  return crearTareaConteo('Recepcion', referencia, items, suc, uid);
+  if (typeof crearTareaConteo_ !== 'function') throw new Error("Error: Controller_Inventario no cargado.");
+  return crearTareaConteo_('Recepcion', referencia, items, suc, uid);
 }
 
 /**

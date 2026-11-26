@@ -377,7 +377,7 @@ function _sobreventaSQLMovimientos_(cab, desde, config, presentes) {
 //
 // INSTALACIÓN: este bloque, cuatro columnas en la consulta de
 // getReportePackingList_ (ALM, ESTADO_RUTA, F_PEDIDO, F_FACTURA) y su llamada.
-// Usa, si están, getDatosArticulosBatch (Controller_Inventario) y _ccLeerWMS_
+// Usa, si están, getDatosArticulosBatch_ (Controller_Inventario) y _ccLeerWMS_
 // (Controller_ConteosCierre); sin ellos esas columnas dicen «SIN DATO» y el
 // resto sale igual.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -504,8 +504,8 @@ function _packingCarga_(data, config) {
   var codigos = {};
   pendientes.forEach(function (l) { codigos[cleanID_(l.filas[0]['CODIGO'])] = 1; });
   var info = {};
-  if (typeof getDatosArticulosBatch === 'function') {
-    try { info = getDatosArticulosBatch(Object.keys(codigos), '') || {}; } catch (e) { info = {}; }
+  if (typeof getDatosArticulosBatch_ === 'function') {
+    try { info = getDatosArticulosBatch_(Object.keys(codigos), '') || {}; } catch (e) { info = {}; }
   }
   if (!Object.keys(info).length) res.avisos.push('No se pudo leer el catálogo de artículos: cada producto que se quedó sale con el código del pedido.');
   var productos = {};

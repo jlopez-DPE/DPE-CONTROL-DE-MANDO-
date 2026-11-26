@@ -1,4 +1,4 @@
-// Atención del turno (Controller_Turnos.js) y Logística, con el crearTareaConteo REAL del WMS.
+// Atención del turno (Controller_Turnos.js) y Logística, con el crearTareaConteo_ REAL del WMS.
 // El SIC responde con filas como las que devuelve el servicio SOAP (todo texto).
 'use strict';
 const test = require('node:test');
@@ -33,7 +33,7 @@ function sqlFalso(sql) {
     assert.equal(/\bWITH\s+\w+\s+AS\s*\(/i.test(sql) || sql.includes('--'), false, 'la consulta de OC cumple las reglas del SIC');
     return (OCS[/o\.ProveedorID = (\d+)/.exec(sql)[1]] || []).map((r) => Object.assign({}, r));
   }
-  if (/FactorReal/.test(sql)) {             // getDatosArticulosBatch de crearTareaConteo
+  if (/FactorReal/.test(sql)) {             // getDatosArticulosBatch_ de crearTareaConteo_
     return (sql.match(/'([^']+)'/g) || []).map((x) => x.replace(/'/g, '')).filter((x) => /^\d+$/.test(x))
       .map((id) => ({ ArticuloID: id, UMB_Real: 'CAJA', FactorReal: '1', MasterID: id, MasterNombre: 'ART ' + id, MasterUMB: 'CAJA' }));
   }
@@ -139,7 +139,7 @@ test('crear la REC: referencia de siempre, solo lo marcado, transporte lleno, co
   const tr = JSON.parse(h.Transporte_Datos);
   assert.deepEqual([tr.placa, tr.chofer, tr.docs, tr.turno], ['L421883', 'Juan Paulino', ['F-778'], t.turnoId]);
   assert.match(tr.llegada, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
-  // crearTareaConteo ordena las líneas por las claves de un objeto (las numéricas primero): se compara sin orden.
+  // crearTareaConteo_ ordena las líneas por las claves de un objeto (las numéricas primero): se compara sin orden.
   const ls = p.lineas(r.conteoId).sort((x, y) => String(x.ArticuloID).localeCompare(String(y.ArticuloID)));
   assert.deepEqual(ls.map((l) => [String(l.ArticuloID), l.Cantidad_Esperada]), [['001', 12], ['999', 0]], 'solo lo marcado y el no esperado');
   assert.deepEqual(JSON.parse(ls[0].Metadata_Ordenes), [{ orden: '10102374', cantidad: 12 }]);
