@@ -312,13 +312,19 @@ test('si desactivan al usuario, su sesión no se retoma', () => {
   igual(w.gas.ctx._tokenAlmacenes(t), [], 'y el token se borra');
 });
 
-test('la sesión dura seis horas, como antes', () => {
+test('la sesión dura seis horas desde el último uso (antes, desde que la persona entró)', () => {
   const w = wms();
   const t = w.entrar('7', 'clave-vieja-7').user.token;
   w.pasan(359);
-  assert.strictEqual(w.gas.ctx.accesoVerificarSesion(t).success, true);
-  w.pasan(2);
+  assert.strictEqual(w.gas.ctx.accesoVerificarSesion(t).success, true, 'a un minuto de las 6 horas, viva; y al usarla se renueva');
+  w.pasan(359);
+  assert.strictEqual(w.gas.ctx.accesoVerificarSesion(t).success, true, 'casi 12 horas después de entrar, sigue viva porque se usó');
+  w.pasan(361);
   igual(w.gas.ctx.accesoVerificarSesion(t), { success: false });
+  // Sin usarla ni una vez, vence a las 6 horas de haber entrado.
+  const quieta = w.entrar('7', 'clave-vieja-7').user.token;
+  w.pasan(361);
+  igual(w.gas.ctx.accesoVerificarSesion(quieta), { success: false });
 });
 
 // ── El código por correo ─────────────────────────────────────────────────────

@@ -439,13 +439,8 @@ function verificarCredenciales(u, p) {
 function accesoVerificarSesion(token) {
   token = String(token == null ? '' : token);
   if (!/^[0-9a-f-]{36}$/i.test(token)) return { success: false };
-  var cache = CacheService.getScriptCache(), raw = cache.get('wms_tok_' + token), s = null;
-  try { s = raw ? JSON.parse(raw) : null; } catch (e) { s = null; }
-  if (!s || !s.id) return { success: false };
-  var L = _accesoLibro_();
-  var fila = L ? _accesoFilaDeId_(L, s.id) : -1;
-  if (fila < 1 || !_accesoActivo_(L.data[fila][5])) { cache.remove('wms_tok_' + token); return { success: false }; }
-  return { success: true, user: _accesoUsuario_(L, fila, token) };
+  var s = _sesionLeer_(token);                 // la misma lectura de todos: relee al usuario y renueva la sesión
+  return s ? { success: true, user: s.usuario } : { success: false };
 }
 
 /** Cierra la sesión en el servidor: el token deja de servir. */
@@ -899,24 +894,15 @@ function _calcularVerIA(rol, headerRow, userRow) {
  * Server-side: ¿el token de sesión tiene permiso de ver moneda? (no confía en el cliente)
  */
 function _tokenPuedeVerMoneda(token) {
-  if (!token) return false;
-  try {
-    const raw = CacheService.getScriptCache().get('wms_tok_' + String(token));
-    if (!raw) return false;
-    return JSON.parse(raw).verMoneda === true;
-  } catch (e) { return false; }
+  // Fase 0, tanda 2 (26/11/2026): ya no se cree lo que quedó guardado al entrar; _sesionLeer_ relee la hoja y renueva.
+  try { const s = _sesionLeer_(token); return !!(s && s.moneda); } catch (e) { return false; }
 }
 
 /**
  * C6 · Server-side: ¿el token de sesión tiene permiso de usar IA? (no confía en el cliente)
  */
 function _tokenPuedeVerIA(token) {
-  if (!token) return false;
-  try {
-    const raw = CacheService.getScriptCache().get('wms_tok_' + String(token));
-    if (!raw) return false;
-    return JSON.parse(raw).verIA === true;
-  } catch (e) { return false; }
+  try { const s = _sesionLeer_(token); return !!(s && s.ia); } catch (e) { return false; }
 }
 
 /**
@@ -924,13 +910,7 @@ function _tokenPuedeVerIA(token) {
  * Devuelve [] si no hay token válido.
  */
 function _tokenAlmacenes(token) {
-  if (!token) return [];
-  try {
-    const raw = CacheService.getScriptCache().get('wms_tok_' + String(token));
-    if (!raw) return [];
-    const a = JSON.parse(raw).almacenes;
-    return Array.isArray(a) ? a.map(String) : [];
-  } catch (e) { return []; }
+  try { const s = _sesionLeer_(token); return s ? s.almacenes.slice() : []; } catch (e) { return []; }
 }
 
 /**

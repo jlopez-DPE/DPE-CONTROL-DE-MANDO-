@@ -46,9 +46,13 @@ function servidor(opciones) {
   gas.props.set('WS_URL_SIC', 'https://sic.prueba/sic');
   gas.correr("var SQL_AJUSTES_MANUALES = '8, 9';");          // vive en Controller_Reportes.js
   if (o.hace !== null) gas.hoja('WMS_Dashboard_Cache', filasCopia(new Date(Date.now() - o.hace * 60000), o.meta));
+  // Quién ve montos lo decide la hoja de usuarios (tanda 2 de la Fase 0), no lo que quedó guardado al entrar.
+  gas.hoja('WMS_Usuarios', [['UsuarioID', 'NombreCompleto', 'Password', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion'],
+    ['1', 'Con Montos', 'clave-de-prueba-1', '101', 'GERENCIA', true, '', ''],
+    ['2', 'Sin Montos', 'clave-de-prueba-2', '101', 'ALMACEN', true, '', '']]);
   const cache = gas.ctx.CacheService.getScriptCache();
-  cache.put('wms_tok_con', JSON.stringify({ id: '1', verMoneda: true }), 600);
-  cache.put('wms_tok_sin', JSON.stringify({ id: '2', verMoneda: false }), 600);
+  cache.put('wms_tok_con', JSON.stringify({ id: '1', verMoneda: false }), 600);
+  cache.put('wms_tok_sin', JSON.stringify({ id: '2', verMoneda: true }), 600);
   return gas;
 }
 

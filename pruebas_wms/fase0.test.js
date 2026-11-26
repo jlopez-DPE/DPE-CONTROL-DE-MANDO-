@@ -26,13 +26,21 @@ function soloGuardias() {
 
 /** El servidor entero, como lo carga Apps Script: todos sus archivos. */
 function servidor() {
-  return crearGas({ archivos: SERVIDOR });
+  const gas = crearGas({ archivos: SERVIDOR });
+  // Los usuarios, inventados: desde la tanda 2 la sesión se comprueba contra esta hoja en cada llamada.
+  gas.hoja('WMS_Usuarios', [['UsuarioID', 'NombreCompleto', 'Password', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion'],
+    ['1', 'Admin de Prueba', 'clave-de-prueba-1', '101,202,203', 'ADMIN', true, '', ''],
+    ['7', 'Almacén de Prueba', 'clave-de-prueba-7', '101', 'ALMACEN', true, 'recepcion,conteo', '']]);
+  return gas;
 }
 
 /** Una sesión viva en la caché del script, como la deja el acceso al entrar. */
 function sesion(gas, datos) {
   const token = gas.ctx.Utilities.getUuid();
-  gas.ctx.CacheService.getScriptCache().put('wms_tok_' + token, JSON.stringify(Object.assign({ id: '7', verMoneda: false, verIA: false, almacenes: ['101'] }, datos || {})), 21600);
+  // Qué puede ver lo decide la hoja de usuarios, no lo guardado al entrar (tanda 2): sin montos es el usuario 7 (ALMACEN);
+  // con montos, el 1 (ADMIN).
+  const id = (datos && datos.id) || (datos && datos.verMoneda ? '1' : '7');
+  gas.ctx.CacheService.getScriptCache().put('wms_tok_' + token, JSON.stringify({ id: id, verMoneda: false, verIA: false, almacenes: [] }), 21600);
   return token;
 }
 
