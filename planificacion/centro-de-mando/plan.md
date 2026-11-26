@@ -436,8 +436,8 @@ Tercera tanda de la dirección, con el informe de la tarde del 25/11.
 | 1 | **Nada sube al original hasta que el Centro de Mando esté completo.** La tanda 1 se queda en el clon; el paquete del original no se arma todavía; las fotos del original ya no corren prisa | Antes: M1 subía al original después de la tanda 1 (decisión 26 del 25/11). Ya no. `tanda-1-plan.md` corregido |
 | 2 | **M2 lo prueba una sola persona, sin piloto.** El clon sigue cerrado a la cuenta de su dueño. `prepararClon`, `anonimizarUsuarios` y `olvidarOrigenDelClon` necesitan guardia antes de que alguien más entre al clon | Anotado en `planificacion/fase-0/tanda-2-notas.md` |
 | 3 | **El % de margen del Kárdex cuenta como monto:** solo lo ve quien ve montos. Va en la tanda 2 de la Fase 0 | Anotado en `tanda-2-notas.md` |
-| 4 | **La prueba de la tanda 1 dentro del clon** (las tres partes) se hace esta semana, y sus resultados llegan después | La hoja: `planificacion/fase-0/tanda-1-prueba-en-el-clon.md` |
-| 5 | **Después de esa prueba, el plan de la tanda 2:** la sesión que se renueva con el uso, `_sesion_` en todas las funciones públicas, y `WMS_Auditoria` con `CasoID` y candados. Plan primero, sin programar | `tanda-2-notas.md` guarda lo que ya se sabe |
+| 4 | **La prueba de la tanda 1 dentro del clon** (las tres partes) se hace esta semana, y sus resultados llegan después | **Hecha el mismo 26/11: las tres partes pasaron** (`planificacion/fase-0/tanda-1-resultados.md`). Queda mirar la copia a Drive de esa noche |
+| 5 | **Después de esa prueba, el plan de la tanda 2:** la sesión que se renueva con el uso, `_sesion_` en todas las funciones públicas, y `WMS_Auditoria` con `CasoID` y candados. Plan primero, sin programar | **Plan escrito el 26/11, para visto bueno:** `planificacion/fase-0/tanda-2-plan.md`. Nada programado |
 
 ## Cómo quedó M1 (25/11/2026)
 

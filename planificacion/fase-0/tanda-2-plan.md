@@ -1,0 +1,155 @@
+# Fase 0 · Segunda tanda: que ninguna función conteste sin sesión — plan
+
+**Fecha:** 26/11/2026. **Estado:** plan para visto bueno. **No he programado nada de esta tanda.**
+
+El encargo es de la dirección (26/11/2026, mediodía): la sesión que se renueva con el uso, `_sesion_` en todas las
+funciones públicas, y `WMS_Auditoria` con `CasoID` y candados. Entran además dos cosas ya decididas: el % de margen del
+Kárdex cuenta como monto, y las tres funciones de menú del clon llevan guardia.
+
+Todo se queda en el clon: nada sube al original hasta que el Centro de Mando esté completo.
+
+## Lo que medí
+
+Sobre el clon (versión 128) y sobre un ensayo del original (versión 140 más la tanda 1). Solo lectura. Los dos
+medidores están aquí: `medir_tanda2.py` y `medir_tanda2_riesgo.py`.
+
+| Qué son | Clon | Original | Qué propongo |
+|---|---|---|---|
+| Ya privadas (terminan en «_») | 245 | 120 | Nada |
+| De antes de la sesión (entrar, salir, pedir el código, cambiar la clave) | 7 | 7 | Siguen públicas, como hoy |
+| Las llama el navegador | 80 | 61 | Siguen públicas y empiezan por `_sesion_` |
+| · de ellas, ya miran la sesión | 35 | 16 | Pasan a usar `_sesion_` (hoy cada módulo la lee a su manera) |
+| · de ellas, **no la miran** | **45** | **45** | Es el trabajo de fondo de esta tanda |
+| De disparador | 14 | 11 | Siguen públicas, con la guardia de disparador |
+| Del menú del libro | 8 | 5 | Siguen públicas, con la guardia de menú |
+| Internas (el navegador no las nombra) | 464 | 400 | Privadas: «_» al final |
+| **Total** | **818** | **604** | |
+
+Hoy el navegador puede llamar a 573 funciones del clon (484 del original). Al terminar serían unas 120, todas con
+sesión o con guardia.
+
+## Ocho cosas que encontré
+
+1. **Parecer privada no es serlo.** 333 funciones empiezan con «_» pero no terminan con «_»: son públicas
+   (`_stripMoney`, `_tokenAlmacenes`, `_expUsuarioToken`…).
+2. **Las 45 sin sesión son las que más importan.** Crear, guardar, cerrar y cancelar un conteo (14, en
+   `Controller_Inventario.js`); recepción (5); logística (4); exportar a Excel y mandar PDF por correo (8); catálogos y
+   búsquedas (4); el Monitor (4); y cuatro sueltas. Dos de las 45 son falsas alarmas: su nombre coincide con el de una
+   función de la página. La lista sale con `medir_tanda2.py --lista navegador`.
+3. **Doce funciones creen al navegador cuando les dice quién es el usuario** (`crearTareaCiclico`,
+   `crearInventarioPorClase`, `crearInventarioGeneral`, `crearTareaRecepcion`, `guardarYFinalizar`, `cerrarConRecuento`,
+   `cerrarConAjuste`, `cancelarConteo`, `registrarImpresionConteo`, `guardarLogisticaAlmacen`,
+   `cerrarConciliacionCompras`, `obtenerMisConteos`). **Cinco más escriben sin saber quién** (`guardarAvanceConteo`,
+   `calcularDiferencias`, `guardarReferenciaSIC`, `agregarProductoExtraConteo`, `enviarHojaConteoManual`).
+4. **La sesión se lee en diez lugares de siete archivos, cada uno a su manera, y ninguno la renueva.** Acceso,
+   Reportes, Centro de mando, Usuarios, Manual, Turnos y Expediente.
+5. **No hay candados donde más se escribe.** `Controller_Inventario.js`, `Controller_Recepcion.js`,
+   `Controller_Logistica.js` y `Controller_ConteosCierre.js` no usan ninguno. Y `WMS_Auditoria` todavía no existe.
+6. **De las 464 internas, 377 se renombran solas** (una definición y solo llamadas: 1,844 menciones). **87 piden
+   mirarlas una por una:** su nombre aparece también entre comillas, como llave de un objeto o pasado como valor.
+7. **26 no las llama nadie desde el servidor.** Seis son pruebas (`TEST_*`), unas doce se corren a mano desde el editor
+   (`instalarTriggers`, `instalarDisparadorExportacion`, `verificarExportador`, las de turnos…) y el resto parece
+   código muerto. Las que se corren a mano probablemente no pueden ser privadas: si el editor no las ofrece para un
+   activador, tampoco las ofrecerá para ejecutarlas. Lo confirmo en el clon antes de tocarlas.
+8. **Los disparadores** (probado el 26/11 en el clon): uno creado por código sí puede llamar a una función privada; pero
+   el editor no ofrece funciones privadas al agregar un activador, y en el original los activadores se crean a mano.
+
+## Cómo propongo hacerlo
+
+**1. Un solo lector de sesión: `_sesion_(token, permiso, almacen)`.**
+
+- Lee la sesión, relee la fila del usuario (activo, rol, almacenes, permisos, nivel) y la **renueva: 6 horas desde esta
+  llamada**. Devuelve quién es, o lanza «Tu sesión venció. Vuelve a entrar.»
+- El usuario sale siempre de ahí, nunca de lo que mande el navegador. Las doce funciones del punto 3 conservan su
+  parámetro (para no tocar las pantallas), pero lo ignoran.
+- Si se pide un permiso de pantalla o un almacén que la persona no tiene: «No tienes permiso para esto.»
+
+**2. El navegador manda el token siempre, en un solo lugar.**
+
+- `runGoogleScript` lo pone como primer dato de cada llamada. Las llamadas sueltas que hoy no pasan por ahí
+  (`Global_JS.html`, `Modal_ExtraEjecucion.html`) pasan a usarlo. Las de antes de entrar no llevan token.
+- Las 35 que hoy ya reciben el token a mano (30 de primero; cinco de último, entre ellas `getReporteSeguro`) dejan de
+  recibirlo a mano en el mismo commit que su pantalla: si no, llegaría dos veces.
+- **Si la sesión se perdió, la pantalla pide la clave ahí mismo y repite la llamada.** La persona no pierde lo que
+  estaba haciendo. Es lo que cumple «nadie debe quedar fuera a mitad del turno» aunque la caché de Google suelte una
+  sesión antes de tiempo.
+
+**3. Las internas, privadas.** No reciben token: no tiene sentido pedirles sesión. Se renombran con el guion de la
+tanda 1, crecido: mide cada nombre, cambia solo definiciones y llamadas, y se detiene si una cuenta no da lo medido.
+Las 87 dudosas, a mano y de una en una.
+
+**4. Disparadores, menú y mantenimiento, con guardia.** Las funciones de disparador conservan su nombre y llevan
+`_esDisparoReal_` (la que ya tiene la copia a Drive). Las del menú y las que se corren a mano en el editor llevan
+`_esMenuDelLibro_`. Las tres del clon (`prepararClon`, `anonimizarUsuarios`, `olvidarOrigenDelClon`), también.
+
+**5. `WMS_Auditoria` y los candados, juntos.**
+
+- Hoja nueva, solo se le agregan filas: `Fecha`, `UsuarioID`, `Accion`, `ConteoID`, `DetalleID`, `Campo`, `Antes`,
+  `Despues`, `Motivo`, `CasoID`.
+- `_auditar_(sesion, accion, datos)` escribe la fila **dentro del mismo candado** que el cambio.
+- Nueve acciones: cambiar una cantidad contada, finalizar, mandar a recuento, ajustar, guardar la referencia del SIC,
+  cancelar, imprimir, guardar la recepción de logística y cerrar la conciliación de Compras.
+- Candado del script alrededor de cada una de esas escrituras, corto: si está ocupado más de 10 segundos, la pantalla
+  dice «Otra persona está guardando. Intenta de nuevo.»
+- La hoja no viaja en la copia al cierre, y el cierre la conoce desde el mismo cambio: no puede tumbar la carga.
+
+**6. El margen del Kárdex.** A quien no ve montos no le llega el % de margen ni su alerta, y la pantalla no pinta esa
+columna.
+
+**7. Una prueba que lo cuide para siempre.** Recorre todas las funciones públicas del servidor y falla si alguna no
+empieza por `_sesion_` o por una guardia, salvo las siete de antes de entrar. Nadie podrá agregar después una función
+abierta sin que las pruebas lo digan.
+
+## Los cambios, en seis bloques
+
+Un commit por cambio, primero en el clon, y una prueba dentro del clon al final de cada bloque.
+
+| Bloque | Qué | Cuántas | Qué puede notar la gente |
+|---|---|---|---|
+| A | `_sesion_` con renovación; los siete lectores pasan a usarlo | 35 funciones | La sesión ya no se corta a las 6 horas de haber entrado, sino a las 6 de no usar el WMS |
+| B | Las internas, privadas. Por módulo, de menor a mayor riesgo | 464 (377 solas, 87 a mano) | Nada |
+| C | El token en un solo lugar; `_sesion_` en las 45 que no la miran. Por pantalla: conteo, cíclico, recepción, logística, monitor, tareas | 45 funciones y 11 páginas | Con la sesión vencida, la pantalla pide la clave y sigue. Nadie puede actuar a nombre de otro |
+| D | Guardias: disparadores, menú, mantenimiento y las tres del clon | unas 30 (cuatro ya la tienen) | Nada |
+| E | `WMS_Auditoria`, `_auditar_` y los candados en las nueve acciones | 9 acciones | Si dos personas guardan a la vez, una espera unos segundos |
+| F | El margen del Kárdex, y la prueba que recorre todas las públicas | 1 pantalla | Quien no ve montos deja de ver el % de margen |
+
+El orden importa: A no rompe nada y ya da la renovación. B es grande pero no cambia lo que hace nadie. C es donde la
+gente puede notar algo, y va pantalla por pantalla para poder volver atrás una sola.
+
+## Cómo sé que no rompí nada
+
+- **Pruebas del WMS** (325 hoy): por cada función del bloque C, que no conteste sin sesión, que no conteste con la
+  sesión de otro almacén y que tome el usuario de la sesión; que la sesión se renueve con el uso y venza a las 6 horas
+  sin uso; que cada acción deje su fila en `WMS_Auditoria`; que dos escrituras a la vez no se pisen.
+- **La prueba del punto 7**, que recorre todas las públicas.
+- **Sobras:** que no quede ninguna mención de un nombre viejo, como en la tanda 1.
+- **Dentro del clon,** con la misma hoja de la tanda 1, crecida: la consola sin sesión contra **todas** las públicas
+  (hoy probó 22 nombres; probaría unas 120), el recorrido por pantalla con dos roles y una jornada de trabajo normal
+  mirando que nadie quede fuera.
+- **Cuánto tarda:** `_sesion_` relee los usuarios en cada llamada (unos 0.3 segundos, medido en el Centro de mando). Lo
+  mido antes y después en el guardado de un conteo, que es la llamada que más se repite.
+- **El cierre:** la copia de la noche después del bloque E, que la acepte.
+
+## Lo que no entra (la dirección no lo ha nombrado)
+
+`FechaCierre` y `UsuarioCierre` en todo cierre, congelar la diferencia al cerrar, el contador de recuentos en su
+columna, los identificadores sin choque, que no se pueda editar un conteo cerrado, los cuatro errores de reportes, las
+claves en texto, las fotos compartidas, el acceso del web app y bajar ADMINs.
+
+## Lo que necesito
+
+1. **Visto bueno a este plan y a su orden** (A a F).
+2. **Seis decisiones:**
+
+| # | La pregunta | Lo que propongo |
+|---|---|---|
+| 1 | Las 464 internas: ¿privadas, en vez de pedirles sesión? | Sí. No reciben token; privadas es más fuerte que con sesión |
+| 2 | ¿El token viaja siempre como primer dato, puesto por un solo envoltorio? | Sí. Las 35 que hoy lo reciben en otro puesto cambian con su pantalla |
+| 3 | ¿`_sesion_` relee los usuarios en cada llamada (un usuario desactivado pierde el acceso al instante, y cuesta unos 0.3 segundos), o los guarda hasta un minuto? | Releer siempre, como en el Centro de mando. Si el guardado de un conteo se siente lento, lo traigo medido |
+| 4 | Los disparadores del original: ¿conservan el nombre y llevan guardia, o se le da al original el permiso de crearlos por código para poder volverlos privados? | Guardia. Dar un permiso nuevo obliga a autorizar otra vez el WMS publicado |
+| 5 | `WMS_Auditoria`: ¿fuera de la copia que va al cierre, por ahora? | Sí. El cierre la puede leer más adelante, cuando haga falta |
+| 6 | Las seis pruebas `TEST_*` y el código que nadie llama: ¿los vuelvo privados y ya, o los borro? | Privados. Borrar es otra conversación |
+
+3. **Dos miradas de un minuto en el clon,** cuando toque el bloque D:
+   - En el editor, la lista de funciones para «Ejecutar»: si ofrece alguna terminada en «_».
+   - Correr desde el editor una función con la guardia de menú, para confirmar que la deja pasar.

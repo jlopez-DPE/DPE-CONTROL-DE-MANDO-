@@ -1,7 +1,7 @@
 # Fase 0 · Segunda tanda — notas para cuando toque
 
-**Fecha:** 26/11/2026. **Estado:** apuntes. No hay plan ni visto bueno todavía: nada de esto se programa. El plan se
-escribe después de la prueba de la tanda 1 dentro del clon.
+**Fecha:** 26/11/2026. **Estado:** apuntes. La prueba de la tanda 1 dentro del clon pasó el mismo 26/11, y **el plan
+de la tanda 2 ya está escrito: `tanda-2-plan.md`, a la espera del visto bueno.** Nada de esto se programa antes.
 
 Aquí se guarda lo que la primera tanda dejó dicho o encontrado para la segunda (la de `_sesion_`: que cada función
 pública pida una sesión viva).
