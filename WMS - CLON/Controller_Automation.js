@@ -68,7 +68,7 @@ function triggerReporteCalidadSemanal() {
  */
 function triggerReporteSemanalConteos() {
   const hoy    = new Date();
-  const semana = calcularSemanaISO(hoy);   // FIX: getWeekNumber no estaba definida
+  const semana = calcularSemanaISO(hoy);   // FIX: getWeekNumber_ no estaba definida
   const anio   = hoy.getFullYear();
 
   SUCURSALES_ACTIVAS.forEach(almacenId => {

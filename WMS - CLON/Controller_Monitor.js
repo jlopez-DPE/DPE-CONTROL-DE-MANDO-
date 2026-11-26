@@ -58,7 +58,7 @@ function getTrazabilidadJerarquica(filtros) {
       sucursalNombre: SUCURSAL_MAP[String(r[4])] || ('Sucursal ' + r[4]),
       fecha: fecha,
       estado: String(r[5]),
-      usuario: getNombreUsuarioLocal(r[6]),
+      usuario: getNombreUsuarioLocal_(r[6]),
       padreId: String(r[14] || '').trim(),
       itemsProcesados: metrica.processedLines,
       totalItems: metrica.totalLines,
@@ -84,7 +84,7 @@ function getTrazabilidadJerarquica(filtros) {
     if (filtros.mes !== "" && filtros.mes !== null && rowMes !== String(filtros.mes)) return false;
     if (filtros.sucursal && String(root.sucursalId) !== String(filtros.sucursal)) return false;
     if (filtros.semana && filtros.semana !== "") {
-       const w = getWeekNumber(root.fecha);
+       const w = getWeekNumber_(root.fecha);
        if (String(w) !== String(filtros.semana)) return false;
     }
     return true;
@@ -637,14 +637,14 @@ function formatDateISO(date) {
   return Utilities.formatDate(date, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
 }
 
-function getWeekNumber(d) {
+function getWeekNumber_(d) {
     d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
     d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay()||7));
     var yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
     return Math.ceil((((d - yearStart) / 86400000) + 1)/7);
 }
 
-function getNombreUsuarioLocal(uid) {
+function getNombreUsuarioLocal_(uid) {
   try {
     const ss = getWmsSheet();
     const sh = ss.getSheetByName('WMS_Usuarios');
