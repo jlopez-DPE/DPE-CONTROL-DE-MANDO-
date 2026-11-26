@@ -449,7 +449,7 @@ const VistaMando = (function () {
       mant.cifras = r && r.cifras ? JSON.stringify(Object.assign({
         portada: R && R.portada, abrio_ms: tiempos ? tiempos.total : null, servidor_ms: R ? (R.ms || 0) : null, aperturas: aperturas.slice(), eco: eco,
         cargador: k ? { hora: k.hora, casos: k.casos, carpeta_ok: k.carpeta === 'sí', disparadores: k.disparadores, disparo: k.disparo, hace_min: k.hace_min,
-          senal: k.senal, sobre: k.sobre, falla: k.falla } : null
+          senal: k.senal, sobre: k.sobre, falla: k.falla, prueba: k.prueba } : null
       }, r.cifras)) : '';
       return pintar();
     }
