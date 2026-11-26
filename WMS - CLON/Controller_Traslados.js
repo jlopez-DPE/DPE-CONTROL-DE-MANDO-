@@ -44,20 +44,20 @@ var TRAS_DOCUMENTAL = { 'CUADRA': 1, 'CUADRA CON CLASE EQUIVOCADA': 1, 'CUADRA E
 var TRAS_ABIERTO = { 'SIN RECIBIR': 1, 'EN TRÁNSITO': 1, 'RECIBIDO INCOMPLETO': 1, 'CÓDIGO CAMBIADO': 1,
                      'RECIBIDO DE MÁS': 1, 'ENTRADA SIN SALIDA': 1, 'ENTRADA DUPLICADA': 1 };
 
-function _trasRed(n) { return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
-function _trasDia(f) { var p = String(f).substring(0, 10).split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
-function _trasDias(a, b) { return (!a || !b) ? null : _trasDia(b) - _trasDia(a); }
-function _trasSumar(f, n) { var d = new Date(String(f).substring(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().substring(0, 10); }
-function _trasDdMm(f) { var p = String(f || '').substring(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : String(f || ''); }
+function _trasRed_(n) { return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
+function _trasDia_(f) { var p = String(f).substring(0, 10).split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
+function _trasDias_(a, b) { return (!a || !b) ? null : _trasDia_(b) - _trasDia_(a); }
+function _trasSumar_(f, n) { var d = new Date(String(f).substring(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().substring(0, 10); }
+function _trasDdMm_(f) { var p = String(f || '').substring(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : String(f || ''); }
 
 /**
  * Los renglones del kardex que hacen falta: traslados internos, traslados entre
  * empresas y —solo para el pareo entre empresas— las salidas de otras clases que
  * podrían explicar una entrada huérfana.
  */
-function _trasSql(desde, hasta, config) {
-  var finRec = _trasSumar(hasta, TRAS_DIAS_RECIBIR);
-  var iniRec = _trasSumar(desde, -TRAS_DIAS_RECIBIR);
+function _trasSql_(desde, hasta, config) {
+  var finRec = _trasSumar_(hasta, TRAS_DIAS_RECIBIR);
+  var iniRec = _trasSumar_(desde, -TRAS_DIAS_RECIBIR);
   var sel = function (emp, base, tipo) {
     return "SELECT '" + emp + "' AS Empresa, '" + tipo + "' AS Tipo, CAST(m.MovimientoID AS varchar(30)) AS Mov, " +
            "CAST(m.DocumentoID AS varchar(30)) AS Doc, CONVERT(varchar(10), m.Fecha, 120) AS Fecha, dt.AlmacenID AS Alm, " +
@@ -94,7 +94,7 @@ function _trasSql(desde, hasta, config) {
  * Traslados internos, renglón a renglón: la salida y la entrada llevan el mismo
  * DocumentoID, así que no hay que adivinar. Lo único que se decide es el estado.
  */
-function _trasInternos(rows, desde, hasta, hoy) {
+function _trasInternos_(rows, desde, hasta, hoy) {
   var porLinea = {}, orden = [];
   rows.filter(function (r) { return String(r.Tipo) === 'I'; }).forEach(function (r) {
     var c = cleanID(r.Codigo), k = r.Empresa + '|' + r.Doc + '|' + c;
@@ -116,11 +116,11 @@ function _trasInternos(rows, desde, hasta, hoy) {
   return orden.map(function (k) { return porLinea[k]; }).filter(function (d) {
     return d.fecha_envio >= desde && d.fecha_envio <= hasta;
   }).map(function (d) {
-    var pend = _trasRed(d.enviado - d.recibido), dias = _trasDias(d.fecha_envio, d.fecha_recepcion);
+    var pend = _trasRed_(d.enviado - d.recibido), dias = _trasDias_(d.fecha_envio, d.fecha_recepcion);
     var estado;
     if (!d.enviado && d.recibido) estado = 'ENTRADA SIN SALIDA';
     else if (Math.abs(pend) <= TRAS_TOL) estado = d.entradas > 1 ? 'CUADRA EN VARIAS ENTRADAS' : (dias !== null && dias > EXPEDIENTE_DIAS_TRANSITO ? 'RECIBIDO TARDE' : 'CUADRA');
-    else if (d.recibido <= TRAS_TOL) estado = (hoy && _trasDias(d.fecha_envio, hoy) <= EXPEDIENTE_DIAS_TRANSITO) ? 'EN TRÁNSITO' : 'SIN RECIBIR';
+    else if (d.recibido <= TRAS_TOL) estado = (hoy && _trasDias_(d.fecha_envio, hoy) <= EXPEDIENTE_DIAS_TRANSITO) ? 'EN TRÁNSITO' : 'SIN RECIBIR';
     else if (pend < 0) estado = 'RECIBIDO DE MÁS';
     else estado = 'RECIBIDO INCOMPLETO';
     d.estado = estado; d.pendiente = pend; d.dias = dias;
@@ -134,7 +134,7 @@ function _trasInternos(rows, desde, hasta, hoy) {
  * de clases equivocadas, códigos cambiados, entradas duplicadas y salidas de
  * otra clase. Aquí solo se leen sus enlaces y se nombra el estado de cada línea.
  */
-function _trasEntreEmpresas(rows, desde, hasta, hoy) {
+function _trasEntreEmpresas_(rows, desde, hasta, hoy) {
   if (typeof _expConciliarInter !== 'function') return [];
   var lineas = [], otras = [], nombres = {};
   rows.forEach(function (r) {
@@ -158,14 +158,14 @@ function _trasEntreEmpresas(rows, desde, hasta, hoy) {
       var recibidoTarde = enlaces.some(function (l) { return l.via === 'tarde'; });
       var claseMal = enlaces.some(function (l) { return l.entrada && EXPEDIENTE_CONCILIA_ESPERADA[s.clase] &&
                                                         String(l.entrada.clase) !== EXPEDIENTE_CONCILIA_ESPERADA[s.clase]; });
-      var recibido = _trasRed(enviado - rem);
+      var recibido = _trasRed_(enviado - rem);
       var estado, hallazgos = [];
       if (s.lectura === 'misma_empresa') { estado = 'CORREGIDO EN LA MISMA EMPRESA'; hallazgos.push('La entrada la hizo la misma empresa, no la otra.'); }
       else if (cambios.length) {
         estado = 'CÓDIGO CAMBIADO';
-        cambios.forEach(function (x) { hallazgos.push('Entró como ' + x.codigo_entrada + ' (' + _trasRed(x.cant) + ') con el ' + (x.entrada ? x.entrada.doc : '?') + '.'); });
+        cambios.forEach(function (x) { hallazgos.push('Entró como ' + x.codigo_entrada + ' (' + _trasRed_(x.cant) + ') con el ' + (x.entrada ? x.entrada.doc : '?') + '.'); });
       } else if (rem > TRAS_TOL && recibido > TRAS_TOL) estado = 'RECIBIDO INCOMPLETO';
-      else if (rem > TRAS_TOL) estado = (hoy && _trasDias(s.fecha, hoy) <= EXPEDIENTE_DIAS_TRANSITO) ? 'EN TRÁNSITO' : 'SIN RECIBIR';
+      else if (rem > TRAS_TOL) estado = (hoy && _trasDias_(s.fecha, hoy) <= EXPEDIENTE_DIAS_TRANSITO) ? 'EN TRÁNSITO' : 'SIN RECIBIR';
       else if (recibidoTarde) estado = 'RECIBIDO TARDE';
       else if (claseMal) {
         estado = 'CUADRA CON CLASE EQUIVOCADA';
@@ -176,8 +176,8 @@ function _trasEntreEmpresas(rows, desde, hasta, hoy) {
       out.push({ empresa: s.empresa, doc: s.doc, codigo: c, producto: nombres[c] || '', entre_empresas: true,
                  origen: s.alm, destino: entrada ? entrada.alm : null, clase_salida: s.clase, clase_entrada: entrada ? entrada.clase : '',
                  fecha_envio: s.fecha, fecha_recepcion: entrada ? entrada.fecha : '', doc_entrada: entrada ? entrada.doc : '',
-                 enviado: _trasRed(enviado), recibido: recibido, pendiente: _trasRed(rem),
-                 dias: entrada ? _trasDias(s.fecha, entrada.fecha) : null, estado: estado, hallazgos: hallazgos,
+                 enviado: _trasRed_(enviado), recibido: recibido, pendiente: _trasRed_(rem),
+                 dias: entrada ? _trasDias_(s.fecha, entrada.fecha) : null, estado: estado, hallazgos: hallazgos,
                  ruta: s.empresa + ' a ' + (entrada ? entrada.empresa : '?') });
     });
   });
@@ -202,16 +202,16 @@ function _trasEntreEmpresas(rows, desde, hasta, hoy) {
         : rem > TRAS_TOL ? 'ENTRADA SIN SALIDA' : null;
       if (!estado) return;
       var hallazgos = [];
-      if (duplicada && e.duplica) hallazgos.push('El ' + e.duplica.doc + ' del ' + _trasDdMm(e.duplica.fecha) + ' ya había entrado lo mismo.');
+      if (duplicada && e.duplica) hallazgos.push('El ' + e.duplica.doc + ' del ' + _trasDdMm_(e.duplica.fecha) + ' ya había entrado lo mismo.');
       if (misma) hallazgos.push('La entró la misma empresa que la sacó.');
       explicado.forEach(function (o) {
-        hallazgos.push(o.salida.empresa + ' lo sacó con el ' + o.salida.doc + ', clase ' + o.salida.clase + ' «' + o.salida.nombre + '», el ' + _trasDdMm(o.salida.fecha) + '.');
+        hallazgos.push(o.salida.empresa + ' lo sacó con el ' + o.salida.doc + ', clase ' + o.salida.clase + ' «' + o.salida.nombre + '», el ' + _trasDdMm_(o.salida.fecha) + '.');
       });
       if (estado === 'ENTRADA SIN SALIDA') hallazgos.push('Entró sin que ninguna salida de la otra empresa lo justifique.');
       out.push({ empresa: e.empresa, doc: e.doc, codigo: c, producto: nombres[c] || '', entre_empresas: true, entrada: true,
                  origen: null, destino: e.alm, clase_salida: '', clase_entrada: e.clase,
                  fecha_envio: '', fecha_recepcion: e.fecha, doc_entrada: e.doc,
-                 enviado: 0, recibido: _trasRed(e.arts[c]), pendiente: 0, dias: null,
+                 enviado: 0, recibido: _trasRed_(e.arts[c]), pendiente: 0, dias: null,
                  estado: estado, hallazgos: hallazgos, ruta: '? a ' + e.alm });
     });
   });
@@ -226,18 +226,18 @@ function getReporteTraslados_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
-  var desde = String(filtros.fechaInicio || '').substring(0, 10) || _trasSumar(hoy, -30);
+  var desde = String(filtros.fechaInicio || '').substring(0, 10) || _trasSumar_(hoy, -30);
   var hasta = String(filtros.fechaFin || '').substring(0, 10) || hoy;
   var avisos = [];
   if (desde > hasta) { var t = desde; desde = hasta; hasta = t; avisos.push('El rango estaba al revés: se invirtió para poder calcular.'); }
-  if (_trasDias(desde, hasta) > TRAS_MAX_DIAS) {
-    throw new Error('El rango tiene ' + _trasDias(desde, hasta) + ' días y el máximo es ' + TRAS_MAX_DIAS + '. Acorte el rango.');
+  if (_trasDias_(desde, hasta) > TRAS_MAX_DIAS) {
+    throw new Error('El rango tiene ' + _trasDias_(desde, hasta) + ' días y el máximo es ' + TRAS_MAX_DIAS + '. Acorte el rango.');
   }
   var suc = String(filtros.sucursal || '').trim();
   var almacenes = suc === '101' || suc === '102' ? [101, 102] : suc ? [parseInt(suc, 10)] : [];
 
-  var rows = ejecutarConsultaSQL_(_trasSql(desde, hasta, config)) || [];
-  var data = _trasInternos(rows, desde, hasta, hoy).concat(_trasEntreEmpresas(rows, desde, hasta, hoy));
+  var rows = ejecutarConsultaSQL_(_trasSql_(desde, hasta, config)) || [];
+  var data = _trasInternos_(rows, desde, hasta, hoy).concat(_trasEntreEmpresas_(rows, desde, hasta, hoy));
 
   var texto = String(filtros.texto || '').trim().toUpperCase();
   if (texto.length > 2) {
@@ -266,7 +266,7 @@ function getReporteTraslados_(filtros) {
   abiertos.forEach(function (d) { docsAbiertos[d.empresa + '|' + d.doc] = 1; });
   var conFecha = data.filter(function (d) { return d.dias !== null && d.dias >= 0; });
   var mediaDias = conFecha.length ? Math.round(conFecha.reduce(function (s, d) { return s + d.dias; }, 0) / conFecha.length * 10) / 10 : 0;
-  var viejo = abiertos.reduce(function (m, d) { var x = _trasDias(d.fecha_envio, hoy); return x > m ? x : m; }, 0);
+  var viejo = abiertos.reduce(function (m, d) { var x = _trasDias_(d.fecha_envio, hoy); return x > m ? x : m; }, 0);
 
   return {
     kpis: {
@@ -288,9 +288,9 @@ function getReporteTraslados_(filtros) {
         '05_RUTA': d.ruta,
         '06_CODIGO': d.codigo,
         '07_PRODUCTO': d.producto,
-        '08_ENVIADO': _trasRed(d.enviado),
-        '09_RECIBIDO': _trasRed(d.recibido),
-        '10_PENDIENTE': _trasRed(d.pendiente),
+        '08_ENVIADO': _trasRed_(d.enviado),
+        '09_RECIBIDO': _trasRed_(d.recibido),
+        '10_PENDIENTE': _trasRed_(d.pendiente),
         '11_FECHA_REC': d.fecha_recepcion || '',
         '12_DIAS': d.dias === null || d.dias === undefined ? '' : d.dias,
         '13_DOC_ENTRADA': d.doc_entrada && d.doc_entrada !== d.doc ? d.doc_entrada : '',
