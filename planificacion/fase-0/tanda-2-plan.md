@@ -213,4 +213,39 @@ reportes (el de tránsito y la lectura de Optimar), el acceso del web app y baja
 
 **«Centro de Mando completo» quiere decir M1 a M4.** Transportación va aparte. Hasta entonces nada sube al original.
 
-**El activador viejo `motorImportarAutomatico` del clon se borra.**
+**El activador viejo `motorImportarAutomatico` del clon se borra.** Lo borra quien entra al editor del clon: yo no puedo
+abrirlo.
+
+## Cómo va
+
+### Bloque A — hecho y en el clon (26/11/2026, 1:48 p. m.; implementación V40, versión 129)
+
+| Cambio | Commit | Qué hizo |
+|---|---|---|
+| A1 | `c220603` | `_sesionLeer_` y `_sesion_` en `Auth.js`, con sus pruebas (`pruebas_wms/sesion.test.js`) |
+| A2 | `841e747` | Los lectores del acceso: la sesión al recargar, montos, IA y almacenes |
+| A3 | `c313eb8` | Los reportes leen la sesión una sola vez |
+| A4 | `c5840f4` | La sesión no lee la columna de la clave, y no se pierde si la hoja se lee mal |
+| A5 | `3cd27bb` | Centro de mando |
+| A6 | `28f5bff` | Usuarios y roles |
+| A7 | `93f174a` | Manual |
+| A8 | `615c605` | Turnos y Diferencias |
+| A9 | `371cf37` | Las acciones del Expediente |
+
+- **La llave de la sesión ya solo la toca el acceso:** la guarda al entrar, la borra al salir y la lee `_sesionLeer_`.
+- **La sesión se renueva con cada uso:** 6 horas desde la última llamada de cualquiera de estas 35 funciones. Las 45 que
+  todavía no miran la sesión (bloque C) no la renuevan aún.
+- **Tres cosas que cambiaron de paso, a propósito:**
+  1. Quién ve montos, qué almacenes y qué pantallas tiene lo dice la hoja de hoy, no lo guardado al entrar. Un cambio
+     de rol vale desde la llamada siguiente, sin volver a entrar.
+  2. Un usuario desactivado deja de recibir reportes al instante (antes seguía hasta que venciera su sesión). Si lo
+     reactivan antes de 6 horas, sigue sin volver a entrar.
+  3. Un solo texto para la sesión vencida, en todos los módulos: «Tu sesión venció. Vuelve a entrar.»
+- **Dos cuidados que no estaban en el plan:**
+  1. El lector de sesión lee la hoja de usuarios en dos partes, saltando la columna de la clave. El Manual ya cuidaba
+     eso; ahora lo cuida todo lo que pida sesión.
+  2. Si la hoja de usuarios se lee mal un momento, esa llamada no pasa, pero la sesión no se borra: nadie queda fuera a
+     mitad del turno por un mal rato de la hoja. Y si la hoja no se deja leer, sale ese error, no «sesión vencida».
+- **Pruebas del WMS:** 333, todas pasan. Las comprobaciones de pantallas (auditoría, expediente, packing y Centro de
+  mando), también.
+- **Falta:** la prueba dentro del clon y medir cuánto tarda ahora una llamada (sale en las «Cifras para el cotejo»).
