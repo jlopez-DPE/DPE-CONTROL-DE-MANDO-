@@ -51,7 +51,7 @@ function _recepNum_(v) {
 function _recepJson_(v) { var s = String(v === null || v === undefined ? '' : v).trim(); if (!s) return null; try { return JSON.parse(s); } catch (e) { return null; } }
 function _recepDigitos_(s) { return String(s === null || s === undefined ? '' : s).replace(/\D/g, '').replace(/^0+/, ''); }
 function _recepRed_(n) { return Math.round((n || 0) * 100) / 100; }
-function _recepDdMm(f) { var p = String(f).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : f; }
+function _recepDdMm_(f) { var p = String(f).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : f; }
 function _recepUnicos_(a) { var v = {}; return a.filter(function (x) { if (!x || v[x]) return false; v[x] = 1; return true; }); }
 
 /** ¿La factura tecleada en el WMS es la de la entrada del ERP? Compara los dígitos con la factura y el NCF. null = no hay número. */
