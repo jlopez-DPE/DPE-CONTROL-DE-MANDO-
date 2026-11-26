@@ -190,7 +190,7 @@ function safeFloat_(val) {
  * Ejecuta esta función manualmente desde el editor de Apps Script para 
  * confirmar que tus propiedades están bien configuradas y el WS responde.
  */
-function TEST_Config_And_Connection() {
+function TEST_Config_And_Connection_() {
   Logger.log("=== INICIANDO PRUEBA DE CONFIGURACIÓN Y CONEXIÓN ===");
   
   try {
