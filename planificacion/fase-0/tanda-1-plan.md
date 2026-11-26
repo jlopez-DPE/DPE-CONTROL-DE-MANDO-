@@ -127,6 +127,27 @@ entrada es `doGet`, que solo sirve la página.
 - **Las pruebas corren también sobre ese ensayo** (`WMS_DIR=<carpeta> node --test`): pasan las 14 de la Fase 0 (con el
   texto de la consola) y las de acceso, usuarios, tablero, manual y auditoría de documentos. Las únicas que no pasan son
   las de lo que el original todavía no tiene: el Centro de mando, el nivel y el módulo de turnos.
+- **Los archivos que cambian en el original, según el ensayo: 24.** Uno nuevo (`Guardias.js`, 37 renglones) y 23 que
+  cambian. La lista definitiva sale de la bajada fresca del día de la subida.
+
+  | Archivo | Renglones que cambian |
+  |---|---|
+  | `Controller_Reportes.js` | 102 |
+  | `Controller_Expediente.js`, `WMS_Setup.js` | 25 cada uno |
+  | `Controller_Automation.js` | 13 |
+  | `Controller_Monitor.js` | 12 |
+  | `Controller_Inventario.js`, `Controller_Recepcion.js` | 9 cada uno |
+  | `Controller_Dashboard.js` | 8 |
+  | `Controller_Exportador.js`, `Controller_Maestros.js`, `Controller_Saldos.js` | 7 cada uno |
+  | `Controller_AuditoriaRecepciones.js`, `Controller_Sobreventa.js` | 6 cada uno |
+  | `Config.js`, `Controller_ConteosCierre.js` | 5 cada uno |
+  | `Auth.js`, `Controller_Cartera.js`, `Controller_Notificaciones.js` | 4 cada uno |
+  | `Controller_AuditoriaDocumentos.js`, `Controller_Traslados.js` | 3 cada uno |
+  | `Setup_Conexion.js` | 2 (solo el nombre de la función; sus valores no se tocan) |
+  | `Controller_Logistica.js`, `JS_Monitor.html` | 1 cada uno |
+
+  Ninguna página cambia, salvo un renglón de `JS_Monitor.html` (el Kárdex entra por la puerta de los reportes).
+- **Cómo volver atrás en el original:** `tanda-1-volver-atras.md` (borrador; se confirma con las dos fotos).
 - **La prueba del disparador (cambio 8)** contesta si un disparador creado por código puede llamar a una función
   privada. Falta la otra mitad, que es la que le importa al original (allí los disparadores se crean a mano en el
   editor, porque no trae el permiso para crearlos por código): si el editor ofrece una función terminada en «_» al
