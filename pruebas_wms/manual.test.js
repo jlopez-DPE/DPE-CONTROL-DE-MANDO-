@@ -140,7 +140,7 @@ test('el equipo sale del que menos lleva al que más, y a igual avance por nombr
 // ── Las llamadas, con su sesión ──────────────────────────────────────────────────────────────────────────────────
 test('sin sesión no hay manual: sin token, con token inventado, vencido o de un usuario apagado', () => {
   const w = wms();
-  const VENCIO = { ok: false, error: 'La sesión venció: vuelve a entrar al WMS.' };
+  const VENCIO = { ok: false, error: 'Tu sesión venció. Vuelve a entrar.' };
   const llamadas = [(t) => w.c.webApp_manualInicio(t), (t) => w.c.webApp_manualMarcar(t, 'idea', { estado: 'hecha' }), (t) => w.c.webApp_manualImagen(t, 'pantalla'), (t) => w.c.webApp_manualEquipo(t)];
   const apagado = w.sesion('9');
   const borrado = w.sesion('777');
@@ -169,7 +169,7 @@ test('la sesión del manual es la del acceso de verdad: entrar la abre y salir l
   igual(w.c.webApp_manualInicio(token).ok, true);
   // Al salir, se acabó
   w.c.accesoCerrarSesion(token);
-  igual(w.c.webApp_manualInicio(token), { ok: false, error: 'La sesión venció: vuelve a entrar al WMS.' });
+  igual(w.c.webApp_manualInicio(token), { ok: false, error: 'Tu sesión venció. Vuelve a entrar.' });
   // Una clave mala no abre nada
   assert.ok(!w.c.verificarCredenciales('7', 'otra-clave').user);
 });

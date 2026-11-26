@@ -211,12 +211,13 @@ function _manualUsuarios_() {
 
 /** Quién llama: el usuario del token de sesión, comprobado contra la hoja (activo, rol y pantallas de hoy). */
 function _manualContexto_(token) {
-  var raw = token ? CacheService.getScriptCache().get('wms_tok_' + String(token)) : null, s = null;
-  try { s = raw ? JSON.parse(raw) : null; } catch (e) { s = null; }
-  if (!s || !s.id) return { ok: false, error: 'La sesión venció: vuelve a entrar al WMS.' };
+  // Fase 0, tanda 2 (26/11/2026): la sesión la lee _sesionLeer_, como en todo el WMS (relee al usuario y la renueva).
+  // Los datos del manual se siguen tomando con su propio lector, que nunca toca la columna de la clave.
+  var s = _sesionLeer_(token);
+  if (!s) return { ok: false, error: SESION_VENCIDA };
   var id = _manualId_(s.id);
   var u = _manualUsuarios_().filter(function(x) { return x.id === id; })[0];
-  if (!u || !u.activo) return { ok: false, error: 'La sesión venció: vuelve a entrar al WMS.' };
+  if (!u || !u.activo) return { ok: false, error: SESION_VENCIDA };
   return { ok: true, id: u.id, nombre: u.nombre, rol: u.rol, pages: u.pages };
 }
 
