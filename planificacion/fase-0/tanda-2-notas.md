@@ -65,10 +65,19 @@ pública pida una sesión viva).
 - **Un disparador creado por código sí puede llamar a una función privada** (probado en el clon el 26/11/2026: pedido a
   las 12:04:43, corrió a los 89 segundos con el sobre de un disparador de verdad). Donde el proyecto puede crear sus
   disparadores por código, las funciones de disparador se pueden renombrar con «_» y reinstalar.
-- **En el original los disparadores se crean a mano, en el editor** (no trae el permiso para crearlos por código). Lo que
-  decide cómo se cierran las funciones de disparador allí es si el editor ofrece una función terminada en «_» al agregar
-  un activador. Se mira en el clon (parte 3 de la hoja de prueba de la tanda 1). Si no la ofrece, hay dos caminos: darle
-  al original el permiso de disparadores, o dejar el nombre y poner la guardia `_esDisparoReal_`.
+- **El editor no ofrece funciones privadas al agregar un activador** (mirado en el clon el 26/11/2026: la lista de
+  «Añadir activador» no enseña ninguna terminada en «_»).
+- **En el original los disparadores se crean a mano, en el editor** (no trae el permiso para crearlos por código). Por
+  lo de arriba, allí una función de disparador no puede llevar «_» si se sigue creando a mano. Hay dos caminos, y los
+  decide la dirección al ver el plan: darle al original el permiso de disparadores y crearlos por código, o dejar el
+  nombre y poner la guardia `_esDisparoReal_` (la que ya lleva `exportarInstantaneaADrive`).
+- **Un activador creado desde el web app corre la versión publicada; uno creado en el editor corre el código del
+  editor** («Encabezado»). En el clon, `mandoCargarPublicacion` dice «Versión 127» y los demás, «Encabezado».
+- **Funciones de disparador que hoy son públicas y sin guardia, en el clon:** `turnosRecoger` y
+  `turnosPublicarProveedores` (módulo de turnos; el original no lo tiene) y `mandoCargarPublicacion` (esta sí tiene su
+  guardia propia).
+- **En el clon hay un activador viejo que falla siempre:** `motorImportarAutomatico`, una función que no existe en el
+  código. No es de la Fase 0; conviene borrarlo.
 
 **Lo que la dirección no ha nombrado para la tanda 2** (sigue fuera hasta que lo diga): el envoltorio del token en el
 navegador, `FechaCierre` y `UsuarioCierre`, el contador de recuentos, los correos rotos, las claves, las fotos

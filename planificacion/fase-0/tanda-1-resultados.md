@@ -51,7 +51,8 @@ Qué prueba, en Apps Script de verdad y no solo en las pruebas de esta PC:
 
 ## Parte 2 · El recorrido por pantalla — como Admin, **las 13 pantallas y los 31 reportes abren** (26/11/2026)
 
-Las pantallas, a las 12:23 p. m.; los reportes, poco después. Falta el otro rol (un usuario de almacén, que no ve montos).
+Las pantallas, a las 12:23 p. m.; los reportes, poco después. **Con un usuario de almacén, que no ve montos:** tres
+reportes y el Kárdex abren, y los reportes salen sin montos (12:45 p. m.).
 
 | # | Pantalla | Admin | Otro rol | Nota |
 |---|---|---|---|---|
@@ -62,8 +63,8 @@ Las pantallas, a las 12:23 p. m.; los reportes, poco después. Falta el otro rol
 | 5 | Ejecución de un conteo | OK | | Sin cerrarlo |
 | 6 | Logística · Almacén | OK | | |
 | 7 | Logística · Compras | OK | | |
-| 8 | Monitor · Kárdex | OK | | Entra por la puerta de los reportes |
-| 9 | Centro de Reportes (los 31) | OK | | Los 31 abren con los filtros que la pantalla propone |
+| 8 | Monitor · Kárdex | OK | OK | Entra por la puerta de los reportes |
+| 9 | Centro de Reportes (los 31) | OK | OK, sin montos (tres reportes) | Los 31 abren con los filtros que la pantalla propone |
 | 10 | Expediente de producto | OK | | |
 | 11 | Control de ajuste | OK | | |
 | 12 | Usuarios y roles | OK | — | |
@@ -76,10 +77,24 @@ Las pantallas, a las 12:23 p. m.; los reportes, poco después. Falta el otro rol
 |---|---|
 | La prueba del disparador con «_» final (`cargador.prueba` en las «Cifras») | **Sí puede.** Un disparador creado por código llamó a una función privada: pedido a las 12:04:43, corrió a los 89 segundos, con el sobre de un disparador de verdad (`object:FULL`), y borró su propio disparador (26/11/2026) |
 | El menú del libro: «Sincronizar Maestros SQL» y «Configurar conexión SIC» preguntan antes | Pendiente |
-| Activadores del clon: qué funciones hay | Pendiente |
-| ¿El editor ofrece una función terminada en «_» al agregar un activador? | Pendiente. Es la otra mitad de la pregunta, y la que le importa al original |
+| Activadores del clon: qué funciones hay | Cinco, todos por tiempo (foto del 26/11, 12:45 p. m.): ver la tabla de abajo |
+| ¿El editor ofrece una función terminada en «_» al agregar un activador? | **No.** La lista de «Añadir activador» no enseña ninguna función terminada en «_». Es la otra mitad de la pregunta, y la que le importa al original |
 | Una pasada del cargador del Centro de mando después del cambio | **Sí.** Pasó a las 12:04:43 (arrancó la prueba del disparador) y siguió cada 5 minutos; a las 12:34:43, con la señal del disparador correcta |
 | La copia a Drive de la noche del 26/11, y que el cierre la acepte | Pendiente |
+
+### Los activadores del clon (26/11/2026, 12:45 p. m.)
+
+| Función | Corre con | Última corrida | Tasa de error | Nota |
+|---|---|---|---|---|
+| `mandoCargarPublicacion` | **Versión 127** | 12:39:40 p. m. | 0 % | Se creó desde el web app: corre la versión publicada, no el código del editor |
+| `exportarInstantaneaADrive` | Encabezado (el código del editor) | 25/11, 7:57:49 p. m. | 0 % | La de la noche del 26/11 será la primera con la guardia de disparador |
+| `turnosRecoger` | Encabezado | 12:42:07 p. m. | 0.22 % | Del módulo de turnos (solo en el clon). Pública y sin guardia: tanda 2 |
+| `turnosPublicarProveedores` | Encabezado | 12:40:57 p. m. | 0.47 % | Igual |
+| `motorImportarAutomatico` | Encabezado | 12:35:24 p. m. | **100 %** | **Esa función no existe** en el código del clon ni en la historia del repositorio: es un activador viejo que falla siempre. No es de la tanda 1 |
+
+- En el clon no hay activadores de correo ni de vencimiento: esos solo se podrán ver en el original.
+- Falta mirar en «Ejecuciones» que, desde las 12:00 p. m., los dos de turnos sigan terminando bien (corren con el
+  código del editor, que ya es el de la tanda 1).
 
 **La prueba temporal del disparador ya contestó: se retira del clon en la siguiente subida** (`Prueba_Disparo.js`, su
 llamada en el cargador, el dato del diagnóstico, el renglón de la página y sus pruebas). En el clon queda una propiedad

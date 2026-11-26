@@ -15,8 +15,9 @@ El original corre dos códigos a la vez:
 | El WMS que abre la gente (el web app) | La **versión publicada** (hoy, la 140) | Cuando el dueño del WMS publica una versión nueva |
 | Los disparadores (correos, vencimiento, copia a Drive) y el menú del libro | El **código del editor** | En el momento en que se sube el paquete, antes de publicar |
 
-Un disparador corre con el código del editor cuando en Activadores, en la columna «Implementación», dice «Principal».
-Es lo normal; la foto de Activadores lo confirma para cada uno.
+Un disparador corre con el código del editor cuando en Activadores, en la columna «Implementación», dice «Encabezado».
+Si dice «Versión N», corre la versión publicada (pasa con los que se crean desde el web app: en el clon,
+`mandoCargarPublicacion`). La foto de Activadores lo confirma para cada uno.
 
 Por eso hay dos pasos para volver atrás, y cada uno lo hace quien puede. Y por eso el paquete se sube a una hora en que
 no esté por correr ningún disparador.
