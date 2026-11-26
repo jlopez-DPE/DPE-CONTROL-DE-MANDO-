@@ -61,7 +61,7 @@ var EXPORT_MAX_FILAS = 5000;                     // tope por página cuando se p
  * Los números van con todos sus dígitos: recortarlos aquí sería inventar
  * precisión que el WMS no tiene, o perder la que sí tiene.
  */
-function _expoTexto(v, mostrado) {
+function _expoTexto_(v, mostrado) {
   if (v === null || v === undefined) return '';
   if (v instanceof Date) {
     // Una celda de solo hora (HoraLlegada, HoraSalida) no guarda una fecha: guarda
@@ -96,7 +96,7 @@ function _expoLeerHoja_(hoja, desde, cantidad) {
   var ultimaCol = hoja.getLastColumn();
   if (ultimaFila < 1 || ultimaCol < 1) return { columnas: [], filas: [], total: 0 };
 
-  var cabecera = hoja.getRange(1, 1, 1, ultimaCol).getValues()[0].map(_expoTexto);
+  var cabecera = hoja.getRange(1, 1, 1, ultimaCol).getValues()[0].map(_expoTexto_);
   var fuera = EXPORT_COLUMNAS_FUERA[nombre] || {};
   var indices = [];
   for (var i = 0; i < cabecera.length; i++) {
@@ -114,7 +114,7 @@ function _expoLeerHoja_(hoja, desde, cantidad) {
     for (var f = 0; f < crudo.length; f++) {
       var fila = [];
       for (var k = 0; k < indices.length; k++) {
-        fila.push(_expoTexto(crudo[f][indices[k]], visto[f][indices[k]]));
+        fila.push(_expoTexto_(crudo[f][indices[k]], visto[f][indices[k]]));
       }
       filas.push(fila);
     }
