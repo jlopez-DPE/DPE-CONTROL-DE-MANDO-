@@ -188,7 +188,7 @@ function _recepSqlLineas_(donde, config, articulos) {
  *   5. brecha con las entradas tecleadas válidas
  *   6. brecha con una entrada de la misma orden que nadie citó
  */
-function _recepConciliar(tareas, cabRows, linRows) {
+function _recepConciliar_(tareas, cabRows, linRows) {
   var TOL = RECEP_TOL, cab = {}, erp = [], wms = [];
   (cabRows || []).forEach(function (r) {
     var c = { emp: String(r.Emp), id: String(r.Id).trim(), suc: String(r.Suc).trim(), edificio: _recepEdificio_(r.Suc),
@@ -438,7 +438,7 @@ function getReporteAuditoriaRecepciones_(filtros) {
   var donde = _recepSqlDonde_(desde, hasta, margen, Object.keys(ids).sort(), edificio);
   var cab = ejecutarConsultaSQL_(_recepSqlCabeceras_(donde, config)) || [];
   var lin = cab.length ? (ejecutarConsultaSQL_(_recepSqlLineas_(donde, config)) || []) : [];
-  var r = _recepConciliar(tareas, cab, lin);
+  var r = _recepConciliar_(tareas, cab, lin);
   var data = _recepFilas_(r, desde, hasta, hoy, wms.primera);
 
   var enRango = function (f) { return f >= desde && f <= hasta; };
@@ -483,7 +483,7 @@ var RECEP_IA_POR_ESTADO = 8;      // para que un estado con cientos de renglones
  * y documentos como fichas (Producto-1, Almacen-2, Proveedor-3, Conteo-4, Doc-5)
  * que Controller_IA traduce al volver.
  */
-function _recepDigestoIA(kpis, data, opciones) {
+function _recepDigestoIA_(kpis, data, opciones) {
   var m = _iaMascara(opciones);
   data = data || [];
   // Primero productos, proveedores y almacenes: así también se cambian dentro de las lecturas.

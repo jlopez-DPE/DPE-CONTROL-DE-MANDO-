@@ -1743,7 +1743,7 @@ function _expConteoRecepcion_(t) {
 }
 
 function _expRecepciones_(grupoInfo, almacenes, desde, fechaConteo, hoy, config) {
-  if (typeof _recepConciliar !== 'function') return [];
+  if (typeof _recepConciliar_ !== 'function') return [];
   var fac = grupoInfo.factor, enGrupo = function (c) { return fac[c] !== undefined; };
   var margen = RECEP_DIAS_ANTES + RECEP_DIAS_DESPUES;
   var edificio = almacenes.length ? _recepEdificio_(almacenes[0]) : '';
@@ -1760,7 +1760,7 @@ function _expRecepciones_(grupoInfo, almacenes, desde, fechaConteo, hoy, config)
   var donde = _recepSqlDonde_(desde, hasta, margen, Object.keys(ids).sort(), edificio);
   var cab = ejecutarConsultaSQL_(_recepSqlCabeceras_(donde, config, grupoInfo.grupo)) || [];
   var lin = cab.length ? (ejecutarConsultaSQL_(_recepSqlLineas_(donde, config, grupoInfo.grupo)) || []) : [];
-  var r = _recepConciliar(tareas, cab, lin);
+  var r = _recepConciliar_(tareas, cab, lin);
   return _recepFilas_(r, desde, hasta, hoy, wms.primera).filter(function (d) { return enGrupo(cleanID_(d['02_ARTICULO'])); }).map(function (d) {
     var sinWms = d['05_ESTADO'] === 'SIN REGISTRO WMS' || d['05_ESTADO'] === 'CANCELADA CON ENTRADA ERP';
     var c = conteos[d['07_CONTEO']] ||

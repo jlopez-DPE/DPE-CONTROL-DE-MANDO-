@@ -442,8 +442,8 @@ function _iaDigestoPropio(tipo, kpis, data, extra, opciones) {
   } else if (tipo === 'expediente' && typeof _expDigestoIA === 'function' && extra && extra.ficha) {
     dg = _expDigestoIA(kpis, extra, opciones);
     pr = _expPromptIA_(dg.digesto);
-  } else if (tipo === 'audit_erp' && typeof _recepDigestoIA === 'function') {
-    dg = _recepDigestoIA(kpis, data, opciones);
+  } else if (tipo === 'audit_erp' && typeof _recepDigestoIA_ === 'function') {
+    dg = _recepDigestoIA_(kpis, data, opciones);
     pr = _recepPromptIA_(dg.digesto);
   }
   if (!dg) return null;
