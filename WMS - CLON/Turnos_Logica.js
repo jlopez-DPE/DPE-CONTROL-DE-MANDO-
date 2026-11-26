@@ -42,19 +42,19 @@ var TURNOS_COMENTARIO_NO_ESPERADO = 'No esperado – pendiente de autorización 
 
 // ── Validaciones (mismas reglas que turnos/validar.py) ─────────────────────
 // 14/10/2026: el NCF ya no se pide. El documento (número) de la factura es obligatorio.
-function turnosNormalizarFactura(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase(); }
+function turnosNormalizarFactura_(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase(); }
 
 /**
  * Para comparar facturas (D11, 15/10/2026): mayúsculas, solo letras y números, y sin ceros a la
  * izquierda del número completo. «6231-2333», «6231 2333» y «06231-2333» son la misma; los ceros
  * internos se quedan («A31-006168» → «A31006168»).
  */
-function turnosClaveFactura(v) { return turnosNormalizarFactura(v).replace(/[^A-Z0-9]/g, '').replace(/^0+/, ''); }
+function turnosClaveFactura_(v) { return turnosNormalizarFactura_(v).replace(/[^A-Z0-9]/g, '').replace(/^0+/, ''); }
 
-function turnosNormalizarPlaca(v) { return String(v == null ? '' : v).replace(/[\s.\-]+/g, '').toUpperCase(); }
+function turnosNormalizarPlaca_(v) { return String(v == null ? '' : v).replace(/[\s.\-]+/g, '').toUpperCase(); }
 
 /** El motivo como texto de la lista; '' si no hay; null si no está en la lista. */
-function turnosMotivoPlaca(v) {
+function turnosMotivoPlaca_(v) {
   var s = String(v == null ? '' : v).trim();
   if (!s) return '';
   if (TURNOS_MOTIVOS[s.toUpperCase()]) return TURNOS_MOTIVOS[s.toUpperCase()];
@@ -62,8 +62,8 @@ function turnosMotivoPlaca(v) {
   return null;
 }
 
-function turnosValidarPlaca(placa, motivo, texto) {
-  var p = turnosNormalizarPlaca(placa), m = turnosMotivoPlaca(motivo);
+function turnosValidarPlaca_(placa, motivo, texto) {
+  var p = turnosNormalizarPlaca_(placa), m = turnosMotivoPlaca_(motivo);
   var t = String(texto == null ? '' : texto).replace(/\s+/g, ' ').trim();
   var err = {};
   if (m === null) { err.placa_motivo = 'El motivo no está en la lista.'; m = ''; }
@@ -80,28 +80,28 @@ function turnosValidarPlaca(placa, motivo, texto) {
   return { placa: m ? '' : p, motivo: m, motivoTexto: t, errores: err };
 }
 
-function turnosValidarChofer(v) {
+function turnosValidarChofer_(v) {
   var n = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
   if (n.length < 3 || !/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(n)) return { valor: n, error: 'Escriba el nombre del chofer.' };
   if (n.length > 80) return { valor: n, error: 'El nombre es muy largo (máximo 80).' };
   return { valor: n, error: null };
 }
 
-function turnosValidarFactura(v) {
-  var f = turnosNormalizarFactura(v);
+function turnosValidarFactura_(v) {
+  var f = turnosNormalizarFactura_(v);
   if (!f) return { valor: '', error: 'Falta el número (documento) de la factura.' };
   if (!/^[A-Z0-9][A-Z0-9 .\/_-]{0,39}$/.test(f)) return { valor: f, error: 'El documento de la factura solo lleva letras, números, espacios, puntos, barras y guiones (máximo 40).' };
   // D12 (15/10/2026): sin un número no es un documento («NO TIENE», «CONDUCE», «PRUEBA» aparecían en las REC).
   if (!/\d/.test(f)) return { valor: f, error: 'Escriba el número de la factura: tiene que llevar al menos un dígito.' };
-  if (!turnosClaveFactura(f)) return { valor: f, error: 'El documento de la factura no puede ser solo ceros.' };
+  if (!turnosClaveFactura_(f)) return { valor: f, error: 'El documento de la factura no puede ser solo ceros.' };
   return { valor: f, error: null };
 }
 
 /** El turno que registra el encargado (sin QR): mismas reglas que el formulario del chofer. */
-function turnosValidarRegistro(d) {
+function turnosValidarRegistro_(d) {
   d = d || {};
-  var err = {}, c = turnosValidarChofer(d.chofer), f = turnosValidarFactura(d.factura);
-  var p = turnosValidarPlaca(d.placa, d.placaMotivo, d.placaMotivoTexto);
+  var err = {}, c = turnosValidarChofer_(d.chofer), f = turnosValidarFactura_(d.factura);
+  var p = turnosValidarPlaca_(d.placa, d.placaMotivo, d.placaMotivoTexto);
   if (c.error) err.chofer = c.error;
   if (f.error) err.factura = f.error;
   for (var k in p.errores) err[k] = p.errores[k];
@@ -112,7 +112,7 @@ function turnosValidarRegistro(d) {
 var _TURNOS_DIAS = { D: 0, L: 1, M: 2, X: 3, J: 4, V: 5, S: 6 };
 
 /** «L-V 07:00-19:00» o varios tramos con «;»: «L-V 07:00-19:00; S 08:00-12:00». */
-function turnosParsearHorario(horario) {
+function turnosParsearHorario_(horario) {
   var tramos = String(horario || '').split(';').map(function (s) { return s.trim(); }).filter(String);
   if (!tramos.length) throw new Error('Horario vacío.');
   return tramos.map(function (t) {
@@ -132,11 +132,11 @@ function turnosParsearHorario(horario) {
 }
 
 /** diaSemana: 0 = domingo … 6 = sábado. hhmm: '07:30'. */
-function turnosEnHorario(horario, diaSemana, hhmm) {
+function turnosEnHorario_(horario, diaSemana, hhmm) {
   var m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ''));
   if (!m) return false;
   var min = Number(m[1]) * 60 + Number(m[2]);
-  return turnosParsearHorario(horario).some(function (t) { return t.dias[diaSemana] && min >= t.desde && min < t.hasta; });
+  return turnosParsearHorario_(horario).some(function (t) { return t.dias[diaSemana] && min >= t.desde && min < t.hasta; });
 }
 
 // ── Estados ─────────────────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ function turnosEnHorario(horario, diaSemana, hhmm) {
  * ¿Se puede? ctx: {usuarioId, atendidoPor, esAdmin, recCancelada}.
  * Devuelve {ok, nuevo, error}. Ver la tabla de la sección 5.4 del plan.
  */
-function turnosTransicion(estado, accion, ctx) {
+function turnosTransicion_(estado, accion, ctx) {
   ctx = ctx || {};
   var E = TURNOS_ESTADOS, mio = String(ctx.atendidoPor || '') === String(ctx.usuarioId || '');
   var no = function (msg) { return { ok: false, nuevo: estado, error: msg }; };
@@ -181,21 +181,21 @@ function turnosTransicion(estado, accion, ctx) {
 
 // ── Duplicados, referencia, transporte ──────────────────────────────────────
 /** RNC|FACTURA (solo letras y números); sin RNC, DPE:<ProveedorID>|FACTURA. */
-function turnosClaveDuplicado(rnc, proveedorId, factura) {
+function turnosClaveDuplicado_(rnc, proveedorId, factura) {
   var r = String(rnc == null ? '' : rnc).replace(/\D/g, '');
-  return (r ? r : 'DPE:' + String(proveedorId == null ? '' : proveedorId).trim()) + '|' + turnosClaveFactura(factura);
+  return (r ? r : 'DPE:' + String(proveedorId == null ? '' : proveedorId).trim()) + '|' + turnosClaveFactura_(factura);
 }
 
 /**
  * La referencia de siempre, «REC - <nombre> - dd/MM», que el cierre parte por « - »
  * (cargar.py:1258-1259). Un « - » dentro del nombre se cambia por « – » para no partirlo mal.
  */
-function turnosReferenciaREC(nombre, ddmm) {
+function turnosReferenciaREC_(nombre, ddmm) {
   return 'REC - ' + String(nombre || '').trim().replace(/ - /g, ' – ') + ' - ' + ddmm;
 }
 
 /** Transporte_Datos de una REC de turno. El cierre lee placa, chofer, docs y fotos; lo demás lo ignora. */
-function turnosTransporteDatos(t, llegadaTexto) {
+function turnosTransporteDatos_(t, llegadaTexto) {
   var fotos = (t.fotos || []).map(function (f) { return f.url; }).filter(String);
   return JSON.stringify({
     placa: t.placa || '', chofer: t.chofer || '',
@@ -204,7 +204,7 @@ function turnosTransporteDatos(t, llegadaTexto) {
   });
 }
 
-function turnosEsperaMinutos(llegadaMs, ahoraMs) {
+function turnosEsperaMinutos_(llegadaMs, ahoraMs) {
   if (!llegadaMs) return null;
   return Math.max(0, Math.floor((ahoraMs - llegadaMs) / 60000));
 }
@@ -216,7 +216,7 @@ function _turnosR4_(v) { return Math.round(v * 10000) / 10000; }
 /**
  * Lo pendiente por OC y master, en unidades del master.
  *
- * lineasOC: filas de la consulta (turnosSqlOCs), una por OC y artículo:
+ * lineasOC: filas de la consulta (turnosSqlOCs_), una por OC y artículo:
  *   {orden, fecha, referencia, articuloId, masterId, factor, descripcion, masterNombre, umb,
  *    cantidad, oferta, recCantidad, recOferta}
  * Pendiente del SIC (regla D9, como R04) = ((cantidad + oferta) − (recCantidad + recOferta)) × factor.
@@ -230,7 +230,7 @@ function _turnosR4_(v) { return Math.round(v * 10000) / 10000; }
  * Devuelve una fila por OC y master: {orden, fecha, referencia, masterId, descripcion, umb, articulos,
  * pendienteSIC, reservado, pendiente, recs}.
  */
-function turnosCalcularPendiente(lineasOC, recs) {
+function turnosCalcularPendiente_(lineasOC, recs) {
   var porClave = {}, orden = [];
   (lineasOC || []).forEach(function (l) {
     var master = String(l.masterId || l.articuloId).replace(/'/g, '').trim();
@@ -284,7 +284,7 @@ function turnosCalcularPendiente(lineasOC, recs) {
 }
 
 /** 'yyyy-MM-dd' menos `meses` meses de calendario (el 31/03 menos 1 mes es el 28 o 29/02). */
-function turnosRestarMeses(hoyISO, meses) {
+function turnosRestarMeses_(hoyISO, meses) {
   var a = Number(String(hoyISO).substring(0, 4)), m = Number(String(hoyISO).substring(5, 7)) - 1, d = Number(String(hoyISO).substring(8, 10));
   var total = a * 12 + m - (Number(meses) || 0), ya = Math.floor(total / 12), ym = total - ya * 12;
   var ultimo = new Date(Date.UTC(ya, ym + 1, 0)).getUTCDate();
@@ -296,7 +296,7 @@ function turnosRestarMeses(hoyISO, meses) {
  * Las OC con algo pendiente desde `desdeISO` (fecha de la OC), las más recientes primero, y cuántas
  * más antiguas quedan (14/10/2026: en vez de mostrarlas todas, un botón busca un mes más atrás).
  */
-function turnosOCsDesde(filas, desdeISO, hoyISO) {
+function turnosOCsDesde_(filas, desdeISO, hoyISO) {
   var ocs = {}, lista = [];
   (filas || []).forEach(function (f) {
     if (f.pendiente <= 0.01) return;
@@ -313,11 +313,11 @@ function turnosOCsDesde(filas, desdeISO, hoyISO) {
 
 /**
  * Los ítems de la REC y el JSON de productos del turno.
- * filas: la salida de turnosCalcularPendiente (recalculada en el servidor).
+ * filas: la salida de turnosCalcularPendiente_ (recalculada en el servidor).
  * sel: {ocs: [orden], marcados: [{orden, masterId}], noEsperados: [{articuloId, descripcion}]}
  * Devuelve {items, productos, comentarios: {articuloId: texto}, errores: []}.
  */
-function turnosArmarItemsREC(filas, sel) {
+function turnosArmarItemsREC_(filas, sel) {
   sel = sel || {};
   var errores = [], ocs = (sel.ocs || []).map(String), porClave = {};
   (filas || []).forEach(function (f) { porClave[f.orden + '|' + f.masterId] = f; });
@@ -358,7 +358,7 @@ function turnosArmarItemsREC(filas, sel) {
  * OC 'Abierta' de un proveedor en una sucursal, sin límite de fecha, con lo pendiente con oferta.
  * db: el prefijo de la base (config.dbDpe). Una fila por OC y artículo.
  */
-function turnosSqlOCs(db, proveedorId, sucursal) {
+function turnosSqlOCs_(db, proveedorId, sucursal) {
   var p = parseInt(proveedorId, 10) || 0, s = parseInt(sucursal, 10) || 0, d = String(db);
   if (!/^[A-Za-z0-9_]+$/.test(d)) throw new Error('Nombre de base no válido.');
   return "SELECT x.OrdenID, CONVERT(varchar(10), oc.Fecha, 120) AS Fecha, oc.ReferenciaID, x.ArticuloID, a.Nombre AS Descripcion, " +
@@ -384,7 +384,7 @@ function turnosSqlOCs(db, proveedorId, sucursal) {
     "ORDER BY oc.Fecha DESC, x.OrdenID, x.ArticuloID";
 }
 
-function turnosSqlProveedor(db, proveedorId) {
+function turnosSqlProveedor_(db, proveedorId) {
   var d = String(db);
   if (!/^[A-Za-z0-9_]+$/.test(d)) throw new Error('Nombre de base no válido.');
   return "SELECT TOP 1 ProveedorID, Nombre, RNC FROM " + d + ".dbo.TsupProveedores WITH (NOLOCK) WHERE ProveedorID = " + (parseInt(proveedorId, 10) || 0);
@@ -395,7 +395,7 @@ function turnosSqlProveedor(db, proveedorId) {
  * RNC del proveedor. Una fila por OC y artículo. `desdeISO` ('yyyy-MM-dd', opcional) limita a las OC con
  * fecha de cabecera desde ese día. Sin CTE ni comentarios de línea; la fecha va como literal 'YYYYMMDD'.
  */
-function turnosSqlOCsAbiertas(db, sucursal, desdeISO) {
+function turnosSqlOCsAbiertas_(db, sucursal, desdeISO) {
   var s = parseInt(sucursal, 10) || 0, d = String(db);
   if (!/^[A-Za-z0-9_]+$/.test(d)) throw new Error('Nombre de base no válido.');
   var desde = String(desdeISO || '').replace(/-/g, '');
@@ -426,25 +426,25 @@ function turnosSqlOCsAbiertas(db, sucursal, desdeISO) {
 /**
  * El resumen por proveedor de las OC abiertas con pendiente de una sucursal: cuántas OC, cuántas líneas y
  * cuántas unidades del master faltan. Una fila por proveedor (unas 30 en el 101) en vez de una por línea
- * (862): es lo que pesa en Apps Script, no el SQL. Deriva de turnosSqlOCsAbiertas, sin CTE.
+ * (862): es lo que pesa en Apps Script, no el SQL. Deriva de turnosSqlOCsAbiertas_, sin CTE.
  */
-function turnosSqlProveedoresResumen(db, sucursal) {
-  var interior = turnosSqlOCsAbiertas(db, sucursal).replace(/ ORDER BY oc\.ProveedorID, oc\.Fecha DESC, x\.OrdenID, x\.ArticuloID$/, '');
+function turnosSqlProveedoresResumen_(db, sucursal) {
+  var interior = turnosSqlOCsAbiertas_(db, sucursal).replace(/ ORDER BY oc\.ProveedorID, oc\.Fecha DESC, x\.OrdenID, x\.ArticuloID$/, '');
   return "SELECT q.ProveedorID, MIN(q.ProveedorNombre) AS ProveedorNombre, MIN(q.RNC) AS RNC, COUNT(DISTINCT q.OrdenID) AS OCs, COUNT(*) AS Lineas, " +
     "SUM(((q.Cantidad + q.Oferta) - (q.RecCantidad + q.RecOferta)) * q.Factor) AS Unidades " +
     "FROM (" + interior + ") q GROUP BY q.ProveedorID ORDER BY q.ProveedorID";
 }
 
 /** Días de edad hasta los que una OC abierta del proveedor es una llegada probable: su P90 (ventanas del servicio) o el general. */
-function turnosVentanaDias(ventanas, proveedorId) {
+function turnosVentanaDias_(ventanas, proveedorId) {
   var v = ventanas || {}, por = v.por_proveedor || {}, p = por[String(proveedorId)];
   if (p != null && isFinite(Number(p))) return Math.max(1, Number(p));
   if (v.general != null && isFinite(Number(v.general))) return Math.max(1, Number(v.general));
   return TURNOS_ESPERADAS_DIAS;
 }
 
-/** Filas de la consulta (claves como las devuelve el SIC) → lineasOC de turnosCalcularPendiente. */
-function turnosLineasDesdeSQL(rows) {
+/** Filas de la consulta (claves como las devuelve el SIC) → lineasOC de turnosCalcularPendiente_. */
+function turnosLineasDesdeSQL_(rows) {
   return (rows || []).map(function (r) {
     var l = { orden: String(r.OrdenID), fecha: String(r.Fecha || '').substring(0, 10), referencia: r.ReferenciaID == null ? '' : String(r.ReferenciaID),
               articuloId: String(r.ArticuloID), masterId: String(r.MasterID), factor: _turnosNum_(r.Factor) || 1,
@@ -460,7 +460,7 @@ function turnosLineasDesdeSQL(rows) {
 }
 
 /** 'yyyy-MM-dd' de hace `dias` días. */
-function turnosRestarDias(hoyISO, dias) {
+function turnosRestarDias_(hoyISO, dias) {
   return new Date(new Date(hoyISO + 'T00:00:00').getTime() - dias * 86400000).toISOString().substring(0, 10);
 }
 
@@ -469,13 +469,13 @@ function turnosRestarDias(hoyISO, dias) {
  * cuántas líneas y cuántas unidades (del master) le faltan por llegar, y sus OC recientes con los productos
  * principales para las «llegadas probables» de la pantalla (D14).
  *
- * resumen: filas de turnosSqlProveedoresResumen (ProveedorID, ProveedorNombre, RNC, OCs, Lineas, Unidades).
- * lineasRecientes: turnosLineasDesdeSQL(turnosSqlOCsAbiertas(db, suc, turnosRestarDias(hoy, 30))): solo las OC
+ * resumen: filas de turnosSqlProveedoresResumen_ (ProveedorID, ProveedorNombre, RNC, OCs, Lineas, Unidades).
+ * lineasRecientes: turnosLineasDesdeSQL_(turnosSqlOCsAbiertas_(db, suc, turnosRestarDias_(hoy, 30))): solo las OC
  *   de los últimos 30 días, de donde salen las esperadas.
  * ventanas: {general, por_proveedor: {id: P90}} que manda el servicio (llegadas.json): la mercancía de una OC va
  *   solo si su edad no pasa del P90 del proveedor (o del general; sin ventanas, 30 días).
  */
-function turnosArmarProveedores(resumen, lineasRecientes, hoyISO, ventanas) {
+function turnosArmarProveedores_(resumen, lineasRecientes, hoyISO, ventanas) {
   var hoy = new Date(hoyISO + 'T00:00:00'), prov = {};
   (resumen || []).forEach(function (r) {
     var pid = String(r.ProveedorID == null ? '' : r.ProveedorID).trim();
@@ -490,7 +490,7 @@ function turnosArmarProveedores(resumen, lineasRecientes, hoyISO, ventanas) {
     var pid = String(l.proveedorId || ''), p = prov[pid];
     if (!p) return;                                           // el resumen manda: sin proveedor en él no hay esperadas
     var dias = Math.round((hoy - new Date(l.fecha + 'T00:00:00')) / 86400000);
-    if (dias > turnosVentanaDias(ventanas, pid)) return;
+    if (dias > turnosVentanaDias_(ventanas, pid)) return;
     var unidades = pend * (l.factor || 1);
     var e = p.esperadas[l.orden] || (p.esperadas[l.orden] = { orden: l.orden, fecha: l.fecha, dias: dias, productos: [] });
     var master = String(l.masterId || l.articuloId), ya = null;
@@ -513,11 +513,11 @@ function turnosArmarProveedores(resumen, lineasRecientes, hoyISO, ventanas) {
 
 // ── Corte 3, C2: la OC con QR («voy de camino») ─────────────────────────────
 /**
- * Las OC abiertas de un proveedor para el módulo «Imprimir OC con QR»: agrupa las líneas de turnosLineasDesdeSQL por OC,
+ * Las OC abiertas de un proveedor para el módulo «Imprimir OC con QR»: agrupa las líneas de turnosLineasDesdeSQL_ por OC,
  * casa el proveedor con `q` (nombre, 3 letras o más, o el id exacto) y pone a cada OC el enlace que mandó el servicio
  * (enlaces = {orden: url}, de sincronizar / estado/avisos.json). Las más nuevas primero; hasta `tope`.
  */
-function turnosOcsParaImprimir(lineas, enlaces, q, tope) {
+function turnosOcsParaImprimir_(lineas, enlaces, q, tope) {
   var texto = String(q == null ? '' : q).replace(/\s+/g, ' ').trim().toUpperCase();
   if (texto.length < 3 && !/^\d+$/.test(texto)) return [];     // 3 letras o más, o el id del proveedor (que puede ser de 1 o 2 cifras)
   var por = {};
@@ -535,7 +535,7 @@ function turnosOcsParaImprimir(lineas, enlaces, q, tope) {
 }
 
 // ── Corte 1.1: lo que va y viene del servicio además de los turnos ──────────
-function turnosEstadoCodigo(estado) { return TURNOS_ESTADO_CODIGO[String(estado || '').trim()] || ''; }
+function turnosEstadoCodigo_(estado) { return TURNOS_ESTADO_CODIGO[String(estado || '').trim()] || ''; }
 
 function _turnosISO_(v) {
   if (v instanceof Date) return isNaN(v.getTime()) ? null : v.toISOString();
@@ -546,9 +546,9 @@ function _turnosISO_(v) {
 
 /**
  * La carga de POST /api/v1/sincronizar: el estado de la cola según el WMS, de los turnos de hoy y de
- * ayer que vinieron del servicio (con ServicioID). `objetos`: las filas como objetos (turnosFilaAObjeto).
+ * ayer que vinieron del servicio (con ServicioID). `objetos`: las filas como objetos (turnosFilaAObjeto_).
  */
-function turnosCargaSincronizar(objetos, fechas) {
+function turnosCargaSincronizar_(objetos, fechas) {
   var cola = {};
   (objetos || []).forEach(function (o) {
     var sid = String(o.ServicioID || '').replace(/^'/, '').trim();
@@ -557,7 +557,7 @@ function turnosCargaSincronizar(objetos, fechas) {
     if (fechas && fechas.indexOf(fecha) < 0) return;
     var alm = String(o.Almacen || '').replace(/^'/, '').trim();
     (cola[alm] = cola[alm] || []).push({
-      servicio_id: sid, wms_id: String(o.TurnoID || ''), estado: turnosEstadoCodigo(o.Estado),
+      servicio_id: sid, wms_id: String(o.TurnoID || ''), estado: turnosEstadoCodigo_(o.Estado),
       atencion_inicio: _turnosISO_(o.AtencionInicio), atencion_fin: _turnosISO_(o.AtencionFin), salida: _turnosISO_(o.HoraSalida),
       proveedor_id: String(o.ProveedorID || '').replace(/^'/, '').trim() || null, proveedor_nombre: String(o.ProveedorNombre || '').trim() || null
     });
@@ -566,7 +566,7 @@ function turnosCargaSincronizar(objetos, fechas) {
 }
 
 /** El evento que se manda al servicio en el momento de una acción. null si el turno no vino del servicio. */
-function turnosEvento(o, tipo, hora, usuarioId, extra) {
+function turnosEvento_(o, tipo, hora, usuarioId, extra) {
   var sid = String(o.ServicioID || '').replace(/^'/, '').trim();
   if (!sid) return null;
   var e = { turno_id: sid, tipo: tipo, hora: _turnosISO_(hora || new Date()), usuario: String(usuarioId || ''), wms_id: String(o.TurnoID || ''), origen: 'wms' };
@@ -577,7 +577,7 @@ function turnosEvento(o, tipo, hora, usuarioId, extra) {
 }
 
 /** Líneas y unidades esperadas de los items que van a crearTareaConteo_ (para el evento «atendido»). */
-function turnosTamanoREC(items) {
+function turnosTamanoREC_(items) {
   var unidades = 0;
   (items || []).forEach(function (i) { unidades += _turnosNum_(i.cantidadEsperada); });
   return { lineas: (items || []).length, unidades: _turnosR4_(unidades) };
@@ -587,7 +587,7 @@ function turnosTamanoREC(items) {
  * Un cambio que nació en el servicio ({tipo: 'salida' | 'me_voy', hora}) → lo que hay que escribir en la
  * fila del turno, o null si ya no aplica (el turno cambió antes de que llegara).
  */
-function turnosAplicarCambio(o, cambio) {
+function turnosAplicarCambio_(o, cambio) {
   var hora = cambio && cambio.hora ? new Date(cambio.hora) : null;
   if (!hora || isNaN(hora.getTime())) return null;
   if (cambio.tipo === 'salida') {
@@ -603,7 +603,7 @@ function turnosAplicarCambio(o, cambio) {
 
 // ── Correo a Compras ────────────────────────────────────────────────────────
 /** Correos de los usuarios activos con rol COMPRAS y ese almacén. valores: la hoja WMS_Usuarios con encabezado. */
-function turnosDestinatariosCompras(valores, almacen) {
+function turnosDestinatariosCompras_(valores, almacen) {
   if (!valores || valores.length < 2) return [];
   var enc = valores[0].map(function (h) { return String(h).toUpperCase().trim(); });
   var iRol = enc.indexOf('ROL'), iAlm = enc.indexOf('ALMACENES'), iAct = enc.indexOf('ACTIVO'), iMail = enc.indexOf('EMAILNOTIFICACION');
@@ -621,14 +621,14 @@ function turnosDestinatariosCompras(valores, almacen) {
 }
 
 // ── Filas ↔ objetos (por encabezado, no por posición) ───────────────────────
-function turnosFilaAObjeto(encabezado, fila) {
+function turnosFilaAObjeto_(encabezado, fila) {
   var o = {};
   encabezado.forEach(function (h, i) { if (h) o[h] = fila[i] === undefined ? '' : fila[i]; });
   return o;
 }
 
 /** Valor listo para la hoja: texto con apóstrofo en las columnas que Sheets convertiría. */
-function turnosValorCelda(columna, v) {
+function turnosValorCelda_(columna, v) {
   if (v === null || v === undefined) return '';
   if (TURNOS_COLS_TEXTO[columna] && v !== '' && typeof v !== 'object') {
     var s = String(v);
@@ -641,15 +641,15 @@ function turnosValorCelda(columna, v) {
  * La fila entera para setValues. Lo que no viene en `obj` se toma de `previa`, también con el
  * apóstrofo: getValues devuelve «123456» sin él, y reescribirlo así lo volvería número.
  */
-function turnosObjetoAFila(encabezado, obj, previa) {
+function turnosObjetoAFila_(encabezado, obj, previa) {
   return encabezado.map(function (h, i) {
-    if (h && Object.prototype.hasOwnProperty.call(obj, h)) return turnosValorCelda(h, obj[h]);
-    return previa ? turnosValorCelda(h, previa[i]) : '';
+    if (h && Object.prototype.hasOwnProperty.call(obj, h)) return turnosValorCelda_(h, obj[h]);
+    return previa ? turnosValorCelda_(h, previa[i]) : '';
   });
 }
 
 /** El turno de la API del servicio → la fila nueva de WMS_Recepcion_Llegada. */
-function turnosFilaDesdeServicio(t, turnoId, fotosGuardadas, ahora) {
+function turnosFilaDesdeServicio_(t, turnoId, fotosGuardadas, ahora) {
   var llegada = t.llegada ? new Date(t.llegada) : ahora;
   // El chofer pudo irse («Me voy») antes de que el WMS tomara el turno: nace cancelado, no en espera.
   var seFue = t.estado_cola === 'cancelado' && t.cancelado_por === 'chofer';
@@ -672,7 +672,7 @@ function turnosFilaDesdeServicio(t, turnoId, fotosGuardadas, ahora) {
 // ── Corte 2 (F2, 19/10/2026): lo que el servicio copia aquí y lo que esta hoja le manda ──────────────────────
 var TURNOS_ATENDIDO_EN_SERVICIO = 'Servicio';
 
-function turnosJSONSeguro(v, porOmision) {
+function turnosJSONSeguro_(v, porOmision) {
   if (v && typeof v === 'object') return v;
   try { var r = JSON.parse(String(v || '')); return r == null ? porOmision : r; } catch (e) { return porOmision; }
 }
@@ -682,7 +682,7 @@ function turnosJSONSeguro(v, porOmision) {
  * sin entrada ERP, con sus líneas y sus OC. Van en cada sincronización (recs_abiertas): con ellas el servicio
  * calcula lo pendiente por las dos vías. h y d: WMS_Conteos_Header y WMS_Conteos_Detalle con encabezado.
  */
-function turnosRecsAbiertas(h, d, almacen, esDelServicio) {
+function turnosRecsAbiertas_(h, d, almacen, esDelServicio) {
   var recs = {};
   for (var i = 1; i < h.length; i++) {
     var r = h[i], id = String(r[0] == null ? '' : r[0]).trim();
@@ -696,7 +696,7 @@ function turnosRecsAbiertas(h, d, almacen, esDelServicio) {
   for (var j = 1; j < d.length; j++) {
     var x = d[j], rec = recs[String(x[1])];
     if (!rec) continue;
-    var ords = turnosJSONSeguro(x[15], []);
+    var ords = turnosJSONSeguro_(x[15], []);
     if (!Array.isArray(ords) || !ords.length) continue;
     rec.lineas.push({
       masterId: String(x[2]).replace(/'/g, '').trim(), esperado: Number(x[5]) || 0,
@@ -708,7 +708,7 @@ function turnosRecsAbiertas(h, d, almacen, esDelServicio) {
 }
 
 /** Lo que cambia en la fila del turno por una copia del servicio (turno.estado, o la parte «turno» de rec.crear). */
-function turnosFilaDesdeCopia(c, ahora) {
+function turnosFilaDesdeCopia_(c, ahora) {
   var t = c.tipo === 'rec.crear' ? (c.datos && c.datos.turno) : c.datos;
   if (!t) return null;
   var fecha = function (v) { var d = v ? new Date(v) : null; return (d && !isNaN(d.getTime())) ? d : ''; };
@@ -731,14 +731,14 @@ function turnosFilaDesdeCopia(c, ahora) {
 }
 
 /** La fila de WMS_Conteos_Header de una REC del servicio (rec.crear): la misma forma que crearTareaConteo_. */
-function turnosHeaderDesdeCopia(c, transporte) {
+function turnosHeaderDesdeCopia_(c, transporte) {
   var d = c.datos, creada = new Date(d.creada_en);
   return [String(d.rec_id), isNaN(creada.getTime()) ? new Date() : creada, 'Recepcion', String(d.referencia || ''), String(d.almacen), 'Abierto',
           String(d.creada_por || ''), 'Alta', '', '', '', '', '', JSON.stringify(transporte || d.transporte || {}), '', '', ''];
 }
 
 /** Las filas de WMS_Conteos_Detalle de una REC del servicio: DetalleID = el linea_id del servicio, Metadata_Ordenes con cantidad por OC. */
-function turnosDetalleDesdeCopia(c) {
+function turnosDetalleDesdeCopia_(c) {
   return (c.datos.lineas || []).map(function (l) {
     return [String(l.detalle_id), String(c.datos.rec_id), "'" + String(l.master_id), String(l.descripcion || ''), String(l.umb || 'UNIDAD'),
             Number(l.esperado) || 0, '', '', '', '', 0, String(l.comentario || ''), '', 1, 0, JSON.stringify(l.ordenes || [])];
@@ -746,14 +746,14 @@ function turnosDetalleDesdeCopia(c) {
 }
 
 /** La fila de WMS_Conteos_Header de un recuento del servicio (rct.crear): como crearTareaRecuentoInterno_, con ConteoPadreID. */
-function turnosHeaderRecuentoDesdeCopia(c) {
+function turnosHeaderRecuentoDesdeCopia_(c) {
   var d = c.datos, creada = new Date(d.creada_en);
   return [String(d.conteo_id), isNaN(creada.getTime()) ? new Date() : creada, 'Recuento', String(d.referencia || ('Recuento de ' + d.padre_id)), String(d.almacen), 'Abierto',
           String(d.creada_por || ''), 'Alta', '', '', '', '', '', '', String(d.padre_id || ''), '', ''];
 }
 
 /** Las filas de Detalle del recuento: solo las líneas recontadas, esperado 0, DetalleID del servicio. */
-function turnosDetalleRecuentoDesdeCopia(c) {
+function turnosDetalleRecuentoDesdeCopia_(c) {
   return (c.datos.lineas || []).map(function (l) {
     return [String(l.detalle_id), String(c.datos.conteo_id), "'" + String(l.master_id), String(l.descripcion || ''), String(l.umb || 'UNIDAD'), 0, '', '', '', '', 0, '', '', 1, 0, '[]'];
   });
@@ -764,7 +764,7 @@ function turnosDetalleRecuentoDesdeCopia(c) {
  * _turnosDeRECs_() (ConteoID → {atendidoEn}) y `filasHeader` las filas crudas de WMS_Conteos_Header (A = ConteoID, O = ConteoPadreID).
  * Hasta 10 niveles; sin filas, solo mira el mapa.
  */
-function turnosRaizServicio(conteoId, mapa, filasHeader) {
+function turnosRaizServicio_(conteoId, mapa, filasHeader) {
   var id = String(conteoId == null ? '' : conteoId).trim(), vistos = 0;
   while (id && vistos < 10) {
     var m = mapa && mapa[id];
@@ -783,7 +783,7 @@ function turnosRaizServicio(conteoId, mapa, filasHeader) {
  * teclea Compras) y Q (Estado_Logistica «Exportado ERP»). Si Compras ya había tecleado P, no se pisa; si Q ya decía
  * Exportado ERP, no se toca. {p, q, nota}: null = no escribir.
  */
-function turnosEntradaErpParaHeader(c, valorP, valorQ) {
+function turnosEntradaErpParaHeader_(c, valorP, valorQ) {
   var d = (c && c.datos) || {}, ya = String(valorP || '').trim().length > 5;
   var lista = Array.isArray(d.entrada_erp_datos) ? d.entrada_erp_datos : [];
   return { p: ya ? null : JSON.stringify(lista),
@@ -804,7 +804,7 @@ var TURNOS_DIF_ACCIONES = ['decidir', 'aprobar', 'rechazar', 'referencia', 'toma
 var TURNOS_OC_ENLACES_COLUMNAS = ['OrdenID', 'AlmacenID', 'URL', 'Creado', 'Revocaciones', 'Actualizado'];
 
 /** La fila de WMS_OC_Enlaces desde la copia oc.enlace ({datos: {orden, almacen, url, creado_en, revocaciones}}). */
-function turnosFilaOcEnlace(c) {
+function turnosFilaOcEnlace_(c) {
   var d = (c && c.datos) || {};
   return [String(d.orden || ''), String(d.almacen || ''), String(d.url || ''), d.creado_en || '', Number(d.revocaciones || 0), new Date()];
 }
@@ -814,7 +814,7 @@ function turnosFilaOcEnlace(c) {
  * con el DHCP, así que al usarla se cambia el origen (http://ip:puerto) por el TURNOS_URL actual y se conserva la ruta
  * (/oc/<orden>-<código>). Sin TURNOS_URL, o si la dirección no es de una OC, se devuelve tal cual.
  */
-function turnosEnlaceConBase(url, base) {
+function turnosEnlaceConBase_(url, base) {
   var u = String(url || ''), b = String(base || '').replace(/\/+$/, '');
   var m = u.match(/^[a-z][a-z0-9+.-]*:\/\/[^\/]+(\/oc\/.*)$/i);
   if (!b || !m) return u;
@@ -822,19 +822,19 @@ function turnosEnlaceConBase(url, base) {
 }
 
 /** 30/10: la dirección del servicio que viaja en sincronizar / estado/avisos.json (base_url): http(s)://host[:puerto], sin barra final; '' si no vale. */
-function turnosBaseServicio(v) {
+function turnosBaseServicio_(v) {
   var s = String(v || '').trim().replace(/\/+$/, '');
   return /^https?:\/\/[A-Za-z0-9.\-]+(:[0-9]{2,5})?$/.test(s) ? s : '';
 }
 
 /** La fila de WMS_Diferencias desde la copia diferencia.fila ({datos: {dif_id, fila: {columna: valor}}}), en el orden de las columnas. */
-function turnosFilaDiferencia(c) {
+function turnosFilaDiferencia_(c) {
   var f = (c && c.datos && c.datos.fila) || {};
   return TURNOS_DIFERENCIAS_COLUMNAS.map(function (k) { var v = f[k]; return (v === null || v === undefined) ? '' : v; });
 }
 
 /** Pendientes primero (en el orden en que hay que atenderlas), y dentro de cada grupo la más vieja primero. */
-function turnosDiferenciasOrdenar(filas) {
+function turnosDiferenciasOrdenar_(filas) {
   var peso = function (f) { var i = TURNOS_DIF_PENDIENTES.indexOf(String(f.Estado)); return i < 0 ? 9 : i; };
   return (filas || []).slice().sort(function (a, b) { return peso(a) - peso(b) || String(a.FechaMedida || '').localeCompare(String(b.FechaMedida || '')); });
 }
@@ -846,7 +846,7 @@ function turnosDiferenciasOrdenar(filas) {
  * almacen: el de la diferencia. Decide la función auditor (y cualquier ADMIN); aprueba GERENCIA o aprobador_ajustes (o ADMIN);
  * investiga el auditor. El servicio vuelve a comprobarlo al recibir la decisión (decidir_diferencia, aprobar_ajuste, investigar).
  */
-function turnosPermisosDiferencias(usuario, funciones, almacen) {
+function turnosPermisosDiferencias_(usuario, funciones, almacen) {
   var u = usuario || {}, mias = (funciones && funciones[String(u.id || '')]) || [], alm = String(almacen || '').trim();
   function tiene(f) {
     for (var i = 0; i < mias.length; i++) {
@@ -861,7 +861,7 @@ function turnosPermisosDiferencias(usuario, funciones, almacen) {
 }
 
 /** La acción de Diferencias contra los permisos: '' si puede; si no, por qué no (el texto que ve la persona). */
-function turnosPermisoAccionDif(accion, permisos) {
+function turnosPermisoAccionDif_(accion, permisos) {
   var p = permisos || {};
   if (accion === 'decidir') return p.puedeDecidir ? '' : 'La diferencia la decide el auditor (o un ADMIN).';
   if (accion === 'aprobar' || accion === 'rechazar') return p.puedeAprobar ? '' : 'El ajuste lo aprueba gerencia (o un ADMIN).';
@@ -869,7 +869,7 @@ function turnosPermisoAccionDif(accion, permisos) {
   return '';
 }
 
-function turnosDecisionCuerpo(accion, id, usuarioId, campos, clave) {
+function turnosDecisionCuerpo_(accion, id, usuarioId, campos, clave) {
   var a = String(accion || '').trim(), ident = String(id || '').trim();
   if (TURNOS_DIF_ACCIONES.indexOf(a) < 0) throw new Error('Acción desconocida: ' + a);
   if (!ident) throw new Error('Falta el id de la diferencia, del ajuste o de la investigación.');
@@ -881,30 +881,30 @@ function turnosDecisionCuerpo(accion, id, usuarioId, campos, clave) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    turnosEntradaErpParaHeader: turnosEntradaErpParaHeader,
+    turnosEntradaErpParaHeader: turnosEntradaErpParaHeader_,
     TURNOS_DIFERENCIAS_COLUMNAS: TURNOS_DIFERENCIAS_COLUMNAS, TURNOS_DIF_PENDIENTES: TURNOS_DIF_PENDIENTES, TURNOS_DIF_ACCIONES: TURNOS_DIF_ACCIONES,
-    TURNOS_OC_ENLACES_COLUMNAS: TURNOS_OC_ENLACES_COLUMNAS, turnosFilaOcEnlace: turnosFilaOcEnlace, turnosEnlaceConBase: turnosEnlaceConBase, turnosBaseServicio: turnosBaseServicio,
-    turnosFilaDiferencia: turnosFilaDiferencia, turnosDiferenciasOrdenar: turnosDiferenciasOrdenar, turnosDecisionCuerpo: turnosDecisionCuerpo,
-    turnosPermisosDiferencias: turnosPermisosDiferencias, turnosPermisoAccionDif: turnosPermisoAccionDif,
+    TURNOS_OC_ENLACES_COLUMNAS: TURNOS_OC_ENLACES_COLUMNAS, turnosFilaOcEnlace: turnosFilaOcEnlace_, turnosEnlaceConBase: turnosEnlaceConBase_, turnosBaseServicio: turnosBaseServicio_,
+    turnosFilaDiferencia: turnosFilaDiferencia_, turnosDiferenciasOrdenar: turnosDiferenciasOrdenar_, turnosDecisionCuerpo: turnosDecisionCuerpo_,
+    turnosPermisosDiferencias: turnosPermisosDiferencias_, turnosPermisoAccionDif: turnosPermisoAccionDif_,
     TURNOS_ESTADOS: TURNOS_ESTADOS, TURNOS_MOTIVOS: TURNOS_MOTIVOS, TURNOS_COLUMNAS: TURNOS_COLUMNAS, TURNOS_ALMACENES: TURNOS_ALMACENES,
     TURNOS_COMENTARIO_NO_ESPERADO: TURNOS_COMENTARIO_NO_ESPERADO,
-    turnosNormalizarFactura: turnosNormalizarFactura, turnosClaveFactura: turnosClaveFactura, turnosNormalizarPlaca: turnosNormalizarPlaca,
-    turnosMotivoPlaca: turnosMotivoPlaca, turnosValidarPlaca: turnosValidarPlaca, turnosValidarChofer: turnosValidarChofer,
-    turnosValidarFactura: turnosValidarFactura, turnosValidarRegistro: turnosValidarRegistro,
-    turnosParsearHorario: turnosParsearHorario, turnosEnHorario: turnosEnHorario, turnosTransicion: turnosTransicion,
-    turnosClaveDuplicado: turnosClaveDuplicado, turnosReferenciaREC: turnosReferenciaREC, turnosTransporteDatos: turnosTransporteDatos,
-    turnosEsperaMinutos: turnosEsperaMinutos, turnosCalcularPendiente: turnosCalcularPendiente, turnosRestarMeses: turnosRestarMeses, turnosOCsDesde: turnosOCsDesde,
-    turnosArmarItemsREC: turnosArmarItemsREC, turnosSqlOCs: turnosSqlOCs, turnosSqlProveedor: turnosSqlProveedor,
-    turnosLineasDesdeSQL: turnosLineasDesdeSQL, turnosDestinatariosCompras: turnosDestinatariosCompras, turnosOcsParaImprimir: turnosOcsParaImprimir,
-    turnosFilaAObjeto: turnosFilaAObjeto, turnosValorCelda: turnosValorCelda, turnosObjetoAFila: turnosObjetoAFila,
-    turnosFilaDesdeServicio: turnosFilaDesdeServicio,
+    turnosNormalizarFactura: turnosNormalizarFactura_, turnosClaveFactura: turnosClaveFactura_, turnosNormalizarPlaca: turnosNormalizarPlaca_,
+    turnosMotivoPlaca: turnosMotivoPlaca_, turnosValidarPlaca: turnosValidarPlaca_, turnosValidarChofer: turnosValidarChofer_,
+    turnosValidarFactura: turnosValidarFactura_, turnosValidarRegistro: turnosValidarRegistro_,
+    turnosParsearHorario: turnosParsearHorario_, turnosEnHorario: turnosEnHorario_, turnosTransicion: turnosTransicion_,
+    turnosClaveDuplicado: turnosClaveDuplicado_, turnosReferenciaREC: turnosReferenciaREC_, turnosTransporteDatos: turnosTransporteDatos_,
+    turnosEsperaMinutos: turnosEsperaMinutos_, turnosCalcularPendiente: turnosCalcularPendiente_, turnosRestarMeses: turnosRestarMeses_, turnosOCsDesde: turnosOCsDesde_,
+    turnosArmarItemsREC: turnosArmarItemsREC_, turnosSqlOCs: turnosSqlOCs_, turnosSqlProveedor: turnosSqlProveedor_,
+    turnosLineasDesdeSQL: turnosLineasDesdeSQL_, turnosDestinatariosCompras: turnosDestinatariosCompras_, turnosOcsParaImprimir: turnosOcsParaImprimir_,
+    turnosFilaAObjeto: turnosFilaAObjeto_, turnosValorCelda: turnosValorCelda_, turnosObjetoAFila: turnosObjetoAFila_,
+    turnosFilaDesdeServicio: turnosFilaDesdeServicio_,
     TURNOS_MOTIVO_ME_VOY: TURNOS_MOTIVO_ME_VOY, TURNOS_MOTIVO_FUERA_HORARIO: TURNOS_MOTIVO_FUERA_HORARIO,
-    turnosSqlOCsAbiertas: turnosSqlOCsAbiertas, turnosSqlProveedoresResumen: turnosSqlProveedoresResumen, turnosVentanaDias: turnosVentanaDias,
-    turnosRestarDias: turnosRestarDias, turnosArmarProveedores: turnosArmarProveedores, turnosEstadoCodigo: turnosEstadoCodigo,
-    turnosCargaSincronizar: turnosCargaSincronizar, turnosEvento: turnosEvento, turnosAplicarCambio: turnosAplicarCambio,
-    turnosTamanoREC: turnosTamanoREC, turnosRaizServicio: turnosRaizServicio,
-    TURNOS_ATENDIDO_EN_SERVICIO: TURNOS_ATENDIDO_EN_SERVICIO, turnosJSONSeguro: turnosJSONSeguro, turnosRecsAbiertas: turnosRecsAbiertas,
-    turnosFilaDesdeCopia: turnosFilaDesdeCopia, turnosHeaderDesdeCopia: turnosHeaderDesdeCopia, turnosDetalleDesdeCopia: turnosDetalleDesdeCopia,
-    turnosHeaderRecuentoDesdeCopia: turnosHeaderRecuentoDesdeCopia, turnosDetalleRecuentoDesdeCopia: turnosDetalleRecuentoDesdeCopia
+    turnosSqlOCsAbiertas: turnosSqlOCsAbiertas_, turnosSqlProveedoresResumen: turnosSqlProveedoresResumen_, turnosVentanaDias: turnosVentanaDias_,
+    turnosRestarDias: turnosRestarDias_, turnosArmarProveedores: turnosArmarProveedores_, turnosEstadoCodigo: turnosEstadoCodigo_,
+    turnosCargaSincronizar: turnosCargaSincronizar_, turnosEvento: turnosEvento_, turnosAplicarCambio: turnosAplicarCambio_,
+    turnosTamanoREC: turnosTamanoREC_, turnosRaizServicio: turnosRaizServicio_,
+    TURNOS_ATENDIDO_EN_SERVICIO: TURNOS_ATENDIDO_EN_SERVICIO, turnosJSONSeguro: turnosJSONSeguro_, turnosRecsAbiertas: turnosRecsAbiertas_,
+    turnosFilaDesdeCopia: turnosFilaDesdeCopia_, turnosHeaderDesdeCopia: turnosHeaderDesdeCopia_, turnosDetalleDesdeCopia: turnosDetalleDesdeCopia_,
+    turnosHeaderRecuentoDesdeCopia: turnosHeaderRecuentoDesdeCopia_, turnosDetalleRecuentoDesdeCopia: turnosDetalleRecuentoDesdeCopia_
   };
 }

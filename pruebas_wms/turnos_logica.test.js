@@ -388,7 +388,7 @@ test('corte 2 (F7): la raíz del servicio se sigue por ConteoPadreID', () => {
   assert.equal(L.turnosRaizServicio('REC-1', mapa, null), true);
 });
 
-test('corte 3, C2: turnosOcsParaImprimir agrupa las líneas por OC, casa el proveedor y pone el enlace del servicio', () => {
+test('corte 3, C2: turnosOcsParaImprimir_ agrupa las líneas por OC, casa el proveedor y pone el enlace del servicio', () => {
   const lineas = [
     { orden: '10102400', fecha: '2026-10-28', proveedorId: '8', proveedorNombre: 'PLASTIFAR SA', rnc: '101', cantidad: 500, oferta: 0, recCantidad: 0, recOferta: 0 },
     { orden: '10102400', fecha: '2026-10-28', proveedorId: '8', proveedorNombre: 'PLASTIFAR SA', rnc: '101', cantidad: 300, oferta: 0, recCantidad: 300, recOferta: 0 },
@@ -406,7 +406,7 @@ test('corte 3, C2: turnosOcsParaImprimir agrupa las líneas por OC, casa el prov
 });
 
 // ── Corte 3, C4: la copia rec.entrada_erp en el Header ───────────────────────
-test('turnosEntradaErpParaHeader: P con la lista del servicio y Q Exportado ERP; lo que Compras tecleó no se pisa', () => {
+test('turnosEntradaErpParaHeader_: P con la lista del servicio y Q Exportado ERP; lo que Compras tecleó no se pisa', () => {
   const c = { datos: { entrada_erp_datos: [{ doc: 'Entrada SIC', entryID: '10104600', fileUrl: null }], estado_logistica: 'Exportado ERP' } };
   const nuevo = L.turnosEntradaErpParaHeader(c, '', '');
   assert.deepEqual([JSON.parse(nuevo.p)[0].entryID, nuevo.q, nuevo.nota], ['10104600', 'Exportado ERP', ''], 'REC sin entrada: P y Q se escriben');
@@ -419,7 +419,7 @@ test('turnosEntradaErpParaHeader: P con la lista del servicio y Q Exportado ERP;
 });
 
 // ── Corte 3, C5: las diferencias se deciden en el WMS ────────────────────────
-test('turnosFilaDiferencia / turnosDiferenciasOrdenar / turnosDecisionCuerpo', () => {
+test('turnosFilaDiferencia_ / turnosDiferenciasOrdenar_ / turnosDecisionCuerpo_', () => {
   const fila = { DifID: 'd1', ConteoID: 'REC-1', Estado: 'Persistente', Cantidad: -1, ImpactoRD: -1022.35, FechaMedida: '2026-10-19T10:00:00-04:00' };
   const arr = L.turnosFilaDiferencia({ datos: { dif_id: 'd1', fila: fila } });
   assert.equal(arr.length, L.TURNOS_DIFERENCIAS_COLUMNAS.length, 'una celda por columna');
@@ -437,14 +437,14 @@ test('turnosFilaDiferencia / turnosDiferenciasOrdenar / turnosDecisionCuerpo', (
 });
 
 // ── 29/10: la dirección del QR de la OC vive en WMS_OC_Enlaces ───────────────
-test('30/10: turnosEnlaceConBase pone el origen del TURNOS_URL actual a la dirección guardada y conserva la ruta de la OC', () => {
+test('30/10: turnosEnlaceConBase_ pone el origen del TURNOS_URL actual a la dirección guardada y conserva la ruta de la OC', () => {
   assert.equal(L.turnosEnlaceConBase('http://192.168.7.160:8080/oc/10102374-abc-DEF_9', 'http://192.168.7.154:8080/'), 'http://192.168.7.154:8080/oc/10102374-abc-DEF_9', 'la IP cambió: la ruta y el código se conservan');
   assert.equal(L.turnosEnlaceConBase('http://192.168.7.160:8080/oc/1-a', ''), 'http://192.168.7.160:8080/oc/1-a', 'sin TURNOS_URL, tal cual');
   assert.equal(L.turnosEnlaceConBase('', 'http://x'), '', 'sin dirección, vacío');
   assert.equal(L.turnosEnlaceConBase('http://192.168.7.160:8080/otra/cosa', 'http://x'), 'http://192.168.7.160:8080/otra/cosa', 'una dirección que no es de una OC no se toca');
 });
 
-test('30/10: turnosBaseServicio acepta http(s)://host[:puerto] sin barra final y rechaza lo demás', () => {
+test('30/10: turnosBaseServicio_ acepta http(s)://host[:puerto] sin barra final y rechaza lo demás', () => {
   assert.equal(L.turnosBaseServicio('http://192.168.7.154:8080/'), 'http://192.168.7.154:8080');
   assert.equal(L.turnosBaseServicio('https://recepcion.dpe.local'), 'https://recepcion.dpe.local');
   assert.equal(L.turnosBaseServicio(''), ''); assert.equal(L.turnosBaseServicio(null), '');
@@ -452,7 +452,7 @@ test('30/10: turnosBaseServicio acepta http(s)://host[:puerto] sin barra final y
   assert.equal(L.turnosBaseServicio('http://x/oc/1-a'), '', 'con ruta no vale: es solo el origen');
 });
 
-test('turnosFilaOcEnlace: la fila de WMS_OC_Enlaces desde la copia oc.enlace', () => {
+test('turnosFilaOcEnlace_: la fila de WMS_OC_Enlaces desde la copia oc.enlace', () => {
   const arr = L.turnosFilaOcEnlace({ datos: { orden: '10102374', almacen: '101', url: 'http://x/oc/10102374-abc', creado_en: '2026-10-29T16:00:00-04:00', revocaciones: 2 } });
   assert.equal(arr.length, L.TURNOS_OC_ENLACES_COLUMNAS.length, 'una celda por columna');
   assert.deepEqual(arr.slice(0, 5), ['10102374', '101', 'http://x/oc/10102374-abc', '2026-10-29T16:00:00-04:00', 2], 'en el orden de las columnas');
@@ -460,7 +460,7 @@ test('turnosFilaOcEnlace: la fila de WMS_OC_Enlaces desde la copia oc.enlace', (
 });
 
 // ── Etapa 5 (E7, D1 del 02/11): quién decide, aprueba o investiga en Diferencias ──
-test('etapa 5 (E7): turnosPermisosDiferencias: decide el auditor y cualquier ADMIN; aprueba gerencia o aprobador_ajustes; investiga el auditor', () => {
+test('etapa 5 (E7): turnosPermisosDiferencias_: decide el auditor y cualquier ADMIN; aprueba gerencia o aprobador_ajustes; investiga el auditor', () => {
   const F = { '7': [{ funcion: 'encargado', almacenes: '101' }], '8': [{ funcion: 'auditor', almacenes: '' }], '9': [{ funcion: 'auditor', almacenes: '202' }], '30': [{ funcion: 'aprobador_ajustes', almacenes: '' }] };
   assert.deepEqual(L.turnosPermisosDiferencias({ id: '7', rol: 'ALMACEN' }, F, '101'), { puedeDecidir: false, puedeAprobar: false, puedeInvestigar: false }, 'Pedro (encargado) no decide, no aprueba, no investiga');
   assert.deepEqual(L.turnosPermisosDiferencias({ id: '8', rol: 'ALMACEN' }, F, '101'), { puedeDecidir: true, puedeAprobar: false, puedeInvestigar: true }, 'Ana, auditora en todos los almacenes, decide e investiga');

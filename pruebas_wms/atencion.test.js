@@ -75,9 +75,9 @@ test('cola: en orden de llegada, con espera y quién atiende; solo el almacén p
   const a = p.nuevo().turno;
   const datos = p.c._turnosLeer_();
   const hace40 = new Date(Date.now() - 40 * 60000);
-  p.c._turnosAgregar_(datos, Object.assign(p.c.turnosFilaDesdeServicio({ id: 's-1', puerta: '101', almacen: '101', numero: 1, fecha: '2026-10-14',
+  p.c._turnosAgregar_(datos, Object.assign(p.c.turnosFilaDesdeServicio_({ id: 's-1', puerta: '101', almacen: '101', numero: 1, fecha: '2026-10-14',
     llegada: hace40.toISOString(), chofer: 'Primero', placa: 'A12345', factura: 'F-QR-1', fotos: [] }, 'uuid-qr', [], new Date())));
-  p.c._turnosAgregar_(p.c._turnosLeer_(), p.c.turnosFilaDesdeServicio({ id: 's-2', puerta: '202', almacen: '202', numero: 1, fecha: '2026-10-14',
+  p.c._turnosAgregar_(p.c._turnosLeer_(), p.c.turnosFilaDesdeServicio_({ id: 's-2', puerta: '202', almacen: '202', numero: 1, fecha: '2026-10-14',
     llegada: hace40.toISOString(), chofer: 'Otro almacén', placa: 'A12345', factura: 'F-QR-2', fotos: [] }, 'uuid-202', [], new Date()));
   p.c.turnoAtender('tok8', a.turnoId);
   const cola = j(p.c.turnosCola('tok7', '101'));
@@ -111,9 +111,9 @@ test('OC del proveedor: el último mes, y un mes más atrás cada vez; con ofert
   const r = j(p.c.turnoOCs('tok7', t.turnoId, 8));
   assert.equal(r.proveedor.nombre, 'PLASTIFAR SA');
   assert.equal(r.meses, 1, 'sin meses, busca el último mes');
-  assert.equal(r.desde, p.c.turnosRestarMeses(p.c._turnosHoy_(), 1));
+  assert.equal(r.desde, p.c.turnosRestarMeses_(p.c._turnosHoy_(), 1));
   const hoy = p.c._turnosHoy_();
-  const esperadas = ['10102374'].filter(() => RECIENTE >= p.c.turnosRestarMeses(hoy, 1));
+  const esperadas = ['10102374'].filter(() => RECIENTE >= p.c.turnosRestarMeses_(hoy, 1));
   assert.deepEqual(r.ocs.map((o) => o.orden), esperadas);
   const todas = j(p.c.turnoOCs('tok7', t.turnoId, 8, 240));
   assert.deepEqual(todas.ocs.map((o) => o.orden), ['10102374', '10100024'], 'con meses de sobra salen todas, la de 2020 también');
@@ -298,7 +298,7 @@ function conServicio(p, n) {
     return { status: 200, tipo: 'application/json', cuerpo: Buffer.from('{"ok":true}') };
   };
   const datos = p.c._turnosLeer_();
-  const fila = p.c.turnosFilaDesdeServicio({ id: 'srv-' + n, puerta: '101', almacen: '101', numero: 3 + n, fecha: formatDate(new Date(), '', 'yyyy-MM-dd'),
+  const fila = p.c.turnosFilaDesdeServicio_({ id: 'srv-' + n, puerta: '101', almacen: '101', numero: 3 + n, fecha: formatDate(new Date(), '', 'yyyy-MM-dd'),
     llegada: new Date().toISOString(), chofer: 'Del Servicio ' + n, placa: 'L77777' + n, factura: 'F-77' + n, proveedor_id: '8', proveedor_nombre: 'PLASTIFAR SA',
     estimacion: { hora: new Date(Date.now() + 3600000).toISOString(), delante: 1, fuera_de_horario: true } }, 'turno-srv-' + n, [], new Date());
   p.c._turnosAgregar_(datos, fila);

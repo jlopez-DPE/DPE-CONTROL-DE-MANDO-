@@ -32,7 +32,7 @@ function diferenciasListar(token, almacen, filtro) {
   var filas = _difFilas_().filter(function (f) { return String(f.AlmacenID).trim() === alm; });
   if (filtro !== 'todas') filas = filas.filter(function (f) { return TURNOS_DIF_PENDIENTES.indexOf(String(f.Estado)) >= 0; });
   var cache = CacheService.getScriptCache();
-  return { filas: turnosDiferenciasOrdenar(filas), motivos: _turnosJSON_(cache.get('turnos_motivos_dif'), []) || [],
+  return { filas: turnosDiferenciasOrdenar_(filas), motivos: _turnosJSON_(cache.get('turnos_motivos_dif'), []) || [],
            transporte: String(PropertiesService.getScriptProperties().getProperty('TURNOS_TRANSPORTE') || 'HTTP').toUpperCase(),
            usuario: _difUsuarioConPermisos_(u, alm) };
 }
@@ -40,7 +40,7 @@ function diferenciasListar(token, almacen, filtro) {
 /** Etapa 5 (E7, D1): el usuario de la sesión con lo que puede en Diferencias en ese almacén (las funciones las manda el servicio: caché turnos_funciones). */
 function _difUsuarioConPermisos_(u, almacen) {
   var funciones = _turnosJSON_(CacheService.getScriptCache().get('turnos_funciones'), {}) || {};
-  var p = turnosPermisosDiferencias(u, funciones, almacen);
+  var p = turnosPermisosDiferencias_(u, funciones, almacen);
   return { id: u.id, rol: u.rol, esAdmin: !!u.esAdmin, puedeDecidir: p.puedeDecidir, puedeAprobar: p.puedeAprobar, puedeInvestigar: p.puedeInvestigar };
 }
 
@@ -78,10 +78,10 @@ function diferenciaDecidir(token, accion, id, campos) {
   if (!u.esAdmin && u.vistas.indexOf('recepcion') < 0) throw new Error('No tiene la vista de Recepción.');
   var fila = _difFilaDeAccion_(accion, id);          // etapa 5 (E7, D1): quién decide, aprueba o investiga, antes de mandar (el servicio lo vuelve a comprobar)
   if (fila) {
-    var porque = turnosPermisoAccionDif(accion, _difUsuarioConPermisos_(u, fila.AlmacenID));
+    var porque = turnosPermisoAccionDif_(accion, _difUsuarioConPermisos_(u, fila.AlmacenID));
     if (porque) throw new Error(porque);
   }
-  var cuerpo = turnosDecisionCuerpo(accion, id, u.id, campos || {}, Utilities.getUuid());
+  var cuerpo = turnosDecisionCuerpo_(accion, id, u.id, campos || {}, Utilities.getUuid());
   var r = _turnosTransporte_().decision(cuerpo);
   if (r && r.ok && r.fila) _turnosAplicarDiferencia_({ datos: { dif_id: r.fila.DifID, fila: r.fila } });
   return r;
@@ -107,7 +107,7 @@ function _turnosAplicarDiferencia_(c) {
   } else if (sh.getLastColumn() < TURNOS_DIFERENCIAS_COLUMNAS.length) {
     sh.getRange(1, 1, 1, TURNOS_DIFERENCIAS_COLUMNAS.length).setValues([TURNOS_DIFERENCIAS_COLUMNAS.slice()]);   // 29/10: columnas nuevas al final
   }
-  var valores = turnosFilaDiferencia({ datos: datos }), n = sh.getLastRow();
+  var valores = turnosFilaDiferencia_({ datos: datos }), n = sh.getLastRow();
   if (n >= 2) {
     var ids = sh.getRange(2, 1, n - 1, 1).getValues();
     for (var i = 0; i < ids.length; i++) {

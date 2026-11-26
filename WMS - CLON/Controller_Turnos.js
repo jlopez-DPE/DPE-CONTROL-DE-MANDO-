@@ -70,7 +70,7 @@ function _turnosLeer_() {
   }
   for (var i = 1; i < v.length; i++) {
     if (v[i].join('') === '') continue;
-    filas.push({ n: i + 1, crudo: v[i], o: turnosFilaAObjeto(enc, v[i]) });
+    filas.push({ n: i + 1, crudo: v[i], o: turnosFilaAObjeto_(enc, v[i]) });
   }
   return { sh: sh, enc: enc, filas: filas };
 }
@@ -85,14 +85,14 @@ function _turnosBuscar_(datos, campo, valor) {
 }
 
 function _turnosGuardar_(datos, fila, cambios) {
-  var vals = turnosObjetoAFila(datos.enc, cambios, fila.crudo);
+  var vals = turnosObjetoAFila_(datos.enc, cambios, fila.crudo);
   datos.sh.getRange(fila.n, 1, 1, datos.enc.length).setValues([vals]);
   for (var k in cambios) fila.o[k] = cambios[k];
   fila.crudo = vals;
 }
 
 function _turnosAgregar_(datos, obj) {
-  var vals = turnosObjetoAFila(datos.enc, obj, null);
+  var vals = turnosObjetoAFila_(datos.enc, obj, null);
   datos.sh.getRange(datos.sh.getLastRow() + 1, 1, 1, datos.enc.length).setValues([vals]);
 }
 
@@ -199,7 +199,7 @@ function _turnosPorHttp_(url, clave) {
       if (r.getResponseCode() !== 200) throw new Error('el servicio respondió HTTP ' + r.getResponseCode() + ' al listar' + detalle(r));
       return (_turnosJSON_(r.getContentText(), {}).turnos) || [];
     },
-    /** Corte 1.1: una sola llamada por vuelta. carga = turnosCargaSincronizar(...) + {cursor, limite}. */
+    /** Corte 1.1: una sola llamada por vuelta. carga = turnosCargaSincronizar_(...) + {cursor, limite}. */
     sincronizar: function (carga) {
       var r = pedir('post', '/api/v1/sincronizar', carga);
       if (r.getResponseCode() !== 200) throw new Error('el servicio respondió HTTP ' + r.getResponseCode() + ' al sincronizar' + detalle(r));
@@ -376,7 +376,7 @@ function turnosRecoger(e) {
   if (p.activo !== 'SI') return { omitido: 'TURNOS_ACTIVO no es SI' };
   var ahora = new Date();
   var dia = Number(Utilities.formatDate(ahora, SCRIPT_TIMEZONE, 'u')) % 7;      // 1 = lunes … 7 = domingo → 0
-  if (!turnosEnHorario(p.horario, dia, Utilities.formatDate(ahora, SCRIPT_TIMEZONE, 'HH:mm'))) return { omitido: 'fuera de horario' };
+  if (!turnosEnHorario_(p.horario, dia, Utilities.formatDate(ahora, SCRIPT_TIMEZONE, 'HH:mm'))) return { omitido: 'fuera de horario' };
   if (!_turnosTomarRecogida_()) return { omitido: 'otra recogida en curso' };
   var res = { vistos: 0, escritos: 0, confirmados: 0, fotosCompletadas: 0, cambios: 0, copias: 0, errores: [] };
   var cupo = { fotos: 0, bytes: 0, t0: Date.now() };          // el cupo de fotos de esta vuelta, compartido por todos los turnos
@@ -387,7 +387,7 @@ function turnosRecoger(e) {
     var carpeta = DriveApp.getFolderById(p.carpetaFotos);
     res.fotosCompletadas = _turnosCompletarFotos_(tr, carpeta, cupo, res.errores);
     // Corte 1.1: una sola llamada: va el estado de la cola, vienen los turnos nuevos y los cambios del servicio.
-    var carga = turnosCargaSincronizar(_turnosLeer_().filas.map(function (f) { return f.o; }), _turnosFechasCola_());
+    var carga = turnosCargaSincronizar_(_turnosLeer_().filas.map(function (f) { return f.o; }), _turnosFechasCola_());
     carga.cursor = p.cursor;
     carga.limite = 20;
     // Corte 2: las REC manuales abiertas (lo pendiente por las dos vías) y el acuse de las copias ya aplicadas.
@@ -396,7 +396,7 @@ function turnosRecoger(e) {
     var sinc = tr.sincronizar(carga);
     if (sinc.atencion) PropertiesService.getScriptProperties().setProperty('TURNOS_ATENCION', JSON.stringify(sinc.atencion));
     // 30/10: la dirección del servicio viaja en cada vuelta (la PC cambia de IP): queda en TURNOS_URL_SERVICIO y manda sobre TURNOS_URL para los enlaces de las OC.
-    var baseServicio = turnosBaseServicio(sinc.base_url);
+    var baseServicio = turnosBaseServicio_(sinc.base_url);
     if (baseServicio && baseServicio !== p.urlServicio) PropertiesService.getScriptProperties().setProperty('TURNOS_URL_SERVICIO', baseServicio);
     res.cambios = _turnosAplicarCambios_(sinc.cambios || [], tr, res.errores);
     if (sinc.cursor && sinc.cursor !== p.cursor) PropertiesService.getScriptProperties().setProperty('TURNOS_CURSOR', String(sinc.cursor));
@@ -452,7 +452,7 @@ function _turnosAplicarCambios_(cambios, tr, errores) {
       var aplicado = _turnosConBloqueo_(function () {
         var datos = _turnosLeer_(), f = _turnosBuscar_(datos, 'ServicioID', c.turno_id) || _turnosBuscar_(datos, 'TurnoID', c.wms_id);
         if (!f) return null;
-        var cambiosFila = turnosAplicarCambio(f.o, c);
+        var cambiosFila = turnosAplicarCambio_(f.o, c);
         if (!cambiosFila) return null;
         _turnosGuardar_(datos, f, cambiosFila);
         return { o: f.o, tipo: c.tipo };
@@ -500,7 +500,7 @@ function _turnosSalidaREC_(conteoId, o) {
 
 /** Avisa al servicio de una acción del WMS (llamado, espera, atendido, rechazado, cancelado, salida). Nunca lanza: la acción ya está hecha. */
 function _turnosAvisar_(o, tipo, hora, usuarioId, extra) {
-  var e = turnosEvento(o || {}, tipo, hora, usuarioId, extra);
+  var e = turnosEvento_(o || {}, tipo, hora, usuarioId, extra);
   if (!e) return false;
   try {
     var p = _turnosProps_();
@@ -527,22 +527,22 @@ function turnosPublicarProveedores() {
   if (p.activo !== 'SI') return { omitido: 'TURNOS_ACTIVO no es SI' };
   var ahora = new Date();
   var dia = Number(Utilities.formatDate(ahora, SCRIPT_TIMEZONE, 'u')) % 7;
-  if (!turnosEnHorario(p.horario, dia, Utilities.formatDate(ahora, SCRIPT_TIMEZONE, 'HH:mm'))) return { omitido: 'fuera de horario' };
+  if (!turnosEnHorario_(p.horario, dia, Utilities.formatDate(ahora, SCRIPT_TIMEZONE, 'HH:mm'))) return { omitido: 'fuera de horario' };
   var cache = CacheService.getScriptCache();
   if (cache.get('turnos_publicando')) return { omitido: 'otra publicación en curso' };
   cache.put('turnos_publicando', String(Date.now()), 300);
   var res = { listas: 0, almacenes: {}, errores: [] };
   try {
     var tr = _turnosTransporte_(p), cfg = getDbConfig_(), hoy = _turnosHoy_(), generado = ahora.toISOString();
-    var ventanas = _turnosJSON_(cache.get('turnos_ventanas'), null), desde = turnosRestarDias(hoy, TURNOS_ESPERADAS_DIAS);
+    var ventanas = _turnosJSON_(cache.get('turnos_ventanas'), null), desde = turnosRestarDias_(hoy, TURNOS_ESPERADAS_DIAS);
     TURNOS_ALMACENES.forEach(function (alm) {
       var t0 = Date.now(), medida = {};
       try {
-        var resumen = ejecutarConsultaSQL_(turnosSqlProveedoresResumen(cfg.dbDpe, alm));
+        var resumen = ejecutarConsultaSQL_(turnosSqlProveedoresResumen_(cfg.dbDpe, alm));
         medida.msResumen = Date.now() - t0;
-        var t1 = Date.now(), recientes = turnosLineasDesdeSQL(ejecutarConsultaSQL_(turnosSqlOCsAbiertas(cfg.dbDpe, alm, desde)));
+        var t1 = Date.now(), recientes = turnosLineasDesdeSQL_(ejecutarConsultaSQL_(turnosSqlOCsAbiertas_(cfg.dbDpe, alm, desde)));
         medida.msRecientes = Date.now() - t1;
-        var lista = turnosArmarProveedores(resumen, recientes, hoy, ventanas);
+        var lista = turnosArmarProveedores_(resumen, recientes, hoy, ventanas);
         var t2 = Date.now();
         tr.proveedores(alm, lista, generado);
         medida.msEnvio = Date.now() - t2;
@@ -606,7 +606,7 @@ function _turnosRecogerUno_(tr, carpeta, t, cupo) {
       return { turnoId: otra.o.TurnoID, escrito: false, pendientes: _turnosFotosPendientes_(otra.o.Fotos) };
     }
     var id = Utilities.getUuid(), ahora = new Date();
-    _turnosAgregar_(datos, turnosFilaDesdeServicio(t, id, fotos, ahora));
+    _turnosAgregar_(datos, turnosFilaDesdeServicio_(t, id, fotos, ahora));
     SpreadsheetApp.flush();
     return { turnoId: id, escrito: true, pendientes: _turnosFotosPendientes_(fotos) };
   });
@@ -783,9 +783,9 @@ function turnosBloqueoREC_(conteoId) {
   var id = _turnosTxt_(conteoId);
   if (!id) return null;
   var mapa = _turnosDeRECs_();
-  // F7: la raíz se sigue por ConteoPadreID con turnosRaizServicio (pura, probada en Node); el Header solo se lee si el id no está en el mapa.
+  // F7: la raíz se sigue por ConteoPadreID con turnosRaizServicio_ (pura, probada en Node); el Header solo se lee si el id no está en el mapa.
   var h = mapa[id] ? null : getWmsSheet_().getSheetByName(SHEET_HEADER).getDataRange().getValues();
-  if (!turnosRaizServicio(id, mapa, h)) return null;
+  if (!turnosRaizServicio_(id, mapa, h)) return null;
   return 'La ' + id + ' la lleva el servicio de recepción (mini app): aquí es de solo lectura. El conteo, las fotos y el cierre se hacen allá.';
 }
 
@@ -806,7 +806,7 @@ function _turnosRecsAbiertasPorAlmacen_() {
   var ss = getWmsSheet_(), h = ss.getSheetByName(SHEET_HEADER).getDataRange().getValues(), d = ss.getSheetByName(SHEET_DETALLE).getDataRange().getValues();
   var mapa = _turnosDeRECs_(), salida = {};
   var esDelServicio = function (id) { var m = mapa[id]; return !!(m && m.atendidoEn === TURNOS_ATENDIDO_EN_SERVICIO); };
-  TURNOS_ALMACENES.forEach(function (alm) { salida[alm] = turnosRecsAbiertas(h, d, alm, esDelServicio); });
+  TURNOS_ALMACENES.forEach(function (alm) { salida[alm] = turnosRecsAbiertas_(h, d, alm, esDelServicio); });
   return salida;
 }
 
@@ -845,16 +845,16 @@ function _turnosAplicarCopia_(c, tr, carpeta) {
       // Las fotos de la factura las tiene esta hoja (las bajó al recoger el turno): van a la REC como en _turnosCompletarREC_.
       var delTurno = f ? _turnosJSON_(f.o.Fotos, []).map(function (x) { return x && x.url; }).filter(String) : [];
       transporte.fotos = delTurno.concat(transporte.fotos || []);
-      shH.appendRow(turnosHeaderDesdeCopia(c, transporte));
-      var filas = turnosDetalleDesdeCopia(c), shD = ss.getSheetByName(SHEET_DETALLE);
+      shH.appendRow(turnosHeaderDesdeCopia_(c, transporte));
+      var filas = turnosDetalleDesdeCopia_(c), shD = ss.getSheetByName(SHEET_DETALLE);
       if (filas.length) shD.getRange(shD.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
     }
-    if (f) _turnosGuardar_(hoja, f, turnosFilaDesdeCopia(c, ahora));
+    if (f) _turnosGuardar_(hoja, f, turnosFilaDesdeCopia_(c, ahora));
     return { aplicada: true, nota: f ? '' : 'el turno ' + c.turno_id + ' no está en esta hoja; la REC se escribió igual' };
   }
   if (c.tipo === 'turno.estado') {
     if (!f) return { aplicada: true, nota: 'el turno ' + c.turno_id + ' no está en esta hoja' };
-    _turnosGuardar_(hoja, f, turnosFilaDesdeCopia(c, ahora));
+    _turnosGuardar_(hoja, f, turnosFilaDesdeCopia_(c, ahora));
     return { aplicada: true };
   }
   if (c.tipo === 'rec.cancelar') {
@@ -876,8 +876,8 @@ function _turnosAplicarCopia_(c, tr, carpeta) {
   if (c.tipo === 'rct.crear') {
     var shH3 = ss.getSheetByName(SHEET_HEADER), h3 = shH3.getDataRange().getValues();
     for (var k2 = 1; k2 < h3.length; k2++) if (String(h3[k2][0]) === String(datos.conteo_id)) return { aplicada: true };
-    shH3.appendRow(turnosHeaderRecuentoDesdeCopia(c));
-    var filasR = turnosDetalleRecuentoDesdeCopia(c), shD3 = ss.getSheetByName(SHEET_DETALLE);
+    shH3.appendRow(turnosHeaderRecuentoDesdeCopia_(c));
+    var filasR = turnosDetalleRecuentoDesdeCopia_(c), shD3 = ss.getSheetByName(SHEET_DETALLE);
     if (filasR.length) shD3.getRange(shD3.getLastRow() + 1, 1, filasR.length, filasR[0].length).setValues(filasR);
     return { aplicada: true };
   }
@@ -931,7 +931,7 @@ function _turnosAplicarEntradaERP_(c) {
   var datos = c.datos || {}, ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), fila = -1;
   for (var i = 1; i < h.length; i++) if (String(h[i][0]) === String(datos.rec_id)) { fila = i; break; }
   if (fila < 0) return { aplicada: true, nota: 'la ' + datos.rec_id + ' no está en el Header: la entrada no se escribió' };
-  var e = turnosEntradaErpParaHeader(c, h[fila][15], h[fila][16]);
+  var e = turnosEntradaErpParaHeader_(c, h[fila][15], h[fila][16]);
   if (e.p !== null) shH.getRange(fila + 1, 16).setValue(e.p);
   if (e.q !== null) shH.getRange(fila + 1, 17).setValue(e.q);
   var r = _turnosHistorialDesdeCopia_(c, null, h[fila]);
@@ -1043,7 +1043,7 @@ function _turnosResumen_(o, ahoraMs, u, nombres) {
     turnoId: String(o.TurnoID), numero: _turnosTxt_(o.NumeroTurno), origen: String(o.Origen || ''), almacen: _turnosTxt_(o.Almacen),
     llegadaMs: llegada ? llegada.getTime() : null, llegada: llegada ? Utilities.formatDate(llegada, SCRIPT_TIMEZONE, 'HH:mm') : '',
     fechaTurno: _turnosTxt_(o.FechaTurno instanceof Date ? Utilities.formatDate(o.FechaTurno, SCRIPT_TIMEZONE, 'yyyy-MM-dd') : o.FechaTurno),
-    esperaMin: turnosEsperaMinutos(llegada ? llegada.getTime() : null, ahoraMs),
+    esperaMin: turnosEsperaMinutos_(llegada ? llegada.getTime() : null, ahoraMs),
     chofer: String(o.Chofer || ''), placa: _turnosTxt_(o.Placa), placaMotivo: String(o.PlacaMotivo || ''),
     placaMotivoTexto: String(o.PlacaMotivoTexto || ''), factura: _turnosTxt_(o.FacturaProveedor),
     estado: String(o.Estado || ''), atendidoPor: atiende, atendidoPorNombre: atiende ? (nombres[atiende] || atiende) : '',
@@ -1098,7 +1098,7 @@ function turnoSalida(token, turnoId) {
     if (!f) throw new Error('No existe ese turno.');
     _turnosExigirAlmacen_(u, f.o.Almacen);
     _turnosExigirModoWms_(f.o);                 // F7: la salida de un turno del servicio se marca en la mini app
-    var t = turnosTransicion(f.o.Estado, 'salida', { usuarioId: u.id, horaSalida: _turnosFecha_(f.o.HoraSalida) });
+    var t = turnosTransicion_(f.o.Estado, 'salida', { usuarioId: u.id, horaSalida: _turnosFecha_(f.o.HoraSalida) });
     if (!t.ok) throw new Error(t.error);
     var ahora = new Date();
     _turnosGuardar_(datos, f, { HoraSalida: ahora, SalidaOrigen: 'WMS', Actualizado: ahora });
@@ -1131,7 +1131,7 @@ function _turnoAtenderBase_(token, turnoId) {
     if (!f) throw new Error('No existe ese turno.');
     _turnosExigirAlmacen_(u, f.o.Almacen);
     _turnosExigirModoWms_(f.o);
-    var t = turnosTransicion(f.o.Estado, 'atender', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin });
+    var t = turnosTransicion_(f.o.Estado, 'atender', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin });
     if (!t.ok) throw new Error(t.error);
     var llamado = null;
     if (f.o.Estado === TURNOS_ESTADOS.ESPERA) {
@@ -1188,7 +1188,7 @@ function _turnoSoltarBase_(token, turnoId) {
     if (!f) throw new Error('No existe ese turno.');
     _turnosExigirAlmacen_(u, f.o.Almacen);
     _turnosExigirModoWms_(f.o);
-    var t = turnosTransicion(f.o.Estado, 'soltar', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin });
+    var t = turnosTransicion_(f.o.Estado, 'soltar', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin });
     if (!t.ok) throw new Error(t.error);
     if (_turnosTxt_(f.o.ConteoID)) throw new Error('Este turno ya tiene su REC (' + _turnosTxt_(f.o.ConteoID) + '): termine con «Crear REC».');
     var ahora = new Date();
@@ -1215,7 +1215,7 @@ function _turnoCancelarBase_(token, turnoId, motivo) {
     var conteo = _turnosTxt_(f.o.ConteoID), recCancelada = false;
     if (conteo) recCancelada = /^Cancelado/.test(_turnosEstadoREC_(conteo));
     if (conteo && f.o.Estado === TURNOS_ESTADOS.ATENCION) throw new Error('Este turno ya tiene su REC (' + conteo + '): termine con «Crear REC».');
-    var t = turnosTransicion(f.o.Estado, 'cancelar', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin, recCancelada: recCancelada });
+    var t = turnosTransicion_(f.o.Estado, 'cancelar', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin, recCancelada: recCancelada });
     if (!t.ok) throw new Error(t.error);
     var ahora = new Date();
     _turnosGuardar_(datos, f, { Estado: t.nuevo, MotivoCierre: m + ' (canceló ' + u.id + ')', AtencionFin: ahora, Actualizado: ahora,
@@ -1233,7 +1233,7 @@ function _turnosEstadoREC_(conteoId) {
 /** Turno que registra el encargado, sin QR (chofer sin celular). Serie aparte: M1, M2… por almacén y día. */
 function turnoRegistrarManual(token, almacen, datos) {
   var u = _turnosSesion_(token), alm = _turnosExigirAlmacen_(u, almacen);
-  var v = turnosValidarRegistro(datos);
+  var v = turnosValidarRegistro_(datos);
   if (Object.keys(v.errores).length) return { ok: false, errores: v.errores };
   return _turnosConBloqueo_(function () {
     var hoja = _turnosLeer_(), hoy = _turnosHoy_(), ahora = new Date();
@@ -1278,14 +1278,14 @@ function _turnosRecsAbiertas_(almacen, ordenes, excluir) {
 function _turnosLeerOCs_(proveedorId, almacen, excluirConteo) {
   var cfg = getDbConfig_(), pid = parseInt(proveedorId, 10);
   if (!pid) throw new Error('Elija un proveedor.');
-  var prov = ejecutarConsultaSQL_(turnosSqlProveedor(cfg.dbDpe, pid))[0];
+  var prov = ejecutarConsultaSQL_(turnosSqlProveedor_(cfg.dbDpe, pid))[0];
   if (!prov) throw new Error('El proveedor ' + pid + ' no existe en el SIC.');
-  var lineas = turnosLineasDesdeSQL(ejecutarConsultaSQL_(turnosSqlOCs(cfg.dbDpe, pid, almacen)));
+  var lineas = turnosLineasDesdeSQL_(ejecutarConsultaSQL_(turnosSqlOCs_(cfg.dbDpe, pid, almacen)));
   var ordenes = {};
   lineas.forEach(function (l) { ordenes[l.orden] = true; });
   return {
     proveedor: { id: String(pid), nombre: String(prov.Nombre || '').trim(), rnc: String(prov.RNC || '').trim() },
-    filas: turnosCalcularPendiente(lineas, _turnosRecsAbiertas_(almacen, ordenes, excluirConteo || ''))
+    filas: turnosCalcularPendiente_(lineas, _turnosRecsAbiertas_(almacen, ordenes, excluirConteo || ''))
   };
 }
 
@@ -1308,7 +1308,7 @@ function turnoOCs(token, turnoId, proveedorId, meses) {
   _turnosTomado_(f, u);
   var m = Math.max(1, Math.min(240, parseInt(meses, 10) || 1));
   var info = _turnosLeerOCs_(proveedorId, alm, _turnosTxt_(f.o.ConteoID));
-  var hoy = _turnosHoy_(), r = turnosOCsDesde(info.filas, turnosRestarMeses(hoy, m), hoy);
+  var hoy = _turnosHoy_(), r = turnosOCsDesde_(info.filas, turnosRestarMeses_(hoy, m), hoy);
   return { proveedor: info.proveedor, ocs: r.ocs, masAntiguas: r.masAntiguas, desde: r.desde, meses: m };
 }
 
@@ -1333,11 +1333,11 @@ function turnoCrearREC(token, turnoId, sel) {
     var conteoId = _turnosTxt_(f.o.ConteoID);
     if (conteoId && f.o.Estado !== TURNOS_ESTADOS.ATENCION) return { ok: true, conteoId: conteoId, yaExistia: true };
     if (!conteoId || _turnosTxt_(f.o.AtendidoPor) !== u.id) {
-      var tr = turnosTransicion(f.o.Estado, 'crearREC', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin });
+      var tr = turnosTransicion_(f.o.Estado, 'crearREC', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin });
       if (!tr.ok) throw new Error(tr.error);
     }
 
-    var clave = turnosClaveDuplicado(info.proveedor.rnc, info.proveedor.id, _turnosTxt_(f.o.FacturaProveedor));
+    var clave = turnosClaveDuplicado_(info.proveedor.rnc, info.proveedor.id, _turnosTxt_(f.o.FacturaProveedor));
     var dup = datos.filas.filter(function (x) {
       return String(x.o.TurnoID) !== String(f.o.TurnoID) && String(x.o.ClaveDuplicado) === clave && x.o.Estado !== TURNOS_ESTADOS.CANCELADO;
     })[0];
@@ -1347,10 +1347,10 @@ function turnoCrearREC(token, turnoId, sel) {
                ' (turno ' + d.numero + ' del ' + d.fechaTurno + ', ' + d.estado + (d.conteoId ? ', ' + d.conteoId : '') + ').', duplicado: d };
     }
 
-    var armado = turnosArmarItemsREC(info.filas, sel);
+    var armado = turnosArmarItemsREC_(info.filas, sel);
     if (armado.errores.length) throw new Error(armado.errores.join(' '));
     var ahora = new Date();
-    var referencia = turnosReferenciaREC(info.proveedor.nombre, Utilities.formatDate(ahora, SCRIPT_TIMEZONE, 'dd/MM'));
+    var referencia = turnosReferenciaREC_(info.proveedor.nombre, Utilities.formatDate(ahora, SCRIPT_TIMEZONE, 'dd/MM'));
 
     if (!conteoId) {
       var r = crearTareaConteo_('Recepcion', referencia, armado.items, alm, u.id);
@@ -1372,7 +1372,7 @@ function turnoCrearREC(token, turnoId, sel) {
                                 ProveedorRNC: info.proveedor.rnc, ClaveDuplicado: clave, OC_JSON: JSON.stringify(ocs),
                                 Productos_JSON: JSON.stringify(armado.productos), AtencionFin: fin, Actualizado: fin });
     SpreadsheetApp.flush();
-    return { ok: true, conteoId: conteoId, referencia: referencia, _o: f.o, _hora: fin, _tamano: turnosTamanoREC(armado.items) };
+    return { ok: true, conteoId: conteoId, referencia: referencia, _o: f.o, _hora: fin, _tamano: turnosTamanoREC_(armado.items) };
   });
   if (res._o) {
     _turnosAvisar_(res._o, 'atendido', res._hora, u.id, { proveedorId: info.proveedor.id, proveedorNombre: info.proveedor.nombre,
@@ -1386,7 +1386,7 @@ function turnoCrearREC(token, turnoId, sel) {
 function _turnosCompletarREC_(conteoId, o, comentarios) {
   var ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues();
   var llegada = _turnosFecha_(o.HoraLlegada);
-  var transporte = turnosTransporteDatos({
+  var transporte = turnosTransporteDatos_({
     turnoId: String(o.TurnoID), placa: _turnosTxt_(o.Placa), placaMotivo: String(o.PlacaMotivo || ''), chofer: String(o.Chofer || ''),
     factura: _turnosTxt_(o.FacturaProveedor), fotos: _turnosJSON_(o.Fotos, [])
   }, llegada ? Utilities.formatDate(llegada, SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm') : '');
@@ -1415,7 +1415,7 @@ function turnoRechazarSinOC(token, turnoId, nota) {
     _turnosExigirAlmacen_(u, f.o.Almacen);
     _turnosExigirModoWms_(f.o);
     if (_turnosTxt_(f.o.ConteoID)) throw new Error('Este turno ya tiene su REC (' + _turnosTxt_(f.o.ConteoID) + ').');
-    var t = turnosTransicion(f.o.Estado, 'rechazar', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin });
+    var t = turnosTransicion_(f.o.Estado, 'rechazar', { usuarioId: u.id, atendidoPor: _turnosTxt_(f.o.AtendidoPor), esAdmin: u.esAdmin });
     if (!t.ok) throw new Error(t.error);
     var ahora = new Date();
     _turnosGuardar_(datos, f, { Estado: t.nuevo, MotivoCierre: String(nota || '').trim() || 'Llegó sin OC', AtencionFin: ahora, Actualizado: ahora });
@@ -1424,7 +1424,7 @@ function turnoRechazarSinOC(token, turnoId, nota) {
   });
   _turnosAvisar_(o, 'rechazado', _turnosFecha_(o.AtencionFin) || new Date(), u.id);
   var alm = _turnosTxt_(o.Almacen);
-  var dest = turnosDestinatariosCompras(getWmsSheet_().getSheetByName(SHEET_USUARIOS).getDataRange().getValues(), alm);
+  var dest = turnosDestinatariosCompras_(getWmsSheet_().getSheetByName(SHEET_USUARIOS).getDataRange().getValues(), alm);
   if (!dest.length) {
     return { ok: true, correos: 0, aviso: 'El rechazo quedó registrado, pero no hay usuarios COMPRAS activos con el almacén ' + alm + ': no se envió correo.' };
   }
@@ -1454,7 +1454,7 @@ function _turnosDeRECs_() {
   if (!sh || sh.getLastRow() < 2) return {};
   var v = sh.getDataRange().getValues(), enc = v[0].map(String), mapa = {};
   for (var i = 1; i < v.length; i++) {
-    var o = turnosFilaAObjeto(enc, v[i]), c = _turnosTxt_(o.ConteoID);
+    var o = turnosFilaAObjeto_(enc, v[i]), c = _turnosTxt_(o.ConteoID);
     if (!c) continue;
     var ll = _turnosFecha_(o.HoraLlegada), sal = _turnosFecha_(o.HoraSalida);
     mapa[c] = { turnoId: String(o.TurnoID), numero: _turnosTxt_(o.NumeroTurno), origen: String(o.Origen || ''),
@@ -1484,14 +1484,14 @@ function turnosOcsImprimibles(token, almacen, q) {
   var texto = String(q || '').replace(/\s+/g, ' ').trim();
   if (texto.length < 3 && !/^\d+$/.test(texto)) return { ocs: [], sinEnlaces: false };
   var cfg = getDbConfig_();
-  var lineas = turnosLineasDesdeSQL(ejecutarConsultaSQL_(turnosSqlOCsAbiertas(cfg.dbDpe, alm, turnosRestarDias(_turnosHoy_(), 120))));
+  var lineas = turnosLineasDesdeSQL_(ejecutarConsultaSQL_(turnosSqlOCsAbiertas_(cfg.dbDpe, alm, turnosRestarDias_(_turnosHoy_(), 120))));
   var enlaces = _turnosOcEnlaces_(alm);
-  return { ocs: turnosOcsParaImprimir(lineas, enlaces, texto, 40), sinEnlaces: !Object.keys(enlaces).length };
+  return { ocs: turnosOcsParaImprimir_(lineas, enlaces, texto, 40), sinEnlaces: !Object.keys(enlaces).length };
 }
 
 /**
  * 29/10: {orden: url} de WMS_OC_Enlaces para un almacén (reimprimir da el mismo QR; el servicio ya no manda la lista).
- * 30/10: la dirección guardada lleva la IP de cuando nació; se le pone el origen del TURNOS_URL actual (turnosEnlaceConBase),
+ * 30/10: la dirección guardada lleva la IP de cuando nació; se le pone el origen del TURNOS_URL actual (turnosEnlaceConBase_),
  * así un cambio de IP de la PC no obliga a revocar los QR: solo a reimprimir.
  */
 function _turnosOcEnlaces_(almacen) {
@@ -1499,7 +1499,7 @@ function _turnosOcEnlaces_(almacen) {
   if (!sh || sh.getLastRow() < 2) return out;
   var pr = _turnosProps_(), base = pr.urlServicio || pr.url;          // 30/10: primero la que manda el servicio; si no ha llegado, TURNOS_URL
   var v = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
-  for (var i = 0; i < v.length; i++) if (String(v[i][1]) === String(almacen) && v[i][2]) out[String(v[i][0])] = turnosEnlaceConBase(String(v[i][2]), base);
+  for (var i = 0; i < v.length; i++) if (String(v[i][1]) === String(almacen) && v[i][2]) out[String(v[i][0])] = turnosEnlaceConBase_(String(v[i][2]), base);
   return out;
 }
 
@@ -1512,7 +1512,7 @@ function _turnosAplicarOcEnlace_(c) {
     sh = ss.insertSheet('WMS_OC_Enlaces');
     sh.getRange(1, 1, 1, TURNOS_OC_ENLACES_COLUMNAS.length).setValues([TURNOS_OC_ENLACES_COLUMNAS.slice()]);
   }
-  var valores = turnosFilaOcEnlace(c), n = sh.getLastRow();
+  var valores = turnosFilaOcEnlace_(c), n = sh.getLastRow();
   if (n >= 2) {
     var ids = sh.getRange(2, 1, n - 1, 2).getValues();
     for (var i = 0; i < ids.length; i++) {

@@ -308,7 +308,7 @@ function obtenerMisConteos(usuarioId, almacenFiltro, filtroTiempo) {
   const dataDetalle = (shD && shD.getLastRow() > 1) ? shD.getDataRange().getDisplayValues() : [];
   // Corte 2, F7: las REC (y sus recuentos) que lleva el servicio de recepción se marcan y se abren en solo lectura.
   const mapaServicio = (typeof _turnosDeRECs_ === 'function') ? _turnosDeRECs_() : {};
-  const esDelServicio = (id) => (typeof turnosRaizServicio === 'function') ? turnosRaizServicio(id, mapaServicio, dataHeader) : false;
+  const esDelServicio = (id) => (typeof turnosRaizServicio_ === 'function') ? turnosRaizServicio_(id, mapaServicio, dataHeader) : false;
 
   const esAdmin = (String(usuarioId).toLowerCase() === 'admin');
   const permisosAlmacen = esAdmin ? [] : getPermisosUsuario_(usuarioId);
