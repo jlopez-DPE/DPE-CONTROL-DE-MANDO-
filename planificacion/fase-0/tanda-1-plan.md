@@ -154,6 +154,9 @@ entrada es `doGet`, que solo sirve la página.
 
   Ninguna página cambia, salvo un renglón de `JS_Monitor.html` (el Kárdex entra por la puerta de los reportes).
 - **Cómo volver atrás en el original:** `tanda-1-volver-atras.md` (borrador; se confirma con las dos fotos).
+- **La prueba dentro del clon** va anotada en `tanda-1-resultados.md`. Al 26/11: la consola sin sesión, 31 de 31; las 13
+  pantallas y los 31 reportes abren como Admin; y la prueba del disparador contestó que **sí**: un disparador creado
+  por código puede llamar a una función privada.
 - **La prueba del disparador (cambio 8)** contesta si un disparador creado por código puede llamar a una función
   privada. Falta la otra mitad, que es la que le importa al original (allí los disparadores se crean a mano en el
   editor, porque no trae el permiso para crearlos por código): si el editor ofrece una función terminada en «_» al

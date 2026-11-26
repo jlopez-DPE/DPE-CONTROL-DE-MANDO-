@@ -62,9 +62,13 @@ pública pida una sesión viva).
 - **En el clon hay tres funciones de menú que el original no tiene** (`prepararClon`, `anonimizarUsuarios`,
   `olvidarOrigenDelClon`). Son públicas. **Decidido el 26/11 (mediodía): llevan guardia antes de que alguien más entre al
   clon.**
+- **Un disparador creado por código sí puede llamar a una función privada** (probado en el clon el 26/11/2026: pedido a
+  las 12:04:43, corrió a los 89 segundos con el sobre de un disparador de verdad). Donde el proyecto puede crear sus
+  disparadores por código, las funciones de disparador se pueden renombrar con «_» y reinstalar.
 - **En el original los disparadores se crean a mano, en el editor** (no trae el permiso para crearlos por código). Lo que
   decide cómo se cierran las funciones de disparador allí es si el editor ofrece una función terminada en «_» al agregar
-  un activador. Se mira en el clon (parte 3 de la hoja de prueba de la tanda 1).
+  un activador. Se mira en el clon (parte 3 de la hoja de prueba de la tanda 1). Si no la ofrece, hay dos caminos: darle
+  al original el permiso de disparadores, o dejar el nombre y poner la guardia `_esDisparoReal_`.
 
 **Lo que la dirección no ha nombrado para la tanda 2** (sigue fuera hasta que lo diga): el envoltorio del token en el
 navegador, `FechaCierre` y `UsuarioCierre`, el contador de recuentos, los correos rotos, las claves, las fotos

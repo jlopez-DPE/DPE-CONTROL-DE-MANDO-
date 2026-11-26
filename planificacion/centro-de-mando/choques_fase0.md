@@ -315,11 +315,14 @@ entero, y por eso va aquí.
 
 - Abrir tarda 3.5 a 3.9 segundos. De eso, el Centro de mando pone 0.67 a 0.85 en el servidor.
 - Los ~2.9 segundos que quedan son de la llamada al WMS, haga lo que haga.
-- **Falta una medida: la llamada vacía** (`eco`: comprueba la sesión y contesta). Va dentro de «Cifras para el cotejo»
-  desde la versión 125 y todavía nadie la ha pegado. Con ella se sabe cuánto de esos 2.9 segundos es el piso de cualquier
-  llamada.
-- Mi sospecha, sin probar: Apps Script carga todo el código del servidor en cada llamada (1.3 MB en el original). Si el
-  `eco` da cerca de 2.9 segundos, bajar el tiempo pasa por partir o aligerar los tres archivos grandes.
+- **La llamada vacía, medida el 26/11/2026 (versión 127):** 3.7 y 3.3 segundos de ida y vuelta, con 0.7 y 0.8 en el
+  servidor (`eco`: comprueba la sesión y contesta). **El piso de cualquier llamada al clon es de unos 3 segundos**: casi
+  todo lo que tarda en abrir una portada no es del Centro de mando.
+- Mi sospecha, todavía sin probar: Apps Script carga todo el código del servidor en cada llamada (1.3 MB en el
+  original). El `eco` dio lo que la sospecha esperaba; para probarla haría falta medir el mismo `eco` en un proyecto con
+  menos código. Si es eso, bajar el tiempo pasa por partir o aligerar los tres archivos grandes.
+- **Una medida que no cuadra con la del 25/11:** el 26/11 la portada tardó 18.5 y 13.3 segundos en abrir (1.1 y 0.6 en
+  el servidor). Las dos veces fue la primera apertura después de recargar la página. Falta medirla sin recargar.
 - **La relectura de usuarios en cada llamada se queda** (dirección, 25/11): cuesta unos 0.3 segundos y evita que un
   usuario desactivado siga viendo hasta un minuto.
 - **«Cifras para el cotejo» se queda** (dirección, 25/11): solo Admin, dentro de «Mantenimiento».

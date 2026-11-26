@@ -70,13 +70,17 @@ Las pantallas, a las 12:23 p. m.; los reportes, poco después. Falta el otro rol
 | 13 | Manual | OK | | |
 | 14 | Centro de mando | OK | | Con el aviso del archivo roto: era el corte de prueba |
 
-## Parte 3 · Lo que queda por mirar — pendiente
+## Parte 3 · Lo que queda por mirar
 
 | Qué | Resultado |
 |---|---|
-| La prueba del disparador con «_» final (`cargador.prueba` en las «Cifras») | |
-| El menú del libro: «Sincronizar Maestros SQL» y «Configurar conexión SIC» preguntan antes | |
-| Activadores del clon: qué funciones hay | |
-| ¿El editor ofrece una función terminada en «_» al agregar un activador? | |
-| Una pasada del cargador del Centro de mando después del cambio | |
-| La copia a Drive de la noche del 26/11, y que el cierre la acepte | |
+| La prueba del disparador con «_» final (`cargador.prueba` en las «Cifras») | **Sí puede.** Un disparador creado por código llamó a una función privada: pedido a las 12:04:43, corrió a los 89 segundos, con el sobre de un disparador de verdad (`object:FULL`), y borró su propio disparador (26/11/2026) |
+| El menú del libro: «Sincronizar Maestros SQL» y «Configurar conexión SIC» preguntan antes | Pendiente |
+| Activadores del clon: qué funciones hay | Pendiente |
+| ¿El editor ofrece una función terminada en «_» al agregar un activador? | Pendiente. Es la otra mitad de la pregunta, y la que le importa al original |
+| Una pasada del cargador del Centro de mando después del cambio | **Sí.** Pasó a las 12:04:43 (arrancó la prueba del disparador) y siguió cada 5 minutos; a las 12:34:43, con la señal del disparador correcta |
+| La copia a Drive de la noche del 26/11, y que el cierre la acepte | Pendiente |
+
+**La prueba temporal del disparador ya contestó: se retira del clon en la siguiente subida** (`Prueba_Disparo.js`, su
+llamada en el cargador, el dato del diagnóstico, el renglón de la página y sus pruebas). En el clon queda una propiedad
+del script que ya nadie lee (`F0_PRUEBA_DISPARO`).

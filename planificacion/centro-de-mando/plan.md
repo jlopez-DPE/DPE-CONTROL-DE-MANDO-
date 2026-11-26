@@ -394,8 +394,8 @@ Segunda tanda de la dirección, con el informe de M1 en la mano. Lo que cada dec
 |---|---|---|
 | 1 | **Valoración:** el monto de un faltante es lo que costará su ajuste en el SIC. Antes de cambiar, comparar contra ajustes de verdad. Se revalora lo abierto; lo cerrado queda igual. El primer PDF y el primer mensaje lo avisan | Comparado: el SIC le pone a un ajuste el costo del maestro de artículos (`CostoUltimo`); mi propuesta (el último costo que no sea de una compra) acierta menos que el método de antes y no se usó. **Escrito, probado y apagado** (`valor.costo_fuente`): falta el visto bueno al método y a la línea de aviso. Detalle: `cierre_semanal/DICCIONARIO_DATOS.md`, sección 19 |
 | 2 | **Latido:** encenderlo; mientras la recepción esté en pausa, que no la reporte como falla | El latido ya no reporta la recepción en pausa. **No se pudo encender:** faltan el flujo de salud en n8n, sus dos valores en el `.env` y a quién avisar (`destinatarios.json`). La tarea la registra `programar_latido.ps1`, como administrador. Sección 20 del diccionario |
-| 3 | **Corte de la escritura:** jueves 26/11, en la vuelta de las 12:38 p. m., con el latido encendido; ese rato, archivo roto y dato de más de una hora | Pendiente. Sin el latido encendido el corte se ve en el WMS pero no llega ningún aviso |
-| 4 | **Tiempo de apertura:** aceptado para M1. No se quita la relectura de usuarios. La medición del tamaño del código, a `choques_fase0.md` | Hecho: sección H de [choques_fase0.md](choques_fase0.md). Falta una medida, la llamada vacía, que sale al pegar «Cifras para el cotejo» |
+| 3 | **Corte de la escritura:** jueves 26/11, en la vuelta de las 12:38 p. m., con el latido encendido; ese rato, archivo roto y dato de más de una hora | **Hecho el 26/11 sin el latido** (de 11:59 a. m. a 12:36 p. m.): las dos pruebas pasaron (ver «Cómo quedó M1»). Falta el otro corte, con el latido encendido, para ver el aviso |
+| 4 | **Tiempo de apertura:** aceptado para M1. No se quita la relectura de usuarios. La medición del tamaño del código, a `choques_fase0.md` | Hecho: sección H de [choques_fase0.md](choques_fase0.md). **La llamada vacía, medida el 26/11: 3.7 y 3.3 segundos** (0.7 y 0.8 en el servidor) |
 | 5 | **Repositorio:** revisar toda la historia antes del primer push y sacar lo que no deba ir | Revisado: `planificacion/etapa-08/revision-secretos-2026-11-25.md`. Faltan la dirección del repositorio y la firma (llegaron en blanco) |
 | 6 | **«Cifras para el cotejo»** se queda, solo Admin, en «Mantenimiento» | Así está |
 | 7 | **`WMS_Diferencias` y `WMS_OC_Enlaces`:** declararlas o excluirlas en el cierre | Excluidas (`extraer_wms.py`, `IGNORAR`) y anotadas en la tabla D de `choques_fase0.md` |
@@ -409,7 +409,7 @@ Tercera tanda de la dirección, con el informe de la tarde del 25/11.
 | 1 | **Valoración:** encenderla con el costo del maestro (`CostoUltimo`), hoy, en una vuelta distinta de la del corte | **Encendida el 26/11/2026 a las 9:59 a. m.** (`valor.costo_fuente` = `maestro`). La vuelta de las 10:24 a. m. revaloró: **la pérdida abierta quedó en RD$ 989,346** (al kárdex sería 1,048,424: −59,078, lo esperado) y el paquete del bot salió con la línea de aviso. Quedan 185 renglones abiertos de otro tipo (compras sin recibir, despachos, traslados) con el costo de la última vez que se miraron: RD$ 11 mil en total; las vueltas de media hora no los vuelven a ver |
 | 2 | **Valor del inventario:** el mismo criterio, el mismo día. Un solo costo en todo el cierre | Hecho: `dinero.valor_inventario` usa el mismo costo. Con la foto del 26/11: de RD$ 66.9 M a 61.6 M (−7.9 %); el % de merma (faltantes sin resolver sobre el inventario), de 1.94 % a 2.01 % |
 | 3 | **La línea de aviso,** con las palabras de la dirección | Hecho, palabra por palabra; la fecha y el monto se calculan al armarla. Va en el primer gerencial del día que salga, en su mensaje y, hasta entonces, en lo que contesta el bot. El pie de los gerenciales dice «SIC» |
-| 4 | **Corte:** hoy a las 12:38 p. m., aunque el latido no esté. Archivo roto y dato de más de una hora en el clon. Con el latido encendido, otro corte solo para ver el aviso | Las vueltas del 26/11 caen a :24 y :54: el corte va en las de las 12:24 y 12:54 p. m. (ver «Cómo quedó M1») |
+| 4 | **Corte:** hoy a las 12:38 p. m., aunque el latido no esté. Archivo roto y dato de más de una hora en el clon. Con el latido encendido, otro corte solo para ver el aviso | **Hecho, de 11:59 a. m. a 12:36 p. m.** (se adelantó a pedido de quien opera el WMS). Las dos pruebas pasaron dentro del clon; la vuelta de las 12:24 no publicó y el resto de la vuelta corrió normal. Ver «Cómo quedó M1». Queda el otro corte, con el latido |
 | 5 | **Repositorio:** los nombres de pila se quedan en la historia. Confirmar que no hay chats de Telegram, teléfonos ni correos de personas y que `destinatarios.json` está fuera. Después, push | Confirmado sobre 711 versiones de archivos: ningún chat (solo el de ejemplo), ningún correo ni teléfono de una persona, y `destinatarios.json` nunca estuvo en la historia. Sí están el correo y el teléfono de contacto de la empresa (`turnos/parametros/empresa.json`, decidido el 13/11). **Sin push:** la dirección del repositorio y la firma llegaron en blanco por tercera vez |
 | 6 | **La PC se suspendió la noche del 25/11:** ¿`energia_pc.ps1` lo impide con el cargador conectado? | Sí lo impide enchufada (ni por tiempo sin uso ni al cerrar la tapa), y nunca se ha corrido en esta PC. Pero esa noche no estaba enchufada: se cerró la tapa a las 7:54 p. m. con batería, y con batería el guion no cambia nada, a propósito |
 | 7 | **Latido:** los pasos en n8n y las dos variables del `.env` | Dados: `N8N_SALUD_WEBHOOK` y `N8N_SALUD_TOKEN`. Los pasos, en `cierre_semanal/n8n/README.md`, «Importarlo» |
@@ -490,10 +490,22 @@ Tercera tanda de la dirección, con el informe de la tarde del 25/11.
     guardado): 12 hojas y ninguna con reparo. `WMS_Usuarios` trae «Nivel», va al final y no trae la clave.
     `WMS_Alertas` y `WMS_KPI_Diario` no vienen en la copia. Sí vienen `WMS_Diferencias` y `WMS_OC_Enlaces`, que no son
     del Centro de mando: el cierre las ignora desde ese mismo día.
-- **Lo que falta, y solo se puede mirar dentro del clon** (lo hace quien entra como Admin: el clon solo abre con la cuenta
-  de su dueño):
-  1. Con un archivo roto y con un dato de más de una hora: que la portada se quede con lo último bueno y que avise
-     (va con el corte del jueves 26/11).
+- **El corte del 26/11/2026, dentro del clon: las dos pruebas pasaron.** Era lo último de M1 que solo se podía mirar
+  allí. No salió ningún aviso, porque el latido no está encendido.
+
+  | Hora | Qué se hizo o se vio |
+  |---|---|
+  | 11:59 a. m. | En la carpeta de publicación del clon: un tope que no deja escribir al cierre, y el archivo cambiado por su primera mitad (no es JSON) |
+  | 12:04 p. m. | Primeras cifras del clon: «el archivo llegó roto (no se puede leer)». El clon se quedó con lo último bueno, la revisión de las 11:25 a. m. (la de las 11:55 no alcanzó a leerla). Dato de hace 38 minutos: todavía no es viejo |
+  | 12:24 p. m. | La vuelta del cierre terminó «MANDO NO PUBLICÓ»: el paso del Centro de mando en 1 y los demás (carga, salud, reglas, mensaje y bot) en 0 |
+  | 12:36 p. m. | Segundas cifras: dato de hace 70 minutos, marcado como viejo, y sigue el aviso del archivo roto. En pantalla, las dos bandas: «Datos de las 11:25 a. m.; el cierre no ha publicado desde entonces.» y «El último archivo no se cargó: el archivo llegó roto (no se puede leer). Se enseña lo último bueno.» Arriba: «Revisado a las 11:25 a. m.» |
+  | 12:36 p. m. | Corte quitado: el archivo bueno de las 11:55 a. m., de vuelta, y el tope fuera. La vuelta de las 12:54 p. m. vuelve a publicar |
+
+  Las cuentas no se movieron entre las dos cifras (19 vencidos, 12 críticos vencidos, 210 de rezago): el clon enseñó
+  siempre la misma revisión.
+- **Lo que el corte dejó ver de paso: la portada tardó 18.5 y 13.3 segundos en abrir** (el servidor, 1.1 y 0.6). El
+  25/11 eran 3.5 a 3.9. Las dos veces fue la primera apertura después de recargar la página; falta medirla sin recargar
+  para saber si es solo el arranque de la página. Está en las preguntas abiertas.
 
 ## Preguntas abiertas
 
@@ -506,6 +518,9 @@ No las decido yo. Una por línea.
    Cuando esté encendido, la dirección quiere otro corte solo para ver el aviso.
 3. **El repositorio:** su dirección y la firma de los commits (tres veces han llegado en blanco). Los nombres de pila
    se quedan en la historia (decidido el 26/11).
-4. **La llamada vacía** (cuánto tarda cualquier llamada al WMS): sale al pegar otra vez «Cifras para el cotejo».
+4. **La llamada vacía ya está medida** (26/11, dos veces): 3.7 y 3.3 segundos de ida y vuelta, con 0.7 y 0.8 en el
+   servidor. Es el piso de cualquier llamada al WMS del clon. **Lo que queda abierto es otra cosa:** esas dos veces la
+   portada tardó 18.5 y 13.3 segundos en abrir, recién recargada la página. Falta una medida sin recargar (abrir tres
+   portadas seguidas y pegar las cifras) para saber si es el arranque de la página o algo más.
 
 Resueltas el 26/11: la valoración (prendida, con el costo del maestro) y el valor del inventario (el mismo costo).

@@ -50,6 +50,9 @@ cierre_semanal\.venv\Scripts\python cierre_semanal\cotejo_mando.py --cifras cifr
 - Los textos de cada caso («qué pasó», el producto, el documento) no se cotejan aquí: los cubre `banco_mando.py`.
 - La línea base no se vuelve a calcular: se compara contra su archivo. De dónde salió cada número está en
   `datos_por_vista.md`.
+- Qué hace la portada cuando el archivo llega roto o el dato tiene más de una hora no es de este cotejo: se probó dentro
+  del clon con el corte del 26/11/2026 y pasó (está en `plan.md`, «Cómo quedó M1»). Las cifras de esas dos pegadas
+  (12:04 y 12:36 p. m.) traían las mismas cuentas, porque el clon enseñó siempre la revisión de las 11:25 a. m.
 
 ## La tabla
 
