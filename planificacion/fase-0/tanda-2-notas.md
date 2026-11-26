@@ -42,5 +42,16 @@ pública pida una sesión viva).
 | Las funciones de disparador (`trigger*`: correo de la mañana y de la tarde, vencimiento) | Depende de la prueba del disparador con «_» final (cambio 8 de la tanda 1): si un disparador puede llamar a una privada, se renombran; si no, llevan la guardia `_esDisparoReal_` |
 | El resto de las funciones públicas (unas 400) | Son la tanda 2 propiamente: sesión en cada una |
 
+### Visto de paso (no se tocó: la tanda 1 no cambia lo que ve nadie)
+
+- **El Kárdex enseña el % de margen de cada venta** a cualquiera que tenga la pantalla, vea o no montos. Su respuesta no
+  trae la lista `data`, así que el quitador de montos no la toca. Hay que decidir si eso es un monto.
+- **En el clon hay tres funciones de menú que el original no tiene** (`prepararClon`, `anonimizarUsuarios`,
+  `olvidarOrigenDelClon`). Son públicas. El clon solo abre con la cuenta de su dueño, pero conviene ponerles la guardia de
+  menú cuando se cierre el resto.
+- **En el original los disparadores se crean a mano, en el editor** (no trae el permiso para crearlos por código). Lo que
+  decide cómo se cierran las funciones de disparador allí es si el editor ofrece una función terminada en «_» al agregar
+  un activador. Se mira en el clon (parte 3 de la hoja de prueba de la tanda 1).
+
 Lo que **no** es de la Fase 0 sigue fuera: `WMS_Auditoria`, los candados, `FechaCierre` y `UsuarioCierre`, el contador de
 recuentos, los correos rotos, las claves, las fotos compartidas, el acceso del web app y bajar ADMINs.
