@@ -1,6 +1,7 @@
 # Fase 0 · Segunda tanda — notas para cuando toque
 
-**Fecha:** 26/11/2026. **Estado:** apuntes. No hay plan ni visto bueno todavía: nada de esto se programa.
+**Fecha:** 26/11/2026. **Estado:** apuntes. No hay plan ni visto bueno todavía: nada de esto se programa. El plan se
+escribe después de la prueba de la tanda 1 dentro del clon.
 
 Aquí se guarda lo que la primera tanda dejó dicho o encontrado para la segunda (la de `_sesion_`: que cada función
 pública pida una sesión viva).
@@ -10,6 +11,17 @@ pública pida una sesión viva).
 1. **La sesión se renueva con cada uso.** Dura 6 horas desde la **última acción**, no desde que la persona entró.
 2. **Nadie debe quedar fuera a mitad del turno.** Cuando todas las funciones pidan sesión, una sesión vencida corta el
    trabajo: por eso la renovación va antes, o en el mismo cambio, que la exigencia.
+
+## Decidido por la dirección (26/11/2026, mediodía)
+
+1. **Lo que entra en la tanda 2:** la sesión que se renueva con el uso, `_sesion_` en todas las funciones públicas, y
+   `WMS_Auditoria` con `CasoID` y candados.
+2. **Cuándo:** después de la prueba de la tanda 1 dentro del clon (la hace esta semana quien entra como Admin).
+   **Plan primero, sin programar.**
+3. **El % de margen del Kárdex cuenta como monto:** solo lo ve quien ve montos. Va en esta tanda.
+4. **`prepararClon`, `anonimizarUsuarios` y `olvidarOrigenDelClon` necesitan guardia antes de que alguien más entre al
+   clon.** Hoy el clon solo abre con la cuenta de su dueño, y M2 se prueba así, sin piloto.
+5. **Nada sube al original hasta que el Centro de Mando esté completo.** La tanda 2, como la 1, se queda en el clon.
 
 ### Cómo está hoy (medido en el clon, versión 126 más la tanda 1)
 
@@ -45,13 +57,16 @@ pública pida una sesión viva).
 ### Visto de paso (no se tocó: la tanda 1 no cambia lo que ve nadie)
 
 - **El Kárdex enseña el % de margen de cada venta** a cualquiera que tenga la pantalla, vea o no montos. Su respuesta no
-  trae la lista `data`, así que el quitador de montos no la toca. Hay que decidir si eso es un monto.
+  trae la lista `data`, así que el quitador de montos no la toca. **Decidido el 26/11 (mediodía): cuenta como monto.**
+  Viaja en `movimientos[].margenPct` y `auditVentas`, y la pantalla lo pinta y lo exporta (`JS_Monitor.html`).
 - **En el clon hay tres funciones de menú que el original no tiene** (`prepararClon`, `anonimizarUsuarios`,
-  `olvidarOrigenDelClon`). Son públicas. El clon solo abre con la cuenta de su dueño, pero conviene ponerles la guardia de
-  menú cuando se cierre el resto.
+  `olvidarOrigenDelClon`). Son públicas. **Decidido el 26/11 (mediodía): llevan guardia antes de que alguien más entre al
+  clon.**
 - **En el original los disparadores se crean a mano, en el editor** (no trae el permiso para crearlos por código). Lo que
   decide cómo se cierran las funciones de disparador allí es si el editor ofrece una función terminada en «_» al agregar
   un activador. Se mira en el clon (parte 3 de la hoja de prueba de la tanda 1).
 
-Lo que **no** es de la Fase 0 sigue fuera: `WMS_Auditoria`, los candados, `FechaCierre` y `UsuarioCierre`, el contador de
-recuentos, los correos rotos, las claves, las fotos compartidas, el acceso del web app y bajar ADMINs.
+**Lo que la dirección no ha nombrado para la tanda 2** (sigue fuera hasta que lo diga): el envoltorio del token en el
+navegador, `FechaCierre` y `UsuarioCierre`, el contador de recuentos, los correos rotos, las claves, las fotos
+compartidas, el acceso del web app y bajar ADMINs. El envoltorio del token lo va a pedir `_sesion_` en todas las
+funciones: se pregunta al presentar el plan.

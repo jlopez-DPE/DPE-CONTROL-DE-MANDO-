@@ -15,9 +15,10 @@ columnas no mover y en qué orden subir.
 
 - **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40; versión 126 desde el 26/11) y el cierre de la
   laptop publica en cada revisión. Lo que tocó de los archivos que ya existían está en la sección F, línea por línea.
-- **Al original no ha subido nada de M1.** Sube después de la primera tanda de la Fase 0 (sección G).
+- **Al original no ha subido nada de M1, y nada sube hasta que el Centro de Mando esté completo** (decisión de la
+  dirección, 26/11/2026, mediodía). Ni M1 ni la tanda 1 de la Fase 0: las dos se quedan en el clon (sección G).
 - **La primera tanda de la Fase 0 está hecha en el repositorio** (26/11/2026, un commit por cambio; sección I). Al clon
-  sube el mismo 26/11, después del corte de prueba del Centro de mando. Al original, solo con «súbelo al original».
+  sube el mismo 26/11, después del corte de prueba del Centro de mando. El paquete del original no se arma todavía.
 - M2, M3 y M4 no están programados.
 
 ## Cómo está el código hoy
@@ -253,7 +254,9 @@ las de «Usuarios y roles».
 
 ## G. Lo que tengo pendiente de subir al original
 
-Nada de esto sube hasta que el dueño del WMS diga «súbelo al original».
+**Desde el mediodía del 26/11/2026, nada sube al original hasta que el Centro de Mando esté completo.** Y ese día,
+como siempre, solo cuando el dueño del WMS diga «súbelo al original». Lo de abajo es la lista de lo que espera; donde
+dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al Centro de Mando completo.
 
 **1. Una línea que ya podía ir (pendiente desde el 24/11):**
 

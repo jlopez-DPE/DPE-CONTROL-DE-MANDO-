@@ -4,8 +4,11 @@
 0 a 8 están hechos en el repositorio, un commit por cambio. Cómo quedó, al final de este documento.
 
 El encargo es de la dirección (26/11/2026): quitar del alcance del navegador lo más peligroso, sin cambiar lo que ve ni
-hace ningún usuario. Es lo que falta para que M1 suba al original. Desde ese día la Fase 0 la hago yo, con el dueño del
-WMS; ya no hay otra persona.
+hace ningún usuario. Desde ese día la Fase 0 la hago yo, con el dueño del WMS; ya no hay otra persona.
+
+**Nada sube al original hasta que el Centro de Mando esté completo** (decisión de la dirección, 26/11/2026, mediodía).
+La tanda 1 se queda en el clon; M1 también. El paquete del original no se arma todavía y las dos fotos del original ya
+no corren prisa. (Este plan decía que la tanda 1 era «lo que falta para que M1 suba al original»: ya no es así.)
 
 ## Lo que medí
 
@@ -84,6 +87,9 @@ completo, en `.js` y `.html`, y dice cuántas veces cambió. El mismo guion arma
 
 ## El paquete para el original
 
+**En pausa desde el 26/11/2026 (mediodía):** no se arma hasta que el Centro de Mando esté completo y la dirección lo
+ordene. Lo de abajo es cómo se armará ese día.
+
 - Sobre un `clasp pull` fresco de la versión 140, el mismo guion. Ni M1 ni el módulo de turnos.
 - La lista de archivos que cambian y una comparación archivo por archivo contra lo bajado.
 - Los pasos para volver atrás, en una pantalla, antes de subir.
@@ -123,7 +129,7 @@ entrada es `doGet`, que solo sirve la página.
 
 - **Pruebas del WMS:** 332, todas pasan (eran 311). Sobras del nombre viejo: ninguna.
 - **El guion, ensayado sobre una copia del original** (la versión 140 bajada el 24/11): los ocho cambios aplican y no
-  quedan sobras. El paquete de verdad se arma sobre una bajada fresca, cuando lleguen las dos fotos.
+  quedan sobras. El paquete de verdad se arma sobre una bajada fresca, el día que la dirección lo ordene.
 - **Las pruebas corren también sobre ese ensayo** (`WMS_DIR=<carpeta> node --test`): pasan las 14 de la Fase 0 (con el
   texto de la consola) y las de acceso, usuarios, tablero, manual y auditoría de documentos. Las únicas que no pasan son
   las de lo que el original todavía no tiene: el Centro de mando, el nivel y el módulo de turnos.
@@ -152,5 +158,8 @@ entrada es `doGet`, que solo sirve la página.
   privada. Falta la otra mitad, que es la que le importa al original (allí los disparadores se crean a mano en el
   editor, porque no trae el permiso para crearlos por código): si el editor ofrece una función terminada en «_» al
   agregar un activador. Se mira en el clon, en la parte 3 de la hoja de prueba.
-- **Lo que falta:** subir al clon, la consola y el recorrido, una corrida de cada disparador, la copia de la noche, y el
-  paquete del original con sus pasos para volver atrás.
+- **Lo que falta:** subir al clon (el mismo 26/11, después del corte de prueba), la prueba dentro del clon (las tres
+  partes; la hace esta semana quien entra al clon como Admin), una corrida de cada disparador y la copia de la noche.
+- **Lo que ya no falta por ahora:** el paquete del original y las dos fotos. Esperan a que el Centro de Mando esté
+  completo.
+- **Después de la prueba en el clon:** el plan de la tanda 2 (`tanda-2-notas.md`). Plan primero, sin programar.

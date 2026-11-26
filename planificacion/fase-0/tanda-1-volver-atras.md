@@ -1,7 +1,8 @@
 # Fase 0 · Tanda 1 — cómo volver atrás en el original
 
-**Fecha:** 26/11/2026. **Estado:** borrador; se confirma con las dos fotos del original (Activadores y «Gestionar
-implementaciones») antes de subir.
+**Fecha:** 26/11/2026. **Estado:** borrador **en pausa**. Desde el mediodía del 26/11 nada sube al original hasta que
+el Centro de Mando esté completo: el paquete no se arma todavía. Cuando toque, esto se confirma con las dos fotos del
+original (Activadores y «Gestionar implementaciones») antes de subir.
 
 La tanda 1 no cambia ninguna hoja ni ninguna columna. Volver atrás es solo volver al código de antes: no se pierde nada.
 
