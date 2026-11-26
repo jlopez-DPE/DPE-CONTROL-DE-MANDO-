@@ -85,7 +85,7 @@ var CCIERRE_DUDOSO_SIN_TEORICO = 1000;
 var CCIERRE_ABIERTOS = { 'Abierto': 1, 'Conteo Iniciado': 1 };
 var CCIERRE_CANCELADOS = { 'Cancelado': 1, 'Cancelado - No Cumplimiento': 1 };
 
-function _ccRed(n) { return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
+function _ccRed_(n) { return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
 
 /**
  * ¿El físico tecleado es creíble frente al teórico?
@@ -95,17 +95,17 @@ function _ccRed(n) { return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
  * decimales, que en estos datos abunda— convierte un físico de 0.32 en
  * «dudoso»: marcaba 83 renglones normales de 95.
  */
-function _ccDudoso(teorico, fisico) {
+function _ccDudoso_(teorico, fisico) {
   if (fisico === null || fisico === undefined) return false;
   var t = Math.max(parseFloat(teorico) || 0, 1), f = Math.abs(parseFloat(fisico) || 0);
   return f >= CCIERRE_DUDOSO_SIN_TEORICO && (f / t) >= CCIERRE_DUDOSO_VECES;
 }
-function _ccNum(v) {
+function _ccNum_(v) {
   if (v === '' || v === null || v === undefined) return null;
   var n = parseFloat(String(v).replace(/,/g, ''));
   return isNaN(n) ? null : n;
 }
-function _ccTxt(v) { return String(v === null || v === undefined ? '' : v).trim(); }
+function _ccTxt_(v) { return String(v === null || v === undefined ? '' : v).trim(); }
 
 /**
  * 'YYYY-MM-DD HH:mm:ss' de una celda de fecha, venga como Date o como texto.
@@ -117,7 +117,7 @@ function _ccTxt(v) { return String(v === null || v === undefined ? '' : v).trim(
  * Es la misma regla de `_expMomento` del Expediente, escrita aquí para que el
  * módulo no dependa de otro controlador.
  */
-function _ccMomento(v) {
+function _ccMomento_(v) {
   if (v === '' || v === null || v === undefined) return '';
   if (typeof v === 'string') {
     var m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(v.trim());
@@ -128,18 +128,18 @@ function _ccMomento(v) {
   if (typeof v.getTime === 'function') return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
   return '';
 }
-function _ccEdificio(alm) { return (String(alm) === '101' || String(alm) === '102') ? 'SEDE' : String(alm); }
-function _ccDia(f) { var p = String(f).substring(0, 10).split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
-function _ccSumar(f, n) { var d = new Date(String(f).substring(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().substring(0, 10); }
-function _ccDdMm(f) { var p = _ccTxt(f).substring(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : _ccTxt(f); }
+function _ccEdificio_(alm) { return (String(alm) === '101' || String(alm) === '102') ? 'SEDE' : String(alm); }
+function _ccDia_(f) { var p = String(f).substring(0, 10).split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
+function _ccSumar_(f, n) { var d = new Date(String(f).substring(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().substring(0, 10); }
+function _ccDdMm_(f) { var p = _ccTxt_(f).substring(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : _ccTxt_(f); }
 
 /**
  * Días hábiles entre dos fechas: el fin de semana no cuenta para un plazo.
  * El día que se cuenta es el de salida, no el de llegada: de lunes a miércoles
  * van dos (lunes y martes), y de viernes a lunes va uno (el viernes).
  */
-function _ccHabiles(a, b) {
-  var d1 = _ccDia(a), d2 = _ccDia(b), n = 0;
+function _ccHabiles_(a, b) {
+  var d1 = _ccDia_(a), d2 = _ccDia_(b), n = 0;
   for (var d = d1; d < d2; d++) {
     var dia = (d % 7 + 11) % 7;   // el día 0 del epoch fue jueves (getUTCDay = 4)
     if (dia !== 0 && dia !== 6) n++;
@@ -153,7 +153,7 @@ function _ccHabiles(a, b) {
  * meses antes del rango, y traer todos los ajustes de esos meses sería traer
  * las tomas físicas completas.
  */
-function _ccSqlAjustes(desde, hasta, config, masters) {
+function _ccSqlAjustes_(desde, hasta, config, masters) {
   var filtro = '';
   if (masters && masters.length && masters.length <= CCIERRE_MAX_MASTERS) {
     filtro = "AND COALESCE(dep.MasterID, d.ArticuloID) IN (" +
@@ -175,7 +175,7 @@ function _ccSqlAjustes(desde, hasta, config, masters) {
 }
 
 /** El master de cada código, para juntar un dependiente con el suyo. */
-function _ccSqlMasters(config) {
+function _ccSqlMasters_(config) {
   return "SELECT ArticuloID AS Art, MasterID AS Master FROM " + config.dbDpe +
          ".dbo.TinvArticulosDependientes WITH (NOLOCK)";
 }
@@ -192,12 +192,12 @@ function _ccLeerWMS() {
 
   var cab = {};
   shH.getDataRange().getValues().slice(1).forEach(function (r) {
-    var id = _ccTxt(r[0]);
+    var id = _ccTxt_(r[0]);
     if (!id) return;
-    var creado = _ccMomento(r[1]), cerro = _ccMomento(r[8]);
-    cab[id] = { id: id, creado: creado.substring(0, 10), tipo: _ccTxt(r[2]), alm: _ccTxt(r[4]),
-                estado: _ccTxt(r[5]), usuario: _ccTxt(r[6]), cierre: cerro.substring(0, 10),
-                motivo: _ccTxt(r[9]), padre: _ccTxt(r[14]),
+    var creado = _ccMomento_(r[1]), cerro = _ccMomento_(r[8]);
+    cab[id] = { id: id, creado: creado.substring(0, 10), tipo: _ccTxt_(r[2]), alm: _ccTxt_(r[4]),
+                estado: _ccTxt_(r[5]), usuario: _ccTxt_(r[6]), cierre: cerro.substring(0, 10),
+                motivo: _ccTxt_(r[9]), padre: _ccTxt_(r[14]),
                 momento: cerro || creado };
   });
   // El origen es el de la RAÍZ de la cadena: un recuento de un recuento de una
@@ -216,12 +216,12 @@ function _ccLeerWMS() {
   var lineas = [];
   if (shD && shD.getLastRow() > 1) {
     shD.getDataRange().getValues().slice(1).forEach(function (r) {
-      var c = cab[_ccTxt(r[1])];
+      var c = cab[_ccTxt_(r[1])];
       if (!c) return;
-      var contado = _ccTxt(r[8]) !== '' || _ccTxt(r[9]) !== '';
-      lineas.push({ conteo: c.id, codigo: cleanID(r[2]), producto: _ccTxt(r[3]), umb: _ccTxt(r[4]),
-                    teorico: _ccNum(r[6]), costo: _ccNum(r[7]) || 0, fisico: _ccNum(r[12]),
-                    contado: contado, diferencia: contado ? _ccNum(r[14]) : null, cab: c });
+      var contado = _ccTxt_(r[8]) !== '' || _ccTxt_(r[9]) !== '';
+      lineas.push({ conteo: c.id, codigo: cleanID(r[2]), producto: _ccTxt_(r[3]), umb: _ccTxt_(r[4]),
+                    teorico: _ccNum_(r[6]), costo: _ccNum_(r[7]) || 0, fisico: _ccNum_(r[12]),
+                    contado: contado, diferencia: contado ? _ccNum_(r[14]) : null, cab: c });
     });
   }
   return { cab: cab, lineas: lineas };
@@ -234,14 +234,14 @@ function getReporteConteosCierre_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
-  var desde = _ccTxt(filtros.fechaInicio).substring(0, 10) || _ccSumar(hoy, -30);
-  var hasta = _ccTxt(filtros.fechaFin).substring(0, 10) || hoy;
+  var desde = _ccTxt_(filtros.fechaInicio).substring(0, 10) || _ccSumar_(hoy, -30);
+  var hasta = _ccTxt_(filtros.fechaFin).substring(0, 10) || hoy;
   var avisos = [];
   if (desde > hasta) { var t = desde; desde = hasta; hasta = t; avisos.push('El rango estaba al revés: se invirtió para poder calcular.'); }
-  if (_ccDia(hasta) - _ccDia(desde) > CCIERRE_MAX_DIAS) {
-    throw new Error('El rango tiene ' + (_ccDia(hasta) - _ccDia(desde)) + ' días y el máximo es ' + CCIERRE_MAX_DIAS + '.');
+  if (_ccDia_(hasta) - _ccDia_(desde) > CCIERRE_MAX_DIAS) {
+    throw new Error('El rango tiene ' + (_ccDia_(hasta) - _ccDia_(desde)) + ' días y el máximo es ' + CCIERRE_MAX_DIAS + '.');
   }
-  var suc = _ccTxt(filtros.sucursal);
+  var suc = _ccTxt_(filtros.sucursal);
   var almacenes = suc === '101' || suc === '102' ? ['101', '102'] : suc ? [suc] : [];
 
   var wms = _ccLeerWMS();
@@ -249,7 +249,7 @@ function getReporteConteosCierre_(filtros) {
 
   // El master de cada código.
   var master = {};
-  (ejecutarConsultaSQL_(_ccSqlMasters(config)) || []).forEach(function (r) {
+  (ejecutarConsultaSQL_(_ccSqlMasters_(config)) || []).forEach(function (r) {
     master[cleanID(r.Art)] = cleanID(r.Master);
   });
   var delMaster = function (c) { return master[c] || c; };
@@ -257,7 +257,7 @@ function getReporteConteosCierre_(filtros) {
   // Los conteos CERRADOS de cada código y almacén, en orden. De aquí salen los
   // asuntos (ver abajo) y los recuentos.
   var cerrado = function (c) { return !CCIERRE_ABIERTOS[c.estado] && !CCIERRE_CANCELADOS[c.estado]; };
-  var difDe = function (l) { return l.diferencia === null ? null : _ccRed(l.diferencia); };
+  var difDe = function (l) { return l.diferencia === null ? null : _ccRed_(l.diferencia); };
   var conDif = function (l) { return Math.abs(difDe(l)) > CCIERRE_TOL; };
   var fechaDe = function (l) { return l.cab.cierre || l.cab.creado; };
   var porCodigo = {};
@@ -288,10 +288,10 @@ function getReporteConteosCierre_(filtros) {
   // hasta el último + el lag.
   var ajustes = {};
   if (claves.length) {
-    (ejecutarConsultaSQL_(_ccSqlAjustes(desdeAjustes, _ccSumar(hastaAjustes, CCIERRE_LAG), config, Object.keys(masters))) || []).forEach(function (r) {
-      var k = cleanID(r.Master) + '|' + _ccEdificio(r.Alm);
-      (ajustes[k] = ajustes[k] || []).push({ fecha: _ccTxt(r.Fecha).substring(0, 10), doc: _ccTxt(r.Doc),
-                                             clase: _ccTxt(r.Clase), cant: parseFloat(r.Cant) || 0 });
+    (ejecutarConsultaSQL_(_ccSqlAjustes_(desdeAjustes, _ccSumar_(hastaAjustes, CCIERRE_LAG), config, Object.keys(masters))) || []).forEach(function (r) {
+      var k = cleanID(r.Master) + '|' + _ccEdificio_(r.Alm);
+      (ajustes[k] = ajustes[k] || []).push({ fecha: _ccTxt_(r.Fecha).substring(0, 10), doc: _ccTxt_(r.Doc),
+                                             clase: _ccTxt_(r.Clase), cant: parseFloat(r.Cant) || 0 });
     });
   }
 
@@ -309,20 +309,20 @@ function getReporteConteosCierre_(filtros) {
    */
   var ajustesDe = function (l, dif, desdeF, hastaF, incluyeHasta) {
     var margen = Math.max(CCIERRE_MARGEN_MIN, Math.abs(dif) * CCIERRE_MARGEN_PCT);
-    var cand = (ajustes[delMaster(l.codigo) + '|' + _ccEdificio(l.cab.alm)] || []).filter(function (a) {
+    var cand = (ajustes[delMaster(l.codigo) + '|' + _ccEdificio_(l.cab.alm)] || []).filter(function (a) {
       return a.fecha >= desdeF && (!hastaF || (incluyeHasta ? a.fecha <= hastaF : a.fecha < hastaF));
     }).sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0; });
     var uno = cand.filter(function (a) { return Math.abs(a.cant - dif) <= margen; })[0];
-    if (uno) return { completo: true, docs: [uno], suma: _ccRed(uno.cant), fecha: uno.fecha, resto: 0 };
+    if (uno) return { completo: true, docs: [uno], suma: _ccRed_(uno.cant), fecha: uno.fecha, resto: 0 };
     var docs = [], suma = 0;
     for (var i = 0; i < cand.length; i++) {
       var a = cand[i];
       if (a.cant * dif <= 0 || Math.abs(suma + a.cant) > Math.abs(dif) + margen) continue;
       docs.push(a); suma += a.cant;
-      if (Math.abs(suma - dif) <= margen) return { completo: true, docs: docs, suma: _ccRed(suma), fecha: a.fecha, resto: 0 };
+      if (Math.abs(suma - dif) <= margen) return { completo: true, docs: docs, suma: _ccRed_(suma), fecha: a.fecha, resto: 0 };
     }
     if (!docs.length) return null;
-    return { completo: false, docs: docs, suma: _ccRed(suma), fecha: docs[docs.length - 1].fecha, resto: _ccRed(dif - suma) };
+    return { completo: false, docs: docs, suma: _ccRed_(suma), fecha: docs[docs.length - 1].fecha, resto: _ccRed_(dif - suma) };
   };
   var nombrarDocs = function (aj) { return aj.docs.map(function (a) { return a.doc; }).join(' + '); };
   // El de siempre: UN asiento que cuadra con la diferencia de esa fila. Con
@@ -330,7 +330,7 @@ function getReporteConteosCierre_(filtros) {
   // la diferencia, el ajuste de ese mismo día es del siguiente.
   var buscarAjuste = function (l, dif, desdeF, antesDe) {
     var margen = Math.max(CCIERRE_MARGEN_MIN, Math.abs(dif) * CCIERRE_MARGEN_PCT);
-    return (ajustes[delMaster(l.codigo) + '|' + _ccEdificio(l.cab.alm)] || []).filter(function (a) {
+    return (ajustes[delMaster(l.codigo) + '|' + _ccEdificio_(l.cab.alm)] || []).filter(function (a) {
       return a.fecha >= desdeF && (!antesDe || a.fecha < antesDe) && Math.abs(a.cant - dif) <= margen;
     }).sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; })[0] || null;
   };
@@ -392,10 +392,10 @@ function getReporteConteosCierre_(filtros) {
     // pero tampoco es cierto que «nadie lo ajustó».
     var chico = aj && !completo && !parcial ? aj : null;
     if (!aj) {
-      var sueltos = (ajustes[delMaster(def.codigo) + '|' + _ccEdificio(def.cab.alm)] || []).filter(function (a) {
+      var sueltos = (ajustes[delMaster(def.codigo) + '|' + _ccEdificio_(def.cab.alm)] || []).filter(function (a) {
         return a.fecha >= fechaDe(def) && (!finVentana || a.fecha < finVentana);
       }).sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
-      if (sueltos.length) chico = { docs: sueltos, suma: _ccRed(sueltos.reduce(function (t, a) { return t + a.cant; }, 0)),
+      if (sueltos.length) chico = { docs: sueltos, suma: _ccRed_(sueltos.reduce(function (t, a) { return t + a.cant; }, 0)),
                                     fecha: sueltos[sueltos.length - 1].fecha };
     }
     var desenlace = completo ? 'ajuste' : cerrador ? 'cuadro' : parcial ? 'parcial' : 'abierto';
@@ -447,7 +447,7 @@ function getReporteConteosCierre_(filtros) {
         var p = cad[i], dp = difDe(p);
         if (Math.abs(dp) <= CCIERRE_TOL) continue;
         var ap = buscarAjuste(p, dp, fechaDe(p), fechaDe(cad[i + 1]));
-        if (ap) previos.push(fmtDif(dp) + ' de ' + p.conteo + ' con ' + ap.doc + ' el ' + _ccDdMm(ap.fecha));
+        if (ap) previos.push(fmtDif(dp) + ' de ' + p.conteo + ' con ' + ap.doc + ' el ' + _ccDdMm_(ap.fecha));
       }
 
       // ── Como siempre: un ajuste que cuadra con ESTA fila, o un recuento ──
@@ -461,58 +461,58 @@ function getReporteConteosCierre_(filtros) {
       })[0] || null;
       var otroCuadro = !!(otro && !conDif(otro));
       // Una cadena anterior a la última medición: otro conteo lo volvió a medir.
-      var medido = esDef ? '' : 'El conteo ' + def.conteo + ' del ' + _ccDdMm(fechaDe(def)) + ' lo volvió a medir (' + fmtDif(difDef) + ')';
+      var medido = esDef ? '' : 'El conteo ' + def.conteo + ' del ' + _ccDdMm_(fechaDe(def)) + ' lo volvió a medir (' + fmtDif(difDef) + ')';
       if (propio) {
-        dias = _ccHabiles(cierre, propio.fecha); cerro_con = 'ajuste ' + propio.doc; cerro_fecha = propio.fecha;
+        dias = _ccHabiles_(cierre, propio.fecha); cerro_con = 'ajuste ' + propio.doc; cerro_fecha = propio.fecha;
         if (dias <= CCIERRE_DIAS_HABILES) {
           estado = 'AJUSTADO'; kpi.ajustado++;
-          lectura = 'El ERP lo ajustó con el ' + propio.doc + ' el ' + _ccDdMm(propio.fecha) + '.';
+          lectura = 'El ERP lo ajustó con el ' + propio.doc + ' el ' + _ccDdMm_(propio.fecha) + '.';
         } else {
           estado = 'AJUSTADO TARDE'; kpi.tarde++;
           lectura = 'El ajuste ' + propio.doc + ' cuadra, pero entró ' + dias + ' días hábiles después del cierre.';
         }
       } else if (otroCuadro) {
         estado = 'RECONTADO Y CUADRÓ'; cerro_con = otro.conteo; cerro_fecha = fechaDe(otro);
-        dias = _ccHabiles(cierre, cerro_fecha || cierre);
-        lectura = (enCadena ? 'El recuento ' : 'El conteo ') + otro.conteo + ' del ' + _ccDdMm(cerro_fecha) +
+        dias = _ccHabiles_(cierre, cerro_fecha || cierre);
+        lectura = (enCadena ? 'El recuento ' : 'El conteo ') + otro.conteo + ' del ' + _ccDdMm_(cerro_fecha) +
                   ' volvió a contarlo y cuadró: la diferencia no era de mercancía.';
         kpi.recontado++;
       // ── Lo que antes quedaba abierto: lo decide el producto ──
       } else if (desenlace === 'ajuste') {
-        dias = _ccHabiles(cierre, completo.fecha);
+        dias = _ccHabiles_(cierre, completo.fecha);
         cerro_con = 'ajuste ' + nombrarDocs(completo); cerro_fecha = completo.fecha;
         if (dias <= CCIERRE_DIAS_HABILES) {
           estado = 'AJUSTADO'; kpi.ajustado++;
-          lectura = esDef ? 'El ERP lo ajustó ' + conQue(completo) + ' el ' + _ccDdMm(completo.fecha) + '.'
-                          : medido + ' y el ERP lo ajustó ' + conQue(completo) + ' el ' + _ccDdMm(completo.fecha) + '.';
+          lectura = esDef ? 'El ERP lo ajustó ' + conQue(completo) + ' el ' + _ccDdMm_(completo.fecha) + '.'
+                          : medido + ' y el ERP lo ajustó ' + conQue(completo) + ' el ' + _ccDdMm_(completo.fecha) + '.';
         } else {
           estado = 'AJUSTADO TARDE'; kpi.tarde++;
           lectura = esDef ? 'El ajuste ' + nombrarDocs(completo) + ' cuadra, pero entró ' + dias + ' días hábiles después del cierre.'
-                          : medido + ' y el ERP lo ajustó ' + conQue(completo) + ' el ' + _ccDdMm(completo.fecha) + ', ' + dias +
+                          : medido + ' y el ERP lo ajustó ' + conQue(completo) + ' el ' + _ccDdMm_(completo.fecha) + ', ' + dias +
                             ' días hábiles después de este conteo.';
         }
       } else if (desenlace === 'cuadro') {
         estado = 'RECONTADO Y CUADRÓ'; cerro_con = cerrador.conteo; cerro_fecha = fechaDe(cerrador);
-        dias = _ccHabiles(cierre, cerro_fecha || cierre);
-        lectura = (cerrador.cab.raiz === c.raiz ? 'El recuento ' : 'El conteo ') + cerrador.conteo + ' del ' + _ccDdMm(cerro_fecha) +
+        dias = _ccHabiles_(cierre, cerro_fecha || cierre);
+        lectura = (cerrador.cab.raiz === c.raiz ? 'El recuento ' : 'El conteo ') + cerrador.conteo + ' del ' + _ccDdMm_(cerro_fecha) +
                   ' volvió a contarlo y cuadró: la diferencia no era de mercancía.';
         kpi.recontado++;
       } else if (desenlace === 'parcial') {
         estado = 'AJUSTADO EN PARTE'; cerro_con = 'ajuste ' + nombrarDocs(parcial); cerro_fecha = parcial.fecha;
-        dias = _ccHabiles(cierre, parcial.fecha); queda = parcial.resto;
+        dias = _ccHabiles_(cierre, parcial.fecha); queda = parcial.resto;
         lectura = (esDef ? '' : medido + '. ') + 'El ERP ajustó ' + fmtDif(parcial.suma) + ' de ' + fmtDif(difDef) + ' ' +
-                  conQue(parcial) + ' el ' + _ccDdMm(parcial.fecha) + ': quedan ' + fmtDif(parcial.resto) + ' sin ajustar.';
+                  conQue(parcial) + ' el ' + _ccDdMm_(parcial.fecha) + ': quedan ' + fmtDif(parcial.resto) + ' sin ajustar.';
         kpi.parcial++;
       } else if (!esDef) {
         var sig = pasos[pasos.indexOf(l) + 1];
         estado = 'RECONTADO, SIGUE'; cerro_con = sig.conteo; cerro_fecha = fechaDe(sig); queda = dif;
-        dias = _ccHabiles(cierre, cerro_fecha || cierre);
-        lectura = 'El conteo ' + sig.conteo + ' del ' + _ccDdMm(cerro_fecha) + ' lo volvió a contar y salió ' +
-                  _ccRed(difDe(sig)) + ': la diferencia sigue ahí.';
+        dias = _ccHabiles_(cierre, cerro_fecha || cierre);
+        lectura = 'El conteo ' + sig.conteo + ' del ' + _ccDdMm_(cerro_fecha) + ' lo volvió a contar y salió ' +
+                  _ccRed_(difDe(sig)) + ': la diferencia sigue ahí.';
         kpi.reincidente++;
       } else {
         estado = 'SIN CERRAR'; queda = dif;
-        lectura = chico ? 'El ERP ajustó ' + fmtDif(chico.suma) + ' ' + conQue(chico) + ' el ' + _ccDdMm(chico.fecha) +
+        lectura = chico ? 'El ERP ajustó ' + fmtDif(chico.suma) + ' ' + conQue(chico) + ' el ' + _ccDdMm_(chico.fecha) +
                           ', pero este conteo dio ' + fmtDif(difDef) + ': el ajuste no lo cubre.'
                         : 'Nadie lo ajustó en el ERP ni lo volvió a contar.';
         kpi.sin_cerrar++;
@@ -524,7 +524,7 @@ function getReporteConteosCierre_(filtros) {
       }
       if (previos.length) prefijo += 'Antes, el ERP había ajustado el ' + previos.join(' y el ') + '. ';
 
-      var dudoso = _ccDudoso(l.teorico, l.fisico);
+      var dudoso = _ccDudoso_(l.teorico, l.fisico);
       if (dudoso) { kpi.dudosos++; kpi.rd_dudoso += Math.abs(dif * l.costo); }
       var fila = {
         '01_CIERRE': cierre,
@@ -535,9 +535,9 @@ function getReporteConteosCierre_(filtros) {
         '06_CODIGO': l.codigo,
         '07_PRODUCTO': l.producto,
         '08_UMB': l.umb,
-        '09_TEORICO': l.teorico === null ? '' : _ccRed(l.teorico),
-        '10_FISICO': l.fisico === null ? '' : _ccRed(l.fisico),
-        '11_DIFERENCIA': _ccRed(dif),
+        '09_TEORICO': l.teorico === null ? '' : _ccRed_(l.teorico),
+        '10_FISICO': l.fisico === null ? '' : _ccRed_(l.fisico),
+        '11_DIFERENCIA': _ccRed_(dif),
         '12_RD$': Math.round(dif * l.costo * 100) / 100,
         '13_CIERRE_DIF': estado,
         '14_CERRO_CON': cerro_con,
@@ -550,7 +550,7 @@ function getReporteConteosCierre_(filtros) {
         '21_TRAYECTORIA': cad.length > 1 ? trayectoria : '',
         '22_VECES': cad.length,
         '23_CONTEO_RAIZ': cad[0].conteo !== l.conteo ? cad[0].conteo : '',
-        '24_QUEDA': _ccRed(queda),
+        '24_QUEDA': _ccRed_(queda),
         '25_VIGENTE': ''
       };
       fila._costo = l.costo; fila._dudoso = dudoso;
@@ -597,8 +597,8 @@ function getReporteConteosCierre_(filtros) {
   }
   if (!data.length) {
     if (!cerradosEnRango) {
-      avisos.push('Ningún conteo cerró entre el ' + _ccDdMm(desde) + ' y el ' + _ccDdMm(hasta) + '.' +
-                  (ultimoCierre ? ' El último que cerró fue ' + ultimoId + ', el ' + _ccDdMm(ultimoCierre) + '.' : ''));
+      avisos.push('Ningún conteo cerró entre el ' + _ccDdMm_(desde) + ' y el ' + _ccDdMm_(hasta) + '.' +
+                  (ultimoCierre ? ' El último que cerró fue ' + ultimoId + ', el ' + _ccDdMm_(ultimoCierre) + '.' : ''));
     } else {
       avisos.push(cerradosEnRango === 1
         ? 'El único conteo que cerró en el rango no arrojó diferencia: cuadró.'
@@ -651,12 +651,12 @@ function crearCiclicoDesdeConteosCierre(items, usuarioId, nombre) {
     //    (una por cadena de conteos) y se cuenta una vez.
     var porAlm = {}, orden = [];
     items.forEach(function (i) {
-      var codigo = cleanID(i.codigo), alm = _ccTxt(i.alm);
+      var codigo = cleanID(i.codigo), alm = _ccTxt_(i.alm);
       if (!codigo || !alm) return;
       if (!porAlm[alm]) { porAlm[alm] = { lista: [], visto: {} }; orden.push(alm); }
       if (porAlm[alm].visto[codigo]) return;
       porAlm[alm].visto[codigo] = 1;
-      porAlm[alm].lista.push({ codigo: codigo, producto: _ccTxt(i.producto), umb: _ccTxt(i.umb) || 'UNIDAD' });
+      porAlm[alm].lista.push({ codigo: codigo, producto: _ccTxt_(i.producto), umb: _ccTxt_(i.umb) || 'UNIDAD' });
     });
     if (!orden.length) return { success: false, msg: 'Ningún producto marcado trae código y almacén.' };
 
@@ -679,7 +679,7 @@ function crearCiclicoDesdeConteosCierre(items, usuarioId, nombre) {
     var shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
     var now = new Date();
     var sello = Utilities.formatDate(now, SCRIPT_TIMEZONE, 'yyyyMMdd-HHmmss');
-    var base = _ccTxt(nombre) || 'Seguimiento de conteo · sin cerrar · ' + Utilities.formatDate(now, SCRIPT_TIMEZONE, 'dd/MM/yyyy');
+    var base = _ccTxt_(nombre) || 'Seguimiento de conteo · sin cerrar · ' + Utilities.formatDate(now, SCRIPT_TIMEZONE, 'dd/MM/yyyy');
     var tareas = [];
     orden.forEach(function (alm) {
       var lista = porAlm[alm].lista;
@@ -741,8 +741,8 @@ function verificarConteosCierre() {
   var ult = filas.slice(-3);
   ult.forEach(function (r, i) {
     di('CABECERA ' + (filas.length - 2 + i) + ': id=' + r[0] +
-       ' | creado=' + tipo(r[1]) + ' «' + r[1] + '» → «' + _ccMomento(r[1]) + '»' +
-       ' | cierre=' + tipo(r[8]) + ' «' + r[8] + '» → «' + _ccMomento(r[8]) + '»' +
+       ' | creado=' + tipo(r[1]) + ' «' + r[1] + '» → «' + _ccMomento_(r[1]) + '»' +
+       ' | cierre=' + tipo(r[8]) + ' «' + r[8] + '» → «' + _ccMomento_(r[8]) + '»' +
        ' | alm=' + tipo(r[4]) + ' «' + r[4] + '»' +
        ' | estado=«' + r[5] + '»');
   });
@@ -773,7 +773,7 @@ function verificarConteosCierre() {
     deEsasEnRango++;
     if (!l.contado) return;
     contadas++;
-    var dif = l.diferencia === null ? null : _ccRed(l.diferencia);
+    var dif = l.diferencia === null ? null : _ccRed_(l.diferencia);
     if (dif !== null && Math.abs(dif) > CCIERRE_TOL) conDif++;
   });
   di('RENGLONES leídos: ' + leidas + ' | de conteos del rango: ' + deEsasEnRango +
