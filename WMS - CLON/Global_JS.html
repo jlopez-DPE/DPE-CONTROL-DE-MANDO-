@@ -73,7 +73,7 @@
             showLoader(false);
             loginListo();
             if (r && r.success) {
-                accesoEntrar(r.user);
+                accesoDespuesDeEntrar(r.user);      // entra de cero o, si la sesión había vencido, sigue donde estaba
             } else {
                 document.getElementById('loginError').innerText = (r && r.msg) || 'No se pudo entrar. Intenta de nuevo.';
                 document.getElementById('loginError').classList.remove('hidden');
@@ -180,6 +180,7 @@
         // La sesión se cierra también en el servidor: el token deja de servir.
         const tokenSesion = (currentUser && currentUser.token) || accesoToken();
         if (tokenSesion) { try { google.script.run.accesoCerrarSesion(tokenSesion); } catch (e) {} }
+        accesoSoltarReingreso();           // si había una llamada esperando la clave, se suelta: no se repite después de salir
         accesoToken('');
         if (typeof _biBorrarCacheLocal === 'function') _biBorrarCacheLocal();   // la copia del Dashboard de este navegador no queda para el siguiente
         if (typeof VistaMando !== 'undefined') VistaMando.limpiar();            // ni la portada del Centro de mando (puede traer montos)
@@ -472,7 +473,20 @@
         if(l) l.classList.toggle('hidden', _loaderCount === 0);
     }
 
-    function runGoogleScript(funcName, ...args) {
+    // ── El token y el reingreso (Fase 0, tanda 2, bloque C; 26/11/2026) ──────────────────────────────────────────────
+    //
+    // El token de la sesión lo pone AQUÍ el envoltorio, de primero, y no cada pantalla a mano. Mientras dura la migración
+    // solo se lo pone a las funciones de WMS_CON_TOKEN, que crece pantalla por pantalla (cada pantalla, un commit que se
+    // puede volver atrás solo). Cuando estén todas, la lista se borra y el token viaja en toda llamada, menos en las de
+    // antes de entrar (entrar, comprobar y cerrar la sesión, pedir el código y cambiar la clave).
+    //
+    // Si el servidor contesta «Tu sesión venció. Vuelve a entrar.», la pantalla pide la clave ENCIMA de lo que la persona
+    // estaba haciendo y, al entrar, repite la llamada. Nadie pierde su trabajo por una sesión vencida.
+    const WMS_CON_TOKEN = {};
+    const WMS_SESION_VENCIDA = 'Tu sesión venció. Vuelve a entrar.';
+    let accesoReingreso = null;      // mientras se pide la clave otra vez: {usuario, promesa, listo, falla}
+
+    function _wmsLlamar(funcName, args) {
         return new Promise((resolve, reject) => {
             google.script.run
                 .withSuccessHandler(resolve)
@@ -480,6 +494,75 @@
                 [funcName](...args);
         });
     }
+
+    function _wmsSesionVencida(err) {
+        return String((err && err.message) || err || '').indexOf(WMS_SESION_VENCIDA) >= 0;
+    }
+
+    function runGoogleScript(funcName, ...args) {
+        if (!WMS_CON_TOKEN[funcName]) return _wmsLlamar(funcName, args);
+        const conToken = () => _wmsLlamar(funcName, [(currentUser && currentUser.token) || ''].concat(args));
+        return conToken().catch(err => {
+            if (!_wmsSesionVencida(err)) throw err;
+            return accesoPedirClaveOtraVez().then(conToken);     // una sola vez: si vuelve a fallar, sale el error
+        });
+    }
+
+    // La sesión venció con la pantalla abierta: el acceso se abre encima, sin tocar la pantalla. Varias llamadas que
+    // vencen a la vez esperan el mismo reingreso.
+    function accesoPedirClaveOtraVez() {
+        if (accesoReingreso) return accesoReingreso.promesa;
+        const r = { usuario: currentUser ? String(currentUser.id) : '' };
+        r.promesa = new Promise((listo, falla) => { r.listo = listo; r.falla = falla; });
+        accesoReingreso = r;
+        accesoTextoDeEntrada(true);
+        const usuario = document.getElementById('user'), clave = document.getElementById('pass'), error = document.getElementById('loginError');
+        if (usuario && !usuario.value && r.usuario) usuario.value = r.usuario;
+        if (clave) clave.value = '';
+        if (error) error.classList.add('hidden');
+        if (typeof accesoPanel === 'function') accesoPanel('entrar');
+        showLoader(false);
+        document.getElementById('modalLogin').classList.remove('hidden');
+        return r.promesa;
+    }
+
+    // El título del acceso: el de siempre, o el del reingreso.
+    function accesoTextoDeEntrada(reingreso) {
+        const titulo = document.getElementById('loginTitulo'), sub = document.getElementById('loginSub');
+        if (titulo) titulo.innerText = reingreso ? 'Tu sesión venció' : 'Iniciar sesión';
+        if (sub) sub.innerText = reingreso ? 'Entra otra vez para seguir donde estabas. No pierdes lo que tenías abierto.' : 'Entra con tu usuario o tu correo, y tu clave.';
+    }
+
+    // Después de comprobar la clave: entrar de cero (lo de siempre) o, si era un reingreso, seguir donde estaba.
+    function accesoDespuesDeEntrar(user) {
+        if (!accesoReingreso) return accesoEntrar(user);
+        const r = accesoReingreso;
+        accesoReingreso = null;
+        accesoTextoDeEntrada(false);
+        if (currentUser && user && String(user.id) === r.usuario) {
+            // La misma persona: solo cambia el token. La pantalla queda como estaba.
+            currentUser.token = user.token;
+            accesoToken(user.token);
+            const clave = document.getElementById('pass');
+            if (clave) clave.value = '';
+            document.getElementById('modalLogin').classList.add('hidden');
+            r.listo();
+            return;
+        }
+        // Entró otra persona: lo que estaba a medias era de la anterior y no se repite a su nombre. Entra de cero.
+        r.falla(new Error('Entró otra persona: lo que estaba a medias no se guardó.'));
+        accesoEntrar(user);
+    }
+
+    // Si la persona sale (o se le saca) con un reingreso pendiente, lo pendiente se suelta.
+    function accesoSoltarReingreso(motivo) {
+        if (!accesoReingreso) return;
+        const r = accesoReingreso;
+        accesoReingreso = null;
+        accesoTextoDeEntrada(false);
+        r.falla(new Error(motivo || 'Saliste del WMS: lo que estaba a medias no se guardó.'));
+    }
+    // ── fin del token y el reingreso ──────────────────────────────────────────────────────────────────────────────
 
     // Helpers de Formato para todo el sistema
     const formatNumber = (num) => new Intl.NumberFormat('en-US').format(num);
