@@ -424,6 +424,28 @@ def main():
                 print("   %s: se llama a %s (%d) y no está definida" % (arch, n, k))
             raise Alto("hay llamadas a funciones privadas que no existen")
         print("sobras: ninguna (toda función privada que se llama está definida)")
+        # Y sobre el texto crudo, sin mirar zonas: de las que ya son privadas no debe quedar NI UNA mención del nombre
+        # viejo, ni en comillas ni en páginas. Solo se queda la llave del module.exports de Turnos_Logica.js.
+        if ESPERADO.exists():
+            esperado = json.loads(leer(ESPERADO))
+            textos = dict(js)
+            textos.update({p.name: leer(p) for p in sorted(carpeta.glob("*.html"))})
+            hechas = [n for n in esperado if (n + "_") in definidas and n not in definidas]
+            quedan, llaves = Counter(), 0
+            if hechas:
+                pal = re.compile(r"(?<![%s])(%s)(?![%s])" % (ID, "|".join(re.escape(n) for n in sorted(hechas, key=len, reverse=True)), ID))
+                for arch, t in textos.items():
+                    for m in pal.finditer(t):
+                        if arch == "Turnos_Logica.js" and re.match(r"\s*:\s*%s_(?![%s])" % (re.escape(m.group(1)), ID), t[m.end():m.end() + len(m.group(1)) + 6]):
+                            llaves += 1
+                            continue
+                        quedan[(arch, m.group(1))] += 1
+            if quedan:
+                for (arch, n), k in sorted(quedan.items())[:40]:
+                    print("   %s: queda el nombre viejo %s (%d)" % (arch, n, k))
+                raise Alto("quedan menciones del nombre viejo de funciones que ya son privadas")
+            print("nombres viejos: ninguna mención de las %d ya privadas (se quedan %d llaves del export de Turnos_Logica.js; siguen públicas %d)"
+                  % (len(hechas), llaves, sum(1 for n in esperado if n in definidas)))
         return
 
     res = medir(carpeta)

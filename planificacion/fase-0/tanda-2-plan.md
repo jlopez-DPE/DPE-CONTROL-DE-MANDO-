@@ -249,3 +249,32 @@ abrirlo.
 - **Pruebas del WMS:** 333, todas pasan. Las comprobaciones de pantallas (auditoría, expediente, packing y Centro de
   mando), también.
 - **Falta:** la prueba dentro del clon y medir cuánto tarda ahora una llamada (sale en las «Cifras para el cotejo»).
+
+### Bloque B — hecho en el repositorio (26/11/2026, 2:38 p. m.). Al clon sube cuando el bloque A esté probado allí
+
+**451 funciones internas ya son privadas.** El navegador podía llamar a 573 funciones del clon; ahora, a 122.
+
+| Qué | Cuántas | Cómo |
+|---|---|---|
+| Limpias (una definición y solo llamadas) | 351 | El guion, archivo por archivo: 25 commits |
+| Dudosas, revisadas una por una | 86 | 15 commits. Eran: comprobaciones `typeof nombre === 'function'`, funciones pasadas como valor (`map`, `forEach`), llamadas dentro de plantillas de correo (`formatNum`), textos de registro, dos definiciones repetidas (`formatDateISO`, `formatNum`) y el `module.exports` de `Turnos_Logica.js` (55) |
+| Pruebas `TEST_*` y código que nadie usa | 14 | 11 commits. Decisión 6: privadas, no borradas |
+| **Total** | **451** | Un commit por archivo; las 333 pruebas pasan en cada uno |
+
+- **El guion:** `aplicar_tanda2_b.py`. Lo medido al empezar quedó congelado en `tanda2_b_esperado.json`; antes de escribir
+  compara cada nombre con eso y se detiene si una cuenta no da. Nunca se detuvo.
+- **La comprobación que no depende del guion:** sobre el texto crudo de todo el clon (código, comentarios, comillas y
+  páginas) no queda ni una mención del nombre viejo de ninguna de las 451. Solo se quedan, a propósito, las 55 llaves del
+  `module.exports` de `Turnos_Logica.js`: las usan las pruebas en Node.
+- **De paso se cerraron tres puertas que no se veían:** `crearTareaInventarioGeneral` (creaba un conteo sin sesión y
+  nadie la usaba), `getDashboardKPIs` (la entrada vieja del tablero) e `iaEstadoWMS`.
+- **Quedan públicas 13 internas: las que se corren a mano desde el editor.** Van al bloque D, con guardia:
+  `instalarTriggers`, `instalarDisparadorExportacion`, `quitarDisparadorExportacion`, `verificarExportador`,
+  `verificarConexionSIC`, `verificarConteosCierre`, `probarNuevoWebService`, `iaConfigurarKey_DESDE_EDITOR`,
+  `turnosSincronizarDisparador`, `turnosProbarProveedores`, `turnosProbarRecogida`, `turnosLimpiarPruebasVer` y
+  `turnosLimpiarPruebasBorrar`.
+- **Un cuidado para el día del original:** `ejecutarReporteSemanalAutomatico` no la llama nadie y por el nombre pudo ser
+  de un activador puesto a mano. En el clon no lo es. Antes de subir algo al original hay que mirar su lista de
+  Activadores contra las funciones que cambiaron de nombre.
+- **Fuera del WMS nadie las llama.** Varios programas del cierre nombran funciones del WMS, pero en sus comentarios (son
+  su espejo en Python); la carpeta «16-Recepción y Conteo Cíclicos» es una copia vieja que no se toca.
