@@ -425,7 +425,7 @@ function _recepFilas(r, desde, hasta, hoy, primera) {
 
 function getReporteAuditoriaRecepciones(filtros) {
   filtros = filtros || {};
-  var config = getDbConfig();
+  var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
   var hasta = _recepFecha(filtros.fechaFin) || hoy, desde = _recepFecha(filtros.fechaInicio) || _recepSumarDias(hasta, -30);
   if (hasta < desde) { var tmp = desde; desde = hasta; hasta = tmp; }

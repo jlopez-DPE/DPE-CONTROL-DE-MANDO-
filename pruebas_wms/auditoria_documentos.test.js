@@ -84,7 +84,7 @@ function sicFalso(mundo) {
 function reporte(mundo) {
   const ctx = vm.createContext({
     ejecutarConsultaSQL_: sicFalso(mundo),
-    getDbConfig: () => ({ dbDpe: 'DPE_DB', dbSic: 'OPT_DB' }),
+    getDbConfig_: () => ({ dbDpe: 'DPE_DB', dbSic: 'OPT_DB' }),
     SCRIPT_TIMEZONE: 'America/Santo_Domingo',
     Utilities: { formatDate: () => '2026-11-11' }
   });

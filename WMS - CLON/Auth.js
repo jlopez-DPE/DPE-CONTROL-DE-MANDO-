@@ -485,7 +485,7 @@ function _accesoFichas_() {
   if (guardado && guardado.fichas) return guardado;
   var r = { fichas: [], fallas: [], detalle: '' }, empresas = [];
   try {
-    var cfg = getDbConfig();
+    var cfg = getDbConfig_();
     empresas = [['DPE', cfg.dbDpe], ['OPT', cfg.dbSic]];
   } catch (e) {
     r.fallas = ['DPE', 'OPT'];

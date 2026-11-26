@@ -878,7 +878,7 @@ function generarHtmlCalidadABC(data, sucursal, titulo, alertaOpcional) {
  * @param {string} almacenId - ID del almacén a filtrar (ej. '101'). Si es null/undefined, incluye todos.
  */
 function generarYEnviarReporteSemanalConteos(semana, anio, almacenId) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   const ss = getWmsSheet();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   const shD = ss.getSheetByName('WMS_Conteos_Detalle');

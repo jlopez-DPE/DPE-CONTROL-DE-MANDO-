@@ -297,7 +297,7 @@ function obtenerDetalleConteo(conteoId) {
 function getDependientesDeMasters(masterIds) {
   if (!masterIds || masterIds.length === 0) return {};
 
-  const config = getDbConfig();
+  const config = getDbConfig_();
   const map = {};
 
   try {
@@ -333,7 +333,7 @@ function getDependientesDeMasters(masterIds) {
 
 function getDatosArticulosBatch(ids, suc) {
   if (!ids || ids.length === 0) return {};
-  const config = getDbConfig();
+  const config = getDbConfig_();
   const res = {};
 
   try {
@@ -434,7 +434,7 @@ function registrarImpresionConteo(conteoId, responsable, usuarioId) {
   }
 
   try {
-    const config = getDbConfig();
+    const config = getDbConfig_();
     const emailDestino = config.emailRecipients;
     if (emailDestino) {
       MailApp.sendEmail({
@@ -452,7 +452,7 @@ function registrarImpresionConteo(conteoId, responsable, usuarioId) {
 
 function getStocksBatch(ids, almacenTarget) {
   if (!ids || ids.length === 0) return {};
-  const config = getDbConfig();
+  const config = getDbConfig_();
   const res = {};
 
   try {
@@ -789,7 +789,7 @@ function crearTareaRecuentoInterno(padreId, itemsDiff, uid, suc) {
 }
 
 function crearTareaInventarioGeneral(almacen, descripcion, usuarioId) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const almacenSafe = parseInt(almacen) || 0;
 

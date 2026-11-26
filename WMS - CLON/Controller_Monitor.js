@@ -112,7 +112,7 @@ function getTrazabilidadJerarquica(filtros) {
 
 // --- 2. DASHBOARD DE CALIDAD (FUGAS ABC) ---
 function getDashboardCalidad(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   const mapItems = {};
   const monthlyTrend = {};
 
@@ -337,7 +337,7 @@ function getDashboardCalidad(filtros) {
 
 // --- 3. KARDEX PRODUCTO (AUDITORÍA AVANZADA + RESÚMENES) ---
 function getReporteKardex(sku, sucursal, fechaInicio, fechaFin) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
 
   const skuSafe = String(sku).replace(/['";]/g, '').trim();
   const sucSafe = parseInt(sucursal) || 101;
@@ -585,7 +585,7 @@ function getReporteKardex(sku, sucursal, fechaInicio, fechaFin) {
 // --- 4. BUSCADOR SQL (FILTRO MASTER) ---
 function buscarProductosSQL(texto) {
   if (!texto || texto.length < 3) return [];
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const cleanTxt = texto.replace(/['";]/g, '');
 

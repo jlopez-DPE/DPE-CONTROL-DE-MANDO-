@@ -541,7 +541,7 @@ function turnosPublicarProveedores() {
   cache.put('turnos_publicando', String(Date.now()), 300);
   var res = { listas: 0, almacenes: {}, errores: [] };
   try {
-    var tr = _turnosTransporte_(p), cfg = getDbConfig(), hoy = _turnosHoy_(), generado = ahora.toISOString();
+    var tr = _turnosTransporte_(p), cfg = getDbConfig_(), hoy = _turnosHoy_(), generado = ahora.toISOString();
     var ventanas = _turnosJSON_(cache.get('turnos_ventanas'), null), desde = turnosRestarDias(hoy, TURNOS_ESPERADAS_DIAS);
     TURNOS_ALMACENES.forEach(function (alm) {
       var t0 = Date.now(), medida = {};
@@ -1284,7 +1284,7 @@ function _turnosRecsAbiertas_(almacen, ordenes, excluir) {
 }
 
 function _turnosLeerOCs_(proveedorId, almacen, excluirConteo) {
-  var cfg = getDbConfig(), pid = parseInt(proveedorId, 10);
+  var cfg = getDbConfig_(), pid = parseInt(proveedorId, 10);
   if (!pid) throw new Error('Elija un proveedor.');
   var prov = ejecutarConsultaSQL_(turnosSqlProveedor(cfg.dbDpe, pid))[0];
   if (!prov) throw new Error('El proveedor ' + pid + ' no existe en el SIC.');
@@ -1491,7 +1491,7 @@ function turnosOcsImprimibles(token, almacen, q) {
   var u = _turnosSesion_(token), alm = _turnosExigirAlmacen_(u, almacen);
   var texto = String(q || '').replace(/\s+/g, ' ').trim();
   if (texto.length < 3 && !/^\d+$/.test(texto)) return { ocs: [], sinEnlaces: false };
-  var cfg = getDbConfig();
+  var cfg = getDbConfig_();
   var lineas = turnosLineasDesdeSQL(ejecutarConsultaSQL_(turnosSqlOCsAbiertas(cfg.dbDpe, alm, turnosRestarDias(_turnosHoy_(), 120))));
   var enlaces = _turnosOcEnlaces_(alm);
   return { ocs: turnosOcsParaImprimir(lineas, enlaces, texto, 40), sinEnlaces: !Object.keys(enlaces).length };

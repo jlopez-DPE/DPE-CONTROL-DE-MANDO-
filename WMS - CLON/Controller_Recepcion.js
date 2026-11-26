@@ -39,7 +39,7 @@ function getOrdenesPendientes(idOrigen, sucursalDestino) {
  */
 
 function getTrasladosEntrantes(sucursalDestino, sucursalOrigenFiltro) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
 
   try {
     const sucDestinoSafe = parseInt(sucursalDestino) || 0;
@@ -95,7 +95,7 @@ function getTrasladosEntrantes(sucursalDestino, sucursalOrigenFiltro) {
  */
 
 function getOrdenesCompraSQL(pid, suc) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
 
   try {
     // BLINDAJE: El ID del proveedor en SQL es un INT, no un VARCHAR. 
@@ -229,7 +229,7 @@ function enviarReporteTransito(sucursalId, emailOpcional) {
 
 // Helper interno para reporte tránsito
 function getReporteTransitoGlobal(sucursalId) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
 
   try {
     const sucSafe = parseInt(sucursalId) || 0;

@@ -46,7 +46,7 @@ const ALMACENES_STOCK = [101, 102, 202, 203, 301];
  * filtrado fino se hace en memoria para no repetir viajes al Web Service.
  */
 function getCatalogoProductosLive_() {
-  const config = getDbConfig();
+  const config = getDbConfig_();
 
   const sumaAlmacen = ALMACENES_STOCK.map(function(alm) {
     return "SUM(CASE WHEN AlmacenID = " + alm + " THEN Exist ELSE 0 END) AS E" + alm;
@@ -408,7 +408,7 @@ function getEstadoCatalogo(forceRefresh) {
  */
 
 function getProveedoresCache() {
-  const config = getDbConfig();
+  const config = getDbConfig_();
 
   try {
     const sql = "SELECT ProveedorID, Nombre FROM " + config.dbDpe +

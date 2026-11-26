@@ -15,7 +15,7 @@ const SCRIPT_TIMEZONE = Session.getScriptTimeZone();
  * Obtiene la configuración desde Script Properties (Variables de entorno).
  * Asegúrate de crear estas propiedades en la configuración del proyecto de Apps Script.
  */
-function getDbConfig() {
+function getDbConfig_() {
   const scriptProps = PropertiesService.getScriptProperties();
   
   const config = {
@@ -44,7 +44,7 @@ function getDbConfig() {
  * @return {Array<Object>} Array de objetos {columna: valor}.
  */
 function ejecutarConsultaSQL_(sql, wsUrlOverride) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   // Por defecto usa la URL de DPE, pero permite inyectar la de Optimar si se requiere
   const url = wsUrlOverride || config.wsUrlDpe;
   const conn = config.wsConn;
@@ -194,7 +194,7 @@ function TEST_Config_And_Connection() {
   Logger.log("=== INICIANDO PRUEBA DE CONFIGURACIÓN Y CONEXIÓN ===");
   
   try {
-    const config = getDbConfig();
+    const config = getDbConfig_();
     Logger.log("✅ Propiedades de Script cargadas:");
     Logger.log("  - WS_URL_DPE: " + config.wsUrlDpe);
     Logger.log("  - WS_URL_SIC: " + config.wsUrlSic);

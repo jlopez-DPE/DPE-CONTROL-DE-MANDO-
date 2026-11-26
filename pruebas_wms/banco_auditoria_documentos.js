@@ -58,7 +58,7 @@ function ejecutarConsultaSQL_(sql) {
 const contexto = vm.createContext({
   console,
   ejecutarConsultaSQL_,
-  getDbConfig: () => ({ dbDpe: bases.dpe, dbSic: bases.opt }),
+  getDbConfig_: () => ({ dbDpe: bases.dpe, dbSic: bases.opt }),
   SCRIPT_TIMEZONE: 'America/Santo_Domingo',
   Utilities: { formatDate: () => hoy }
 });

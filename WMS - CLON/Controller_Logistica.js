@@ -470,7 +470,7 @@ function cerrarConciliacionCompras(recepcionId, conciliacionDocs, usuarioId) {
 function procesarArchivosLogistica(filesData) {
    if (!filesData || !Array.isArray(filesData) || filesData.length === 0) return [];
    
-   const config = getDbConfig();
+   const config = getDbConfig_();
    const folderId = config.folderId;
    const urls = [];
 

@@ -1680,7 +1680,7 @@ function _adocEtiquetaEfecto(e) {
  */
 function getReporteAuditoriaDocumentos(filtros) {
   filtros = filtros || {};
-  var config = getDbConfig();
+  var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
   var desde = _adocIso(filtros.fechaInicio) || _adocSumar(hoy, -ADOC.DIAS_DEFECTO);
   var hasta = _adocIso(filtros.fechaFin) || hoy;

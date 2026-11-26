@@ -561,7 +561,7 @@ function _stripDashMoney(res) {
  * RECÁLCULO COMPLETO — ejecuta todos los helpers y guarda en la hoja.
  */
 function actualizarCacheDashboard() {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   const ts     = new Date().toISOString();
   const previa = _biLeerCopia();
 

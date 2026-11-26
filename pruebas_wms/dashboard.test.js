@@ -225,7 +225,7 @@ function inventarioCon(filas) {
   const gas = servidor({ hace: null });
   const sqls = [];
   gas.sql = (sql) => { sqls.push(sql); return /GROUPING SETS/.test(sql) ? filas : sicBueno(sql); };
-  const r = JSON.parse(gas.correr('JSON.stringify(_biInventario(getDbConfig()))'));
+  const r = JSON.parse(gas.correr('JSON.stringify(_biInventario(getDbConfig_()))'));
   return { r, sqls };
 }
 const K = (alm, sem, skus, valor, cob, comp) => ({ Tipo: 'K', AlmacenID: alm, Semaforo: sem, SemMax: sem, SkuCnt: String(skus), Valor: String(valor), CobProm: String(cob), CompraSug: String(comp) });

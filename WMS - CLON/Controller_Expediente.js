@@ -3169,7 +3169,7 @@ function _expFechaISO(v) {
  */
 function getReporteExpediente(filtros) {
   filtros = filtros || {};
-  var avisos = [], config = getDbConfig();
+  var avisos = [], config = getDbConfig_();
   var vacio = function (msg) { return { kpis: {}, data: [], avisos: avisos.concat([msg]) }; };
 
   var pedido = cleanID(filtros.articuloId);

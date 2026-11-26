@@ -232,7 +232,7 @@ function _ccLeerWMS() {
  */
 function getReporteConteosCierre(filtros) {
   filtros = filtros || {};
-  var config = getDbConfig();
+  var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
   var desde = _ccTxt(filtros.fechaInicio).substring(0, 10) || _ccSumar(hoy, -30);
   var hasta = _ccTxt(filtros.fechaFin).substring(0, 10) || hoy;

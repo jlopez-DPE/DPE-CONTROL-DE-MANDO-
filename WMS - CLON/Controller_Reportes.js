@@ -31,7 +31,7 @@ const SQL_AJUSTES_MANUALES = "1, 8, 9, 15, 16, 17, 18, 19, 20, 22, 23";
  * 1. REPORTE STOCK FISICO
  */
 function getReporteStock(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
 
   try {
     const suc = String(filtros.sucursal || '').trim();
@@ -183,7 +183,7 @@ function getReporteStock(filtros) {
  * Umbrales:   Exceso > 180 días | Alto 120–180d | Normal 60–120d | Bajo/Crítico < LT
  */
 function getReporteRotacion(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const suc     = String(filtros.sucursal || '').trim();
     // Detectar modo combinado 101+102
@@ -587,7 +587,7 @@ function getReporteRotacion(filtros) {
  * 3. AUDITORÍA PACKING LIST (LOGÍSTICA INVERSA)
  */
 function getReportePackingList(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
 
   try {
     var fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().setDate(new Date().getDate()-30))).split(' ')[0];
@@ -713,7 +713,7 @@ function getReportePackingList(filtros) {
  * 4. HUESOS (INVENTARIO INMÓVIL)
  */
 function getReporteHuesos(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const dias  = parseInt(filtros.dias) || 90;
     const suc   = String(filtros.sucursal || '').trim();
@@ -858,7 +858,7 @@ function getReporteAuditoriaERP(filtros) {
  * Se elimina la búsqueda de d.UsuarioID y se inyecta 'Sistema' por defecto.
  */
 function getReporteAjustes(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date()).split(' ')[0];
     const fFin = filtros.fechaFin || fIni;
@@ -1045,7 +1045,7 @@ function getReporteERI(filtros) {
  * Usa cm.Accion para clasificar correctamente Entradas vs Salidas.
  */
 function getReporteMermaClase(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
     const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
@@ -1146,7 +1146,7 @@ function getReporteMermaClase(filtros) {
  * en la misma semana ISO (PENDIENTE = posible tránsito no recibido).
  */
 function getReporteTransito(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 90 * 24 * 3600000)).split(' ')[0];
     const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
@@ -1252,7 +1252,7 @@ function getReporteTransito(filtros) {
  * Umbral configurable vía filtros.dias (default 180 días).
  */
 function getReporteObsoletos(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const dias = parseInt(filtros.dias) || 180;
     const linea = filtros.linea ? " AND lin.Nombre = '" + filtros.linea.replace(/'/g, "''") + "'" : '';
@@ -1367,7 +1367,7 @@ function getReporteObsoletos(filtros) {
  * Default: últimos 7 días.
  */
 function getReporteKardexDiario(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
     const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
@@ -1493,7 +1493,7 @@ function getReporteKardexDiario(filtros) {
  * Default: últimas 4 semanas.
  */
 function getReporteKardexSemanal(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 28 * 24 * 3600000)).split(' ')[0];
     const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
@@ -1603,7 +1603,7 @@ function getReporteKardexSemanal(filtros) {
  * Default: últimos 7 días.
  */
 function getReporteCierresVsERP(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
 
   const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
   const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
@@ -1782,7 +1782,7 @@ function getReporteCierresVsERP(filtros) {
  * (el posteo suele ocurrir días después del cierre del conteo).
  */
 function getReporteReconciliacionConteoERP(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
     const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
@@ -1956,7 +1956,7 @@ function _reconMasterInfo(codigos, config) {
  * Consolida variantes a MasterID. UNION ALL DPE+Optimar. Columnas mensuales ENE..(mes actual).
  */
 function getReporteExposicionClase(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const hoy = new Date();
     const anio = filtros.anio ? parseInt(filtros.anio)
@@ -2126,7 +2126,7 @@ function getReporteRecepcionProveedor(filtros) {
  * Impacto siempre negativo (pérdida). Default: últimos 12 meses.
  */
 function getReporteAverias(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 365*24*3600000)).split(' ')[0];
     const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
@@ -2188,7 +2188,7 @@ function getReporteAverias(filtros) {
  * CUADRADO / PRÉSTAMO ABIERTO (prestado) / DESCUADRE (recibido de más). Default 24m.
  */
 function getReportePrestamos(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 730*24*3600000)).split(' ')[0];
     const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
@@ -2269,7 +2269,7 @@ function getReportePrestamos(filtros) {
  * DPE por defecto (el fenómeno vive en 101/202/203); si sucursal=102 usa Optimar.
  */
 function getReporteAuditMovimientos(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7*24*3600000)).split(' ')[0];
     const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
@@ -2353,7 +2353,7 @@ function getReporteAuditMovimientos(filtros) {
  * Rango por REGISTRO (MODIFICADO). Filtra anuladas. DPE por defecto (102 = Optimar).
  */
 function getReporteDevolucionesRetro(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30*24*3600000)).split(' ')[0];
     const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
@@ -2443,7 +2443,7 @@ function getReporteDevolucionesRetro(filtros) {
  * NOTA: EmpleadoID no está poblado en esta tabla → no hay atribución de usuario.
  */
 function getReporteNotasRetro(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 365*24*3600000)).split(' ')[0];
     const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
@@ -2597,7 +2597,7 @@ function _stripMoney(res) {
  * Filtros: meses (default 12), sucursal, linea, clase.
  */
 function getReporteFugaABC(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const meses = Math.min(parseInt(filtros.meses) || 12, 12);
     const suc   = String(filtros.sucursal || '').trim();
@@ -2800,7 +2800,7 @@ function getReporteFugaABC(filtros) {
  * sucursal, soloAnomalias (default: true = solo BAJO MÍNIMO/BAJO COSTO).
  */
 function getReporteAuditoriaFacturacion(filtros) {
-  const config  = getDbConfig();
+  const config  = getDbConfig_();
   try {
     const fIni    = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
     const fFin    = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
@@ -2945,7 +2945,7 @@ function getReporteAuditoriaFacturacion(filtros) {
  * Default: últimos 7 días.
  */
 function getReporteKardexDetalle(filtros) {
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
     const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
@@ -3079,7 +3079,7 @@ function getReporteKardexDetalle(filtros) {
  */
 function getReporteSeguimientoConteos(filtros) {
   filtros = filtros || {};
-  const config = getDbConfig();
+  const config = getDbConfig_();
   try {
     // ─── Rangos de fecha ───────────────────────────────────────────────
     const hoy = new Date();

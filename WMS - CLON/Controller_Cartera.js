@@ -312,7 +312,7 @@ function getReporteCarteraReincidente(filtros) {
  * artículos de cada empresa tiene subclase válida.
  */
 function _carteraLeerERP(ini, fin, almacenes, avisos) {
-  var config = getDbConfig();
+  var config = getDbConfig_();
   var desde = _carteraISO(ini), hasta = _carteraISO(fin);
   var almF = almacenes.length ? ' AND d.AlmacenID IN (' + almacenes.join(',') + ')' : '';
 

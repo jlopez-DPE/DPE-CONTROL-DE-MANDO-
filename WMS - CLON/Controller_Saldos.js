@@ -367,7 +367,7 @@ function _saldosAuditarArticulo(master, factor, almacenes, fotosWMS, hoy, config
  */
 function getReporteSaldos(filtros) {
   filtros = filtros || {};
-  var config = getDbConfig(), avisos = [];
+  var config = getDbConfig_(), avisos = [];
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
   var hasta = _saldosIso(filtros.fechaFin) || hoy, desde = _saldosIso(filtros.fechaInicio) || (hasta.substring(0, 4) + '-01-01');
   if (desde > hasta) { var t = desde; desde = hasta; hasta = t; avisos.push('El rango estaba al revés y se invirtió.'); }

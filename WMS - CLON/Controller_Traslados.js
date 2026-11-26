@@ -224,7 +224,7 @@ function _trasEntreEmpresas(rows, desde, hasta, hoy) {
  */
 function getReporteTraslados(filtros) {
   filtros = filtros || {};
-  var config = getDbConfig();
+  var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
   var desde = String(filtros.fechaInicio || '').substring(0, 10) || _trasSumar(hoy, -30);
   var hasta = String(filtros.fechaFin || '').substring(0, 10) || hoy;
