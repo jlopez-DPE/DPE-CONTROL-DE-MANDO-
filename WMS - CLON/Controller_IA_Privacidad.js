@@ -4,7 +4,7 @@
  * La capa de IA (Controller_IA.gs) nunca manda el reporte a NVIDIA: manda un
  * DIGESTO donde nada de la empresa se lee tal cual.
  *
- *  1) _iaMascara: cambia cada dato de la empresa por una FICHA local, en las
+ *  1) _iaMascara_: cambia cada dato de la empresa por una FICHA local, en las
  *     columnas y también dentro de los textos del sistema:
  *        productos → Producto-N      códigos de artículo → Art-N
  *        clases    → Clase-N         líneas y marcas     → Linea-N
@@ -17,11 +17,11 @@
  *     quita sin permiso de moneda. La leyenda (ficha → valor real) no sale del
  *     servidor: Controller_IA la usa para devolverle al usuario la respuesta con
  *     los productos, almacenes y documentos de verdad.
- *  2) _iaVerificarValores: barrera sobre VALORES. Aborta si en lo que va a salir
+ *  2) _iaVerificarValores_: barrera sobre VALORES. Aborta si en lo que va a salir
  *     queda un enlace, un correo, un NCF, un ID de conteo, un número de
  *     documento, un monto exacto, un almacén, el nombre de la empresa o un
  *     producto, clase, línea, proveedor, cliente o usuario de la leyenda.
- *  3) _iaDigestoPropio: los reportes con digesto y prompt propios (Cartera,
+ *  3) _iaDigestoPropio_: los reportes con digesto y prompt propios (Cartera,
  *     Expediente, Auditoría de Recepciones). Si el módulo no está instalado,
  *     devuelve null y el reporte sigue por el digesto genérico, que usa la
  *     misma máscara.
@@ -75,7 +75,7 @@ function _iaClaveNormal_(k) {
  * La lectura de un texto que escribió el personal, sin el texto: qué declara.
  * Usa el lector del Expediente (26 reglas) o, si no está, las familias de la Cartera.
  */
-function _iaClasificarTexto(t) {
+function _iaClasificarTexto_(t) {
   var s = String(t == null ? '' : t).trim();
   if (!s) return '';
   if (typeof _expExtraer_ === 'function') {
@@ -99,7 +99,7 @@ function _iaClasificarTexto(t) {
  * { leyenda: {} } comparte la leyenda; { nombres: [] } reemplaza la lista de
  * personas de la hoja de usuarios.
  */
-function _iaMascara(opciones) {
+function _iaMascara_(opciones) {
   opciones = opciones || {};
   var leyenda = opciones.leyenda || {};
   var conDinero = opciones.conDinero !== false;
@@ -292,7 +292,7 @@ function _iaMascara(opciones) {
     var nombre = clave(/cliente/.test(kl) ? String(k).replace(/clientes?/gi, 'contraparte') : k);
     if (v === null || v === undefined || v === '') return [nombre, v];
     if (IA_CLAVE_LIBRE.test(kl)) {
-      var lee = Array.isArray(v) ? v.map(_iaClasificarTexto).join(' · ') : (typeof v === 'object' ? '' : _iaClasificarTexto(v));
+      var lee = Array.isArray(v) ? v.map(_iaClasificarTexto_).join(' · ') : (typeof v === 'object' ? '' : _iaClasificarTexto_(v));
       return lee ? [nombre + '_lee', lee] : null;
     }
     if (IA_CLAVE_ALMACEN.test(kl) && (Array.isArray(v) || typeof v !== 'object')) return [nombre, almacen(v)];
@@ -394,7 +394,7 @@ var IA_VALORES_PROHIBIDOS = [
  * BARRERA sobre valores: aborta antes de llamar a la IA. El mensaje dice qué y
  * dónde, nunca el valor.
  */
-function _iaVerificarValores(obj, leyenda) {
+function _iaVerificarValores_(obj, leyenda) {
   var almacenes = IA_ALMACENES.slice();
   var nombres = [];
   Object.keys(leyenda || {}).forEach(function (t) {
@@ -434,7 +434,7 @@ function _iaVerificarValores(obj, leyenda) {
  * Los reportes que arman su propio digesto y su propio prompt. Devuelve
  * { digesto, leyenda, system, user } o null si el tipo no tiene uno instalado.
  */
-function _iaDigestoPropio(tipo, kpis, data, extra, opciones) {
+function _iaDigestoPropio_(tipo, kpis, data, extra, opciones) {
   var dg = null, pr = null;
   if (tipo === 'cartera' && typeof _carteraDigestoIA_ === 'function') {
     dg = _carteraDigestoIA_(kpis, data, opciones);

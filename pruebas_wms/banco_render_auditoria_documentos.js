@@ -468,8 +468,8 @@ m.api.cerrar();
   const pisar = (nombre) => () => { pasos.push(nombre); throw new Error('se pasó del corte: ' + nombre); };
   const cx = vm.createContext({
     _tokenPuedeVerIA_: (t) => t === 'con-permiso', _tokenPuedeVerMoneda_: () => true,
-    _iaConfigurada_: pisar('_iaConfigurada_'), _iaActiva_: pisar('_iaActiva_'), _iaDigestoPropio: pisar('_iaDigestoPropio'), _iaDigestoReporte_: pisar('_iaDigestoReporte_'),
-    _iaVerificarValores: pisar('_iaVerificarValores'), UrlFetchApp: { fetch: pisar('UrlFetchApp.fetch') }, console
+    _iaConfigurada_: pisar('_iaConfigurada_'), _iaActiva_: pisar('_iaActiva_'), _iaDigestoPropio_: pisar('_iaDigestoPropio_'), _iaDigestoReporte_: pisar('_iaDigestoReporte_'),
+    _iaVerificarValores_: pisar('_iaVerificarValores_'), UrlFetchApp: { fetch: pisar('UrlFetchApp.fetch') }, console
   });
   vm.runInContext(ia.substring(ini, fin) + '\nthis.__ia = iaSugerenciasReporte;', cx, { filename: 'iaSugerenciasReporte' });
   const r = cx.__ia('con-permiso', 'audit_docs', 'Auditoría de documentos', { 'Críticos': 3 }, casos().data, null);

@@ -3566,7 +3566,7 @@ var EXPEDIENTE_IA_CERCO = 6;      // renglones con problema por fuente del cerco
  * escribió el personal no viajan: viaja su lectura (lee, *_lee).
  */
 function _expDigestoIA_(kpis, res, opciones) {
-  var m = _iaMascara(opciones);
+  var m = _iaMascara_(opciones);
   var f = res.ficha || {}, v = res.veredicto || {}, n = res.narrativa || {}, w = res.ventana || {};
   var t = res.transaccional || {}, h = res.homologacion, s = res.senales || {};
   // Primero los nombres (artículo, clase, línea, productos del cerco, proveedores, almacenes):

@@ -134,8 +134,8 @@ function _iaDigestoReporte_(tipo, titulo, kpis, data, opciones) {
   var leyenda = {};              // token → valor real (solo local)
   var userMap = {};             // valor real → token (para consistencia)
   var nextUser = 1;
-  var masc = typeof _iaMascara === 'function'
-    ? _iaMascara({ leyenda: leyenda, conDinero: !opciones || opciones.conDinero !== false }) : null;
+  var masc = typeof _iaMascara_ === 'function'
+    ? _iaMascara_({ leyenda: leyenda, conDinero: !opciones || opciones.conDinero !== false }) : null;
 
   function tokenUsuario(v) {
     if (masc) return masc.ficha('Usuario', v);
@@ -314,12 +314,12 @@ function iaSugerenciasReporte(token, tipo, titulo, kpis, data, extra) {
     // 3) DIGESTO anónimo. Cartera, Expediente y Auditoría de Recepciones arman el suyo, ya
     //    maquillado y con su propio prompt (Controller_IA_Privacidad.gs); el resto va por el
     //    genérico (whitelist + bandas + fichas). Sin permiso de moneda, los montos no viajan.
-    var propio = typeof _iaDigestoPropio === 'function'
-      ? _iaDigestoPropio(tipo, kpis, data || [], extra, { conDinero: _tokenPuedeVerMoneda_(token) }) : null;
+    var propio = typeof _iaDigestoPropio_ === 'function'
+      ? _iaDigestoPropio_(tipo, kpis, data || [], extra, { conDinero: _tokenPuedeVerMoneda_(token) }) : null;
     var dg = propio || _iaDigestoReporte_(tipo, titulo, kpis, data, { conDinero: _tokenPuedeVerMoneda_(token) });
     // 3b) Segunda barrera, sobre VALORES: si queda un enlace, un NCF, un documento, un monto
     //     exacto, un almacén, la empresa o un producto, clase o proveedor de la leyenda, no sale.
-    if (typeof _iaVerificarValores === 'function') _iaVerificarValores(dg.digesto, dg.leyenda);
+    if (typeof _iaVerificarValores_ === 'function') _iaVerificarValores_(dg.digesto, dg.leyenda);
 
     // 4) Prompt ejecutivo
     var system = 'Eres un analista de operaciones de almacén e inventario para una distribuidora. Recibes un DIGESTO ' +

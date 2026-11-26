@@ -484,7 +484,7 @@ var RECEP_IA_POR_ESTADO = 8;      // para que un estado con cientos de renglones
  * que Controller_IA traduce al volver.
  */
 function _recepDigestoIA_(kpis, data, opciones) {
-  var m = _iaMascara(opciones);
+  var m = _iaMascara_(opciones);
   data = data || [];
   // Primero productos, proveedores y almacenes: así también se cambian dentro de las lecturas.
   m.registrar(data.map(function (r) { return { producto: r['03_DESCRIPCION'], proveedor: r['13_PROVEEDOR'], almacen: r['04_ALM'] }; }));

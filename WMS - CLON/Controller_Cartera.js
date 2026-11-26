@@ -974,7 +974,7 @@ function _carteraMotivosTop_(motivos, n) {
  * familia («Cruce entre productos ×2»), no como texto. Montos en bandas.
  */
 function _carteraDigestoIA_(kpis, data, opciones) {
-  var masc = typeof _iaMascara === 'function' ? _iaMascara(opciones) : null;
+  var masc = typeof _iaMascara_ === 'function' ? _iaMascara_(opciones) : null;
   var sinDinero = !!(opciones && opciones.conDinero === false);
   var banda = function (v) {
     if (sinDinero) return 'restringido';
