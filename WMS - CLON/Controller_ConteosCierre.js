@@ -687,7 +687,7 @@ function crearCiclicoDesdeConteosCierre(items, usuarioId, nombre) {
       var id = 'CIC-' + sello + '-' + alm;
       var desc = orden.length > 1 ? base + ' · alm ' + alm : base;
       var maestro = getDatosArticulosBatch(lista.map(function (p) { return p.codigo; }), alm) || {};
-      shH.appendRow([id, formatDateISO(now), 'Ciclico', desc, alm, 'Abierto', usuarioId, 'Media', '', '', '']);
+      shH.appendRow([id, formatDateISO_(now), 'Ciclico', desc, alm, 'Abierto', usuarioId, 'Media', '', '', '']);
       var filas = lista.map(function (p) {
         var info = maestro[p.codigo] || {};
         return [Utilities.getUuid(), id, "'" + p.codigo, p.producto, info.umb || p.umb, 0, '', '', '', '', 0, '', '', 1, 0, '[]'];

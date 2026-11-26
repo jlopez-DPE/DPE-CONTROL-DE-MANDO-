@@ -590,8 +590,8 @@ function getReportePackingList_(filtros) {
   const config = getDbConfig_();
 
   try {
-    var fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().setDate(new Date().getDate()-30))).split(' ')[0];
-    var fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
+    var fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().setDate(new Date().getDate()-30))).split(' ')[0];
+    var fFin = filtros.fechaFin || formatDateISO_(new Date()).split(' ')[0];
     // Un rango al revés devuelve cero filas y se lee como "no hubo rutas".
     // Se invierte y se avisa, igual que hace la Cartera.
     var avisosRango = [];
@@ -860,7 +860,7 @@ function getReporteAuditoriaERP_(filtros) {
 function getReporteAjustes_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date()).split(' ')[0];
     const fFin = filtros.fechaFin || fIni;
     const suc = String(filtros.sucursal || '').trim();
     const almFilter = suc ? " AND d.AlmacenID = " + parseInt(suc) : '';
@@ -1047,8 +1047,8 @@ function getReporteERI_(filtros) {
 function getReporteMermaClase_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin   || formatDateISO_(new Date()).split(' ')[0];
 
     const linea = filtros.linea ? " AND lin.Nombre = '" + filtros.linea.replace(/'/g, "''") + "'" : '';
     const clase = filtros.clase ? " AND cls.Nombre = '" + filtros.clase.replace(/'/g, "''") + "'" : '';
@@ -1148,8 +1148,8 @@ function getReporteMermaClase_(filtros) {
 function getReporteTransito_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 90 * 24 * 3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 90 * 24 * 3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin   || formatDateISO_(new Date()).split(' ')[0];
     const suc  = String(filtros.sucursal || '').trim();
     const sucFilter = suc ? " AND OrderDet.SucursalID = " + parseInt(suc) : '';
     const linea = filtros.linea ? " AND Lines.Nombre = '" + filtros.linea.replace(/'/g,"''") + "'" : '';
@@ -1369,8 +1369,8 @@ function getReporteObsoletos_(filtros) {
 function getReporteKardexDiario_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin   || formatDateISO_(new Date()).split(' ')[0];
     const suc  = String(filtros.sucursal || '').trim();
     const almFilter = suc ? " AND d.AlmacenID = " + parseInt(suc) : '';
     const linea = filtros.linea ? " AND lin.Nombre = '" + filtros.linea.replace(/'/g, "''") + "'" : '';
@@ -1495,8 +1495,8 @@ function getReporteKardexDiario_(filtros) {
 function getReporteKardexSemanal_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 28 * 24 * 3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 28 * 24 * 3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin   || formatDateISO_(new Date()).split(' ')[0];
     const suc  = String(filtros.sucursal || '').trim();
     const almFilter = suc ? " AND d.AlmacenID = " + parseInt(suc) : '';
     const linea = filtros.linea ? " AND lin.Nombre = '" + filtros.linea.replace(/'/g, "''") + "'" : '';
@@ -1605,8 +1605,8 @@ function getReporteKardexSemanal_(filtros) {
 function getReporteCierresVsERP_(filtros) {
   const config = getDbConfig_();
 
-  const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
-  const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
+  const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
+  const fFin = filtros.fechaFin   || formatDateISO_(new Date()).split(' ')[0];
   const suc  = String(filtros.sucursal || '').trim();
 
   // Constante específica: solo tipos de ajuste usados para conciliar diferencias de conteo
@@ -1784,12 +1784,12 @@ function getReporteCierresVsERP_(filtros) {
 function getReporteReconciliacionConteoERP_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin   || formatDateISO_(new Date()).split(' ')[0];
     const suc  = String(filtros.sucursal || '').trim();
     const lagDias = parseInt(filtros.lagDias) || 30;          // captar posteos tardíos al ERP
     const SQL_CONCILIACION = "8, 9, 17, 18, 23";              // solo ajustes por diferencia de conteo
-    const fFinERP = formatDateISO(new Date(new Date(fFin + 'T00:00:00').getTime() + lagDias * 24 * 3600000)).split(' ')[0];
+    const fFinERP = formatDateISO_(new Date(new Date(fFin + 'T00:00:00').getTime() + lagDias * 24 * 3600000)).split(' ')[0];
 
     // ── PARTE 1: WMS — diferencias de los conteos cerrados en el rango ──────────
     const ss = getWmsSheet_();
@@ -2128,8 +2128,8 @@ function getReporteRecepcionProveedor_(filtros) {
 function getReporteAverias_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 365*24*3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 365*24*3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin || formatDateISO_(new Date()).split(' ')[0];
     const suc = String(filtros.sucursal || '').trim();
     const almFilter = suc ? " AND d.AlmacenID = " + parseInt(suc) : '';
     const linea = filtros.linea ? " AND lin.Nombre = '" + filtros.linea.replace(/'/g,"''") + "'" : '';
@@ -2190,8 +2190,8 @@ function getReporteAverias_(filtros) {
 function getReportePrestamos_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 730*24*3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 730*24*3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin || formatDateISO_(new Date()).split(' ')[0];
     const suc = String(filtros.sucursal || '').trim();
     const almFilter = suc ? " AND d.AlmacenID = " + parseInt(suc) : '';
     const linea = filtros.linea ? " AND lin.Nombre = '" + filtros.linea.replace(/'/g,"''") + "'" : '';
@@ -2271,8 +2271,8 @@ function getReportePrestamos_(filtros) {
 function getReporteAuditMovimientos_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7*24*3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 7*24*3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin || formatDateISO_(new Date()).split(' ')[0];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fIni) || !/^\d{4}-\d{2}-\d{2}$/.test(fFin)) throw new Error("Fechas inválidas.");
     const suc = String(filtros.sucursal || '').trim();
     const db  = (suc === '102') ? config.dbSic : config.dbDpe;
@@ -2355,8 +2355,8 @@ function getReporteAuditMovimientos_(filtros) {
 function getReporteDevolucionesRetro_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30*24*3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 30*24*3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin || formatDateISO_(new Date()).split(' ')[0];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fIni) || !/^\d{4}-\d{2}-\d{2}$/.test(fFin)) throw new Error("Fechas inválidas.");
     const suc = String(filtros.sucursal || '').trim();
     const db  = (suc === '102') ? config.dbSic : config.dbDpe;
@@ -2445,8 +2445,8 @@ function getReporteDevolucionesRetro_(filtros) {
 function getReporteNotasRetro_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 365*24*3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 365*24*3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin || formatDateISO_(new Date()).split(' ')[0];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fIni) || !/^\d{4}-\d{2}-\d{2}$/.test(fFin)) throw new Error("Fechas inválidas.");
     const suc = String(filtros.sucursal || '').trim();
     const db  = (suc === '102') ? config.dbSic : config.dbDpe;
@@ -2818,8 +2818,8 @@ function getReporteFugaABC_(filtros) {
 function getReporteAuditoriaFacturacion_(filtros) {
   const config  = getDbConfig_();
   try {
-    const fIni    = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
-    const fFin    = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
+    const fIni    = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
+    const fFin    = filtros.fechaFin   || formatDateISO_(new Date()).split(' ')[0];
     const suc     = String(filtros.sucursal || '').trim();
     const soloMin = filtros.soloAnomalias !== false;
     const sucFil  = suc ? "AND vf.SucursalID = " + parseInt(suc) : '';
@@ -2963,8 +2963,8 @@ function getReporteAuditoriaFacturacion_(filtros) {
 function getReporteKardexDetalle_(filtros) {
   const config = getDbConfig_();
   try {
-    const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
-    const fFin = filtros.fechaFin   || formatDateISO(new Date()).split(' ')[0];
+    const fIni = filtros.fechaInicio || formatDateISO_(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
+    const fFin = filtros.fechaFin   || formatDateISO_(new Date()).split(' ')[0];
     const suc  = String(filtros.sucursal || '').trim();
     const almFilter = suc ? " AND d.AlmacenID = " + parseInt(suc) : '';
     const linea = filtros.linea ? " AND lin.Nombre = '" + filtros.linea.replace(/'/g, "''") + "'" : '';

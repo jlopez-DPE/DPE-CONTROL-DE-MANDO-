@@ -32,7 +32,7 @@ function crearTareaCiclico(descripcion, items, almacen, usuarioId) {
     const now = new Date();
     const id = 'CIC-' + Utilities.formatDate(now, SCRIPT_TIMEZONE, 'yyyyMMdd-HHmm');
     
-    sheetHeader.appendRow([id, formatDateISO(now), 'Ciclico', descripcion, almacen, 'Abierto', usuarioId, 'Media', '', '', '']);
+    sheetHeader.appendRow([id, formatDateISO_(now), 'Ciclico', descripcion, almacen, 'Abierto', usuarioId, 'Media', '', '', '']);
     
     const artIds = items.map(i => i.articuloId);
     const datosMaestros = getDatosArticulosBatch(artIds, almacen); 
@@ -99,7 +99,7 @@ function crearInventarioPorClase(clase, linea, almacen, usuarioId) {
     const shH = ss.getSheetByName(SHEET_HEADER);
     const shD = ss.getSheetByName(SHEET_DETALLE);
 
-    shH.appendRow([id, formatDateISO(now), 'Ciclico', desc, almacen, 'Abierto', usuarioId, 'Media', '', '', '']);
+    shH.appendRow([id, formatDateISO_(now), 'Ciclico', desc, almacen, 'Abierto', usuarioId, 'Media', '', '', '']);
 
     const filas = items.map(function(i) {
       return [Utilities.getUuid(), id, "'" + i.articuloId, i.descripcion, i.umb, 0, '', '', '', '', 0, '', '', 1, 0, '[]'];
@@ -155,7 +155,7 @@ function crearInventarioGeneral(linea, almacen, usuarioId) {
     const shD = ss.getSheetByName(SHEET_DETALLE);
 
     // Fila master (col 15 = parentId, vacío porque es el master)
-    shH.appendRow([masterId, formatDateISO(now), 'General', descMaster, almacen, 'Abierto', usuarioId, 'Alta', '', '', '', '', '', '', '']);
+    shH.appendRow([masterId, formatDateISO_(now), 'General', descMaster, almacen, 'Abierto', usuarioId, 'Alta', '', '', '', '', '', '', '']);
 
     let totalItems = 0;
 
@@ -169,7 +169,7 @@ function crearInventarioGeneral(linea, almacen, usuarioId) {
       const childId   = 'CIC-' + Utilities.formatDate(now, SCRIPT_TIMEZONE, 'yyyyMMdd-HHmmss') + '-' + String(idx + 1).padStart(3, '0');
       const descChild = 'Clase: ' + clase;
 
-      shH.appendRow([childId, formatDateISO(now), 'Ciclico', descChild, almacen, 'Abierto', usuarioId, 'Media', '', '', '', '', '', '', masterId]);
+      shH.appendRow([childId, formatDateISO_(now), 'Ciclico', descChild, almacen, 'Abierto', usuarioId, 'Media', '', '', '', '', '', '', masterId]);
 
       const filas = items.map(function(i) {
         return [Utilities.getUuid(), childId, "'" + i.articuloId, i.descripcion, i.umb, 0, '', '', '', '', 0, '', '', 1, 0, '[]'];

@@ -146,7 +146,7 @@ function getCatalogoProductos_(forceRefresh) {
     const payload = {
       items: items,
       fuente: 'SQL',
-      actualizado: formatDateISO(new Date()),
+      actualizado: formatDateISO_(new Date()),
       error: ''
     };
     cachePutChunked_(CACHE_KEY_CATALOGO, JSON.stringify(payload), CACHE_TTL_CATALOGO);

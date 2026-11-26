@@ -173,7 +173,7 @@ function limpiarID_(valor) {
   return String(valor || "").trim().toUpperCase().replace(/['"]/g, '').replace(/\s/g, '');
 }
 
-function formatDateISO(date) {
+function formatDateISO_(date) {
   if (!date) return '';
   return Utilities.formatDate(date, SCRIPT_TIMEZONE, "yyyy-MM-dd HH:mm:ss");
 }

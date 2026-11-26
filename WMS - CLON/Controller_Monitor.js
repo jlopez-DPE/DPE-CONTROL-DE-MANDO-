@@ -103,7 +103,7 @@ function getTrazabilidadJerarquica(filtros) {
     root.totalItems = totalGlobal;
     root.itemsProcesados = procGlobal;
     root.progreso = (totalGlobal > 0) ? Math.round((procGlobal / totalGlobal) * 100) : (['Finalizado','Cerrado','Exportado ERP'].includes(root.estado) ? 100 : 0);
-    root.fecha = formatDateISO(root.fecha);
+    root.fecha = formatDateISO_(root.fecha);
     return root;
   });
 
@@ -345,7 +345,7 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
   const sucSafe = parseInt(sucursal) || 101;
   
   const hoy = new Date();
-  const fFin = fechaFin ? String(fechaFin) : formatDateISO(hoy).split(' ')[0];
+  const fFin = fechaFin ? String(fechaFin) : formatDateISO_(hoy).split(' ')[0];
   
   let fIni = "";
   if (fechaInicio) {
@@ -353,7 +353,7 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
   } else {
       const pasado = new Date();
       pasado.setDate(pasado.getDate() - 30);
-      fIni = formatDateISO(pasado).split(' ')[0];
+      fIni = formatDateISO_(pasado).split(' ')[0];
   }
 
   try {
@@ -632,7 +632,7 @@ function enviarKardexPDF(dataReporte, emailDestino) {
 }
 
 // --- HELPERS ---
-function formatDateISO(date) {
+function formatDateISO_(date) {
   if (!date) return '';
   return Utilities.formatDate(date, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
 }
