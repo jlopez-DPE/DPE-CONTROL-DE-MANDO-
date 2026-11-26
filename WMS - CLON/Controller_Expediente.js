@@ -2659,10 +2659,10 @@ function _expCierre(v, exp, codigo, hoy) {
 }
 
 function _expUsuarioToken(token) {
-  var raw = token ? CacheService.getScriptCache().get('wms_tok_' + String(token)) : null;
-  if (!raw) throw new Error('La sesión venció: vuelva a entrar al WMS.');
-  var id = String(JSON.parse(raw).id || '');
-  return { id: id, nombre: typeof getNombreUsuario === 'function' ? String(getNombreUsuario(id)) : id };
+  // Fase 0, tanda 2 (26/11/2026): la sesión la lee _sesionLeer_ (relee al usuario y la renueva); el nombre sale de ahí.
+  var s = _sesionLeer_(token);
+  if (!s) throw new Error(SESION_VENCIDA);
+  return { id: s.id, nombre: s.nombre };
 }
 
 function _expAhora() { return Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm'); }
