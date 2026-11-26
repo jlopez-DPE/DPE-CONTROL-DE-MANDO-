@@ -196,7 +196,7 @@ function _manualId_(v) { return _manualTexto_(v).toUpperCase(); }
 
 /** Los usuarios del WMS con lo que el manual necesita: nunca la clave ni nada del acceso. */
 function _manualUsuarios_() {
-  var hoja = getWmsSheet().getSheetByName(SHEET_USUARIOS);
+  var hoja = getWmsSheet_().getSheetByName(SHEET_USUARIOS);
   if (!hoja || hoja.getLastRow() < 2) return [];
   // Solo las columnas A a G menos la C (la clave): A usuario, B nombre, D almacenes, E rol, F activo, G pantallas.
   var ab = hoja.getRange(2, 1, hoja.getLastRow() - 1, 2).getValues(), dg = hoja.getRange(2, 4, hoja.getLastRow() - 1, 4).getValues();
@@ -223,7 +223,7 @@ function _manualContexto_(token) {
 
 /** Las filas de WMS_Capacitacion como objetos ([] sin la hoja). */
 function _manualFilas_() {
-  var sh = getWmsSheet().getSheetByName(MANUAL_HOJA);
+  var sh = getWmsSheet_().getSheetByName(MANUAL_HOJA);
   if (!sh || sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, MANUAL_ENC.length).getValues().map(function(r) {
     var o = {};
@@ -234,7 +234,7 @@ function _manualFilas_() {
 
 /** WMS_Capacitacion; la crea con sus encabezados si no existe. Se llama bajo el candado. */
 function _manualHoja_() {
-  var ss = getWmsSheet();
+  var ss = getWmsSheet_();
   var sh = ss.getSheetByName(MANUAL_HOJA);
   if (!sh) {
     sh = ss.insertSheet(MANUAL_HOJA);

@@ -1001,7 +1001,7 @@ function _expLineaWMS(r, h) {
  * que un recuento posterior volvió a contar queda marcado con reemplazado_por.
  */
 function _expConteosWMS(codigos, almacenes, hasta, limite) {
-  var ss = getWmsSheet();
+  var ss = getWmsSheet_();
   var shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
   if (!shH || !shD || shH.getLastRow() <= 1 || shD.getLastRow() <= 1) return [];
   var H = _expCabecerasWMS(shH);
@@ -1039,7 +1039,7 @@ function _expConteosWMS(codigos, almacenes, hasta, limite) {
  */
 function _expLineasConteo(conteoId) {
   if (!conteoId) return [];
-  var ss = getWmsSheet();
+  var ss = getWmsSheet_();
   var shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
   if (!shH || !shD || shH.getLastRow() <= 1 || shD.getLastRow() <= 1) return [];
   var H = _expCabecerasWMS(shH), yo = H[conteoId]; if (!yo) return [];
@@ -2419,7 +2419,7 @@ var EXPEDIENTE_CRUCE_DIAS = 3;
 var EXPEDIENTE_CRUCE_FUERZA = 0.75;
 
 function _expHoja(nombre, encabezado, crear) {
-  var ss = getWmsSheet(), sh = ss.getSheetByName(nombre);
+  var ss = getWmsSheet_(), sh = ss.getSheetByName(nombre);
   if (!sh && crear) { sh = ss.insertSheet(nombre); sh.appendRow(encabezado); sh.setFrozenRows(1); }
   return sh;
 }

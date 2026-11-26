@@ -72,7 +72,7 @@ function _recepMismaFactura(doc, c) {
  * de esa fecha, una entrada del ERP sin recepción no es una falta.
  */
 function _recepLeerWMS(desde, hasta, edificio) {
-  var ss = getWmsSheet(), shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
+  var ss = getWmsSheet_(), shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
   var tareas = [], porId = {}, primera = {};
   if (!shH || shH.getLastRow() <= 1) return { tareas: tareas, primera: primera };
   shH.getDataRange().getValues().slice(1).forEach(function (r) {

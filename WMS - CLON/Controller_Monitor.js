@@ -21,7 +21,7 @@ const SUCURSAL_MAP = {
 // --- 1. TRAZABILIDAD JERÁRQUICA (Mantenido - Lee de Sheets) ---
 function getTrazabilidadJerarquica(filtros) {
   Logger.log("--- INICIO TRAZABILIDAD ---");
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   const shD = ss.getSheetByName('WMS_Conteos_Detalle');
   
@@ -236,7 +236,7 @@ function getDashboardCalidad(filtros) {
   const esAnioActual = (!filtros.anio || String(filtros.anio) === String(new Date().getFullYear()));
   
   if (esAnioActual) {
-      const ss = getWmsSheet();
+      const ss = getWmsSheet_();
       const shH = ss.getSheetByName('WMS_Conteos_Header');
       const shD = ss.getSheetByName('WMS_Conteos_Detalle');
       
@@ -646,7 +646,7 @@ function getWeekNumber_(d) {
 
 function getNombreUsuarioLocal_(uid) {
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const sh = ss.getSheetByName('WMS_Usuarios');
     const data = sh.getDataRange().getValues();
     const r = data.find(x => String(x[0]).toUpperCase() === String(uid).toUpperCase());

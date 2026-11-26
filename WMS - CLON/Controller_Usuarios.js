@@ -171,7 +171,7 @@ function usuariosAdmInicio(token) {
 function usuariosAdmHistorial(token, id) {
   var q = _usuQuien_(token);
   if (q.error) return { ok: false, error: q.error };
-  var h = getWmsSheet().getSheetByName(USU_HOJA_CAMBIOS), T = String(id == null ? '' : id).trim().toUpperCase(), filas = [];
+  var h = getWmsSheet_().getSheetByName(USU_HOJA_CAMBIOS), T = String(id == null ? '' : id).trim().toUpperCase(), filas = [];
   if (h && h.getLastRow() > 1) {
     var d = h.getRange(2, 1, h.getLastRow() - 1, 6).getValues();
     for (var i = d.length - 1; i >= 0 && filas.length < 30; i--) {
@@ -384,7 +384,7 @@ function _usuColumna_(L, nombre) {
 
 /** Un renglón de la bitácora de la pestaña. Nunca una clave, un código ni una huella. */
 function _usuAnotar_(quien, usuario, que, antes, despues) {
-  var ss = getWmsSheet(), h = ss.getSheetByName(USU_HOJA_CAMBIOS);
+  var ss = getWmsSheet_(), h = ss.getSheetByName(USU_HOJA_CAMBIOS);
   if (!h) { h = ss.insertSheet(USU_HOJA_CAMBIOS); h.appendRow(['Fecha', 'Quien', 'Usuario', 'Que', 'Antes', 'Despues']); }
   var t = function (x) { var s = String(x == null ? '' : x).substring(0, 300); return s ? "'" + s : ''; };
   h.appendRow(["'" + Utilities.formatDate(new Date(_accesoAhora_()), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'), t(quien), t(usuario), t(que), t(antes), t(despues)]);

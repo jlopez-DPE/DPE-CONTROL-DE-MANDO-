@@ -25,7 +25,7 @@ function cleanID(id) {
 
 function crearTareaCiclico(descripcion, items, almacen, usuarioId) {
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const sheetHeader = ss.getSheetByName(SHEET_HEADER);
     const sheetDetalle = ss.getSheetByName(SHEET_DETALLE);
     
@@ -71,7 +71,7 @@ function crearTareaCiclico(descripcion, items, almacen, usuarioId) {
 function crearInventarioPorClase(clase, linea, almacen, usuarioId) {
   try {
     if (!clase) return { success: false, msg: 'Debe seleccionar una Clase.' };
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
 
     const cat = getCatalogoProductos_(false);
     if (!cat.items || cat.items.length === 0) {
@@ -123,7 +123,7 @@ function crearInventarioPorClase(clase, linea, almacen, usuarioId) {
  */
 function crearInventarioGeneral(linea, almacen, usuarioId) {
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
 
     const cat = getCatalogoProductos_(false);
     if (!cat.items || cat.items.length === 0) {
@@ -187,7 +187,7 @@ function crearInventarioGeneral(linea, almacen, usuarioId) {
 
 
 function crearTareaConteo(tipo, ref, items, suc, uid, parentId) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const shD = ss.getSheetByName(SHEET_DETALLE);
   
@@ -241,7 +241,7 @@ function crearTareaConteo(tipo, ref, items, suc, uid, parentId) {
  */
 
 function obtenerDetalleConteo(conteoId) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const sh = ss.getSheetByName(SHEET_DETALLE);
   
   const data = sh.getDataRange().getValues(); 
@@ -266,11 +266,11 @@ function obtenerDetalleConteo(conteoId) {
         articuloIdKey: artIdKey,
         descripcion: data[i][3], 
         umb: data[i][4],
-        cantidadEsperada: safeFloat(data[i][5]),
-        snapshot: safeFloat(data[i][6]),
+        cantidadEsperada: safeFloat_(data[i][5]),
+        snapshot: safeFloat_(data[i][6]),
         conteoUnidades: data[i][9], 
-        cantidadAveriada: safeFloat(data[i][10]),
-        totalMaster: safeFloat(data[i][12]),
+        cantidadAveriada: safeFloat_(data[i][10]),
+        totalMaster: safeFloat_(data[i][12]),
         dependientes: []
       });
     }
@@ -376,7 +376,7 @@ function getDatosArticulosBatch(ids, suc) {
 
 function capturarSnapshotSiNoExiste(conteoId) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const shD = ss.getSheetByName(SHEET_DETALLE);
   
@@ -518,7 +518,7 @@ function getStocksBatch(ids, almacenTarget) {
 
 function guardarAvanceConteo(conteoId, updates) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const dataH = shH.getDataRange().getValues();
   const key = cleanID(conteoId);
@@ -548,7 +548,7 @@ function guardarAvanceConteo(conteoId, updates) {
 }
 
 function agregarProductoExtraConteo(conteoId, prod) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   
   const dataH = shH.getDataRange().getValues();
@@ -576,7 +576,7 @@ function agregarProductoExtraConteo(conteoId, prod) {
 }
 
 function calcularDiferencias(conteoId) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const shD = ss.getSheetByName(SHEET_DETALLE);
   const key = cleanID(conteoId);
@@ -635,7 +635,7 @@ function guardarYFinalizar(conteoId, updates, cierreData, uid) {
 
   if (diffRes.hayDiferencias) {
     // Incluir el contador de reenvíos actual para que el modal lo muestre
-    const shH2 = getWmsSheet().getSheetByName(SHEET_HEADER);
+    const shH2 = getWmsSheet_().getSheetByName(SHEET_HEADER);
     const rowH2 = shH2.getDataRange().getValues().find(r => cleanID(r[0]) === cleanID(conteoId));
     const numReenvios = rowH2 ? (parseInt(rowH2[11]) || 0) : 0;
     return {
@@ -646,7 +646,7 @@ function guardarYFinalizar(conteoId, updates, cierreData, uid) {
     };
   }
   
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const rowIdx = shH.getDataRange().getValues().findIndex(r => cleanID(r[0]) === cleanID(conteoId));
   
@@ -669,7 +669,7 @@ function guardarYFinalizar(conteoId, updates, cierreData, uid) {
 function cerrarConRecuento(conteoId, motivo, uid, itemsParaRecuento) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const MAX_REENVIOS = 3;
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const dataH = shH.getDataRange().getValues();
   const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
@@ -716,7 +716,7 @@ function cerrarConRecuento(conteoId, motivo, uid, itemsParaRecuento) {
 
 function cerrarConAjuste(conteoId, motivo, uid) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   
   const dataH = shH.getDataRange().getValues();
@@ -738,7 +738,7 @@ function cerrarConAjuste(conteoId, motivo, uid) {
 
 function guardarReferenciaSIC(conteoId, referenciaSic) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const dataH = shH.getDataRange().getValues();
   const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
@@ -763,7 +763,7 @@ function cancelarConteo(conteoId, motivo, uid) {
     return { success: false, msg: "No autorizado. Solo el administrador principal puede cancelar conteos." };
   }
 
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const dataH = shH.getDataRange().getValues();
   const rowIdx = dataH.findIndex(r => cleanID(r[0]) === cleanID(conteoId));
@@ -823,7 +823,7 @@ function crearTareaInventarioGeneral(almacen, descripcion, usuarioId) {
 }
 
 function getEstadoLogistico(conteoId) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const sh = ss.getSheetByName('WMS_Conteos_Header');
   const data = sh.getDataRange().getValues();
   const row = data.find(r => String(r[0]).trim() === String(conteoId).trim());

@@ -100,7 +100,7 @@ function _accesoActivo_(v) {
 
 /** La hoja de usuarios leída una vez: sus filas, su cabecera y dónde está cada columna por nombre. */
 function _accesoLibro_() {
-  var hoja = getWmsSheet().getSheetByName(SHEET_USUARIOS);
+  var hoja = getWmsSheet_().getSheetByName(SHEET_USUARIOS);
   if (!hoja) return null;
   var data = hoja.getDataRange().getValues();
   var L = { hoja: hoja, data: data, enc: (data[0] || []).map(function (h) { return String(h).toUpperCase().trim(); }) };
@@ -394,7 +394,7 @@ function _accesoAbrirSesion_(L, fila) {
 /** La bitácora del acceso: quién y qué pasó. Nunca la clave, el código ni el token. */
 function _accesoLog_(evento, usuarioId, detalle) {
   try {
-    var ss = getWmsSheet(), h = ss.getSheetByName(ACCESO_HOJA_LOG);
+    var ss = getWmsSheet_(), h = ss.getSheetByName(ACCESO_HOJA_LOG);
     if (!h) { h = ss.insertSheet(ACCESO_HOJA_LOG); h.appendRow(['Fecha', 'Evento', 'UsuarioID', 'Detalle']); }
     h.appendRow(["'" + Utilities.formatDate(new Date(_accesoAhora_()), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'), String(evento), "'" + String(usuarioId || ''), String(detalle || '')]);
   } catch (e) { /* la bitácora nunca tumba un acceso */ }
@@ -497,7 +497,7 @@ function _sesionLeer_(token) {
  * C vacía: así las columnas siguen en su puesto de siempre.
  */
 function _sesionLibro_() {
-  var hoja = getWmsSheet().getSheetByName(SHEET_USUARIOS);
+  var hoja = getWmsSheet_().getSheetByName(SHEET_USUARIOS);
   if (!hoja) return null;
   var filas = hoja.getLastRow(), cols = hoja.getLastColumn();
   if (filas < 1) return null;
@@ -934,14 +934,14 @@ function _tokenAlmacenes(token) {
  * @return {Array<string>} Lista de IDs de almacén (ej: ['101', '102'])
  */
 function getPermisosUsuario_(usuarioId) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const hoja = ss.getSheetByName(SHEET_USUARIOS);
   if (!hoja) return [];
   
   const data = hoja.getDataRange().getValues();
-  const targetUser = limpiarID(usuarioId); // De Config.gs
+  const targetUser = limpiarID_(usuarioId); // De Config.gs
   
-  const user = data.find(r => limpiarID(r[0]) === targetUser);
+  const user = data.find(r => limpiarID_(r[0]) === targetUser);
   
   // Si existe y está activo (Col 5) -> retornar Almacenes (Col 3)
   if (user && user[5]) {
@@ -962,7 +962,7 @@ function getPermisosUsuario_(usuarioId) {
  * CORREGIDO: Busca específicamente la columna 'EmailNotificacion'.
  */
 function getEmailsPorAlmacen_(almacenId) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const hoja = ss.getSheetByName('WMS_Usuarios');
   if (!hoja) {
     Logger.log("❌ Error: No se encuentra la hoja WMS_Usuarios");

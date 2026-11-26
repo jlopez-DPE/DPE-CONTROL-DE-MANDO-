@@ -202,7 +202,7 @@ function _saldosJuzgar_(valor, serie, dia, excluirToma) {
 
 /** El Stock_Snapshot de cada conteo del WMS de estos códigos, en unidades del master. */
 function _saldosFotosWMS_(factor, almacenes) {
-  var ss = getWmsSheet(), shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
+  var ss = getWmsSheet_(), shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
   if (!shH || !shD || shH.getLastRow() <= 1 || shD.getLastRow() <= 1) return [];
   var almSet = {}; almacenes.forEach(function (a) { almSet[parseInt(a, 10)] = 1; });
   var cab = {};

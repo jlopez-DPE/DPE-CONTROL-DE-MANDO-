@@ -48,8 +48,8 @@ function triggerRefreshDashboardCache() {
  *   - Tendencia 4 semanas ISO
  */
 function _computeAndCacheDashboard_() {
-  const shH = getWmsSheet().getSheetByName('WMS_Conteos_Header');
-  const shD = getWmsSheet().getSheetByName('WMS_Conteos_Detalle');
+  const shH = getWmsSheet_().getSheetByName('WMS_Conteos_Header');
+  const shD = getWmsSheet_().getSheetByName('WMS_Conteos_Detalle');
   if (!shH || shH.getLastRow() <= 1) return { kpis: {}, tareasPorEstado: [], tendencia: [], _cachedAt: null };
 
   const dataH = shH.getDataRange().getDisplayValues().slice(1);
@@ -197,7 +197,7 @@ function _computeAndCacheDashboard_() {
  */
 function getSeguimientoConteos() {
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const shH = ss.getSheetByName('WMS_Conteos_Header');
     const shD = ss.getSheetByName('WMS_Conteos_Detalle'); // Para métricas
     
@@ -298,7 +298,7 @@ function getSeguimientoConteos() {
  * Las tareas ACTIVAS (no finalizadas) siempre se muestran sin importar el filtroTiempo.
  */
 function obtenerMisConteos(usuarioId, almacenFiltro, filtroTiempo) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   const shD = ss.getSheetByName('WMS_Conteos_Detalle');
 
@@ -451,7 +451,7 @@ function _biTexto_(v) {
 
 /** La copia de la hoja: {hora (del último intento), meta {fallas}, secciones {k: valor}, horas {k: ISO}}; null si no hay. */
 function _biLeerCopia_() {
-  const sh = getWmsSheet().getSheetByName(BI_CACHE_SHEET);
+  const sh = getWmsSheet_().getSheetByName(BI_CACHE_SHEET);
   if (!sh || sh.getLastRow() < 1) return null;
   const copia = { hora: '', meta: {}, secciones: {}, horas: {} };
   sh.getDataRange().getValues().forEach(function (r) {
@@ -605,7 +605,7 @@ function actualizarCacheDashboard_() {
     copia.horas[k] = hay ? (previa.horas[k] || '') : '';
   });
 
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   let sh = ss.getSheetByName(BI_CACHE_SHEET);
   if (!sh) sh = ss.insertSheet(BI_CACHE_SHEET);
   sh.clearContents();
@@ -978,7 +978,7 @@ function _biAuditoria_(config) {
     erp.recepciones = erpRows.length;
 
     // 1 Hoja: conteos tipo Recepcion con EstadoLogistico = 'Exportado ERP'
-    var ss  = getWmsSheet();
+    var ss  = getWmsSheet_();
     var shH = ss.getSheetByName('WMS_Conteos_Header');
     var matchedSet = {};
     if (shH && shH.getLastRow() > 1) {

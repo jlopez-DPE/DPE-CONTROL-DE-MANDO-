@@ -32,7 +32,7 @@ function _limpiezaIds_(carpetaId) {
 }
 
 function _turnosLimpiar_(ver) {
-  var ss = getWmsSheet();
+  var ss = getWmsSheet_();
   if (ss.getId() !== TURNOS_LIBRO_CLON) throw new Error('Esta limpieza es solo para el libro del clon; este libro es otro. No se tocó nada.');
   var p = _turnosProps_();
   if (!p.puente) throw new Error('Falta la propiedad TURNOS_PUENTE_CARPETA.');

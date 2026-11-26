@@ -355,7 +355,7 @@ function _iaNombresConocidos() {
     var cache = CacheService.getScriptCache();
     var guardado = cache.get(IA_CACHE_NOMBRES);
     if (guardado) return JSON.parse(guardado);
-    var hoja = getWmsSheet().getSheetByName('WMS_Usuarios');
+    var hoja = getWmsSheet_().getSheetByName('WMS_Usuarios');
     if (!hoja) return [];
     var nombres = [];
     var agregar = function (x) {

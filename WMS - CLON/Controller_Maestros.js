@@ -112,10 +112,10 @@ function getCatalogoProductosLive_() {
       activo:      parseInt(row['Activo'], 10) === 1,
       esMaster:    parseInt(row['EsMaster'], 10) === 1,
       masterId:    String(row['MasterID'] || '').trim(),
-      existencia:  safeFloat(row['ETotal'])
+      existencia:  safeFloat_(row['ETotal'])
     };
     ALMACENES_STOCK.forEach(function(alm) {
-      item['e' + alm] = safeFloat(row['E' + alm]);
+      item['e' + alm] = safeFloat_(row['E' + alm]);
     });
     return item;
   });
@@ -168,7 +168,7 @@ function getCatalogoProductos_(forceRefresh) {
  * Solo se usa si el Web Service SOAP no responde.
  */
 function getCatalogoDesdeHoja_() {
-  const sh = getWmsSheet().getSheetByName(SHEET_PRODUCTOS);
+  const sh = getWmsSheet_().getSheetByName(SHEET_PRODUCTOS);
   if (!sh || sh.getLastRow() < 2) return [];
 
   const data = sh.getRange(2, 1, sh.getLastRow() - 1, 10).getDisplayValues();
@@ -316,7 +316,7 @@ function buscarProductosAvanzadoEx(filtros) {
     if (linea && String(p.linea).toUpperCase().trim() !== linea) return false;
     if (clase && String(p.clase).toUpperCase().trim() !== clase) return false;
     if (prov  && String(p.proveedorId).trim() !== prov) return false;
-    if (soloConExistencia && Math.abs(safeFloat(p[campoExi])) < 0.0001) return false;
+    if (soloConExistencia && Math.abs(safeFloat_(p[campoExi])) < 0.0001) return false;
 
     if (texto) {
       const id   = String(p.articuloId).toUpperCase();
@@ -424,7 +424,7 @@ function getProveedoresCache() {
   }
 
   // Fallback al snapshot
-  const sh = getWmsSheet().getSheetByName(SHEET_PROVEEDORES);
+  const sh = getWmsSheet_().getSheetByName(SHEET_PROVEEDORES);
   if (!sh || sh.getLastRow() < 2) return [];
 
   return sh.getRange(2, 1, sh.getLastRow() - 1, 2)
@@ -441,7 +441,7 @@ function getProveedoresCache() {
  */
 
 function sincronizarMaestrosDesdeSQL_() {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
 
   try {
     // --- 1. PROVEEDORES ---

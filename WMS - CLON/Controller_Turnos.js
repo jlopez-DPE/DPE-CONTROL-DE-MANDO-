@@ -55,7 +55,7 @@ function _turnosProps_() {
 
 // ── La pestaña ───────────────────────────────────────────────────────────────
 function _turnosHoja_() {
-  var sh = getWmsSheet().getSheetByName(TURNOS_HOJA);
+  var sh = getWmsSheet_().getSheetByName(TURNOS_HOJA);
   if (!sh) throw new Error('Falta la pestaña ' + TURNOS_HOJA + '. Se crea con «Actualizar estructura» del menú WMS Admin.');
   return sh;
 }
@@ -144,7 +144,7 @@ function _turnosExigirAlmacen_(u, almacen) {
 }
 
 function _turnosNombres_() {
-  var v = getWmsSheet().getSheetByName(SHEET_USUARIOS).getDataRange().getValues(), m = {};
+  var v = getWmsSheet_().getSheetByName(SHEET_USUARIOS).getDataRange().getValues(), m = {};
   for (var i = 1; i < v.length; i++) m[String(v[i][0]).trim()] = String(v[i][1] || v[i][0]);
   return m;
 }
@@ -154,7 +154,7 @@ function _turnosNombres_() {
  * siendo el dueño de los usuarios, roles y almacenes; el servicio agrega las funciones y el vínculo de Telegram.
  */
 function _turnosUsuariosWMS_() {
-  var v = getWmsSheet().getSheetByName(SHEET_USUARIOS).getDataRange().getValues(), enc = v[0] || [];
+  var v = getWmsSheet_().getSheetByName(SHEET_USUARIOS).getDataRange().getValues(), enc = v[0] || [];
   var iCorreo = enc.map(function (h) { return String(h).toUpperCase().trim(); }).indexOf('EMAILNOTIFICACION');
   var lista = [];
   for (var i = 1; i < v.length; i++) {
@@ -170,7 +170,7 @@ function _turnosUsuariosWMS_() {
 // ── Transportes ──────────────────────────────────────────────────────────────
 function _turnosTransporte_(p) {
   if (p.transporte === 'DRIVE') {
-    if (getWmsSheet().getId() !== TURNOS_LIBRO_CLON) {
+    if (getWmsSheet_().getId() !== TURNOS_LIBRO_CLON) {
       throw new Error('TURNOS_TRANSPORTE = DRIVE es un puente de pruebas y solo corre en el libro del clon. ' +
                       'Este libro es otro: no se recoge nada. Use HTTP.');
     }
@@ -478,7 +478,7 @@ function _turnosSalidaREC_(conteoId, o) {
   var salida = _turnosFecha_(o.HoraSalida);
   if (!salida) return;
   var hhmm = Utilities.formatDate(salida, SCRIPT_TIMEZONE, 'HH:mm');
-  var ss = getWmsSheet(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), fila = null;
+  var ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), fila = null;
   for (var i = 1; i < h.length; i++) if (String(h[i][0]) === String(conteoId)) { fila = i; break; }
   if (fila === null) return;
   if (!String(h[fila][12] || '').trim()) shH.getRange(fila + 1, 13).setValue(hhmm);
@@ -784,7 +784,7 @@ function turnosBloqueoREC_(conteoId) {
   if (!id) return null;
   var mapa = _turnosDeRECs_();
   // F7: la raíz se sigue por ConteoPadreID con turnosRaizServicio (pura, probada en Node); el Header solo se lee si el id no está en el mapa.
-  var h = mapa[id] ? null : getWmsSheet().getSheetByName(SHEET_HEADER).getDataRange().getValues();
+  var h = mapa[id] ? null : getWmsSheet_().getSheetByName(SHEET_HEADER).getDataRange().getValues();
   if (!turnosRaizServicio(id, mapa, h)) return null;
   return 'La ' + id + ' la lleva el servicio de recepción (mini app): aquí es de solo lectura. El conteo, las fotos y el cierre se hacen allá.';
 }
@@ -803,7 +803,7 @@ function _turnosAnotarCopiasAplicadas_(seqs) {
 
 /** Las REC manuales abiertas por almacén (recs_abiertas de la sincronización): las del servicio no van, ya las tiene. */
 function _turnosRecsAbiertasPorAlmacen_() {
-  var ss = getWmsSheet(), h = ss.getSheetByName(SHEET_HEADER).getDataRange().getValues(), d = ss.getSheetByName(SHEET_DETALLE).getDataRange().getValues();
+  var ss = getWmsSheet_(), h = ss.getSheetByName(SHEET_HEADER).getDataRange().getValues(), d = ss.getSheetByName(SHEET_DETALLE).getDataRange().getValues();
   var mapa = _turnosDeRECs_(), salida = {};
   var esDelServicio = function (id) { var m = mapa[id]; return !!(m && m.atendidoEn === TURNOS_ATENDIDO_EN_SERVICIO); };
   TURNOS_ALMACENES.forEach(function (alm) { salida[alm] = turnosRecsAbiertas(h, d, alm, esDelServicio); });
@@ -834,7 +834,7 @@ function _turnosAplicarCopias_(copias, tr, carpeta, errores) {
  *   rec.fotos     las fotos nuevas de la REC (avería, conduce) a Drive y a Transporte_Datos.fotos
  */
 function _turnosAplicarCopia_(c, tr, carpeta) {
-  var ss = getWmsSheet(), ahora = new Date(), datos = c.datos || {};
+  var ss = getWmsSheet_(), ahora = new Date(), datos = c.datos || {};
   var hoja = _turnosLeer_(), f = c.turno_id ? _turnosBuscar_(hoja, 'ServicioID', c.turno_id) : null;
   if (c.tipo === 'rec.crear') {
     var shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), existe = false;
@@ -901,7 +901,7 @@ function _turnosAplicarCopia_(c, tr, carpeta) {
  * el conduce en Transporte_Datos.docs y la fila del historial de Logística (las 16 columnas de guardarLogisticaAlmacen).
  */
 function _turnosAplicarLlegada_(c) {
-  var datos = c.datos || {}, ss = getWmsSheet(), shH = ss.getSheetByName(SHEET_HEADER), shD = ss.getSheetByName(SHEET_DETALLE);
+  var datos = c.datos || {}, ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), shD = ss.getSheetByName(SHEET_DETALLE);
   var h = shH.getDataRange().getValues(), fila = -1;
   for (var i = 1; i < h.length; i++) if (String(h[i][0]) === String(datos.rec_id)) { fila = i; break; }
   if (fila < 0) return { aplicada: true, nota: 'la ' + datos.rec_id + ' no está en el Header: lo recibido no se escribió' };
@@ -928,7 +928,7 @@ function _turnosAplicarLlegada_(c) {
  * (el paso de Logística que tecleaba Compras) y la fila del historial. Lo que Compras ya tecleó no se pisa.
  */
 function _turnosAplicarEntradaERP_(c) {
-  var datos = c.datos || {}, ss = getWmsSheet(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), fila = -1;
+  var datos = c.datos || {}, ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), fila = -1;
   for (var i = 1; i < h.length; i++) if (String(h[i][0]) === String(datos.rec_id)) { fila = i; break; }
   if (fila < 0) return { aplicada: true, nota: 'la ' + datos.rec_id + ' no está en el Header: la entrada no se escribió' };
   var e = turnosEntradaErpParaHeader(c, h[fila][15], h[fila][16]);
@@ -941,7 +941,7 @@ function _turnosAplicarEntradaERP_(c) {
 
 /** Una fila en WMS_Logistica_Historial desde la copia (llegada o decisión de Compras). Idempotente por REC + usuario + documentos. */
 function _turnosHistorialDesdeCopia_(c, transporte, cab) {
-  var datos = c.datos || {}, hst = datos.historial || {}, ss = getWmsSheet(), shHist = ss.getSheetByName(SHEET_HISTORIAL_LOG);
+  var datos = c.datos || {}, hst = datos.historial || {}, ss = getWmsSheet_(), shHist = ss.getSheetByName(SHEET_HISTORIAL_LOG);
   if (!shHist) return { aplicada: true, nota: 'sin la pestaña ' + SHEET_HISTORIAL_LOG };
   var v = shHist.getDataRange().getValues();
   for (var k = 1; k < v.length; k++) {
@@ -967,7 +967,7 @@ function _turnosHistorialDesdeCopia_(c, transporte, cab) {
  * MotivoCierre (J) y ReferenciaERP_Cierre (K). Solo las llaves que vienen; la col. L nunca.
  */
 function _turnosAplicarHeaderConteo_(c) {
-  var datos = c.datos || {}, shH = getWmsSheet().getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), fila = -1;
+  var datos = c.datos || {}, shH = getWmsSheet_().getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), fila = -1;
   for (var i = 1; i < h.length; i++) if (String(h[i][0]) === String(datos.conteo_id)) { fila = i; break; }
   if (fila < 0) return { aplicada: true, nota: 'el conteo ' + datos.conteo_id + ' no está en el Header' };
   if (datos.estado_wms) shH.getRange(fila + 1, 6).setValue(String(datos.estado_wms));
@@ -982,7 +982,7 @@ function _turnosAplicarHeaderConteo_(c) {
  * Diferencia O) de cada línea por su DetalleID, y el Header (Estado F, FechaCierre I, MotivoCierre J). Nunca la col. L.
  */
 function _turnosAplicarConteo_(c) {
-  var datos = c.datos || {}, ss = getWmsSheet(), shH = ss.getSheetByName(SHEET_HEADER), shD = ss.getSheetByName(SHEET_DETALLE);
+  var datos = c.datos || {}, ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), shD = ss.getSheetByName(SHEET_DETALLE);
   var h = shH.getDataRange().getValues(), fila = -1;
   for (var i = 1; i < h.length; i++) if (String(h[i][0]) === String(datos.conteo_id)) { fila = i; break; }
   if (fila < 0) return { aplicada: true, nota: 'el conteo ' + datos.conteo_id + ' no está en el Header' };
@@ -1013,7 +1013,7 @@ function _turnosAplicarConteo_(c) {
 }
 
 function _turnosFotosREC_(c, tr, carpeta) {
-  var datos = c.datos || {}, ss = getWmsSheet(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), fila = -1;
+  var datos = c.datos || {}, ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues(), fila = -1;
   for (var i = 1; i < h.length; i++) if (String(h[i][0]) === String(datos.rec_id)) { fila = i; break; }
   if (fila < 0) return { aplicada: true, nota: 'la ' + datos.rec_id + ' no está en el Header: sus fotos no se bajaron' };
   if (!carpeta) throw new Error('falta la carpeta de fotos (DRIVE_FOLDER_ID)');
@@ -1225,7 +1225,7 @@ function _turnoCancelarBase_(token, turnoId, motivo) {
 }
 
 function _turnosEstadoREC_(conteoId) {
-  var h = getWmsSheet().getSheetByName(SHEET_HEADER).getDataRange().getValues();
+  var h = getWmsSheet_().getSheetByName(SHEET_HEADER).getDataRange().getValues();
   for (var i = 1; i < h.length; i++) if (String(h[i][0]) === String(conteoId)) return String(h[i][5] || '');
   return '';
 }
@@ -1253,7 +1253,7 @@ function turnoRegistrarManual(token, almacen, datos) {
 // ── OC del proveedor ─────────────────────────────────────────────────────────
 /** REC del almacén con líneas que citan alguna de esas OC (para descontar lo ya cargado). */
 function _turnosRecsAbiertas_(almacen, ordenes, excluir) {
-  var ss = getWmsSheet();
+  var ss = getWmsSheet_();
   var h = ss.getSheetByName(SHEET_HEADER).getDataRange().getValues();
   var d = ss.getSheetByName(SHEET_DETALLE).getDataRange().getValues();
   var recs = {};
@@ -1384,7 +1384,7 @@ function turnoCrearREC(token, turnoId, sel) {
 
 /** Transporte_Datos de la REC (sin tocar la col L, que es el contador de recuentos) y los comentarios de los no esperados. */
 function _turnosCompletarREC_(conteoId, o, comentarios) {
-  var ss = getWmsSheet(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues();
+  var ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), h = shH.getDataRange().getValues();
   var llegada = _turnosFecha_(o.HoraLlegada);
   var transporte = turnosTransporteDatos({
     turnoId: String(o.TurnoID), placa: _turnosTxt_(o.Placa), placaMotivo: String(o.PlacaMotivo || ''), chofer: String(o.Chofer || ''),
@@ -1424,7 +1424,7 @@ function turnoRechazarSinOC(token, turnoId, nota) {
   });
   _turnosAvisar_(o, 'rechazado', _turnosFecha_(o.AtencionFin) || new Date(), u.id);
   var alm = _turnosTxt_(o.Almacen);
-  var dest = turnosDestinatariosCompras(getWmsSheet().getSheetByName(SHEET_USUARIOS).getDataRange().getValues(), alm);
+  var dest = turnosDestinatariosCompras(getWmsSheet_().getSheetByName(SHEET_USUARIOS).getDataRange().getValues(), alm);
   if (!dest.length) {
     return { ok: true, correos: 0, aviso: 'El rechazo quedó registrado, pero no hay usuarios COMPRAS activos con el almacén ' + alm + ': no se envió correo.' };
   }
@@ -1450,7 +1450,7 @@ function turnoRechazarSinOC(token, turnoId, nota) {
 // ── Logística: las REC que vienen de un turno ────────────────────────────────
 /** {ConteoID: datos del turno} para Controller_Logistica.js. Vacío si la pestaña no existe. */
 function _turnosDeRECs_() {
-  var sh = getWmsSheet().getSheetByName(TURNOS_HOJA);
+  var sh = getWmsSheet_().getSheetByName(TURNOS_HOJA);
   if (!sh || sh.getLastRow() < 2) return {};
   var v = sh.getDataRange().getValues(), enc = v[0].map(String), mapa = {};
   for (var i = 1; i < v.length; i++) {
@@ -1495,7 +1495,7 @@ function turnosOcsImprimibles(token, almacen, q) {
  * así un cambio de IP de la PC no obliga a revocar los QR: solo a reimprimir.
  */
 function _turnosOcEnlaces_(almacen) {
-  var sh = getWmsSheet().getSheetByName('WMS_OC_Enlaces'), out = {};
+  var sh = getWmsSheet_().getSheetByName('WMS_OC_Enlaces'), out = {};
   if (!sh || sh.getLastRow() < 2) return out;
   var pr = _turnosProps_(), base = pr.urlServicio || pr.url;          // 30/10: primero la que manda el servicio; si no ha llegado, TURNOS_URL
   var v = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
@@ -1507,7 +1507,7 @@ function _turnosOcEnlaces_(almacen) {
 function _turnosAplicarOcEnlace_(c) {
   var d = (c && c.datos) || {};
   if (!d.orden || !d.url) return { aplicada: true, nota: 'copia oc.enlace sin orden o sin url' };
-  var ss = getWmsSheet(), sh = ss.getSheetByName('WMS_OC_Enlaces');
+  var ss = getWmsSheet_(), sh = ss.getSheetByName('WMS_OC_Enlaces');
   if (!sh) {
     sh = ss.insertSheet('WMS_OC_Enlaces');
     sh.getRange(1, 1, 1, TURNOS_OC_ENLACES_COLUMNAS.length).setValues([TURNOS_OC_ENLACES_COLUMNAS.slice()]);

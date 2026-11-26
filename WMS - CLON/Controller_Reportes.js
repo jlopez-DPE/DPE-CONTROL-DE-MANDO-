@@ -960,7 +960,7 @@ function getReporteAjustes_(filtros) {
  */
 function getReporteERI_(filtros) {
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const shH = ss.getSheetByName('WMS_Conteos_Header');
     const shD = ss.getSheetByName('WMS_Conteos_Detalle');
     if (!shH || shH.getLastRow() <= 1) return { kpis: { 'ERI Global': 'N/A', 'Conteos': 0, 'ERI < 95%': 0 }, data: [] };
@@ -1614,7 +1614,7 @@ function getReporteCierresVsERP_(filtros) {
 
   try {
     // ── PARTE 1: WMS — conteos Cerrado con Ajuste con diferencias ────────────
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const shH = ss.getSheetByName('WMS_Conteos_Header');
     const shD = ss.getSheetByName('WMS_Conteos_Detalle');
     if (!shH || shH.getLastRow() <= 1) return { kpis: {}, data: [] };
@@ -1792,7 +1792,7 @@ function getReporteReconciliacionConteoERP_(filtros) {
     const fFinERP = formatDateISO(new Date(new Date(fFin + 'T00:00:00').getTime() + lagDias * 24 * 3600000)).split(' ')[0];
 
     // ── PARTE 1: WMS — diferencias de los conteos cerrados en el rango ──────────
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const shH = ss.getSheetByName('WMS_Conteos_Header');
     const shD = ss.getSheetByName('WMS_Conteos_Detalle');
     if (!shH || shH.getLastRow() <= 1) return { kpis: { 'Sin datos WMS': 0 }, data: [] };
@@ -2036,7 +2036,7 @@ function getReporteExposicionClase_(filtros) {
  */
 function getReporteRecepcionProveedor_(filtros) {
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const sh = ss.getSheetByName('WMS_Logistica_Historial');
     if (!sh || sh.getLastRow() <= 1) return { kpis: { 'Sin recepciones': 0 }, data: [] };
     const rows = sh.getDataRange().getValues().slice(1);
@@ -3126,7 +3126,7 @@ function getReporteSeguimientoConteos_(filtros) {
     const fechaCorteGeneral = filtros.conteoInicio || Utilities.formatDate(conteoIni, SCRIPT_TIMEZONE, "yyyy-MM-dd");
 
     // ─── Lectura de conteos (Google Sheets) ────────────────────────────
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const shH = ss.getSheetByName('WMS_Conteos_Header');
     const shD = ss.getSheetByName('WMS_Conteos_Detalle');
     if (!shH || shH.getLastRow() <= 1 || !shD || shD.getLastRow() <= 1) {
@@ -3210,10 +3210,10 @@ function getReporteSeguimientoConteos_(filtros) {
       if (!idx) return; // conteo no incluido
       const cod = cleanID(r[2]);
       if (!cod) return;
-      const teorico = safeFloat(r[6]);
-      const costo   = safeFloat(r[7]);
-      const fisico  = safeFloat(r[12]);
-      const difStored = (r[14] === '' || r[14] === null || r[14] === undefined) ? null : safeFloat(r[14]);
+      const teorico = safeFloat_(r[6]);
+      const costo   = safeFloat_(r[7]);
+      const fisico  = safeFloat_(r[12]);
+      const difStored = (r[14] === '' || r[14] === null || r[14] === undefined) ? null : safeFloat_(r[14]);
       const dif = difStored === null ? (fisico - teorico) : difStored;
       const estadoEt = headers[cid].estado;
       // Cerrado = estado final válido (incluye cancelado por vencimiento) con datos capturados.
@@ -3836,7 +3836,7 @@ function exportarExcelSeguimientoInventario(data) {
     data.forEach(function(r) {
       filas.push([
         String(r['01_CODIGO'] != null ? r['01_CODIGO'] : ''),
-        safeFloat(r['31_FISICO']),   // Cantidad = físico contado (existencia real)
+        safeFloat_(r['31_FISICO']),   // Cantidad = físico contado (existencia real)
         '', '', ''                    // Costo / Referencia / Ubicacion vacíos (los llena el ERP)
       ]);
     });
@@ -3916,7 +3916,7 @@ function exportarExcelSeguimientoDetalle(data) {
         const v = r[c.k];
         if (c.t === 'text') return String(v == null ? '' : v);
         if (v === '' || v == null) return '';
-        return safeFloat(v);
+        return safeFloat_(v);
       }));
     });
 
@@ -4002,7 +4002,7 @@ function exportarTablaExcel(payload) {
         const v = r[c.k];
         if (meta[idx] === 'text') return String(v == null ? '' : v);
         if (v === '' || v == null) return '';
-        return safeFloat(v);
+        return safeFloat_(v);
       }));
     });
 

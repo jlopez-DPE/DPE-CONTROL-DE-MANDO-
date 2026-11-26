@@ -165,11 +165,11 @@ function escapeXml_(str) {
 /**
  * Helpers y utilidades globales
  */
-function getWmsSheet() {
+function getWmsSheet_() {
   return SpreadsheetApp.getActiveSpreadsheet();
 }
 
-function limpiarID(valor) {
+function limpiarID_(valor) {
   return String(valor || "").trim().toUpperCase().replace(/['"]/g, '').replace(/\s/g, '');
 }
 
@@ -178,7 +178,7 @@ function formatDateISO(date) {
   return Utilities.formatDate(date, SCRIPT_TIMEZONE, "yyyy-MM-dd HH:mm:ss");
 }
 
-function safeFloat(val) {
+function safeFloat_(val) {
   const n = parseFloat(val);
   return isNaN(n) ? 0 : n;
 }

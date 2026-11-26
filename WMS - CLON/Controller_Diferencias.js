@@ -11,7 +11,7 @@
 var SHEET_DIFERENCIAS = 'WMS_Diferencias';
 
 function _difHoja_() {
-  return getWmsSheet().getSheetByName(SHEET_DIFERENCIAS);
+  return getWmsSheet_().getSheetByName(SHEET_DIFERENCIAS);
 }
 
 function _difFilas_() {
@@ -56,7 +56,7 @@ function diferenciaDetalle(token, difId) {
   var fila = _difFilas_().filter(function (f) { return String(f.DifID) === String(difId); })[0];
   if (!fila) throw new Error('Esa diferencia no está en la pestaña ' + SHEET_DIFERENCIAS + ' (todavía no llegó del servicio).');
   _turnosExigirAlmacen_(u, fila.AlmacenID);
-  var d = getWmsSheet().getSheetByName(SHEET_DETALLE).getDataRange().getValues(), art = String(fila.ArticuloID).trim(), ev = {};
+  var d = getWmsSheet_().getSheetByName(SHEET_DETALLE).getDataRange().getValues(), art = String(fila.ArticuloID).trim(), ev = {};
   for (var i = 1; i < d.length; i++) {
     var cid = String(d[i][1]).trim(), a = String(d[i][2]).replace(/^'/, '').trim();
     if (a !== art) continue;
@@ -100,7 +100,7 @@ function diferenciasResultado(token, clave) {
 function _turnosAplicarDiferencia_(c) {
   var datos = (c && c.datos) || {}, fila = datos.fila || {};
   if (!fila.DifID) return { aplicada: true, nota: 'copia diferencia.fila sin DifID' };
-  var ss = getWmsSheet(), sh = ss.getSheetByName(SHEET_DIFERENCIAS);
+  var ss = getWmsSheet_(), sh = ss.getSheetByName(SHEET_DIFERENCIAS);
   if (!sh) {
     sh = ss.insertSheet(SHEET_DIFERENCIAS);
     sh.getRange(1, 1, 1, TURNOS_DIFERENCIAS_COLUMNAS.length).setValues([TURNOS_DIFERENCIAS_COLUMNAS.slice()]);

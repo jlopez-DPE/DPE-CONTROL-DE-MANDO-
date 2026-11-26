@@ -185,7 +185,7 @@ function _ccSqlMasters_(config) {
  * Un renglón sin cantidad tecleada NO es un cero: es que nadie lo contó.
  */
 function _ccLeerWMS() {
-  var ss = getWmsSheet();
+  var ss = getWmsSheet_();
   var shH = ss.getSheetByName('WMS_Conteos_Header');
   var shD = ss.getSheetByName('WMS_Conteos_Detalle');
   if (!shH || shH.getLastRow() <= 1) return { cab: {}, lineas: [] };
@@ -675,7 +675,7 @@ function crearCiclicoDesdeConteosCierre(items, usuarioId, nombre) {
     });
 
     // 3. Un conteo por almacén, en «Abierto», ciego (sin cantidad esperada).
-    var ss = getWmsSheet();
+    var ss = getWmsSheet_();
     var shH = ss.getSheetByName('WMS_Conteos_Header'), shD = ss.getSheetByName('WMS_Conteos_Detalle');
     var now = new Date();
     var sello = Utilities.formatDate(now, SCRIPT_TIMEZONE, 'yyyyMMdd-HHmmss');
@@ -719,7 +719,7 @@ function verificarConteosCierre() {
   var L = [];
   var di = function (t) { L.push(t); Logger.log(t); };
 
-  var ss = getWmsSheet();
+  var ss = getWmsSheet_();
   di('LIBRO: ' + ss.getName() + '  ' + ss.getId());
   di('URL:   ' + ss.getUrl());
   var nombres = ss.getSheets().map(function (h) { return h.getName(); });

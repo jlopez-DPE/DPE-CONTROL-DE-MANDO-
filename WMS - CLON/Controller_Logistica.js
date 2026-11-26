@@ -13,7 +13,7 @@ const SHEET_HISTORIAL_LOG = 'WMS_Logistica_Historial';
 function getNombreUsuario_(uid) {
   if (!uid) return 'Desconocido';
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const sh = ss.getSheetByName('WMS_Usuarios');
     const data = sh.getDataRange().getValues(); // Asume Col A=ID, Col B=Nombre
     const target = String(uid).toUpperCase().trim();
@@ -36,7 +36,7 @@ function getNombreUsuario_(uid) {
 function validarPermisoLogistica_(usuarioId, contexto, almacenId) {
   if (!usuarioId) throw new Error("Error de Seguridad: Usuario no identificado.");
 
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const hoja = ss.getSheetByName('WMS_Usuarios');
   if (!hoja) throw new Error("Error Crítico: No existe hoja de Usuarios.");
 
@@ -83,7 +83,7 @@ function validarPermisoLogistica_(usuarioId, contexto, almacenId) {
  */
 function getRecepcionesPendientesLogistica(usuarioId, almacenFiltro) {
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const shH = ss.getSheetByName('WMS_Conteos_Header');
     if (!shH || shH.getLastRow() <= 1) return [];
 
@@ -174,7 +174,7 @@ function getRecepcionesPendientesLogistica(usuarioId, almacenFiltro) {
  * PREPARA LOS DATOS PARA LA PANTALLA DE LOGÍSTICA.
  */
 function obtenerDetalleCierreLogistico(recepcionId) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   const dataH = shH.getDataRange().getValues();
   
@@ -250,7 +250,7 @@ function obtenerDetalleCierreLogistico(recepcionId) {
  * Helper interno para lectura cruda.
  */
 function obtenerDetalleConteoRaw_(conteoId) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shD = ss.getSheetByName('WMS_Conteos_Detalle');
   const dataD = shD.getDataRange().getValues();
   const res = [];
@@ -283,7 +283,7 @@ function guardarLogisticaAlmacen(recepcionId, datosTransp, listaDocumentos, item
   const bloqueoSrv = turnosBloqueoREC_(recepcionId); if (bloqueoSrv) throw new Error(bloqueoSrv);   // corte 2: REC de la mini app
   const nombreUsuario = getNombreUsuario_(usuarioId);
 
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   const shD = ss.getSheetByName('WMS_Conteos_Detalle');
   const shHist = ss.getSheetByName(SHEET_HISTORIAL_LOG);
@@ -419,7 +419,7 @@ function guardarLogisticaAlmacen(recepcionId, datosTransp, listaDocumentos, item
  * CORRECCIÓN V15.5: Escribe en Columna Q (17) para no bloquear conteo físico (Col F).
  */
 function cerrarConciliacionCompras(recepcionId, conciliacionDocs, usuarioId) {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
 
   // Obtener AlmacenID de la recepción para validar permiso por sucursal

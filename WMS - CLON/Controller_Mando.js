@@ -167,7 +167,7 @@ function _mandoRevisar_(d) {
 }
 
 function _mandoHoja_(nombre, columnas) {
-  var ss = getWmsSheet(), h = ss.getSheetByName(nombre);
+  var ss = getWmsSheet_(), h = ss.getSheetByName(nombre);
   if (!h) { h = ss.insertSheet(nombre); try { h.setFrozenRows(1); } catch (e) {} }
   return h;
 }
@@ -401,7 +401,7 @@ function _mandoDiagnostico_() {
 // ── Lo que lee una portada ───────────────────────────────────────────────────
 
 function _mandoLeerCasos_() {
-  var h = getWmsSheet().getSheetByName(MANDO_HOJA_CASOS), out = [];
+  var h = getWmsSheet_().getSheetByName(MANDO_HOJA_CASOS), out = [];
   if (!h || h.getLastRow() < 2) return out;
   var v = h.getRange(2, 1, h.getLastRow() - 1, MANDO_COL_CASOS.length).getValues();
   for (var i = 0; i < v.length; i++) if (_mandoTxt_(v[i][0]) !== '') out.push(_mandoCasoDeFila_(v[i]));
@@ -412,7 +412,7 @@ function _mandoLeerCasos_() {
 function _mandoLeerKpi_(fecha) {
   var out = { edificio: {}, movimiento: { desde: '', hasta: '', dias: [], siguen: {}, siguen_criticos: {} },
     lineaBase: { metas: {}, total: {}, edificio: {}, faltantes: [], repiten: [], senales: [], meses: [] } };
-  var h = getWmsSheet().getSheetByName(MANDO_HOJA_KPI);
+  var h = getWmsSheet_().getSheetByName(MANDO_HOJA_KPI);
   if (!h || h.getLastRow() < 2) return out;
   var ultima = h.getLastRow(), desde = Math.max(2, ultima - MANDO_KPI_LEER + 1), v = h.getRange(desde, 1, ultima - desde + 1, MANDO_COL_KPI.length).getValues();
   var dias = {}, lb = out.lineaBase;

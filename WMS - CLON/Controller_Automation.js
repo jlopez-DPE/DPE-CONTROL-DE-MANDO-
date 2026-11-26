@@ -227,7 +227,7 @@ function instalarTriggers() {
  * - > 120h: cambia estado a "Cancelado - No Cumplimiento", registra cierre, envía email final.
  */
 function verificarVencimientoConteos() {
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   if (!shH) { Logger.log('⚠️ WMS_Conteos_Header no encontrada.'); return; }
 
@@ -564,7 +564,7 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
  */
 function getEmailsDeAlmacen(almacenId) {
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const sheet = ss.getSheetByName('WMS_Usuarios');
     if (!sheet) return [];
     const data = sheet.getDataRange().getValues();
@@ -587,7 +587,7 @@ function getEmailsDeAlmacen(almacenId) {
  */
 function getEmailsAdminsOnly() {
   try {
-    const ss = getWmsSheet();
+    const ss = getWmsSheet_();
     const sheet = ss.getSheetByName('WMS_Usuarios');
     if (!sheet) return [];
     
@@ -879,7 +879,7 @@ function generarHtmlCalidadABC(data, sucursal, titulo, alertaOpcional) {
  */
 function generarYEnviarReporteSemanalConteos(semana, anio, almacenId) {
   const config = getDbConfig_();
-  const ss = getWmsSheet();
+  const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   const shD = ss.getSheetByName('WMS_Conteos_Detalle');
 
