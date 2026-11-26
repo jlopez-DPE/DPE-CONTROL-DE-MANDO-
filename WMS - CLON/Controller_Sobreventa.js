@@ -99,7 +99,7 @@ function _sobreventaGrupo_(alm) { return SOBREVENTA_LIGADOS[alm] || [alm]; }
  * marca de sobreventa. Devuelve {packings, lineas, avisos}; si la capa no se
  * puede calcular, deja las filas marcadas «sin dato» y lo dice en avisos.
  */
-function _sobreventaEnriquecer(data, fIni, fFin, suc, config) {
+function _sobreventaEnriquecer_(data, fIni, fFin, suc, config) {
   var avisos = [];
   var res = { packings: 0, lineas: 0, avisos: avisos };
   if (!data || !data.length) return res;
@@ -108,7 +108,7 @@ function _sobreventaEnriquecer(data, fIni, fFin, suc, config) {
   if (dias > SOBREVENTA_MAX_DIAS) {
     avisos.push('La capa de sobreventa no se calculó: el rango tiene ' + dias + ' días y el máximo es ' +
                 SOBREVENTA_MAX_DIAS + '. Acorte el rango para verla.');
-    data.forEach(_sobreventaSinDato);
+    data.forEach(_sobreventaSinDato_);
     return res;
   }
 
@@ -117,14 +117,14 @@ function _sobreventaEnriquecer(data, fIni, fFin, suc, config) {
     recon = _sobreventaReconstruir_(fIni, fFin, _sobreventaAlmacenes_(suc), config);
   } catch (e) {
     avisos.push('La capa de sobreventa no se pudo calcular (' + e.message + '). El resto del reporte es válido.');
-    data.forEach(_sobreventaSinDato);
+    data.forEach(_sobreventaSinDato_);
     return res;
   }
 
   var packingsCon = {};
   data.forEach(function (row) {
     var x = recon[String(row['PACKING']).trim() + '|' + cleanID_(row['CODIGO'])];
-    if (!x) { _sobreventaSinDato(row); return; }
+    if (!x) { _sobreventaSinDato_(row); return; }
     var desp = Math.max(parseFloat(row['CNF']) || 0, parseFloat(row['FAC']) || 0);
     var existia = _sobreventaRed_(x.propio + x.par);
     var disp = _sobreventaRed_(existia + x.entr);
@@ -214,7 +214,7 @@ function _sobreventaReconstruir_(fIni, fFin, almacenes, config) {
 
 function _sobreventaRed_(v) { return Math.round(v * 1000) / 1000; }
 
-function _sobreventaSinDato(row) {
+function _sobreventaSinDato_(row) {
   row['EXIST_GEN'] = ''; row['EXIST_PROPIO'] = ''; row['EXIST_PAR'] = ''; row['ALM_PAR'] = '';
   row['ENTR_DIA'] = ''; row['DISP'] = ''; row['DIF'] = '';
   row['SOBREVENTA'] = SOBREVENTA_SIN_DATO;
@@ -422,7 +422,7 @@ function _cargaSqlFamilia_(masters, config) {
  * Enriquece las filas del reporte de packing con la carga, la existencia, el
  * plazo de la factura y el conteo. Devuelve {kpis, avisos}.
  */
-function _packingCarga(data, config) {
+function _packingCarga_(data, config) {
   var res = { kpis: {}, avisos: [] };
   if (!data || !data.length) return res;
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');

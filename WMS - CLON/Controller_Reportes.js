@@ -694,13 +694,13 @@ function getReportePackingList_(filtros) {
     // que el SIC tenía al generar cada packing y marca lo despachado por encima.
     // Si el módulo no está instalado, el reporte sale igual que antes.
     var kpis = { "En Ruta": kpiEnRuta, "Alertas Audit": kpiAlertas, "Descartados": kpiDescartados };
-    var sobre = (typeof _sobreventaEnriquecer === 'function') ? _sobreventaEnriquecer(data, fIni, fFin, suc, config) : null;
+    var sobre = (typeof _sobreventaEnriquecer_ === 'function') ? _sobreventaEnriquecer_(data, fIni, fFin, suc, config) : null;
     if (sobre) { kpis['Packings con sobreventa'] = sobre.packings; kpis['Líneas sobrevendidas'] = sobre.lineas; }
     // Capa de carga (Controller_Sobreventa.js): qué se cargó de cada línea, cuánto tardó la factura y si el producto que se
     // quedó se contó después. Si la capa no está o falla, el reporte sale igual que antes y lo dice.
     var carga = null;
-    if (typeof _packingCarga === 'function') {
-      try { carga = _packingCarga(data, config); }
+    if (typeof _packingCarga_ === 'function') {
+      try { carga = _packingCarga_(data, config); }
       catch (eCarga) { carga = { kpis: {}, avisos: ['La capa de carga no se pudo calcular (' + eCarga.message + '). El resto del reporte es válido.'] }; }
     }
     if (carga) Object.keys(carga.kpis || {}).forEach(function (k) { kpis[k] = carga.kpis[k]; });
