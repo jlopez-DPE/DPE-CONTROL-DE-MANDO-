@@ -39,7 +39,7 @@ const ALMACENES_STOCK = [101, 102, 202, 203, 301];
 
 /**
  * Consulta SQL del catálogo completo de artículos.
- * Mismo universo y misma consolidación Master/dependiente que getReporteStock,
+ * Mismo universo y misma consolidación Master/dependiente que getReporteStock_,
  * para que el buscador y el reporte nunca discrepen.
  *
  * Devuelve TODOS los artículos (activos e inactivos) con sus banderas; el
@@ -60,7 +60,7 @@ function getCatalogoProductosLive_() {
       "WHERE MasterID IS NOT NULL AND MasterID <> ArticuloID " +
       "GROUP BY ArticuloID " +
     "), " +
-    // Mismo ruteo de almacenes que getReporteStock: 102 vive en Optimar, el resto
+    // Mismo ruteo de almacenes que getReporteStock_: 102 vive en Optimar, el resto
     // en DPE. Se excluye 204 para que ETotal cuadre con el Reporte de Stock Físico.
     "StockBruto AS ( " +
       "SELECT ArticuloID, AlmacenID, Exist FROM " + config.dbDpe + ".dbo.TinvArticulosAlmacenes WITH (NOLOCK) " +

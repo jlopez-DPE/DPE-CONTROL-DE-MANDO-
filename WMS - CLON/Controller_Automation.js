@@ -97,7 +97,7 @@ function triggerVerificarVencimientoConteos() {
  * 1B. SEGUIMIENTO Y VALIDACIÓN DE CONTEOS — AUTOMATIZADO (Semanal + Mensual)
  * ----------------------------------------------------------------------------
  * Reusa el motor del reporte ejecutivo ya desplegado:
- *   getReporteSeguimientoConteos(filtros)  (Controller_Reportes.js)
+ *   getReporteSeguimientoConteos_(filtros)  (Controller_Reportes.js)
  *   enviarSeguimientoPDF(payload, email)   (Controller_Reportes.js)
  * En ambas cadencias: los CONTEOS son del período (semana/mes) y los AJUSTES
  * ERP son ACUMULADOS DEL AÑO. Se ocultan las filas de impacto 0 (solo detalle;
@@ -133,7 +133,7 @@ function generarYEnviarSeguimientoPeriodo(almacenId, conteoInicio, conteoFin, et
     sucursal:     almacenId || ''
   };
 
-  const res = getReporteSeguimientoConteos(filtros);
+  const res = getReporteSeguimientoConteos_(filtros);
   if (!res || !res.data) { Logger.log('⚠️ Seguimiento ' + etiquetaPeriodo + ' (' + (almacenId || 'consolidado') + '): sin datos.'); return; }
 
   // Ocultar filas de impacto 0 en el detalle (la calidad/KPIs quedan intactos)
@@ -450,7 +450,7 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
   switch (tipoReporte) {
     
     case 'STOCK':
-      const dataStock = getReporteStock({}); // Llama a Controller_Reportes.js
+      const dataStock = getReporteStock_({}); // Llama a Controller_Reportes.js
       if (!dataStock || !dataStock.data || dataStock.data.length === 0) return;
       
       const stockRelevante = dataStock.data
@@ -477,11 +477,11 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
 
     case 'PACKING_LIST':
       // Usamos el reporte de Auditoría Packing (V16.13)
-      const dataPack = getReportePackingList({ dias: 2, sucursal: sucursalTarget }); 
+      const dataPack = getReportePackingList_({ dias: 2, sucursal: sucursalTarget }); 
       if (!dataPack || !dataPack.data || dataPack.data.length === 0) return;
       
       // Filtramos solo alertas o pendientes críticos.
-      // FIX: getReportePackingList devuelve claves SIN prefijo (ESTADO/AUDIT/DIAS).
+      // FIX: getReportePackingList_ devuelve claves SIN prefijo (ESTADO/AUDIT/DIAS).
       const alertasPacking = dataPack.data.filter(r =>
           String(r["ESTADO"]).includes('DESCARTADO') ||
           String(r["AUDIT"]).includes('ALERTA') ||
@@ -495,12 +495,12 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
       break;
 
     case 'AJUSTES_DIA':
-      const dataAj = getReporteAjustes({ anio: hoy.getFullYear(), mes: hoy.getMonth() }); // Llama a Controller_Reportes.js
+      const dataAj = getReporteAjustes_({ anio: hoy.getFullYear(), mes: hoy.getMonth() }); // Llama a Controller_Reportes.js
       if (!dataAj || !dataAj.data) return;
       
       const hoyString = Utilities.formatDate(hoy, Session.getScriptTimeZone(), "yyyy-MM-dd");
       const ajustesHoy = dataAj.data.filter(r => {
-          // Ajustar claves según retorno de getReporteAjustes
+          // Ajustar claves según retorno de getReporteAjustes_
           return String(r["1_FECHA"]) === hoyString && String(r["2_SUC"]) === String(sucursalTarget);
       });
       if (ajustesHoy.length === 0) return;
@@ -509,7 +509,7 @@ function procesarEnvioReporte(tipoReporte, sucursalTarget, frecuencia) {
       break;
 
     case 'AUDIT_ENTRADAS':
-      const dataAudit = getReporteAuditoriaERP(/^\d+$/.test(String(sucursalTarget)) ? { sucursal: String(sucursalTarget) } : {}); // Llama a Controller_Reportes.js
+      const dataAudit = getReporteAuditoriaERP_(/^\d+$/.test(String(sucursalTarget)) ? { sucursal: String(sucursalTarget) } : {}); // Llama a Controller_Reportes.js
       if (!dataAudit || !dataAudit.data || dataAudit.data.length === 0) return;
       
       // Estados de Controller_AuditoriaRecepciones que piden revisar la factura del proveedor.
@@ -698,7 +698,7 @@ function generarHtmlAjustes(data, sucursal) {
   
   // Claves V16.7: "1_FECHA", "2_SUC", "3_MOTIVO", "4_PROD", "5_CANT", "6_USER"
   data.forEach(i => {
-    // Nota: El reporte de ajustes actual (getReporteAjustes) no devuelve valor monetario
+    // Nota: El reporte de ajustes actual (getReporteAjustes_) no devuelve valor monetario
     // por seguridad, así que mostramos solo cantidad.
     const cant = i["5_CANT"];
     totalAbs += Math.abs(cant);

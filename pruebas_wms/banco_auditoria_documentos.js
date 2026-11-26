@@ -79,7 +79,7 @@ function comprobar(nombre, ok, detalle) {
 
 const filtros = { fechaInicio: DESDE, fechaFin: HASTA, sucursal: opcion('--sucursal') || '' };
 const t0 = Date.now();
-const res = contexto.getReporteAuditoriaDocumentos(filtros);
+const res = contexto.getReporteAuditoriaDocumentos_(filtros);
 const total = (Date.now() - t0) / 1000;
 
 console.log('== Auditoría de documentos · ' + res.resumen.desde + ' a ' + res.resumen.hasta + ' · empresas ' + res.resumen.empresas.join('+') +

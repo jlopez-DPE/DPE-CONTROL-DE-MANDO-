@@ -365,7 +365,7 @@ function _saldosAuditarArticulo(master, factor, almacenes, fotosWMS, hoy, config
  * se buscan días en negativo). Descuadres y negativos de hoy no dependen del
  * período.
  */
-function getReporteSaldos(filtros) {
+function getReporteSaldos_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_(), avisos = [];
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');

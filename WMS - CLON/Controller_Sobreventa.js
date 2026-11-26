@@ -76,7 +76,7 @@
  *   «balance inicial» del reporte de movimientos del SIC para ese día, y
  *   «Quedó» con su «balance final» cuando ese despacho fue lo único del día.
  *
- * INSTALACIÓN: este archivo y cinco líneas en getReportePackingList. Si el
+ * INSTALACIÓN: este archivo y cinco líneas en getReportePackingList_. Si el
  * archivo no está, el reporte de packing funciona igual, sin la capa.
  * ============================================================================
  */
@@ -376,7 +376,7 @@ function _sobreventaSQLMovimientos(cab, desde, config, presentes) {
 // crea desde la pantalla con crearCiclicoDesdeConteosCierre, que ya existe.
 //
 // INSTALACIÓN: este bloque, cuatro columnas en la consulta de
-// getReportePackingList (ALM, ESTADO_RUTA, F_PEDIDO, F_FACTURA) y su llamada.
+// getReportePackingList_ (ALM, ESTADO_RUTA, F_PEDIDO, F_FACTURA) y su llamada.
 // Usa, si están, getDatosArticulosBatch (Controller_Inventario) y _ccLeerWMS
 // (Controller_ConteosCierre); sin ellos esas columnas dicen «SIN DATO» y el
 // resto sale igual.

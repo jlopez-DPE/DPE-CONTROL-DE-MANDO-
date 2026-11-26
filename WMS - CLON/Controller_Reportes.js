@@ -30,7 +30,7 @@ const SQL_AJUSTES_MANUALES = "1, 8, 9, 15, 16, 17, 18, 19, 20, 22, 23";
 /**
  * 1. REPORTE STOCK FISICO
  */
-function getReporteStock(filtros) {
+function getReporteStock_(filtros) {
   const config = getDbConfig_();
 
   try {
@@ -182,7 +182,7 @@ function getReporteStock(filtros) {
  * Lead times: Optimar = 60 días | DPE/Otras = 45 días
  * Umbrales:   Exceso > 180 días | Alto 120–180d | Normal 60–120d | Bajo/Crítico < LT
  */
-function getReporteRotacion(filtros) {
+function getReporteRotacion_(filtros) {
   const config = getDbConfig_();
   try {
     const suc     = String(filtros.sucursal || '').trim();
@@ -586,7 +586,7 @@ function getReporteRotacion(filtros) {
 /**
  * 3. AUDITORÍA PACKING LIST (LOGÍSTICA INVERSA)
  */
-function getReportePackingList(filtros) {
+function getReportePackingList_(filtros) {
   const config = getDbConfig_();
 
   try {
@@ -712,7 +712,7 @@ function getReportePackingList(filtros) {
 /**
  * 4. HUESOS (INVENTARIO INMÓVIL)
  */
-function getReporteHuesos(filtros) {
+function getReporteHuesos_(filtros) {
   const config = getDbConfig_();
   try {
     const dias  = parseInt(filtros.dias) || 90;
@@ -846,10 +846,10 @@ function getReporteHuesos(filtros) {
  * 5. AUDITORÍA ENTRADAS ERP
  * Recepciones del WMS contra las entradas de compra del ERP, renglón a renglón,
  * con la factura del proveedor al lado. La lógica vive en
- * Controller_AuditoriaRecepciones (getReporteAuditoriaRecepciones).
+ * Controller_AuditoriaRecepciones (getReporteAuditoriaRecepciones_).
  */
-function getReporteAuditoriaERP(filtros) {
-  try { return getReporteAuditoriaRecepciones(filtros); }
+function getReporteAuditoriaERP_(filtros) {
+  try { return getReporteAuditoriaRecepciones_(filtros); }
   catch (e) { throw new Error("Error Auditoría ERP: " + e.message); }
 }
 
@@ -857,7 +857,7 @@ function getReporteAuditoriaERP(filtros) {
  * 6. BITÁCORA DE AJUSTES (BUG DE ESQUEMA DE BASE DE DATOS CORREGIDO)
  * Se elimina la búsqueda de d.UsuarioID y se inyecta 'Sistema' por defecto.
  */
-function getReporteAjustes(filtros) {
+function getReporteAjustes_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date()).split(' ')[0];
@@ -958,7 +958,7 @@ function getReporteAjustes(filtros) {
  * Calcula el índice de exactitud de inventario de cada conteo cerrado/finalizado.
  * Fuente: WMS_Conteos_Header + WMS_Conteos_Detalle (Google Sheets).
  */
-function getReporteERI(filtros) {
+function getReporteERI_(filtros) {
   try {
     const ss = getWmsSheet();
     const shH = ss.getSheetByName('WMS_Conteos_Header');
@@ -1044,7 +1044,7 @@ function getReporteERI(filtros) {
  * Agrupa por Línea → Clase → TipoAjuste → Almacén → Producto Master.
  * Usa cm.Accion para clasificar correctamente Entradas vs Salidas.
  */
-function getReporteMermaClase(filtros) {
+function getReporteMermaClase_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
@@ -1145,7 +1145,7 @@ function getReporteMermaClase(filtros) {
  * Detecta ajustes ClaseMovimientoID 27-30 sin movimiento complementario
  * en la misma semana ISO (PENDIENTE = posible tránsito no recibido).
  */
-function getReporteTransito(filtros) {
+function getReporteTransito_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 90 * 24 * 3600000)).split(' ')[0];
@@ -1251,7 +1251,7 @@ function getReporteTransito(filtros) {
  * pero su Master sí, NO se considera obsoleto (el Kardex se registra en el Master).
  * Umbral configurable vía filtros.dias (default 180 días).
  */
-function getReporteObsoletos(filtros) {
+function getReporteObsoletos_(filtros) {
   const config = getDbConfig_();
   try {
     const dias = parseInt(filtros.dias) || 180;
@@ -1366,7 +1366,7 @@ function getReporteObsoletos(filtros) {
  * Filtros: fechaInicio, fechaFin, sucursal, linea, clase.
  * Default: últimos 7 días.
  */
-function getReporteKardexDiario(filtros) {
+function getReporteKardexDiario_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
@@ -1492,7 +1492,7 @@ function getReporteKardexDiario(filtros) {
  * Fuentes: TinvMovimientosDetalle en DPE y SIC.
  * Default: últimas 4 semanas.
  */
-function getReporteKardexSemanal(filtros) {
+function getReporteKardexSemanal_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 28 * 24 * 3600000)).split(' ')[0];
@@ -1602,7 +1602,7 @@ function getReporteKardexSemanal(filtros) {
  * Filtros: fechaInicio, fechaFin, sucursal
  * Default: últimos 7 días.
  */
-function getReporteCierresVsERP(filtros) {
+function getReporteCierresVsERP_(filtros) {
   const config = getDbConfig_();
 
   const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
@@ -1781,7 +1781,7 @@ function getReporteCierresVsERP(filtros) {
  * Consolida variantes a MasterID en AMBOS lados. Ventana ERP extendida por lag
  * (el posteo suele ocurrir días después del cierre del conteo).
  */
-function getReporteReconciliacionConteoERP(filtros) {
+function getReporteReconciliacionConteoERP_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
@@ -1955,7 +1955,7 @@ function _reconMasterInfo(codigos, config) {
  * BRUTA = SUM(Cantidad×costo) [churn/exposición]; NETA = SUM(signo×Cantidad×costo) [fuga].
  * Consolida variantes a MasterID. UNION ALL DPE+Optimar. Columnas mensuales ENE..(mes actual).
  */
-function getReporteExposicionClase(filtros) {
+function getReporteExposicionClase_(filtros) {
   const config = getDbConfig_();
   try {
     const hoy = new Date();
@@ -2034,7 +2034,7 @@ function getReporteExposicionClase(filtros) {
  * Scorecard por proveedor: esperado vs recibido, % cumplimiento, averías, % sin foto,
  * tiempo de descarga (Hora Salida − Llegada). (NO es "lead time" de proveedor.)
  */
-function getReporteRecepcionProveedor(filtros) {
+function getReporteRecepcionProveedor_(filtros) {
   try {
     const ss = getWmsSheet();
     const sh = ss.getSheetByName('WMS_Logistica_Historial');
@@ -2125,7 +2125,7 @@ function getReporteRecepcionProveedor(filtros) {
  * R4a. AVERÍAS DE INVENTARIO (ClaseMovimientoID 19). UNION ALL DPE+Optimar.
  * Impacto siempre negativo (pérdida). Default: últimos 12 meses.
  */
-function getReporteAverias(filtros) {
+function getReporteAverias_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 365*24*3600000)).split(' ')[0];
@@ -2187,7 +2187,7 @@ function getReporteAverias(filtros) {
  * (Master). NO es cuadre inter-sucursal (ambos legs en el mismo almacén). Estado:
  * CUADRADO / PRÉSTAMO ABIERTO (prestado) / DESCUADRE (recibido de más). Default 24m.
  */
-function getReportePrestamos(filtros) {
+function getReportePrestamos_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 730*24*3600000)).split(' ')[0];
@@ -2268,7 +2268,7 @@ function getReportePrestamos(filtros) {
  * producto. Excluye TRÁNSITO DE RUTA (clase 26, desfase automático legítimo).
  * DPE por defecto (el fenómeno vive en 101/202/203); si sucursal=102 usa Optimar.
  */
-function getReporteAuditMovimientos(filtros) {
+function getReporteAuditMovimientos_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7*24*3600000)).split(' ')[0];
@@ -2352,7 +2352,7 @@ function getReporteAuditMovimientos(filtros) {
  * Usuario → Devolución → Productos, con subtotales por usuario (# operaciones + Neto).
  * Rango por REGISTRO (MODIFICADO). Filtra anuladas. DPE por defecto (102 = Optimar).
  */
-function getReporteDevolucionesRetro(filtros) {
+function getReporteDevolucionesRetro_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30*24*3600000)).split(' ')[0];
@@ -2442,7 +2442,7 @@ function getReporteDevolucionesRetro(filtros) {
  * lote de migración 2025-01 con desfases de años). DPE por defecto (102 = Optimar).
  * NOTA: EmpleadoID no está poblado en esta tabla → no hay atribución de usuario.
  */
-function getReporteNotasRetro(filtros) {
+function getReporteNotasRetro_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 365*24*3600000)).split(' ')[0];
@@ -2546,16 +2546,35 @@ const _REPORTES_PERMITIDOS = {
   'getReporteConteosCierre':1,
   // Auditoría de documentos del SIC (Controller_AuditoriaDocumentos.js):
   // duplicados, anulados y rehechos, un caso por fila.
-  'getReporteAuditoriaDocumentos':1
+  'getReporteAuditoriaDocumentos':1,
+  // El Kárdex de un producto (Controller_Monitor.js). Fase 0 (26/11/2026): era el único reporte que el navegador llamaba
+  // directo, sin token; ahora entra por aquí como los demás.
+  'getReporteKardex':1
 };
 
 function getReporteSeguro(funcName, filtros, token) {
-  if (!_REPORTES_PERMITIDOS[funcName] || typeof globalThis[funcName] !== 'function') {
+  // Fase 0 (26/11/2026): las getReporte* son privadas (terminan en «_») y solo se llega a ellas por aquí. El navegador
+  // sigue mandando el nombre de siempre; aquí se busca la función privada. Sin una sesión viva no contesta.
+  if (!_REPORTES_PERMITIDOS[funcName] || typeof globalThis[funcName + '_'] !== 'function') {
     throw new Error("Reporte no permitido: " + funcName);
   }
-  const res = globalThis[funcName](filtros || {}) || {};
+  if (!_reporteSesionViva_(token)) throw new Error('Tu sesión venció. Vuelve a entrar.');
+  const res = globalThis[funcName + '_'](filtros || {}) || {};
   if (!_tokenPuedeVerMoneda(token)) _stripMoney(res);
   return res;
+}
+
+/**
+ * ¿El token es de una sesión viva? La sesión la guarda el acceso en la caché del script (wms_tok_<token>, 6 horas).
+ * Aquí solo se mira que exista y tenga su usuario; quién es y qué puede ver lo resuelve cada reporte como hasta ahora.
+ */
+function _reporteSesionViva_(token) {
+  token = String(token == null ? '' : token);
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return false;
+  try {
+    var raw = CacheService.getScriptCache().get('wms_tok_' + token), s = raw ? JSON.parse(raw) : null;
+    return !!(s && s.id);
+  } catch (e) { return false; }
 }
 
 /**
@@ -2596,7 +2615,7 @@ function _stripMoney(res) {
  * pero no registra diferencias (posible omisión de conteos).
  * Filtros: meses (default 12), sucursal, linea, clase.
  */
-function getReporteFugaABC(filtros) {
+function getReporteFugaABC_(filtros) {
   const config = getDbConfig_();
   try {
     const meses = Math.min(parseInt(filtros.meses) || 12, 12);
@@ -2799,7 +2818,7 @@ function getReporteFugaABC(filtros) {
  * que generaron márgenes bajo mínimo. Filtros: fechaInicio, fechaFin,
  * sucursal, soloAnomalias (default: true = solo BAJO MÍNIMO/BAJO COSTO).
  */
-function getReporteAuditoriaFacturacion(filtros) {
+function getReporteAuditoriaFacturacion_(filtros) {
   const config  = getDbConfig_();
   try {
     const fIni    = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 30 * 24 * 3600000)).split(' ')[0];
@@ -2944,7 +2963,7 @@ function getReporteAuditoriaFacturacion(filtros) {
  * Filtros: fechaInicio, fechaFin, sucursal, linea, clase.
  * Default: últimos 7 días.
  */
-function getReporteKardexDetalle(filtros) {
+function getReporteKardexDetalle_(filtros) {
   const config = getDbConfig_();
   try {
     const fIni = filtros.fechaInicio || formatDateISO(new Date(new Date().getTime() - 7 * 24 * 3600000)).split(' ')[0];
@@ -3077,7 +3096,7 @@ function getReporteKardexDetalle(filtros) {
  * Todas las diferencias se exponen en cantidad (unidades) y en RD$.
  * Devuelve { kpis, data, calidad, ajustesERP }.
  */
-function getReporteSeguimientoConteos(filtros) {
+function getReporteSeguimientoConteos_(filtros) {
   filtros = filtros || {};
   const config = getDbConfig_();
   try {
@@ -4590,11 +4609,11 @@ function TEST_Controller_Reportes() {
       fechaFin: Utilities.formatDate(fechaHoy, Session.getScriptTimeZone(), "yyyy-MM-dd")
     };
     
-    Logger.log(`Probando getReporteAjustes desde ${filtros.fechaInicio} hasta ${filtros.fechaFin}...`);
+    Logger.log(`Probando getReporteAjustes_ desde ${filtros.fechaInicio} hasta ${filtros.fechaFin}...`);
     
-    const resultado = getReporteAjustes(filtros);
+    const resultado = getReporteAjustes_(filtros);
     
-    Logger.log("✅ getReporteAjustes ejecutado exitosamente. Se ha saltado el error de esquema.");
+    Logger.log("✅ getReporteAjustes_ ejecutado exitosamente. Se ha saltado el error de esquema.");
     Logger.log(`📊 KPIs retornados: ${JSON.stringify(resultado.kpis)}`);
     if (resultado.data && resultado.data.length > 0) {
       Logger.log("📦 Muestra del primer registro: " + JSON.stringify(resultado.data[0]));

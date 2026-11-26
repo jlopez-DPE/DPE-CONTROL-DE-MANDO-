@@ -1678,7 +1678,7 @@ function _adocEtiquetaEfecto(e) {
  * llave de cada caso (columna 18_CASO), los pasos de su trazabilidad; `productos` y `ajustes`, lo que trae cada documento
  * y los ajustes de inventario de esos productos (ver _adocProductosYAjustes).
  */
-function getReporteAuditoriaDocumentos(filtros) {
+function getReporteAuditoriaDocumentos_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');

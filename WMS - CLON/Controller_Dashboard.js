@@ -954,7 +954,7 @@ function _biAuditoria(config) {
   const fMes = Utilities.formatDate(new Date(hoy.getFullYear(), hoy.getMonth(), 1), tz, 'yyyy-MM-dd');
 
   // ── ERP: últimos 7 días — versión compacta (1 SQL + 1 lectura de hoja) ──────
-  // No llama getReporteAuditoriaERP completo (demasiado pesado para caché).
+  // No llama getReporteAuditoriaERP_ completo (demasiado pesado para caché).
   // Calcula: recepciones ERP en rango → exportados WMS → sinWMS → tasa.
   var erp = { recepciones: 0, exportados: 0, sinWMS: 0, tasaConciliacion: 0,
               periodo: f7 + ' / ' + fFin };

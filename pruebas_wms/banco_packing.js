@@ -117,7 +117,7 @@ const cuenta = (filas, clave) => filas.reduce((o, r) => { const v = r[clave] ===
 const filtros = { fechaInicio: DESDE, fechaFin: HASTA, sucursal: opcion('--sucursal') || '' };
 const gas = entorno(false);
 const t0 = Date.now();
-const res = gas.ctx.getReportePackingList(filtros);
+const res = gas.ctx.getReportePackingList_(filtros);
 const seg = (Date.now() - t0) / 1000;
 const data = res.data;
 
@@ -224,7 +224,7 @@ comprobar('_stripMoney deja las tarjetas nuevas', ['% No cargado', 'Líneas no c
 
 // La hoja viva devuelve Date; la instantánea, texto: el conteo tiene que salir igual.
 const gas2 = entorno(true);
-const res2 = gas2.ctx.getReportePackingList(filtros);
+const res2 = gas2.ctx.getReportePackingList_(filtros);
 const firma = (r) => [r.PACKING, r.PEDIDO, r.CODIGO, r.CARGA, r.CONTADO, r.CONTEO, r.CONTEO_FECHA, r.CONTEO_DIF].join('|');
 comprobar('con celdas Date sale el mismo conteo que con texto', res2.data.length === data.length && res2.data.every((r, i) => firma(r) === firma(data[i])),
   String(res2.data.filter((r, i) => firma(r) !== firma(data[i])).length) + ' filas distintas');
@@ -233,7 +233,7 @@ comprobar('con celdas Date sale el mismo conteo que con texto', res2.data.length
 const gas3 = crearGas({ archivos: ['Config.js', 'Controller_Inventario.js', 'Controller_Reportes.js', 'Controller_Sobreventa.js'] });
 gas3.props.set('WS_URL_DPE', 'x'); gas3.props.set('WS_URL_SIC', 'x'); gas3.props.set('DB_NAME_DPE', bases.dpe); gas3.props.set('DB_NAME_SIC', bases.opt);
 gas3.sql = (q) => sql(q);
-const res3 = gas3.ctx.getReportePackingList(filtros);
+const res3 = gas3.ctx.getReportePackingList_(filtros);
 comprobar('sin el lector de conteos el reporte sale igual', res3.data.length === data.length && res3.data.every((r, i) => r.CARGA === data[i].CARGA && r.EXIST === data[i].EXIST));
 comprobar('sin el lector de conteos la columna dice SIN DATO y avisa', res3.data.filter((r) => r.CARGA === 'NO CARGO').every((r) => r.CONTADO === 'SIN DATO') &&
   (res3.avisos || []).some((a) => /lector de conteos/.test(a)));

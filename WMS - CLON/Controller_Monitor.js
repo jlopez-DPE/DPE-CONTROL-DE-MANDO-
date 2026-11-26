@@ -144,7 +144,7 @@ function getDashboardCalidad(filtros) {
     const lineaFilter = filtros.linea ? " AND lin.Nombre = '" + filtros.linea.replace(/'/g, "''") + "'" : '';
     const claseFilter = filtros.clase ? " AND cls.Nombre = '" + filtros.clase.replace(/'/g, "''") + "'" : '';
 
-    // ── Bloque SQL por BD — misma base que getReporteFugaABC ──────────────────
+    // ── Bloque SQL por BD — misma base que getReporteFugaABC_ ──────────────────
     // Usa TinvMovimientosDetalle + SQL_AJUSTES_MANUALES + COALESCE(MasterID, ArticuloID)
     function buildCalidadBlock(db) {
       return (
@@ -336,7 +336,9 @@ function getDashboardCalidad(filtros) {
 }
 
 // --- 3. KARDEX PRODUCTO (AUDITORÍA AVANZADA + RESÚMENES) ---
-function getReporteKardex(sku, sucursal, fechaInicio, fechaFin) {
+function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
+  // Fase 0 (26/11/2026): por getReporteSeguro llega un solo objeto {sku, suc, ini, fin}; el servidor la sigue llamando con los cuatro datos.
+  if (sku && typeof sku === 'object') { fechaFin = sku.fin; fechaInicio = sku.ini; sucursal = sku.suc; sku = sku.sku; }
   const config = getDbConfig_();
 
   const skuSafe = String(sku).replace(/['";]/g, '').trim();
@@ -677,7 +679,7 @@ function TEST_Controller_Monitor() {
         const fIni = Utilities.formatDate(pasado, Session.getScriptTimeZone(), "yyyy-MM-dd");
         const fFin = Utilities.formatDate(fechaHoy, Session.getScriptTimeZone(), "yyyy-MM-dd");
 
-        const kardex = getReporteKardex(skuTest, "101", fIni, fFin);
+        const kardex = getReporteKardex_(skuTest, "101", fIni, fFin);
         Logger.log("✅ Kardex obtenido exitosamente.");
         Logger.log("📊 Saldo Inicial: " + kardex.saldoInicial);
         Logger.log("📊 Total Movimientos: " + kardex.movimientos.length);

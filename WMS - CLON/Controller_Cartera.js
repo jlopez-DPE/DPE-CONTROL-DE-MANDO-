@@ -4,7 +4,7 @@
  * ============================================================================
  * Antes se llamó «Cartera Reincidente». Victor lo renombró el 2026-09-17: el
  * nombre se leía como cartera de clientes. Las funciones conservan el nombre
- * viejo (getReporteCarteraReincidente, tipo 'cartera') para no romper el
+ * viejo (getReporteCarteraReincidente_, tipo 'cartera') para no romper el
  * trasplante ni los permisos del WMS original.
  *
  * Un ajuste cierra la diferencia en el libro; no cierra la causa. Un artículo
@@ -214,7 +214,7 @@ function _carteraUnidad(medida) {
  *   data     una fila por artículo; las 8 columnas visibles y el detalle
  *   nota     el hallazgo del ERP sobre motivos vacíos, que no es un KPI
  */
-function getReporteCarteraReincidente(filtros) {
+function getReporteCarteraReincidente_(filtros) {
   filtros = filtros || {};
   var avisos = [];
 

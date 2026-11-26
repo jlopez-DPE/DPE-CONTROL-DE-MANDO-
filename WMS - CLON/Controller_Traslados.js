@@ -222,7 +222,7 @@ function _trasEntreEmpresas(rows, desde, hasta, hoy) {
  * El reporte. Filtros: fechaInicio, fechaFin, sucursal (opcional, solo afecta a
  * los traslados internos), texto (código o nombre) y soloAbiertos.
  */
-function getReporteTraslados(filtros) {
+function getReporteTraslados_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');

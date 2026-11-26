@@ -89,7 +89,7 @@ function reporte(mundo) {
     Utilities: { formatDate: () => '2026-11-11' }
   });
   vm.runInContext(FUENTE, ctx, { filename: 'Controller_AuditoriaDocumentos.js' });
-  const res = ctx.getReporteAuditoriaDocumentos({ fechaInicio: '2026-07-01', fechaFin: '2026-07-31' });
+  const res = ctx.getReporteAuditoriaDocumentos_({ fechaInicio: '2026-07-01', fechaFin: '2026-07-31' });
   return JSON.parse(JSON.stringify(res));
 }
 const porAtender = (res) => res.data.filter((f) => f['01_NIVEL'] === 'CRÍTICO' || f['01_NIVEL'] === 'OBSERVACIÓN');

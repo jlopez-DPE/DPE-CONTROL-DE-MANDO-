@@ -230,7 +230,7 @@ function _ccLeerWMS() {
 /**
  * El reporte. Una fila por renglón contado con diferencia, y cómo se cerró.
  */
-function getReporteConteosCierre(filtros) {
+function getReporteConteosCierre_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
@@ -779,7 +779,7 @@ function verificarConteosCierre() {
   di('RENGLONES leídos: ' + leidas + ' | de conteos del rango: ' + deEsasEnRango +
      ' | contados: ' + contadas + ' | con diferencia: ' + conDif);
 
-  var res = getReporteConteosCierre({ fechaInicio: desde, fechaFin: hasta });
+  var res = getReporteConteosCierre_({ fechaInicio: desde, fechaFin: hasta });
   di('EL REPORTE DEVUELVE: ' + res.data.length + ' filas | ' + JSON.stringify(res.kpis));
   if ((res.avisos || []).length) di('AVISOS: ' + res.avisos.join(' '));
   return L.join('\n');

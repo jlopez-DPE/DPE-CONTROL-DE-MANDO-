@@ -202,7 +202,7 @@ function crearTareaRecepcion(items, provNombre, suc, uid) {
  */
 function enviarReporteTransito(sucursalId, emailOpcional) {
   try {
-    const items = getReporteTransitoGlobal(sucursalId);
+    const items = getReporteTransitoGlobal_(sucursalId);
     if (items.length === 0) return { success: false, msg: "No hay tránsito (0-31 días)." };
 
     const htmlBody = generarHtmlReporteTransito(items, sucursalId);
@@ -228,7 +228,7 @@ function enviarReporteTransito(sucursalId, emailOpcional) {
 }
 
 // Helper interno para reporte tránsito
-function getReporteTransitoGlobal(sucursalId) {
+function getReporteTransitoGlobal_(sucursalId) {
   const config = getDbConfig_();
 
   try {

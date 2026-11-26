@@ -9,11 +9,41 @@
  */
 const { test } = require('node:test');
 const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
 const { crearGas } = require('./gas_falso');
+
+const WMS = path.join(__dirname, '..', 'WMS - CLON');
+const SERVIDOR = fs.readdirSync(WMS).filter((f) => f.endsWith('.js')).sort();
+const PAGINAS = fs.readdirSync(WMS).filter((f) => f.endsWith('.html')).sort();
 
 /** Solo las guardias, sin el resto del WMS. */
 function soloGuardias() {
   return crearGas({ archivos: ['Guardias.js'] });
+}
+
+/** El servidor entero, como lo carga Apps Script: todos sus archivos. */
+function servidor() {
+  return crearGas({ archivos: SERVIDOR });
+}
+
+/** Una sesión viva en la caché del script, como la deja el acceso al entrar. */
+function sesion(gas, datos) {
+  const token = gas.ctx.Utilities.getUuid();
+  gas.ctx.CacheService.getScriptCache().put('wms_tok_' + token, JSON.stringify(Object.assign({ id: '7', verMoneda: false, verIA: false, almacenes: ['101'] }, datos || {})), 21600);
+  return token;
+}
+
+/** La interfaz del libro, de mentira: lo que hay cuando se corre desde el menú. `respuesta` es lo que contesta la persona. */
+function conMenu(gas, respuesta) {
+  const visto = { avisos: [], menu: [] };
+  const ui = {
+    ButtonSet: { YES_NO: 'YES_NO', OK: 'OK' }, Button: { YES: 'YES', NO: 'NO', OK: 'OK' },
+    alert: (...a) => { visto.avisos.push(a.filter((x) => typeof x === 'string').join(' · ')); return respuesta || 'NO'; },
+    createMenu: () => { const m = { addItem: (texto, fn) => { visto.menu.push([texto, fn]); return m; }, addSeparator: () => m, addSubMenu: () => m, addToUi: () => {} }; return m; },
+  };
+  gas.ctx.SpreadsheetApp.getUi = () => ui;
+  return visto;
 }
 
 /** Un disparador de mentira instalado en el proyecto, que apunta a `funcion`. */
@@ -52,4 +82,141 @@ test('_esMenuDelLibro_: solo donde hay interfaz del libro', () => {
   assert.strictEqual(gas.ctx._esMenuDelLibro_(), false, 'desde el web app (y desde un disparador) no hay interfaz: getUi() lanza');
   gas.ctx.SpreadsheetApp.getUi = () => ({});
   assert.strictEqual(gas.ctx._esMenuDelLibro_(), true, 'desde el menú o el editor del libro');
+});
+
+// ── Lo que el navegador ya no puede llamar ───────────────────────────────────
+
+test('las funciones de la tabla ya no existen con su nombre de antes: solo la privada', () => {
+  const gas = servidor();
+  const tabla = ['ejecutarConsultaSQL', 'getDbConfig', 'exportarInstantanea', 'exportarHoja', 'getEmailsPorAlmacen', 'sincronizarMaestrosDesdeSQL']
+    .concat(SERVIDOR.includes('Setup_Conexion.js') ? ['configurarConexionSIC'] : []);    // Setup_Conexion.js no se versiona
+  for (const nombre of tabla) {
+    assert.strictEqual(typeof gas.ctx[nombre], 'undefined', nombre + ': el navegador ya no la encuentra');
+    assert.strictEqual(typeof gas.ctx[nombre + '_'], 'function', nombre + '_: sigue existiendo para el servidor');
+  }
+});
+
+test('de las getReporte*, la única pública es la puerta', () => {
+  const gas = servidor();
+  const funciones = Object.keys(gas.ctx).filter((k) => typeof gas.ctx[k] === 'function');
+  assert.deepStrictEqual(funciones.filter((n) => n.startsWith('getReporte') && !n.endsWith('_')), ['getReporteSeguro']);
+  const privadas = funciones.filter((n) => /^getReporte.*_$/.test(n));
+  assert.strictEqual(privadas.length, 34, 'los 34 reportes son privados');
+  // Cada nombre de la lista de permitidos tiene su función privada: ningún reporte se quedó sin puerta.
+  const lista = Object.keys(gas.correr('_REPORTES_PERMITIDOS'));
+  assert.strictEqual(lista.length, 32, 'los 31 del Centro de Reportes y el Kárdex');
+  for (const nombre of lista) assert.strictEqual(typeof gas.ctx[nombre + '_'], 'function', nombre);
+});
+
+test('ninguna página nombra las funciones de la tabla ni llama directo a un reporte', () => {
+  const tabla = ['ejecutarConsultaSQL', 'getDbConfig', 'exportarInstantanea', 'exportarHoja', 'getEmailsPorAlmacen', 'sincronizarMaestrosDesdeSQL', 'configurarConexionSIC'];
+  const directas = new Set();
+  for (const pagina of PAGINAS) {
+    const texto = fs.readFileSync(path.join(WMS, pagina), 'utf8');
+    for (const nombre of tabla) assert.ok(!new RegExp('(?<![A-Za-z0-9_$])' + nombre + '(?![A-Za-z0-9_$])').test(texto), pagina + ' nombra ' + nombre);
+    for (const m of texto.matchAll(/runGoogleScript\(\s*'(getReporte[A-Za-z0-9_]*)'/g)) directas.add(m[1]);
+    assert.ok(!/google\.script\.run[^;]*\.getReporte/.test(texto), pagina + ' llama a un reporte con google.script.run');
+  }
+  assert.deepStrictEqual([...directas], ['getReporteSeguro'], 'el navegador solo llama a la puerta');
+});
+
+// ── La puerta de los reportes ────────────────────────────────────────────────
+
+test('getReporteSeguro no contesta sin una sesión viva', () => {
+  const gas = servidor();
+  let llamadas = 0;
+  gas.ctx.getReporteStock_ = () => { llamadas++; return { data: [{ SKU: 'A' }] }; };
+  const VENCIDA = /Tu sesión venció\. Vuelve a entrar\./;
+  assert.throws(() => gas.ctx.getReporteSeguro('getReporteStock', {}), VENCIDA, 'sin token');
+  assert.throws(() => gas.ctx.getReporteSeguro('getReporteStock', {}, ''), VENCIDA, 'con el token vacío');
+  assert.throws(() => gas.ctx.getReporteSeguro('getReporteStock', {}, 'cualquier-cosa'), VENCIDA, 'con un texto que no es un token');
+  assert.throws(() => gas.ctx.getReporteSeguro('getReporteStock', {}, gas.ctx.Utilities.getUuid()), VENCIDA, 'con un token bien formado que nadie abrió');
+  const token = sesion(gas);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(gas.ctx.getReporteSeguro('getReporteStock', {}, token))), { data: [{ SKU: 'A' }] }, 'con sesión, contesta');
+  gas.reloj = () => Date.now() + 6 * 3600 * 1000 + 1000;                 // seis horas después, la sesión ya no está
+  assert.throws(() => gas.ctx.getReporteSeguro('getReporteStock', {}, token), VENCIDA, 'pasadas las seis horas');
+  assert.strictEqual(llamadas, 1, 'sin sesión el reporte ni siquiera se calcula');
+});
+
+test('getReporteSeguro solo abre los reportes de la lista, por el nombre que manda el navegador', () => {
+  const gas = servidor(), token = sesion(gas);
+  gas.ctx.getReporteStock_ = () => ({ data: [] });
+  const NO = /Reporte no permitido/;
+  for (const nombre of ['getReporteStock_', 'ejecutarConsultaSQL', 'ejecutarConsultaSQL_', 'getDbConfig', 'exportarInstantanea', 'getReporteTransitoGlobal',
+    'getReporteAuditoriaRecepciones', 'constructor', 'toString', '__proto__', 'hasOwnProperty', '', null, undefined]) {
+    assert.throws(() => gas.ctx.getReporteSeguro(nombre, {}, token), NO, 'no abre «' + nombre + '»');
+  }
+  assert.doesNotThrow(() => gas.ctx.getReporteSeguro('getReporteStock', {}, token));
+});
+
+test('getReporteSeguro le quita los montos a quien no los puede ver, y solo a él', () => {
+  const gas = servidor();
+  gas.ctx.getReporteStock_ = () => ({ kpis: { 'Unidades': 3, 'Valor RD$': 1500 }, data: [{ SKU: 'A', CANTIDAD: 3, COSTO: 500, VALOR_RD: 1500 }] });
+  const sin = JSON.parse(JSON.stringify(gas.ctx.getReporteSeguro('getReporteStock', {}, sesion(gas, { verMoneda: false }))));
+  assert.deepStrictEqual(sin, { kpis: { 'Unidades': 3, 'Valor RD$': '🔒' }, data: [{ SKU: 'A', CANTIDAD: 3 }] }, 'sin permiso de montos: ni costo ni valor');
+  const con = JSON.parse(JSON.stringify(gas.ctx.getReporteSeguro('getReporteStock', {}, sesion(gas, { verMoneda: true }))));
+  assert.deepStrictEqual(con.data[0], { SKU: 'A', CANTIDAD: 3, COSTO: 500, VALOR_RD: 1500 }, 'con permiso: completo');
+});
+
+test('el Kárdex entra por la puerta con sus cuatro datos en un objeto, y el servidor lo sigue llamando con los cuatro sueltos', () => {
+  const gas = servidor(), token = sesion(gas), consultas = [];
+  gas.sql = (sql) => { consultas.push(sql); return []; };
+  gas.props.set('WS_URL_DPE', 'http://sic.invalid/servicio.asmx');
+  gas.props.set('WS_URL_SIC', 'http://sic.invalid/servicio.asmx');
+  assert.throws(() => gas.ctx.getReporteSeguro('getReporteKardex', { sku: 'ZZ-PRUEBA-1', suc: '202', ini: '2026-01-01', fin: '2026-01-31' }), /Tu sesión venció/, 'sin sesión, tampoco el Kárdex');
+  const r = gas.ctx.getReporteSeguro('getReporteKardex', { sku: 'ZZ-PRUEBA-1', suc: '202', ini: '2026-01-01', fin: '2026-01-31' }, token);
+  assert.ok(r && Array.isArray(r.movimientos), 'devuelve el Kárdex');
+  const porPuerta = consultas.join('\n');
+  assert.ok(porPuerta.includes('ZZ-PRUEBA-1') && porPuerta.includes('202') && porPuerta.includes('2026-01-01') && porPuerta.includes('2026-01-31'), 'con el producto, el almacén y las fechas que se pidieron');
+  consultas.length = 0;
+  const directo = gas.ctx.getReporteKardex_('ZZ-PRUEBA-1', '202', '2026-01-01', '2026-01-31');
+  assert.ok(Array.isArray(directo.movimientos) && consultas.join('\n') === porPuerta, 'llamado por el servidor con los cuatro datos, hace las mismas consultas');
+});
+
+// ── Las que siguen públicas, con su guardia ──────────────────────────────────
+
+test('exportarInstantaneaADrive: solo la corre su disparador, o alguien a mano desde el libro', () => {
+  const gas = servidor();
+  const SOLO = /Solo la corre su disparador\./, PASO = /Falta la propiedad EXPORT_FOLDER_ID/;     // sin carpeta: si llega ahí, pasó la guardia
+  assert.throws(() => gas.ctx.exportarInstantaneaADrive(), SOLO, 'desde el navegador, sin nada');
+  assert.throws(() => gas.ctx.exportarInstantaneaADrive({ triggerUid: 'inventado', authMode: 'FULL' }), SOLO, 'desde el navegador, con un sobre inventado');
+  const ajeno = disparador(gas, 'mandoCargarPublicacion');
+  assert.throws(() => gas.ctx.exportarInstantaneaADrive({ triggerUid: ajeno.getUniqueId() }), SOLO, 'con el disparador de otra función');
+  const suyo = disparador(gas, 'exportarInstantaneaADrive');
+  assert.throws(() => gas.ctx.exportarInstantaneaADrive({ triggerUid: suyo.getUniqueId() }), PASO, 'su disparador pasa la guardia');
+  conMenu(gas);
+  assert.throws(() => gas.ctx.exportarInstantaneaADrive(), PASO, 'a mano desde el libro, también');
+});
+
+test('exportarInstantaneaADrive en un proyecto que no deja mirar sus disparadores (el original)', () => {
+  const gas = servidor();
+  gas.sinPermisoDeDisparadores = true;
+  assert.throws(() => gas.ctx.exportarInstantaneaADrive({ triggerUid: 'trg-1', authMode: 'FULL' }), /Solo la corre su disparador\./, 'un sobre de navegador no pasa');
+  assert.throws(() => gas.ctx.exportarInstantaneaADrive({ triggerUid: 'trg-1', authMode: gas.ctx.ScriptApp.AuthMode.FULL }), /Falta la propiedad EXPORT_FOLDER_ID/, 'el sobre de un disparador de verdad pasa');
+});
+
+test('el menú del libro: sincronizar maestros y configurar la conexión no corren fuera del libro', () => {
+  const gas = servidor();
+  let sincronizo = 0, configuro = 0;
+  gas.ctx.sincronizarMaestrosDesdeSQL_ = () => { sincronizo++; return 'ok'; };
+  gas.ctx.configurarConexionSIC_ = () => { configuro++; return true; };
+  gas.ctx.crearEstructuraBaseDatos = () => 'ok';
+  const FUERA = /Solo desde el menú del libro\./;
+  assert.throws(() => gas.ctx.wrapperSincronizacionSQL(), FUERA, 'la sincronización, desde el navegador');
+  assert.throws(() => gas.ctx.menuConfigurarConexionSIC(), FUERA, 'la conexión, desde el navegador');
+  assert.deepStrictEqual([sincronizo, configuro], [0, 0], 'ninguna de las dos hizo nada');
+  // Desde el libro, y contestando que no: tampoco corren.
+  let visto = conMenu(gas, 'NO');
+  gas.ctx.wrapperSincronizacionSQL();
+  gas.ctx.menuConfigurarConexionSIC();
+  assert.deepStrictEqual([sincronizo, configuro, visto.avisos.length], [0, 0, 2], 'preguntan antes, y con un «no» no hacen nada');
+  // Contestando que sí.
+  visto = conMenu(gas, 'YES');
+  gas.ctx.wrapperSincronizacionSQL();
+  gas.ctx.menuConfigurarConexionSIC();
+  assert.deepStrictEqual([sincronizo, configuro], [1, 1], 'con un «sí», corren una vez cada una');
+  // El menú trae la entrada nueva.
+  gas.ctx.onOpen();
+  assert.ok(visto.menu.some(([texto, fn]) => fn === 'menuConfigurarConexionSIC' && /Configurar conexión SIC/.test(texto)), 'el menú tiene «Configurar conexión SIC»');
+  assert.ok(visto.menu.some(([, fn]) => fn === 'wrapperSincronizacionSQL'), 'y sigue teniendo la sincronización');
 });

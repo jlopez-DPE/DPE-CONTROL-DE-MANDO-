@@ -101,7 +101,7 @@ function comprobar(nombre, ok, detalle) {
 
 const gas = entorno();
 const t0 = Date.now();
-const res = gas.ctx.getReporteExpediente({ articuloId: ARTICULO, sucursal: ALMACEN, fechaInicio: '', fechaFin: '' });
+const res = gas.ctx.getReporteExpediente_({ articuloId: ARTICULO, sucursal: ALMACEN, fechaInicio: '', fechaFin: '' });
 const seg = (Date.now() - t0) / 1000;
 console.log('== Expediente · ' + ARTICULO + ' · almacén ' + ALMACEN + ' · instantánea ' + archivoInst + ' (generada ' + inst.generado + ')');
 console.log('   ' + consultas.length + ' consultas · ' + consultas.reduce((s, c) => s + c.s, 0).toFixed(1) + ' s de SQL · ' + seg.toFixed(0) + ' s con el puente');

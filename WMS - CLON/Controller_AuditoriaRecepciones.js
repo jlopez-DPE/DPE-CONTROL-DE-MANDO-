@@ -8,8 +8,8 @@
  * factura y el NCF del ERP y el enlace a la factura escaneada: con eso se
  * audita contra el documento físico del proveedor.
  *
- * Es el motor de «Auditoría Entradas ERP»: getReporteAuditoriaERP
- * (Controller_Reportes) solo llama a getReporteAuditoriaRecepciones.
+ * Es el motor de «Auditoría Entradas ERP»: getReporteAuditoriaERP_
+ * (Controller_Reportes) solo llama a getReporteAuditoriaRecepciones_.
  *
  * Medido del 01/01 al 28/08/2026 (298 recepciones del WMS, 553 entradas):
  *   - El número de entrada lo teclea Compras y nadie lo valida: 23 no existían,
@@ -423,7 +423,7 @@ function _recepFilas(r, desde, hasta, hoy, primera) {
   return data;
 }
 
-function getReporteAuditoriaRecepciones(filtros) {
+function getReporteAuditoriaRecepciones_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');

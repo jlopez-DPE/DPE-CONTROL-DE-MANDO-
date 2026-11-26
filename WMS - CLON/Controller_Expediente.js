@@ -2933,7 +2933,7 @@ function _expDobleFacturacion(grupo, factor, almacenes, desdeDia, ventanaDocs, c
 }
 
 /**
- * Todo lo de la investigación. `e` trae lo que getReporteExpediente ya calculó: el artículo, la diferencia, los
+ * Todo lo de la investigación. `e` trae lo que getReporteExpediente_ ya calculó: el artículo, la diferencia, los
  * conteos, el grupo con sus factores, los almacenes, las fuentes del cerco y los ajustes.
  */
 function _expInvestigacion(e) {
@@ -3167,7 +3167,7 @@ function _expFechaISO(v) {
  * código=diferencia; si no viene se toma del último conteo del WMS), otras
  * (las otras líneas, si vienen aparte) y conteoId (opcional).
  */
-function getReporteExpediente(filtros) {
+function getReporteExpediente_(filtros) {
   filtros = filtros || {};
   var avisos = [], config = getDbConfig_();
   var vacio = function (msg) { return { kpis: {}, data: [], avisos: avisos.concat([msg]) }; };
