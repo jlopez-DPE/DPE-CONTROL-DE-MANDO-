@@ -414,6 +414,21 @@ Tercera tanda de la dirección, con el informe de la tarde del 25/11.
 | 6 | **La PC se suspendió la noche del 25/11:** ¿`energia_pc.ps1` lo impide con el cargador conectado? | Sí lo impide enchufada (ni por tiempo sin uso ni al cerrar la tapa), y nunca se ha corrido en esta PC. Pero esa noche no estaba enchufada: se cerró la tapa a las 7:54 p. m. con batería, y con batería el guion no cambia nada, a propósito |
 | 7 | **Latido:** los pasos en n8n y las dos variables del `.env` | Dados: `N8N_SALUD_WEBHOOK` y `N8N_SALUD_TOKEN`. Los pasos, en `cierre_semanal/n8n/README.md`, «Importarlo» |
 
+### La Fase 0 cambió de manos (26/11/2026)
+
+- **Ya no la hace otra persona.** La hago yo, con el dueño del WMS, que es el único que publica en el original.
+- **Primera tanda: cerrar la puerta del servidor.** Plan con visto bueno el 26/11 (`planificacion/fase-0/tanda-1-plan.md`).
+  Hecha en el repositorio, un commit por cambio. Al clon sube el mismo 26/11, después del corte de prueba.
+- **Qué quedó privado, qué lleva guardia y qué pasa a la segunda tanda:** `choques_fase0.md`, sección I.
+  - Privadas: `ejecutarConsultaSQL_`, `getDbConfig_`, `exportarInstantanea_`, `exportarHoja_`, `getEmailsPorAlmacen_`,
+    `sincronizarMaestrosDesdeSQL_`, `configurarConexionSIC_` y las 34 `getReporte*_`.
+  - Con guardia: `exportarInstantaneaADrive` (su disparador), `wrapperSincronizacionSQL` y `menuConfigurarConexionSIC`
+    (el menú del libro), y `getReporteSeguro` (la lista y una sesión viva).
+  - A la segunda tanda: `enviarHojaConteoManual`, las funciones de disparador y el resto de las públicas, con la sesión
+    que se renueva con cada uso (`planificacion/fase-0/tanda-2-notas.md`).
+- **M1 sube al original después:** cuando la tanda 1 esté publicada allá, probada en la consola y con una vuelta del
+  cierre cargando la copia.
+
 ## Cómo quedó M1 (25/11/2026)
 
 - **El cierre publica** `centro_mando.json` en cada revisión, completo o nada. Si no puede escribir, la vuelta termina con

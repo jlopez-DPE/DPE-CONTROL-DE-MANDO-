@@ -16,6 +16,8 @@ columnas no mover y en qué orden subir.
 - **M1 «Ver» está en el clon desde el 25/11/2026** (implementación V40; versión 126 desde el 26/11) y el cierre de la
   laptop publica en cada revisión. Lo que tocó de los archivos que ya existían está en la sección F, línea por línea.
 - **Al original no ha subido nada de M1.** Sube después de la primera tanda de la Fase 0 (sección G).
+- **La primera tanda de la Fase 0 está hecha en el repositorio** (26/11/2026, un commit por cambio; sección I). Al clon
+  sube el mismo 26/11, después del corte de prueba del Centro de mando. Al original, solo con «súbelo al original».
 - M2, M3 y M4 no están programados.
 
 ## Cómo está el código hoy
@@ -318,6 +320,46 @@ entero, y por eso va aquí.
 - **La relectura de usuarios en cada llamada se queda** (dirección, 25/11): cuesta unos 0.3 segundos y evita que un
   usuario desactivado siga viendo hasta un minuto.
 - **«Cifras para el cotejo» se queda** (dirección, 25/11): solo Admin, dentro de «Mantenimiento».
+
+## I. La primera tanda de la Fase 0: qué quedó cerrado (26/11/2026)
+
+El plan está en `planificacion/fase-0/tanda-1-plan.md`; la prueba dentro del clon, en
+`planificacion/fase-0/tanda-1-prueba-en-el-clon.md`; lo que pasa a la segunda tanda, en
+`planificacion/fase-0/tanda-2-notas.md`. El guion que hace los renombres (y que arma el paquete del original) es
+`planificacion/fase-0/aplicar_tanda1.py`.
+
+**Privadas: el navegador ya no puede llamarlas** (el nombre termina en «_»; todas sus llamadas cambiaron en el mismo commit):
+
+| Antes | Ahora | Menciones cambiadas en el clon |
+|---|---|---|
+| `ejecutarConsultaSQL` | `ejecutarConsultaSQL_` | 94 |
+| `getDbConfig` | `getDbConfig_` | 52 |
+| `exportarInstantanea` | `exportarInstantanea_` | 2 |
+| `exportarHoja` | `exportarHoja_` | 1 |
+| `getEmailsPorAlmacen` | `getEmailsPorAlmacen_` | 8 |
+| `sincronizarMaestrosDesdeSQL` | `sincronizarMaestrosDesdeSQL_` | 3 |
+| `configurarConexionSIC` | `configurarConexionSIC_` | 3, y el texto de un error |
+| Las 34 `getReporte*` | `getReporte*_` | El navegador sigue mandando el nombre de siempre; `getReporteSeguro` busca `nombre_` |
+
+**Siguen públicas, con guardia** (alguien las busca por su nombre; `Guardias.js`):
+
+| Función | Guardia | Qué contesta a quien no debe |
+|---|---|---|
+| `exportarInstantaneaADrive(e)` | `_esDisparoReal_`: su disparador, o alguien desde el libro | «Solo la corre su disparador.» |
+| `wrapperSincronizacionSQL` | `_esMenuDelLibro_` | «Solo desde el menú del libro.» |
+| `menuConfigurarConexionSIC` (nueva, entrada «Configurar conexión SIC») | `_esMenuDelLibro_` | «Solo desde el menú del libro.» |
+| `getReporteSeguro` | La lista `_REPORTES_PERMITIDOS` (32 nombres: los 31 del Centro de Reportes y el Kárdex) y una sesión viva | «Reporte no permitido» · «Tu sesión venció. Vuelve a entrar.» |
+
+**A la segunda tanda:** `enviarHojaConteoManual` (la llama el navegador), `ejecutarSetupDesdeMenu`, `verificarConexionSIC`,
+tres del exportador (`instalarDisparadorExportacion`, `quitarDisparadorExportacion`, `verificarExportador`), las funciones
+de disparador (`trigger*`) y el resto de las públicas. Y la sesión que se renueva con cada uso.
+
+**Lo que esto cambia para M1 a M4:**
+
+- Dentro del servidor se llama a `ejecutarConsultaSQL_` y a `getDbConfig_`. Los nombres de antes ya no existen.
+- Un reporte nuevo se llama `getReporteAlgo_` y se agrega a `_REPORTES_PERMITIDOS` con su nombre sin «_».
+- Los archivos de M1 del clon ya llevan los nombres nuevos: cuando M1 suba al original, sube sobre la tanda 1.
+- En el clon hay, mientras dure, una prueba temporal (`Prueba_Disparo.js`): **no va al original**.
 
 ## Lo que M1 a M4 no hacen
 

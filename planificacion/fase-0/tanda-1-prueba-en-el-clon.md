@@ -134,7 +134,10 @@ entrar.» Antes salía sin montos y sin avisar.
 2. **El menú del libro del clon** (el Sheet, no el web app), menú «WMS Admin V15»:
    - «Sincronizar Maestros SQL»: debe preguntar si deseas descargar los catálogos. Puedes contestar que no.
    - «Configurar conexión SIC» (entrada nueva): debe preguntar si deseas guardar la conexión. Puedes contestar que no.
-3. **Activadores del clon** (editor de Apps Script → el reloj de la izquierda): dime qué funciones salen en la lista.
-   Con eso sé cuáles disparadores se pueden probar en el clon y cuáles solo se verán en el original.
+3. **Activadores del clon** (editor de Apps Script → el reloj de la izquierda). Dos cosas:
+   - Dime qué funciones salen en la lista. Con eso sé cuáles disparadores se pueden probar en el clon y cuáles solo se
+     verán en el original.
+   - Aprieta **«Añadir activador»** y abre la lista «Selecciona la función que se ejecutará». ¿Sale alguna que termine
+     en `_`, por ejemplo `exportarInstantanea_`? Dime sí o no y **cierra sin guardar**. Es para la tanda 2.
 
 La copia a Drive de esta noche y el cargador del Centro de mando los reviso yo desde la laptop.

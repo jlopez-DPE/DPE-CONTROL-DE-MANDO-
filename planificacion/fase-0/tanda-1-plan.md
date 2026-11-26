@@ -1,6 +1,7 @@
 # Fase 0 · Primera tanda: cerrar la puerta del servidor — plan
 
-**Fecha:** 26/11/2026. **Estado:** plan para visto bueno. **No he programado nada de esta tanda.**
+**Fecha:** 26/11/2026. **Estado:** con visto bueno de la dirección el 26/11/2026 (las tres decisiones: sí). Los cambios
+0 a 8 están hechos en el repositorio, un commit por cambio. Cómo quedó, al final de este documento.
 
 El encargo es de la dirección (26/11/2026): quitar del alcance del navegador lo más peligroso, sin cambiar lo que ve ni
 hace ningún usuario. Es lo que falta para que M1 suba al original. Desde ese día la Fase 0 la hago yo, con el dueño del
@@ -95,3 +96,37 @@ completo, en `.js` y `.html`, y dice cuántas veces cambió. El mismo guion arma
    sesión vencida (punto 1).
 3. **Las dos fotos del original** (las toma el dueño del WMS): Activadores y «Gestionar implementaciones».
 4. **Un rato de alguien como Admin en el clon,** para la consola y el recorrido.
+
+## Cómo quedó (26/11/2026)
+
+**El visto bueno** llegó el 26/11 con cinco puntos: el Kárdex por `getReporteSeguro`, sí; `exportarHoja` privada, sí; el
+mensaje «Tu sesión venció. Vuelve a entrar.», sí; el guion busca por nombre completo y se detiene si una cuenta no da lo
+medido; y la sesión que se renueva con cada uso queda anotada para la tanda 2 (`tanda-2-notas.md`).
+
+**Nadie de fuera llama a estas funciones.** Antes de renombrar revisé el cierre, el servicio de recepción, `src/`,
+`apps_script/` y los flujos de n8n: ninguno nombra una función del WMS. El WMS no tiene API de ejecución y su única
+entrada es `doGet`, que solo sirve la página.
+
+| Cambio | Commit | Qué hizo |
+|---|---|---|
+| El guion | `10e5713` | `aplicar_tanda1.py`: por nombre completo; se detiene si una cuenta no da lo medido |
+| 0 | `7dd2bc4` | `Guardias.js`: `_esDisparoReal_` y `_esMenuDelLibro_` |
+| 1 | `298765b` | `ejecutarConsultaSQL_` |
+| 2 | `0d24aa3` | `getDbConfig_` |
+| 3 | `fc56224` | `exportarInstantanea_` y `exportarHoja_`; `exportarInstantaneaADrive` con la guardia de disparador |
+| 4 | `c5898b6` | `getEmailsPorAlmacen_` |
+| 5 | `cc41b03` | `sincronizarMaestrosDesdeSQL_`; su entrada del menú, con guardia |
+| 6 | `3bf7cca` | `configurarConexionSIC_`; se corre desde el menú del libro («Configurar conexión SIC») |
+| 7 | `86a0ecb` | Las 34 `getReporte*_`; `getReporteSeguro` pide sesión; el Kárdex entra por la puerta |
+| 8 | `7653923` | La prueba del disparador con «_» final: `Prueba_Disparo.js`, temporal y solo en el clon |
+| La hoja de prueba | `2cf68d8` | `tanda-1-prueba-en-el-clon.md`: la consola, el recorrido y lo que queda por mirar |
+
+- **Pruebas del WMS:** 332, todas pasan (eran 311). Sobras del nombre viejo: ninguna.
+- **El guion, ensayado sobre una copia del original** (la versión 140 bajada el 24/11): los ocho cambios aplican y no
+  quedan sobras. El paquete de verdad se arma sobre una bajada fresca, cuando lleguen las dos fotos.
+- **La prueba del disparador (cambio 8)** contesta si un disparador creado por código puede llamar a una función
+  privada. Falta la otra mitad, que es la que le importa al original (allí los disparadores se crean a mano en el
+  editor, porque no trae el permiso para crearlos por código): si el editor ofrece una función terminada en «_» al
+  agregar un activador. Se mira en el clon, en la parte 3 de la hoja de prueba.
+- **Lo que falta:** subir al clon, la consola y el recorrido, una corrida de cada disparador, la copia de la noche, y el
+  paquete del original con sus pasos para volver atrás.
