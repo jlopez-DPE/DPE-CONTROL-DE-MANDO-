@@ -53,11 +53,13 @@ function _usuAdmins_() {
 
 /** El usuario de la sesión, si puede usar la pestaña: {id, L, fila}; si no, {error}. */
 function _usuQuien_(token) {
-  var raw = token ? CacheService.getScriptCache().get('wms_tok_' + String(token)) : null, s = null;
-  try { s = raw ? JSON.parse(raw) : null; } catch (e) { s = null; }
-  if (!s || !s.id) return { error: 'La sesión venció: vuelve a entrar al WMS.' };
+  // Fase 0, tanda 2 (26/11/2026): la sesión la lee _sesionLeer_ (relee al usuario y la renueva). Un administrador
+  // desactivado ya no tiene sesión: se le dice que venció, como a cualquiera.
+  var s = _sesionLeer_(token);
+  if (!s) return { error: SESION_VENCIDA };
   var id = String(s.id).trim();
-  if (_usuAdmins_().indexOf(id.toUpperCase()) < 0) return { error: USU_NO_ES_TUYA };
+  if (_usuAdmins_().indexOf(id.toUpperCase()) < 0 || s.rol !== 'ADMIN') return { error: USU_NO_ES_TUYA };
+  // Esta pestaña sí trabaja con la hoja entera (quita bloqueos, pide claves): la lee ella, después de saber quién llama.
   var L = _accesoLibro_();
   var fila = L ? _accesoFilaDeId_(L, id) : -1;
   if (fila < 1 || !_accesoActivo_(L.data[fila][USU_COL.activo]) || _usuRol_(L.data[fila]) !== 'ADMIN') return { error: USU_NO_ES_TUYA };
