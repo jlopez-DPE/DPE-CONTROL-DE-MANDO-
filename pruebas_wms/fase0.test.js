@@ -11,6 +11,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { crearGas } = require('./gas_falso');
 
 const WMS = path.join(__dirname, '..', 'WMS - CLON');
@@ -219,4 +220,47 @@ test('el menú del libro: sincronizar maestros y configurar la conexión no corr
   gas.ctx.onOpen();
   assert.ok(visto.menu.some(([texto, fn]) => fn === 'menuConfigurarConexionSIC' && /Configurar conexión SIC/.test(texto)), 'el menú tiene «Configurar conexión SIC»');
   assert.ok(visto.menu.some(([, fn]) => fn === 'wrapperSincronizacionSQL'), 'y sigue teniendo la sincronización');
+});
+
+/**
+ * Corre el texto de la consola (el que se pega dentro del clon: planificacion/fase-0/tanda-1-prueba-en-el-clon.md) como lo
+ * haría el navegador: con un google.script.run que solo ofrece las funciones públicas del servidor. Devuelve lo que imprime.
+ */
+function correrConsola(gas) {
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'planificacion', 'fase-0', 'tanda-1-prueba-en-el-clon.md'), 'utf8');
+  const bloque = /```js\r?\n([\s\S]*?)```/.exec(doc);
+  assert.ok(bloque, 'el documento de la prueba trae el texto de la consola');
+  const publicas = gas ? gas.correr('Object.getOwnPropertyNames(globalThis).filter(function (n) { return typeof globalThis[n] === "function" && !/_$/.test(n); })') : [];
+  const corredor = (ok, mal) => {
+    const o = { withSuccessHandler: (f) => corredor(f, mal), withFailureHandler: (f) => corredor(ok, f) };
+    publicas.forEach((n) => {
+      o[n] = (...args) => setTimeout(() => {
+        try { const r = gas.ctx[n](...JSON.parse(JSON.stringify(args))); if (ok) ok(r === undefined ? null : JSON.parse(JSON.stringify(r))); }
+        catch (e) { if (mal) mal(e); }
+      }, 0);
+    });
+    return o;
+  };
+  return new Promise((listo) => {
+    const caja = { console: { log: (t) => listo(String(t)) }, setTimeout, clearTimeout, Date, Promise };
+    if (gas) caja.google = { script: { run: corredor(null, null) } };
+    vm.runInContext(bloque[1], vm.createContext(caja));
+  });
+}
+
+test('el texto de la consola da todo OK contra este servidor, delata una puerta abierta y avisa si se pega en el marco equivocado', async () => {
+  const bien = await correrConsola(servidor());
+  assert.match(bien, /FIN · 31 pruebas · todas OK/);
+  assert.ok(!/^MAL/m.test(bien), 'ningún renglón MAL');
+  assert.ok(!/ws-|http/i.test(bien), 'no imprime ningún dato del servidor: solo si existe, si contestó o cómo la rechazó');
+  // Con dos puertas abiertas a propósito, lo dice.
+  const abierto = servidor();
+  abierto.correr('function getDbConfig() { return { url: "ws-de-mentira" }; } function getReporteKardexSemanal() { return {}; }');
+  const mal = await correrConsola(abierto);
+  assert.match(mal, /^MAL  getDbConfig → CONTESTÓ \(object\)$/m);
+  assert.match(mal, /^MAL  getReporteKardexSemanal → CONTESTÓ \(object\)$/m);
+  assert.match(mal, /FIN · 31 pruebas · 2 MAL/);
+  assert.ok(!/ws-de-mentira/.test(mal), 'ni siquiera entonces imprime lo que la función devolvió');
+  // Pegado fuera del marco de la página (donde no existe google.script.run), no prueba nada y dice qué hacer.
+  assert.match(await correrConsola(null), /^AQUÍ NO\. .*userHtmlFrame/);
 });
