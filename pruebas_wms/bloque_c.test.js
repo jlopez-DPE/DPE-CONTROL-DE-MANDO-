@@ -203,3 +203,44 @@ test('C4 · Recepción: la página las llama por el envoltorio, y el servidor ll
   assert.match(servidor, /getSucursalesVirtuales_\(\) : \[\]/, 'Usuarios y roles pide las sucursales al trabajo');
   assert.match(servidor, /const resultado = enviarReporteTransito_\(suc\);/, 'el envío automático llama al trabajo');
 });
+
+// ── C5 · Logística ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+const LOGISTICA = ['getRecepcionesPendientesLogistica', 'obtenerDetalleCierreLogistico', 'guardarLogisticaAlmacen', 'cerrarConciliacionCompras'];
+
+test('C5 · Logística: sin sesión ninguna de sus cuatro funciones contesta ni escribe', () => {
+  const w = wms();
+  const llamados = [];
+  LOGISTICA.forEach((n) => {
+    assert.strictEqual(typeof w.c[n + '_'], 'function', n + '_ existe y es privada');
+    w.c[n + '_'] = () => { llamados.push(n); return {}; };
+  });
+  sinSesionNoContesta(w, (t) => w.c.getRecepcionesPendientesLogistica(t, '7', '101'));
+  sinSesionNoContesta(w, (t) => w.c.obtenerDetalleCierreLogistico(t, 'REC-PRUEBA'));
+  sinSesionNoContesta(w, (t) => w.c.guardarLogisticaAlmacen(t, 'REC-PRUEBA', {}, [], [], [], '7'));
+  sinSesionNoContesta(w, (t) => w.c.cerrarConciliacionCompras(t, 'REC-PRUEBA', [], '7'));
+  assert.deepStrictEqual(llamados, [], 'ningún trabajo se llamó');
+});
+
+test('C5 · Logística: el usuario que llega al trabajo es el de la sesión, mande lo que mande la página', () => {
+  const w = wms();
+  const vistos = [];
+  LOGISTICA.forEach((n) => { w.c[n + '_'] = (...a) => { vistos.push([n].concat(a)); return { success: true }; }; });
+  const t7 = w.entrar('7');
+  w.c.getRecepcionesPendientesLogistica(t7, 'admin', '101');
+  w.c.obtenerDetalleCierreLogistico(t7, 'REC-PRUEBA');
+  w.c.guardarLogisticaAlmacen(t7, 'REC-PRUEBA', { placa: 'A123456' }, ['DOC-1'], [{ id: 'd1', q: 3 }], [], '9');
+  w.c.cerrarConciliacionCompras(t7, 'REC-PRUEBA', [{ doc: 'DOC-1' }], 'Anon');
+  assert.deepStrictEqual(plano(vistos), [
+    ['getRecepcionesPendientesLogistica', '7', '101'],
+    ['obtenerDetalleCierreLogistico', 'REC-PRUEBA'],
+    ['guardarLogisticaAlmacen', 'REC-PRUEBA', { placa: 'A123456' }, ['DOC-1'], [{ id: 'd1', q: 3 }], [], '7'],
+    ['cerrarConciliacionCompras', 'REC-PRUEBA', [{ doc: 'DOC-1' }], '7'],
+  ]);
+});
+
+test('C5 · Logística: la página las llama por el envoltorio, y el cierre de Compras pide el detalle al trabajo', () => {
+  LOGISTICA.forEach((n) => vaPorElEnvoltorio(n, 'JS_Logistica.html'));
+  const servidor = fs.readFileSync(path.join(WMS, 'Controller_Logistica.js'), 'utf8');
+  assert.match(servidor, /const dataItems = obtenerDetalleCierreLogistico_\(recepcionId\);/);
+});

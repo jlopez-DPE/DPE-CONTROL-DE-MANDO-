@@ -255,7 +255,7 @@ test('Logística: transporte del turno en solo lectura; no pisa la col L ni reha
   const rec = j(p.c.turnoCrearREC('tok7', t.turnoId, { proveedorId: 8, ocs: ['10102374'], marcados: [{ orden: '10102374', masterId: '001' }] })).conteoId;
   const viejo = j(p.c.crearTareaRecepcion('tok7', [{ articuloId: '050', cantidadEsperada: 3, descripcion: 'PAPEL', ordenes: [{ orden: '10102380' }] }], 'GRUPO FORMOSA', '101', '7')).conteoId;
 
-  const lista = j(p.c.getRecepcionesPendientesLogistica('7', '101'));
+  const lista = j(p.c.getRecepcionesPendientesLogistica_('7', '101'));
   const deTurno = lista.find((x) => x.id === rec), deSiempre = lista.find((x) => x.id === viejo);
   assert.equal(deTurno.turno.numero, 'M1');
   assert.equal(deTurno.turno.factura, 'F-1');
@@ -264,7 +264,7 @@ test('Logística: transporte del turno en solo lectura; no pisa la col L ni reha
 
   const items = [{ articuloId: '001', recibido: 12, averiado: 1, descripcion: 'VASO 7', esperado: 12 }];
   const pantalla = { placa: 'ZZZ999', chofer: 'Otro Nombre', horaLlegada: '09:45', horaSalida: '10:30' };
-  assert.equal(j(p.c.guardarLogisticaAlmacen(rec, pantalla, ['DOC-PANTALLA'], items, [], '7')).success, true);
+  assert.equal(j(p.c.guardarLogisticaAlmacen_(rec, pantalla, ['DOC-PANTALLA'], items, [], '7')).success, true);
   let h = p.cabeceras().find((x) => x.ConteoID === rec);
   assert.equal(h.HoraLlegada, '', 'la col L sigue vacía');
   assert.equal(h.HoraSalida, '', 'la hora de salida de una REC de turno no la pone Logística (corte 1.1): la registra el chofer o el encargado');
@@ -272,7 +272,7 @@ test('Logística: transporte del turno en solo lectura; no pisa la col L ni reha
   h = p.cabeceras().find((x) => x.ConteoID === rec);
   assert.match(String(h.HoraSalida), /^\d{2}:\d{2}$/, 'y entonces sí llega a la col M');
   assert.match(String(p.hoja('WMS_Logistica_Historial').objetos().filter((x) => x['Conteo ID'] === rec).pop()['Hora Salida']), /^\d{2}:\d{2}$/, 'y a la última fila del historial');
-  assert.equal(j(p.c.getRecepcionesPendientesLogistica('7', '101')).find((x) => x.id === rec).turno.horaSalida, h.HoraSalida, 'Logística la ve en solo lectura');
+  assert.equal(j(p.c.getRecepcionesPendientesLogistica_('7', '101')).find((x) => x.id === rec).turno.horaSalida, h.HoraSalida, 'Logística la ve en solo lectura');
   assert.throws(() => p.c.turnoSalida('tok7', t.turnoId), /ya tiene hora de salida/);
   const tr = JSON.parse(h.Transporte_Datos);
   assert.deepEqual([tr.placa, tr.chofer, tr.docs, tr.turno], ['L421883', 'Juan Paulino', ['F-1'], t.turnoId], 'lo de la pantalla no pisa el turno');
@@ -282,7 +282,7 @@ test('Logística: transporte del turno en solo lectura; no pisa la col L ni reha
   assert.deepEqual([hist['Placa Vehículo'], hist['Nombre Chofer'], hist.Documentos], ['L421883', 'Juan Paulino', 'F-1']);
   assert.match(String(hist['Hora Llegada']), /^\d{2}:\d{2}$/);
 
-  assert.equal(j(p.c.guardarLogisticaAlmacen(viejo, { placa: 'A12345', chofer: 'Pedro', horaLlegada: '08:00', horaSalida: '08:30' }, ['90541310'], [], [], '7')).success, true);
+  assert.equal(j(p.c.guardarLogisticaAlmacen_(viejo, { placa: 'A12345', chofer: 'Pedro', horaLlegada: '08:00', horaSalida: '08:30' }, ['90541310'], [], [], '7')).success, true);
   const hv = p.cabeceras().find((x) => x.ConteoID === viejo);
   assert.equal(hv.HoraLlegada, '08:00', 'la vía de siempre sigue escribiendo la col L');
   assert.deepEqual(JSON.parse(hv.Transporte_Datos), { placa: 'A12345', chofer: 'Pedro', docs: ['90541310'], fotos: [] });
@@ -396,7 +396,7 @@ test('sin placa: el historial y el correo dicen el motivo, no una placa inventad
   const rec = j(p.c.turnoCrearREC('tok7', t.turnoId, { proveedorId: 8, ocs: ['10102374'], marcados: [{ orden: '10102374', masterId: '002' }] })).conteoId;
   const h = p.cabeceras().find((x) => x.ConteoID === rec);
   assert.deepEqual([JSON.parse(h.Transporte_Datos).placa, JSON.parse(h.Transporte_Datos).placa_motivo], ['', 'No se ve la placa']);
-  p.c.guardarLogisticaAlmacen(rec, { placa: '', chofer: '', horaLlegada: '', horaSalida: '11:00' }, [], [], [], '7');
+  p.c.guardarLogisticaAlmacen_(rec, { placa: '', chofer: '', horaLlegada: '', horaSalida: '11:00' }, [], [], [], '7');
   const hist = p.hoja('WMS_Logistica_Historial').objetos().find((x) => x['Conteo ID'] === rec);
   assert.equal(hist['Placa Vehículo'], 'Sin placa: No se ve la placa');
 });

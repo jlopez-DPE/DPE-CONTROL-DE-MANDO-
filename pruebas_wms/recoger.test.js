@@ -529,7 +529,7 @@ test('corte 2: las copias del servicio crean la REC y mueven el turno, el acuse 
     [['L1', '1652', 30, ''], ['L2', '5000', 0, L.TURNOS_COMENTARIO_NO_ESPERADO]], 'el detalle con DetalleID del servicio y el comentario del no esperado');
   assert.deepEqual(JSON.parse(detalle()[0].Metadata_Ordenes), [{ orden: '10102001', cantidad: 30 }]);
   // F7: Logística marca la REC del servicio (su parte de almacén es de solo lectura allá).
-  const pendLog = gas.correr('getRecepcionesPendientesLogistica("7", "101")');
+  const pendLog = gas.correr('getRecepcionesPendientesLogistica_("7", "101")');
   const miRec = pendLog.find((x) => String(x.id) === recId);
   assert.ok(miRec && miRec.servicio === true, 'getRecepcionesPendientesLogistica trae servicio: true para la REC del servicio: ' + JSON.stringify(pendLog.map((x) => [x.id, x.servicio])));
   f = filas()[0];
@@ -548,7 +548,7 @@ test('corte 2: las copias del servicio crean la REC y mueven el turno, el acuse 
   assert.match(gas.correr('guardarReferenciaSIC(' + JSON.stringify(recId) + ', "E-1")').msg, /solo lectura/);
   assert.match(gas.correr('registrarImpresionConteo(' + JSON.stringify(recId) + ', "Pedro", "7")').msg, /solo lectura/);
   assert.match(gas.correr('cancelarConteo(' + JSON.stringify(recId) + ', "x", "1")').msg, /solo lectura/);
-  assert.throws(() => gas.correr('guardarLogisticaAlmacen(' + JSON.stringify(recId) + ', {}, [], [], [], "7")'), /solo lectura/);
+  assert.throws(() => gas.correr('guardarLogisticaAlmacen_(' + JSON.stringify(recId) + ', {}, [], [], [], "7")'), /solo lectura/);
   assert.equal(header()[0].Estado, 'Abierto', 'nada cambió');
   // La REC del servicio no va en recs_abiertas; una REC manual (creada aquí) sí, con sus OC.
   gas.sql = sqlPlastifar;

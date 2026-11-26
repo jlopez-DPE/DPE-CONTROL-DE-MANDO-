@@ -81,7 +81,31 @@ function validarPermisoLogistica_(usuarioId, contexto, almacenId) {
  * @param {string} almacenFiltro - Almacén activo seleccionado en el sidebar (opcional).
  *                                  Si se proporciona, restringe la lista a ese almacén.
  */
-function getRecepcionesPendientesLogistica(usuarioId, almacenFiltro) {
+// ── Las puertas de «Logística» (Fase 0, tanda 2, C5; 26/11/2026) ─────────────────────────────────────────────────────
+// Cada una pide la sesión (el token lo pone el envoltorio del navegador, de primero) y llama a su trabajo, que termina
+// en «_». Donde la página mandaba el usuario, ese dato se queda en su puesto y SE IGNORA: el usuario sale de la sesión.
+
+function getRecepcionesPendientesLogistica(token, usuarioIgnorado, almacenFiltro) {
+  const s = _sesion_(token);
+  return getRecepcionesPendientesLogistica_(s.id, almacenFiltro);
+}
+
+function obtenerDetalleCierreLogistico(token, recepcionId) {
+  _sesion_(token);
+  return obtenerDetalleCierreLogistico_(recepcionId);
+}
+
+function guardarLogisticaAlmacen(token, recepcionId, datosTransp, listaDocumentos, itemsConfirmados, filesData, usuarioIgnorado) {
+  const s = _sesion_(token);
+  return guardarLogisticaAlmacen_(recepcionId, datosTransp, listaDocumentos, itemsConfirmados, filesData, s.id);
+}
+
+function cerrarConciliacionCompras(token, recepcionId, conciliacionDocs, usuarioIgnorado) {
+  const s = _sesion_(token);
+  return cerrarConciliacionCompras_(recepcionId, conciliacionDocs, s.id);
+}
+
+function getRecepcionesPendientesLogistica_(usuarioId, almacenFiltro) {
   try {
     const ss = getWmsSheet_();
     const shH = ss.getSheetByName('WMS_Conteos_Header');
@@ -173,7 +197,7 @@ function getRecepcionesPendientesLogistica(usuarioId, almacenFiltro) {
 /**
  * PREPARA LOS DATOS PARA LA PANTALLA DE LOGÍSTICA.
  */
-function obtenerDetalleCierreLogistico(recepcionId) {
+function obtenerDetalleCierreLogistico_(recepcionId) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   const dataH = shH.getDataRange().getValues();
@@ -276,8 +300,8 @@ function obtenerDetalleConteoRaw_(conteoId) {
 /**
  * PASO 1 (ALMACÉN): GUARDA TRANSPORTE Y CANTIDADES REALES (Q/K).
  */
-function guardarLogisticaAlmacen(recepcionId, datosTransp, listaDocumentos, itemsConfirmados, filesData, usuarioId) {
-  
+function guardarLogisticaAlmacen_(recepcionId, datosTransp, listaDocumentos, itemsConfirmados, filesData, usuarioId) {
+
   // 1. Validación de Seguridad
   validarPermisoLogistica_(usuarioId, 'ALMACEN');
   const bloqueoSrv = turnosBloqueoREC_(recepcionId); if (bloqueoSrv) throw new Error(bloqueoSrv);   // corte 2: REC de la mini app
@@ -418,7 +442,7 @@ function guardarLogisticaAlmacen(recepcionId, datosTransp, listaDocumentos, item
  * PASO 2 (COMPRAS): CIERRE FISCAL
  * CORRECCIÓN V15.5: Escribe en Columna Q (17) para no bloquear conteo físico (Col F).
  */
-function cerrarConciliacionCompras(recepcionId, conciliacionDocs, usuarioId) {
+function cerrarConciliacionCompras_(recepcionId, conciliacionDocs, usuarioId) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
 
@@ -455,7 +479,7 @@ function cerrarConciliacionCompras(recepcionId, conciliacionDocs, usuarioId) {
     // shH.getRange(row, 9).setValue(new Date()); 
     
     const almacenId = shH.getRange(row, 5).getValue();
-    const dataItems = obtenerDetalleCierreLogistico(recepcionId); 
+    const dataItems = obtenerDetalleCierreLogistico_(recepcionId);
     
     notificarCierreFinalRecepcion_(recepcionId, almacenId, conciliacionFinal, dataItems.items, nombreUsuario);
 
