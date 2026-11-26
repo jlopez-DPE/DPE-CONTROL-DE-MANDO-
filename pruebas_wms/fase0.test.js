@@ -225,7 +225,7 @@ test('el menú del libro: sincronizar maestros y configurar la conexión no corr
   let sincronizo = 0, configuro = 0;
   gas.ctx.sincronizarMaestrosDesdeSQL_ = () => { sincronizo++; return 'ok'; };
   gas.ctx.configurarConexionSIC_ = () => { configuro++; return true; };
-  gas.ctx.crearEstructuraBaseDatos = () => 'ok';
+  gas.ctx.crearEstructuraBaseDatos_ = () => 'ok';
   const FUERA = /Solo desde el menú del libro\./;
   assert.throws(() => gas.ctx.wrapperSincronizacionSQL(), FUERA, 'la sincronización, desde el navegador');
   assert.throws(() => gas.ctx.menuConfigurarConexionSIC(), FUERA, 'la conexión, desde el navegador');

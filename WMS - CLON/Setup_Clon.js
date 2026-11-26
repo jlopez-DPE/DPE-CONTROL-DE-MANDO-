@@ -112,7 +112,7 @@ function prepararClon() {
   // origen y las columnas nuevas del esquema vigente.
   var log = [];
   try {
-    crearEstructuraBaseDatos();
+    crearEstructuraBaseDatos_();
     log.push('Estructura verificada');
   } catch (err) {
     log.push('Estructura: ' + err.message);

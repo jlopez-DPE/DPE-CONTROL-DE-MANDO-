@@ -59,7 +59,7 @@ function wrapperSincronizacionSQL() {
 
   try {
     // Aseguramos que la estructura de hojas exista antes de escribir
-    crearEstructuraBaseDatos();
+    crearEstructuraBaseDatos_();
     
     if (typeof sincronizarMaestrosDesdeSQL_ === 'function') {
       const resultado = sincronizarMaestrosDesdeSQL_(); // Función de Controller_Maestros.gs
@@ -92,7 +92,7 @@ function menuConfigurarConexionSIC() {
 }
 
 function ejecutarSetupDesdeMenu() {
-  const res = crearEstructuraBaseDatos();
+  const res = crearEstructuraBaseDatos_();
   SpreadsheetApp.getUi().alert(res);
 }
 
@@ -104,7 +104,7 @@ function mostrarVersionWms() {
  * CORE: Define y crea las tablas (Hojas) del sistema.
  * Es NO destructivo: Agrega columnas faltantes, no borra datos.
  */
-function crearEstructuraBaseDatos() {
+function crearEstructuraBaseDatos_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const log = [];
   let cambios = 0;
