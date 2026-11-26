@@ -16,7 +16,36 @@
  * ----------------------------------------------------------------------------
  */
 
-function getOrdenesPendientes(idOrigen, sucursalDestino) {
+// ── Las puertas de «Recepción» (Fase 0, tanda 2, C4; 26/11/2026) ─────────────────────────────────────────────────────
+// Cada una pide la sesión (el token lo pone el envoltorio del navegador, de primero) y llama a su trabajo, que termina
+// en «_». Crear la recepción comprueba además que el almacén sea de la persona, e ignora el usuario que mandaba la página.
+
+function getOrdenesPendientes(token, idOrigen, sucursalDestino) {
+  _sesion_(token);
+  return getOrdenesPendientes_(idOrigen, sucursalDestino);
+}
+
+function getSucursalesVirtuales(token) {
+  _sesion_(token);
+  return getSucursalesVirtuales_();
+}
+
+function getProductosProveedor(token, proveedorId) {
+  _sesion_(token);
+  return getProductosProveedor_(proveedorId);
+}
+
+function crearTareaRecepcion(token, items, provNombre, suc, usuarioIgnorado) {
+  const s = _sesion_(token, '', suc);
+  return crearTareaRecepcion_(items, provNombre, suc, s.id);
+}
+
+function enviarReporteTransito(token, sucursalId, emailOpcional) {
+  _sesion_(token);
+  return enviarReporteTransito_(sucursalId, emailOpcional);
+}
+
+function getOrdenesPendientes_(idOrigen, sucursalDestino) {
   const idClean = String(idOrigen).trim().toUpperCase();
   
   // Lista de IDs de sucursales conocidas
@@ -150,7 +179,7 @@ function getOrdenesCompraSQL_(pid, suc) {
 /**
  * Helper para el Frontend: Retorna Sucursales formateadas como Proveedores.
  */
-function getSucursalesVirtuales() {
+function getSucursalesVirtuales_() {
     return [
         { id: '101', nombre: '🏢 SUCURSAL 101 - DPE PRINCIPAL' },
         { id: '102', nombre: '🏢 SUCURSAL 102 - OPTIMAR' },
@@ -172,7 +201,7 @@ function getSucursalesVirtuales() {
  * la hoja, así un artículo recién dado de alta en SIC ya se puede recepcionar.
  * Sin tope de resultados.
  */
-function getProductosProveedor(proveedorId) {
+function getProductosProveedor_(proveedorId) {
   if (['101','102','202','203','301'].includes(String(proveedorId))) return [];
 
   const targetProv = String(proveedorId).trim();
@@ -191,7 +220,7 @@ function getProductosProveedor(proveedorId) {
     }));
 }
 
-function crearTareaRecepcion(items, provNombre, suc, uid) {
+function crearTareaRecepcion_(items, provNombre, suc, uid) {
   const referencia = "REC - " + provNombre + " - " + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM");
   if (typeof crearTareaConteo_ !== 'function') throw new Error("Error: Controller_Inventario no cargado.");
   return crearTareaConteo_('Recepcion', referencia, items, suc, uid);
@@ -200,7 +229,7 @@ function crearTareaRecepcion(items, provNombre, suc, uid) {
 /**
  * REPORTE DE TRÁNSITO GLOBAL (Refactorizado con NOLOCK)
  */
-function enviarReporteTransito(sucursalId, emailOpcional) {
+function enviarReporteTransito_(sucursalId, emailOpcional) {
   try {
     const items = getReporteTransitoGlobal_(sucursalId);
     if (items.length === 0) return { success: false, msg: "No hay tránsito (0-31 días)." };
@@ -293,7 +322,7 @@ function ejecutarReporteSemanalAutomatico_() {
 
   sucursalesActivas.forEach(suc => {
     try {
-      const resultado = enviarReporteTransito(suc);
+      const resultado = enviarReporteTransito_(suc);
       if (resultado.success) {
         logResumen.push(`✅ Sucursal ${suc}: Enviado correctamente.`);
       } else {

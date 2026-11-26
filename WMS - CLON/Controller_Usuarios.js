@@ -144,7 +144,7 @@ function _usuFicha_(L, fila, yo) {
 }
 
 function _usuSucursales_() {
-  var l = (typeof getSucursalesVirtuales === 'function') ? getSucursalesVirtuales() : [];
+  var l = (typeof getSucursalesVirtuales_ === 'function') ? getSucursalesVirtuales_() : [];
   if (!l || !l.length) l = ['101', '102', '202', '203', '301'].map(function (a) { return { id: a, nombre: 'Almacén ' + a }; });
   return l.map(function (s) { return { id: String(s.id), nombre: String(s.nombre || s.id).replace(/^[^A-Za-z0-9]+/, '').trim() }; });
 }

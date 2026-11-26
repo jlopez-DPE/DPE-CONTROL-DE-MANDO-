@@ -154,3 +154,52 @@ test('C3 · el buscador de productos pide sesión, y las páginas lo llaman por 
   vaPorElEnvoltorio('buscarProductosAvanzado', 'JS_Turnos.html');
   vaPorElEnvoltorio('buscarProductosAvanzado', 'Modal_ExtraEjecucion.html');
 });
+
+// ── C4 · Recepción ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('C4 · Recepción: sin sesión ninguna de sus cinco funciones contesta, y no sale ningún correo', () => {
+  const w = wms();
+  const llamados = [];
+  ['getOrdenesPendientes_', 'getSucursalesVirtuales_', 'getProductosProveedor_', 'crearTareaRecepcion_', 'enviarReporteTransito_'].forEach((n) => {
+    assert.strictEqual(typeof w.c[n], 'function', n + ' existe y es privada');
+    w.c[n] = (...a) => { llamados.push(n); return []; };
+  });
+  sinSesionNoContesta(w, (t) => w.c.getOrdenesPendientes(t, '8', '101'));
+  sinSesionNoContesta(w, (t) => w.c.getSucursalesVirtuales(t));
+  sinSesionNoContesta(w, (t) => w.c.getProductosProveedor(t, '8'));
+  sinSesionNoContesta(w, (t) => w.c.crearTareaRecepcion(t, [], 'PROVEEDOR', '101', '7'));
+  sinSesionNoContesta(w, (t) => w.c.enviarReporteTransito(t, '101', 'alguien@prueba.test'));
+  assert.deepStrictEqual(llamados, [], 'ningún trabajo se llamó');
+  assert.deepStrictEqual(w.gas.correos, [], 'ni salió ningún correo');
+});
+
+test('C4 · Recepción: con sesión, cada puerta le pasa al trabajo lo mismo que recibía antes', () => {
+  const w = wms();
+  const vistos = [];
+  ['getOrdenesPendientes_', 'getSucursalesVirtuales_', 'getProductosProveedor_', 'crearTareaRecepcion_', 'enviarReporteTransito_'].forEach((n) => {
+    w.c[n] = (...a) => { vistos.push([n].concat(a)); return { ok: n }; };
+  });
+  const t7 = w.entrar('7');
+  w.c.getOrdenesPendientes(t7, '8', '101');
+  w.c.getSucursalesVirtuales(t7);
+  w.c.getProductosProveedor(t7, '8');
+  w.c.crearTareaRecepcion(t7, [{ articuloId: 'A1' }], 'PROVEEDOR DE PRUEBA', '101', 'admin');
+  w.c.enviarReporteTransito(t7, '101', '');
+  assert.deepStrictEqual(plano(vistos), [
+    ['getOrdenesPendientes_', '8', '101'],
+    ['getSucursalesVirtuales_'],
+    ['getProductosProveedor_', '8'],
+    ['crearTareaRecepcion_', [{ articuloId: 'A1' }], 'PROVEEDOR DE PRUEBA', '101', '7'],     // el usuario es el de la sesión, no «admin»
+    ['enviarReporteTransito_', '101', ''],
+  ]);
+  assert.throws(() => w.c.crearTareaRecepcion(t7, [], 'PROVEEDOR', '203', '7'), SIN_PERMISO, 'una recepción en un almacén que no es suyo');
+  assert.strictEqual(vistos.length, 5);
+});
+
+test('C4 · Recepción: la página las llama por el envoltorio, y el servidor llama a los trabajos', () => {
+  ['getOrdenesPendientes', 'getSucursalesVirtuales', 'getProductosProveedor', 'crearTareaRecepcion', 'enviarReporteTransito']
+    .forEach((n) => vaPorElEnvoltorio(n, 'JS_Recepcion.html'));
+  const servidor = SERVIDOR.map((a) => fs.readFileSync(path.join(WMS, a), 'utf8')).join('\n');
+  assert.match(servidor, /getSucursalesVirtuales_\(\) : \[\]/, 'Usuarios y roles pide las sucursales al trabajo');
+  assert.match(servidor, /const resultado = enviarReporteTransito_\(suc\);/, 'el envío automático llama al trabajo');
+});

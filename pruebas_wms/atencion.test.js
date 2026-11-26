@@ -253,7 +253,7 @@ test('Logística: transporte del turno en solo lectura; no pisa la col L ni reha
   const t = p.nuevo('tok7', { factura: 'F-1' }).turno;
   p.c.turnoAtender('tok7', t.turnoId);
   const rec = j(p.c.turnoCrearREC('tok7', t.turnoId, { proveedorId: 8, ocs: ['10102374'], marcados: [{ orden: '10102374', masterId: '001' }] })).conteoId;
-  const viejo = j(p.c.crearTareaRecepcion([{ articuloId: '050', cantidadEsperada: 3, descripcion: 'PAPEL', ordenes: [{ orden: '10102380' }] }], 'GRUPO FORMOSA', '101', '7')).conteoId;
+  const viejo = j(p.c.crearTareaRecepcion('tok7', [{ articuloId: '050', cantidadEsperada: 3, descripcion: 'PAPEL', ordenes: [{ orden: '10102380' }] }], 'GRUPO FORMOSA', '101', '7')).conteoId;
 
   const lista = j(p.c.getRecepcionesPendientesLogistica('7', '101'));
   const deTurno = lista.find((x) => x.id === rec), deSiempre = lista.find((x) => x.id === viejo);
