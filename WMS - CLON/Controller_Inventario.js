@@ -788,7 +788,7 @@ function crearTareaRecuentoInterno_(padreId, itemsDiff, uid, suc) {
   crearTareaConteo_('Recuento', `Recuento de ${padreId}`, items, suc, uid, padreId);
 }
 
-function crearTareaInventarioGeneral(almacen, descripcion, usuarioId) {
+function crearTareaInventarioGeneral_(almacen, descripcion, usuarioId) {
   const config = getDbConfig_();
   try {
     const almacenSafe = parseInt(almacen) || 0;
@@ -839,7 +839,7 @@ function getEstadoLogistico(conteoId) {
  * PRUEBA UNITARIA: Controller_Inventario
  * ============================================================================
  */
-function TEST_Controller_Inventario() {
+function TEST_Controller_Inventario_() {
   Logger.log("=== INICIANDO PRUEBA DE CONTROLLER_INVENTARIO ===");
   try {
     Logger.log("Probando getDependientesDeMasters_ (Buscando factores de conversión)...");
