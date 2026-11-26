@@ -195,7 +195,7 @@ function _computeAndCacheDashboard_() {
  * MEJORA 2: Obtiene tareas organizadas jerárquicamente.
  * Retorna solo tareas RAIZ, con una propiedad 'children' que contiene los recuentos.
  */
-function getSeguimientoConteos() {
+function getSeguimientoConteos_() {
   try {
     const ss = getWmsSheet_();
     const shH = ss.getSheetByName('WMS_Conteos_Header');
@@ -274,7 +274,7 @@ function getSeguimientoConteos() {
     return rootTasks.sort((a,b) => b.fechaInicio - a.fechaInicio);
 
   } catch (e) { 
-    Logger.log("Error getSeguimientoConteos: " + e.message); 
+    Logger.log("Error getSeguimientoConteos_: " + e.message); 
     return []; 
   }
 }
