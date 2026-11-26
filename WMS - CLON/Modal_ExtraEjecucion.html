@@ -74,8 +74,9 @@
         }
         
         const filtros = { texto: txt, limite: 20 };
-        
-        google.script.run.withSuccessHandler(resultados => {
+
+        // Fase 0, tanda 2, C3: por el envoltorio (que pone el token), no directo. Si falla, la lista se queda como estaba.
+        runGoogleScript('buscarProductosAvanzado', filtros).then(resultados => {
             list.innerHTML = '';
             
             if (!resultados || resultados.length === 0) {
@@ -103,7 +104,7 @@
                 });
             }
             list.classList.remove('hidden');
-        }).buscarProductosAvanzado(filtros);
+        }).catch(() => {});
     }
 
     // Acción de Agregar (Sin cerrar modal)

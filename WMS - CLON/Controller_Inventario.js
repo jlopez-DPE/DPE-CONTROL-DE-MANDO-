@@ -23,7 +23,27 @@ function cleanID_(id) {
  * ============================================================================
  */
 
-function crearTareaCiclico(descripcion, items, almacen, usuarioId) {
+// ── Las puertas de «Cíclico» (Fase 0, tanda 2, C3; 26/11/2026) ───────────────────────────────────────────────────────
+// Cada una pide la sesión (el token lo pone el envoltorio del navegador, de primero), comprueba que el almacén sea de la
+// persona y llama a su trabajo, que termina en «_». El último dato es el usuario que mandaba la página: se queda en su
+// puesto para no tocar la pantalla y SE IGNORA. El usuario que queda anotado en el conteo es el de la sesión.
+
+function crearTareaCiclico(token, descripcion, items, almacen, usuarioIgnorado) {
+  const s = _sesion_(token, '', almacen);
+  return crearTareaCiclico_(descripcion, items, almacen, s.id);
+}
+
+function crearInventarioPorClase(token, clase, linea, almacen, usuarioIgnorado) {
+  const s = _sesion_(token, '', almacen);
+  return crearInventarioPorClase_(clase, linea, almacen, s.id);
+}
+
+function crearInventarioGeneral(token, linea, almacen, usuarioIgnorado) {
+  const s = _sesion_(token, '', almacen);
+  return crearInventarioGeneral_(linea, almacen, s.id);
+}
+
+function crearTareaCiclico_(descripcion, items, almacen, usuarioId) {
   try {
     const ss = getWmsSheet_();
     const sheetHeader = ss.getSheetByName(SHEET_HEADER);
@@ -68,7 +88,7 @@ function crearTareaCiclico(descripcion, items, almacen, usuarioId) {
  * hoja, para que un producto nuevo en SIC quede incluido sin sincronizar antes.
  * ----------------------------------------------------------------------------
  */
-function crearInventarioPorClase(clase, linea, almacen, usuarioId) {
+function crearInventarioPorClase_(clase, linea, almacen, usuarioId) {
   try {
     if (!clase) return { success: false, msg: 'Debe seleccionar una Clase.' };
     const ss = getWmsSheet_();
@@ -121,7 +141,7 @@ function crearInventarioPorClase(clase, linea, almacen, usuarioId) {
  * V17: lee el catálogo EN VIVO (Controller_Maestros) en vez del snapshot.
  * ----------------------------------------------------------------------------
  */
-function crearInventarioGeneral(linea, almacen, usuarioId) {
+function crearInventarioGeneral_(linea, almacen, usuarioId) {
   try {
     const ss = getWmsSheet_();
 

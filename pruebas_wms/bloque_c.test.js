@@ -90,3 +90,67 @@ test('C2 · obtenerMisConteos: el trabajo es privado y la página la llama por e
   assert.strictEqual(typeof w.c.obtenerMisConteos_, 'function', 'el trabajo existe y es privado');
   vaPorElEnvoltorio('obtenerMisConteos', 'JS_Tareas.html');
 });
+
+// ── C3 · Cíclico ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const SIN_PERMISO = { message: 'No tienes permiso para esto.' };
+
+test('C3 · crear un cíclico, por clase o general: sin sesión no se crea nada', () => {
+  const w = wms();
+  const antes = w.gas.hojas.get('WMS_Conteos_Header').v.length;
+  sinSesionNoContesta(w, (t) => w.c.crearTareaCiclico(t, 'Prueba', [{ articuloId: 'A1', descripcion: 'Producto de prueba' }], '101', '7'));
+  sinSesionNoContesta(w, (t) => w.c.crearInventarioPorClase(t, 'CLASE', '', '101', '7'));
+  sinSesionNoContesta(w, (t) => w.c.crearInventarioGeneral(t, '', '101', '7'));
+  assert.strictEqual(w.gas.hojas.get('WMS_Conteos_Header').v.length, antes, 'no quedó ni un conteo');
+});
+
+test('C3 · crearTareaCiclico: el usuario que queda anotado es el de la sesión, y el almacén tiene que ser suyo', () => {
+  const w = wms();
+  w.c.getDatosArticulosBatch_ = () => ({});            // el SIC no entra en esta prueba
+  const avisos = [];
+  w.c.notificarCreacionTarea_ = (...a) => { avisos.push(a); };
+  const t7 = w.entrar('7'), t1 = w.entrar('1');
+  const items = [{ articuloId: 'A1', descripcion: 'Producto de prueba' }];
+  // El navegador manda el usuario 9 en el puesto del usuario: se ignora.
+  const r = plano(w.c.crearTareaCiclico(t7, 'Cíclico de prueba', items, '101', '9'));
+  assert.strictEqual(r.success, true, JSON.stringify(r));
+  const fila = w.gas.hojas.get('WMS_Conteos_Header').v.find((f) => f[0] === r.id);
+  assert.deepStrictEqual([String(fila[4]), fila[5], String(fila[6])], ['101', 'Abierto', '7'], 'almacén, estado y el usuario de la SESIÓN');
+  assert.strictEqual(avisos[0][4], '7', 'y el aviso de creación también lleva al de la sesión');
+  // Un almacén que no es suyo: no se crea.
+  const antes = w.gas.hojas.get('WMS_Conteos_Header').v.length;
+  assert.throws(() => w.c.crearTareaCiclico(t7, 'En el 202', items, '202', '7'), SIN_PERMISO);
+  assert.strictEqual(w.gas.hojas.get('WMS_Conteos_Header').v.length, antes, 'nada escrito');
+  // Quien tiene ese almacén, sí.
+  assert.strictEqual(plano(w.c.crearTareaCiclico(t1, 'En el 202', items, '202', '7')).success, true);
+});
+
+test('C3 · por clase y general: la puerta le pasa al trabajo el usuario de la sesión y cuida el almacén', () => {
+  const w = wms();
+  const vistos = [];
+  w.c.crearInventarioPorClase_ = (...a) => { vistos.push(['clase'].concat(a)); return { success: true }; };
+  w.c.crearInventarioGeneral_ = (...a) => { vistos.push(['general'].concat(a)); return { success: true }; };
+  const t7 = w.entrar('7');
+  w.c.crearInventarioPorClase(t7, 'CLASE', 'LINEA', '101', 'admin');
+  w.c.crearInventarioGeneral(t7, 'LINEA', 101, '9');
+  assert.deepStrictEqual(plano(vistos), [['clase', 'CLASE', 'LINEA', '101', '7'], ['general', 'LINEA', 101, '7']]);
+  assert.throws(() => w.c.crearInventarioPorClase(t7, 'CLASE', '', '203', '7'), SIN_PERMISO);
+  assert.throws(() => w.c.crearInventarioGeneral(t7, '', '203', '7'), SIN_PERMISO);
+  assert.strictEqual(vistos.length, 2, 'en el almacén ajeno el trabajo ni se llamó');
+});
+
+test('C3 · el buscador de productos pide sesión, y las páginas lo llaman por el envoltorio', () => {
+  const w = wms();
+  w.c.buscarProductosAvanzadoEx_ = (f) => ({ items: [{ articuloId: 'A1', descripcion: 'Producto de prueba' }], total: 1, filtros: f });
+  sinSesionNoContesta(w, (t) => w.c.buscarProductosAvanzadoEx(t, { texto: 'abc' }));
+  sinSesionNoContesta(w, (t) => w.c.buscarProductosAvanzado(t, { texto: 'abc' }));
+  const t7 = w.entrar('7');
+  assert.deepStrictEqual(plano(w.c.buscarProductosAvanzadoEx(t7, { texto: 'abc' })).filtros, { texto: 'abc' }, 'los filtros llegan igual al trabajo');
+  assert.deepStrictEqual(plano(w.c.buscarProductosAvanzado(t7, { texto: 'abc' })), [{ articuloId: 'A1', descripcion: 'Producto de prueba' }], 'la firma vieja sigue devolviendo la lista');
+  vaPorElEnvoltorio('crearTareaCiclico', 'JS_Ciclico.html');
+  vaPorElEnvoltorio('crearInventarioPorClase', 'JS_Ciclico.html');
+  vaPorElEnvoltorio('crearInventarioGeneral', 'JS_Ciclico.html');
+  vaPorElEnvoltorio('buscarProductosAvanzadoEx', 'JS_Ciclico.html');
+  vaPorElEnvoltorio('buscarProductosAvanzado', 'JS_Turnos.html');
+  vaPorElEnvoltorio('buscarProductosAvanzado', 'Modal_ExtraEjecucion.html');
+});

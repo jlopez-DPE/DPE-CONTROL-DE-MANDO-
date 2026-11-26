@@ -290,7 +290,13 @@ function cacheRemoveChunked_(key) {
  *   forceRefresh      - Fuerza relectura de SQL ignorando la caché.
  * @return {{items: Array, total: number, truncado: boolean, fuente: string, actualizado: string, error: string}}
  */
-function buscarProductosAvanzadoEx(filtros) {
+function buscarProductosAvanzadoEx(token, filtros) {
+  // La puerta (Fase 0, tanda 2, C3; 26/11/2026): el catálogo se busca con sesión. El trabajo es buscarProductosAvanzadoEx_.
+  _sesion_(token);
+  return buscarProductosAvanzadoEx_(filtros);
+}
+
+function buscarProductosAvanzadoEx_(filtros) {
   filtros = filtros || {};
 
   const cat   = getCatalogoProductos_(filtros.forceRefresh === true);
@@ -345,8 +351,9 @@ function buscarProductosAvanzadoEx(filtros) {
  * Firma legacy: devuelve un array plano.
  * Se mantiene para los consumidores existentes (Modal_ExtraEjecucion).
  */
-function buscarProductosAvanzado(filtros) {
-  return buscarProductosAvanzadoEx(filtros).items;
+function buscarProductosAvanzado(token, filtros) {
+  _sesion_(token);                                   // la puerta: con sesión (Fase 0, tanda 2, C3)
+  return buscarProductosAvanzadoEx_(filtros).items;
 }
 
 /**
@@ -514,7 +521,7 @@ function TEST_Controller_Maestros_() {
     Logger.log('   ' + JSON.stringify(getEstadoCatalogo_(false)));
 
     Logger.log('3) Búsqueda SIN filtros (debe devolver TODOS los Masters activos)...');
-    const todos = buscarProductosAvanzadoEx({});
+    const todos = buscarProductosAvanzadoEx_({});
     Logger.log('   Total: ' + todos.total + ' | Truncado: ' + todos.truncado);
     if (todos.total <= 200) {
       Logger.log('   ⚠️ Revisar: se esperaban más de 200 Masters activos.');
@@ -523,7 +530,7 @@ function TEST_Controller_Maestros_() {
     }
 
     Logger.log('4) Búsqueda con límite explícito (20)...');
-    const limitado = buscarProductosAvanzadoEx({ limite: 20 });
+    const limitado = buscarProductosAvanzadoEx_({ limite: 20 });
     Logger.log('   Devueltos: ' + limitado.items.length + ' de ' + limitado.total + ' | Truncado: ' + limitado.truncado);
 
     Logger.log('5) Filtros Línea/Clase disponibles...');
