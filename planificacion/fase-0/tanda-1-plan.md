@@ -1,0 +1,97 @@
+# Fase 0 · Primera tanda: cerrar la puerta del servidor — plan
+
+**Fecha:** 26/11/2026. **Estado:** plan para visto bueno. **No he programado nada de esta tanda.**
+
+El encargo es de la dirección (26/11/2026): quitar del alcance del navegador lo más peligroso, sin cambiar lo que ve ni
+hace ningún usuario. Es lo que falta para que M1 suba al original. Desde ese día la Fase 0 la hago yo, con el dueño del
+WMS; ya no hay otra persona.
+
+## Lo que medí
+
+Sobre el clon (versión 126) y sobre el original (lo bajado del editor el 24/11, igual a su versión 140). Solo lectura.
+
+| # | Función | Dónde (original) | Llamadas en el servidor (original · clon) | ¿La nombra el navegador? |
+|---|---|---|---|---|
+| 1 | `ejecutarConsultaSQL` | `Config.js:46` | 88 en 17 archivos · 93 en 18 | No |
+| 2 | `getDbConfig` | `Config.js:18` | 48 en 17 · 51 en 18 | No |
+| 3 | `exportarInstantanea` | `Controller_Exportador.js:147` | 1 · 1 | No |
+| 4 | `getEmailsPorAlmacen` | `Auth.js:894` | 7 en 3 · 7 en 3 | No |
+| 5 | `sincronizarMaestrosDesdeSQL` | `Controller_Maestros.js:443` | 2 (el menú) · 2 | No |
+| 6 | `configurarConexionSIC` | `Setup_Conexion.js:47` | 0 (solo un texto de error en `Auth.js`) | No |
+| 7 | `enviarHojaConteoManual` | `Controller_Notificaciones.js:78` | 0 | **Sí:** `JS_Ejecucion.html` (el botón «Enviar») |
+| 8 | Las `getReporte*` | 35 funciones | 12 llamadas de otras funciones (correos, PDF) | 31 por su nombre, a través de `getReporteSeguro`. **Una directa:** `getReporteKardex` (`JS_Monitor.html:594`) |
+
+- En el clon, `ejecutarConsultaSQL` aparece 94 veces contando comentarios (es el número del encargo); en el original, 89.
+- El único lugar que llama funciones por su nombre es `getReporteSeguro` (`globalThis[nombre]`). No hay `eval` ni `doPost`.
+- Disparadores que instala el código: `exportarInstantaneaADrive` y dos `triggerReporteSeguimiento*`. Los demás `trigger*`
+  se instalan a mano: cuáles hay en el original lo dirán las fotos del dueño del WMS.
+- En las pruebas del WMS estos nombres aparecen 15 veces en 5 archivos: poco que ajustar.
+
+## Cinco cosas que encontré y que cambian el encargo
+
+1. **`getReporteSeguro` no exige sesión.** Quita los montos a quien no los puede ver (lo decide el token, en el servidor),
+   pero **le entrega el reporte sin montos a cualquiera**, con o sin token. El encargo dice: «si no lo hace, eso entra
+   aquí». Entra: sin una sesión viva, no contesta.
+   - Efecto para la gente: la sesión dura 6 horas. Hoy, pasada esa hora, los reportes salen sin montos y sin avisar.
+     Con el cambio dirán «Tu sesión venció: vuelve a entrar». Es el único cambio que alguien puede notar.
+2. **`getReporteKardex` la llama el navegador directo**, sin token (la pantalla Kárdex del Monitor). Es la única.
+   - **Propongo** pasarla por `getReporteSeguro`: una línea en `JS_Monitor.html` y una entrada más en la lista. La pantalla
+     no cambia (no enseña montos). Así las 34 `getReporte*` quedan privadas.
+   - Si no, se queda pública esta tanda y va a la siguiente, con `_sesion_`.
+3. **`enviarHojaConteoManual` sí la llama el navegador.** No se renombra en esta tanda: va a la siguiente, con `_sesion_`.
+4. **`exportarHoja` es la misma puerta que `exportarInstantanea`:** entrega cualquier hoja `WMS_*` por partes, es pública
+   y nadie la llama. No está en la tabla del encargo. **Propongo** volverla privada en el mismo cambio.
+   - En ese archivo quedan además `instalarDisparadorExportacion`, `quitarDisparadorExportacion` y `verificarExportador`,
+     públicas. No entregan datos; van con las 404 de la tanda siguiente.
+5. **`configurarConexionSIC`: la forma que elijo.** Privada (`configurarConexionSIC_`) y una entrada en el menú del Sheet
+   («Configurar conexión SIC»), con la guardia de menú. Desde el web app no hay menú: no corre.
+
+## Los cambios, uno por commit
+
+| Orden | Cambio | Qué queda |
+|---|---|---|
+| 0 | `Guardias.js` (archivo nuevo) | `_esDisparoReal_(e, funcion)`: las dos vías que ya usa `mandoCargarPublicacion` (la lista de disparadores y, donde no se puede listar, el sobre). `_esMenuDelLibro_()`: solo corre desde el menú del Sheet |
+| 1 | `ejecutarConsultaSQL` → `ejecutarConsultaSQL_` | Todas sus llamadas, en el mismo commit |
+| 2 | `getDbConfig` → `getDbConfig_` | Igual |
+| 3 | `exportarInstantanea` → `exportarInstantanea_`; `exportarInstantaneaADrive(e)` con la guardia de disparador | `exportarHoja` → privada, si se aprueba |
+| 4 | `getEmailsPorAlmacen` → `getEmailsPorAlmacen_` | — |
+| 5 | `sincronizarMaestrosDesdeSQL` → privada; `wrapperSincronizacionSQL` con la guardia de menú | El menú sigue igual |
+| 6 | `configurarConexionSIC` → privada; entrada de menú con guardia | En el original, `Setup_Conexion.js` trae los valores: se cambia solo el nombre de la función |
+| 7 | Las `getReporte*` → privadas; `_REPORTES_PERMITIDOS` y `getReporteSeguro` en el mismo commit | El navegador sigue mandando los mismos nombres; el servidor busca `nombre_`. `getReporteSeguro` exige sesión. El Kárdex por `getReporteSeguro`, si se aprueba |
+| 8 | La prueba del disparador con `_` final, en el clon | Solo para saberlo: en esta tanda ninguna función de disparador se renombra |
+
+**Cómo renombro, para no equivocarme a mano:** un guion (`aplicar_tanda1.py <carpeta>`) que hace cada cambio por nombre
+completo, en `.js` y `.html`, y dice cuántas veces cambió. El mismo guion arma después el paquete del original sobre un
+`clasp pull` fresco. Antes de cada renombre busca el nombre en todo el proyecto: llamadas, textos, listas por nombre,
+`.html` y el `runGS` de `View_Manual.html`.
+
+## Cómo sé que no rompí nada
+
+- **Pruebas del WMS** (311 hoy) y una nueva por cambio: la función vieja ya no existe para el navegador; la privada
+  existe; `getReporteSeguro` no contesta sin sesión y quita montos a quien no los ve; la guardia de disparador y la de menú.
+- **Una revisión de sobras:** que no quede ninguna mención del nombre viejo en `.js` ni en `.html`.
+- **Bancos del cierre**, entre dos vueltas.
+- **Dentro del clon.** Yo no puedo abrirlo (solo abre con la cuenta de su dueño). Lo hace quien entra como Admin:
+  1. Un texto para pegar en la consola del navegador, sin sesión: prueba las funciones de la tabla y tres `getReporte*`,
+     y dice cuáles contestan. Me pega el resultado.
+  2. El recorrido de pantallas por rol. Le dejo la tabla para llenar: Dashboard, Recepción, Conteo cíclico, Mis tareas,
+     ejecución de un conteo, Logística (Almacén y Compras), Monitor y Centro de Reportes (los 31), Expediente, Control de
+     ajuste, Usuarios y roles, Manual y Centro de mando.
+  3. Los disparadores: una corrida de cada uno después del cambio (correo de la mañana y de la tarde, vencimiento, copia a
+     Drive y el cargador del Centro de mando). La copia a Drive y el cargador los veo yo desde la laptop.
+- **El cierre recibe la copia sin rechazo:** lo compruebo yo con la copia de esa noche.
+
+## El paquete para el original
+
+- Sobre un `clasp pull` fresco de la versión 140, el mismo guion. Ni M1 ni el módulo de turnos.
+- La lista de archivos que cambian y una comparación archivo por archivo contra lo bajado.
+- Los pasos para volver atrás, en una pantalla, antes de subir.
+- Sube solo con «súbelo al original». Publica el dueño del WMS.
+
+## Lo que necesito
+
+1. **Visto bueno a este plan.**
+2. **Tres decisiones:** el Kárdex por `getReporteSeguro` (punto 2), `exportarHoja` privada (punto 4) y el mensaje de
+   sesión vencida (punto 1).
+3. **Las dos fotos del original** (las toma el dueño del WMS): Activadores y «Gestionar implementaciones».
+4. **Un rato de alguien como Admin en el clon,** para la consola y el recorrido.

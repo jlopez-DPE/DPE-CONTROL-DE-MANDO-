@@ -1,12 +1,15 @@
 # Choques entre la Fase 0 y el Centro de mando (M1 a M4)
 
-**Para:** la persona que hace la Fase 0 (seguridad y trazabilidad del WMS).
-**De:** quien hace M1 a M4. **Fecha:** 26/11/2026 (primera versión: 24/11/2026).
+**Lista de control interna.** **Fecha:** 26/11/2026 (primera versión: 24/11/2026).
 
-Los dos vamos a tocar el mismo proyecto de Apps Script. Esta lista dice qué no renombrar sin avisar, qué hojas y columnas
-no mover y cuándo hay que hablar antes de subir.
+**Cambio de plan del 26/11/2026:** la Fase 0 ya no la hace otra persona. La hago yo, con el dueño del WMS, que es el único
+que publica. Este documento se escribió para esa otra persona (por eso habla de «tú»): **ya no hay a quién avisar**. Lo
+que pedía coordinar entre dos, ahora se hace en orden: primero la Fase 0, después M1. Se queda como lista de control: lo
+que M1 tocó, las reglas de hojas y columnas, y el orden de las subidas. El plan de la primera tanda de la Fase 0 está en
+`planificacion/fase-0/tanda-1-plan.md`.
 
-**Los avisos van al dueño del WMS, que me los pasa** (sección F, punto 6). Donde este documento dice «avisa», es a él.
+Los dos trabajos tocan el mismo proyecto de Apps Script. Esta lista dice qué no renombrar sin revisar, qué hojas y
+columnas no mover y en qué orden subir.
 
 **Dónde está cada etapa (26/11/2026):**
 
@@ -202,8 +205,9 @@ M1 (solo mirar) puede empezar sin esto. M2 no. Si al llegar a M2 no existe, lo d
    - cambia el acceso del web app (`appsscript.json`): la portada del Operario se usa desde el teléfono.
 5. **Quién publica.** Un solo publicador del original: el dueño del WMS, o yo cuando él diga «súbelo al original»
    (decidido el 25/11/2026).
-6. **A quién se avisa.** Todos los avisos van al dueño del WMS, que me los pasa: subidas, hojas nuevas, columnas,
-   renombres y cambios del envoltorio del token. Lo que yo tenga que avisar te llega por el mismo camino.
+6. **A quién se avisa.** Desde el 26/11/2026, a nadie: la Fase 0 y M1 las hace la misma persona. Los «avisa» de este
+   documento son ahora pasos de una lista: antes de una subida, una hoja nueva, una columna, un renombre o un cambio del
+   envoltorio del token, se revisa aquí qué más toca.
 
 **Orden decidido el 25/11/2026:**
 
