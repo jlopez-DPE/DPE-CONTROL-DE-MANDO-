@@ -565,7 +565,7 @@ test('con un dato de más de una hora, la portada lo avisa', () => {
 test('las hojas del Centro de mando no salen en la copia que va al cierre, y «Nivel» sí (sin la clave)', () => {
   const w = wms();
   assert.deepStrictEqual([w.gas.ctx._expoEntra('WMS_Alertas'), w.gas.ctx._expoEntra('WMS_KPI_Diario'), w.gas.ctx._expoEntra('WMS_Usuarios')], [false, false, true]);
-  const copia = w.c('exportarInstantanea');
+  const copia = w.c('exportarInstantanea_');
   assert.deepStrictEqual(Object.keys(copia.hojas), ['WMS_Usuarios'], 'en la copia va WMS_Usuarios y nada del Centro de mando');
   const cols = copia.hojas.WMS_Usuarios.columnas;
   assert.deepStrictEqual([cols[cols.length - 1], cols.indexOf('Password')], ['Nivel', -1], '«Nivel» va al final y la clave no sale');
@@ -577,7 +577,7 @@ test('las hojas del módulo de turnos (las diferencias y los enlaces de entrada 
   assert.deepStrictEqual([w.gas.ctx._expoEntra('WMS_Diferencias'), w.gas.ctx._expoEntra('WMS_OC_Enlaces')], [false, false]);
   w.gas.hoja('WMS_Diferencias', [['DifID', 'Estado'], ['dif-1', 'Abierta']]);
   w.gas.hoja('WMS_OC_Enlaces', [['OrdenID', 'Almacen', 'Url'], ['10102374', '101', 'https://ejemplo.invalid/oc/codigo-de-prueba']]);
-  const copia = w.c('exportarInstantanea');
+  const copia = w.c('exportarInstantanea_');
   assert.deepStrictEqual(Object.keys(copia.hojas), ['WMS_Usuarios'], 'aunque existan en el libro, la copia no las lleva');
   assert.ok(!JSON.stringify(copia).includes('codigo-de-prueba'), 'y el enlace de entrada no viaja');
   assert.deepStrictEqual([w.gas.ctx._expoEntra('WMS_Conteos_Header'), w.gas.ctx._expoEntra('WMS_Logistica_Historial')], [true, true], 'lo demás sigue entrando');

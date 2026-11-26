@@ -151,7 +151,7 @@ function _expoLeerTodo(hoja) {
  * local: una marca en UTC cae el día anterior y manda la foto a la semana
  * equivocada.
  */
-function exportarInstantanea() {
+function exportarInstantanea_() {
   var libro = SpreadsheetApp.getActiveSpreadsheet();
   var hojas = {};
   var conteos = {};
@@ -175,7 +175,7 @@ function exportarInstantanea() {
  * Una hoja por partes, para el día en que el motor pueda pedirla directo.
  * Existe ya para que el formato sea el mismo por cualquier camino.
  */
-function exportarHoja(nombre, desde, cantidad) {
+function exportarHoja_(nombre, desde, cantidad) {
   var hoja = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nombre);
   if (!hoja) throw new Error('No existe la hoja ' + nombre);
   if (!_expoEntra(nombre)) throw new Error('Esa hoja no se exporta: ' + nombre);
@@ -192,7 +192,10 @@ function exportarHoja(nombre, desde, cantidad) {
  * noche. El nombre lleva la fecha y la hora: el cierre busca la última antes
  * del corte, no «la del archivo».
  */
-function exportarInstantaneaADrive() {
+function exportarInstantaneaADrive(e) {
+  // Fase 0 (26/11/2026): es pública porque su disparador la busca por el nombre, pero solo corre si la llama su
+  // disparador, o a mano desde el libro (su editor). Desde el navegador no hace nada.
+  if (!_esDisparoReal_(e, 'exportarInstantaneaADrive') && !_esMenuDelLibro_()) throw new Error('Solo la corre su disparador.');
   var props = PropertiesService.getScriptProperties();
   var carpetaId = props.getProperty(EXPORT_PROP_CARPETA);
   if (!carpetaId) {
@@ -200,7 +203,7 @@ function exportarInstantaneaADrive() {
                     ' (el ID de la carpeta de Drive donde se deja la instantánea)');
   }
   var carpeta = DriveApp.getFolderById(carpetaId);
-  var datos = exportarInstantanea();
+  var datos = exportarInstantanea_();
   var sello = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyyMMdd_HHmm');
   var nombre = 'wms_instantanea_' + sello + '.json.gz';
   var crudo = Utilities.newBlob(JSON.stringify(datos), 'application/json', 'wms.json');
