@@ -134,7 +134,7 @@ function _usuFicha_(L, fila, yo) {
     activo: _accesoActivo_(r[USU_COL.activo]),
     montos: _usuSiNo_(L, fila, 'VerMoneda'), ia: _usuSiNo_(L, fila, 'VerIA'),
     nivel: _accesoNivel_(L, fila),
-    veMontos: _calcularVerMoneda(rol, L.data[0] || [], r), usaIA: _calcularVerIA(rol, L.data[0] || [], r),
+    veMontos: _calcularVerMoneda_(rol, L.data[0] || [], r), usaIA: _calcularVerIA_(rol, L.data[0] || [], r),
     correoAvisos: correoAvisos, correoAcceso: correoAcceso, correoCompartido: compartido,
     clave: _usuClave_(L, fila), bloqueadoHasta: _usuBloqueo_(L, fila),
     soyYo: !!yo && id.toUpperCase() === String(yo).toUpperCase(),

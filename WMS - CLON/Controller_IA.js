@@ -278,8 +278,8 @@ function iaEstadoWMS(token) {
     configurada: _iaConfigurada(),
     activa: _iaActiva(),
     modelo: _iaModelo(),
-    puedeUsar: _tokenPuedeVerIA(token),                 // permiso por rol (server-side)
-    disponible: _iaActiva() && _tokenPuedeVerIA(token)
+    puedeUsar: _tokenPuedeVerIA_(token),                 // permiso por rol (server-side)
+    disponible: _iaActiva() && _tokenPuedeVerIA_(token)
   }));
 }
 
@@ -296,7 +296,7 @@ function iaEstadoWMS(token) {
 function iaSugerenciasReporte(token, tipo, titulo, kpis, data, extra) {
   try {
     // 1) GATE por rol (server-side, no se confía del cliente)
-    if (!_tokenPuedeVerIA(token)) {
+    if (!_tokenPuedeVerIA_(token)) {
       return JSON.parse(JSON.stringify({ success: false, error: 'No tienes permiso para usar Sugerencias IA.' }));
     }
     // 1b) La Auditoría de documentos no sale: trae nombres de clientes y de proveedores, productos y textos de los
@@ -315,8 +315,8 @@ function iaSugerenciasReporte(token, tipo, titulo, kpis, data, extra) {
     //    maquillado y con su propio prompt (Controller_IA_Privacidad.gs); el resto va por el
     //    genérico (whitelist + bandas + fichas). Sin permiso de moneda, los montos no viajan.
     var propio = typeof _iaDigestoPropio === 'function'
-      ? _iaDigestoPropio(tipo, kpis, data || [], extra, { conDinero: _tokenPuedeVerMoneda(token) }) : null;
-    var dg = propio || _iaDigestoReporte(tipo, titulo, kpis, data, { conDinero: _tokenPuedeVerMoneda(token) });
+      ? _iaDigestoPropio(tipo, kpis, data || [], extra, { conDinero: _tokenPuedeVerMoneda_(token) }) : null;
+    var dg = propio || _iaDigestoReporte(tipo, titulo, kpis, data, { conDinero: _tokenPuedeVerMoneda_(token) });
     // 3b) Segunda barrera, sobre VALORES: si queda un enlace, un NCF, un documento, un monto
     //     exacto, un almacén, la empresa o un producto, clase o proveedor de la leyenda, no sale.
     if (typeof _iaVerificarValores === 'function') _iaVerificarValores(dg.digesto, dg.leyenda);

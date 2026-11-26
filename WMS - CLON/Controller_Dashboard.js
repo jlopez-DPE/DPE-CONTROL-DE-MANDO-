@@ -311,7 +311,7 @@ function obtenerMisConteos(usuarioId, almacenFiltro, filtroTiempo) {
   const esDelServicio = (id) => (typeof turnosRaizServicio === 'function') ? turnosRaizServicio(id, mapaServicio, dataHeader) : false;
 
   const esAdmin = (String(usuarioId).toLowerCase() === 'admin');
-  const permisosAlmacen = esAdmin ? [] : getPermisosUsuario(usuarioId);
+  const permisosAlmacen = esAdmin ? [] : getPermisosUsuario_(usuarioId);
   const filtroActivo = almacenFiltro && String(almacenFiltro).trim() !== '';
 
   // Estados que se consideran "finalizados"
@@ -528,7 +528,7 @@ function getDashboardBI(token, forzar) {
   if (forzar === true) result._forzado = forzarAhora && !recalculando;
 
   // C3: enmascarar valores en moneda del Dashboard si el token no tiene permiso.
-  if (!_tokenPuedeVerMoneda(token)) _stripDashMoney(result);
+  if (!_tokenPuedeVerMoneda_(token)) _stripDashMoney(result);
   return JSON.parse(JSON.stringify(result));
 }
 

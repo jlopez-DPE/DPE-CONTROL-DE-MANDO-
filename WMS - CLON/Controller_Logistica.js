@@ -91,7 +91,7 @@ function getRecepcionesPendientesLogistica(usuarioId, almacenFiltro) {
     const almFiltro = String(almacenFiltro || '').trim();
 
     // Obtener almacenes permitidos del usuario
-    const almacenesPermitidos = getPermisosUsuario(usuarioId);
+    const almacenesPermitidos = getPermisosUsuario_(usuarioId);
     const esAdmin = (function() {
       const hUsuarios = ss.getSheetByName('WMS_Usuarios');
       if (!hUsuarios) return false;

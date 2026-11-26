@@ -467,7 +467,7 @@ m.api.cerrar();
   const pasos = [];
   const pisar = (nombre) => () => { pasos.push(nombre); throw new Error('se pasó del corte: ' + nombre); };
   const cx = vm.createContext({
-    _tokenPuedeVerIA: (t) => t === 'con-permiso', _tokenPuedeVerMoneda: () => true,
+    _tokenPuedeVerIA_: (t) => t === 'con-permiso', _tokenPuedeVerMoneda_: () => true,
     _iaConfigurada: pisar('_iaConfigurada'), _iaActiva: pisar('_iaActiva'), _iaDigestoPropio: pisar('_iaDigestoPropio'), _iaDigestoReporte: pisar('_iaDigestoReporte'),
     _iaVerificarValores: pisar('_iaVerificarValores'), UrlFetchApp: { fetch: pisar('UrlFetchApp.fetch') }, console
   });

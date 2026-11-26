@@ -374,8 +374,8 @@ function _accesoUsuario_(L, fila, token) {
     rol: rol,
     vistas: vistas,
     email: String(_accesoCelda_(L, fila, 'EMAILNOTIFICACION') || _accesoCelda_(L, fila, 'CorreoAcceso') || ''),
-    verMoneda: _calcularVerMoneda(rol, L.data[0] || [], r),   // ¿puede ver valores en moneda?
-    verIA: _calcularVerIA(rol, L.data[0] || [], r),           // ¿puede usar Sugerencias IA? (el permiso real se mira en el servidor)
+    verMoneda: _calcularVerMoneda_(rol, L.data[0] || [], r),   // ¿puede ver valores en moneda?
+    verIA: _calcularVerIA_(rol, L.data[0] || [], r),           // ¿puede usar Sugerencias IA? (el permiso real se mira en el servidor)
     nivel: _accesoNivel_(L, fila),                            // su nivel en el Centro de mando (0 = sin nivel); el servidor lo relee en cada llamada
     token: token
   };
@@ -875,7 +875,7 @@ function _accesoCrearUsuario_(ficha, correo) {
  * Regla: columna 'VerMoneda' explícita (TRUE/FALSE) manda; si está vacía, por ROL
  * (ADMIN, GERENCIA, FINANZAS, COMPRAS ven; ALMACEN y demás NO).
  */
-function _calcularVerMoneda(rol, headerRow, userRow) {
+function _calcularVerMoneda_(rol, headerRow, userRow) {
   const ROLES_MONEDA = ['ADMIN', 'GERENCIA', 'FINANZAS', 'COMPRAS'];
   const idx = (headerRow || []).findIndex(h => String(h).toUpperCase().trim() === 'VERMONEDA');
   if (idx >= 0) {
@@ -893,7 +893,7 @@ function _calcularVerMoneda(rol, headerRow, userRow) {
  * Se gatea igual que moneda porque la IA razona sobre datos agregados que
  * incluyen magnitudes financieras; roles de piso (ALMACEN) no la usan.
  */
-function _calcularVerIA(rol, headerRow, userRow) {
+function _calcularVerIA_(rol, headerRow, userRow) {
   const ROLES_IA = ['ADMIN', 'GERENCIA', 'FINANZAS', 'COMPRAS'];
   const idx = (headerRow || []).findIndex(h => String(h).toUpperCase().trim() === 'VERIA');
   if (idx >= 0) {
@@ -907,7 +907,7 @@ function _calcularVerIA(rol, headerRow, userRow) {
 /**
  * Server-side: ¿el token de sesión tiene permiso de ver moneda? (no confía en el cliente)
  */
-function _tokenPuedeVerMoneda(token) {
+function _tokenPuedeVerMoneda_(token) {
   // Fase 0, tanda 2 (26/11/2026): ya no se cree lo que quedó guardado al entrar; _sesionLeer_ relee la hoja y renueva.
   try { const s = _sesionLeer_(token); return !!(s && s.moneda); } catch (e) { return false; }
 }
@@ -915,7 +915,7 @@ function _tokenPuedeVerMoneda(token) {
 /**
  * C6 · Server-side: ¿el token de sesión tiene permiso de usar IA? (no confía en el cliente)
  */
-function _tokenPuedeVerIA(token) {
+function _tokenPuedeVerIA_(token) {
   try { const s = _sesionLeer_(token); return !!(s && s.ia); } catch (e) { return false; }
 }
 
@@ -933,7 +933,7 @@ function _tokenAlmacenes(token) {
  * * @param {string} usuarioId 
  * @return {Array<string>} Lista de IDs de almacén (ej: ['101', '102'])
  */
-function getPermisosUsuario(usuarioId) {
+function getPermisosUsuario_(usuarioId) {
   const ss = getWmsSheet();
   const hoja = ss.getSheetByName(SHEET_USUARIOS);
   if (!hoja) return [];
