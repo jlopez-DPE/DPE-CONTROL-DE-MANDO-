@@ -1,7 +1,8 @@
 # Fase 0 · Tanda 2 · Bloque C — sesión en las funciones que llama el navegador
 
-**Fecha:** 26/11/2026. **Estado:** preparado, sin programar. Es el detalle del bloque C del plan aprobado
-(`tanda-2-plan.md`): cómo se hace y en qué orden. El mapa sale de `mapa_bloque_c.py`.
+**Fecha:** 26/11/2026. **Estado:** C1 a C5 hechos en el repositorio (2:55 p. m.); falta verlos dentro del clon antes de
+seguir con el conteo (C6). Es el detalle del bloque C del plan aprobado (`tanda-2-plan.md`): cómo se hace y en qué
+orden. El mapa sale de `mapa_bloque_c.py`.
 
 ## Lo que hay (clon, después de los bloques A y B)
 

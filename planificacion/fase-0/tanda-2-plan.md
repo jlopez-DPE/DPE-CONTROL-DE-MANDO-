@@ -278,3 +278,27 @@ abrirlo.
   Activadores contra las funciones que cambiaron de nombre.
 - **Fuera del WMS nadie las llama.** Varios programas del cierre nombran funciones del WMS, pero en sus comentarios (son
   su espejo en Python); la carpeta «16-Recepción y Conteo Cíclicos» es una copia vieja que no se toca.
+
+### Bloque C — C1 a C5 hechos en el repositorio (26/11/2026, 2:55 p. m.). Parada antes del conteo
+
+El detalle del bloque (cómo se hace y el orden) está en `tanda-2-bloque-c.md`.
+
+| Paso | Commit | Qué |
+|---|---|---|
+| C1 | `51d19fb` | El envoltorio del navegador pone el token de primero a las funciones de una lista, y si el servidor dice «Tu sesión venció. Vuelve a entrar.» abre el acceso encima de la pantalla y repite la llamada |
+| C2 | `f8ecfed` | Mis tareas: `obtenerMisConteos` |
+| C3 | `c18be39` | Cíclico: crear un cíclico, por clase o general, y el buscador de productos (5 funciones) |
+| C4 | `e683acd` | Recepción: 5 funciones |
+| C5 | `e4adf98` | Logística: 4 funciones |
+
+- **De las 80 funciones que llama el navegador, 50 ya piden sesión** (eran 35). Faltan 30: el conteo (13), el Monitor
+  (13), dos comunes y las dos falsas alarmas.
+- **Cada una quedó partida en puerta y trabajo.** La puerta pide la sesión; el trabajo es privado. Donde la página mandaba
+  el usuario, se ignora: el conteo, la recepción y lo guardado en Logística quedan a nombre de quien está en la sesión.
+- **Crear un cíclico o una recepción comprueba además el almacén:** tiene que ser uno de los de la persona.
+- **Una puerta que se cerró de paso:** «Mis tareas» entregaba las tareas de todos los almacenes a quien mandara «admin»
+  como usuario. Ya no.
+- **Pruebas del WMS:** 354, todas pasan (`bloque_c.test.js` y `envoltorio.test.js` son nuevas).
+- **Por qué paro aquí:** el conteo (C6) es la pantalla que más se usa y la que más escribe. Antes de tocarla, el patrón
+  tiene que verse funcionando dentro del clon: el envoltorio, el reingreso con la sesión vencida y estas cuatro pantallas.
+  Y el clon todavía espera la prueba del bloque A.
