@@ -125,21 +125,13 @@ function _turnosHtml_(s) {
 // ── Sesión y permisos ────────────────────────────────────────────────────────
 /** El usuario del token (no del navegador): id, nombre, rol, almacenes y vistas. */
 function _turnosSesion_(token) {
-  var raw = token ? CacheService.getScriptCache().get('wms_tok_' + String(token)) : null;
-  if (!raw) throw new Error('La sesión venció: vuelva a entrar al WMS.');
-  var s = JSON.parse(raw), id = String(s.id || '').trim();
-  var v = getWmsSheet().getSheetByName(SHEET_USUARIOS).getDataRange().getValues();
-  // Misma lectura que Auth.js: A id, B nombre, E rol, F activo, G vistas.
-  var r = null;
-  for (var i = 1; i < v.length; i++) if (String(v[i][0]).toUpperCase().trim() === id.toUpperCase()) { r = v[i]; break; }
-  if (!r) throw new Error('Usuario no encontrado.');
-  var activo = r[5];
-  if (!activo || /^(FALSE|NO|0)$/i.test(String(activo).trim())) throw new Error('El usuario está inactivo.');
-  var vistas = String(r[6] || '').toLowerCase().split(',').map(function (x) { return x.trim(); }).filter(String);
-  if (!vistas.length) vistas = ['dashboard', 'recepcion', 'conteo', 'ciclico', 'logistica'];   // el mismo respaldo de Auth.js
-  var rol = String(r[4] || '').toUpperCase().trim();
-  return { id: String(r[0]).trim(), nombre: String(r[1] || r[0]), rol: rol, esAdmin: rol === 'ADMIN',
-           almacenes: (s.almacenes || []).map(String), vistas: vistas };
+  // Fase 0, tanda 2 (26/11/2026): la sesión la lee _sesionLeer_ (Auth.js): relee al usuario y la renueva. Los almacenes
+  // ya no son los que quedaron guardados al entrar, sino los que la hoja dice hoy. Un usuario que ya no existe o está
+  // inactivo no tiene sesión: se le dice que venció.
+  var s = _sesionLeer_(token);
+  if (!s) throw new Error(SESION_VENCIDA);
+  var vistas = (s.vistas || []).filter(String);
+  return { id: s.id, nombre: s.nombre, rol: s.rol, esAdmin: s.rol === 'ADMIN', almacenes: s.almacenes, vistas: vistas };
 }
 
 function _turnosExigirAlmacen_(u, almacen) {

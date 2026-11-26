@@ -67,7 +67,7 @@ test('registro sin QR: mismas validaciones; serie M por almacén y día; permiso
   assert.equal(p.turnos()[0].Origen, 'Encargado');
   assert.throws(() => p.c.turnoRegistrarManual('tok7', '202', { chofer: 'X Y', placa: 'A1234', factura: 'F-9' }), /No tiene permiso en el almacén 202/);
   assert.throws(() => p.c.turnoRegistrarManual('tok7', '102', {}), /no recibe turnos/);
-  assert.throws(() => p.c.turnoRegistrarManual('vencido', '101', {}), /La sesión venció/);
+  assert.throws(() => p.c.turnoRegistrarManual('vencido', '101', {}), /Tu sesión venció/);
 });
 
 test('cola: en orden de llegada, con espera y quién atiende; solo el almacén pedido', () => {
@@ -377,7 +377,7 @@ test('el catálogo compacto para los no esperados: solo masters activos, con có
   const r = j(p.c.turnoCatalogoProductos('tok7'));
   assert.deepEqual(r.items, [{ articuloId: '001', descripcion: 'VASO 7', umb: 'CAJA' }]);
   assert.equal(r.fuente, 'SQL');
-  assert.throws(() => p.c.turnoCatalogoProductos('vencido'), /La sesión venció/);
+  assert.throws(() => p.c.turnoCatalogoProductos('vencido'), /Tu sesión venció/);
 });
 
 test('la pestaña vieja recibe los encabezados nuevos al final, sin tocar las filas', () => {
