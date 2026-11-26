@@ -506,8 +506,12 @@ Tercera tanda de la dirección, con el informe de la tarde del 25/11.
   Las cuentas no se movieron entre las dos cifras (19 vencidos, 12 críticos vencidos, 210 de rezago): el clon enseñó
   siempre la misma revisión.
 - **Lo que el corte dejó ver de paso: la portada tardó 18.5 y 13.3 segundos en abrir** (el servidor, 1.1 y 0.6). El
-  25/11 eran 3.5 a 3.9. Las dos veces fue la primera apertura después de recargar la página; falta medirla sin recargar
-  para saber si es solo el arranque de la página. Está en las preguntas abiertas.
+  25/11 eran 3.5 a 3.9. Las dos veces fue la primera apertura después de recargar la página.
+  - **Medido sin recargar el mismo 26/11 (1:22 p. m.): 3.8, 4.1 y 4.9 segundos** en tres portadas seguidas (el
+    servidor, 1.4, 0.8 y 1.2). La llamada vacía de ese momento: 3.3 segundos, con 0.4 en el servidor.
+  - **La demora de 13 a 18 segundos es del arranque de la página del WMS recién recargada,** no de la portada: mientras
+    la página pide sus datos de inicio, la primera portada espera su turno. Una portada cuesta el piso de cualquier
+    llamada (unos 3 segundos) más lo que tarda el servidor (alrededor de 1).
 
 ## Preguntas abiertas
 
@@ -520,9 +524,10 @@ No las decido yo. Una por línea.
    Cuando esté encendido, la dirección quiere otro corte solo para ver el aviso.
 3. **El repositorio:** su dirección y la firma de los commits (tres veces han llegado en blanco). Los nombres de pila
    se quedan en la historia (decidido el 26/11).
-4. **La llamada vacía ya está medida** (26/11, dos veces): 3.7 y 3.3 segundos de ida y vuelta, con 0.7 y 0.8 en el
-   servidor. Es el piso de cualquier llamada al WMS del clon. **Lo que queda abierto es otra cosa:** esas dos veces la
-   portada tardó 18.5 y 13.3 segundos en abrir, recién recargada la página. Falta una medida sin recargar (abrir tres
-   portadas seguidas y pegar las cifras) para saber si es el arranque de la página o algo más.
+4. **La llamada vacía ya está medida** (26/11, tres veces): 3.7, 3.3 y 3.3 segundos de ida y vuelta, con 0.7, 0.8 y
+   0.4 en el servidor. Es el piso de cualquier llamada al WMS del clon. **Y la portada, sin recargar la página, abre
+   en 3.8 a 4.9 segundos** (26/11): los 13 a 18 segundos de ese día fueron del arranque de la página recién recargada.
+   Lo que queda para decidir no es del Centro de mando: si se quiere bajar el piso de 3 segundos por llamada, o lo que
+   tarda la página del WMS en arrancar, es trabajo sobre el WMS entero (`choques_fase0.md`, sección H).
 
 Resueltas el 26/11: la valoración (prendida, con el costo del maestro) y el valor del inventario (el mismo costo).

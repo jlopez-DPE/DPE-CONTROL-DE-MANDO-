@@ -322,8 +322,11 @@ entero, y por eso va aquí.
 - Mi sospecha, todavía sin probar: Apps Script carga todo el código del servidor en cada llamada (1.3 MB en el
   original). El `eco` dio lo que la sospecha esperaba; para probarla haría falta medir el mismo `eco` en un proyecto con
   menos código. Si es eso, bajar el tiempo pasa por partir o aligerar los tres archivos grandes.
-- **Una medida que no cuadra con la del 25/11:** el 26/11 la portada tardó 18.5 y 13.3 segundos en abrir (1.1 y 0.6 en
-  el servidor). Las dos veces fue la primera apertura después de recargar la página. Falta medirla sin recargar.
+- **El arranque de la página pesa más que la portada.** El 26/11, recién recargada la página, la primera portada tardó
+  18.5 y 13.3 segundos en abrir (1.1 y 0.6 en el servidor). Sin recargar, ese mismo día, tres portadas seguidas
+  abrieron en 3.8, 4.1 y 4.9 segundos (1.4, 0.8 y 1.2 en el servidor), con la llamada vacía en 3.3 (0.4 en el
+  servidor). Los 10 a 15 segundos de más son de la página del WMS pidiendo sus datos de inicio: la portada espera su
+  turno. No lo medí por dentro; es lo que dicen estas cifras.
 - **La relectura de usuarios en cada llamada se queda** (dirección, 25/11): cuesta unos 0.3 segundos y evita que un
   usuario desactivado siga viendo hasta un minuto.
 - **«Cifras para el cotejo» se queda** (dirección, 25/11): solo Admin, dentro de «Mantenimiento».
