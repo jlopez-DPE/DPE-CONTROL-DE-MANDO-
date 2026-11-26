@@ -78,10 +78,10 @@ function _iaClaveNormal_(k) {
 function _iaClasificarTexto(t) {
   var s = String(t == null ? '' : t).trim();
   if (!s) return '';
-  if (typeof _expExtraer === 'function') {
+  if (typeof _expExtraer_ === 'function') {
     try {
       var tipos = [];
-      _expExtraer(s, { exacto: true }).forEach(function (c) { if (tipos.indexOf(c.tipo) < 0) tipos.push(c.tipo); });
+      _expExtraer_(s, { exacto: true }).forEach(function (c) { if (tipos.indexOf(c.tipo) < 0) tipos.push(c.tipo); });
       if (tipos.length) return tipos.join(', ');
     } catch (e) {}
   }
@@ -439,8 +439,8 @@ function _iaDigestoPropio(tipo, kpis, data, extra, opciones) {
   if (tipo === 'cartera' && typeof _carteraDigestoIA_ === 'function') {
     dg = _carteraDigestoIA_(kpis, data, opciones);
     pr = _carteraPromptIA_(dg.digesto);
-  } else if (tipo === 'expediente' && typeof _expDigestoIA === 'function' && extra && extra.ficha) {
-    dg = _expDigestoIA(kpis, extra, opciones);
+  } else if (tipo === 'expediente' && typeof _expDigestoIA_ === 'function' && extra && extra.ficha) {
+    dg = _expDigestoIA_(kpis, extra, opciones);
     pr = _expPromptIA_(dg.digesto);
   } else if (tipo === 'audit_erp' && typeof _recepDigestoIA_ === 'function') {
     dg = _recepDigestoIA_(kpis, data, opciones);

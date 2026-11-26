@@ -20,7 +20,7 @@
  *
  * DE DÓNDE SALEN LAS REGLAS
  *
- *   El pareo entre empresas es `_expConciliarInter` del Expediente: la misma
+ *   El pareo entre empresas es `_expConciliarInter_` del Expediente: la misma
  *   función, no una copia. Si mañana mejora allá, mejora aquí. Lo propio de este
  *   módulo es el recorrido de los traslados internos —que se parean por
  *   documento y código, sin ambigüedad— y cómo se nombra cada estado.
@@ -130,12 +130,12 @@ function _trasInternos_(rows, desde, hasta, hoy) {
 }
 
 /**
- * Traslados entre empresas: el pareo lo hace `_expConciliarInter`, que ya sabe
+ * Traslados entre empresas: el pareo lo hace `_expConciliarInter_`, que ya sabe
  * de clases equivocadas, códigos cambiados, entradas duplicadas y salidas de
  * otra clase. Aquí solo se leen sus enlaces y se nombra el estado de cada línea.
  */
 function _trasEntreEmpresas_(rows, desde, hasta, hoy) {
-  if (typeof _expConciliarInter !== 'function') return [];
+  if (typeof _expConciliarInter_ !== 'function') return [];
   var lineas = [], otras = [], nombres = {};
   rows.forEach(function (r) {
     var c = cleanID_(r.Codigo);
@@ -145,7 +145,7 @@ function _trasEntreEmpresas_(rows, desde, hasta, hoy) {
     if (String(r.Tipo) === 'X') { base.accion = String(r.Accion); lineas.push(base); }
     else if (String(r.Tipo) === 'O') otras.push(base);
   });
-  var res = _expConciliarInter(lineas, otras);
+  var res = _expConciliarInter_(lineas, otras);
   var out = [];
 
   (res.salidas || []).forEach(function (s) {
@@ -182,7 +182,7 @@ function _trasEntreEmpresas_(rows, desde, hasta, hoy) {
     });
   });
 
-  // Entradas que nadie explicó. La lectura de `_expConciliarInter` es del
+  // Entradas que nadie explicó. La lectura de `_expConciliarInter_` es del
   // DOCUMENTO: si una sola de sus doce líneas la explicó una salida de otra
   // clase, el documento entero queda como 'otra_clase'. Por eso aquí se decide
   // renglón por renglón, y lo que ya salió en la fila de su salida no se repite.

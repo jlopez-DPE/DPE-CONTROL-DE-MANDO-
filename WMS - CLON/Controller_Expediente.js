@@ -229,7 +229,7 @@ function _expTodas_(rx, texto) {
  * Afirmaciones que el texto sostiene, cada una con su cita. No pondera ni
  * descarta: si el texto dice dos cosas contradictorias, devuelve las dos.
  */
-function _expExtraer(texto, opciones) {
+function _expExtraer_(texto, opciones) {
   var t = String(texto || '').trim();
   if (!t) return [];
   var claims = [];
@@ -370,11 +370,11 @@ function _expLeerERP_(desde, hasta, familia, almacenes, config, avisos) {
   if (rows.length >= EXPEDIENTE_TOPE && avisos) {
     avisos.push('La consulta alcanzó el tope de ' + EXPEDIENTE_TOPE + ' renglones: la familia es grande. Acorte la ventana.');
   }
-  return rows.map(_expNormalizar);
+  return rows.map(_expNormalizar_);
 }
 
 /** De la fila cruda a lo que las pruebas leen: firmada, dinero, manual, obs. */
-function _expNormalizar(r) {
+function _expNormalizar_(r) {
   var cant = parseFloat(r['Cantidad']) || 0, costo = parseFloat(r['Costo']) || 0;
   var accion = String(r['Accion'] || '').trim();
   var firmada = accion.toLowerCase() === 'entrada' ? cant : -cant;
@@ -494,7 +494,7 @@ function _expReversoPendiente_(A) {
 /** Ajustes que no nacen de un conteo ni citan el documento que los motiva. */
 function _expSinOrigen_(A) {
   var D = _expPorDocumento_(A.filter(function (r) { return r.manual; }));
-  D.forEach(function (d) { d.tiene_origen = _expTieneOrigen_(_expExtraer(d.obs)); d.sin_observacion = d.obs.length === 0; });
+  D.forEach(function (d) { d.tiene_origen = _expTieneOrigen_(_expExtraer_(d.obs)); d.sin_observacion = d.obs.length === 0; });
   return D.filter(function (d) { return !d.tiene_origen; }).sort(function (a, b) { return Math.abs(b['RD$']) - Math.abs(a['RD$']); });
 }
 
@@ -590,7 +590,7 @@ function _expSenales_(articulo, A, pruebas, diferencia) {
   var dichos = {}, vistos = {};
   g.forEach(function (r) {
     var k = r.doc + '|' + r.obs; if (vistos[k]) return; vistos[k] = 1;
-    _expExtraer(r.obs).forEach(function (c) { (dichos[c.tipo] = dichos[c.tipo] || []).push({ doc: r.doc, cita: c.cita }); });
+    _expExtraer_(r.obs).forEach(function (c) { (dichos[c.tipo] = dichos[c.tipo] || []).push({ doc: r.doc, cita: c.cita }); });
   });
   if (Object.keys(dichos).length) sn.declarado = dichos;
   return sn;
@@ -1307,7 +1307,7 @@ var EXPEDIENTE_CONCILIA_ESPERADA = { '27': '30', '29': '28' };   // salida -> cl
  * Entradas: los mismos enlaces y cambios, otras [{codigo, cant, salida}], rem (lo que sobra) y
  *   lectura 'misma_empresa' | 'duplicada' (duplica) | 'otra_clase' | 'sin_salida'.
  */
-function _expConciliarInter(lineas, otras) {
+function _expConciliarInter_(lineas, otras) {
   var TOL = EXPEDIENTE_CONCILIA_TOL, docs = {}, S = [], E = [];
   var dia = function (f) { var p = String(f).substring(0, 10).split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); };
   var cod = function (c) { return String(c === null || c === undefined ? '' : c).replace(/['"]/g, '').trim().toUpperCase(); };
@@ -1543,7 +1543,7 @@ function _expTraslados_(rows, grupoInfo, almacenes, desde, fechaConteo, hoy) {
     return { empresa: r.Empresa, mov: r.Mov, doc: r.Doc, fecha: r.Fecha, alm: r.Alm, clase: r.Clase, accion: r.Accion,
              codigo: cleanID_(r.Codigo), cant: r.Cant, nombre: r.Nombre };
   };
-  var conc = _expConciliarInter(rows.filter(function (r) { return String(r.Tipo) === 'X'; }).map(linea),
+  var conc = _expConciliarInter_(rows.filter(function (r) { return String(r.Tipo) === 'X'; }).map(linea),
                                 rows.filter(function (r) { return String(r.Tipo) === 'O'; }).map(linea));
   var otraEmpresa = function (e) { return e === 'DPE' ? 'OPT' : 'DPE'; };
 
@@ -2154,7 +2154,7 @@ function _expAuditable_(obs, claseMov) {
   if (EXPEDIENTE_TOMA_FISICA[claseMov]) return { auditable: null, motivo: 'toma física: el ERP no guarda motivo' };
   var t = String(obs || '').trim();
   if (!t) return { auditable: false, motivo: 'sin observación' };
-  var claims = _expExtraer(t, { exacto: true });
+  var claims = _expExtraer_(t, { exacto: true });
   if (_expTieneOrigen_(claims)) return { auditable: true, motivo: 'cita el conteo o documento de origen' };
   if (claims.some(function (c) { return c.tipo === 'cita_articulo' || c.tipo === 'responsable'; })) {
     return { auditable: true, motivo: 'nombra el artículo o al responsable' };
@@ -2530,7 +2530,7 @@ function _expCruceAjustes_(matriz, filas, dif, fechaConteo, evaluados) {
     orden.forEach(function (k) {
       var d = docs[k]; d.neto = _expRed_(d.neto);
       if (_expCoherente_(d.neto, dif) !== true) return;
-      var tipos = {}; _expExtraer(d.obs).forEach(function (c) { tipos[c.tipo] = 1; });
+      var tipos = {}; _expExtraer_(d.obs).forEach(function (c) { tipos[c.tipo] = 1; });
       if (tipos.declara_cruce) d.lectura = 'cruce';
       else if (Object.keys(tipos).some(function (t) { return EXPEDIENTE_CRUCE_OTRA_CAUSA[t]; })) d.lectura = 'otra';
       else d.lectura = 'muda';
@@ -3438,7 +3438,7 @@ function getReporteExpediente_(filtros) {
   // Los movimientos del producto, con lo que el lector sacó de cada uno.
   var data = A.filter(function (r) { return r.codigo === art; }).map(function (r) {
     var vistos = {}, lee = [];
-    _expExtraer(r.obs).forEach(function (c) {
+    _expExtraer_(r.obs).forEach(function (c) {
       if (vistos[c.tipo]) return; vistos[c.tipo] = 1;
       lee.push(c.aproximada ? '≈' + c.tipo + ' («' + c.valor + '»)' : c.tipo);
     });
@@ -3565,7 +3565,7 @@ var EXPEDIENTE_IA_CERCO = 6;      // renglones con problema por fuente del cerco
  * Controller_IA traduce al volver; montos en bandas. Las observaciones que
  * escribió el personal no viajan: viaja su lectura (lee, *_lee).
  */
-function _expDigestoIA(kpis, res, opciones) {
+function _expDigestoIA_(kpis, res, opciones) {
   var m = _iaMascara(opciones);
   var f = res.ficha || {}, v = res.veredicto || {}, n = res.narrativa || {}, w = res.ventana || {};
   var t = res.transaccional || {}, h = res.homologacion, s = res.senales || {};
