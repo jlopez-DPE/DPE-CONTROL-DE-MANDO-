@@ -197,7 +197,7 @@ function getCatalogoDesdeHoja_() {
  * Invalida la caché del catálogo. Llamar tras sincronizar o al pulsar
  * "Actualizar catálogo" en la interfaz.
  */
-function invalidarCacheCatalogo() {
+function invalidarCacheCatalogo_() {
   cacheRemoveChunked_(CACHE_KEY_CATALOGO);
   CacheService.getScriptCache().remove(CACHE_KEY_SEARCH);
   return true;
@@ -501,7 +501,7 @@ function sincronizarMaestrosDesdeSQL_() {
  * PRUEBA UNITARIA: Controller_Maestros
  * ============================================================================
  */
-function TEST_Controller_Maestros() {
+function TEST_Controller_Maestros_() {
   Logger.log('=== INICIANDO PRUEBA DE CONTROLLER_MAESTROS V17 ===');
   try {
     Logger.log('1) Catálogo en vivo (forzando lectura SQL)...');
