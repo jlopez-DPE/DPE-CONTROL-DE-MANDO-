@@ -966,7 +966,7 @@ function probarNuevoWebService() {
   // La URL sale de las propiedades, no escrita aqui: antes esta funcion de prueba
   // seguia apuntando al servidor viejo aunque el proyecto ya estuviera migrado.
   const _base = PropertiesService.getScriptProperties().getProperty('WS_URL_DPE');
-  if (!_base) throw new Error("Falta la propiedad 'WS_URL_DPE'. Ejecuta configurarConexionSIC().");
+  if (!_base) throw new Error("Falta la propiedad 'WS_URL_DPE'. Corre «Configurar conexión SIC» en el menú del libro.");
   const url = _base + "/ExecSpDataSet";
   const miConsultaSQL = "SELECT TOP 5 ArticuloID, Nombre FROM TinvArticulos";
   

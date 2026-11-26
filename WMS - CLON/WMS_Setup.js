@@ -23,6 +23,8 @@ function onOpen() {
   
   // Conectamos con la función de Controller_Maestros.gs
   menu.addItem('🔄 Sincronizar Maestros SQL', 'wrapperSincronizacionSQL');
+  // Fase 0 (26/11/2026): la conexión al SIC solo se configura desde aquí; desde el web app no corre.
+  menu.addItem('🔌 Configurar conexión SIC', 'menuConfigurarConexionSIC');
 
 
   menu.addSeparator();
@@ -65,6 +67,25 @@ function wrapperSincronizacionSQL() {
     } else {
       ui.alert('⚠️ Error Crítico', 'No se encontró el módulo "Controller_Maestros".\nVerifique que el archivo .gs esté guardado.', ui.ButtonSet.OK);
     }
+  } catch (e) {
+    ui.alert('❌ Error', e.message, ui.ButtonSet.OK);
+  }
+}
+
+/**
+ * La conexión al SIC (Setup_Conexion.js) se guarda solo desde el menú del libro. configurarConexionSIC_ es privada: el
+ * navegador no la puede llamar. Esta sigue pública porque el menú la busca por su nombre, con su guardia.
+ */
+function menuConfigurarConexionSIC() {
+  if (!_esMenuDelLibro_()) throw new Error('Solo desde el menú del libro.');
+  const ui = SpreadsheetApp.getUi();
+  const resp = ui.alert('Configurar conexión SIC',
+    '¿Guardar otra vez la conexión al SIC con los valores de Setup_Conexion y probarla?', ui.ButtonSet.YES_NO);
+  if (resp !== ui.Button.YES) return;
+  try {
+    const bien = configurarConexionSIC_();
+    ui.alert(bien ? '✅ Conexión guardada' : '⚠️ Conexión guardada, pero no responde',
+             'El detalle está en el registro de ejecuciones del proyecto.', ui.ButtonSet.OK);
   } catch (e) {
     ui.alert('❌ Error', e.message, ui.ButtonSet.OK);
   }

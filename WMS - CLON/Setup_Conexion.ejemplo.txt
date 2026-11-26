@@ -13,7 +13,7 @@
  * escribirlas de una vez en lugar de teclearlas a mano en cada uno.
  *
  * CÓMO SE USA
- *   1. En el editor, elegir la función `configurarConexionSIC` y pulsar Ejecutar.
+ *   1. En el libro: menú «WMS Admin V15» → «Configurar conexión SIC» (la función es privada: el navegador no la puede llamar).
  *   2. Leer el registro: escribe las propiedades y enseguida prueba la conexión
  *      real contra las dos empresas.
  *
@@ -49,7 +49,7 @@ var SIC_WS_CONN        = '0';
  * Escribe las propiedades de conexión y verifica que el servidor responda.
  * Ejecutar a mano desde el editor. Idempotente.
  */
-function configurarConexionSIC() {
+function configurarConexionSIC_() {
   var props = PropertiesService.getScriptProperties();
 
   // Se escriben los DOS nombres del endpoint de Optimar a propósito: en el
