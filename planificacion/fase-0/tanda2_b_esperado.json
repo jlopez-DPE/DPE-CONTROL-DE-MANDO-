@@ -1,0 +1,6962 @@
+{
+"TEST_Config_And_Connection": {
+"archivo": "Config.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"TEST_Controller_Inventario": {
+"archivo": "Controller_Inventario.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"TEST_Controller_Maestros": {
+"archivo": "Controller_Maestros.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"TEST_Controller_Monitor": {
+"archivo": "Controller_Monitor.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"TEST_Controller_Recepcion": {
+"archivo": "Controller_Recepcion.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"TEST_Controller_Reportes": {
+"archivo": "Controller_Reportes.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocCant": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+7,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocCercaSql": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocContenido": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+8,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocDia": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+16,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocDias": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+7,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocEfectos": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocEmpresa": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocEtiquetaEfecto": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocFechaCorta": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocFirmaDe": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocFirmaSql": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+7,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocHora": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+14,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocIso": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocLeerEfecto": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocLista": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+15,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocMin": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocNivel": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocNum": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+22,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocPorTrozos": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+10,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocProductosYAjustes": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocRango": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+22,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSeparacion": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+11,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSql": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlAjustes": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlAjustesQuien": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlArticulos": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlAutorizaciones": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlBorrados": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlCancelados": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlCanceladosOtroCliente": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlCanceladosParecidos": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlDependientes": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlDevolucionesGemelas": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlEfectos": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlFacturasGemelas": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlFacturasYCorrecciones": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlGenericos": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlLogins": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlNombres": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlOrdenesDespacho": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlPedidosFacturas": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlPedidosGemelos": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlProgramas": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlRastro": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlRecepcionesNcf": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlRecepcionesReescritas": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlRenglones": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSqlTransacciones": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocSumar": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+9,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocT": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+21,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocUnicos": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+16,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocUnidad": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocUsr": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+26,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocVecinosSql": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_adocYmd": {
+"archivo": "Controller_AuditoriaDocumentos.js",
+"clase": "limpia",
+"firma": [
+1,
+10,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biAuditoria": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biFalla": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+11,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biFallasDe": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biInventario": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biLeerCopia": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biMerma": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biMinutosDesde": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biOps": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biSoltarTurno": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biTexto": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biTomarTurno": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biTransito": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biVencida": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_biVentas": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_calcularVerIA": {
+"archivo": "Auth.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_calcularVerMoneda": {
+"archivo": "Auth.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_cargaEdificio": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_cargaFecha": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_cargaHabiles": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_cargaNum": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+7,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_cargaSqlFamilia": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraAlmacenes": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraBaseFraccion": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraCadencia": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraCategoria": {
+"archivo": "Controller_Cartera.js",
+"clase": "dudosa",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_carteraConcluir": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraDecidir": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraDiaAntes": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraDigestoIA": {
+"archivo": "Controller_Cartera.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_carteraEvolucion": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraExcluido": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraFecha": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraFilas": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraFiltrar": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraGemelos": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraISO": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+7,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraKpis": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraLeerERP": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraLimpiarMotivo": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraMediana": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraMinFecha": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraMotivosTop": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraNormalizar": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraParesAnulados": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraPareto": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraPerfilar": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraPromptIA": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraRestarAnio": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraRestarAnioISO": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraUmbral": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_carteraUnidad": {
+"archivo": "Controller_Cartera.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccDdMm": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+14,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccDia": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccDudoso": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccEdificio": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccHabiles": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccLeerWMS": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "dudosa",
+"firma": [
+1,
+4,
+1,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_ccMomento": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccNum": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccRed": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+12,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccSqlAjustes": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccSqlMasters": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccSumar": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_ccTxt": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "limpia",
+"firma": [
+1,
+24,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_clonCopiarHoja": {
+"archivo": "Setup_Clon.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_computeAndCacheDashboard": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expAfirmada": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expAhora": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expAlmacenes": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expAproximadas": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expAuditabilidad": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expAuditable": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCabecerasWMS": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCandidatosCruce": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCant": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+40,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCantLimpia": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+15,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCierre": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCita": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expClaseInter": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCoherenciaInterna": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCoherente": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+9,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCombinar": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expConciliarInter": {
+"archivo": "Controller_Expediente.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+3,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_expConteoRecepcion": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expConteosWMS": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCruceAjustes": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCrucesConteo": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expCuanto": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expDdMm": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+20,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expDdMmAaaa": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+13,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expDevoluciones": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expDias": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+9,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expDigestoIA": {
+"archivo": "Controller_Expediente.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_expDistancia": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expDobleFacturacion": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expDocFactura": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expDocsCitados": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expDocsHipotesis": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expEvidencia": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expExclusividad": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expExpediente": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expExtraer": {
+"archivo": "Controller_Expediente.js",
+"clase": "dudosa",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_expFamiliaYGrupo": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expFechaISO": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expFiabilidad": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expFicha": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expFichasLote": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expFraccionImposible": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expFracciones": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expFraseCausa": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expFuerza": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+18,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expHipotesis": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expHipotesisCerco": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expHipotesisCruce": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expHistoria": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expHoja": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expInvestigacion": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expLeerAcciones": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expLeerCruces": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expLeerERP": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expLeerOtras": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expLineaConteos": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expLineaWMS": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expLineasConteo": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expListaDocs": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expMarcarDuplicados": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expMaster": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expMejorCruce": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expMes": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expMismoCodigo": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expMomento": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expNarrativa": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expNivel": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+10,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expNormalizar": {
+"archivo": "Controller_Expediente.js",
+"clase": "dudosa",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_expNuevoId": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expNum": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+42,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expPacking": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expParecida": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expParesDesbalanceados": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expParesQueSeAnulan": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expPorDocumento": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expPromptIA": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expRd": {
+"archivo": "Controller_Expediente.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expRecepciones": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expRed": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+46,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expReproducibilidad": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expReversoPendiente": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expRevisar": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expRuta": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSenales": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSigno": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+8,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSinAcentos": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSinOrigen": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSoporteSistema": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlAjustesDesde": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlAjustesSocios": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlDevoluciones": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlFacturasEfecto": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlFacturasProducto": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlFracciones": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlGemelos": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlHistoria": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlLista": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+20,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlMovsVentana": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlPacking": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlRuta": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlTraslados": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlUltimos": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSqlVentas": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expSumarDias": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+7,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expTemporalidad": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expTieneOrigen": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expTodas": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expTope": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expTraslados": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expUltimos": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expUnicidad": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expUnicos": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+19,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expUnidadDe": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expUnidades": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expUsuarioToken": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expVentanaConteos": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expVentas": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expVerificar": {
+"archivo": "Controller_Expediente.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expoEntra": {
+"archivo": "Controller_Exportador.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expoHojas": {
+"archivo": "Controller_Exportador.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expoLeerHoja": {
+"archivo": "Controller_Exportador.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expoLeerTodo": {
+"archivo": "Controller_Exportador.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_expoTexto": {
+"archivo": "Controller_Exportador.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_iaActiva": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaApiKey": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaBandaMonto": {
+"archivo": "Controller_IA.js",
+"clase": "dudosa",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_iaClasificarTexto": {
+"archivo": "Controller_IA_Privacidad.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_iaClaveNormal": {
+"archivo": "Controller_IA_Privacidad.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaConfigurada": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaDigestoPropio": {
+"archivo": "Controller_IA_Privacidad.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_iaDigestoReporte": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaEsIdKey": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaEsMoneyKey": {
+"archivo": "Controller_IA.js",
+"clase": "dudosa",
+"firma": [
+1,
+6,
+1,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_iaEsUserKey": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaExtraerTexto": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaLlamar": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaMascara": {
+"archivo": "Controller_IA_Privacidad.js",
+"clase": "dudosa",
+"firma": [
+1,
+4,
+1,
+0,
+0,
+0,
+0,
+0,
+2
+]
+},
+"_iaModelo": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaNombresConocidos": {
+"archivo": "Controller_IA_Privacidad.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaPensamiento": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaProps": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaReVincular": {
+"archivo": "Controller_IA.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_iaVerificarPayload": {
+"archivo": "Controller_IA.js",
+"clase": "dudosa",
+"firma": [
+1,
+4,
+2,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_iaVerificarValores": {
+"archivo": "Controller_IA_Privacidad.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_packingCarga": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_recepConciliar": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_recepDdMm": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepDia": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepDigestoIA": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_recepDigitos": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepEdificio": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepFecha": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepFilas": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepJson": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepLeerWMS": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepMismaFactura": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepNum": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+7,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepPromptIA": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepRed": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+10,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepSqlCabeceras": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepSqlDonde": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepSqlLineas": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepSqlListaArt": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepSumarDias": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_recepUnicos": {
+"archivo": "Controller_AuditoriaRecepciones.js",
+"clase": "limpia",
+"firma": [
+1,
+11,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_reconMasterInfo": {
+"archivo": "Controller_Reportes.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosAuditarArticulo": {
+"archivo": "Controller_Saldos.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_saldosDias": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosEdificioDe": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosFotosWMS": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosIso": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosJuzgar": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosLista": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosRed": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+20,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosSerie": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosSqlArticulo": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosSqlDocs": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosSqlListadoEpisodios": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_saldosSqlListadoTotales": {
+"archivo": "Controller_Saldos.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_seguimientoAjustesERP": {
+"archivo": "Controller_Reportes.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_seguimientoExistenciaBatch": {
+"archivo": "Controller_Reportes.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_seguimientoJerarquiaBatch": {
+"archivo": "Controller_Reportes.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_seguimientoNoContados": {
+"archivo": "Controller_Reportes.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_seguimientoNoContadosGeneral": {
+"archivo": "Controller_Reportes.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_seguimientoSaldoBatch": {
+"archivo": "Controller_Reportes.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaAlmacenes": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaCabecera": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaEnriquecer": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"_sobreventaFecha": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaGrupo": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaReconstruir": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaRed": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaSQLArticulos": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaSQLExistencia": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaSQLMovimientos": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_sobreventaSinDato": {
+"archivo": "Controller_Sobreventa.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+2
+]
+},
+"_stripDashMoney": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_tokenAlmacenes": {
+"archivo": "Auth.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_tokenPuedeVerIA": {
+"archivo": "Auth.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_tokenPuedeVerMoneda": {
+"archivo": "Auth.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_trasDdMm": {
+"archivo": "Controller_Traslados.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_trasDia": {
+"archivo": "Controller_Traslados.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_trasDias": {
+"archivo": "Controller_Traslados.js",
+"clase": "limpia",
+"firma": [
+1,
+7,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_trasEntreEmpresas": {
+"archivo": "Controller_Traslados.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_trasInternos": {
+"archivo": "Controller_Traslados.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_trasRed": {
+"archivo": "Controller_Traslados.js",
+"clase": "limpia",
+"firma": [
+1,
+9,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_trasSql": {
+"archivo": "Controller_Traslados.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_trasSumar": {
+"archivo": "Controller_Traslados.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_turnosISO": {
+"archivo": "Turnos_Logica.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_turnosNum": {
+"archivo": "Turnos_Logica.js",
+"clase": "limpia",
+"firma": [
+1,
+15,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"_turnosR4": {
+"archivo": "Turnos_Logica.js",
+"clase": "limpia",
+"firma": [
+1,
+7,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"actualizarCacheDashboard": {
+"archivo": "Controller_Dashboard.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"calcularSemanaISO": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"capturarSnapshotSiNoExiste": {
+"archivo": "Controller_Inventario.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"cleanID": {
+"archivo": "Controller_Inventario.js",
+"clase": "limpia",
+"firma": [
+1,
+141,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"construirHiloReportes": {
+"archivo": "Controller_Notificaciones.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"crearEstructuraBaseDatos": {
+"archivo": "WMS_Setup.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"crearTareaConteo": {
+"archivo": "Controller_Inventario.js",
+"clase": "dudosa",
+"firma": [
+1,
+4,
+4,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"crearTareaInventarioGeneral": {
+"archivo": "Controller_Inventario.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"crearTareaRecuentoInterno": {
+"archivo": "Controller_Inventario.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"ejecutarReporteCalidadMasivo": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"ejecutarReporteSemanalAutomatico": {
+"archivo": "Controller_Recepcion.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"formatDateISO": {
+"archivo": "Config.js",
+"clase": "dudosa",
+"firma": [
+2,
+39,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"formatNum": {
+"archivo": "Controller_Automation.js",
+"clase": "dudosa",
+"firma": [
+2,
+1,
+0,
+22,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarHtmlAjustes": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarHtmlAlertaVencimiento": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarHtmlAuditEntradas": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarHtmlCalidadABC": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarHtmlCorreoReporte": {
+"archivo": "Controller_Notificaciones.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarHtmlPacking": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarHtmlReporteTransito": {
+"archivo": "Controller_Notificaciones.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarHtmlStock": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarYEnviarReporteSemanalConteos": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"generarYEnviarSeguimientoPeriodo": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getCatalogoProductos": {
+"archivo": "Controller_Maestros.js",
+"clase": "limpia",
+"firma": [
+1,
+9,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getDashboardKPIs": {
+"archivo": "Controller_Dashboard.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getDatosArticulosBatch": {
+"archivo": "Controller_Inventario.js",
+"clase": "dudosa",
+"firma": [
+1,
+4,
+1,
+0,
+0,
+0,
+0,
+0,
+1
+]
+},
+"getDependientesDeMasters": {
+"archivo": "Controller_Inventario.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+1,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getEmailsAdminsOnly": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getEmailsDeAlmacen": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+4,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getEstadoCatalogo": {
+"archivo": "Controller_Maestros.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getNombreUsuario": {
+"archivo": "Controller_Logistica.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getNombreUsuarioLocal": {
+"archivo": "Controller_Monitor.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getOrdenesCompraSQL": {
+"archivo": "Controller_Recepcion.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+1,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getPermisosUsuario": {
+"archivo": "Auth.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getRangoDeSemana": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getSeguimientoConteos": {
+"archivo": "Controller_Dashboard.js",
+"clase": "dudosa",
+"firma": [
+1,
+0,
+0,
+1,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getStocksBatch": {
+"archivo": "Controller_Inventario.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+1,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getTrasladosEntrantes": {
+"archivo": "Controller_Recepcion.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+1,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getWeekNumber": {
+"archivo": "Controller_Monitor.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"getWmsSheet": {
+"archivo": "Config.js",
+"clase": "limpia",
+"firma": [
+1,
+92,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"iaConfigurarKey_DESDE_EDITOR": {
+"archivo": "Controller_IA.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"iaEstadoWMS": {
+"archivo": "Controller_IA.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"instalarDisparadorExportacion": {
+"archivo": "Controller_Exportador.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"instalarTriggers": {
+"archivo": "Controller_Automation.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+3,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"invalidarCacheCatalogo": {
+"archivo": "Controller_Maestros.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"limpiarID": {
+"archivo": "Config.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"manualAvance": {
+"archivo": "Controller_Manual.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"manualFila": {
+"archivo": "Controller_Manual.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"manualLeccionesDe": {
+"archivo": "Controller_Manual.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"manualOrdenEquipo": {
+"archivo": "Controller_Manual.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"manualVeEquipo": {
+"archivo": "Controller_Manual.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"notificarCierreConteo": {
+"archivo": "Controller_Notificaciones.js",
+"clase": "limpia",
+"firma": [
+1,
+3,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"notificarCierreFinalRecepcion": {
+"archivo": "Controller_Notificaciones.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"notificarCreacionTarea": {
+"archivo": "Controller_Notificaciones.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"notificarRecepcionFisica": {
+"archivo": "Controller_Notificaciones.js",
+"clase": "limpia",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"obtenerDetalleConteoRaw": {
+"archivo": "Controller_Logistica.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"probarNuevoWebService": {
+"archivo": "Auth.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"procesarArchivosLogistica": {
+"archivo": "Controller_Logistica.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"procesarEnvioReporte": {
+"archivo": "Controller_Automation.js",
+"clase": "limpia",
+"firma": [
+1,
+5,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"quitarDisparadorExportacion": {
+"archivo": "Controller_Exportador.js",
+"clase": "a mano",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"safeFloat": {
+"archivo": "Config.js",
+"clase": "limpia",
+"firma": [
+1,
+14,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"turnosAplicarCambio": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosArmarItemsREC": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosArmarProveedores": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosBaseServicio": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosCalcularPendiente": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+2,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosCargaSincronizar": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosClaveDuplicado": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosClaveFactura": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosDecisionCuerpo": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosDestinatariosCompras": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosDetalleDesdeCopia": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosDetalleRecuentoDesdeCopia": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosDiferenciasOrdenar": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosEnHorario": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosEnlaceConBase": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosEntradaErpParaHeader": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosEsperaMinutos": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosEstadoCodigo": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosEvento": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosFilaAObjeto": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+1,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosFilaDesdeCopia": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosFilaDesdeServicio": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosFilaDiferencia": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosFilaOcEnlace": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosHeaderDesdeCopia": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosHeaderRecuentoDesdeCopia": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosJSONSeguro": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosLimpiarPruebasBorrar": {
+"archivo": "Turnos_Limpieza.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"turnosLimpiarPruebasVer": {
+"archivo": "Turnos_Limpieza.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+1,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"turnosLineasDesdeSQL": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+3,
+2,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosMotivoPlaca": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosNormalizarFactura": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosNormalizarPlaca": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosOCsDesde": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosObjetoAFila": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosOcsParaImprimir": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosParsearHorario": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosPermisoAccionDif": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosPermisosDiferencias": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosProbarProveedores": {
+"archivo": "Controller_Turnos.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"turnosProbarRecogida": {
+"archivo": "Controller_Turnos.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"turnosRaizServicio": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+1,
+0,
+0,
+1,
+0,
+0,
+2
+]
+},
+"turnosRecsAbiertas": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosReferenciaREC": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosRestarDias": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+1,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosRestarMeses": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosSincronizarDisparador": {
+"archivo": "Controller_Turnos.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"turnosSqlOCs": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosSqlOCsAbiertas": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+3,
+2,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosSqlProveedor": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosSqlProveedoresResumen": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+1,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosTamanoREC": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosTransicion": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+6,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosTransporteDatos": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosValidarChofer": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosValidarFactura": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosValidarPlaca": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosValidarRegistro": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosValorCelda": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"turnosVentanaDias": {
+"archivo": "Turnos_Logica.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+1,
+0,
+0,
+1
+]
+},
+"validarPermisoLogistica": {
+"archivo": "Controller_Logistica.js",
+"clase": "limpia",
+"firma": [
+1,
+2,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"verificarConexionSIC": {
+"archivo": "Setup_Conexion.js",
+"clase": "a mano",
+"firma": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"verificarConteosCierre": {
+"archivo": "Controller_ConteosCierre.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"verificarExportador": {
+"archivo": "Controller_Exportador.js",
+"clase": "sin llamadas",
+"firma": [
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+]
+},
+"verificarVencimientoConteos": {
+"archivo": "Controller_Automation.js",
+"clase": "dudosa",
+"firma": [
+1,
+1,
+0,
+2,
+0,
+0,
+0,
+0,
+0
+]
+}
+}
