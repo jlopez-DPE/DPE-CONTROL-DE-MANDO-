@@ -168,6 +168,21 @@ test('getReporteSeguro le quita los montos a quien no los puede ver, y solo a é
   assert.deepStrictEqual(con.data[0], { SKU: 'A', CANTIDAD: 3, COSTO: 500, VALOR_RD: 1500 }, 'con permiso: completo');
 });
 
+test('getReporteSeguro: quién ve montos lo dice la hoja de hoy, y un usuario desactivado deja de recibir reportes al instante', () => {
+  const gas = servidor();
+  gas.ctx.getReporteStock_ = () => ({ kpis: { 'Valor RD$': 1500 }, data: [{ SKU: 'A', COSTO: 500 }] });
+  const pedir = (t) => JSON.parse(JSON.stringify(gas.ctx.getReporteSeguro('getReporteStock', {}, t)));
+  const t = sesion(gas);                       // el usuario 7, de almacén: sin montos
+  assert.deepStrictEqual(pedir(t).data, [{ SKU: 'A' }]);
+  const fila = gas.hojas.get('WMS_Usuarios').v.find((r) => String(r[0]) === '7');
+  fila[4] = 'GERENCIA';                         // le cambian el rol: desde la llamada siguiente ve montos, sin volver a entrar
+  assert.deepStrictEqual(pedir(t).data, [{ SKU: 'A', COSTO: 500 }]);
+  fila[5] = false;                              // lo desactivan
+  assert.throws(() => pedir(t), /Tu sesión venció\. Vuelve a entrar\./, 'desactivado: ni un reporte más');
+  fila[5] = true;
+  assert.throws(() => pedir(t), /Tu sesión venció\. Vuelve a entrar\./, 'y aunque lo reactiven, tiene que entrar otra vez');
+});
+
 test('el Kárdex entra por la puerta con sus cuatro datos en un objeto, y el servidor lo sigue llamando con los cuatro sueltos', () => {
   const gas = servidor(), token = sesion(gas), consultas = [];
   gas.sql = (sql) => { consultas.push(sql); return []; };

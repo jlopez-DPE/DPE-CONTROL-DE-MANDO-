@@ -2558,23 +2558,20 @@ function getReporteSeguro(funcName, filtros, token) {
   if (!_REPORTES_PERMITIDOS[funcName] || typeof globalThis[funcName + '_'] !== 'function') {
     throw new Error("Reporte no permitido: " + funcName);
   }
-  if (!_reporteSesionViva_(token)) throw new Error('Tu sesión venció. Vuelve a entrar.');
+  // Tanda 2 (26/11/2026): la sesión se lee UNA vez, con _sesionLeer_ (relee al usuario y la renueva). Quien ve montos lo
+  // dice la hoja de hoy, no lo que quedó guardado al entrar.
+  const sesion = _reporteSesionViva_(token);
+  if (!sesion) throw new Error(SESION_VENCIDA);
   const res = globalThis[funcName + '_'](filtros || {}) || {};
-  if (!_tokenPuedeVerMoneda(token)) _stripMoney(res);
+  if (!sesion.moneda) _stripMoney(res);
   return res;
 }
 
-/**
- * ¿El token es de una sesión viva? La sesión la guarda el acceso en la caché del script (wms_tok_<token>, 6 horas).
- * Aquí solo se mira que exista y tenga su usuario; quién es y qué puede ver lo resuelve cada reporte como hasta ahora.
- */
+/** La sesión viva de ese token (la de _sesionLeer_), o null. Un token que no tiene forma de token ni se busca. */
 function _reporteSesionViva_(token) {
   token = String(token == null ? '' : token);
-  if (!/^[0-9a-f-]{36}$/i.test(token)) return false;
-  try {
-    var raw = CacheService.getScriptCache().get('wms_tok_' + token), s = raw ? JSON.parse(raw) : null;
-    return !!(s && s.id);
-  } catch (e) { return false; }
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
+  try { return _sesionLeer_(token); } catch (e) { return null; }
 }
 
 /**
