@@ -530,7 +530,7 @@ function _expCant_(n, dec) {
   if (!n) return (0).toFixed(dec === undefined ? 2 : dec);
   return (n > 0 ? '+' : '−') + _expNum_(n, dec);
 }
-function _expRd(n) {
+function _expRd_(n) {
   if (n === null || n === undefined || isNaN(n)) return '—';
   return (n > 0 ? '+' : n < 0 ? '−' : '') + 'RD$ ' + _expNum_(n, 0);
 }
