@@ -7,7 +7,7 @@
  */
 
 // --- 1. NOTIFICACIÓN DE CREACIÓN (Recepción / Cíclico) ---
-function notificarCreacionTarea(tipo, id, referencia, almacen, usuarioCreador) {
+function notificarCreacionTarea_(tipo, id, referencia, almacen, usuarioCreador) {
   const destinatarios = getEmailsPorAlmacen_(almacen);
   
   // Debug para verificar envío
@@ -55,15 +55,15 @@ function notificarCreacionTarea(tipo, id, referencia, almacen, usuarioCreador) {
 }
 
 // --- 2. NOTIFICACIÓN DE CIERRE (Reporte con Historial) ---
-function notificarCierreConteo(conteoId, almacen, esCierreFinal) {
+function notificarCierreConteo_(conteoId, almacen, esCierreFinal) {
   const destinatarios = getEmailsPorAlmacen_(almacen);
   if (destinatarios.length === 0) return;
 
-  const hiloReportes = construirHiloReportes(conteoId); 
+  const hiloReportes = construirHiloReportes_(conteoId); 
   const titulo = esCierreFinal ? "✅ Reporte Final de Cierre" : "⚠️ Reporte de Discrepancias (Preliminar)";
   const colorHeader = esCierreFinal ? "#10b981" : "#f97316"; // Verde o Naranja
 
-  const htmlBody = generarHtmlCorreoReporte(titulo, conteoId, hiloReportes, colorHeader);
+  const htmlBody = generarHtmlCorreoReporte_(titulo, conteoId, hiloReportes, colorHeader);
 
   try {
     MailApp.sendEmail({
@@ -76,8 +76,8 @@ function notificarCierreConteo(conteoId, almacen, esCierreFinal) {
 
 // --- 3. ENVÍO MANUAL A USUARIO ---
 function enviarHojaConteoManual(conteoId, targetEmail) {
-  const hiloReportes = construirHiloReportes(conteoId);
-  const htmlBody = generarHtmlCorreoReporte("📋 Reporte de Estado Manual", conteoId, hiloReportes, "#3b82f6");
+  const hiloReportes = construirHiloReportes_(conteoId);
+  const htmlBody = generarHtmlCorreoReporte_("📋 Reporte de Estado Manual", conteoId, hiloReportes, "#3b82f6");
   
   MailApp.sendEmail({
     to: targetEmail,
@@ -91,7 +91,7 @@ function enviarHojaConteoManual(conteoId, targetEmail) {
 // LÓGICA CORE: CONSTRUCCIÓN DEL HILO DE REPORTES (RECURSIVIDAD)
 // ============================================================================
 
-function construirHiloReportes(conteoIdActual) {
+function construirHiloReportes_(conteoIdActual) {
   const reportes = [];
   let currentId = conteoIdActual;
   let seguridad = 0;
@@ -147,7 +147,7 @@ function getHeaderInfoRapido(id) {
 /**
  * GENERADOR DE HTML PROFESIONAL
  */
-function generarHtmlCorreoReporte(tituloPrincipal, idPrincipal, listaReportes, colorPrincipal) {
+function generarHtmlCorreoReporte_(tituloPrincipal, idPrincipal, listaReportes, colorPrincipal) {
   
   // Mapa para consolidar la "Última Verdad"
   const mapaConsolidado = new Map(); 
@@ -315,7 +315,7 @@ function formatMoney(n) { return new Intl.NumberFormat('en-US', {style:'currency
  * REPORTE DE TRÁNSITO (GLOBAL)
  * Genera reporte de tránsito (Incoming) ESTRUCTURAL.
  */
-function generarHtmlReporteTransito(items, sucursalId) {
+function generarHtmlReporteTransito_(items, sucursalId) {
   // A. Buckets para Dashboard
   const buckets = { '0-7': 0, '8-15': 0, '16-23': 0, '24-31': 0 };
   const mapData = {}; 
@@ -447,7 +447,7 @@ function generarHtmlReporteTransito(items, sucursalId) {
  * Notificación Almacén -> Compras
  * Confirma recepción física, fotos y documentos.
  */
-function notificarRecepcionFisica(recepcionId, almacenId, transporte, docs, nombreUsuario, items, fotosUrls) {
+function notificarRecepcionFisica_(recepcionId, almacenId, transporte, docs, nombreUsuario, items, fotosUrls) {
   const destinatarios = getEmailsPorAlmacen_(almacenId);
   if (destinatarios.length === 0) return;
 
@@ -565,7 +565,7 @@ function notificarRecepcionFisica(recepcionId, almacenId, transporte, docs, nomb
  * Notificación Compras -> Admin/Almacén
  * Reporte Final con Comparativa OC vs Real.
  */
-function notificarCierreFinalRecepcion(recepcionId, almacenId, conciliacion, items, usuarioAccion) {
+function notificarCierreFinalRecepcion_(recepcionId, almacenId, conciliacion, items, usuarioAccion) {
   const destinatarios = getEmailsPorAlmacen_(almacenId);
   if (destinatarios.length === 0) return;
 

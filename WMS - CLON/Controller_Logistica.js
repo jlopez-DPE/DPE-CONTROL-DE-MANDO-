@@ -399,7 +399,7 @@ function guardarLogisticaAlmacen(recepcionId, datosTransp, listaDocumentos, item
 
     // 6. Notificación
     const almacenId = shH.getRange(row, 5).getValue();
-    notificarRecepcionFisica(
+    notificarRecepcionFisica_(
         recepcionId,
         almacenId,
         transp,
@@ -457,7 +457,7 @@ function cerrarConciliacionCompras(recepcionId, conciliacionDocs, usuarioId) {
     const almacenId = shH.getRange(row, 5).getValue();
     const dataItems = obtenerDetalleCierreLogistico(recepcionId); 
     
-    notificarCierreFinalRecepcion(recepcionId, almacenId, conciliacionFinal, dataItems.items, nombreUsuario);
+    notificarCierreFinalRecepcion_(recepcionId, almacenId, conciliacionFinal, dataItems.items, nombreUsuario);
 
     return { success: true, msg: "Entrada SIC Confirmada. Estado Logístico actualizado." };
   }

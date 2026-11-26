@@ -52,7 +52,7 @@ function crearTareaCiclico(descripcion, items, almacen, usuarioId) {
       sheetDetalle.getRange(sheetDetalle.getLastRow() + 1, 1, filasDetalle.length, filasDetalle[0].length).setValues(filasDetalle);
     }
 
-    notificarCreacionTarea('Conteo Cíclico', id, descripcion, almacen, usuarioId);
+    notificarCreacionTarea_('Conteo Cíclico', id, descripcion, almacen, usuarioId);
     
     return { success: true, id: id };
   } catch (e) {
@@ -106,7 +106,7 @@ function crearInventarioPorClase(clase, linea, almacen, usuarioId) {
     });
     if (filas.length > 0) shD.getRange(shD.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
 
-    notificarCreacionTarea('Conteo por Clase', id, desc, almacen, usuarioId);
+    notificarCreacionTarea_('Conteo por Clase', id, desc, almacen, usuarioId);
     return { success: true, id: id, totalItems: items.length };
 
   } catch(e) { return { success: false, msg: e.message }; }
@@ -179,7 +179,7 @@ function crearInventarioGeneral(linea, almacen, usuarioId) {
       totalItems += items.length;
     });
 
-    notificarCreacionTarea('Inventario General', masterId, descMaster, almacen, usuarioId);
+    notificarCreacionTarea_('Inventario General', masterId, descMaster, almacen, usuarioId);
     return { success: true, id: masterId, clases: clases.length, totalItems: totalItems };
 
   } catch(e) { return { success: false, msg: e.message }; }
@@ -230,7 +230,7 @@ function crearTareaConteo(tipo, ref, items, suc, uid, parentId) {
   
   if (rows.length > 0) shD.getRange(shD.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
 
-  notificarCreacionTarea(tipo, id, ref, suc, uid);
+  notificarCreacionTarea_(tipo, id, ref, suc, uid);
   return { success: true, conteoId: id };
 }
 
@@ -655,7 +655,7 @@ function guardarYFinalizar(conteoId, updates, cierreData, uid) {
     shH.getRange(rowIdx + 1, 9).setValue(new Date());
     const dataH = shH.getDataRange().getValues(); 
     const almacen = dataH[rowIdx][4]; 
-    notificarCierreConteo(conteoId, almacen, true); 
+    notificarCierreConteo_(conteoId, almacen, true); 
     return { success: true, status: 'OK', msg: 'Conteo Finalizado' };
   }
   return { success: false, msg: 'Error al finalizar' };
@@ -700,7 +700,7 @@ function cerrarConRecuento(conteoId, motivo, uid, itemsParaRecuento) {
   crearTareaRecuentoInterno(conteoId, itemsParaRecuento, uid, suc);
 
   try {
-    notificarCierreConteo(conteoId, suc, false);
+    notificarCierreConteo_(conteoId, suc, false);
   } catch(e) { Logger.log("Error notificación recuento: " + e.message); }
 
   return {
@@ -728,7 +728,7 @@ function cerrarConAjuste(conteoId, motivo, uid) {
 
     const almacen = dataH[rowIdx][4];
     try {
-        notificarCierreConteo(conteoId, almacen, true);
+        notificarCierreConteo_(conteoId, almacen, true);
     } catch(e) { Logger.log("Error notificación ajuste: " + e.message); }
 
     return { success: true, msg: "Ajuste registrado y reporte enviado." };

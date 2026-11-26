@@ -205,7 +205,7 @@ function enviarReporteTransito(sucursalId, emailOpcional) {
     const items = getReporteTransitoGlobal_(sucursalId);
     if (items.length === 0) return { success: false, msg: "No hay tránsito (0-31 días)." };
 
-    const htmlBody = generarHtmlReporteTransito(items, sucursalId);
+    const htmlBody = generarHtmlReporteTransito_(items, sucursalId);
     let destinatarios = [];
     
     if (emailOpcional && emailOpcional.includes('@')) destinatarios.push(emailOpcional);

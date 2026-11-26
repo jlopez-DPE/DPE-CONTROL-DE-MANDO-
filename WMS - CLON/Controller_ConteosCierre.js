@@ -694,7 +694,7 @@ function crearCiclicoDesdeConteosCierre(items, usuarioId, nombre) {
       });
       shD.getRange(shD.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
       // El correo al almacén es cortesía: si falla, el conteo ya existe y se dice que existe.
-      try { notificarCreacionTarea('Conteo Cíclico', id, desc, alm, usuarioId); } catch (e) { /* sin correo */ }
+      try { notificarCreacionTarea_('Conteo Cíclico', id, desc, alm, usuarioId); } catch (e) { /* sin correo */ }
       tareas.push({ id: id, alm: alm, productos: lista.length });
     });
     if (!tareas.length) {
