@@ -71,12 +71,18 @@ except ValueError as e:
 
 print("\n-- La linea de aviso --")
 T = dt.datetime(2026, 11, 26, 9, 0)
-linea = D.texto_del_cambio(T, 1048424.42, 989346.00)
-debe(linea == "Cambió la valoración (26/11): un faltante abierto vale ahora lo que costará ajustarlo en el ERP. "
-              "Solo por eso la pérdida abierta baja RD$ 59,078. Lo cerrado no cambia.", "dice desde cuando, que cambio y cuanto baja la perdida solo por eso")
+linea = D.texto_del_cambio(T, 1048424.42, 989346.00, 66944470.70, 61692692.20)
+debe(linea == "Desde el 26/11, cada faltante abierto vale lo que costará ajustarlo en el SIC. "
+              "Solo por eso la pérdida abierta baja RD$ 59,078. "
+              "El valor del inventario también se calcula con ese costo: el % de merma se ve un poco más alto sin que haya más faltantes. "
+              "Lo cerrado no cambia.", "es la linea que dio la direccion el 26/11, con la fecha y el monto de verdad")
 debe("sube RD$ 250" in D.texto_del_cambio(T, 100.0, 350.0), "si la perdida sube, dice «sube» (y el monto no se parte del «RD$»)")
 debe("Solo por eso" not in D.texto_del_cambio(T, 100.0, 100.4) and "Solo por eso" not in D.texto_del_cambio(T),
      "si cambia menos de RD$ 1, o no se sabe, no da el monto")
+debe("un poco más bajo sin que haya menos faltantes" in D.texto_del_cambio(T, 1.0, 1.0, 100.0, 110.0), "si el inventario sube con el costo nuevo, el % de merma se ve mas bajo")
+debe(D.texto_del_cambio(T, 1.0, 1.0, 100.0, 100.05).endswith("El valor del inventario también se calcula con ese costo. Lo cerrado no cambia.")
+     and D.texto_del_cambio(T).endswith("El valor del inventario también se calcula con ese costo. Lo cerrado no cambia."),
+     "si el inventario casi no cambia, o no se sabe, dice solo que se calcula con ese costo")
 
 ahora = dt.datetime.now().replace(microsecond=0)
 R._CACHE.clear()
@@ -84,7 +90,28 @@ with B.conexion(autocommit=False) as con:
     cur = con.cursor()
     cur.execute(E.ESQUEMA)
     real = {R._txt(r[0]): float(r[1]) for r in cur.execute("SELECT articulo_id, rd_costo FROM mod.costo_articulo").fetchall()}
-    debe(len(real) > 1000 and R.fuente_del_costo(cur) == R.FUENTE_KARDEX, "la base tiene el costo del maestro (%d articulos) y el interruptor esta en kardex" % len(real))
+    debe(len(real) > 1000, "la base tiene el costo del maestro (%d articulos)" % len(real))
+    # El banco prueba las dos posiciones del interruptor sin tocar la de verdad: lo que haya, lo pone en kardex aqui dentro.
+    parametro_antes = [(R._txt(r[0]), r[1]) for r in cur.execute(
+        "SELECT valor, vigente_desde FROM ctl.parametro WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL").fetchall()]
+    de_verdad = R.fuente_del_costo(cur)
+    if de_verdad != R.FUENTE_KARDEX:
+        cur.execute("UPDATE ctl.parametro SET valor = 'kardex' WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL")
+        R._CACHE.clear()
+    debe(R.fuente_del_costo(cur) == R.FUENTE_KARDEX, "el interruptor de verdad esta en «%s»; dentro de la transaccion empieza en kardex" % de_verdad)
+
+    print("\n-- El valor del inventario, con el interruptor en kardex --")
+    foto0, inv0 = D.valor_inventario(cur)
+    inv_apagado = sum(inv0.values())
+    de_siempre = {int(r[0]): float(r[1] or 0) for r in cur.execute("""
+        WITH c AS (SELECT articulo_id, rd_costo FROM (
+                       SELECT articulo_id, rd_costo, ROW_NUMBER() OVER (PARTITION BY articulo_id ORDER BY fecha_documento DESC, rowid_origen DESC) rn
+                       FROM mod.fct_movimiento WHERE rd_costo > 0 AND borrado_en_origen_ts IS NULL) x WHERE rn = 1)
+        SELECT f.almacen_id, SUM(CASE WHEN f.exist_guardada > 0 THEN f.exist_guardada * c.rd_costo ELSE 0 END)
+        FROM foto.existencia_diaria f LEFT JOIN c ON c.articulo_id = f.articulo_id
+        WHERE f.fecha = ? GROUP BY f.almacen_id""", foto0).fetchall()}
+    debe(sorted(inv0) == sorted(de_siempre) and all(abs(inv0[a] - de_siempre[a]) < 0.01 for a in inv0),
+         "apagado, cada almacen vale lo mismo que con la consulta de siempre (%s en total)" % rd(inv_apagado))
 
     print("\n-- cargar_costos, con costos fabricados --")
     # Dos articulos de verdad, con costo en el kardex y en el maestro, y de mas de RD$ 100: uno cambia de costo y otro lo pierde.
@@ -172,6 +199,18 @@ with B.conexion(autocommit=False) as con:
     C.cargar_costos(cur, real)                                       # el maestro de verdad otra vez
     R._CACHE.clear()
     semana = P.N.semana_actual(cur, ahora.date())
+    # Como estaria la base con el interruptor apagado: cada hallazgo abierto que se valora por costo, al ultimo del kardex.
+    # Si el interruptor de verdad ya esta en maestro la base viene revalorada: aqui dentro se devuelve al kardex para medir.
+    # Los costos del kardex van primero a una tabla temporal: con la consulta metida dentro del UPDATE tarda minutos (26/11/2026).
+    cur.execute("""
+        SELECT articulo_id, rd_costo INTO #costo_kardex FROM (
+            SELECT articulo_id, rd_costo, ROW_NUMBER() OVER (PARTITION BY articulo_id ORDER BY fecha_documento DESC, rowid_origen DESC) rn
+            FROM mod.fct_movimiento WHERE rd_costo > 0 AND borrado_en_origen_ts IS NULL) x WHERE rn = 1""")
+    cur.execute("""
+        UPDATE h SET rd_impacto = ROUND(ABS(h.diferencia) * k.rd_costo, 2), costo_unitario = k.rd_costo
+        FROM aud.hallazgo h JOIN #costo_kardex k ON k.articulo_id = h.articulo_id
+        WHERE h.estado IN ('Abierta', 'Reabierta', 'En investigacion') AND h.costo_unitario IS NOT NULL AND h.diferencia IS NOT NULL
+          AND ABS(ISNULL(h.rd_impacto, -1) - ROUND(ABS(h.diferencia) * h.costo_unitario, 2)) <= 0.02""")
     hs0 = P.anotar_naturaleza(cur, P.hallazgos_abiertos(cur, semana["id"]))
     perdida0, vigilar0 = P.perdida(hs0), P.a_vigilar(hs0)
     cerrado0 = cur.execute("""SELECT COUNT(*), SUM(ABS(ISNULL(rd_impacto, 0))) FROM aud.hallazgo
@@ -194,11 +233,29 @@ with B.conexion(autocommit=False) as con:
     debe(abs(al_kardex - perdida0) < 1.0, "la perdida «al ultimo costo del kardex», calculada despues del cambio, es la que habia antes (%s)" % rd(al_kardex))
     debe(tuple(cerrado0) == tuple(cerrado1), "lo cerrado no cambia: %d hallazgos, %s" % (cerrado1[0], rd(float(cerrado1[1] or 0))))
 
+    print("\n-- El valor del inventario: el mismo costo --")
+    foto, inv = D.valor_inventario(cur)
+    inv_kardex = sum(D.valor_inventario(cur, R.costo_kardex)[1].values())
+    aparte = float(cur.execute("""
+        WITH k AS (SELECT articulo_id, rd_costo FROM (
+                       SELECT articulo_id, rd_costo, ROW_NUMBER() OVER (PARTITION BY articulo_id ORDER BY fecha_documento DESC, rowid_origen DESC) rn
+                       FROM mod.fct_movimiento WHERE rd_costo > 0 AND borrado_en_origen_ts IS NULL) x WHERE rn = 1)
+        SELECT SUM(CASE WHEN f.exist_guardada > 0 THEN f.exist_guardada * COALESCE(m.rd_costo, k.rd_costo) ELSE 0 END)
+        FROM foto.existencia_diaria f
+        LEFT JOIN mod.costo_articulo m ON m.articulo_id = f.articulo_id AND m.rd_costo > 0
+        LEFT JOIN k ON k.articulo_id = f.articulo_id
+        WHERE f.fecha = ?""", foto).fetchone()[0] or 0)
+    debe(abs(sum(inv.values()) - aparte) < 1.0, "prendido, el inventario de la foto del %s vale la existencia por el costo del maestro (y el del kardex donde no hay): %s"
+         % (foto, rd(sum(inv.values()))))
+    debe(abs(inv_kardex - inv_apagado) < 1.0, "y al ultimo costo del kardex vale lo que valia apagado: %s" % rd(inv_kardex))
+    print("     el inventario: %s  ->  %s   (%s, %.1f %%)" % (rd(inv_kardex), rd(sum(inv.values())), rd(sum(inv.values()) - inv_kardex),
+                                                              100.0 * (sum(inv.values()) - inv_kardex) / inv_kardex if inv_kardex else 0))
+
     print("\n-- La linea de aviso: quien la lleva --")
     cambio = D.cambio_de_valoracion(cur)
     debe(cambio == ahora, "hay un cambio que avisar, de las %s" % ahora.strftime("%H:%M"))
     base = P.contexto(cur, ahora)
-    esperada = D.texto_del_cambio(ahora, al_kardex, perdida1)
+    esperada = D.texto_del_cambio(ahora, al_kardex, perdida1, inv_kardex, sum(inv.values()))
     debe(base["nota"] == esperada, "el contexto la trae con la diferencia de verdad")
     print("     " + (base["nota"] or "(sin linea)"))
     resumen, semana_txt = P._unir(P.armar_pulso(base)), P._unir(P.armar_ejecutivo(base))
@@ -209,16 +266,19 @@ with B.conexion(autocommit=False) as con:
     d = RP.datos(cur, ahora)
     pagina = RP.portada(d)
     debe(d["aviso_valor"] == esperada and ('<p class="cambio">%s</p>' % RP.e(esperada)) in pagina, "el gerencial del dia la lleva arriba, antes de las cifras")
-    debe("sin justificación, al costo del artículo en el ERP (lo cerrado, al último costo del kardex); los días" in pagina,
+    debe("sin justificación, al costo del artículo en el SIC (lo cerrado, al último costo del kardex); los días" in pagina,
          "y su pie dice a que costo va la perdida")
     cap = E.caption_dia(d)
     debe(cap.split("\n")[-1] == "ℹ️ " + esperada and cap.count("\n") == 3, "su mensaje la lleva en un cuarto renglon")
     dd = DR.datos(cur, ahora)
-    debe("sin justificación. Al costo del artículo en el ERP (lo cerrado, al último costo del kardex).<br>" in DR.pagina(dd)
-         and "Cambió la valoración" not in E.caption_direccion(dd) and "Cambió la valoración" not in DR.pagina(dd),
+    debe("sin justificación. Al costo del artículo en el SIC (lo cerrado, al último costo del kardex).<br>" in DR.pagina(dd)
+         and "cada faltante abierto vale" not in E.caption_direccion(dd) and "cada faltante abierto vale" not in DR.pagina(dd),
          "el gerencial de la semana dice a que costo va («Cómo se mide»); no repite la linea")
+    debe(abs(dd["valor"] - sum(inv.values())) < 1.0 and dd["valor"] > 0,
+         "y su inventario es el del costo nuevo: %s; faltantes sin resolver %s, el %.2f %% del inventario" % (
+             rd(dd["valor"]), rd(dd["abierta"]), 100.0 * dd["abierta"] / dd["valor"]))
     dm = ME.datos(cur, ahora, ME.mes_cerrado(cur, ahora))
-    debe("sin justificación, al costo del artículo en el ERP (lo cerrado, al último costo del kardex). <b>Exactitud</b>" in ME.pagina(dm),
+    debe("sin justificación, al costo del artículo en el SIC (lo cerrado, al último costo del kardex). <b>Exactitud</b>" in ME.pagina(dm),
          "el gerencial del mes, tambien")
     if PDF:
         html_txt, top, top_perdida = RP.portada_que_cabe(d)
@@ -233,8 +293,10 @@ with B.conexion(autocommit=False) as con:
     debe(ce and all(abs(x["rd"] - x["cantidad"] * (R.costo_kardex(cur, x["codigo"]) or 0.0)) < 0.005 for x in ce),
          "los %d cerrados siguen al ultimo costo del kardex" % len(ce))
     distintos = [x for x in ab if abs((R.costo_de(cur, x["codigo"]) or 0) - (R.costo_kardex(cur, x["codigo"]) or 0)) > 0.005]
-    print("     abiertos cuyo costo cambia: %d · faltantes sin resolver: %s (al kardex serian %s)" % (
-        len(distintos), rd(sum(x["rd"] for x in ab)), rd(sum(x["cantidad"] * (R.costo_kardex(cur, x["codigo"]) or 0.0) for x in ab))))
+    ab_kardex = sum(x["cantidad"] * (R.costo_kardex(cur, x["codigo"]) or 0.0) for x in ab)
+    print("     abiertos cuyo costo cambia: %d · faltantes sin resolver: %s (al kardex serian %s)" % (len(distintos), rd(sum(x["rd"] for x in ab)), rd(ab_kardex)))
+    print("     el %% de merma (faltantes sin resolver sobre el inventario): %.3f %% al kardex  ->  %.3f %% con el costo nuevo" % (
+        100.0 * ab_kardex / inv_kardex if inv_kardex else 0, 100.0 * sum(x["rd"] for x in ab) / sum(inv.values()) if sum(inv.values()) else 0))
 
     print("\n-- Hasta cuando sale la linea --")
     E.anotar(cur, "pdf_dia", ahora - dt.timedelta(minutes=5), semana["id"], True, "banco: uno de antes del cambio")
@@ -249,13 +311,14 @@ R._CACHE.clear()
 
 with B.conexion() as con:
     cur = con.cursor()
-    queda = cur.execute("SELECT valor FROM ctl.parametro WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL").fetchall()
-    debe([R._txt(r[0]) for r in queda] == ["kardex"] and R.fuente_del_costo(cur) == R.FUENTE_KARDEX
+    queda = [(R._txt(r[0]), r[1]) for r in cur.execute(
+        "SELECT valor, vigente_desde FROM ctl.parametro WHERE clave = 'valor.costo_fuente' AND vigente_hasta IS NULL").fetchall()]
+    debe(queda == parametro_antes and R.fuente_del_costo(cur) == de_verdad
          and cur.execute("SELECT COUNT(*) FROM aud.hallazgo WHERE documento_erp LIKE 'BANCO-VALORAC-%'").fetchone()[0] == 0
          and cur.execute("SELECT COUNT(*) FROM mod.costo_articulo WHERE articulo_id LIKE 'BANCO-%'").fetchone()[0] == 0
          and cur.execute("SELECT COUNT(*) FROM aud.pulso WHERE texto LIKE 'banco: %'").fetchone()[0] == 0
          and cur.execute("SELECT COUNT(*) FROM mod.costo_articulo").fetchone()[0] == len(real),
-         "el banco no deja nada escrito y el interruptor sigue en kardex")
+         "el banco no deja nada escrito y el interruptor de verdad sigue como estaba: «%s»" % de_verdad)
 
 print("\n=== VALORACION: %s ===" % ("%d FALLOS" % fallas if fallas else "todo pasa"))
 sys.exit(1 if fallas else 0)

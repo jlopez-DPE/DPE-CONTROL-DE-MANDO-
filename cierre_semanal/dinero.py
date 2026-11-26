@@ -96,7 +96,7 @@ def documentos_de_salida(cur, documentos):
 # ── Con que costo se valora (25/11/2026) ────────────────────────────────────
 
 AL_KARDEX = "al último costo del kardex"
-AL_MAESTRO = "al costo del artículo en el ERP (lo cerrado, al último costo del kardex)"
+AL_MAESTRO = "al costo del artículo en el SIC (lo cerrado, al último costo del kardex)"
 
 
 def como_se_valora(cur):
@@ -121,15 +121,24 @@ def cambio_de_valoracion(cur):
     return None if ya else f[0]
 
 
-def texto_del_cambio(desde, antes=None, ahora=None):
+def texto_del_cambio(desde, antes=None, ahora=None, inventario_antes=None, inventario_ahora=None):
     """
-    La linea que avisa del cambio de valoracion. desde: cuando empezo a regir. antes y ahora: la perdida abierta al ultimo
-    costo del kardex y como queda; si se dan y difieren en RD$ 1 o mas, la linea dice cuanto cambio solo por eso. Funcion pura.
+    La linea que avisa del cambio de valoracion, con las palabras que dio la direccion el 26/11/2026. Funcion pura.
+
+    desde: cuando empezo a regir. antes y ahora: la perdida abierta al ultimo costo del kardex y como queda; si se dan y
+    difieren en RD$ 1 o mas, dice cuanto cambio solo por eso. inventario_antes y inventario_ahora: el valor del inventario
+    con cada costo; dicen hacia donde se mueve el % de merma (baja el inventario: el % se ve mas alto). Si no se dan, o el
+    inventario cambia menos de una milesima, la linea dice solo que se calcula con ese costo.
     """
-    L = ["Cambió la valoración (%s): un faltante abierto vale ahora lo que costará ajustarlo en el ERP." % desde.strftime("%d/%m")]
+    L = ["Desde el %s, cada faltante abierto vale lo que costará ajustarlo en el SIC." % desde.strftime("%d/%m")]
     if antes is not None and ahora is not None and abs(ahora - antes) >= 1:
         # El espacio entre «RD$» y la cifra es de los que no se parten: el monto no queda cortado al final de un renglon.
         L.append("Solo por eso la pérdida abierta %s RD$ %s." % ("baja" if ahora < antes else "sube", "{:,.0f}".format(abs(ahora - antes))))
+    merma = ""
+    if inventario_antes and inventario_ahora and abs(inventario_ahora - inventario_antes) >= 0.001 * inventario_antes:
+        sube = inventario_ahora < inventario_antes
+        merma = ": el %% de merma se ve un poco más %s sin que haya %s faltantes" % ("alto" if sube else "bajo", "más" if sube else "menos")
+    L.append("El valor del inventario también se calcula con ese costo%s." % merma)
     L.append("Lo cerrado no cambia.")
     return " ".join(L)
 
@@ -298,16 +307,24 @@ def compras_wms(cur, desde, periodo=lunes, corte=None, en_plazo=None):
     return out
 
 
-def valor_inventario(cur):
-    """(fecha de la foto, {almacen: RD$}) : la existencia guardada de la ultima foto al ultimo costo del kardex."""
+def valor_inventario(cur, costo=None):
+    """
+    (fecha de la foto, {almacen: RD$}): la existencia guardada de la ultima foto, al costo de cada articulo.
+
+    Desde el 26/11/2026 (direccion: «un solo costo en todo el cierre») es el mismo costo con que se valora un faltante
+    (reglas.costo_de): el del maestro de articulos si valor.costo_fuente = maestro, y el del ultimo movimiento del kardex
+    si no, o si el articulo no tiene costo en el maestro. Antes era siempre el del kardex, con el mismo defecto que los
+    faltantes: una compra a la empresa hermana subia el valor de todo lo que habia de ese articulo.
+    `costo`: otra funcion costo(cur, articulo), para comparar (el aviso del cambio usa reglas.costo_kardex).
+    """
+    costo = costo or R.costo_de
     fecha = cur.execute("SELECT MAX(fecha) FROM foto.existencia_diaria WHERE exist_guardada IS NOT NULL").fetchone()[0]
     out = {}
-    for r in cur.execute("""
-        WITH c AS (SELECT articulo_id, rd_costo FROM (
-                       SELECT articulo_id, rd_costo, ROW_NUMBER() OVER (PARTITION BY articulo_id ORDER BY fecha_documento DESC, rowid_origen DESC) rn
-                       FROM mod.fct_movimiento WHERE rd_costo > 0 AND borrado_en_origen_ts IS NULL) x WHERE rn = 1)
-        SELECT f.almacen_id, SUM(CASE WHEN f.exist_guardada > 0 THEN f.exist_guardada * c.rd_costo ELSE 0 END)
-        FROM foto.existencia_diaria f LEFT JOIN c ON c.articulo_id = f.articulo_id
-        WHERE f.fecha = ? GROUP BY f.almacen_id""", fecha).fetchall():
-        out[int(r[0])] = float(r[1] or 0)
+    for alm, art, q in cur.execute("SELECT almacen_id, articulo_id, exist_guardada FROM foto.existencia_diaria WHERE fecha = ?", fecha).fetchall():
+        alm = int(alm)
+        out.setdefault(alm, 0.0)
+        if q is not None and q > 0:
+            c = costo(cur, art)
+            if c:
+                out[alm] += float(q) * c
     return fecha, out

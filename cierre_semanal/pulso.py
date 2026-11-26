@@ -1124,7 +1124,11 @@ def contexto(cur, ahora, aviso=None, dia=False, fecha=None):
     erp_ts, wms_ts = edades(cur)
     # 25/11/2026: la linea que avisa del cambio de valoracion, hasta que sale el primer gerencial del dia posterior al cambio.
     cambio = D.cambio_de_valoracion(cur)
-    nota = D.texto_del_cambio(cambio, perdida_al_kardex(cur, abiertos), perdida(abiertos)) if cambio else None
+    nota = None
+    if cambio:
+        # Cuanto cambian la perdida abierta y el valor del inventario solo por el costo: lo de hoy contra lo mismo al kardex.
+        inv_antes, inv_ahora = sum(D.valor_inventario(cur, N.R.costo_kardex)[1].values()), sum(D.valor_inventario(cur)[1].values())
+        nota = D.texto_del_cambio(cambio, perdida_al_kardex(cur, abiertos), perdida(abiertos), inv_antes, inv_ahora)
     return {"ahora": ahora, "dia_op": dia_op, "filtro": TODOS, "filtros": filtros(cur), "semana": semana, "anterior": anterior, "nota": nota,
             "ops": operacion_del_dia(cur, dia_op), "det": detalle_del_dia(cur, dia_op), "abiertos": abiertos, "abiertos_todos": abiertos,
             "nuevos": [h for h in abiertos if h["detectado"] and h["detectado"] > desde], "resueltos": _n_casos(resueltos),

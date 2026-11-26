@@ -2068,7 +2068,7 @@ El plan está en `planificacion/centro-de-mando/plan.md`; de dónde sale cada ci
 
 ## 19. Con qué costo se valora un faltante (25/11/2026)
 
-Decisión de la dirección: **el monto de un faltante es lo que costará su ajuste en el ERP.** Se revalora lo abierto; lo cerrado queda igual. **Al 25/11 está escrito, probado y apagado** (`valor.costo_fuente` = `kardex`): lo prende la dirección.
+Decisión de la dirección: **el monto de un faltante es lo que costará su ajuste en el ERP.** Se revalora lo abierto; lo cerrado queda igual. El 25/11 quedó escrito, probado y apagado (`valor.costo_fuente` = `kardex`). **La dirección lo mandó prender el 26/11/2026**, con el valor del inventario al mismo costo: la hora exacta es el `vigente_desde` de la fila `maestro` de `valor.costo_fuente`.
 
 - **Lo que pasaba:** `costo_de` tomaba el costo del último movimiento del kárdex, de cualquier clase. Si lo último era una compra, el monto saltaba al precio de esa compra. El 25/11 la pérdida abierta del 202 subió RD$ 212 mil con los mismos 71 casos: dos entradas de compra a la empresa hermana.
 - **Lo que se midió antes de cambiar:**
@@ -2092,13 +2092,15 @@ Decisión de la dirección: **el monto de un faltante es lo que costará su ajus
   - `aud.hallazgo`: `registrar` refresca `rd_impacto` y `costo_unitario` solo de lo que la regla vuelve a ver. Lo cerrado guarda el monto con que se cerró.
   - `dinero.faltantes` (los gerenciales): un asunto abierto va a `costo_de`; uno cerrado, a `costo_kardex`, como antes.
 - **El aviso** (`dinero.cambio_de_valoracion` y `texto_del_cambio`): el primer gerencial del día que sale después del cambio lleva una línea arriba y en su mensaje. Hasta que ese sale, la dice también el bot en «Inicio» y «Semana» (no en las vistas de un solo almacén). La línea da cuánto cambia la pérdida abierta solo por el cambio (`pulso.perdida_al_kardex`).
-  - El pie de los tres gerenciales dice a qué costo va la pérdida (`dinero.como_se_valora`). Apagado, dice lo de siempre.
+  - **Las palabras son de la dirección (26/11/2026):** «Desde el [fecha], cada faltante abierto vale lo que costará ajustarlo en el SIC. Solo por eso la pérdida abierta baja RD$ [monto]. El valor del inventario también se calcula con ese costo: el % de merma se ve un poco más alto sin que haya más faltantes. Lo cerrado no cambia.» La fecha, el monto y el sentido («baja» o «sube», «más alto» o «más bajo») se calculan al armarla.
+  - El pie de los tres gerenciales dice a qué costo va la pérdida (`dinero.como_se_valora`): «al costo del artículo en el SIC (lo cerrado, al último costo del kardex)». Apagado, dice lo de siempre.
+- **El valor del inventario va al mismo costo** (dirección, 26/11/2026: «un solo costo en todo el cierre»). `dinero.valor_inventario` multiplica la existencia de la última foto por `reglas.costo_de`: el del maestro si está prendido, y el del kárdex si no o si el artículo no tiene. Apagado da lo mismo que la consulta de antes, almacén por almacén. Es el denominador del % de merma de los gerenciales de la semana y del mes (faltantes sin resolver sobre el inventario).
 - **Lo que cambia al prenderlo** (medido el 25/11 dentro de una transacción que se deshizo):
   - Pérdida abierta: RD$ 1,048,424.42 → 989,345.99 (−59,078.43). A vigilar: −8,178.89.
   - 361 hallazgos abiertos cambian de monto; casi todos por centavos (el kárdex guarda el costo con menos decimales). Los que mueven la cifra son dos pañales del 202.
   - Faltantes sin resolver del gerencial de la semana: RD$ 1,299,949 → 1,240,871.
   - Lo cerrado (934 hallazgos, RD$ 10.79 M) no cambia.
-- **Lo que no se tocó:** `dinero.valor_inventario` sigue al último costo del kárdex. Con el costo del maestro el inventario de la última foto valdría RD$ 61.69 M y no 66.94 M (−7.8 %): es el denominador del % de merma y una decisión aparte.
+  - El inventario (medido el 26/11 con la foto de ese día): RD$ 66.89 M → 61.64 M (−7.9 %). El % de merma (faltantes sin resolver sobre el inventario): 1.94 % → 2.01 %, sin un solo faltante más.
 - **Banco:** `banco_valoracion.py` (todo dentro de una transacción que se deshace: no prende nada ni manda nada).
 
 ## 20. El latido con la recepción en pausa (25/11/2026)
