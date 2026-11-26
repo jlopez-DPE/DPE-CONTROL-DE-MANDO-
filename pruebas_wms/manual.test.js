@@ -274,9 +274,9 @@ test('el manual nunca lee la columna de la clave ni la entrega', () => {
 
 test('el avance del manual no viaja en la instantánea de Drive', () => {
   const gas = crearGas({ archivos: ['Config.js', 'Auth.js', 'Controller_Manual.js', 'Controller_Exportador.js'] });
-  assert.strictEqual(gas.ctx._expoEntra('WMS_Capacitacion'), false);
-  assert.strictEqual(gas.ctx._expoEntra(gas.correr('MANUAL_HOJA')), false, 'la hoja que usa el manual es la que se deja fuera');
-  assert.strictEqual(gas.ctx._expoEntra('WMS_Usuarios'), true, 'lo demás sigue entrando');
+  assert.strictEqual(gas.ctx._expoEntra_('WMS_Capacitacion'), false);
+  assert.strictEqual(gas.ctx._expoEntra_(gas.correr('MANUAL_HOJA')), false, 'la hoja que usa el manual es la que se deja fuera');
+  assert.strictEqual(gas.ctx._expoEntra_('WMS_Usuarios'), true, 'lo demás sigue entrando');
 });
 
 test('un fallo de la hoja se dice, no revienta', () => {

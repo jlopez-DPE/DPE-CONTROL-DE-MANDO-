@@ -835,15 +835,15 @@ test('la instantánea de Drive no lleva nada del acceso', () => {
   w.entrar('7', 'clave-vieja-7');
   for (let i = 0; i < 6; i++) w.entrar('ADM', 'mala');
   w.gas.ctx.accesoSolicitarCodigo('30');
-  const foto = w.gas.ctx._expoLeerHoja(w.hoja);
+  const foto = w.gas.ctx._expoLeerHoja_(w.hoja);
   igual(foto.columnas, ['UsuarioID', 'NombreCompleto', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion', 'CorreoAcceso', 'EmpleadoSIC'],
     'el correo de acceso y la ficha de empleado no son secretos: sirven para saber quién es quién');
   const texto = JSON.stringify(foto);
   for (const secreto of ['clave-vieja-7', 'Adm1n-texto', 'v1$', 'c1$', String(w.celda('7', 'ClaveSalV1')), String(w.celda('ADM', 'BloqueoHasta'))]) {
     assert.ok(secreto && !texto.includes(secreto), secreto);
   }
-  assert.strictEqual(w.gas.ctx._expoEntra('WMS_Log_Accesos'), false, 'la bitácora del acceso no es dato del WMS');
-  assert.strictEqual(w.gas.ctx._expoEntra('WMS_Usuarios'), true);
+  assert.strictEqual(w.gas.ctx._expoEntra_('WMS_Log_Accesos'), false, 'la bitácora del acceso no es dato del WMS');
+  assert.strictEqual(w.gas.ctx._expoEntra_('WMS_Usuarios'), true);
 });
 
 test('la bitácora dice quién y qué pasó, y nunca la clave, el código ni el token', () => {

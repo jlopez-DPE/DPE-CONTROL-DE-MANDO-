@@ -564,7 +564,7 @@ test('con un dato de más de una hora, la portada lo avisa', () => {
 
 test('las hojas del Centro de mando no salen en la copia que va al cierre, y «Nivel» sí (sin la clave)', () => {
   const w = wms();
-  assert.deepStrictEqual([w.gas.ctx._expoEntra('WMS_Alertas'), w.gas.ctx._expoEntra('WMS_KPI_Diario'), w.gas.ctx._expoEntra('WMS_Usuarios')], [false, false, true]);
+  assert.deepStrictEqual([w.gas.ctx._expoEntra_('WMS_Alertas'), w.gas.ctx._expoEntra_('WMS_KPI_Diario'), w.gas.ctx._expoEntra_('WMS_Usuarios')], [false, false, true]);
   const copia = w.c('exportarInstantanea_');
   assert.deepStrictEqual(Object.keys(copia.hojas), ['WMS_Usuarios'], 'en la copia va WMS_Usuarios y nada del Centro de mando');
   const cols = copia.hojas.WMS_Usuarios.columnas;
@@ -574,13 +574,13 @@ test('las hojas del Centro de mando no salen en la copia que va al cierre, y «N
 test('las hojas del módulo de turnos (las diferencias y los enlaces de entrada de las OC) tampoco salen en la copia', () => {
   // 26/11/2026: las llena el WMS con lo que le manda el servicio de recepción; el cierre ya las ignoraba y los enlaces no tienen por qué salir del libro.
   const w = wms();
-  assert.deepStrictEqual([w.gas.ctx._expoEntra('WMS_Diferencias'), w.gas.ctx._expoEntra('WMS_OC_Enlaces')], [false, false]);
+  assert.deepStrictEqual([w.gas.ctx._expoEntra_('WMS_Diferencias'), w.gas.ctx._expoEntra_('WMS_OC_Enlaces')], [false, false]);
   w.gas.hoja('WMS_Diferencias', [['DifID', 'Estado'], ['dif-1', 'Abierta']]);
   w.gas.hoja('WMS_OC_Enlaces', [['OrdenID', 'Almacen', 'Url'], ['10102374', '101', 'https://ejemplo.invalid/oc/codigo-de-prueba']]);
   const copia = w.c('exportarInstantanea_');
   assert.deepStrictEqual(Object.keys(copia.hojas), ['WMS_Usuarios'], 'aunque existan en el libro, la copia no las lleva');
   assert.ok(!JSON.stringify(copia).includes('codigo-de-prueba'), 'y el enlace de entrada no viaja');
-  assert.deepStrictEqual([w.gas.ctx._expoEntra('WMS_Conteos_Header'), w.gas.ctx._expoEntra('WMS_Logistica_Historial')], [true, true], 'lo demás sigue entrando');
+  assert.deepStrictEqual([w.gas.ctx._expoEntra_('WMS_Conteos_Header'), w.gas.ctx._expoEntra_('WMS_Logistica_Historial')], [true, true], 'lo demás sigue entrando');
 });
 
 test('el nivel viaja con el usuario que entra, y «Usuarios y roles» lo guarda al final de la hoja, con su bitácora', () => {

@@ -76,7 +76,7 @@ function _expoTexto(v, mostrado) {
 }
 
 /** ¿Esta hoja es dato del WMS, o algo que solo vive en el libro? */
-function _expoEntra(nombre) {
+function _expoEntra_(nombre) {
   if (nombre.indexOf(EXPORT_PREFIJO) !== 0 || EXPORT_HOJAS_FUERA[nombre]) return false;
   for (var i = 0; i < EXPORT_PREFIJOS_FUERA.length; i++) {
     if (nombre.indexOf(EXPORT_PREFIJOS_FUERA[i]) === 0) return false;
@@ -85,12 +85,12 @@ function _expoEntra(nombre) {
 }
 
 /** Las hojas que entran: las del WMS, menos las que no son dato. */
-function _expoHojas(libro) {
-  return libro.getSheets().filter(function (h) { return _expoEntra(h.getName()); });
+function _expoHojas_(libro) {
+  return libro.getSheets().filter(function (h) { return _expoEntra_(h.getName()); });
 }
 
 /** Lee una hoja completa y devuelve {columnas, filas} en texto. */
-function _expoLeerHoja(hoja, desde, cantidad) {
+function _expoLeerHoja_(hoja, desde, cantidad) {
   var nombre = hoja.getName();
   var ultimaFila = hoja.getLastRow();
   var ultimaCol = hoja.getLastColumn();
@@ -133,11 +133,11 @@ function _expoLeerHoja(hoja, desde, cantidad) {
  * rechazaba entera. El detalle de conteos del clon ya tiene 4,511; el del WMS
  * real tiene más.
  */
-function _expoLeerTodo(hoja) {
-  var d = _expoLeerHoja(hoja, 2, EXPORT_MAX_FILAS);
+function _expoLeerTodo_(hoja) {
+  var d = _expoLeerHoja_(hoja, 2, EXPORT_MAX_FILAS);
   var filas = d.filas;
   while (filas.length < d.total) {
-    var p = _expoLeerHoja(hoja, 2 + filas.length, EXPORT_MAX_FILAS);
+    var p = _expoLeerHoja_(hoja, 2 + filas.length, EXPORT_MAX_FILAS);
     if (!p.filas.length) break;
     filas = filas.concat(p.filas);
   }
@@ -155,8 +155,8 @@ function exportarInstantanea_() {
   var libro = SpreadsheetApp.getActiveSpreadsheet();
   var hojas = {};
   var conteos = {};
-  _expoHojas(libro).forEach(function (h) {
-    var d = _expoLeerTodo(h);
+  _expoHojas_(libro).forEach(function (h) {
+    var d = _expoLeerTodo_(h);
     hojas[h.getName()] = { columnas: d.columnas, filas: d.filas, total: d.total };
     conteos[h.getName()] = d.total;
   });
@@ -178,8 +178,8 @@ function exportarInstantanea_() {
 function exportarHoja_(nombre, desde, cantidad) {
   var hoja = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nombre);
   if (!hoja) throw new Error('No existe la hoja ' + nombre);
-  if (!_expoEntra(nombre)) throw new Error('Esa hoja no se exporta: ' + nombre);
-  var d = _expoLeerHoja(hoja, desde, cantidad);
+  if (!_expoEntra_(nombre)) throw new Error('Esa hoja no se exporta: ' + nombre);
+  var d = _expoLeerHoja_(hoja, desde, cantidad);
   d.hoja = nombre;
   d.generado = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
   return d;
@@ -272,7 +272,7 @@ function verificarExportador() {
   // El motor acepta instantáneas de UN libro: este nombre y este ID son los que
   // hay que darle al pasar del clon al WMS real (cargar.py --cambiar-libro-wms).
   lineas.push('Libro: ' + libro.getName() + ' · ID ' + libro.getId());
-  lineas.push('Hojas que se exportarían: ' + _expoHojas(libro).map(function (h) {
+  lineas.push('Hojas que se exportarían: ' + _expoHojas_(libro).map(function (h) {
     return h.getName() + ' (' + Math.max(0, h.getLastRow() - 1) + ')';
   }).join(', '));
   Logger.log(lineas.join('\n'));
