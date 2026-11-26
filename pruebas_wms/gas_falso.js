@@ -13,7 +13,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
-const WMS = path.resolve(__dirname, '..', 'WMS - CLON');
+// WMS_DIR: para correr las mismas pruebas sobre otra carpeta (el paquete del original, antes de subirlo).
+const WMS = process.env.WMS_DIR ? path.resolve(process.env.WMS_DIR) : path.resolve(__dirname, '..', 'WMS - CLON');
 const OFFSET_MS = -4 * 3600 * 1000;      // America/Santo_Domingo, sin horario de verano
 
 // ── Sheets ───────────────────────────────────────────────────────────────────

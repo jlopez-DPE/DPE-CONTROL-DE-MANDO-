@@ -14,7 +14,8 @@ const path = require('path');
 const vm = require('vm');
 const { crearGas } = require('./gas_falso');
 
-const WMS = path.join(__dirname, '..', 'WMS - CLON');
+// WMS_DIR: las mismas pruebas sobre otra carpeta (el paquete del original, antes de subirlo).
+const WMS = process.env.WMS_DIR ? path.resolve(process.env.WMS_DIR) : path.join(__dirname, '..', 'WMS - CLON');
 const SERVIDOR = fs.readdirSync(WMS).filter((f) => f.endsWith('.js')).sort();
 const PAGINAS = fs.readdirSync(WMS).filter((f) => f.endsWith('.html')).sort();
 

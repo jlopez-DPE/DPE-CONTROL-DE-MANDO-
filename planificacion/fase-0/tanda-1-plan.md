@@ -124,6 +124,9 @@ entrada es `doGet`, que solo sirve la página.
 - **Pruebas del WMS:** 332, todas pasan (eran 311). Sobras del nombre viejo: ninguna.
 - **El guion, ensayado sobre una copia del original** (la versión 140 bajada el 24/11): los ocho cambios aplican y no
   quedan sobras. El paquete de verdad se arma sobre una bajada fresca, cuando lleguen las dos fotos.
+- **Las pruebas corren también sobre ese ensayo** (`WMS_DIR=<carpeta> node --test`): pasan las 14 de la Fase 0 (con el
+  texto de la consola) y las de acceso, usuarios, tablero, manual y auditoría de documentos. Las únicas que no pasan son
+  las de lo que el original todavía no tiene: el Centro de mando, el nivel y el módulo de turnos.
 - **La prueba del disparador (cambio 8)** contesta si un disparador creado por código puede llamar a una función
   privada. Falta la otra mitad, que es la que le importa al original (allí los disparadores se crean a mano en el
   editor, porque no trae el permiso para crearlos por código): si el editor ofrece una función terminada en «_» al
