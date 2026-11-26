@@ -202,28 +202,28 @@ var ADOC_ORDEN = { 'CRÍTICO': 0, 'OBSERVACIÓN': 1, 'SIN EFECTO': 2, 'CORREGIDO
 
 // ══════════════════════════ Utilidades ═════════════════════════════════════
 
-function _adocLista(xs) { return xs.map(function (x) { return "'" + String(x).replace(/'/g, "''") + "'"; }).join(','); }
-function _adocNum(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
-function _adocIso(v) { var s = String(v || '').substring(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
-function _adocYmd(iso) { return iso.replace(/-/g, ''); }
-function _adocSumar(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().substring(0, 10); }
-function _adocDias(a, b) { return Math.round((new Date(String(b).substring(0, 10) + 'T00:00:00Z') - new Date(String(a).substring(0, 10) + 'T00:00:00Z')) / 86400000); }
-function _adocT(s) { return s ? new Date(String(s).substring(0, 19).replace(' ', 'T') + 'Z').getTime() : NaN; }
-function _adocMin(a, b) { return (_adocT(b) - _adocT(a)) / 60000; }
-function _adocDia(s) { return String(s || '').substring(0, 10); }
-function _adocHora(s) { s = String(s || ''); return s.length >= 16 ? s.substring(8, 10) + '/' + s.substring(5, 7) + ' ' + s.substring(11, 16) : s.length >= 10 ? s.substring(8, 10) + '/' + s.substring(5, 7) : '—'; }
-function _adocFechaCorta(s) { s = String(s || ''); return s.length >= 10 ? s.substring(8, 10) + '/' + s.substring(5, 7) + '/' + s.substring(0, 4) : '—'; }
-function _adocCant(x) { x = _adocNum(x); return Math.abs(x) >= 0.01 || x === 0 ? String(Math.round(x * 100) / 100) : x.toFixed(4); }
-function _adocUnicos(xs) { var v = {}, out = []; xs.forEach(function (x) { if (x !== '' && x !== null && x !== undefined && !v[x]) { v[x] = 1; out.push(x); } }); return out; }
-function _adocRango(col, a, b) { return col + " >= '" + a + "' AND " + col + " < '" + b + "'"; }
+function _adocLista_(xs) { return xs.map(function (x) { return "'" + String(x).replace(/'/g, "''") + "'"; }).join(','); }
+function _adocNum_(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function _adocIso_(v) { var s = String(v || '').substring(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
+function _adocYmd_(iso) { return iso.replace(/-/g, ''); }
+function _adocSumar_(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().substring(0, 10); }
+function _adocDias_(a, b) { return Math.round((new Date(String(b).substring(0, 10) + 'T00:00:00Z') - new Date(String(a).substring(0, 10) + 'T00:00:00Z')) / 86400000); }
+function _adocT_(s) { return s ? new Date(String(s).substring(0, 19).replace(' ', 'T') + 'Z').getTime() : NaN; }
+function _adocMin_(a, b) { return (_adocT_(b) - _adocT_(a)) / 60000; }
+function _adocDia_(s) { return String(s || '').substring(0, 10); }
+function _adocHora_(s) { s = String(s || ''); return s.length >= 16 ? s.substring(8, 10) + '/' + s.substring(5, 7) + ' ' + s.substring(11, 16) : s.length >= 10 ? s.substring(8, 10) + '/' + s.substring(5, 7) : '—'; }
+function _adocFechaCorta_(s) { s = String(s || ''); return s.length >= 10 ? s.substring(8, 10) + '/' + s.substring(5, 7) + '/' + s.substring(0, 4) : '—'; }
+function _adocCant_(x) { x = _adocNum_(x); return Math.abs(x) >= 0.01 || x === 0 ? String(Math.round(x * 100) / 100) : x.toFixed(4); }
+function _adocUnicos_(xs) { var v = {}, out = []; xs.forEach(function (x) { if (x !== '' && x !== null && x !== undefined && !v[x]) { v[x] = 1; out.push(x); } }); return out; }
+function _adocRango_(col, a, b) { return col + " >= '" + a + "' AND " + col + " < '" + b + "'"; }
 
 /** Corre la consulta por trozos cuando la lista es larga y junta los resultados. `armar` recibe el trozo. */
-function _adocPorTrozos(lista, armar, ctx) {
+function _adocPorTrozos_(lista, armar, ctx) {
   var out = [];
-  for (var i = 0; i < lista.length; i += ADOC.MAX_LISTA) out = out.concat(_adocSql(armar(lista.slice(i, i + ADOC.MAX_LISTA)), ctx));
+  for (var i = 0; i < lista.length; i += ADOC.MAX_LISTA) out = out.concat(_adocSql_(armar(lista.slice(i, i + ADOC.MAX_LISTA)), ctx));
   return out;
 }
-function _adocSql(sql, ctx) {
+function _adocSql_(sql, ctx) {
   var t0 = new Date().getTime();
   var filas = ejecutarConsultaSQL_(sql) || [];
   if (ctx) { ctx.consultas += 1; ctx.ms += new Date().getTime() - t0; }
@@ -231,7 +231,7 @@ function _adocSql(sql, ctx) {
 }
 
 /** La firma de un documento: sus artículos con la cantidad sumada. `clave` es la firma exacta; `arts`, la de artículos. */
-function _adocFirmaDe(pares) {
+function _adocFirmaDe_(pares) {
   var arts = Object.keys(pares || {}).sort();
   return {
     pares: pares || {},
@@ -242,18 +242,18 @@ function _adocFirmaDe(pares) {
 }
 var ADOC_SIN_FIRMA = { pares: {}, n: 0, arts: '', clave: '' };
 
-function _adocContenido(firma, n, ctx) {
+function _adocContenido_(firma, n, ctx) {
   var arts = Object.keys(firma.pares).sort(function (a, b) { return Math.abs(firma.pares[b]) - Math.abs(firma.pares[a]) || (a < b ? -1 : 1); });
-  var txt = arts.slice(0, n).map(function (a) { ctx.ids.A[a] = 1; return _adocCant(firma.pares[a]) + ' × {{A:' + a + '}}'; }).join('; ');
+  var txt = arts.slice(0, n).map(function (a) { ctx.ids.A[a] = 1; return _adocCant_(firma.pares[a]) + ' × {{A:' + a + '}}'; }).join('; ');
   return txt + (arts.length > n ? ' … y ' + (arts.length - n) + ' más' : '');
 }
-function _adocUsr(ctx, u) {
+function _adocUsr_(ctx, u) {
   if (u === undefined || u === null || u === '') return '—';
   var k = (ctx.emp === 'OPT' ? 'uO' : 'u') + parseInt(u, 10);
   ctx.ids.U[parseInt(u, 10)] = 1;
   return k;
 }
-function _adocSeparacion(min) {
+function _adocSeparacion_(min) {
   min = Math.abs(min);
   if (isNaN(min)) return '';
   if (min < 1) return Math.round(min * 60) + ' s';
@@ -263,7 +263,7 @@ function _adocSeparacion(min) {
 }
 
 /** El nivel de un caso: `tipo` es 'explicado', 'abierto' (sin corregir o por confirmar) o un nivel fijo. */
-function _adocNivel(tipo, monto, sinPiso) {
+function _adocNivel_(tipo, monto, sinPiso) {
   if (ADOC_ORDEN[tipo] !== undefined) return tipo;
   if (tipo === 'corregido') return 'CORREGIDO';
   if (tipo === 'explicado') return 'INFORMATIVO';
@@ -276,7 +276,7 @@ function _adocNivel(tipo, monto, sinPiso) {
 // Solo lectura, WITH (NOLOCK), por fecha, sin CTE: subconsultas en el FROM.
 
 /** Una fila por documento: n artículos, u unidades, fx firma exacta, fa firma de artículos. */
-function _adocFirmaSql(T, det, cab, llaves, cant, donde) {
+function _adocFirmaSql_(T, det, cab, llaves, cant, donde) {
   var on = llaves.map(function (k) { return 'c.' + k + ' = d.' + k; }).join(' AND ');
   var kd = llaves.map(function (k) { return 'd.' + k; }).join(', ');
   var kx = llaves.map(function (k) { return 'x.' + k; }).join(', ');
@@ -289,12 +289,12 @@ function _adocFirmaSql(T, det, cab, llaves, cant, donde) {
  * Los clientes genéricos: por su nombre ('G') y, por si alguno no lo dice, los que compran muchísimas veces al año
  * ('P' por pedidos, 'F' por facturas).
  */
-function _adocSqlGenericos(T, a, b) {
+function _adocSqlGenericos_(T, a, b) {
   var nombre = ADOC.NOMBRE_GENERICO.map(function (x) { return "UPPER(Nombre) LIKE '" + x + "'"; }).join(' OR ');
   return "SELECT 'G' AS t, ClienteID AS Cli, 0 AS n FROM " + T + "TcliClientes WITH (NOLOCK) WHERE " + nombre +
-    " UNION ALL SELECT 'P' AS t, ClienteID AS Cli, COUNT(*) AS n FROM " + T + "TvenPedidos WITH (NOLOCK) WHERE " + _adocRango('Fecha', a, b) +
+    " UNION ALL SELECT 'P' AS t, ClienteID AS Cli, COUNT(*) AS n FROM " + T + "TvenPedidos WITH (NOLOCK) WHERE " + _adocRango_('Fecha', a, b) +
     " GROUP BY ClienteID HAVING COUNT(*) > " + ADOC.MOSTRADOR_PEDIDOS +
-    " UNION ALL SELECT 'F' AS t, ClienteID AS Cli, COUNT(*) AS n FROM " + T + "TvenFacturas WITH (NOLOCK) WHERE " + _adocRango('Fecha', a, b) +
+    " UNION ALL SELECT 'F' AS t, ClienteID AS Cli, COUNT(*) AS n FROM " + T + "TvenFacturas WITH (NOLOCK) WHERE " + _adocRango_('Fecha', a, b) +
     " GROUP BY ClienteID HAVING COUNT(*) > " + ADOC.MOSTRADOR_FACTURAS;
 }
 
@@ -302,39 +302,39 @@ function _adocSqlGenericos(T, a, b) {
  * Dentro de un grupo de documentos iguales del mismo cliente y día: los segundos desde el anterior y hasta el siguiente.
  * De un cliente genérico solo vuelven los que tienen otro igual a SEG_GENERICO segundos o menos; los demás no viajan.
  */
-function _adocVecinosSql(grupo) {
+function _adocVecinosSql_(grupo) {
   var orden = " OVER (PARTITION BY " + grupo + " ORDER BY p.Fecha, p.RowID)";
   return "DATEDIFF(second, LAG(p.Fecha)" + orden + ", p.Fecha) AS antes, DATEDIFF(second, p.Fecha, LEAD(p.Fecha)" + orden + ") AS despues ";
 }
-function _adocCercaSql(genericos) {
-  return genericos.length ? " AND (z.Cli NOT IN (" + _adocLista(genericos) + ") OR z.antes <= " + ADOC.SEG_GENERICO + " OR z.despues <= " + ADOC.SEG_GENERICO + ")" : "";
+function _adocCercaSql_(genericos) {
+  return genericos.length ? " AND (z.Cli NOT IN (" + _adocLista_(genericos) + ") OR z.antes <= " + ADOC.SEG_GENERICO + " OR z.despues <= " + ADOC.SEG_GENERICO + ")" : "";
 }
 
-function _adocSqlPedidosGemelos(T, d1, d2, genericos) {
+function _adocSqlPedidosGemelos_(T, d1, d2, genericos) {
   var grupo = "p.ClienteID, CONVERT(varchar(8), p.Fecha, 112), s.n, s.u, s.fx";
-  var f = _adocFirmaSql(T, 'TvenPedidosDetalle', 'TvenPedidos', ['PedidoID', 'SucursalID'], 'd.Cantidad', _adocRango('c.Fecha', d1, d2));
+  var f = _adocFirmaSql_(T, 'TvenPedidosDetalle', 'TvenPedidos', ['PedidoID', 'SucursalID'], 'd.Cantidad', _adocRango_('c.Fecha', d1, d2));
   return "SELECT z.RowID, z.Num, z.Suc, z.Fecha, z.Cli, z.Usu, z.Estado, z.Neto, z.Doc FROM (" +
     "SELECT p.RowID, p.PedidoID AS Num, p.SucursalID AS Suc, CONVERT(varchar(19), p.Fecha, 120) AS Fecha, p.ClienteID AS Cli, p.OwnerUsuarioID AS Usu, " +
     "RTRIM(p.Estado) AS Estado, p.Neto, RTRIM(p.DocumentoID) AS Doc, " +
-    "COUNT(*) OVER (PARTITION BY " + grupo + ") AS g, " + _adocVecinosSql(grupo) +
+    "COUNT(*) OVER (PARTITION BY " + grupo + ") AS g, " + _adocVecinosSql_(grupo) +
     "FROM " + T + "TvenPedidos p WITH (NOLOCK) JOIN " + f + " s ON s.PedidoID = p.PedidoID AND s.SucursalID = p.SucursalID " +
-    "WHERE " + _adocRango('p.Fecha', d1, d2) + " AND RTRIM(p.Estado) <> 'Cancelado') z WHERE z.g > 1" + _adocCercaSql(genericos);
+    "WHERE " + _adocRango_('p.Fecha', d1, d2) + " AND RTRIM(p.Estado) <> 'Cancelado') z WHERE z.g > 1" + _adocCercaSql_(genericos);
 }
 
-function _adocSqlFacturasGemelas(T, d1, d2, genericos) {
+function _adocSqlFacturasGemelas_(T, d1, d2, genericos) {
   var grupo = "p.ClienteID, CONVERT(varchar(8), p.Fecha, 112), s.n, s.u, s.fx";
-  var f = _adocFirmaSql(T, 'TvenFacturasDetalle', 'TvenFacturas', ['FacturaID', 'SucursalID'], 'd.Cantidad', _adocRango('c.Fecha', d1, d2));
+  var f = _adocFirmaSql_(T, 'TvenFacturasDetalle', 'TvenFacturas', ['FacturaID', 'SucursalID'], 'd.Cantidad', _adocRango_('c.Fecha', d1, d2));
   return "SELECT z.RowID, z.Num, z.Suc, z.Fecha, z.Cli, z.Usu, z.Estado, z.Neto, z.Doc, z.Ped FROM (" +
     "SELECT p.RowID, p.FacturaID AS Num, p.SucursalID AS Suc, CONVERT(varchar(19), p.Fecha, 120) AS Fecha, p.ClienteID AS Cli, p.OwnerUsuarioID AS Usu, " +
     "RTRIM(p.Estado) AS Estado, p.Neto, RTRIM(p.DocumentoID) AS Doc, RTRIM(ISNULL(p.DocPedidoID, '')) AS Ped, " +
-    "COUNT(*) OVER (PARTITION BY " + grupo + ") AS g, " + _adocVecinosSql(grupo) +
+    "COUNT(*) OVER (PARTITION BY " + grupo + ") AS g, " + _adocVecinosSql_(grupo) +
     "FROM " + T + "TvenFacturas p WITH (NOLOCK) JOIN " + f + " s ON s.FacturaID = p.FacturaID AND s.SucursalID = p.SucursalID " +
-    "WHERE " + _adocRango('p.Fecha', d1, d2) + " AND RTRIM(p.Estado) <> 'Anulada') z WHERE z.g > 1" + _adocCercaSql(genericos);
+    "WHERE " + _adocRango_('p.Fecha', d1, d2) + " AND RTRIM(p.Estado) <> 'Anulada') z WHERE z.g > 1" + _adocCercaSql_(genericos);
 }
 
 /** Transacciones con gemela (misma clase, misma firma) o con una contraria que mueve los mismos artículos. */
-function _adocSqlTransacciones(T, a, b) {
-  var f = _adocFirmaSql(T, 'TinvTransaccionesDetalle', 'TinvTransacciones', ['TransaccionID', 'ClaseMovimientoID'], 'd.Cantidad', _adocRango('c.Fecha', a, b));
+function _adocSqlTransacciones_(T, a, b) {
+  var f = _adocFirmaSql_(T, 'TinvTransaccionesDetalle', 'TinvTransacciones', ['TransaccionID', 'ClaseMovimientoID'], 'd.Cantidad', _adocRango_('c.Fecha', a, b));
   var par = "CASE t.ClaseMovimientoID WHEN 18 THEN 17 WHEN 16 THEN 15 WHEN 25 THEN 24 WHEN 14 THEN 11 WHEN 9 THEN 8 ELSE t.ClaseMovimientoID END";
   return "SELECT z.RowID, z.Num, z.Clase, z.Suc, z.Fecha, z.Estado, z.Costo, z.Obs FROM (" +
     "SELECT t.RowID, t.TransaccionID AS Num, t.ClaseMovimientoID AS Clase, t.SucursalID AS Suc, CONVERT(varchar(19), t.Fecha, 120) AS Fecha, RTRIM(t.Estado) AS Estado, " +
@@ -342,21 +342,21 @@ function _adocSqlTransacciones(T, a, b) {
     "COUNT(*) OVER (PARTITION BY t.ClaseMovimientoID, s.n, s.u, s.fx) AS gx, " +
     "MIN(t.ClaseMovimientoID) OVER (PARTITION BY " + par + ", s.n, s.fa) AS cmin, MAX(t.ClaseMovimientoID) OVER (PARTITION BY " + par + ", s.n, s.fa) AS cmax " +
     "FROM " + T + "TinvTransacciones t WITH (NOLOCK) JOIN " + f + " s ON s.TransaccionID = t.TransaccionID AND s.ClaseMovimientoID = t.ClaseMovimientoID " +
-    "WHERE " + _adocRango('t.Fecha', a, b) + ") z " +
+    "WHERE " + _adocRango_('t.Fecha', a, b) + ") z " +
     "WHERE (z.gx > 1 AND z.Clase <> " + ADOC.CLASE_DECIMALES + ") OR (z.cmin <> z.cmax AND z.Clase IN (" + Object.keys(ADOC.CONTRARIA).join(',') + "))";
 }
 
-function _adocSqlRecepcionesNcf(T, a, b) {
+function _adocSqlRecepcionesNcf_(T, a, b) {
   var ncf = "RTRIM(ISNULL(r.ComprobanteFiscalID, ''))";
   return "SELECT z.RowID, z.Num, z.Fecha, z.FechaFac, z.Orden, z.Fac, z.NCF, z.Prov, z.Estado, z.Neto, z.Suc FROM (" +
     "SELECT r.RowID, r.RecepcionID AS Num, CONVERT(varchar(19), r.Fecha, 120) AS Fecha, CONVERT(varchar(10), r.FechaFactura, 120) AS FechaFac, r.OrdenID AS Orden, " +
     "RTRIM(ISNULL(r.FacturaID, '')) AS Fac, " + ncf + " AS NCF, r.ProveedorID AS Prov, RTRIM(r.Estado) AS Estado, r.Neto, r.SucursalID AS Suc, " +
     "COUNT(*) OVER (PARTITION BY r.ProveedorID, " + ncf + ") AS g " +
-    "FROM " + T + "TsupRecepcionMercancias r WITH (NOLOCK) WHERE " + _adocRango('r.Fecha', a, b) + " AND " + ncf + " <> '') z WHERE z.g > 1";
+    "FROM " + T + "TsupRecepcionMercancias r WITH (NOLOCK) WHERE " + _adocRango_('r.Fecha', a, b) + " AND " + ncf + " <> '') z WHERE z.g > 1";
 }
 
 /** Cada modificación tardía (un día o más después de creada) de las recepciones que se tocaron en el rango. */
-function _adocSqlRecepcionesReescritas(T, d1, d2) {
+function _adocSqlRecepcionesReescritas_(T, d1, d2) {
   var tabla = "'TsupRecepcionMercancias'";
   return "SELECT r.RowID, r.RecepcionID AS Num, CONVERT(varchar(19), r.Fecha, 120) AS Fecha, r.OrdenID AS Orden, RTRIM(ISNULL(r.FacturaID, '')) AS Fac, " +
     "RTRIM(ISNULL(r.ComprobanteFiscalID, '')) AS NCF, r.ProveedorID AS Prov, RTRIM(r.Estado) AS Estado, r.Neto, r.SucursalID AS Suc, " +
@@ -366,30 +366,30 @@ function _adocSqlRecepcionesReescritas(T, d1, d2) {
     "JOIN " + T + "TsysRows c WITH (NOLOCK) ON c.Tabla = m.Tabla AND c.RowID = m.RowID AND c.RowEstadoID = 1 " +
     "JOIN " + T + "TsupRecepcionMercancias r WITH (NOLOCK) ON r.RowID = m.RowID " +
     "WHERE m.Tabla = " + tabla + " AND m.RowEstadoID = 2 AND m.Fecha >= DATEADD(day, 1, c.Fecha) " +
-    "AND m.RowID IN (SELECT m2.RowID FROM " + T + "TsysRows m2 WITH (NOLOCK) WHERE m2.Tabla = " + tabla + " AND m2.RowEstadoID = 2 AND " + _adocRango('m2.Fecha', d1, d2) + ")";
+    "AND m.RowID IN (SELECT m2.RowID FROM " + T + "TsysRows m2 WITH (NOLOCK) WHERE m2.Tabla = " + tabla + " AND m2.RowEstadoID = 2 AND " + _adocRango_('m2.Fecha', d1, d2) + ")";
 }
 
-function _adocSqlAutorizaciones(T, a, b) {
+function _adocSqlAutorizaciones_(T, a, b) {
   return "SELECT CONVERT(varchar(19), Fecha, 120) AS Fecha FROM " + T + "TsysAccesos WITH (NOLOCK) WHERE Fecha >= '" + a + "' AND Fecha <= '" + b + "' " +
     "AND RTRIM(Modulo) = 'Autorizaciones' AND RTRIM(Titulo) = 'RECEPCION DE MERCANCIA'";
 }
 
-function _adocSqlDevolucionesGemelas(T, a, b) {
-  var f = _adocFirmaSql(T, 'TvenDevolucionesDetalle', 'TvenDevoluciones', ['DevolucionID', 'SucursalID'], 'd.Cantidad', _adocRango('c.Fecha', a, b));
+function _adocSqlDevolucionesGemelas_(T, a, b) {
+  var f = _adocFirmaSql_(T, 'TvenDevolucionesDetalle', 'TvenDevoluciones', ['DevolucionID', 'SucursalID'], 'd.Cantidad', _adocRango_('c.Fecha', a, b));
   var df = "RTRIM(ISNULL(v.DocumentoIDFactura, ''))";
   return "SELECT z.RowID, z.Num, z.Suc, z.Fecha, z.Usu, z.Neto, z.Doc, z.DocFac FROM (" +
     "SELECT v.RowID, v.DevolucionID AS Num, v.SucursalID AS Suc, CONVERT(varchar(19), v.Fecha, 120) AS Fecha, v.OwnerUsuarioID AS Usu, v.Neto, " +
     "RTRIM(v.DocumentoID) AS Doc, " + df + " AS DocFac, COUNT(*) OVER (PARTITION BY " + df + ", s.n, s.u, s.fx) AS g " +
     "FROM " + T + "TvenDevoluciones v WITH (NOLOCK) JOIN " + f + " s ON s.DevolucionID = v.DevolucionID AND s.SucursalID = v.SucursalID " +
-    "WHERE " + _adocRango('v.Fecha', a, b) + " AND " + df + " <> '') z WHERE z.g > 1";
+    "WHERE " + _adocRango_('v.Fecha', a, b) + " AND " + df + " <> '') z WHERE z.g > 1";
 }
 
-function _adocSqlCancelados(T, d1, d2) {
-  var f = _adocFirmaSql(T, 'TvenPedidosDetalle', 'TvenPedidos', ['PedidoID', 'SucursalID'], 'd.Cantidad', _adocRango('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado'");
+function _adocSqlCancelados_(T, d1, d2) {
+  var f = _adocFirmaSql_(T, 'TvenPedidosDetalle', 'TvenPedidos', ['PedidoID', 'SucursalID'], 'd.Cantidad', _adocRango_('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado'");
   return "SELECT p.RowID, p.PedidoID AS Num, p.SucursalID AS Suc, CONVERT(varchar(19), p.Fecha, 120) AS Fecha, p.ClienteID AS Cli, p.OwnerUsuarioID AS Usu, p.Neto, " +
     "RTRIM(p.DocumentoID) AS Doc, CONVERT(varchar(19), p.MODIFICADO, 120) AS Modificado, s.n " +
     "FROM " + T + "TvenPedidos p WITH (NOLOCK) JOIN " + f + " s ON s.PedidoID = p.PedidoID AND s.SucursalID = p.SucursalID " +
-    "WHERE " + _adocRango('p.Fecha', d1, d2) + " AND RTRIM(p.Estado) = 'Cancelado'";
+    "WHERE " + _adocRango_('p.Fecha', d1, d2) + " AND RTRIM(p.Estado) = 'Cancelado'";
 }
 
 /**
@@ -397,7 +397,7 @@ function _adocSqlCancelados(T, d1, d2) {
  * cantidad. OPTION (HASH JOIN) no es adorno: sin él, un rango de un mes tarda 23 s y uno de un año 2 s, porque con pocos
  * cancelados el servidor elige recorrer los renglones una vez por pareja. Con él, 2–3 s en los dos.
  */
-function _adocSqlCanceladosParecidos(T, d1, d2, a, b) {
+function _adocSqlCanceladosParecidos_(T, d1, d2, a, b) {
   var det = function (donde) {
     return "(SELECT d.PedidoID, d.SucursalID, RTRIM(d.ArticuloID) AS a, CAST(SUM(d.Cantidad) AS decimal(18,4)) AS q FROM " + T + "TvenPedidosDetalle d WITH (NOLOCK) " +
       "JOIN " + T + "TvenPedidos c WITH (NOLOCK) ON c.PedidoID = d.PedidoID AND c.SucursalID = d.SucursalID WHERE " + donde +
@@ -410,38 +410,38 @@ function _adocSqlCanceladosParecidos(T, d1, d2, a, b) {
     "RTRIM(v.Estado) AS Estado, v.Neto, RTRIM(v.DocumentoID) AS Doc, COUNT(*) AS comunes, SUM(CASE WHEN dc.q = dv.q THEN 1 ELSE 0 END) AS iguales " +
     "FROM " + T + "TvenPedidos c WITH (NOLOCK) " +
     "JOIN " + T + "TvenPedidos v WITH (NOLOCK) ON v.ClienteID = c.ClienteID AND v.Fecha >= DATEADD(day, -" + ADOC.DIAS_REHECHO + ", " + dia + ") " +
-    "AND v.Fecha < DATEADD(day, " + (ADOC.DIAS_REHECHO + 1) + ", " + dia + ") AND RTRIM(v.Estado) <> 'Cancelado' AND " + _adocRango('v.Fecha', a, b) + " " +
-    "JOIN " + det(_adocRango('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado'") + " dc ON dc.PedidoID = c.PedidoID AND dc.SucursalID = c.SucursalID " +
-    "JOIN " + det(_adocRango('c.Fecha', a, b) + " AND RTRIM(c.Estado) <> 'Cancelado'") + " dv ON dv.PedidoID = v.PedidoID AND dv.SucursalID = v.SucursalID AND dv.a = dc.a " +
-    "WHERE " + _adocRango('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado' " +
+    "AND v.Fecha < DATEADD(day, " + (ADOC.DIAS_REHECHO + 1) + ", " + dia + ") AND RTRIM(v.Estado) <> 'Cancelado' AND " + _adocRango_('v.Fecha', a, b) + " " +
+    "JOIN " + det(_adocRango_('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado'") + " dc ON dc.PedidoID = c.PedidoID AND dc.SucursalID = c.SucursalID " +
+    "JOIN " + det(_adocRango_('c.Fecha', a, b) + " AND RTRIM(c.Estado) <> 'Cancelado'") + " dv ON dv.PedidoID = v.PedidoID AND dv.SucursalID = v.SucursalID AND dv.a = dc.a " +
+    "WHERE " + _adocRango_('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado' " +
     "GROUP BY c.RowID, v.RowID, v.PedidoID, v.SucursalID, v.Fecha, v.ClienteID, v.OwnerUsuarioID, v.Estado, v.Neto, v.DocumentoID) z OPTION (HASH JOIN)";
 }
 
 /** Cancelados de tres renglones o más con un vivo de OTRO cliente y la misma firma, a ± un día. */
-function _adocSqlCanceladosOtroCliente(T, d1, d2, a, b) {
-  var fc = _adocFirmaSql(T, 'TvenPedidosDetalle', 'TvenPedidos', ['PedidoID', 'SucursalID'], 'd.Cantidad', _adocRango('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado'");
-  var fv = _adocFirmaSql(T, 'TvenPedidosDetalle', 'TvenPedidos', ['PedidoID', 'SucursalID'], 'd.Cantidad', _adocRango('c.Fecha', a, b) + " AND RTRIM(c.Estado) <> 'Cancelado'");
+function _adocSqlCanceladosOtroCliente_(T, d1, d2, a, b) {
+  var fc = _adocFirmaSql_(T, 'TvenPedidosDetalle', 'TvenPedidos', ['PedidoID', 'SucursalID'], 'd.Cantidad', _adocRango_('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado'");
+  var fv = _adocFirmaSql_(T, 'TvenPedidosDetalle', 'TvenPedidos', ['PedidoID', 'SucursalID'], 'd.Cantidad', _adocRango_('c.Fecha', a, b) + " AND RTRIM(c.Estado) <> 'Cancelado'");
   return "SELECT c.RowID AS rc, v.RowID AS rv, v.PedidoID AS Num, v.SucursalID AS Suc, CONVERT(varchar(19), v.Fecha, 120) AS Fecha, v.ClienteID AS Cli, v.OwnerUsuarioID AS Usu, " +
     "RTRIM(v.Estado) AS Estado, v.Neto, RTRIM(v.DocumentoID) AS Doc " +
     "FROM " + T + "TvenPedidos c WITH (NOLOCK) JOIN " + fc + " sc ON sc.PedidoID = c.PedidoID AND sc.SucursalID = c.SucursalID " +
     "JOIN " + fv + " sv ON sv.n = sc.n AND sv.u = sc.u AND sv.fx = sc.fx " +
     "JOIN " + T + "TvenPedidos v WITH (NOLOCK) ON v.PedidoID = sv.PedidoID AND v.SucursalID = sv.SucursalID " +
-    "WHERE " + _adocRango('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado' AND sc.n >= " + ADOC.RENGLONES_OTRO_CLIENTE + " " +
+    "WHERE " + _adocRango_('c.Fecha', d1, d2) + " AND RTRIM(c.Estado) = 'Cancelado' AND sc.n >= " + ADOC.RENGLONES_OTRO_CLIENTE + " " +
     "AND v.ClienteID <> c.ClienteID AND ABS(DATEDIFF(day, c.Fecha, v.Fecha)) <= " + ADOC.DIAS_OTRO_CLIENTE;
 }
 
-function _adocSqlOrdenesDespacho(T, docs) {
+function _adocSqlOrdenesDespacho_(T, docs) {
   return "SELECT RTRIM(c.DocumentoID) AS Doc, RTRIM(ISNULL(c.Estado, '')) AS EstadoOD, CONVERT(varchar(19), c.Inicio, 120) AS Inicio, CONVERT(varchar(19), c.Confirmada, 120) AS Confirmada, " +
-    "CONVERT(varchar(19), c.Facturada, 120) AS Facturada FROM " + T + "TvenPedidosConfirmados c WITH (NOLOCK) WHERE c.DocumentoID IN (" + _adocLista(docs) + ")";
+    "CONVERT(varchar(19), c.Facturada, 120) AS Facturada FROM " + T + "TvenPedidosConfirmados c WITH (NOLOCK) WHERE c.DocumentoID IN (" + _adocLista_(docs) + ")";
 }
 
 /** Lo que el rastro dice que se creó en el rango y ya no existe, con sus vecinos de numeración. */
-function _adocSqlBorrados(T, d1, d2) {
+function _adocSqlBorrados_(T, d1, d2) {
   var uno = function (tabla, llave, t) {
     return "SELECT '" + t + "' AS t, r.RowID, r.UsuarioID AS Usu, CONVERT(varchar(19), r.Fecha, 120) AS Fecha, " +
       "(SELECT TOP 1 CAST(x." + llave + " AS varchar(30)) + '|' + CAST(x.SucursalID AS varchar(10)) FROM " + T + tabla + " x WITH (NOLOCK) WHERE x.RowID < r.RowID ORDER BY x.RowID DESC) AS Antes, " +
       "(SELECT TOP 1 CAST(x." + llave + " AS varchar(30)) FROM " + T + tabla + " x WITH (NOLOCK) WHERE x.RowID > r.RowID ORDER BY x.RowID) AS Despues " +
-      "FROM " + T + "TsysRows r WITH (NOLOCK) WHERE r.Tabla = '" + tabla + "' AND r.RowEstadoID = 1 AND " + _adocRango('r.Fecha', d1, d2) + " " +
+      "FROM " + T + "TsysRows r WITH (NOLOCK) WHERE r.Tabla = '" + tabla + "' AND r.RowEstadoID = 1 AND " + _adocRango_('r.Fecha', d1, d2) + " " +
       "AND NOT EXISTS (SELECT 1 FROM " + T + tabla + " f WITH (NOLOCK) WHERE f.RowID = r.RowID)";
   };
   return uno('TvenFacturas', 'FacturaID', 'F') + " UNION ALL " + uno('TvenDevoluciones', 'DevolucionID', 'V') + " UNION ALL " + uno('TvenFacturasEnvios', 'EnvioID', 'E');
@@ -451,22 +451,22 @@ function _adocSqlBorrados(T, d1, d2) {
  * El programa que tenía abierto quien creó cada documento borrado: su último acceso en la media hora anterior. Va aparte y
  * con la hora escrita: como subconsulta de los borrados tardaba 11 s; así, 0.1 s por documento.
  */
-function _adocSqlProgramas(T, borrados) {
+function _adocSqlProgramas_(T, borrados) {
   return borrados.map(function (r, i) {
     var hasta = String(r.Fecha).substring(0, 19);
-    var desde = new Date(_adocT(hasta) - ADOC.MIN_PROGRAMA * 60000).toISOString().substring(0, 19).replace('T', ' ');
+    var desde = new Date(_adocT_(hasta) - ADOC.MIN_PROGRAMA * 60000).toISOString().substring(0, 19).replace('T', ' ');
     return "SELECT " + i + " AS i, (SELECT TOP 1 RTRIM(a.Titulo) FROM " + T + "TsysAccesos a WITH (NOLOCK) WHERE a.UsuarioID = " + parseInt(r.Usu, 10) +
       " AND a.Fecha <= '" + hasta + "' AND a.Fecha >= '" + desde + "' ORDER BY a.Fecha DESC) AS Programa";
   }).join(" UNION ALL ");
 }
 
-function _adocSqlPedidosFacturas(T, docs) {
-  return "SELECT RTRIM(pf.DocumentoIDPedido) AS p, RTRIM(pf.DocumentoIDFactura) AS f FROM " + T + "TvenPedidosFacturas pf WITH (NOLOCK) WHERE pf.DocumentoIDPedido IN (" + _adocLista(docs) + ")";
+function _adocSqlPedidosFacturas_(T, docs) {
+  return "SELECT RTRIM(pf.DocumentoIDPedido) AS p, RTRIM(pf.DocumentoIDFactura) AS f FROM " + T + "TvenPedidosFacturas pf WITH (NOLOCK) WHERE pf.DocumentoIDPedido IN (" + _adocLista_(docs) + ")";
 }
 
 /** De cada factura: su monto, estado, fecha y dueño ('F'); sus devoluciones ('D') y sus notas de crédito ('N'), con fecha y monto. */
-function _adocSqlFacturasYCorrecciones(T, docs) {
-  var lista = _adocLista(docs);
+function _adocSqlFacturasYCorrecciones_(T, docs) {
+  var lista = _adocLista_(docs);
   var clave = "CAST(f.SucursalID AS varchar(10)) + CAST(f.FacturaID AS varchar(20))";
   var fecha = function (c) { return "CONVERT(varchar(19), " + c + ", 120) AS Fecha"; };
   return "SELECT 'F' AS t, RTRIM(f.DocumentoID) AS Doc, f.Neto AS Neto, RTRIM(f.Estado) AS Estado, " + fecha('f.Fecha') + ", f.OwnerUsuarioID AS Usu, '' AS Ref " +
@@ -479,7 +479,7 @@ function _adocSqlFacturasYCorrecciones(T, docs) {
 }
 
 /** Los renglones de los candidatos, sumados por artículo. `ids` = { P: [RowID], F: [...], X: [...], R: [...], V: [...] }. */
-function _adocSqlRenglones(T, t, ids) {
+function _adocSqlRenglones_(T, t, ids) {
   var F = {
     P: ['TvenPedidosDetalle', 'TvenPedidos', ['PedidoID', 'SucursalID'], 'd.Cantidad'],
     F: ['TvenFacturasDetalle', 'TvenFacturas', ['FacturaID', 'SucursalID'], 'd.Cantidad'],
@@ -492,24 +492,24 @@ function _adocSqlRenglones(T, t, ids) {
     "JOIN " + T + F[1] + " c WITH (NOLOCK) ON " + on + " WHERE c.RowID IN (" + ids.join(',') + ") GROUP BY c.RowID, RTRIM(d.ArticuloID)";
 }
 
-function _adocSqlRastro(T, tabla, t, ids) {
+function _adocSqlRastro_(T, tabla, t, ids) {
   return "SELECT '" + t + "' AS t, RowID AS r, UsuarioID AS Usu, CONVERT(varchar(19), Fecha, 120) AS Fecha FROM " + T + "TsysRows WITH (NOLOCK) " +
     "WHERE Tabla = '" + tabla + "' AND RowEstadoID = 1 AND RowID IN (" + ids.join(',') + ")";
 }
 
-function _adocSqlNombres(T, ids) {
+function _adocSqlNombres_(T, ids) {
   var partes = [];
   var k = function (o) { return Object.keys(o); };
-  if (k(ids.C).length) partes.push("SELECT 'C' AS t, CAST(ClienteID AS varchar(60)) AS k, RTRIM(Nombre) AS n FROM " + T + "TcliClientes WITH (NOLOCK) WHERE ClienteID IN (" + _adocLista(k(ids.C)) + ")");
-  if (k(ids.P).length) partes.push("SELECT 'P' AS t, CAST(ProveedorID AS varchar(60)) AS k, RTRIM(Nombre) AS n FROM " + T + "TsupProveedores WITH (NOLOCK) WHERE ProveedorID IN (" + _adocLista(k(ids.P)) + ")");
-  if (k(ids.U).length) partes.push("SELECT 'U' AS t, CAST(UsuarioID AS varchar(60)) AS k, RTRIM(UsuarioLogin) AS n FROM " + T + "TsysUsuarios WITH (NOLOCK) WHERE UsuarioID IN (" + _adocLista(k(ids.U)) + ")");
-  if (k(ids.A).length) partes.push("SELECT 'A' AS t, CAST(RTRIM(ArticuloID) AS varchar(60)) AS k, RTRIM(Nombre) AS n FROM " + T + "TinvArticulos WITH (NOLOCK) WHERE ArticuloID IN (" + _adocLista(k(ids.A)) + ")");
-  if (k(ids.K).length) partes.push("SELECT 'K' AS t, CAST(ClaseMovimientoID AS varchar(60)) AS k, RTRIM(Nombre) AS n FROM " + T + "TinvClaseMovimientos WITH (NOLOCK) WHERE ClaseMovimientoID IN (" + _adocLista(k(ids.K)) + ")");
+  if (k(ids.C).length) partes.push("SELECT 'C' AS t, CAST(ClienteID AS varchar(60)) AS k, RTRIM(Nombre) AS n FROM " + T + "TcliClientes WITH (NOLOCK) WHERE ClienteID IN (" + _adocLista_(k(ids.C)) + ")");
+  if (k(ids.P).length) partes.push("SELECT 'P' AS t, CAST(ProveedorID AS varchar(60)) AS k, RTRIM(Nombre) AS n FROM " + T + "TsupProveedores WITH (NOLOCK) WHERE ProveedorID IN (" + _adocLista_(k(ids.P)) + ")");
+  if (k(ids.U).length) partes.push("SELECT 'U' AS t, CAST(UsuarioID AS varchar(60)) AS k, RTRIM(UsuarioLogin) AS n FROM " + T + "TsysUsuarios WITH (NOLOCK) WHERE UsuarioID IN (" + _adocLista_(k(ids.U)) + ")");
+  if (k(ids.A).length) partes.push("SELECT 'A' AS t, CAST(RTRIM(ArticuloID) AS varchar(60)) AS k, RTRIM(Nombre) AS n FROM " + T + "TinvArticulos WITH (NOLOCK) WHERE ArticuloID IN (" + _adocLista_(k(ids.A)) + ")");
+  if (k(ids.K).length) partes.push("SELECT 'K' AS t, CAST(ClaseMovimientoID AS varchar(60)) AS k, RTRIM(Nombre) AS n FROM " + T + "TinvClaseMovimientos WITH (NOLOCK) WHERE ClaseMovimientoID IN (" + _adocLista_(k(ids.K)) + ")");
   return partes.join(" UNION ALL ");
 }
 
 /** Los códigos hijos, con su padre y el factor que los lleva a unidades del padre. */
-function _adocSqlDependientes(T) {
+function _adocSqlDependientes_(T) {
   return "SELECT RTRIM(ArticuloID) AS a, RTRIM(MasterID) AS m, Factor AS f FROM " + T + "TinvArticulosDependientes WITH (NOLOCK) ORDER BY RowID";
 }
 
@@ -517,18 +517,18 @@ function _adocSqlDependientes(T) {
  * Los renglones de ajuste (las clases de ADOC.AJUSTE) de unos artículos desde una fecha, con la transacción que los
  * hizo. Una toma física no tiene transacción: su Tx no llega.
  */
-function _adocSqlAjustes(T, desde, codigos) {
+function _adocSqlAjustes_(T, desde, codigos) {
   return "SELECT d.AlmacenID AS Alm, RTRIM(d.ArticuloID) AS a, CONVERT(varchar(19), d.MODIFICADO, 120) AS Fecha, d.ClaseMovimientoID AS Clase, " +
     "CAST(d.Cantidad AS decimal(18,4)) AS q, d.MovimientoID AS Mov, m.Documento AS Num, m.SucursalID AS Suc, t.RowID AS Tx " +
     "FROM " + T + "TinvMovimientosDetalle d WITH (NOLOCK) JOIN " + T + "TinvMovimientos m WITH (NOLOCK) ON m.MovimientoID = d.MovimientoID " +
     "LEFT JOIN " + T + "TinvTransacciones t WITH (NOLOCK) ON t.TransaccionID = m.Documento AND t.SucursalID = m.SucursalID AND t.ClaseMovimientoID = d.ClaseMovimientoID " +
     "AND ABS(DATEDIFF(day, t.Fecha, d.MODIFICADO)) <= " + ADOC.DIAS_GUARDA_AJUSTE + " " +
     "WHERE d.ClaseMovimientoID IN (" + Object.keys(ADOC.AJUSTE).join(', ') + ") AND d.MODIFICADO >= '" + desde + "' " +
-    "AND d.AlmacenID NOT IN (" + ADOC.ALMACENES_FUERA + ") AND d.ArticuloID IN (" + _adocLista(codigos) + ")";
+    "AND d.AlmacenID NOT IN (" + ADOC.ALMACENES_FUERA + ") AND d.ArticuloID IN (" + _adocLista_(codigos) + ")";
 }
 
 /** De las transacciones de ajuste: su observación ('O') y, del rastro, quién las creó ('Q'). */
-function _adocSqlAjustesQuien(T, ids) {
+function _adocSqlAjustesQuien_(T, ids) {
   return "SELECT 'O' AS t, RowID AS r, 0 AS Usu, '' AS Fecha, LEFT(RTRIM(ISNULL(Observacion, '')), " + ADOC.MAX_OBS + ") AS Obs FROM " + T + "TinvTransacciones WITH (NOLOCK) " +
     "WHERE RowID IN (" + ids.join(',') + ") " +
     "UNION ALL SELECT 'Q' AS t, RowID AS r, UsuarioID AS Usu, CONVERT(varchar(19), Fecha, 120) AS Fecha, '' AS Obs FROM " + T + "TsysRows WITH (NOLOCK) " +
@@ -536,13 +536,13 @@ function _adocSqlAjustesQuien(T, ids) {
 }
 
 /** El nombre y la unidad de medida de unos artículos. */
-function _adocSqlArticulos(T, codigos) {
+function _adocSqlArticulos_(T, codigos) {
   return "SELECT RTRIM(a.ArticuloID) AS k, RTRIM(a.Nombre) AS n, RTRIM(ISNULL(med.Nombre, '')) AS u FROM " + T + "TinvArticulos a WITH (NOLOCK) " +
-    "LEFT JOIN " + T + "TinvMedidas med WITH (NOLOCK) ON med.MedidaID = a.MedidaID WHERE a.ArticuloID IN (" + _adocLista(codigos) + ")";
+    "LEFT JOIN " + T + "TinvMedidas med WITH (NOLOCK) ON med.MedidaID = a.MedidaID WHERE a.ArticuloID IN (" + _adocLista_(codigos) + ")";
 }
 
 /** El nombre de entrada de unos usuarios. Nunca las columnas de clave. */
-function _adocSqlLogins(T, ids) {
+function _adocSqlLogins_(T, ids) {
   return "SELECT UsuarioID AS k, RTRIM(UsuarioLogin) AS n FROM " + T + "TsysUsuarios WITH (NOLOCK) WHERE UsuarioID IN (" + ids.join(',') + ")";
 }
 
@@ -563,7 +563,7 @@ function _adocSqlLogins(T, ids) {
  * Va como filtros unidos y no como columnas calculadas: así son 1.6 s para el año; con CASE WHEN EXISTS en el SELECT,
  * el servidor elegía otro plan y tardaba 14.5 s.
  */
-function _adocSqlEfectos(T, F, V, X, R) {
+function _adocSqlEfectos_(T, F, V, X, R) {
   var partes = [];
   var ref = "CAST(f.SucursalID AS varchar(10)) + CAST(f.FacturaID AS varchar(20))";
   var enCuenta = function (doc, fecha) {
@@ -572,7 +572,7 @@ function _adocSqlEfectos(T, F, V, X, R) {
   };
   var factura = function (e, cond) {
     return "SELECT 'F' AS t, '" + e + "' AS e, RTRIM(f.DocumentoID) AS k, RTRIM(f.Estado) AS Estado, '' AS Fac FROM " + T + "TvenFacturas f WITH (NOLOCK) " +
-      "WHERE f.DocumentoID IN (" + _adocLista(F) + ")" + (cond ? " AND " + cond : "");
+      "WHERE f.DocumentoID IN (" + _adocLista_(F) + ")" + (cond ? " AND " + cond : "");
   };
   var devolucion = function (t, e, donde, cond) {
     return "SELECT '" + t + "' AS t, '" + e + "' AS e, RTRIM(v.DocumentoID) AS k, '' AS Estado, RTRIM(v.DocumentoIDFactura) AS Fac FROM " + T + "TvenDevoluciones v WITH (NOLOCK) " +
@@ -592,12 +592,12 @@ function _adocSqlEfectos(T, F, V, X, R) {
         "WHERE d.ReferenciaID = " + ref + " AND c.Descripcion IN ('RECIBO DE INGRESO', 'EFECTIVO-C'))"),
       factura('Abierto', "EXISTS (SELECT 1 FROM " + T + "TconDocumentosFiscales x WITH (NOLOCK) WHERE x.ComprobanteID = f.ClaseNCFID AND x.DocumentoID = f.DocumentoID " +
         "AND x.Tabla = 'TvenFacturas' AND x.ClaseGastoID IS NULL)"));
-    partes = partes.concat(devoluciones('D', "v.DocumentoIDFactura IN (" + _adocLista(F) + ")"));
+    partes = partes.concat(devoluciones('D', "v.DocumentoIDFactura IN (" + _adocLista_(F) + ")"));
     partes.push("SELECT 'N' AS t, 'Doc' AS e, RTRIM(CAST(n.TransaccionID AS varchar(20))) AS k, '' AS Estado, RTRIM(f.DocumentoID) AS Fac " +
       "FROM " + T + "TcliTransacciones n WITH (NOLOCK) JOIN " + T + "TvenFacturas f WITH (NOLOCK) ON n.FacturaID = " + ref + " " +
-      "WHERE f.DocumentoID IN (" + _adocLista(F) + ") AND n.TipoTransaccion = 'Nota de Credito'");
+      "WHERE f.DocumentoID IN (" + _adocLista_(F) + ") AND n.TipoTransaccion = 'Nota de Credito'");
   }
-  if (V.length) partes = partes.concat(devoluciones('V', "v.DocumentoID IN (" + _adocLista(V) + ")"));
+  if (V.length) partes = partes.concat(devoluciones('V', "v.DocumentoID IN (" + _adocLista_(V) + ")"));
   if (X.length) {
     var tx = function (e, cond) {
       return "SELECT 'X' AS t, '" + e + "' AS e, CAST(t.RowID AS varchar(20)) AS k, RTRIM(t.Estado) AS Estado, '' AS Fac FROM " + T + "TinvTransacciones t WITH (NOLOCK) " +
@@ -627,33 +627,33 @@ function _adocSqlEfectos(T, F, V, X, R) {
  * Va por fases para hacer pocas consultas: candidatos, enlaces, renglones,
  * rastro; con todo en la mano se arman los casos, y al final los nombres.
  */
-function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
+function _adocEmpresa_(emp, db, desde, hasta, ctxGlobal) {
   var T = db + '.dbo.';
   var ctx = { emp: emp, ids: { C: {}, P: {}, U: {}, A: {}, K: {} }, consultas: 0, ms: 0 };
-  var d1 = _adocYmd(desde), d2 = _adocYmd(_adocSumar(hasta, 1));
-  var enRango = function (fecha) { var d = _adocDia(fecha); return d >= desde && d <= hasta; };
-  var q = function (sql) { return _adocSql(sql, ctx); };
+  var d1 = _adocYmd_(desde), d2 = _adocYmd_(_adocSumar_(hasta, 1));
+  var enRango = function (fecha) { var d = _adocDia_(fecha); return d >= desde && d <= hasta; };
+  var q = function (sql) { return _adocSql_(sql, ctx); };
   var fuera = { decimales: 0, pedidosGemelosSinDobleFactura: 0, coincidenciaDeSuma: 0 };
 
   // ── Fase 1 · candidatos ──────────────────────────────────────────────────
   var generico = { P: {}, F: {} };
-  q(_adocSqlGenericos(T, _adocYmd(_adocSumar(hasta, -364)), d2)).forEach(function (r) {
+  q(_adocSqlGenericos_(T, _adocYmd_(_adocSumar_(hasta, -364)), d2)).forEach(function (r) {
     if (r.t === 'G') { generico.P[r.Cli] = 1; generico.F[r.Cli] = 1; } else generico[r.t][r.Cli] = 1;
   });
 
-  var P = q(_adocSqlPedidosGemelos(T, d1, d2, Object.keys(generico.P)));
-  var Fa = q(_adocSqlFacturasGemelas(T, d1, d2, Object.keys(generico.F)));
-  var X = q(_adocSqlTransacciones(T, _adocYmd(_adocSumar(desde, -ADOC.DIAS_REVERSO)), _adocYmd(_adocSumar(hasta, ADOC.DIAS_REVERSO + 1))));
-  var N = q(_adocSqlRecepcionesNcf(T, _adocYmd(_adocSumar(desde, -ADOC.DIAS_ATRAS)), d2));
-  var M = q(_adocSqlRecepcionesReescritas(T, d1, d2));
-  var V = q(_adocSqlDevolucionesGemelas(T, _adocYmd(_adocSumar(desde, -ADOC.DIAS_ATRAS)), d2));
-  var C = q(_adocSqlCancelados(T, d1, d2));
-  var a3 = _adocYmd(_adocSumar(desde, -ADOC.DIAS_REHECHO)), b3 = _adocYmd(_adocSumar(hasta, ADOC.DIAS_REHECHO + 1));
-  var CP = C.length ? q(_adocSqlCanceladosParecidos(T, d1, d2, a3, b3)) : [];
-  var CO = C.length ? q(_adocSqlCanceladosOtroCliente(T, d1, d2, a3, b3)) : [];
-  var B = q(_adocSqlBorrados(T, d1, d2));
+  var P = q(_adocSqlPedidosGemelos_(T, d1, d2, Object.keys(generico.P)));
+  var Fa = q(_adocSqlFacturasGemelas_(T, d1, d2, Object.keys(generico.F)));
+  var X = q(_adocSqlTransacciones_(T, _adocYmd_(_adocSumar_(desde, -ADOC.DIAS_REVERSO)), _adocYmd_(_adocSumar_(hasta, ADOC.DIAS_REVERSO + 1))));
+  var N = q(_adocSqlRecepcionesNcf_(T, _adocYmd_(_adocSumar_(desde, -ADOC.DIAS_ATRAS)), d2));
+  var M = q(_adocSqlRecepcionesReescritas_(T, d1, d2));
+  var V = q(_adocSqlDevolucionesGemelas_(T, _adocYmd_(_adocSumar_(desde, -ADOC.DIAS_ATRAS)), d2));
+  var C = q(_adocSqlCancelados_(T, d1, d2));
+  var a3 = _adocYmd_(_adocSumar_(desde, -ADOC.DIAS_REHECHO)), b3 = _adocYmd_(_adocSumar_(hasta, ADOC.DIAS_REHECHO + 1));
+  var CP = C.length ? q(_adocSqlCanceladosParecidos_(T, d1, d2, a3, b3)) : [];
+  var CO = C.length ? q(_adocSqlCanceladosOtroCliente_(T, d1, d2, a3, b3)) : [];
+  var B = q(_adocSqlBorrados_(T, d1, d2));
   var conUsuario = B.filter(function (r) { return r.Usu !== undefined && r.Usu !== '' && r.Fecha; }).slice(0, ADOC.MAX_PROGRAMAS);
-  if (conUsuario.length) q(_adocSqlProgramas(T, conUsuario)).forEach(function (r) { if (r.Programa) conUsuario[parseInt(r.i, 10)].Programa = r.Programa; });
+  if (conUsuario.length) q(_adocSqlProgramas_(T, conUsuario)).forEach(function (r) { if (r.Programa) conUsuario[parseInt(r.i, 10)].Programa = r.Programa; });
 
   // Grupos de NCF y de devolución: solo los que tocan el rango.
   var gruposDe = function (filas, llave) {
@@ -674,7 +674,7 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
   var listaM = Object.keys(recM).map(function (k) {
     var x = recM[k];
     x.mods = Object.keys(x.mods).map(function (m) { return x.mods[m]; })
-      .filter(function (m) { return _adocT(m.fecha) - _adocT(x.creada) >= 86400000; })
+      .filter(function (m) { return _adocT_(m.fecha) - _adocT_(x.creada) >= 86400000; })
       .sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
     return x;
   }).filter(function (x) { return x.mods.some(function (m) { return enRango(m.fecha); }); });
@@ -682,9 +682,9 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
   if (listaM.length) {
     var mn = null, mx = null;
     listaM.forEach(function (x) { x.mods.forEach(function (m) { if (!mn || m.fecha < mn) mn = m.fecha; if (!mx || m.fecha > mx) mx = m.fecha; }); });
-    var antes = new Date(_adocT(mn) - ADOC.MIN_AUT_ANTES * 60000).toISOString().substring(0, 19).replace('T', ' ');
-    var despues = new Date(_adocT(mx) + ADOC.MIN_AUT_DESPUES * 60000).toISOString().substring(0, 19).replace('T', ' ');
-    aut = q(_adocSqlAutorizaciones(T, antes, despues)).map(function (r) { return _adocT(r.Fecha); }).sort(function (a, b) { return a - b; });
+    var antes = new Date(_adocT_(mn) - ADOC.MIN_AUT_ANTES * 60000).toISOString().substring(0, 19).replace('T', ' ');
+    var despues = new Date(_adocT_(mx) + ADOC.MIN_AUT_DESPUES * 60000).toISOString().substring(0, 19).replace('T', ' ');
+    aut = q(_adocSqlAutorizaciones_(T, antes, despues)).map(function (r) { return _adocT_(r.Fecha); }).sort(function (a, b) { return a - b; });
   }
 
   // El mejor reemplazo de cada cancelado: el más parecido en artículo y cantidad; a igualdad, en artículos.
@@ -705,24 +705,24 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
   });
 
   // ── Fase 2 · enlaces ─────────────────────────────────────────────────────
-  var docsPed = _adocUnicos(P.map(function (r) { return r.Doc; }).concat(
+  var docsPed = _adocUnicos_(P.map(function (r) { return r.Doc; }).concat(
     Object.keys(cancelado).map(function (k) { var c = cancelado[k]; return c.mejor && c.mejor.ja >= ADOC.PARECIDO ? c.mejor.v.Doc : ''; }),
     Object.keys(cancelado).map(function (k) { return cancelado[k].otro ? cancelado[k].otro.Doc : ''; })));
   var facturasDe = {};
   if (docsPed.length) {
-    _adocPorTrozos(docsPed, function (trozo) { return _adocSqlPedidosFacturas(T, trozo); }, ctx)
+    _adocPorTrozos_(docsPed, function (trozo) { return _adocSqlPedidosFacturas_(T, trozo); }, ctx)
       .forEach(function (r) { var xs = facturasDe[r.p] = facturasDe[r.p] || []; if (xs.indexOf(r.f) < 0) xs.push(r.f); });
   }
-  var docsFac = _adocUnicos(Fa.map(function (r) { return r.Doc; }).concat(
+  var docsFac = _adocUnicos_(Fa.map(function (r) { return r.Doc; }).concat(
     [].concat.apply([], Object.keys(facturasDe).map(function (k) { return facturasDe[k]; })),
     [].concat.apply([], gruposV.map(function (g) { return g.map(function (r) { return r.DocFac; }); }))));
   var factura = {}, corregida = {}, correccion = {}, devuelto = {}, acreditado = {};
   if (docsFac.length) {
-    _adocPorTrozos(docsFac, function (trozo) { return _adocSqlFacturasYCorrecciones(T, trozo); }, ctx).forEach(function (r) {
-      if (r.t === 'F') { factura[r.Doc] = { neto: _adocNum(r.Neto), estado: r.Estado || '', fecha: r.Fecha || '', usu: r.Usu }; return; }
+    _adocPorTrozos_(docsFac, function (trozo) { return _adocSqlFacturasYCorrecciones_(T, trozo); }, ctx).forEach(function (r) {
+      if (r.t === 'F') { factura[r.Doc] = { neto: _adocNum_(r.Neto), estado: r.Estado || '', fecha: r.Fecha || '', usu: r.Usu }; return; }
       // La devolución manda sobre la nota de crédito; de cada clase, la primera.
       var clase = r.t === 'D' ? 'devolución' : 'nota de crédito', ya = correccion[r.Doc];
-      if (r.t === 'D') devuelto[r.Doc] = (devuelto[r.Doc] || 0) + _adocNum(r.Neto); else acreditado[r.Doc] = (acreditado[r.Doc] || 0) + _adocNum(r.Neto);
+      if (r.t === 'D') devuelto[r.Doc] = (devuelto[r.Doc] || 0) + _adocNum_(r.Neto); else acreditado[r.Doc] = (acreditado[r.Doc] || 0) + _adocNum_(r.Neto);
       if (r.t === 'D' || !corregida[r.Doc]) corregida[r.Doc] = clase;
       if (!ya || (clase === 'devolución' && ya.tipo !== clase) || (ya.tipo === clase && (r.Fecha || '') < ya.fecha)) {
         correccion[r.Doc] = { tipo: clase, fecha: r.Fecha || '', ref: r.Ref || '' };
@@ -738,10 +738,10 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
     return !x || !(x.neto > 0) || Math.max(devuelto[f] || 0, acreditado[f] || 0) >= ADOC.PARTE_CORREGIDA * x.neto;
   };
   var noCubre = function () { return paso('mal', 'La corrección no cubre el duplicado', '', 'Es por menos de lo que se facturó'); };
-  var docsCanc = _adocUnicos(C.map(function (c) { return c.Doc; }));
+  var docsCanc = _adocUnicos_(C.map(function (c) { return c.Doc; }));
   var despacho = {};
   if (docsCanc.length) {
-    _adocPorTrozos(docsCanc, function (trozo) { return _adocSqlOrdenesDespacho(T, trozo); }, ctx).forEach(function (r) { if (!despacho[r.Doc]) despacho[r.Doc] = r; });
+    _adocPorTrozos_(docsCanc, function (trozo) { return _adocSqlOrdenesDespacho_(T, trozo); }, ctx).forEach(function (r) { if (!despacho[r.Doc]) despacho[r.Doc] = r; });
   }
 
   // ── Fase 3 · renglones de los candidatos ─────────────────────────────────
@@ -764,22 +764,22 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
   Object.keys(quiero).forEach(function (t) {
     var ids = Object.keys(quiero[t]);
     if (!ids.length) return;
-    _adocPorTrozos(ids, function (trozo) { return _adocSqlRenglones(T, t, trozo); }, ctx).forEach(function (r) {
+    _adocPorTrozos_(ids, function (trozo) { return _adocSqlRenglones_(T, t, trozo); }, ctx).forEach(function (r) {
       var o = renglones[t][r.r] = renglones[t][r.r] || {};
-      o[r.a] = _adocNum(r.q);
+      o[r.a] = _adocNum_(r.q);
     });
   });
-  var firma = function (t, rowId) { return renglones[t][rowId] ? _adocFirmaDe(renglones[t][rowId]) : ADOC_SIN_FIRMA; };
+  var firma = function (t, rowId) { return renglones[t][rowId] ? _adocFirmaDe_(renglones[t][rowId]) : ADOC_SIN_FIRMA; };
 
   // ── Fase 4 · el rastro: quién y cuándo creó ──────────────────────────────
   var rastro = { P: {}, X: {}, R: {} };
-  var idsRastroP = _adocUnicos(Object.keys(quiero.P).concat(Object.keys(cancelado)));
+  var idsRastroP = _adocUnicos_(Object.keys(quiero.P).concat(Object.keys(cancelado)));
   var idsRastroX = Object.keys(quiero.X);
   var anotar = function (r) { var a = rastro[r.t][r.r]; if (!a || r.Fecha < a.fecha) rastro[r.t][r.r] = { fecha: r.Fecha, usu: r.Usu }; };
-  if (idsRastroP.length) _adocPorTrozos(idsRastroP, function (trozo) { return _adocSqlRastro(T, 'TvenPedidos', 'P', trozo); }, ctx).forEach(anotar);
-  if (idsRastroX.length) _adocPorTrozos(idsRastroX, function (trozo) { return _adocSqlRastro(T, 'TinvTransacciones', 'X', trozo); }, ctx).forEach(anotar);
-  var idsRastroR = _adocUnicos([].concat.apply([], gruposN.map(function (g) { return g.map(function (r) { return r.RowID; }); })));
-  if (idsRastroR.length) _adocPorTrozos(idsRastroR, function (trozo) { return _adocSqlRastro(T, 'TsupRecepcionMercancias', 'R', trozo); }, ctx).forEach(anotar);
+  if (idsRastroP.length) _adocPorTrozos_(idsRastroP, function (trozo) { return _adocSqlRastro_(T, 'TvenPedidos', 'P', trozo); }, ctx).forEach(anotar);
+  if (idsRastroX.length) _adocPorTrozos_(idsRastroX, function (trozo) { return _adocSqlRastro_(T, 'TinvTransacciones', 'X', trozo); }, ctx).forEach(anotar);
+  var idsRastroR = _adocUnicos_([].concat.apply([], gruposN.map(function (g) { return g.map(function (r) { return r.RowID; }); })));
+  if (idsRastroR.length) _adocPorTrozos_(idsRastroR, function (trozo) { return _adocSqlRastro_(T, 'TsupRecepcionMercancias', 'R', trozo); }, ctx).forEach(anotar);
 
   // ── Los casos ────────────────────────────────────────────────────────────
   var casos = [];
@@ -794,7 +794,7 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
     (o.pasos || []).forEach(function (x, i) { if (!x) return; x.i = i; (x.ts ? conHora : sinHora).push(x); });
     conHora.sort(function (a, b) { return a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.i - b.i; });
     o.pasos = conHora.concat(sinHora).map(function (x) { delete x.i; return x; });
-    o.inicio = _adocDia(conHora.length ? conHora[0].ts : o.fecha);
+    o.inicio = _adocDia_(conHora.length ? conHora[0].ts : o.fecha);
     o.productos = {};
     (o.prod || []).forEach(function (x) { var r = renglones[x[1]][x[2]]; if (r && x[0] !== undefined && x[0] !== null) o.productos[String(x[0])] = r; });
     delete o.prod;
@@ -814,12 +814,12 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
   // «Usuario» es quien dice el rastro; «dueño», el del documento cuando el programa no dejó rastro.
   var pasoPedido = function (r, t, titulo, antes) {
     var c = rastro.P[r.RowID];
-    return c ? paso(t, titulo, c.fecha, (antes || '') + 'Usuario: ' + _adocUsr(ctx, c.usu), r.Num)
-      : paso(t, titulo, r.Fecha, (antes || '') + 'Dueño: ' + _adocUsr(ctx, r.Usu) + ' · sin rastro de creación', r.Num);
+    return c ? paso(t, titulo, c.fecha, (antes || '') + 'Usuario: ' + _adocUsr_(ctx, c.usu), r.Num)
+      : paso(t, titulo, r.Fecha, (antes || '') + 'Dueño: ' + _adocUsr_(ctx, r.Usu) + ' · sin rastro de creación', r.Num);
   };
   var pasoFactura = function (f, titulo, doc) {
     var x = factura[f];
-    return paso('ok', titulo, x ? x.fecha : '', x && x.usu ? 'Dueño: ' + _adocUsr(ctx, x.usu) : '', doc);
+    return paso('ok', titulo, x ? x.fecha : '', x && x.usu ? 'Dueño: ' + _adocUsr_(ctx, x.usu) : '', doc);
   };
   var pasoCorreccion = function (docs) {
     for (var i = 0; i < docs.length; i++) {
@@ -831,10 +831,10 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
   var sinCorregir = function () { return paso('mal', 'Sin corregir hasta hoy', '', 'No hay devolución ni nota de crédito'); };
   var quienPedido = function (r) {
     var c = rastro.P[r.RowID];
-    return c ? 'creado ' + _adocHora(c.fecha) + ' por ' + _adocUsr(ctx, c.usu) : 'fecha ' + _adocHora(r.Fecha) + ' · dueño ' + _adocUsr(ctx, r.Usu);
+    return c ? 'creado ' + _adocHora_(c.fecha) + ' por ' + _adocUsr_(ctx, c.usu) : 'fecha ' + _adocHora_(r.Fecha) + ' · dueño ' + _adocUsr_(ctx, r.Usu);
   };
   var cuandoPedido = function (r) { var c = rastro.P[r.RowID]; return c ? c.fecha : r.Fecha; };
-  var usuPedido = function (r) { var c = rastro.P[r.RowID]; return _adocUsr(ctx, c ? c.usu : r.Usu); };
+  var usuPedido = function (r) { var c = rastro.P[r.RowID]; return _adocUsr_(ctx, c ? c.usu : r.Usu); };
   var agrupar = function (filas, llave) {
     var g = {}, orden = [];
     filas.forEach(function (r) { var k = llave(r); if (k === null) return; if (!g[k]) { g[k] = []; orden.push(k); } g[k].push(r); });
@@ -852,7 +852,7 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
       var orden = g.slice().sort(function (a, b) { return a.Fecha < b.Fecha ? -1 : a.Fecha > b.Fecha ? 1 : a.RowID - b.RowID; });
       var tanda = [orden[0]];
       for (var i = 1; i <= orden.length; i++) {
-        if (i < orden.length && _adocT(orden[i].Fecha) - _adocT(orden[i - 1].Fecha) <= ADOC.SEG_GENERICO * 1000) { tanda.push(orden[i]); continue; }
+        if (i < orden.length && _adocT_(orden[i].Fecha) - _adocT_(orden[i - 1].Fecha) <= ADOC.SEG_GENERICO * 1000) { tanda.push(orden[i]); continue; }
         if (tanda.length > 1) salida.push(tanda);
         if (i < orden.length) tanda = [orden[i]];
       }
@@ -863,26 +863,26 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
 
   // D1 · pedidos gemelos, los dos con factura
   var candP = P.length;
-  var gruposP = agrupar(P, function (r) { var f = firma('P', r.RowID); return f.n ? r.Cli + '|' + _adocDia(r.Fecha) + '|' + f.clave : null; });
+  var gruposP = agrupar(P, function (r) { var f = firma('P', r.RowID); return f.n ? r.Cli + '|' + _adocDia_(r.Fecha) + '|' + f.clave : null; });
   gruposP.forEach(function (g) { candP -= g.length; });
   tandas(gruposP, generico.P).forEach(function (g) {
     g.forEach(function (r) { r.facturas = facturasDe[r.Doc] || []; r.cuando = cuandoPedido(r); });
     if (g.filter(function (r) { return r.facturas.length; }).length < 2) { fuera.pedidosGemelosSinDobleFactura += 1; return; }
     g.sort(function (a, b) { return a.cuando < b.cuando ? -1 : a.cuando > b.cuando ? 1 : a.RowID - b.RowID; });
-    var min = _adocMin(g[0].cuando, g[g.length - 1].cuando);
-    var todas = _adocUnicos([].concat.apply([], g.map(function (r) { return r.facturas; })));
+    var min = _adocMin_(g[0].cuando, g[g.length - 1].cuando);
+    var todas = _adocUnicos_([].concat.apply([], g.map(function (r) { return r.facturas; })));
     var misma = todas.some(function (f) { return g.every(function (r) { return r.facturas.indexOf(f) >= 0; }); });
     var corr = corrige(todas);
     var anuladas = todas.filter(anulada);
     // Los cobros que siguen en pie: pedidos con una factura viva que nada cubre. Con menos de dos, ya no hay duplicado.
     var enPie = g.filter(function (r) { return r.facturas.some(function (f) { return !anulada(f) && !cubierta(f); }); }).length;
-    var monto = g.slice(1).reduce(function (s, r) { return s + _adocNum(r.Neto); }, 0);
+    var monto = g.slice(1).reduce(function (s, r) { return s + _adocNum_(r.Neto); }, 0);
     var f0 = firma('P', g[0].RowID), tipo, estado, lectura;
     if (misma) { tipo = 'explicado'; estado = 'MISMA FACTURA'; lectura = 'Los pedidos salieron en la misma factura: no se cobró dos veces. Queda un pedido de más en el sistema.'; }
     else if (enPie < 2) { tipo = 'corregido'; estado = 'CORREGIDO'; lectura = 'Se facturaron por separado y ' + (anuladas.length ? 'una de las facturas se anuló' : 'una de las facturas tiene ' + corr + ' que la cubre') + ': el duplicado ya se corrigió.'; }
     else if (corr) { tipo = 'abierto'; estado = 'CORREGIDO EN PARTE'; lectura = 'Una de las facturas tiene ' + corr + ', pero por menos de lo facturado: el duplicado sigue sin corregir del todo.'; }
-    else if (min <= ADOC.MIN_PROBABLE) { tipo = 'abierto'; estado = 'PROBABLE SIN CORREGIR'; lectura = 'Creados con ' + _adocSeparacion(min) + ' de diferencia y facturados por separado, sin devolución ni nota de crédito: probable duplicado cobrado dos veces.'; }
-    else { tipo = 'abierto'; estado = 'A CONFIRMAR'; lectura = 'Creados con ' + _adocSeparacion(min) + ' de diferencia y facturados por separado, sin devolución ni nota de crédito: puede ser un segundo pedido de verdad.'; }
+    else if (min <= ADOC.MIN_PROBABLE) { tipo = 'abierto'; estado = 'PROBABLE SIN CORREGIR'; lectura = 'Creados con ' + _adocSeparacion_(min) + ' de diferencia y facturados por separado, sin devolución ni nota de crédito: probable duplicado cobrado dos veces.'; }
+    else { tipo = 'abierto'; estado = 'A CONFIRMAR'; lectura = 'Creados con ' + _adocSeparacion_(min) + ' de diferencia y facturados por separado, sin devolución ni nota de crédito: puede ser un segundo pedido de verdad.'; }
     if (generico.P[g[0].Cli]) lectura += notaGenerico;
     ctx.ids.C[g[0].Cli] = 1;
     var pasos = g.map(function (r, i) {
@@ -903,35 +903,35 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
       efe: misma ? null : { t: 'F', docs: [].concat.apply([], g.map(function (r) { return r.facturas.map(function (f) { return [f, 'Factura ' + f + ' (pedido ' + r.Num + ')']; }); })) },
       revisar: misma ? 'Cancelar el pedido que sobra.' : enPie < 2 ? 'Nada: ya se corrigió.' : corr ? 'Confirmar con ventas si falta devolver el resto.'
         : 'Confirmar con ventas si el cliente pidió dos veces o se le cobró doble.',
-      alerta: 'D1', fecha: _adocDia(g[0].Fecha), suc: g[0].Suc, quien: '{{C:' + g[0].Cli + '}}', docs: g.map(function (r) { return r.Num; }), monto: monto,
-      separacion: _adocSeparacion(min), usuarios: _adocUnicos(g.map(usuPedido)), tipo: tipo, estado: estado, lectura: lectura,
-      contenido: f0.n + ' renglones: ' + _adocContenido(f0, 3, ctx),
+      alerta: 'D1', fecha: _adocDia_(g[0].Fecha), suc: g[0].Suc, quien: '{{C:' + g[0].Cli + '}}', docs: g.map(function (r) { return r.Num; }), monto: monto,
+      separacion: _adocSeparacion_(min), usuarios: _adocUnicos_(g.map(usuPedido)), tipo: tipo, estado: estado, lectura: lectura,
+      contenido: f0.n + ' renglones: ' + _adocContenido_(f0, 3, ctx),
       detalle: g.map(function (r) { return 'Pedido ' + r.Num + ' (suc. ' + r.Suc + ') · ' + quienPedido(r) + ' · ' + (r.Estado || 'sin estado') + ' · factura ' + (r.facturas.join(', ') || '—'); })
     });
   });
   fuera.coincidenciaDeSuma += Math.max(0, candP);
 
   // D3 · facturas gemelas
-  tandas(agrupar(Fa, function (r) { var f = firma('F', r.RowID); return f.n ? r.Cli + '|' + _adocDia(r.Fecha) + '|' + f.clave : null; }), generico.F).forEach(function (g) {
+  tandas(agrupar(Fa, function (r) { var f = firma('F', r.RowID); return f.n ? r.Cli + '|' + _adocDia_(r.Fecha) + '|' + f.clave : null; }), generico.F).forEach(function (g) {
     g.sort(function (a, b) { return a.Fecha < b.Fecha ? -1 : a.Fecha > b.Fecha ? 1 : a.RowID - b.RowID; });
-    var min = _adocMin(g[0].Fecha, g[g.length - 1].Fecha);
+    var min = _adocMin_(g[0].Fecha, g[g.length - 1].Fecha);
     var corr = corrige(g.map(function (r) { return r.Doc; }));
     var peds = g.map(function (r) { return r.Ped; }).filter(function (p) { return p && p !== '0'; });
-    var monto = g.slice(1).reduce(function (s, r) { return s + _adocNum(r.Neto); }, 0);
+    var monto = g.slice(1).reduce(function (s, r) { return s + _adocNum_(r.Neto); }, 0);
     var f0 = firma('F', g[0].RowID), tipo, estado, lectura;
     // Las facturas que siguen en pie sin nada que las cubra. Con menos de dos, ya no hay duplicado.
     var enPie = g.filter(function (r) { return !cubierta(r.Doc); }).length;
     if (enPie < 2) { tipo = 'corregido'; estado = 'CORREGIDO'; lectura = 'Una de las facturas tiene ' + corr + ' que la cubre: duplicado ya corregido.'; }
     else if (corr) { tipo = 'abierto'; estado = 'CORREGIDO EN PARTE'; lectura = 'Una de las facturas tiene ' + corr + ', pero por menos de lo facturado: el duplicado sigue sin corregir del todo.'; }
-    else if (peds.length === g.length && _adocUnicos(peds).length === g.length) { tipo = 'explicado'; estado = 'NACIÓ EN LOS PEDIDOS'; lectura = 'Cada factura sale de un pedido distinto (' + peds.join(', ') + '): el duplicado nació en los pedidos y se cuenta ahí (D1).'; }
-    else if (min <= ADOC.MIN_PROBABLE) { tipo = 'abierto'; estado = 'PROBABLE SIN CORREGIR'; lectura = 'Hechas con ' + _adocSeparacion(min) + ' de diferencia, sin devolución ni nota de crédito: probable doble facturación.'; }
-    else { tipo = 'abierto'; estado = 'A CONFIRMAR'; lectura = 'Hechas con ' + _adocSeparacion(min) + ' de diferencia, sin devolución ni nota de crédito: puede ser otra compra igual.'; }
+    else if (peds.length === g.length && _adocUnicos_(peds).length === g.length) { tipo = 'explicado'; estado = 'NACIÓ EN LOS PEDIDOS'; lectura = 'Cada factura sale de un pedido distinto (' + peds.join(', ') + '): el duplicado nació en los pedidos y se cuenta ahí (D1).'; }
+    else if (min <= ADOC.MIN_PROBABLE) { tipo = 'abierto'; estado = 'PROBABLE SIN CORREGIR'; lectura = 'Hechas con ' + _adocSeparacion_(min) + ' de diferencia, sin devolución ni nota de crédito: probable doble facturación.'; }
+    else { tipo = 'abierto'; estado = 'A CONFIRMAR'; lectura = 'Hechas con ' + _adocSeparacion_(min) + ' de diferencia, sin devolución ni nota de crédito: puede ser otra compra igual.'; }
     if (generico.F[g[0].Cli]) lectura += notaGenerico;
     ctx.ids.C[g[0].Cli] = 1;
     var deLosPedidos = estado === 'NACIÓ EN LOS PEDIDOS';
     var pasos = g.map(function (r, i) {
       return paso(i ? 'det' : 'ok', 'Factura ' + r.Doc + (i ? ', idéntica' : ''), r.Fecha,
-        (i ? 'Mismo cliente, mismos productos y cantidades. ' : '') + 'Dueño: ' + _adocUsr(ctx, r.Usu) + (r.Ped && r.Ped !== '0' ? ' · del pedido ' + r.Ped : ' · directa'), r.Doc);
+        (i ? 'Mismo cliente, mismos productos y cantidades. ' : '') + 'Dueño: ' + _adocUsr_(ctx, r.Usu) + (r.Ped && r.Ped !== '0' ? ' · del pedido ' + r.Ped : ' · directa'), r.Doc);
     });
     if (corr) pasos.push(pasoCorreccion(g.map(function (r) { return r.Doc; })));
     if (corr && enPie >= 2) pasos.push(noCubre());
@@ -941,25 +941,25 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
       efe: deLosPedidos ? null : { t: 'F', docs: g.map(function (r) { return [r.Doc, 'Factura ' + r.Doc + (r.Ped && r.Ped !== '0' ? ' (pedido ' + r.Ped + ')' : '')]; }) },
       revisar: enPie < 2 ? 'Nada: ya se corrigió.' : corr ? 'Confirmar con ventas si falta devolver el resto.' : deLosPedidos ? 'Se revisa en el caso de los pedidos.'
         : 'Confirmar si fue otra compra igual o una doble facturación.',
-      alerta: 'D3', fecha: _adocDia(g[0].Fecha), suc: g[0].Suc, quien: '{{C:' + g[0].Cli + '}}', docs: g.map(function (r) { return r.Doc; }), monto: monto,
-      separacion: _adocSeparacion(min), usuarios: _adocUnicos(g.map(function (r) { return _adocUsr(ctx, r.Usu); })), tipo: tipo, estado: estado, lectura: lectura,
-      contenido: f0.n + ' renglones: ' + _adocContenido(f0, 3, ctx),
-      detalle: g.map(function (r) { return 'Factura ' + r.Doc + ' (suc. ' + r.Suc + ') · fecha ' + _adocHora(r.Fecha) + ' · dueño ' + _adocUsr(ctx, r.Usu) + ' · ' + (r.Ped && r.Ped !== '0' ? 'del pedido ' + r.Ped : 'directa'); })
+      alerta: 'D3', fecha: _adocDia_(g[0].Fecha), suc: g[0].Suc, quien: '{{C:' + g[0].Cli + '}}', docs: g.map(function (r) { return r.Doc; }), monto: monto,
+      separacion: _adocSeparacion_(min), usuarios: _adocUnicos_(g.map(function (r) { return _adocUsr_(ctx, r.Usu); })), tipo: tipo, estado: estado, lectura: lectura,
+      contenido: f0.n + ' renglones: ' + _adocContenido_(f0, 3, ctx),
+      detalle: g.map(function (r) { return 'Factura ' + r.Doc + ' (suc. ' + r.Suc + ') · fecha ' + _adocHora_(r.Fecha) + ' · dueño ' + _adocUsr_(ctx, r.Usu) + ' · ' + (r.Ped && r.Ped !== '0' ? 'del pedido ' + r.Ped : 'directa'); })
     });
   });
 
   // D4 y R4 · transacciones de inventario
   var tx = X.map(function (r) {
     var f = firma('X', r.RowID), c = rastro.X[r.RowID];
-    return { r: r, id: parseInt(r.RowID, 10), clase: parseInt(r.Clase, 10), dia: _adocDia(r.Fecha), f: f, costo: _adocNum(r.Costo), creado: c ? c.fecha : '', creo: c ? c.usu : '' };
+    return { r: r, id: parseInt(r.RowID, 10), clase: parseInt(r.Clase, 10), dia: _adocDia_(r.Fecha), f: f, costo: _adocNum_(r.Costo), creado: c ? c.fecha : '', creo: c ? c.usu : '' };
   }).filter(function (x) { return x.f.n > 0; }).sort(function (a, b) { return a.id - b.id; });
   var lineaTx = function (x) {
-    return 'Transacción ' + x.r.Num + ' (suc. ' + x.r.Suc + ') · fecha ' + _adocFechaCorta(x.r.Fecha) + ' · ' +
-      (x.creado ? 'creada ' + _adocHora(x.creado) + ' por ' + _adocUsr(ctx, x.creo) : 'sin rastro de creación') + ' · ' + (x.r.Estado || 'sin estado') + ' · «' +
+    return 'Transacción ' + x.r.Num + ' (suc. ' + x.r.Suc + ') · fecha ' + _adocFechaCorta_(x.r.Fecha) + ' · ' +
+      (x.creado ? 'creada ' + _adocHora_(x.creado) + ' por ' + _adocUsr_(ctx, x.creo) : 'sin rastro de creación') + ' · ' + (x.r.Estado || 'sin estado') + ' · «' +
       (String(x.r.Obs || '').substring(0, ADOC.MAX_OBS) || 'sin observación') + '»';
   };
   var pasoTx = function (x, t, titulo, antes) {
-    return paso(t, titulo, x.creado || x.r.Fecha, (antes || '') + (x.creado ? 'Usuario: ' + _adocUsr(ctx, x.creo) : 'Sin rastro de creación') +
+    return paso(t, titulo, x.creado || x.r.Fecha, (antes || '') + (x.creado ? 'Usuario: ' + _adocUsr_(ctx, x.creo) : 'Sin rastro de creación') +
       ' · «' + (String(x.r.Obs || '').substring(0, ADOC.MAX_OBS) || 'sin observación') + '»', x.r.Num);
   };
   var porGemela = {}, porArticulos = {};
@@ -970,11 +970,11 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
   Object.keys(porGemela).forEach(function (k) {
     var g = porGemela[k];
     for (var i = 0; i < g.length; i++) for (var j = i + 1; j < g.length; j++) {
-      var a = g[i], b = g[j], dias = Math.abs(_adocDias(a.dia, b.dia));
+      var a = g[i], b = g[j], dias = Math.abs(_adocDias_(a.dia, b.dia));
       if (dias > ADOC.DIAS_INVENTARIO || !(enRango(a.dia) || enRango(b.dia))) continue;
       if (a.clase === ADOC.CLASE_DECIMALES) { fuera.decimales += 1; continue; }
       var contraria = ADOC.CONTRARIA[a.clase];
-      var reverso = contraria ? (porGemela[contraria + '|' + a.f.clave] || []).filter(function (c) { return Math.abs(_adocDias(a.dia, c.dia)) <= ADOC.DIAS_REVERSO; })[0] : null;
+      var reverso = contraria ? (porGemela[contraria + '|' + a.f.clave] || []).filter(function (c) { return Math.abs(_adocDias_(a.dia, c.dia)) <= ADOC.DIAS_REVERSO; })[0] : null;
       var tipo, estado, lectura;
       if (ADOC.ENTRE_EMPRESAS[a.clase]) { tipo = 'explicado'; estado = 'TRASLADO REPETIDO'; lectura = 'Es un traslado entre empresas: se repite el mismo surtido a los ' + dias + ' días. Probable legítimo; su pareo está en el reporte de traslados.'; }
       else if (reverso) { tipo = 'corregido'; estado = 'YA REVERSADA'; lectura = 'Existe una transacción contraria con el mismo contenido (la ' + reverso.r.Num + '): una de las dos ya se reversó.'; }
@@ -993,8 +993,8 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
         efe: entreEmpresas ? null : { t: 'X', docs: [a, b].map(function (x) { return [String(x.r.RowID), 'Transacción ' + x.r.Num]; }) },
         revisar: entreEmpresas ? 'Ver su pareo en el reporte de traslados.' : reverso ? 'Nada: una ya se deshizo.' : 'Leer la observación y confirmar si son dos movimientos de verdad.',
         alerta: 'D4', fecha: b.dia, suc: a.r.Suc, quien: '{{K:' + a.clase + '}}', docs: [a.r.Num, b.r.Num], monto: a.costo, separacion: dias + ' días',
-        usuarios: _adocUnicos([a, b].map(function (x) { return x.creado ? _adocUsr(ctx, x.creo) : ''; })), tipo: tipo, estado: estado, lectura: lectura,
-        contenido: a.f.n + ' renglones: ' + _adocContenido(a.f, 3, ctx), detalle: [lineaTx(a), lineaTx(b)]
+        usuarios: _adocUnicos_([a, b].map(function (x) { return x.creado ? _adocUsr_(ctx, x.creo) : ''; })), tipo: tipo, estado: estado, lectura: lectura,
+        contenido: a.f.n + ' renglones: ' + _adocContenido_(a.f, 3, ctx), detalle: [lineaTx(a), lineaTx(b)]
       });
     }
   });
@@ -1003,21 +1003,21 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
     for (var i = 0; i < g.length; i++) for (var j = i + 1; j < g.length; j++) {
       var a = g[i], b = g[j];
       if (b.clase !== ADOC.CONTRARIA[a.clase] || a.f.clave === b.f.clave) continue;
-      if (Math.abs(_adocDias(a.dia, b.dia)) > ADOC.DIAS_REVERSO_DISTINTO || !(enRango(a.dia) || enRango(b.dia))) continue;
+      if (Math.abs(_adocDias_(a.dia, b.dia)) > ADOC.DIAS_REVERSO_DISTINTO || !(enRango(a.dia) || enRango(b.dia))) continue;
       var distintos = Object.keys(a.f.pares).filter(function (x) { return a.f.pares[x] !== b.f.pares[x]; });
       distintos.slice(0, 4).forEach(function (x) { ctx.ids.A[x] = 1; });
       ctx.ids.K[a.clase] = 1; ctx.ids.K[b.clase] = 1;
       caso({
         pasos: [pasoTx(a, 'ok', 'Transacción ' + a.r.Num + ' creada'), pasoTx(b, 'ok', 'Transacción ' + b.r.Num + ', la contraria'),
-          paso('mal', 'Las cantidades no cuadran', '', distintos.slice(0, 3).map(function (x) { return '{{A:' + x + '}}: ' + _adocCant(a.f.pares[x]) + ' contra ' + _adocCant(b.f.pares[x]); }).join('; ') +
+          paso('mal', 'Las cantidades no cuadran', '', distintos.slice(0, 3).map(function (x) { return '{{A:' + x + '}}: ' + _adocCant_(a.f.pares[x]) + ' contra ' + _adocCant_(b.f.pares[x]); }).join('; ') +
             (distintos.length > 3 ? ' … y ' + (distintos.length - 3) + ' más' : ''))],
         prod: [a, b].map(function (x) { return [x.r.Num, 'X', x.r.RowID]; }), propios: propiosDe([a, b]),
         revisar: 'Confirmar con inventario si el reverso debía ser por la misma cantidad.',
         alerta: 'R4', fecha: b.dia, suc: a.r.Suc, quien: '{{K:' + a.clase + '}} y {{K:' + b.clase + '}}', docs: [a.r.Num, b.r.Num], monto: Math.abs(a.costo - b.costo),
-        separacion: Math.abs(_adocDias(a.dia, b.dia)) + ' días', usuarios: _adocUnicos([a, b].map(function (x) { return x.creado ? _adocUsr(ctx, x.creo) : ''; })),
+        separacion: Math.abs(_adocDias_(a.dia, b.dia)) + ' días', usuarios: _adocUnicos_([a, b].map(function (x) { return x.creado ? _adocUsr_(ctx, x.creo) : ''; })),
         tipo: 'abierto', estado: 'A CONFIRMAR',
         lectura: 'El mismo surtido en sentido contrario con otra cantidad: puede ser un reverso mal hecho o dos ajustes independientes del mismo conteo.',
-        contenido: 'No cuadra: ' + distintos.slice(0, 4).map(function (x) { return '{{A:' + x + '}}: ' + _adocCant(a.f.pares[x]) + ' contra ' + _adocCant(b.f.pares[x]); }).join('; ') +
+        contenido: 'No cuadra: ' + distintos.slice(0, 4).map(function (x) { return '{{A:' + x + '}}: ' + _adocCant_(a.f.pares[x]) + ' contra ' + _adocCant_(b.f.pares[x]); }).join('; ') +
           (distintos.length > 4 ? ' … y ' + (distintos.length - 4) + ' más' : ''),
         detalle: [lineaTx(a), lineaTx(b)]
       });
@@ -1031,16 +1031,16 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
     var iguales = fs[0].n > 0 && fs.every(function (f) { return f.clave === fs[0].clave; });
     var comun = fs.every(function (f) { return f.n; }) ? Object.keys(fs[0].pares).filter(function (a) { return fs.every(function (f) { return f.pares[a] !== undefined; }); }) : [];
     var tipo, estado, lectura, monto;
-    if (iguales) { tipo = 'abierto'; estado = 'MISMO CONTENIDO'; monto = g.slice(1).reduce(function (s, r) { return s + _adocNum(r.Neto); }, 0); lectura = 'Mismo comprobante y mismo contenido: probable recepción registrada dos veces.'; }
-    else if (comun.length) { tipo = 'abierto'; estado = 'COMPARTEN ARTÍCULOS'; monto = Math.min.apply(null, g.map(function (r) { return _adocNum(r.Neto); })); lectura = 'Mismo comprobante, contenidos distintos con ' + comun.length + ' artículos en común: puede ser la factura repartida en dos entradas, o una corrección. Se confirma con la factura.'; }
-    else { tipo = 'explicado'; estado = 'FACTURA REPARTIDA'; monto = g.reduce(function (s, r) { return s + _adocNum(r.Neto); }, 0); lectura = 'Mismo comprobante y artículos distintos: una factura repartida en dos recepciones, o un comprobante mal tecleado.'; }
+    if (iguales) { tipo = 'abierto'; estado = 'MISMO CONTENIDO'; monto = g.slice(1).reduce(function (s, r) { return s + _adocNum_(r.Neto); }, 0); lectura = 'Mismo comprobante y mismo contenido: probable recepción registrada dos veces.'; }
+    else if (comun.length) { tipo = 'abierto'; estado = 'COMPARTEN ARTÍCULOS'; monto = Math.min.apply(null, g.map(function (r) { return _adocNum_(r.Neto); })); lectura = 'Mismo comprobante, contenidos distintos con ' + comun.length + ' artículos en común: puede ser la factura repartida en dos entradas, o una corrección. Se confirma con la factura.'; }
+    else { tipo = 'explicado'; estado = 'FACTURA REPARTIDA'; monto = g.reduce(function (s, r) { return s + _adocNum_(r.Neto); }, 0); lectura = 'Mismo comprobante y artículos distintos: una factura repartida en dos recepciones, o un comprobante mal tecleado.'; }
     var ultima = g.map(function (r) { return r.Fecha; }).sort().pop();
     ctx.ids.P[g[0].Prov] = 1;
     var enOrden = g.map(function (r) { var c = rastro.R[r.RowID]; return { r: r, c: c, ts: c ? c.fecha : r.Fecha }; })
       .sort(function (a, b) { return a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : parseInt(a.r.Num, 10) - parseInt(b.r.Num, 10); });
     var pasos = enOrden.map(function (x, i) {
       return paso(i ? 'det' : 'ok', 'Recepción ' + x.r.Num + (i ? ' con el mismo comprobante' : ' creada'), x.ts,
-        (x.c ? 'Usuario: ' + _adocUsr(ctx, x.c.usu) : 'Sin rastro de creación') + ' · factura ' + (x.r.Fac || '—'), x.r.Num);
+        (x.c ? 'Usuario: ' + _adocUsr_(ctx, x.c.usu) : 'Sin rastro de creación') + ' · factura ' + (x.r.Fac || '—'), x.r.Num);
     });
     // Un comprobante que se repite en decenas de recepciones no cabe en una ventana ni hace falta: las tres primeras, las
     // dos últimas y cuántas hay en medio.
@@ -1058,26 +1058,26 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
       // tabla se enseña, pero no se juzga.
       efe: tipo === 'explicado' ? null : { t: 'R', docs: g.map(function (r) { return [String(r.RowID), 'Recepción ' + r.Num]; }), soloInfo: !iguales },
       revisar: iguales ? 'Confirmar con Compras si la mercancía entró una sola vez.' : comun.length ? 'Comparar las dos recepciones con la factura del proveedor.' : 'Nada si la factura llegó en dos partes.',
-      alerta: 'D5', fecha: _adocDia(ultima), suc: g[0].Suc, quien: '{{P:' + g[0].Prov + '}}', docs: g.map(function (r) { return r.Num; }), monto: monto,
-      separacion: Math.abs(_adocDias(g[0].Fecha, g[g.length - 1].Fecha)) + ' días', usuarios: [], tipo: tipo, estado: estado, lectura: lectura,
+      alerta: 'D5', fecha: _adocDia_(ultima), suc: g[0].Suc, quien: '{{P:' + g[0].Prov + '}}', docs: g.map(function (r) { return r.Num; }), monto: monto,
+      separacion: Math.abs(_adocDias_(g[0].Fecha, g[g.length - 1].Fecha)) + ' días', usuarios: [], tipo: tipo, estado: estado, lectura: lectura,
       contenido: 'Comprobante ' + g[0].NCF,
       detalle: g.map(function (r, i) {
-        return 'Recepción ' + r.Num + ' (suc. ' + r.Suc + ') · ' + _adocFechaCorta(r.Fecha) + ' · factura ' + (r.Fac || '—') + (r.FechaFac ? ' del ' + _adocHora(r.FechaFac) : '') +
-          ' · orden ' + (parseInt(r.Orden, 10) || '—') + ' · ' + fs[i].n + ' renglones: ' + _adocContenido(fs[i], 2, ctx);
+        return 'Recepción ' + r.Num + ' (suc. ' + r.Suc + ') · ' + _adocFechaCorta_(r.Fecha) + ' · factura ' + (r.Fac || '—') + (r.FechaFac ? ' del ' + _adocHora_(r.FechaFac) : '') +
+          ' · orden ' + (parseInt(r.Orden, 10) || '—') + ' · ' + fs[i].n + ' renglones: ' + _adocContenido_(fs[i], 2, ctx);
       })
     });
   });
 
   // M1 · recepciones reescritas
   var hayAut = function (fecha) {
-    var t = _adocT(fecha), a = t - ADOC.MIN_AUT_ANTES * 60000, b = t + ADOC.MIN_AUT_DESPUES * 60000;
+    var t = _adocT_(fecha), a = t - ADOC.MIN_AUT_ANTES * 60000, b = t + ADOC.MIN_AUT_DESPUES * 60000;
     for (var i = 0; i < aut.length; i++) { if (aut[i] > b) return false; if (aut[i] >= a) return true; }
     return false;
   };
   listaM.forEach(function (x) {
     var r = x.cab, f = firma('R', r.RowID), ult = x.mods[x.mods.length - 1];
-    var dias = (_adocT(ult.fecha) - _adocT(x.creada)) / 86400000;
-    var reescrito = !!r.DetMod && _adocT(r.DetMod) - _adocT(x.creada) >= 86400000;
+    var dias = (_adocT_(ult.fecha) - _adocT_(x.creada)) / 86400000;
+    var reescrito = !!r.DetMod && _adocT_(r.DetMod) - _adocT_(x.creada) >= 86400000;
     var otro = x.mods.some(function (m) { return parseInt(m.usu, 10) !== parseInt(x.creo, 10); });
     var auts = x.mods.map(function (m) { return hayAut(m.fecha); });
     var sinAut = !auts.some(function (a) { return a; });
@@ -1086,26 +1086,26 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
     if (sinAut) motivos.push('sin autorización cerca');
     if (otro) motivos.push('por otro usuario');
     ctx.ids.P[r.Prov] = 1;
-    var pasos = [paso('ok', 'Recepción ' + r.Num + ' creada', x.creada, 'Usuario: ' + _adocUsr(ctx, x.creo), r.Num)].concat(x.mods.map(function (m, i) {
+    var pasos = [paso('ok', 'Recepción ' + r.Num + ' creada', x.creada, 'Usuario: ' + _adocUsr_(ctx, x.creo), r.Num)].concat(x.mods.map(function (m, i) {
       var ultima = i === x.mods.length - 1;
       return paso('anu', ultima && reescrito ? 'Renglones vueltos a escribir' : ultima ? 'Encabezado modificado' : 'Recepción modificada', m.fecha,
-        Math.round((_adocT(m.fecha) - _adocT(x.creada)) / 86400000) + ' días después. Usuario: ' + _adocUsr(ctx, m.usu) + (auts[i] ? ' · con autorización' : ''), r.Num);
+        Math.round((_adocT_(m.fecha) - _adocT_(x.creada)) / 86400000) + ' días después. Usuario: ' + _adocUsr_(ctx, m.usu) + (auts[i] ? ' · con autorización' : ''), r.Num);
     }));
     if (sinAut) pasos.push(paso('mal', 'Sin autorización cerca', '', 'Nadie abrió «Recepción de mercancía» en esos minutos'));
     pasos.push(paso('nada', 'Qué cambió', '', 'El SIC no guarda lo que traía antes'));
     caso({
       pasos: pasos, prod: [[r.Num, 'R', r.RowID]],
       revisar: 'Preguntar a Compras qué se cambió y por qué.',
-      alerta: 'M1', fecha: _adocDia(ult.fecha), suc: r.Suc, quien: '{{P:' + r.Prov + '}}', docs: [r.Num], monto: _adocNum(r.Neto), separacion: Math.round(dias) + ' días',
-      usuarios: _adocUnicos([_adocUsr(ctx, x.creo)].concat(x.mods.map(function (m) { return _adocUsr(ctx, m.usu); }))),
+      alerta: 'M1', fecha: _adocDia_(ult.fecha), suc: r.Suc, quien: '{{P:' + r.Prov + '}}', docs: [r.Num], monto: _adocNum_(r.Neto), separacion: Math.round(dias) + ' días',
+      usuarios: _adocUnicos_([_adocUsr_(ctx, x.creo)].concat(x.mods.map(function (m) { return _adocUsr_(ctx, m.usu); }))),
       tipo: grave ? 'CRÍTICO' : 'OBSERVACIÓN', estado: reescrito ? 'RENGLONES REESCRITOS' : 'SOLO EL ENCABEZADO',
       lectura: (reescrito ? 'Los renglones se volvieron a escribir ' : 'Se modificó el encabezado ') + Math.round(dias) + ' días después de creada' +
         (motivos.length ? ', ' + motivos.join(' y ') : '') + '. Qué cambió no se puede saber con el SIC: se confirma con Compras.',
-      contenido: 'Hoy trae ' + f.n + ' renglones: ' + _adocContenido(f, 2, ctx),
-      detalle: ['Recepción ' + r.Num + ' (suc. ' + r.Suc + ') · creada ' + _adocHora(x.creada) + ' por ' + _adocUsr(ctx, x.creo) + ' · factura ' + (r.Fac || '—') +
+      contenido: 'Hoy trae ' + f.n + ' renglones: ' + _adocContenido_(f, 2, ctx),
+      detalle: ['Recepción ' + r.Num + ' (suc. ' + r.Suc + ') · creada ' + _adocHora_(x.creada) + ' por ' + _adocUsr_(ctx, x.creo) + ' · factura ' + (r.Fac || '—') +
         ' · comprobante ' + (r.NCF || '—') + ' · orden ' + (parseInt(r.Orden, 10) || '—')]
         .concat(x.mods.map(function (m, i) {
-          return 'Modificada ' + _adocHora(m.fecha) + ' por ' + _adocUsr(ctx, m.usu) + ' (' + Math.round((_adocT(m.fecha) - _adocT(x.creada)) / 86400000) + ' días después) · ' +
+          return 'Modificada ' + _adocHora_(m.fecha) + ' por ' + _adocUsr_(ctx, m.usu) + ' (' + Math.round((_adocT_(m.fecha) - _adocT_(x.creada)) / 86400000) + ' días después) · ' +
             (auts[i] ? 'con autorización «Recepción de mercancía» a menos de ' + ADOC.MIN_AUT_ANTES + ' min' : 'sin autorización cerca');
         }))
     });
@@ -1116,26 +1116,26 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
     agrupar(g0, function (r) { var f = firma('V', r.RowID); return f.n ? f.clave : null; }).forEach(function (g) {
       if (!g.some(function (r) { return enRango(r.Fecha); })) return;
       g.sort(function (a, b) { return a.Fecha < b.Fecha ? -1 : a.Fecha > b.Fecha ? 1 : a.RowID - b.RowID; });
-      var min = _adocMin(g[0].Fecha, g[g.length - 1].Fecha);
-      var total = g.reduce(function (s, r) { return s + _adocNum(r.Neto); }, 0);
+      var min = _adocMin_(g[0].Fecha, g[g.length - 1].Fecha);
+      var total = g.reduce(function (s, r) { return s + _adocNum_(r.Neto); }, 0);
       var fac = factura[g[0].DocFac], f0 = firma('V', g[0].RowID);
       var deMas = !!fac && fac.neto > 0 && total > fac.neto + 1;
       var pasos = (fac ? [pasoFactura(g[0].DocFac, 'Factura ' + g[0].DocFac, '')] : []).concat(g.map(function (r, i) {
         return paso(i ? 'det' : 'ok', 'Devolución ' + r.Doc + (i ? ', idéntica' : ''), r.Fecha,
-          (i ? 'Misma factura, mismos productos y cantidades. ' : '') + 'Dueño: ' + _adocUsr(ctx, r.Usu), r.Doc);
+          (i ? 'Misma factura, mismos productos y cantidades. ' : '') + 'Dueño: ' + _adocUsr_(ctx, r.Usu), r.Doc);
       }));
       pasos.push(deMas ? paso('mal', 'Suman más que la factura', '', 'Se devolvió más de lo facturado') : paso('det', 'Caben dentro de lo facturado', '', 'Puede ser una devolución en dos partes'));
       caso({
         pasos: pasos, prod: prodDe('V', g, 'Doc'),
         efe: { t: 'V', docs: g.map(function (r) { return [r.Doc, 'Devolución ' + r.Doc]; }) },
         revisar: deMas ? 'Confirmar con ventas cuánto se devolvió de verdad.' : 'Confirmar si fue una devolución en dos partes.',
-        alerta: 'D7', fecha: _adocDia(g[g.length - 1].Fecha), suc: g[0].Suc, quien: 'Factura ' + g[0].DocFac, docs: g.map(function (r) { return r.Doc; }),
-        monto: g.slice(1).reduce(function (s, r) { return s + _adocNum(r.Neto); }, 0), separacion: _adocSeparacion(min),
-        usuarios: _adocUnicos(g.map(function (r) { return _adocUsr(ctx, r.Usu); })), tipo: 'abierto', estado: deMas ? 'DEVUELTO DE MÁS' : 'A CONFIRMAR',
+        alerta: 'D7', fecha: _adocDia_(g[g.length - 1].Fecha), suc: g[0].Suc, quien: 'Factura ' + g[0].DocFac, docs: g.map(function (r) { return r.Doc; }),
+        monto: g.slice(1).reduce(function (s, r) { return s + _adocNum_(r.Neto); }, 0), separacion: _adocSeparacion_(min),
+        usuarios: _adocUnicos_(g.map(function (r) { return _adocUsr_(ctx, r.Usu); })), tipo: 'abierto', estado: deMas ? 'DEVUELTO DE MÁS' : 'A CONFIRMAR',
         lectura: deMas ? 'Las devoluciones suman más que la factura: se devolvió más de lo facturado.'
-          : 'Dos devoluciones iguales de la misma factura con ' + _adocSeparacion(min) + ' de diferencia. Caben dentro de lo facturado: puede ser una devolución en dos partes.',
-        contenido: f0.n + ' renglones: ' + _adocContenido(f0, 3, ctx),
-        detalle: g.map(function (r) { return 'Devolución ' + r.Doc + ' (suc. ' + r.Suc + ') · fecha ' + _adocHora(r.Fecha) + ' · dueño ' + _adocUsr(ctx, r.Usu); })
+          : 'Dos devoluciones iguales de la misma factura con ' + _adocSeparacion_(min) + ' de diferencia. Caben dentro de lo facturado: puede ser una devolución en dos partes.',
+        contenido: f0.n + ' renglones: ' + _adocContenido_(f0, 3, ctx),
+        detalle: g.map(function (r) { return 'Devolución ' + r.Doc + ' (suc. ' + r.Suc + ') · fecha ' + _adocHora_(r.Fecha) + ' · dueño ' + _adocUsr_(ctx, r.Usu); })
       });
     });
   });
@@ -1144,10 +1144,10 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
   var cancelados = { total: 0, nacieron: 0, despues: 0, sinRastro: 0, conDespacho: 0 };
   Object.keys(cancelado).forEach(function (k) {
     var c = cancelado[k], r = c.cab, cr = rastro.P[r.RowID];
-    var nacio = !!cr && !!r.Modificado && Math.abs(_adocT(r.Modificado) - _adocT(cr.fecha)) <= ADOC.SEG_NACIO_CANCELADO * 1000;
+    var nacio = !!cr && !!r.Modificado && Math.abs(_adocT_(r.Modificado) - _adocT_(cr.fecha)) <= ADOC.SEG_NACIO_CANCELADO * 1000;
     cancelados.total += 1;
     if (!cr) cancelados.sinRastro += 1; else if (nacio) cancelados.nacieron += 1; else cancelados.despues += 1;
-    var lineaC = 'Cancelado ' + r.Num + ' (suc. ' + r.Suc + ') · ' + quienPedido(r) + (r.Modificado ? ' · último cambio ' + _adocHora(r.Modificado) : '') + ' · ' + c.n + ' renglones' +
+    var lineaC = 'Cancelado ' + r.Num + ' (suc. ' + r.Suc + ') · ' + quienPedido(r) + (r.Modificado ? ' · último cambio ' + _adocHora_(r.Modificado) : '') + ' · ' + c.n + ' renglones' +
       (nacio ? ' · nació cancelado (borrador)' : '');
     var lineaV = function (v) {
       var fs = facturasDe[v.Doc] || [];
@@ -1170,34 +1170,34 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
       cancelados.conDespacho += 1;
       ctx.ids.C[r.Cli] = 1;
       caso({
-        pasos: [creado(), paso('ok', 'Orden de despacho', od.Inicio || '', od.Confirmada ? 'Confirmada el ' + _adocHora(od.Confirmada) : 'Sin confirmar', r.Num), seCancelo()],
+        pasos: [creado(), paso('ok', 'Orden de despacho', od.Inicio || '', od.Confirmada ? 'Confirmada el ' + _adocHora_(od.Confirmada) : 'Sin confirmar', r.Num), seCancelo()],
         prod: [[r.Num, 'P', r.RowID]],
         revisar: 'Preguntar al almacén si llegó a preparar el pedido.',
-        alerta: 'A1', fecha: _adocDia(r.Fecha), suc: r.Suc, quien: '{{C:' + r.Cli + '}}', docs: [r.Num], monto: _adocNum(r.Neto), separacion: '', usuarios: [usuPedido(r)],
+        alerta: 'A1', fecha: _adocDia_(r.Fecha), suc: r.Suc, quien: '{{C:' + r.Cli + '}}', docs: [r.Num], monto: _adocNum_(r.Neto), separacion: '', usuarios: [usuPedido(r)],
         tipo: 'OBSERVACIÓN', estado: 'CON ORDEN DE DESPACHO',
         lectura: 'El pedido se canceló cuando ya tenía orden de despacho' + (od.Confirmada ? ' confirmada' : '') + ': el almacén pudo haberlo preparado. El SIC no guarda quién lo canceló ni por qué.',
         contenido: '',
-        detalle: [lineaC, 'Orden de despacho ' + (od.EstadoOD || 'sin estado') + ' · inicio ' + _adocHora(od.Inicio) + (od.Confirmada ? ' · confirmada ' + _adocHora(od.Confirmada) : '') +
-          (od.Facturada ? ' · facturada ' + _adocHora(od.Facturada) : '')]
+        detalle: [lineaC, 'Orden de despacho ' + (od.EstadoOD || 'sin estado') + ' · inicio ' + _adocHora_(od.Inicio) + (od.Confirmada ? ' · confirmada ' + _adocHora_(od.Confirmada) : '') +
+          (od.Facturada ? ' · facturada ' + _adocHora_(od.Facturada) : '')]
       });
     }
     var fc = firma('P', r.RowID);
     if (c.mejor && c.mejor.ja >= ADOC.PARECIDO && fc.n) {
       var v = c.mejor.v, fv = firma('P', v.rv);
       var igual = fv.n > 0 && fc.clave === fv.clave;
-      var cambio = _adocNum(v.Neto) - _adocNum(r.Neto);
+      var cambio = _adocNum_(v.Neto) - _adocNum_(r.Neto);
       var otroUsu = usuPedido(r) !== usuPedido({ RowID: v.rv, Usu: v.Usu });
-      var min = _adocMin(cuandoPedido(r), cuandoPedido({ RowID: v.rv, Fecha: v.Fecha }));
+      var min = _adocMin_(cuandoPedido(r), cuandoPedido({ RowID: v.rv, Fecha: v.Fecha }));
       ctx.ids.C[r.Cli] = 1;
       if (igual) {
         caso({
           pasos: [creado(), seCancelo()].concat(elVivo(v), [paso('det', 'Es idéntico al cancelado', '', 'Mismo cliente, mismos productos y cantidades')]),
           prod: [[r.Num, 'P', r.RowID], [v.Num, 'P', v.rv]],
           revisar: 'Nada: se rehízo igual.',
-          alerta: 'R1', fecha: _adocDia(r.Fecha), suc: r.Suc, quien: '{{C:' + r.Cli + '}}', docs: [r.Num, v.Num], monto: _adocNum(r.Neto), separacion: _adocSeparacion(min),
-          usuarios: _adocUnicos([usuPedido(r), usuPedido({ RowID: v.rv, Usu: v.Usu })]), tipo: 'explicado', estado: 'REHECHO IGUAL',
+          alerta: 'R1', fecha: _adocDia_(r.Fecha), suc: r.Suc, quien: '{{C:' + r.Cli + '}}', docs: [r.Num, v.Num], monto: _adocNum_(r.Neto), separacion: _adocSeparacion_(min),
+          usuarios: _adocUnicos_([usuPedido(r), usuPedido({ RowID: v.rv, Usu: v.Usu })]), tipo: 'explicado', estado: 'REHECHO IGUAL',
           lectura: 'Se canceló y existe uno vivo idéntico del mismo cliente' + (otroUsu ? ', de otro usuario' : '') + '. No cambió nada: queda como constancia.',
-          contenido: fc.n + ' renglones: ' + _adocContenido(fc, 3, ctx), detalle: [lineaC, lineaV(v)]
+          contenido: fc.n + ' renglones: ' + _adocContenido_(fc, 3, ctx), detalle: [lineaC, lineaV(v)]
         });
       } else if (fv.n) {
         var quitados = Object.keys(fc.pares).filter(function (a) { return fv.pares[a] === undefined; });
@@ -1209,14 +1209,14 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
             quitados.length + ' quitados, ' + nuevos.length + ' nuevos, ' + cambian.length + ' con otra cantidad', '', { CAMBIO_RD: Math.round(cambio * 100) / 100 })]),
           prod: [[r.Num, 'P', r.RowID], [v.Num, 'P', v.rv]],
           revisar: nacio ? 'Nada: el primero era un borrador.' : 'Ver si el cambio de monto es el esperado.',
-          alerta: 'R2', fecha: _adocDia(r.Fecha), suc: r.Suc, quien: '{{C:' + r.Cli + '}}', docs: [r.Num, v.Num], monto: _adocNum(r.Neto), cambio: cambio, separacion: _adocSeparacion(min),
-          usuarios: _adocUnicos([usuPedido(r), usuPedido({ RowID: v.rv, Usu: v.Usu })]),
-          tipo: nacio ? 'explicado' : _adocNivel('abierto', cambio), estado: nacio ? 'BORRADOR REHECHO' : 'REHECHO CON CAMBIOS',
+          alerta: 'R2', fecha: _adocDia_(r.Fecha), suc: r.Suc, quien: '{{C:' + r.Cli + '}}', docs: [r.Num, v.Num], monto: _adocNum_(r.Neto), cambio: cambio, separacion: _adocSeparacion_(min),
+          usuarios: _adocUnicos_([usuPedido(r), usuPedido({ RowID: v.rv, Usu: v.Usu })]),
+          tipo: nacio ? 'explicado' : _adocNivel_('abierto', cambio), estado: nacio ? 'BORRADOR REHECHO' : 'REHECHO CON CAMBIOS',
           lectura: nacio ? 'El cancelado era un borrador (nació cancelado) y el pedido se hizo después con cambios.'
             : 'Se canceló y se rehízo con cambios' + (otroUsu ? ' por otro usuario' : '') + ': ' + (cambio > 0.005 ? 'el nuevo vale más' : cambio < -0.005 ? 'el nuevo vale menos' : 'vale lo mismo') +
               '. Parece una corrección del pedido; se confirma que el cambio sea el esperado.',
           contenido: quitados.length + ' artículos quitados, ' + nuevos.length + ' nuevos, ' + cambian.length + ' con otra cantidad' +
-            (cambian.length ? ' (' + cambian.slice(0, 3).map(function (a) { return '{{A:' + a + '}}: ' + _adocCant(fc.pares[a]) + ' → ' + _adocCant(fv.pares[a]); }).join('; ') + ')' : ''),
+            (cambian.length ? ' (' + cambian.slice(0, 3).map(function (a) { return '{{A:' + a + '}}: ' + _adocCant_(fc.pares[a]) + ' → ' + _adocCant_(fv.pares[a]); }).join('; ') + ')' : ''),
           detalle: [lineaC, lineaV(v)]
         });
       }
@@ -1228,11 +1228,11 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
         pasos: [creado(), seCancelo()].concat(elVivo(o), [paso('det', 'Idéntico, de otro cliente', '', '{{C:' + r.Cli + '}} → {{C:' + o.Cli + '}}')]),
         prod: [[r.Num, 'P', r.RowID], [o.Num, 'P', o.rv]],
         revisar: nacio ? 'Nada: el primero era un borrador.' : 'Confirmar que el cambio de cliente sea el correcto.',
-        alerta: 'R2C', fecha: _adocDia(r.Fecha), suc: r.Suc, quien: '{{C:' + r.Cli + '}} → {{C:' + o.Cli + '}}', docs: [r.Num, o.Num], monto: _adocNum(r.Neto),
-        separacion: _adocSeparacion(_adocMin(cuandoPedido(r), cuandoPedido({ RowID: o.rv, Fecha: o.Fecha }))),
-        usuarios: _adocUnicos([usuPedido(r), usuPedido({ RowID: o.rv, Usu: o.Usu })]), tipo: nacio ? 'explicado' : 'abierto', estado: 'MISMO CONTENIDO, OTRO CLIENTE',
+        alerta: 'R2C', fecha: _adocDia_(r.Fecha), suc: r.Suc, quien: '{{C:' + r.Cli + '}} → {{C:' + o.Cli + '}}', docs: [r.Num, o.Num], monto: _adocNum_(r.Neto),
+        separacion: _adocSeparacion_(_adocMin_(cuandoPedido(r), cuandoPedido({ RowID: o.rv, Fecha: o.Fecha }))),
+        usuarios: _adocUnicos_([usuPedido(r), usuPedido({ RowID: o.rv, Usu: o.Usu })]), tipo: nacio ? 'explicado' : 'abierto', estado: 'MISMO CONTENIDO, OTRO CLIENTE',
         lectura: 'Se canceló y existe un pedido vivo idéntico de otro cliente a un día o menos: el pedido cambió de cliente.' + (nacio ? ' El cancelado era un borrador.' : ' Se confirma que el cambio de cliente sea el correcto.'),
-        contenido: fc.n + ' renglones: ' + _adocContenido(fc, 3, ctx), detalle: [lineaC, lineaV(o)]
+        contenido: fc.n + ' renglones: ' + _adocContenido_(fc, 3, ctx), detalle: [lineaC, lineaV(o)]
       });
     }
   });
@@ -1242,27 +1242,27 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
   B.sort(function (a, b) { return a.Fecha < b.Fecha ? -1 : 1; });
   B.forEach(function (r) {
     var antes = String(r.Antes || '').split('|');
-    var seguido = B.filter(function (o) { return o !== r && o.t === r.t && String(o.Usu) === String(r.Usu) && Math.abs(_adocMin(o.Fecha, r.Fecha)) <= ADOC.MIN_BORRADO_SEGUIDO; }).length;
+    var seguido = B.filter(function (o) { return o !== r && o.t === r.t && String(o.Usu) === String(r.Usu) && Math.abs(_adocMin_(o.Fecha, r.Fecha)) <= ADOC.MIN_BORRADO_SEGUIDO; }).length;
     var o = r.t === 'E' ? 'o' : 'a';
     caso({
       id: 'A3-' + emp + '-' + r.t + r.RowID,
-      pasos: [paso('ok', NOMBRE_T[r.t] + ' cread' + o, r.Fecha, 'Usuario: ' + _adocUsr(ctx, r.Usu) + (r.Programa ? ' · tenía abierto «' + r.Programa + '»' : '')),
+      pasos: [paso('ok', NOMBRE_T[r.t] + ' cread' + o, r.Fecha, 'Usuario: ' + _adocUsr_(ctx, r.Usu) + (r.Programa ? ' · tenía abierto «' + r.Programa + '»' : '')),
         paso('mal', 'Ya no existe', '', 'Su número iría entre la ' + (antes[0] || '—') + ' y la ' + (r.Despues || '—')),
         paso('nada', 'Quién l' + o + ' borró y qué traía', '', 'El SIC no lo guarda')],
       revisar: 'Preguntar a quien l' + o + ' creó qué documento era y por qué se quitó.',
-      alerta: 'A3', fecha: _adocDia(r.Fecha), suc: antes[1] || '', quien: NOMBRE_T[r.t] + ' borrad' + o, docs: ['entre ' + (antes[0] || '—') + ' y ' + (r.Despues || '—')], monto: null,
-      separacion: '', usuarios: [_adocUsr(ctx, r.Usu)], tipo: 'CRÍTICO', estado: 'BORRADO',
+      alerta: 'A3', fecha: _adocDia_(r.Fecha), suc: antes[1] || '', quien: NOMBRE_T[r.t] + ' borrad' + o, docs: ['entre ' + (antes[0] || '—') + ' y ' + (r.Despues || '—')], monto: null,
+      separacion: '', usuarios: [_adocUsr_(ctx, r.Usu)], tipo: 'CRÍTICO', estado: 'BORRADO',
       lectura: 'El rastro dice que se creó y la fila ya no existe' + (r.Programa ? '; quien la creó tenía abierto «' + r.Programa + '»' : '') +
         (seguido ? '. Hubo ' + (seguido + 1) + ' borradas seguidas del mismo usuario' : '') + '. El SIC no guarda qué traía ni quién la borró.',
       contenido: '',
-      detalle: [NOMBRE_T[r.t] + ' creada ' + _adocHora(r.Fecha) + ' por ' + _adocUsr(ctx, r.Usu) + ' · su número va entre la ' + (antes[0] || '—') + ' y la ' + (r.Despues || '—') +
+      detalle: [NOMBRE_T[r.t] + ' creada ' + _adocHora_(r.Fecha) + ' por ' + _adocUsr_(ctx, r.Usu) + ' · su número va entre la ' + (antes[0] || '—') + ' y la ' + (r.Despues || '—') +
         (antes[1] ? ' (suc. ' + antes[1] + ')' : '')]
     });
   });
 
   // ── Fase 5 · los nombres ─────────────────────────────────────────────────
   var nombres = { C: {}, P: {}, U: {}, A: {}, K: {} };
-  var sqlN = _adocSqlNombres(T, ctx.ids);
+  var sqlN = _adocSqlNombres_(T, ctx.ids);
   if (sqlN) q(sqlN).forEach(function (r) { nombres[r.t][String(r.k).trim()] = String(r.n || '').trim(); });
   var poner = function (s) {
     return String(s || '').replace(/\{\{([CPAK]):([^}]*)\}\}/g, function (m, t, k) {
@@ -1286,7 +1286,7 @@ function _adocEmpresa(emp, db, desde, hasta, ctxGlobal) {
 // ══════════════════════════ Productos y ajustes ════════════════════════════
 
 /** La unidad de medida del catálogo, limpia: viene en mayúscula y a veces con un salto de línea pegado («PAQUETES\n»). */
-function _adocUnidad(medida) { return String(medida || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+function _adocUnidad_(medida) { return String(medida || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
 /**
  * Los productos de cada documento de los casos y los ajustes de inventario que se les hicieron desde que empezó el caso
@@ -1300,7 +1300,7 @@ function _adocUnidad(medida) { return String(medida || '').replace(/\s+/g, ' ').
  *
  * Cada caso mira los almacenes de su edificio (ADOC.EDIFICIO) y compara en unidades del código padre. Nada lleva montos.
  */
-function _adocProductosYAjustes(casos, config, ctx, avisos) {
+function _adocProductosYAjustes_(casos, config, ctx, avisos) {
   var out = { productos: {}, ajustes: {}, articulos: {}, personas: {} };
   var con = casos.filter(function (c) { return c.productos && Object.keys(c.productos).length; });
   if (!con.length) return out;
@@ -1315,9 +1315,9 @@ function _adocProductosYAjustes(casos, config, ctx, avisos) {
     if (dep[emp]) return dep[emp];
     var m = {};
     try {
-      _adocSql(_adocSqlDependientes(T[emp]), ctx).forEach(function (r) {
+      _adocSql_(_adocSqlDependientes_(T[emp]), ctx).forEach(function (r) {
         var a = String(r.a || '').trim(), p = String(r.m || '').trim();
-        if (a && p && a !== p && !m[a]) m[a] = { m: p, f: _adocNum(r.f) || 1 };
+        if (a && p && a !== p && !m[a]) m[a] = { m: p, f: _adocNum_(r.f) || 1 };
       });
     } catch (e) { m = dep[emp === 'OPT' ? 'DPE' : 'OPT'] || {}; }
     return (dep[emp] = m);
@@ -1353,16 +1353,16 @@ function _adocProductosYAjustes(casos, config, ctx, avisos) {
       var padres = {}, desde = '';
       mios.forEach(function (x) {
         Object.keys(x.padres).forEach(function (m) { padres[m] = 1; });
-        var d = _adocIso(x.c.inicio);
+        var d = _adocIso_(x.c.inicio);
         if (d && (!desde || d < desde)) desde = d;
       });
       if (!desde) return;
       var codigos = Object.keys(padres);
       Object.keys(depDe(emp)).forEach(function (a) { if (!padres[a] && padres[padre(emp, a).m]) codigos.push(a); });
-      _adocPorTrozos(codigos, function (trozo) { return _adocSqlAjustes(T[emp], _adocYmd(desde), trozo); }, ctx).forEach(function (r) {
+      _adocPorTrozos_(codigos, function (trozo) { return _adocSqlAjustes_(T[emp], _adocYmd_(desde), trozo); }, ctx).forEach(function (r) {
         var clase = parseInt(r.Clase, 10), def = ADOC.AJUSTE[clase], a = String(r.a || '').trim();
         if (!def || !a) return;
-        var p = padre(emp, a), q = _adocNum(r.q) * def[1], llave = parseInt(r.Alm, 10) + '|' + p.m;
+        var p = padre(emp, a), q = _adocNum_(r.q) * def[1], llave = parseInt(r.Alm, 10) + '|' + p.m;
         (porLlave[llave] = porLlave[llave] || []).push({
           emp: emp, a: a, m: p.m, q: q, qm: q * p.f, fecha: r.Fecha || '', clase: clase, mov: String(r.Mov === undefined ? '' : r.Mov),
           num: String(r.Num === undefined ? '' : r.Num), suc: String(r.Suc === undefined ? '' : r.Suc),
@@ -1383,7 +1383,7 @@ function _adocProductosYAjustes(casos, config, ctx, avisos) {
     x.alm.forEach(function (alm) {
       Object.keys(x.padres).forEach(function (m) {
         (porLlave[alm + '|' + m] || []).forEach(function (f) {
-          if (_adocDia(f.fecha) < c.inicio) return;
+          if (_adocDia_(f.fecha) < c.inicio) return;
           if (f.emp === c.emp && c.propios && c.propios[f.num + '|' + f.suc + '|' + f.clase]) return;
           var k = f.emp + '|' + f.mov, p = movs[k];
           if (!p) { p = movs[k] = { emp: f.emp, clase: f.clase, num: f.num, ts: f.fecha, tx: f.tx, lineas: {} }; orden.push(k); }
@@ -1416,7 +1416,7 @@ function _adocProductosYAjustes(casos, config, ctx, avisos) {
     var ids = Object.keys(txs[emp]);
     if (!ids.length) return;
     try {
-      _adocPorTrozos(ids, function (trozo) { return _adocSqlAjustesQuien(T[emp], trozo); }, ctx).forEach(function (r) {
+      _adocPorTrozos_(ids, function (trozo) { return _adocSqlAjustesQuien_(T[emp], trozo); }, ctx).forEach(function (r) {
         if (r.t === 'O') { obs[emp][r.r] = String(r.Obs || '').trim(); return; }
         var ya = quien[emp][r.r];
         if (!ya || String(r.Fecha || '') < ya.fecha) quien[emp][r.r] = { usu: r.Usu, fecha: String(r.Fecha || '') };
@@ -1424,7 +1424,7 @@ function _adocProductosYAjustes(casos, config, ctx, avisos) {
       var usuarios = {};
       Object.keys(quien[emp]).forEach(function (k) { var u = parseInt(quien[emp][k].usu, 10); if (!isNaN(u)) usuarios[u] = 1; });
       if (Object.keys(usuarios).length) {
-        _adocSql(_adocSqlLogins(T[emp], Object.keys(usuarios)), ctx).forEach(function (r) { out.personas[uKey(emp, r.k)] = String(r.n || '').trim(); });
+        _adocSql_(_adocSqlLogins_(T[emp], Object.keys(usuarios)), ctx).forEach(function (r) { out.personas[uKey(emp, r.k)] = String(r.n || '').trim(); });
       }
     } catch (e) { sinLeer[emp] = true; }
   });
@@ -1442,9 +1442,9 @@ function _adocProductosYAjustes(casos, config, ctx, avisos) {
     var lista = Object.keys(codigos[emp]).filter(function (a) { return !out.articulos[a]; });
     if (!lista.length) return;
     try {
-      _adocPorTrozos(lista, function (trozo) { return _adocSqlArticulos(T[emp], trozo); }, ctx).forEach(function (r) {
+      _adocPorTrozos_(lista, function (trozo) { return _adocSqlArticulos_(T[emp], trozo); }, ctx).forEach(function (r) {
         var a = String(r.k || '').trim();
-        if (a && !out.articulos[a]) out.articulos[a] = [String(r.n || '').trim() || a, _adocUnidad(r.u)];
+        if (a && !out.articulos[a]) out.articulos[a] = [String(r.n || '').trim() || a, _adocUnidad_(r.u)];
       });
     } catch (e) {
       avisos.push('No se pudieron leer los nombres de los productos de ' + NOMBRE[emp] + ': salen con su código.');
@@ -1492,8 +1492,8 @@ var ADOC_EFECTO = {
   info:       { dinero: true }
 };
 
-/** Lo que hizo cada documento de los duplicados que se devuelven. Deja en cada caso `efecto` (ver _adocLeerEfecto). */
-function _adocEfectos(casos, config, ctx, avisos) {
+/** Lo que hizo cada documento de los duplicados que se devuelven. Deja en cada caso `efecto` (ver _adocLeerEfecto_). */
+function _adocEfectos_(casos, config, ctx, avisos) {
   var NOMBRE = { DPE: "D' Plásticos Edison", OPT: 'Optimar' };
   ['DPE', 'OPT'].forEach(function (emp) {
     var mios = casos.filter(function (c) { return c.emp === emp && c.efe && c.efe.docs.length; });
@@ -1505,7 +1505,7 @@ function _adocEfectos(casos, config, ctx, avisos) {
       var largo = Math.max(listas.F.length, listas.V.length, listas.X.length, listas.R.length);
       for (var i = 0; i < largo; i += ADOC.MAX_LISTA) {
         var corte = function (xs) { return xs.slice(i, i + ADOC.MAX_LISTA); };
-        var filas = _adocSql(_adocSqlEfectos((emp === 'OPT' ? config.dbSic : config.dbDpe) + '.dbo.', corte(listas.F), corte(listas.V), corte(listas.X), corte(listas.R)), ctx);
+        var filas = _adocSql_(_adocSqlEfectos_((emp === 'OPT' ? config.dbSic : config.dbDpe) + '.dbo.', corte(listas.F), corte(listas.V), corte(listas.X), corte(listas.R)), ctx);
         var doc = {};
         filas.forEach(function (r) {
           if (r.e !== 'Doc') return;
@@ -1523,7 +1523,7 @@ function _adocEfectos(casos, config, ctx, avisos) {
       avisos.push('No se pudo leer lo que hizo cada documento en ' + NOMBRE[emp] + ' (' + String(e.message).substring(0, 120) + '): esos casos tienen el nivel de siempre.');
       return;
     }
-    mios.forEach(function (c) { c.efecto = _adocLeerEfecto(c, D); });
+    mios.forEach(function (c) { c.efecto = _adocLeerEfecto_(c, D); });
   });
 }
 
@@ -1532,7 +1532,7 @@ function _adocEfectos(casos, config, ctx, avisos) {
  * si falta algún documento (entonces el caso se queda como estaba). `filas` = [[etiqueta, efecto 1, efecto 2…, aviso]],
  * con 1, 0 o null (no aplica); `doble` = las columnas que siguen duplicadas.
  */
-function _adocLeerEfecto(c, D) {
+function _adocLeerEfecto_(c, D) {
   var t = c.efe.t, docs = c.efe.docs;
   if (docs.some(function (d) { return !D[t][d[0]]; })) return null;
   var e = { tipo: '', n: 0, cols: [], filas: [], doble: [], nota: '', hacer: '' };
@@ -1657,7 +1657,7 @@ function _adocLeerEfecto(c, D) {
 }
 
 /** La etiqueta corta del efecto: va junto al título del caso y en la columna 20_EFECTO del Excel. */
-function _adocEtiquetaEfecto(e) {
+function _adocEtiquetaEfecto_(e) {
   if (!e) return '';
   return {
     cobrado: 'Cobrado ' + e.n + ' veces', mala: 'La corrección no corresponde', cargado: 'Cargado ' + e.n + ' veces, sin cobrar',
@@ -1676,18 +1676,18 @@ function _adocEtiquetaEfecto(e) {
  * las dos empresas), texto.
  * Devuelve { kpis, data, trazas, productos, ajustes, articulos, resumen, personas, avisos, nota }. `trazas` trae, por la
  * llave de cada caso (columna 18_CASO), los pasos de su trazabilidad; `productos` y `ajustes`, lo que trae cada documento
- * y los ajustes de inventario de esos productos (ver _adocProductosYAjustes).
+ * y los ajustes de inventario de esos productos (ver _adocProductosYAjustes_).
  */
 function getReporteAuditoriaDocumentos_(filtros) {
   filtros = filtros || {};
   var config = getDbConfig_();
   var hoy = Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyy-MM-dd');
-  var desde = _adocIso(filtros.fechaInicio) || _adocSumar(hoy, -ADOC.DIAS_DEFECTO);
-  var hasta = _adocIso(filtros.fechaFin) || hoy;
+  var desde = _adocIso_(filtros.fechaInicio) || _adocSumar_(hoy, -ADOC.DIAS_DEFECTO);
+  var hasta = _adocIso_(filtros.fechaFin) || hoy;
   var avisos = [];
   if (desde > hasta) { var t = desde; desde = hasta; hasta = t; avisos.push('El rango estaba al revés: se invirtió para poder calcular.'); }
-  if (_adocDias(desde, hasta) > ADOC.MAX_DIAS) {
-    throw new Error('El rango tiene ' + _adocDias(desde, hasta) + ' días y el máximo es ' + ADOC.MAX_DIAS + '. Acorte el rango.');
+  if (_adocDias_(desde, hasta) > ADOC.MAX_DIAS) {
+    throw new Error('El rango tiene ' + _adocDias_(desde, hasta) + ' días y el máximo es ' + ADOC.MAX_DIAS + '. Acorte el rango.');
   }
   var suc = String(filtros.sucursal || '').trim();
   var empresas = suc === '102' ? ['OPT'] : suc ? ['DPE'] : ['DPE', 'OPT'];
@@ -1698,7 +1698,7 @@ function getReporteAuditoriaDocumentos_(filtros) {
   var fuera = { decimales: 0, pedidosGemelosSinDobleFactura: 0, coincidenciaDeSuma: 0 };
   empresas.forEach(function (emp) {
     var r;
-    try { r = _adocEmpresa(emp, emp === 'OPT' ? config.dbSic : config.dbDpe, desde, hasta, ctx); }
+    try { r = _adocEmpresa_(emp, emp === 'OPT' ? config.dbSic : config.dbDpe, desde, hasta, ctx); }
     catch (e) {
       if (emp === 'DPE' || empresas.length === 1) throw new Error('Error Auditoría de documentos: ' + e.message);
       avisos.push('No se pudo auditar Optimar (' + String(e.message).substring(0, 160) + '). Lo que se ve es solo D\' Plásticos Edison.');
@@ -1714,12 +1714,12 @@ function getReporteAuditoriaDocumentos_(filtros) {
   var SIN_PISO = { M1: 1, A1: 1, A3: 1 };
   casos.forEach(function (c) {
     var base = c.alerta === 'R2' && c.cambio !== undefined ? c.cambio : c.monto;
-    c.nivel = _adocNivel(c.tipo, base === undefined ? null : base, !!SIN_PISO[c.alerta]);
+    c.nivel = _adocNivel_(c.tipo, base === undefined ? null : base, !!SIN_PISO[c.alerta]);
   });
   // Lo que hizo cada documento de los duplicados (13/11/2026). Cobrado dos veces y la corrección que creó un efecto son
   // siempre críticos, aunque valgan poco; lo que no movió nada pasa a SIN EFECTO; lo demás se queda con el nivel de su
   // monto. Lo explicado no se mira: no se devuelve. Si el SIC no responde, los niveles son los de siempre y se avisa.
-  try { _adocEfectos(casos.filter(function (c) { return c.efe && c.nivel !== 'INFORMATIVO'; }), config, ctx, avisos); }
+  try { _adocEfectos_(casos.filter(function (c) { return c.efe && c.nivel !== 'INFORMATIVO'; }), config, ctx, avisos); }
   catch (e) { avisos.push('No se pudo leer lo que hizo cada documento (' + String(e.message).substring(0, 160) + '): los niveles son los de siempre.'); }
   casos.forEach(function (c) {
     var e = c.efecto;
@@ -1760,7 +1760,7 @@ function getReporteAuditoriaDocumentos_(filtros) {
   var sinCorregir = cuentan.filter(function (c) { return c.alerta.charAt(0) === 'D' && (!c.efecto || ADOC_EFECTO[c.efecto.tipo].dinero); });
   var efectos = {};
   casos.forEach(function (c) {
-    if (c.efecto) efectos[c.id] = { tipo: c.efecto.tipo, etiqueta: _adocEtiquetaEfecto(c.efecto), cols: c.efecto.cols, filas: c.efecto.filas, doble: c.efecto.doble, nota: c.efecto.nota };
+    if (c.efecto) efectos[c.id] = { tipo: c.efecto.tipo, etiqueta: _adocEtiquetaEfecto_(c.efecto), cols: c.efecto.cols, filas: c.efecto.filas, doble: c.efecto.doble, nota: c.efecto.nota };
   });
   var trazas = {};
   casos.forEach(function (c) { trazas[c.id] = c.pasos; });
@@ -1768,7 +1768,7 @@ function getReporteAuditoriaDocumentos_(filtros) {
   // Los productos de cada documento y los ajustes de inventario que se les hicieron después. Si no se pueden leer, la
   // lista de casos sale igual y lo dice.
   var extra = { productos: {}, ajustes: {}, articulos: {}, personas: {} };
-  try { extra = _adocProductosYAjustes(casos, config, ctx, avisos); }
+  try { extra = _adocProductosYAjustes_(casos, config, ctx, avisos); }
   catch (e) { avisos.push('No se pudieron leer los productos de los casos ni sus ajustes de inventario (' + String(e.message).substring(0, 160) + '). La lista de casos está completa.'); }
   Object.keys(extra.personas).forEach(function (k) { if (!personas[k]) personas[k] = extra.personas[k]; });
   var mismaCantidad = function (aj) { return aj.filter(function (p) { return p.lineas.some(function (l) { return l[2]; }); }).length; };
@@ -1839,7 +1839,7 @@ function getReporteAuditoriaDocumentos_(filtros) {
         // Para el Excel: cuántos ajustes de inventario tuvieron sus productos desde que empezó el caso.
         '19_AJUSTES': resumenAjustes(c),
         // Lo que hizo el duplicado («Cobrado 2 veces», «Sin efecto: anular»…); vacío si no aplica o ya se corrigió.
-        '20_EFECTO': _adocEtiquetaEfecto(c.efecto)
+        '20_EFECTO': _adocEtiquetaEfecto_(c.efecto)
       };
     })
   };
