@@ -1835,7 +1835,7 @@ function getReporteReconciliacionConteoERP_(filtros) {
     // Resolver artId -> Master + Costo + Nombre (batch, ambas BDs)
     const codigos = [], seen = {};
     Object.keys(wmsRaw).forEach(function(k){ const a = wmsRaw[k].artId; if (!seen[a]){ seen[a]=true; codigos.push(a); } });
-    const masterInfo = _reconMasterInfo(codigos, config);
+    const masterInfo = _reconMasterInfo_(codigos, config);
 
     // Re-keyear WMS por (almacen, master)
     const wmsDiffs = {};  // 'alm|master' -> {diffWMS, desc, conteoId, fecha, almacen, costo}
@@ -1922,7 +1922,7 @@ function getReporteReconciliacionConteoERP_(filtros) {
 }
 
 // Helper R1: resolver artId -> {master, costo, nombre} en lotes, ambas BDs.
-function _reconMasterInfo(codigos, config) {
+function _reconMasterInfo_(codigos, config) {
   const out = {};
   if (!codigos || !codigos.length) return out;
   const run = function(sql){ try { return ejecutarConsultaSQL_(sql); } catch(e){ return []; } };
@@ -3231,8 +3231,8 @@ function getReporteSeguimientoConteos_(filtros) {
     });
 
     const codigos = Object.keys(productos);
-    const jerarquia = _seguimientoJerarquiaBatch(codigos, config);
-    const erp = _seguimientoAjustesERP(ajusteIniStr, ajusteFinStr, sucF, config);
+    const jerarquia = _seguimientoJerarquiaBatch_(codigos, config);
+    const erp = _seguimientoAjustesERP_(ajusteIniStr, ajusteFinStr, sucF, config);
     const erpPorProd = erp.porProducto;
 
     // ─── Existencia y costo EN VIVO del SIC (base del ERP) ─────────────
@@ -3241,12 +3241,12 @@ function getReporteSeguimientoConteos_(filtros) {
     // del reporte CONCUERDE con lo que se aplica al postear.
     const almSet = {};
     codigos.forEach(function(cod) { productos[cod].stages.forEach(function(s) { if (s.almacen) almSet[s.almacen] = true; }); });
-    const sicLive = _seguimientoExistenciaBatch(codigos, Object.keys(almSet), config);
+    const sicLive = _seguimientoExistenciaBatch_(codigos, Object.keys(almSet), config);
 
     // Modo Inventario General: existencia al final del día 'desde' = existencia actual
     // − movimientos netos posteriores a esa fecha. Fallback per-clave a snapshot.
     const saldoBatch = modoGeneral
-      ? _seguimientoSaldoBatch(codigos, Object.keys(almSet), fechaCorteGeneral, sicLive.exist, config)
+      ? _seguimientoSaldoBatch_(codigos, Object.keys(almSet), fechaCorteGeneral, sicLive.exist, config)
       : {};
 
     const round2 = function(n) { return parseFloat((n || 0).toFixed(2)); };
@@ -3391,8 +3391,8 @@ function getReporteSeguimientoConteos_(filtros) {
     let noContImpacto = 0, noContTeorico = 0;
     if (incluirNoContados) {
       const noCont = modoGeneral
-        ? _seguimientoNoContadosGeneral(codigos, Object.keys(almSet), fechaCorteGeneral, config)
-        : _seguimientoNoContados(codigos, Object.keys(almSet), config);
+        ? _seguimientoNoContadosGeneral_(codigos, Object.keys(almSet), fechaCorteGeneral, config)
+        : _seguimientoNoContados_(codigos, Object.keys(almSet), config);
       noCont.forEach(function(nc) {
         const linea = nc.linea, clase = nc.clase, subclase = nc.subclase;
         if (lineaF && normTxt(linea) !== lineaF) return;
@@ -3506,7 +3506,7 @@ function getReporteSeguimientoConteos_(filtros) {
  * (Para "Inventario General": el ERP los pone en 0.) Devuelve
  * [{ cod, desc, exist, costo, linea, clase, subclase }] por (artículo × almacén).
  */
-function _seguimientoNoContados(codigosContados, almacenes, config) {
+function _seguimientoNoContados_(codigosContados, almacenes, config) {
   const out = [];
   if (!codigosContados || !codigosContados.length || !almacenes || !almacenes.length) return out;
   const contadosSet = {}; codigosContados.forEach(function(c) { contadosSet[c] = true; });
@@ -3566,7 +3566,7 @@ function _seguimientoNoContados(codigosContados, almacenes, config) {
  * validar numéricamente contra el Kardex. Fallback seguro: si la query falla,
  * devuelve [] y el reporte no suma faltantes (no rompe).
  */
-function _seguimientoNoContadosGeneral(codigosContados, almacenes, fechaCorte, config) {
+function _seguimientoNoContadosGeneral_(codigosContados, almacenes, fechaCorte, config) {
   const out = [];
   if (!almacenes || !almacenes.length) return out;
   // Guard de formato de fecha (anti-inyección): fechaCorte se interpola en SQL.
@@ -3622,7 +3622,7 @@ function _seguimientoNoContadosGeneral(codigosContados, almacenes, fechaCorte, c
  * NOTA: no excluye documentos anulados en la ventana posterior (aproximación);
  * validar numéricamente contra el Kardex antes de usar en producción.
  */
-function _seguimientoSaldoBatch(codigos, almacenes, fechaCorte, existNow, config) {
+function _seguimientoSaldoBatch_(codigos, almacenes, fechaCorte, existNow, config) {
   const saldo = {};
   if (!codigos || codigos.length === 0) return saldo;
   // Guard de formato de fecha (anti-inyección): fechaCorte se interpola en SQL.
@@ -3664,7 +3664,7 @@ function _seguimientoSaldoBatch(codigos, almacenes, fechaCorte, existNow, config
  * y CostoUltimo (TinvArticulos) — la MISMA base que usa el ERP para aplicar el conteo.
  * Devuelve { exist:{'cod|alm':num}, costoDpe:{cod:num}, costoSic:{cod:num} }.
  */
-function _seguimientoExistenciaBatch(codigos, almacenes, config) {
+function _seguimientoExistenciaBatch_(codigos, almacenes, config) {
   const exist = {}, costoDpe = {}, costoSic = {};
   if (!codigos || codigos.length === 0) return { exist: exist, costoDpe: costoDpe, costoSic: costoSic };
   almacenes = almacenes || [];
@@ -3700,7 +3700,7 @@ function _seguimientoExistenciaBatch(codigos, almacenes, config) {
  * Helper: resuelve jerarquía Línea/Clase/SubClase por ArticuloID (lotes de 400).
  * SubClase usa la clave compuesta (ClaseID AND ClaseSubID).
  */
-function _seguimientoJerarquiaBatch(codigos, config) {
+function _seguimientoJerarquiaBatch_(codigos, config) {
   const mapa = {};
   if (!codigos || codigos.length === 0) return mapa;
   const CHUNK = 400;
@@ -3737,7 +3737,7 @@ function _seguimientoJerarquiaBatch(codigos, config) {
  * Reutiliza SQL_AJUSTES_MANUALES. Devuelve detalle, resumen por jerarquía,
  * agregado por producto y el impacto neto RD$.
  */
-function _seguimientoAjustesERP(fIni, fFin, sucF, config) {
+function _seguimientoAjustesERP_(fIni, fFin, sucF, config) {
   const almFilter = sucF ? " AND d.AlmacenID = " + parseInt(sucF) : '';
   const q =
     "SELECT TOP 5000 " +
