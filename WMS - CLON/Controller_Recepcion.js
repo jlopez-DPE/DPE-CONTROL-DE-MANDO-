@@ -25,11 +25,11 @@ function getOrdenesPendientes(idOrigen, sucursalDestino) {
   // A. Si el ID seleccionado es una sucursal, buscamos TRASLADOS (DESPACHOS)
   if (sucursales.includes(idClean) || idClean.startsWith('SUCURSAL')) {
       const sucOrigen = idClean.replace('SUCURSAL', '').trim();
-      return getTrasladosEntrantes(sucursalDestino, sucOrigen); 
+      return getTrasladosEntrantes_(sucursalDestino, sucOrigen); 
   }
   
   // B. Si no, buscamos ÓRDENES DE COMPRA
-  return getOrdenesCompraSQL(idClean, sucursalDestino);
+  return getOrdenesCompraSQL_(idClean, sucursalDestino);
 }
 
 /**
@@ -38,7 +38,7 @@ function getOrdenesPendientes(idOrigen, sucursalDestino) {
  * ----------------------------------------------------------------------------
  */
 
-function getTrasladosEntrantes(sucursalDestino, sucursalOrigenFiltro) {
+function getTrasladosEntrantes_(sucursalDestino, sucursalOrigenFiltro) {
   const config = getDbConfig_();
 
   try {
@@ -94,7 +94,7 @@ function getTrasladosEntrantes(sucursalDestino, sucursalOrigenFiltro) {
  * ----------------------------------------------------------------------------
  */
 
-function getOrdenesCompraSQL(pid, suc) {
+function getOrdenesCompraSQL_(pid, suc) {
   const config = getDbConfig_();
 
   try {
@@ -314,13 +314,13 @@ function ejecutarReporteSemanalAutomatico() {
 function TEST_Controller_Recepcion() {
   Logger.log("=== INICIANDO PRUEBA DE CONTROLLER_RECEPCION ===");
   try {
-    Logger.log("Probando getTrasladosEntrantes (Destino: 101, Origen: 202)...");
-    const traslados = getTrasladosEntrantes("101", "202");
+    Logger.log("Probando getTrasladosEntrantes_ (Destino: 101, Origen: 202)...");
+    const traslados = getTrasladosEntrantes_("101", "202");
     Logger.log("✅ Traslados obtenidos exitosamente: " + traslados.length);
 
     // Cambiamos el valor PR001 por 1 (un INT válido) para la prueba
-    Logger.log("Probando getOrdenesCompraSQL (Proveedor Ficticio ID: 8, Sucursal 101)...");
-    const ocs = getOrdenesCompraSQL("1", "101");
+    Logger.log("Probando getOrdenesCompraSQL_ (Proveedor Ficticio ID: 8, Sucursal 101)...");
+    const ocs = getOrdenesCompraSQL_("1", "101");
     Logger.log("✅ Órdenes de compra obtenidas exitosamente: " + ocs.length);
 
     Logger.log("=== PRUEBA FINALIZADA CON ÉXITO ===");
