@@ -267,13 +267,102 @@ def renombrar_en_js(texto, nombres):
 
 
 def renombrar_en_pruebas(texto, nombres):
+    """En las pruebas se cambia toda mención, menos «L.nombre»: L es Turnos_Logica.js cargado como módulo de Node, y sus
+    llaves de exportación no cambian."""
     pal = re.compile(r"(?<![%s])(%s)(?![%s])" % (ID, "|".join(re.escape(n) for n in sorted(nombres, key=len, reverse=True)), ID))
     cuenta = Counter()
 
     def cambio(m):
+        if texto[max(0, m.start() - 2):m.start()] == "L." and not re.search(r"[%s]$" % ID, texto[max(0, m.start() - 3):m.start() - 2]):
+            return m.group(1)
         cuenta[m.group(1)] += 1
         return m.group(1) + "_"
     return pal.sub(cambio, texto), cuenta
+
+
+def renombrar_todo(texto, nombres):
+    """Las dudosas YA REVISADAS una por una: cambia toda mención del nombre completo (código, comentarios, plantillas
+    `${nombre(…)}` y textos de registro), menos cuando es la llave de un par «nombre: valor» (el module.exports de
+    Turnos_Logica.js, que usan las pruebas en Node) o una propiedad (.nombre)."""
+    pal = re.compile(r"(?<![%s])(%s)(?![%s])" % (ID, "|".join(re.escape(n) for n in sorted(nombres, key=len, reverse=True)), ID))
+    cuenta = Counter()
+    partes, ult = [], 0
+    for m in pal.finditer(texto):
+        i, j = m.start(), m.end()
+        k = i - 1
+        while k >= 0 and texto[k] in " \t":
+            k -= 1
+        antes = texto[k] if k >= 0 else "\n"
+        q = j
+        while q < len(texto) and texto[q] in " \t":
+            q += 1
+        despues = texto[q] if q < len(texto) else "\n"
+        if antes == ".":
+            continue
+        if despues == ":" and antes in "{,\r\n" and texto[q:q + 2] != "::":
+            continue
+        partes.append(texto[ult:j])
+        partes.append("_")
+        ult = j
+        cuenta[m.group(1)] += 1
+    partes.append(texto[ult:])
+    return "".join(partes), cuenta
+
+
+def aplicar_revisadas(a, carpeta, res, esperado):
+    """Las dudosas de un archivo. Se revisaron una por una el 26/11/2026 (planificacion/fase-0/tanda-2-plan.md): son
+    comprobaciones «typeof nombre === 'function'», funciones pasadas como valor (map, forEach), llamadas dentro de
+    plantillas de correo, textos de registro, dos definiciones repetidas y el module.exports de Turnos_Logica.js.
+    Solo se aceptan las que encajan en eso: sin uso como propiedad, abreviada ni variable, y con llave solo en el export."""
+    N = ["definicion", "llamada", "comentario"] + list(RAROS)
+    dudosas = sorted(n for n, c in res.items() if c["archivo"] == a.archivo and clase_de(c) == "dudosa")
+    if a.solo:
+        dudosas = [x.strip() for x in a.solo.split(",") if x.strip()]
+    if not dudosas:
+        print("%s: no tiene dudosas" % a.archivo)
+        return
+    js, html = cargar(carpeta)
+    for n in dudosas:
+        e = esperado.get(n)
+        if not e or e["clase"] != "dudosa" or e["firma"] != firma(res[n]):
+            raise Alto("%s: lo medido ahora %s no es lo congelado %s" % (n, firma(res.get(n, {})), e and e["firma"]))
+        f = dict(zip(N, e["firma"]))
+        if f["propiedad"] or f["abreviada"] or f["variable"]:
+            raise Alto("%s se usa como propiedad, abreviada o variable: esa no se revisó" % n)
+        if f["llave"] and not (a.archivo == "Turnos_Logica.js" and f["llave"] == 1):
+            raise Alto("%s aparece como llave fuera del export de Turnos_Logica.js: esa no se revisó" % n)
+        if re.search(r"(?<![%s])%s(?![%s])" % (ID, re.escape(n), ID), html):
+            raise Alto("%s aparece en una página: no es interna" % n)
+        if re.search(r"function\s+%s_\s*\(" % re.escape(n), "\n".join(js.values())):
+            raise Alto("%s_ ya existe" % n)
+    nuevos, total = {}, Counter()
+    for nombre_archivo, t in js.items():
+        nuevo, cuenta = renombrar_todo(t, dudosas)
+        if cuenta:
+            nuevos[nombre_archivo] = nuevo
+            total.update(cuenta)
+    for n in dudosas:
+        f = dict(zip(N, esperado[n]["firma"]))
+        debe = sum(f.values()) - f["llave"] - f["propiedad"]
+        if total[n] != debe:
+            raise Alto("%s: cambiarían %d menciones y se midieron %d" % (n, total[n], debe))
+    print("%s: %d funciones revisadas · %d menciones en %d archivos%s" % (a.archivo, len(dudosas), sum(total.values()), len(nuevos), "" if a.aplicar else "  (no se escribió nada: falta --aplicar)"))
+    for n in dudosas:
+        print("   %-42s -> %s_   (%d)" % (n, n, total[n]))
+    if not a.aplicar:
+        return
+    for nombre_archivo, nuevo in nuevos.items():
+        escribir(carpeta / nombre_archivo, nuevo)
+    if a.pruebas:
+        pr = Path(a.pruebas)
+        tocados = []
+        for p in sorted(list(pr.glob("*.js")) + list((pr / "manual").glob("*.js"))):
+            t = leer(p)
+            nuevo, cuenta = renombrar_en_pruebas(t, dudosas)
+            if cuenta:
+                escribir(p, nuevo)
+                tocados.append("%s (%d)" % (p.name, sum(cuenta.values())))
+        print("   pruebas: %s" % (", ".join(tocados) if tocados else "ninguna las nombra"))
 
 
 def main():
@@ -287,6 +376,7 @@ def main():
     ap.add_argument("--ver")
     ap.add_argument("--sobras", action="store_true")
     ap.add_argument("--solo", help="solo estos nombres, separados por coma (de las limpias del archivo)")
+    ap.add_argument("--revisadas", action="store_true", help="las dudosas del archivo, ya revisadas una por una")
     a = ap.parse_args()
     carpeta = Path(a.carpeta)
 
@@ -342,6 +432,8 @@ def main():
     if not ESPERADO.exists():
         raise Alto("falta %s: corre primero --guardar" % ESPERADO.name)
     esperado = json.loads(leer(ESPERADO))
+    if a.revisadas:
+        return aplicar_revisadas(a, carpeta, res, esperado)
     limpias = sorted(n for n, c in res.items() if c["archivo"] == a.archivo and clase_de(c) == "limpia")
     if a.solo:
         pedidas = [x.strip() for x in a.solo.split(",") if x.strip()]
