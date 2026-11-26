@@ -367,8 +367,6 @@ function mandoCargarPublicacion(e) {
     PropertiesService.getScriptProperties().setProperty(MANDO_PROP_DISPARO,
       JSON.stringify({ ms: _accesoAhora_(), sobre: _mandoSobre_(e), vale: g.sobre, lista: g.lista }));
   } catch (err) { /* anotar el disparo no es motivo para no cargar */ }
-  // TEMPORAL (Fase 0, tanda 1, cambio 8; solo en el clon): la prueba del disparador con «_» final. Ver Prueba_Disparo.js.
-  try { if (typeof _f0PruebaDisparo_ === 'function') _f0PruebaDisparo_(); } catch (err) { /* la prueba no es motivo para no cargar */ }
   return _mandoCargar_().texto;
 }
 
@@ -401,7 +399,6 @@ function _mandoDiagnostico_() {
     sobre: d && d.sobre ? String(d.sobre).substring(0, 40) : '',
     // La señal del disparador: qué dijo la segunda manera de la guardia la última vez que corrió (null si todavía no ha corrido).
     senal: !ms ? null : (d.vale === true || (d.vale === undefined && d.sobre === 'object:FULL')),
-    prueba: (typeof _f0PruebaResumen_ === 'function') ? _f0PruebaResumen_() : undefined,   // TEMPORAL: ver Prueba_Disparo.js
     cada_min: MANDO_CADA_MIN };
 }
 

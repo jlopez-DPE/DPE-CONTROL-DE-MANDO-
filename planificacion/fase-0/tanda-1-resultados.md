@@ -76,7 +76,7 @@ reportes y el Kárdex abren, y los reportes salen sin montos (12:45 p. m.).
 | Qué | Resultado |
 |---|---|
 | La prueba del disparador con «_» final (`cargador.prueba` en las «Cifras») | **Sí puede.** Un disparador creado por código llamó a una función privada: pedido a las 12:04:43, corrió a los 89 segundos, con el sobre de un disparador de verdad (`object:FULL`), y borró su propio disparador (26/11/2026) |
-| El menú del libro: «Sincronizar Maestros SQL» y «Configurar conexión SIC» preguntan antes | Pendiente |
+| El menú del libro: «Sincronizar Maestros SQL» y «Configurar conexión SIC» preguntan antes | **Sí, las dos preguntan antes** (26/11/2026). La entrada nueva «Configurar conexión SIC» está en el menú |
 | Activadores del clon: qué funciones hay | Cinco, todos por tiempo (foto del 26/11, 12:45 p. m.): ver la tabla de abajo |
 | ¿El editor ofrece una función terminada en «_» al agregar un activador? | **No.** La lista de «Añadir activador» no enseña ninguna función terminada en «_». Es la otra mitad de la pregunta, y la que le importa al original |
 | Una pasada del cargador del Centro de mando después del cambio | **Sí.** Pasó a las 12:04:43 (arrancó la prueba del disparador) y siguió cada 5 minutos; a las 12:34:43, con la señal del disparador correcta |
@@ -93,8 +93,9 @@ reportes y el Kárdex abren, y los reportes salen sin montos (12:45 p. m.).
 | `motorImportarAutomatico` | Encabezado | 12:35:24 p. m. | **100 %** | **Esa función no existe** en el código del clon ni en la historia del repositorio: es un activador viejo que falla siempre. No es de la tanda 1 |
 
 - En el clon no hay activadores de correo ni de vencimiento: esos solo se podrán ver en el original.
-- Falta mirar en «Ejecuciones» que, desde las 12:00 p. m., los dos de turnos sigan terminando bien (corren con el
-  código del editor, que ya es el de la tanda 1).
+- **«Ejecuciones», desde las 12:00 p. m. del 26/11: ninguna en rojo** (mirado por quien entra al clon, hacia las
+  12:50 p. m.). Los dos de turnos corren con el código del editor, que desde las 12:00 es el de la tanda 1, y terminan
+  bien.
 
 **La prueba temporal del disparador ya contestó: se retira del clon en la siguiente subida** (`Prueba_Disparo.js`, su
 llamada en el cargador, el dato del diagnóstico, el renglón de la página y sus pruebas). En el clon queda una propiedad

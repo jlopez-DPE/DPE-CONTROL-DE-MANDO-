@@ -241,8 +241,6 @@ function crearGas(opciones) {
       AuthMode: { FULL: Object.freeze({ toString: () => 'FULL' }), LIMITED: Object.freeze({ toString: () => 'LIMITED' }), NONE: Object.freeze({ toString: () => 'NONE' }) },
       getProjectTriggers: () => { sinPermiso('getProjectTriggers'); return gas.disparadores.slice(); },
       newTrigger: (fn) => ({ timeBased: () => ({ everyMinutes: (n) => ({ create: () => { sinPermiso('newTrigger'); const uid = 'trg-' + crypto.randomUUID(); const t = { fn, n, uid, getHandlerFunction: () => fn, getUniqueId: () => uid }; gas.disparadores.push(t); return t; } }),
-                                                // Un disparador de una sola vez (lo usa la prueba temporal de la Fase 0, Prueba_Disparo.js).
-                                                after: (ms) => ({ create: () => { sinPermiso('newTrigger'); const uid = 'trg-' + crypto.randomUUID(); const t = { fn, despues_ms: ms, uid, getHandlerFunction: () => fn, getUniqueId: () => uid }; gas.disparadores.push(t); return t; } }),
                                                 atHour: () => ({ everyDays: () => ({ create: () => {} }) }) }) }),
       deleteTrigger: (t) => { sinPermiso('deleteTrigger'); gas.disparadores = gas.disparadores.filter((x) => x !== t); },
     },
