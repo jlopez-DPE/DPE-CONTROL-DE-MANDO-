@@ -164,6 +164,8 @@ entrada es `doGet`, que solo sirve la página.
 - **En el clon desde el 26/11/2026 a las 12:01 p. m.:** implementación V40, versión 127. Antes de subir, el clon tenía
   exactamente lo de la versión 126; después, el editor y la versión 127 quedaron iguales a la carpeta local (84 archivos).
   Volver atrás en el clon: apuntar la V40 a la versión 126.
+- **La prueba temporal del disparador se retiró el mismo día** (commit `e49ff9e`; clon en la versión 128 desde las
+  12:58 p. m.). La versión 128 es la tanda 1 sin la prueba.
 - **Lo que falta:** la prueba dentro del clon (las tres partes; la hace esta semana quien entra al clon como Admin), una
   corrida de cada disparador y la copia de la noche.
 - **Lo que ya no falta por ahora:** el paquete del original y las dos fotos. Esperan a que el Centro de Mando esté

@@ -17,8 +17,9 @@ columnas no mover y en qué orden subir.
   laptop publica en cada revisión. Lo que tocó de los archivos que ya existían está en la sección F, línea por línea.
 - **Al original no ha subido nada de M1, y nada sube hasta que el Centro de Mando esté completo** (decisión de la
   dirección, 26/11/2026, mediodía). Ni M1 ni la tanda 1 de la Fase 0: las dos se quedan en el clon (sección G).
-- **La primera tanda de la Fase 0 está en el clon desde el 26/11/2026 a las 12:01 p. m.** (implementación V40, versión
-  127; un commit por cambio; sección I). Falta la prueba dentro del clon. El paquete del original no se arma todavía.
+- **La primera tanda de la Fase 0 está en el clon desde el 26/11/2026 a las 12:01 p. m.** (implementación V40; versión
+  128 desde las 12:58 p. m.; un commit por cambio; sección I). La prueba dentro del clon pasó ese mismo día
+  (`planificacion/fase-0/tanda-1-resultados.md`). El paquete del original no se arma todavía.
 - M2, M3 y M4 no están programados.
 
 ## Cómo está el código hoy
@@ -365,7 +366,8 @@ de disparador (`trigger*`) y el resto de las públicas. Y la sesión que se renu
 - Dentro del servidor se llama a `ejecutarConsultaSQL_` y a `getDbConfig_`. Los nombres de antes ya no existen.
 - Un reporte nuevo se llama `getReporteAlgo_` y se agrega a `_REPORTES_PERMITIDOS` con su nombre sin «_».
 - Los archivos de M1 del clon ya llevan los nombres nuevos: cuando M1 suba al original, sube sobre la tanda 1.
-- En el clon hay, mientras dure, una prueba temporal (`Prueba_Disparo.js`): **no va al original**.
+- La prueba temporal del disparador (`Prueba_Disparo.js`) estuvo en el clon una hora, el 26/11, y ya se retiró (versión
+  128). Contestó que un disparador creado por código sí puede llamar a una función privada.
 
 ## Lo que M1 a M4 no hacen
 

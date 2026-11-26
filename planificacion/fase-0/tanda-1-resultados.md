@@ -1,7 +1,10 @@
 # Fase 0 · Tanda 1 — resultados de la prueba dentro del clon
 
-El clon tiene la tanda 1 desde el 26/11/2026 a las 12:01 p. m. (implementación V40, versión 127). La prueba la hace
-quien entra al clon como Admin, con la hoja `tanda-1-prueba-en-el-clon.md`. Aquí se anota lo que va saliendo.
+El clon tiene la tanda 1 desde el 26/11/2026 a las 12:01 p. m. (implementación V40, versión 127; desde las 12:58 p. m.,
+versión 128, que es la misma sin la prueba temporal del disparador). La prueba la hizo ese mismo día quien entra al clon
+como Admin, con la hoja `tanda-1-prueba-en-el-clon.md`. Aquí está lo que salió.
+
+**Resumen: las tres partes pasaron.** Solo queda mirar la copia a Drive de la noche del 26/11.
 
 ## Parte 1 · La consola, sin sesión — **31 de 31, todas OK** (26/11/2026, 12:12 p. m.)
 
@@ -97,6 +100,7 @@ reportes y el Kárdex abren, y los reportes salen sin montos (12:45 p. m.).
   12:50 p. m.). Los dos de turnos corren con el código del editor, que desde las 12:00 es el de la tanda 1, y terminan
   bien.
 
-**La prueba temporal del disparador ya contestó: se retira del clon en la siguiente subida** (`Prueba_Disparo.js`, su
-llamada en el cargador, el dato del diagnóstico, el renglón de la página y sus pruebas). En el clon queda una propiedad
-del script que ya nadie lee (`F0_PRUEBA_DISPARO`).
+**La prueba temporal del disparador ya contestó y se retiró del clon el 26/11/2026 a las 12:58 p. m.** (versión 128:
+fuera `Prueba_Disparo.js`, su llamada en el cargador, el dato del diagnóstico, el renglón de la página y sus pruebas;
+la versión 128 quedó igual a la carpeta local, 83 archivos). En el clon queda una propiedad del script que ya nadie
+lee (`F0_PRUEBA_DISPARO`); se puede borrar a mano en la configuración del proyecto.

@@ -418,7 +418,8 @@ Tercera tanda de la dirección, con el informe de la tarde del 25/11.
 
 - **Ya no la hace otra persona.** La hago yo, con el dueño del WMS, que es el único que publica en el original.
 - **Primera tanda: cerrar la puerta del servidor.** Plan con visto bueno el 26/11 (`planificacion/fase-0/tanda-1-plan.md`).
-  Hecha en el repositorio, un commit por cambio. En el clon desde el 26/11 a las 12:01 p. m. (V40, versión 127).
+  Hecha en el repositorio, un commit por cambio. En el clon desde el 26/11 a las 12:01 p. m. (V40; versión 128 desde
+  las 12:58 p. m.). La prueba dentro del clon pasó ese día: `planificacion/fase-0/tanda-1-resultados.md`.
 - **Qué quedó privado, qué lleva guardia y qué pasa a la segunda tanda:** `choques_fase0.md`, sección I.
   - Privadas: `ejecutarConsultaSQL_`, `getDbConfig_`, `exportarInstantanea_`, `exportarHoja_`, `getEmailsPorAlmacen_`,
     `sincronizarMaestrosDesdeSQL_`, `configurarConexionSIC_` y las 34 `getReporte*_`.
@@ -499,7 +500,8 @@ Tercera tanda de la dirección, con el informe de la tarde del 25/11.
   | 12:04 p. m. | Primeras cifras del clon: «el archivo llegó roto (no se puede leer)». El clon se quedó con lo último bueno, la revisión de las 11:25 a. m. (la de las 11:55 no alcanzó a leerla). Dato de hace 38 minutos: todavía no es viejo |
   | 12:24 p. m. | La vuelta del cierre terminó «MANDO NO PUBLICÓ»: el paso del Centro de mando en 1 y los demás (carga, salud, reglas, mensaje y bot) en 0 |
   | 12:36 p. m. | Segundas cifras: dato de hace 70 minutos, marcado como viejo, y sigue el aviso del archivo roto. En pantalla, las dos bandas: «Datos de las 11:25 a. m.; el cierre no ha publicado desde entonces.» y «El último archivo no se cargó: el archivo llegó roto (no se puede leer). Se enseña lo último bueno.» Arriba: «Revisado a las 11:25 a. m.» |
-  | 12:36 p. m. | Corte quitado: el archivo bueno de las 11:55 a. m., de vuelta, y el tope fuera. La vuelta de las 12:54 p. m. vuelve a publicar |
+  | 12:36 p. m. | Corte quitado: el archivo bueno de las 11:55 a. m., de vuelta, y el tope fuera |
+  | 12:56 p. m. | El cierre volvió a publicar solo: revisión de las 12:55 p. m. (ejecución 4117), con el paso del Centro de mando en 0 |
 
   Las cuentas no se movieron entre las dos cifras (19 vencidos, 12 críticos vencidos, 210 de rezago): el clon enseñó
   siempre la misma revisión.
