@@ -297,7 +297,18 @@ function getSeguimientoConteos_() {
  *   '45dias'       → default (últimos 45 días)
  * Las tareas ACTIVAS (no finalizadas) siempre se muestran sin importar el filtroTiempo.
  */
-function obtenerMisConteos(usuarioId, almacenFiltro, filtroTiempo) {
+/**
+ * Mis tareas, LA PUERTA (Fase 0, tanda 2, C2; 26/11/2026): pide la sesión, y el usuario sale de ahí. El segundo dato es
+ * el usuario que mandaba la página: se queda en su puesto para no tocar la pantalla, y SE IGNORA. Antes cualquiera podía
+ * pedir las tareas de otro, o las de todos los almacenes mandando «admin».
+ */
+function obtenerMisConteos(token, usuarioIgnorado, almacenFiltro, filtroTiempo) {
+  const s = _sesion_(token);
+  return obtenerMisConteos_(s.id, almacenFiltro, filtroTiempo);
+}
+
+/** Mis tareas, EL TRABAJO: lo de siempre, para el usuario que le dé quien ya sabe quién es. */
+function obtenerMisConteos_(usuarioId, almacenFiltro, filtroTiempo) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   const shD = ss.getSheetByName('WMS_Conteos_Detalle');
