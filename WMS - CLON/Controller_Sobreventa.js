@@ -91,7 +91,7 @@ var SOBREVENTA_LIGADOS = { 101: [101, 102], 102: [101, 102] };
 // Traslados DPE↔OPT: la misma mercancía cambiando de libro dentro del edificio.
 var SOBREVENTA_CLASES_INTERNAS = '27,28,29,30';
 
-function _sobreventaGrupo(alm) { return SOBREVENTA_LIGADOS[alm] || [alm]; }
+function _sobreventaGrupo_(alm) { return SOBREVENTA_LIGADOS[alm] || [alm]; }
 
 
 /**
@@ -104,7 +104,7 @@ function _sobreventaEnriquecer(data, fIni, fFin, suc, config) {
   var res = { packings: 0, lineas: 0, avisos: avisos };
   if (!data || !data.length) return res;
 
-  var dias = Math.round((_sobreventaFecha(fFin) - _sobreventaFecha(fIni)) / 86400000);
+  var dias = Math.round((_sobreventaFecha_(fFin) - _sobreventaFecha_(fIni)) / 86400000);
   if (dias > SOBREVENTA_MAX_DIAS) {
     avisos.push('La capa de sobreventa no se calculó: el rango tiene ' + dias + ' días y el máximo es ' +
                 SOBREVENTA_MAX_DIAS + '. Acorte el rango para verla.');
@@ -114,7 +114,7 @@ function _sobreventaEnriquecer(data, fIni, fFin, suc, config) {
 
   var recon;
   try {
-    recon = _sobreventaReconstruir(fIni, fFin, _sobreventaAlmacenes(suc), config);
+    recon = _sobreventaReconstruir_(fIni, fFin, _sobreventaAlmacenes_(suc), config);
   } catch (e) {
     avisos.push('La capa de sobreventa no se pudo calcular (' + e.message + '). El resto del reporte es válido.');
     data.forEach(_sobreventaSinDato);
@@ -126,17 +126,17 @@ function _sobreventaEnriquecer(data, fIni, fFin, suc, config) {
     var x = recon[String(row['PACKING']).trim() + '|' + cleanID(row['CODIGO'])];
     if (!x) { _sobreventaSinDato(row); return; }
     var desp = Math.max(parseFloat(row['CNF']) || 0, parseFloat(row['FAC']) || 0);
-    var existia = _sobreventaRed(x.propio + x.par);
-    var disp = _sobreventaRed(existia + x.entr);
-    var quedo = _sobreventaRed(disp - desp);
+    var existia = _sobreventaRed_(x.propio + x.par);
+    var disp = _sobreventaRed_(existia + x.entr);
+    var quedo = _sobreventaRed_(disp - desp);
     // Una línea que no despachó nada (packing descartado) no sobrevende, aunque el
     // sistema ya estuviera en negativo ese día.
     var sobre = desp > SOBREVENTA_TOL && quedo < -SOBREVENTA_TOL;
     row['EXIST_GEN'] = existia;                 // lo que había en el edificio
-    row['EXIST_PROPIO'] = _sobreventaRed(x.propio);
-    row['EXIST_PAR'] = x.alm_par ? _sobreventaRed(x.par) : '';
+    row['EXIST_PROPIO'] = _sobreventaRed_(x.propio);
+    row['EXIST_PAR'] = x.alm_par ? _sobreventaRed_(x.par) : '';
     row['ALM_PAR'] = x.alm_par || '';
-    row['ENTR_DIA'] = _sobreventaRed(x.entr);
+    row['ENTR_DIA'] = _sobreventaRed_(x.entr);
     row['DISP'] = disp;
     row['DIF'] = quedo;
     row['SOBREVENTA'] = sobre ? SOBREVENTA_SI : '';
@@ -155,11 +155,11 @@ function _sobreventaEnriquecer(data, fIni, fFin, suc, config) {
  *   alm_par el almacén ligado, o ''
  *   entr    entradas del día del packing en el grupo, sin traslados internos
  */
-function _sobreventaReconstruir(fIni, fFin, almacenes, config) {
+function _sobreventaReconstruir_(fIni, fFin, almacenes, config) {
   var desde = String(fIni).substring(0, 10), hasta = String(fFin).substring(0, 10);
-  var cab = _sobreventaCabecera(desde, hasta, almacenes, config);
+  var cab = _sobreventaCabecera_(desde, hasta, almacenes, config);
 
-  var art = ejecutarConsultaSQL_(_sobreventaSQLArticulos(cab)) || [];
+  var art = ejecutarConsultaSQL_(_sobreventaSQLArticulos_(cab)) || [];
   if (!art.length) return {};
   // Los masters y almacenes que hacen falta salen de la primera consulta,
   // con el almacén ligado incluido; la existencia se busca por lista IN.
@@ -167,10 +167,10 @@ function _sobreventaReconstruir(fIni, fFin, almacenes, config) {
   art.forEach(function (r) {
     masters[cleanID(r['MasterID'])] = 1;
     presentes[parseInt(r['Alm'], 10)] = 1;
-    _sobreventaGrupo(parseInt(r['Alm'], 10)).forEach(function (a) { alms[a] = 1; });
+    _sobreventaGrupo_(parseInt(r['Alm'], 10)).forEach(function (a) { alms[a] = 1; });
   });
-  var exi = ejecutarConsultaSQL_(_sobreventaSQLExistencia(Object.keys(masters), Object.keys(alms), config)) || [];
-  var mov = ejecutarConsultaSQL_(_sobreventaSQLMovimientos(cab, desde, config, Object.keys(presentes))) || [];
+  var exi = ejecutarConsultaSQL_(_sobreventaSQLExistencia_(Object.keys(masters), Object.keys(alms), config)) || [];
+  var mov = ejecutarConsultaSQL_(_sobreventaSQLMovimientos_(cab, desde, config, Object.keys(presentes))) || [];
 
   var exist = {};
   exi.forEach(function (r) { exist[cleanID(r['MasterID']) + '|' + parseInt(r['Alm'], 10)] = parseFloat(r['Exist']) || 0; });
@@ -193,7 +193,7 @@ function _sobreventaReconstruir(fIni, fFin, almacenes, config) {
   art.forEach(function (r) {
     var master = cleanID(r['MasterID']), alm = parseInt(r['Alm'], 10);
     var fe = String(r['FE']).substring(0, 10), factor = parseFloat(r['Factor']) || 1;
-    var grupo = _sobreventaGrupo(alm), ligado = grupo.length > 1;
+    var grupo = _sobreventaGrupo_(alm), ligado = grupo.length > 1;
     var propio = alDia(master, alm, fe), par = 0, almPar = '';
     grupo.forEach(function (a) { if (a !== alm) { par += alDia(master, a, fe); almPar = String(a); } });
     // Entradas del día en todo el grupo; si el grupo son dos libros, un
@@ -212,7 +212,7 @@ function _sobreventaReconstruir(fIni, fFin, almacenes, config) {
 }
 
 
-function _sobreventaRed(v) { return Math.round(v * 1000) / 1000; }
+function _sobreventaRed_(v) { return Math.round(v * 1000) / 1000; }
 
 function _sobreventaSinDato(row) {
   row['EXIST_GEN'] = ''; row['EXIST_PROPIO'] = ''; row['EXIST_PAR'] = ''; row['ALM_PAR'] = '';
@@ -221,14 +221,14 @@ function _sobreventaSinDato(row) {
 }
 
 /** Mismo criterio que el reporte de packing: 101 y 102 son el mismo almacén. */
-function _sobreventaAlmacenes(suc) {
+function _sobreventaAlmacenes_(suc) {
   suc = String(suc || '').trim();
   if (suc === '101' || suc === '102') return [101, 102];
   if (suc) return [parseInt(suc, 10)];
   return [];
 }
 
-function _sobreventaFecha(iso) {
+function _sobreventaFecha_(iso) {
   var d = new Date(String(iso).substring(0, 10) + 'T00:00:00');
   return isNaN(d.getTime()) ? new Date() : d;
 }
@@ -242,7 +242,7 @@ function _sobreventaFecha(iso) {
  * de 2026) en dbSICOptimar— y el reporte de packing los muestra todos, así
  * que aquí también se leen las dos. Los IDs no chocan (101xxxxx / 102xxxxx).
  */
-function _sobreventaCabecera(desde, hasta, almacenes, config) {
+function _sobreventaCabecera_(desde, hasta, almacenes, config) {
   var D = config.dbDpe;
   var almF = almacenes.length ? ' AND e.SucursalID IN (' + almacenes.join(',') + ')' : '';
   var rango = "WHERE e.Fecha >= '" + desde + "' AND e.Fecha < DATEADD(day,1,'" + hasta + "')" + almF;
@@ -263,7 +263,7 @@ function _sobreventaCabecera(desde, hasta, almacenes, config) {
 }
 
 /** 1. Una fila por (packing, artículo): master, factor, fecha del packing, almacén. */
-function _sobreventaSQLArticulos(cab) {
+function _sobreventaSQLArticulos_(cab) {
   return cab + " SELECT ap.EnvioID, ap.ArticuloID AS Articulo, ap.MasterID, ap.Factor, " +
          "CONVERT(varchar(10), Env.FE, 120) AS FE, Env.Alm FROM ArtPed ap JOIN Env ON Env.EnvioID=ap.EnvioID";
 }
@@ -274,7 +274,7 @@ function _sobreventaSQLArticulos(cab) {
  * packings del rango para buscar la existencia y tardaba entre 4 y 30 s según
  * el humor del plan; la lista IN es una lectura indexada de un segundo.
  */
-function _sobreventaSQLExistencia(masters, almacenes, config) {
+function _sobreventaSQLExistencia_(masters, almacenes, config) {
   var lm = masters.map(function (m) { return "'" + String(m).replace(/'/g, "''") + "'"; }).join(',');
   var la = almacenes.map(function (a) { return parseInt(a, 10); }).filter(function (a) { return !isNaN(a); }).join(',');
   var ex = function (db) {
@@ -297,12 +297,12 @@ function _sobreventaSQLExistencia(masters, almacenes, config) {
  * VALUES: con un CROSS APPLY el optimizador perdió la estimación y la
  * consulta tardó 303 s donde esto tarda 2.
  */
-function _sobreventaSQLMovimientos(cab, desde, config, presentes) {
+function _sobreventaSQLMovimientos_(cab, desde, config, presentes) {
   var D = config.dbDpe;
   var pares = {};
   (presentes || []).forEach(function (a) {
     a = parseInt(a, 10); if (isNaN(a)) return;
-    _sobreventaGrupo(a).forEach(function (b) { pares[a + ',' + b] = 1; });
+    _sobreventaGrupo_(a).forEach(function (b) { pares[a + ',' + b] = 1; });
   });
   var valores = Object.keys(pares).map(function (p) { return '(' + p + ')'; }).join(',') || '(0,0)';
   var movs = function (db) {
@@ -390,17 +390,17 @@ var CARGA_CONTEO_ABIERTO = { 'Abierto': 1, 'Conteo Iniciado': 1 };
 var CARGA_FERIADOS = { '2026-01-01': 1, '2026-01-05': 1, '2026-01-21': 1, '2026-01-26': 1, '2026-02-27': 1, '2026-04-03': 1,
                        '2026-05-04': 1, '2026-06-04': 1, '2026-08-16': 1, '2026-09-24': 1, '2026-11-09': 1, '2026-12-25': 1 };
 
-function _cargaNum(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
-function _cargaFecha(v) { var m = /^\d{4}-\d{2}-\d{2}/.exec(String(v === null || v === undefined ? '' : v)); return m ? m[0] : ''; }
-function _cargaEdificio(alm) { return (String(alm) === '101' || String(alm) === '102') ? ['101', '102'] : [String(alm)]; }
+function _cargaNum_(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function _cargaFecha_(v) { var m = /^\d{4}-\d{2}-\d{2}/.exec(String(v === null || v === undefined ? '' : v)); return m ? m[0] : ''; }
+function _cargaEdificio_(alm) { return (String(alm) === '101' || String(alm) === '102') ? ['101', '102'] : [String(alm)]; }
 
 /**
  * Días hábiles de `a` a `b` ('YYYY-MM-DD'): cada día después de `a` hasta `b`
  * inclusive, sin sábados, domingos ni feriados. El mismo día da 0; de viernes
  * a lunes da 1.
  */
-function _cargaHabiles(a, b) {
-  a = _cargaFecha(a); b = _cargaFecha(b);
+function _cargaHabiles_(a, b) {
+  a = _cargaFecha_(a); b = _cargaFecha_(b);
   if (!a || !b || b <= a) return 0;
   var d = new Date(a + 'T00:00:00Z'), fin = new Date(b + 'T00:00:00Z'), n = 0, vueltas = 0;
   while (d < fin && vueltas < 3660) {
@@ -412,7 +412,7 @@ function _cargaHabiles(a, b) {
 }
 
 /** Los dependientes de una lista de masters: para reconocer un conteo hecho con otro código del mismo producto. */
-function _cargaSqlFamilia(masters, config) {
+function _cargaSqlFamilia_(masters, config) {
   var lm = masters.map(function (m) { return "'" + String(m).replace(/'/g, "''") + "'"; }).join(',');
   return "SELECT ArticuloID AS Art, MasterID AS Master FROM " + config.dbDpe +
          ".dbo.TinvArticulosDependientes WITH (NOLOCK) WHERE MasterID IN (" + lm + ")";
@@ -436,10 +436,10 @@ function _packingCarga(data, config) {
     var l = lineas[k];
     if (!l) { l = lineas[k] = { filas: [], ped: 0, cnf: 0, fac: 0, facturas: {} }; orden.push(k); }
     l.filas.push(row);
-    l.ped = Math.max(l.ped, _cargaNum(row['PED']));
-    l.cnf = Math.max(l.cnf, _cargaNum(row['CNF']));
+    l.ped = Math.max(l.ped, _cargaNum_(row['PED']));
+    l.cnf = Math.max(l.cnf, _cargaNum_(row['CNF']));
     var f = String(row['FACTURA'] || '-');
-    if (!l.facturas[f]) { l.facturas[f] = 1; l.fac += _cargaNum(row['FAC']); }
+    if (!l.facturas[f]) { l.facturas[f] = 1; l.fac += _cargaNum_(row['FAC']); }
   });
 
   var cuenta = { lineas: 0, nada: 0, medias: 0 };
@@ -458,15 +458,15 @@ function _packingCarga(data, config) {
     if (incompleta) {
       var disp = r0['DISP'];
       exist = (disp === '' || disp === undefined || disp === null) ? 'SIN DATO'
-            : (_cargaNum(disp) <= CARGA_TOL ? 'SIN EXISTENCIA' : (_cargaNum(disp) >= l.ped - CARGA_TOL ? 'HABIA' : 'NO ALCANZABA'));
+            : (_cargaNum_(disp) <= CARGA_TOL ? 'SIN EXISTENCIA' : (_cargaNum_(disp) >= l.ped - CARGA_TOL ? 'HABIA' : 'NO ALCANZABA'));
     }
 
-    var fp = _cargaFecha(r0['F_PEDIDO']), ff = _cargaFecha(r0['F_FACTURA']);
+    var fp = _cargaFecha_(r0['F_PEDIDO']), ff = _cargaFecha_(r0['F_FACTURA']);
     var facturado = String(r0['FACTURA'] || '-') !== '-' && ff !== '';
     var dias = '', plazo = '';
     if (fp && carga !== 'ANULADA') {
-      if (facturado) { dias = _cargaHabiles(fp, ff); plazo = dias <= CARGA_PLAZO_FACTURA ? 'A TIEMPO' : 'TARDE'; }
-      else if (juzgada) { dias = _cargaHabiles(fp, hoy); plazo = 'SIN FACTURA'; }
+      if (facturado) { dias = _cargaHabiles_(fp, ff); plazo = dias <= CARGA_PLAZO_FACTURA ? 'A TIEMPO' : 'TARDE'; }
+      else if (juzgada) { dias = _cargaHabiles_(fp, hoy); plazo = 'SIN FACTURA'; }
     }
 
     l.filas.forEach(function (row, i) {
@@ -514,7 +514,7 @@ function _packingCarga(data, config) {
     var master = x.masterId || cod, alm = String(r0['ALM'] || '').trim();
     var k = master + '|' + alm, p = productos[k];
     if (!p) p = productos[k] = { master: master, alm: alm, primera: '', lineas: [] };
-    var f = _cargaFecha(r0['FECHA']);
+    var f = _cargaFecha_(r0['FECHA']);
     if (f && (!p.primera || f < p.primera)) p.primera = f;
     p.lineas.push(l);
     l.filas.forEach(function (row) {
@@ -537,7 +537,7 @@ function _packingCarga(data, config) {
     var familia = {}, masters = {};
     Object.keys(productos).forEach(function (k) { masters[productos[k].master] = 1; familia[productos[k].master] = productos[k].master; });
     try {
-      (ejecutarConsultaSQL_(_cargaSqlFamilia(Object.keys(masters), config)) || []).forEach(function (r) {
+      (ejecutarConsultaSQL_(_cargaSqlFamilia_(Object.keys(masters), config)) || []).forEach(function (r) {
         familia[cleanID(r['Art'])] = cleanID(r['Master']);
       });
     } catch (e3) {
@@ -552,7 +552,7 @@ function _packingCarga(data, config) {
   Object.keys(productos).forEach(function (k) {
     var p = productos[k], estado = 'SIN DATO', id = '', fecha = '', dif = '';
     if (conteos) {
-      var edificio = _cargaEdificio(p.alm);
+      var edificio = _cargaEdificio_(p.alm);
       var cand = (porMaster[p.master] || []).filter(function (l) { return edificio.indexOf(String(l.cab.alm)) >= 0; });
       var abierto = cand.filter(function (l) { return CARGA_CONTEO_ABIERTO[l.cab.estado]; })[0];
       var hechos = cand.filter(function (l) {
@@ -564,7 +564,7 @@ function _packingCarga(data, config) {
         var ult = hechos[hechos.length - 1], suma = 0, mayor = 0;
         hechos.forEach(function (l) {
           if (l.conteo !== ult.conteo) return;
-          suma += _cargaNum(l.diferencia); mayor = Math.max(mayor, Math.abs(_cargaNum(l.diferencia)));
+          suma += _cargaNum_(l.diferencia); mayor = Math.max(mayor, Math.abs(_cargaNum_(l.diferencia)));
         });
         estado = mayor >= CARGA_DIF_MINIMA ? 'DIFERENCIA' : 'CUADRO';
         id = ult.conteo; fecha = String(ult.cab.momento || '').substring(0, 10); dif = Math.round(suma * 1000) / 1000;

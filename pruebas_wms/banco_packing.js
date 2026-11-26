@@ -207,7 +207,7 @@ comprobar('tarjeta: facturado a tiempo', k['Facturado a tiempo'] === conFactura.
 comprobar('las tarjetas de siempre siguen', ['En Ruta', 'Alertas Audit', 'Descartados'].every((x) => x in k));
 
 // Los días hábiles: fin de semana y el feriado del 09/11/2026.
-const H = gas.ctx._cargaHabiles;
+const H = gas.ctx._cargaHabiles_;
 comprobar('días hábiles: el mismo día es 0', H('2026-11-12', '2026-11-12') === 0);
 comprobar('días hábiles: de un día al siguiente es 1', H('2026-11-11', '2026-11-12') === 1);
 comprobar('días hábiles: de viernes a lunes es 1', H('2026-11-13', '2026-11-16') === 1);
