@@ -447,11 +447,14 @@ Segunda tanda de la dirección, con el informe de M1 en la mano. Lo que cada dec
     a 0.8 en el servidor. Los casi 3 segundos que quedan pasan fuera de la función del Centro de mando, en la llamada
     al WMS. Desde la versión 125 el texto de las cifras trae la medida de una llamada vacía, para saber cuánto es eso.
     Está como pregunta abierta.
+  - **La copia del clon pasa la revisión del cierre** (la del 25/11/2026 a las 7:58 p. m., la primera con un nivel ya
+    guardado): 12 hojas y ninguna con reparo. `WMS_Usuarios` trae «Nivel», va al final y no trae la clave.
+    `WMS_Alertas` y `WMS_KPI_Diario` no vienen en la copia. Sí vienen `WMS_Diferencias` y `WMS_OC_Enlaces`, que no son
+    del Centro de mando: el cierre las ignora desde ese mismo día.
 - **Lo que falta, y solo se puede mirar dentro del clon** (lo hace quien entra como Admin: el clon solo abre con la cuenta
   de su dueño):
-  1. La copia del clon por la revisión del cierre, ya con las dos hojas nuevas y la columna «Nivel» (la copia sale
-     cada noche; la columna nace al guardar un nivel en «Usuarios y roles»).
-  2. Con un archivo roto y con un dato de más de una hora: que la portada se quede con lo último bueno y que avise.
+  1. Con un archivo roto y con un dato de más de una hora: que la portada se quede con lo último bueno y que avise
+     (va con el corte del jueves 26/11).
 
 ## Preguntas abiertas
 
