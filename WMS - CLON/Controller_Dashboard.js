@@ -18,7 +18,7 @@ const DASHBOARD_CACHE_TTL = 14400; // 4 horas en segundos
  * Punto de entrada principal del Dashboard.
  * Devuelve datos cacheados si están vigentes; si no, los calcula y cachea.
  */
-function getDashboardKPIs() {
+function getDashboardKPIs_() {
   const cache  = CacheService.getScriptCache();
   const cached = cache.get(DASHBOARD_CACHE_KEY);
   if (cached) {
