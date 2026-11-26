@@ -1,0 +1,80 @@
+# Fase 0 · Tanda 1 — resultados de la prueba dentro del clon
+
+El clon tiene la tanda 1 desde el 26/11/2026 a las 12:01 p. m. (implementación V40, versión 127). La prueba la hace
+quien entra al clon como Admin, con la hoja `tanda-1-prueba-en-el-clon.md`. Aquí se anota lo que va saliendo.
+
+## Parte 1 · La consola, sin sesión — **31 de 31, todas OK** (26/11/2026, 12:12 p. m.)
+
+Lo que imprimió la consola del clon, tal cual:
+
+```
+OK   ejecutarConsultaSQL → no existe para el navegador
+OK   ejecutarConsultaSQL_ → no existe para el navegador
+OK   getDbConfig → no existe para el navegador
+OK   getDbConfig_ → no existe para el navegador
+OK   exportarInstantanea → no existe para el navegador
+OK   exportarInstantanea_ → no existe para el navegador
+OK   exportarHoja → no existe para el navegador
+OK   exportarHoja_ → no existe para el navegador
+OK   getEmailsPorAlmacen → no existe para el navegador
+OK   getEmailsPorAlmacen_ → no existe para el navegador
+OK   sincronizarMaestrosDesdeSQL → no existe para el navegador
+OK   sincronizarMaestrosDesdeSQL_ → no existe para el navegador
+OK   configurarConexionSIC → no existe para el navegador
+OK   configurarConexionSIC_ → no existe para el navegador
+OK   getReporteKardex → no existe para el navegador
+OK   getReporteKardex_ → no existe para el navegador
+OK   getReporteAuditoriaDocumentos → no existe para el navegador
+OK   getReporteAuditoriaDocumentos_ → no existe para el navegador
+OK   getReporteKardexSemanal → no existe para el navegador
+OK   getReporteKardexSemanal_ → no existe para el navegador
+OK   getReporteKardexDetalle → no existe para el navegador
+OK   getReporteKardexDetalle_ → no existe para el navegador
+OK   reporte sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   reporte con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   Kárdex sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   la consulta al SIC por la puerta de los reportes → rechazó: Error: Reporte no permitido: ejecutarConsultaSQL_
+OK   la conexión por la puerta de los reportes → rechazó: Error: Reporte no permitido: getDbConfig
+OK   la copia a Drive, sin disparador → rechazó: Error: Solo la corre su disparador.
+OK   la copia a Drive, con un disparador inventado → rechazó: Error: Solo la corre su disparador.
+OK   sincronizar maestros, fuera del libro → rechazó: Error: Solo desde el menú del libro.
+OK   configurar la conexión, fuera del libro → rechazó: Error: Solo desde el menú del libro.
+FIN · 31 pruebas · todas OK · 26/11/2026, 12:12:25 p. m
+```
+
+Qué prueba, en Apps Script de verdad y no solo en las pruebas de esta PC:
+
+- Las funciones cerradas no existen para el navegador, ni con el nombre de antes ni con el nuevo.
+- La puerta de los reportes no contesta sin sesión ni con una sesión inventada, y no abre nada que no esté en su lista.
+- La guardia de disparador rechaza al navegador, también cuando manda un disparador inventado.
+- La guardia de menú rechaza fuera del libro: desde el web app no hay interfaz del libro.
+
+## Parte 2 · El recorrido por pantalla — pendiente
+
+| # | Pantalla | Admin | Otro rol | Nota |
+|---|---|---|---|---|
+| 1 | Dashboard | | | |
+| 2 | Recepción | | | |
+| 3 | Conteo cíclico | | | |
+| 4 | Mis tareas | | | |
+| 5 | Ejecución de un conteo | | | |
+| 6 | Logística · Almacén | | | |
+| 7 | Logística · Compras | | | |
+| 8 | Monitor · Kárdex | | | |
+| 9 | Centro de Reportes (los 31) | | | |
+| 10 | Expediente de producto | | | |
+| 11 | Control de ajuste | | | |
+| 12 | Usuarios y roles | | — | |
+| 13 | Manual | | | |
+| 14 | Centro de mando | | | |
+
+## Parte 3 · Lo que queda por mirar — pendiente
+
+| Qué | Resultado |
+|---|---|
+| La prueba del disparador con «_» final (`cargador.prueba` en las «Cifras») | |
+| El menú del libro: «Sincronizar Maestros SQL» y «Configurar conexión SIC» preguntan antes | |
+| Activadores del clon: qué funciones hay | |
+| ¿El editor ofrece una función terminada en «_» al agregar un activador? | |
+| Una pasada del cargador del Centro de mando después del cambio | |
+| La copia a Drive de la noche del 26/11, y que el cierre la acepte | |
