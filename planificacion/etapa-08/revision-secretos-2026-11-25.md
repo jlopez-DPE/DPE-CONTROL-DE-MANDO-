@@ -46,6 +46,18 @@ ningún valor real: las personas van como `u<n>` y los identificadores, tapados.
 | 7 | IP privadas de la laptop y de ejemplo | 39 archivos | Se quedan (decidido el 13/11) |
 | 8 | Nombres de proveedores (empresas) | 75 archivos: pruebas y documentos | Se quedan: son empresas, no personas |
 
+## Decidido el 26/11/2026
+
+- **Los nombres de pila se quedan en la historia** (puntos 2 y 3 de la tabla). En los archivos, los de los usuarios 1 y 2
+  ya van por su función.
+- **Confirmado ese día, sobre 711 versiones de archivos** (cada versión de `main` y de la rama de trabajo):
+  - **Chats de Telegram:** ninguno de verdad. El único número con esa forma es el de ejemplo de `destinatarios.ejemplo.json`.
+  - **Teléfonos:** ninguno de una persona. Hay dos: uno de mentira en cuatro bancos y el de contacto de la empresa en
+    `turnos/parametros/empresa.json` (punto 6).
+  - **Correos:** ninguno de una persona. 37 de prueba (`prueba.test`, `x.com`) y el de contacto de la empresa en
+    `turnos/parametros/empresa.json` (punto 6).
+  - **`destinatarios.json`:** fuera. Lo ignora `.gitignore`, ningún commit lo tocó y hoy ni siquiera existe en la PC.
+
 ## Lo que no sube nunca
 
 - **Las otras 9 ramas y 35 de las 37 etiquetas** (el historial viejo). Revisadas por encima: 2,197 versiones de archivos
@@ -55,8 +67,9 @@ ningún valor real: las personas van como `u<n>` y los identificadores, tapados.
 
 ## Lo que falta para subir
 
-1. **La dirección del repositorio y la firma** (nombre y correo `…@users.noreply.github.com`). Llegaron en blanco.
-2. **Reescribir los 44 commits una sola vez**, con la firma de verdad (hoy van como «Pendiente») y sin los puntos 1 y 2
-   de la tabla (y el 3, si se decide). Cambian todos los identificadores de commit: los que citan los documentos se
-   corrigen en la misma pasada. Antes, una copia del repositorio.
-3. Volver a pasar esta revisión sobre el resultado, y subir.
+1. **La dirección del repositorio y la firma** (nombre y correo `…@users.noreply.github.com`). Llegaron en blanco tres
+   veces (25/11 por la tarde y por la noche, y 26/11).
+2. **Reescribir los commits una sola vez**, con la firma de verdad (hoy van como «Pendiente») y sin el nombre del
+   servidor de n8n (punto 1 de la tabla). Los nombres de pila se quedan. Cambian todos los identificadores de commit:
+   los que citan los documentos se corrigen en la misma pasada. Antes, una copia del repositorio.
+3. Volver a pasar esta revisión sobre el resultado, y subir **por nombre** (nunca todo).

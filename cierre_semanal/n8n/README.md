@@ -141,12 +141,16 @@ Cambiar de modo es cambiar esa palabra (y poner `url_salud`). En el mismo nodo e
 
 ## Importarlo
 
+En orden (26/11/2026). Lo que es de n8n lo hace quien lo administra; ningún valor va en el flujo ni en el chat.
+
+0. **Inventar el token del latido:** una clave larga al azar. Va igual en dos lugares: en n8n (paso 2) y en el `.env` de la PC (paso 3).
 1. n8n → **Workflows → Import from file** → `salud_recepcion.json`.
-2. **Variables de n8n**, nunca en el flujo ni en el chat:
-   - `N8N_SALUD_TOKEN`: el mismo valor que `N8N_SALUD_TOKEN` del `.env` de la raíz;
-   - `AUDITORIA_BOT_TOKEN`: el token del bot de auditoría (el flujo solo manda y edita: no tiene disparador de Telegram y no le quita el suyo a nadie);
-   - `RECEPCION_API_CLAVE`: solo para el modo directo.
-3. **Activar el flujo** y copiar la URL de producción del webhook a `N8N_SALUD_WEBHOOK` del `.env` de la raíz.
+2. **Variables del servidor de n8n** (su entorno; hay que reiniciar n8n para que las lea):
+   - `N8N_SALUD_TOKEN`: el token del paso 0;
+   - `AUDITORIA_BOT_TOKEN`: el token del bot «Cierre Diario DPE», el mismo que ya usa el flujo del cierre (el flujo de salud solo manda y edita: no tiene disparador de Telegram y no le quita el suyo a nadie);
+   - `RECEPCION_API_CLAVE`: solo para el modo directo; hoy no hace falta.
+   - Los nodos las leen con `$env.…`. Si ese n8n no deja leer el entorno desde los nodos y usa «Variables», se crean ahí y se cambia `$env.` por `$vars.` en los tres nodos que las usan.
+3. **Activar el flujo** y copiar la URL de producción del nodo «Latido de la PC» (termina en `/webhook/salud-recepcion`). En el `.env` de la raíz de la PC van **dos variables**: `N8N_SALUD_WEBHOOK` (esa URL) y `N8N_SALUD_TOKEN` (el token del paso 0).
 4. **Lo que recuerda** (las alertas abiertas, los ID de sus mensajes, el último latido) vive en los datos del flujo y solo se guarda en las ejecuciones del flujo activo, no en las de prueba del editor.
 5. **A quién avisa:** `cierre_semanal/parametros/destinatarios.json` (se copia de `destinatarios.ejemplo.json`; no se versiona) con el Admin o la lista de fallas. Sin él, el latido sale con cero destinos y el flujo no tiene a quién escribirle.
 6. En la PC, como administrador: `programar_latido.ps1` registra **solo** «Cierre semanal - latido» (sin sesión iniciada, al iniciar el sistema y cada 5 minutos). Antes comprueba las dos variables del `.env`, que haya a quién avisar y que un latido de prueba llegue; si falta algo, lo dice y no registra nada.

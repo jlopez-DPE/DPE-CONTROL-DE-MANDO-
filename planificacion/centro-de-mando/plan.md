@@ -7,7 +7,7 @@
   quedó M1».
 - M2, M3 y M4 no están programados. Al original no ha subido nada.
 - Lo decidido el 25/11 está al final, en «Decidido el 25/11/2026», «Decidido el 25/11/2026, por la tarde» y «Decidido el
-  25/11/2026, al final de la tarde».
+  25/11/2026, al final de la tarde». Lo del 26/11, en «Decidido el 26/11/2026».
 
 | Entregable | Archivo |
 |---|---|
@@ -400,6 +400,20 @@ Segunda tanda de la dirección, con el informe de M1 en la mano. Lo que cada dec
 | 6 | **«Cifras para el cotejo»** se queda, solo Admin, en «Mantenimiento» | Así está |
 | 7 | **`WMS_Diferencias` y `WMS_OC_Enlaces`:** declararlas o excluirlas en el cierre | Excluidas (`extraer_wms.py`, `IGNORAR`) y anotadas en la tabla D de `choques_fase0.md` |
 
+## Decidido el 26/11/2026
+
+Tercera tanda de la dirección, con el informe de la tarde del 25/11.
+
+| # | La decisión | Cómo está |
+|---|---|---|
+| 1 | **Valoración:** encenderla con el costo del maestro (`CostoUltimo`), hoy, en una vuelta distinta de la del corte | **Encendida el 26/11/2026 a las 9:59 a. m.** (`valor.costo_fuente` = `maestro`). La vuelta de las 10:24 a. m. es la primera que revalora |
+| 2 | **Valor del inventario:** el mismo criterio, el mismo día. Un solo costo en todo el cierre | Hecho: `dinero.valor_inventario` usa el mismo costo. Con la foto del 26/11: de RD$ 66.9 M a 61.6 M (−7.9 %); el % de merma (faltantes sin resolver sobre el inventario), de 1.94 % a 2.01 % |
+| 3 | **La línea de aviso,** con las palabras de la dirección | Hecho, palabra por palabra; la fecha y el monto se calculan al armarla. Va en el primer gerencial del día que salga, en su mensaje y, hasta entonces, en lo que contesta el bot. El pie de los gerenciales dice «SIC» |
+| 4 | **Corte:** hoy a las 12:38 p. m., aunque el latido no esté. Archivo roto y dato de más de una hora en el clon. Con el latido encendido, otro corte solo para ver el aviso | Las vueltas del 26/11 caen a :24 y :54: el corte va en las de las 12:24 y 12:54 p. m. (ver «Cómo quedó M1») |
+| 5 | **Repositorio:** los nombres de pila se quedan en la historia. Confirmar que no hay chats de Telegram, teléfonos ni correos de personas y que `destinatarios.json` está fuera. Después, push | Confirmado sobre 711 versiones de archivos: ningún chat (solo el de ejemplo), ningún correo ni teléfono de una persona, y `destinatarios.json` nunca estuvo en la historia. Sí están el correo y el teléfono de contacto de la empresa (`turnos/parametros/empresa.json`, decidido el 13/11). **Sin push:** la dirección del repositorio y la firma llegaron en blanco por tercera vez |
+| 6 | **La PC se suspendió la noche del 25/11:** ¿`energia_pc.ps1` lo impide con el cargador conectado? | Sí lo impide enchufada (ni por tiempo sin uso ni al cerrar la tapa), y nunca se ha corrido en esta PC. Pero esa noche no estaba enchufada: se cerró la tapa a las 7:54 p. m. con batería, y con batería el guion no cambia nada, a propósito |
+| 7 | **Latido:** los pasos en n8n y las dos variables del `.env` | Dados: `N8N_SALUD_WEBHOOK` y `N8N_SALUD_TOKEN`. Los pasos, en `cierre_semanal/n8n/README.md`, «Importarlo» |
+
 ## Cómo quedó M1 (25/11/2026)
 
 - **El cierre publica** `centro_mando.json` en cada revisión, completo o nada. Si no puede escribir, la vuelta termina con
@@ -462,16 +476,11 @@ No las decido yo. Una por línea.
 
 1. D4: quién es el dueño de cada área en cada almacén, y qué almacenes cubre cada Encargado de Sucursal (sigue pendiente
    del 24/11).
-2. **Prender la valoración nueva.** El método que coincide con los ajustes del SIC es el costo del maestro de artículos,
-   no el que propuse. Está apagado. Al prenderlo la pérdida abierta baja RD$ 59,078 (de 1,048,424 a 989,346) y lo
-   cerrado no cambia. Falta el visto bueno al método y a la línea que lo avisa: «Cambió la valoración (fecha): un
-   faltante abierto vale ahora lo que costará ajustarlo en el ERP. Solo por eso la pérdida abierta baja RD$ 59,078.
-   Lo cerrado no cambia.»
-3. **El valor del inventario** sigue al último costo del kárdex, con el mismo defecto: con el costo del maestro valdría
-   RD$ 61.69 M y no 66.94 M (−7.8 %). Es el denominador del % de merma. No se pidió cambiarlo y no se tocó.
-4. **El latido necesita tres cosas que no puedo poner yo:** el flujo de salud importado y activo en n8n, sus dos
+2. **El latido necesita tres cosas que no puedo poner yo:** el flujo de salud importado y activo en n8n, sus dos
    valores en el `.env` y a quién avisar (`destinatarios.json`). Después, `programar_latido.ps1` como administrador.
-   Sin eso, el corte del jueves no le avisa a nadie.
-5. **El repositorio:** su dirección y la firma de los commits. Y qué hacer con los nombres de pila que quedan en la
-   historia (`planificacion/etapa-08/revision-secretos-2026-11-25.md`).
-6. **La llamada vacía** (cuánto tarda cualquier llamada al WMS): sale al pegar otra vez «Cifras para el cotejo».
+   Cuando esté encendido, la dirección quiere otro corte solo para ver el aviso.
+3. **El repositorio:** su dirección y la firma de los commits (tres veces han llegado en blanco). Los nombres de pila
+   se quedan en la historia (decidido el 26/11).
+4. **La llamada vacía** (cuánto tarda cualquier llamada al WMS): sale al pegar otra vez «Cifras para el cotejo».
+
+Resueltas el 26/11: la valoración (prendida, con el costo del maestro) y el valor del inventario (el mismo costo).
