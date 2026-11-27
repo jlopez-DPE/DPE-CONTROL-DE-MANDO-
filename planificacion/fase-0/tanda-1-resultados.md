@@ -4,7 +4,8 @@ El clon tiene la tanda 1 desde el 26/11/2026 a las 12:01 p. m. (implementación 
 versión 128, que es la misma sin la prueba temporal del disparador). La prueba la hizo ese mismo día quien entra al clon
 como Admin, con la hoja `tanda-1-prueba-en-el-clon.md`. Aquí está lo que salió.
 
-**Resumen: las tres partes pasaron.** Solo queda mirar la copia a Drive de la noche del 26/11.
+**Resumen: las tres partes pasaron, y la copia a Drive de la noche del 26/11 también.** La prueba de la tanda 1 dentro
+del clon está completa.
 
 ## Parte 1 · La consola, sin sesión — **31 de 31, todas OK** (26/11/2026, 12:12 p. m.)
 
@@ -83,7 +84,7 @@ reportes y el Kárdex abren, y los reportes salen sin montos (12:45 p. m.).
 | Activadores del clon: qué funciones hay | Cinco, todos por tiempo (foto del 26/11, 12:45 p. m.): ver la tabla de abajo |
 | ¿El editor ofrece una función terminada en «_» al agregar un activador? | **No.** La lista de «Añadir activador» no enseña ninguna función terminada en «_». Es la otra mitad de la pregunta, y la que le importa al original |
 | Una pasada del cargador del Centro de mando después del cambio | **Sí.** Pasó a las 12:04:43 (arrancó la prueba del disparador) y siguió cada 5 minutos; a las 12:34:43, con la señal del disparador correcta |
-| La copia a Drive de la noche del 26/11, y que el cierre la acepte | Pendiente |
+| La copia a Drive de la noche del 26/11, y que el cierre la acepte | **Sí.** Salió a las 7:58:10 p. m., la primera corrida de `exportarInstantaneaADrive` con la guardia: su disparador pasó. Trae 10 hojas (ya sin `WMS_Diferencias` ni `WMS_OC_Enlaces`, y ninguna del Centro de mando), `WMS_Usuarios` con «Nivel» al final y sin la clave, y **pasa la revisión del cierre sin ningún reparo** |
 
 ### Los activadores del clon (26/11/2026, 12:45 p. m.)
 
