@@ -12,7 +12,7 @@ que va saliendo.
 | Bloque B y C1 a C5 · Parte 4, la sesión vencida | 131 | Pasó, dicho por quien prueba: «todo bien» (10:52 a. m.) |
 | Bloque B y C1 a C5 · Parte 5, cifras y «Ejecuciones» | 131 | **Cifras: 140 de 140 cuadran, y la llamada del Centro de mando tarda lo mismo** (10:26 a. m.). «Ejecuciones» y el activador huérfano: «todo bien» (10:52 a. m.) |
 
-| C6, el conteo · seis partes (`tanda-2-c6-prueba-en-el-clon.md`) | 132 | Pendiente (en el clon desde el 30/11/2026, 11:11 a. m.) |
+| C6, el conteo · seis partes (`tanda-2-c6-prueba-en-el-clon.md`) | 132 y 133 | **Probado dentro del clon el 30/11/2026** (consola 39 de 39; lo demás, «todo bien.» a las 11:54 a. m.). Queda abierto lo que cuesta la sesión: 0.8 s por llamada |
 
 **La ronda del bloque B y de C1 a C5 quedó probada dentro del clon el 30/11/2026 a las 10:52 a. m.** De las cinco partes,
 dos dejaron evidencia que se puede volver a mirar (la consola, 54 de 54, y las cifras, 140 de 140); las otras tres
@@ -174,11 +174,11 @@ La hoja es `tanda-2-c6-prueba-en-el-clon.md`, seis partes.
 | Parte | Resultado |
 |---|---|
 | 1 · La consola, sin sesión | **Pasó: 39 de 39** (30/11/2026, 11:20 a. m.) |
-| 2 · Un conteo, hasta dejarlo contando | Pendiente |
-| 3 · La sesión vence a mitad del conteo | Pendiente |
-| 4 · Cuánto tarda guardar un renglón | Pendiente |
-| 5 · Cerrar el conteo | Pendiente |
-| 6 · «Ejecuciones» | Pendiente |
+| 2 · Un conteo, hasta dejarlo contando | Pasó, dicho por quien prueba: «todo bien.» (30/11/2026, 11:54 a. m.) |
+| 3 · La sesión vence a mitad del conteo | Pasó, dicho por quien prueba: «todo bien.» (11:54 a. m.) |
+| 4 · Cuánto tarda guardar un renglón | **Medido** (11:34 a. m., versión 132): la sesión agrega unos 0.8 s por llamada. La medida paso por paso (versión 133), pendiente |
+| 5 · Cerrar el conteo | Pasó, dicho por quien prueba: «todo bien.» (11:54 a. m.) |
+| 6 · «Ejecuciones» | Pasó, dicho por quien prueba: «todo bien.» (11:54 a. m.) |
 
 ### Parte 1 · La consola, sin sesión — **39 de 39, todas OK** (30/11/2026, 11:20 a. m.)
 
@@ -270,3 +270,8 @@ enseña que el conteo estaba abierto y que guardar con sesión funciona (cinco g
 cuánto tarda cada paso, y guardar un renglón lo devuelve. No cambia lo que hace el WMS (83 archivos, iguales a la carpeta
 local; antes de subir, el clon tenía exactamente lo de la 132). El texto de la Parte 4 de la hoja ya imprime los pasos.
 Con esa medida se decide qué recortar; lo que salga se anota aquí debajo.
+
+**30/11/2026, 11:54 a. m.: «todo bien.»** a las cuatro preguntas numeradas que quedaban del paso C6 (la Parte 2: agregar un item, imprimir y
+los `1` guardados al volver a abrir; la Parte 3: «Tu sesión venció» y el `2` guardado; la Parte 5: finalizar, recuento, ajustar,
+Discrepancias, Ref. SIC y Enviar; la Parte 6: «Ejecuciones» sin rojos que no sean de las pruebas). En el mismo mensaje se le había pedido
+repetir la medida con el texto nuevo (el que imprime los pasos): **eso no llegó**, y se le volvió a pedir.
