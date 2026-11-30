@@ -319,3 +319,11 @@ corre. **A la 1:26 p. m. la V40 volvió a la versión 133.**
   entre la 134 y la 135.
 - **Queda para la dirección:** 30 KB no alcanzan para E, F y M2 (la página creció 78 KB entre el 23 y el 30/11). Hay que
   decidir cómo se saca peso de la carga inicial. Lo más grande es el Monitor: 516 KB, la mitad de la página.
+
+**30/11/2026, 2:40 p. m.: cuatro bancos estaban rotos desde el bloque B y nadie lo había visto.** Al correr el banco de
+extracción (para comprobar que el cierre ignora `WMS_Auditoria`) falló otra comprobación suya: llamaba a
+`exportarInstantanea`, que desde el 26/11 se llama `exportarInstantanea_`. Miré los demás: el de conteos en la base, el de
+devoluciones y el del packing también llamaban a funciones del WMS por el nombre de antes. **La producción nunca estuvo
+afectada:** son herramientas de comprobación, y no corren con las pruebas. Corregidos los cuatro y corridos entre dos
+vueltas del cierre: todos pasan. `pruebas_wms/bancos.test.js` vigila desde hoy que lo que los bancos nombran exista en el
+WMS (commit `c5cce0d`).
