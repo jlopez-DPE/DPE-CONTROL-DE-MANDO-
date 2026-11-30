@@ -164,3 +164,68 @@ editor del clon: queda con la palabra de quien entró.
 
 **Lo que falta de esta ronda y no depende de nadie:** la copia a Drive de la noche del 30/11 sale con las funciones
 renombradas del bloque B. Se revisa el 01/12 con la misma revisión del cierre que pasó la del 26/11.
+
+---
+
+## Paso C6, el conteo (versión 132, en el clon desde el 30/11/2026 a las 11:11 a. m.)
+
+La hoja es `tanda-2-c6-prueba-en-el-clon.md`, seis partes.
+
+| Parte | Resultado |
+|---|---|
+| 1 · La consola, sin sesión | **Pasó: 39 de 39** (30/11/2026, 11:20 a. m.) |
+| 2 · Un conteo, hasta dejarlo contando | Pendiente |
+| 3 · La sesión vence a mitad del conteo | Pendiente |
+| 4 · Cuánto tarda guardar un renglón | Pendiente |
+| 5 · Cerrar el conteo | Pendiente |
+| 6 · «Ejecuciones» | Pendiente |
+
+### Parte 1 · La consola, sin sesión — **39 de 39, todas OK** (30/11/2026, 11:20 a. m.)
+
+Lo que imprimió la consola del clon, tal cual:
+
+```
+OK   obtenerDetalleConteo_ → no existe para el navegador
+OK   getEstadoLogistico_ → no existe para el navegador
+OK   getHeaderInfoRapido_ → no existe para el navegador
+OK   guardarAvanceConteo_ → no existe para el navegador
+OK   registrarImpresionConteo_ → no existe para el navegador
+OK   agregarProductoExtraConteo_ → no existe para el navegador
+OK   calcularDiferencias_ → no existe para el navegador
+OK   guardarYFinalizar_ → no existe para el navegador
+OK   cerrarConRecuento_ → no existe para el navegador
+OK   cerrarConAjuste_ → no existe para el navegador
+OK   guardarReferenciaSIC_ → no existe para el navegador
+OK   cancelarConteo_ → no existe para el navegador
+OK   enviarHojaConteoManual_ → no existe para el navegador
+OK   el detalle de un conteo, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   el detalle de un conteo, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   el estado logístico de un conteo, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   el estado logístico de un conteo, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   el encabezado de un conteo, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   el encabezado de un conteo, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   guardar un renglón, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   guardar un renglón, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   imprimir la hoja, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   imprimir la hoja, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   agregar un producto, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   agregar un producto, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   el reporte de discrepancias, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   el reporte de discrepancias, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   finalizar, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   finalizar, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   mandar a recuento, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   mandar a recuento, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   cerrar con ajuste, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   cerrar con ajuste, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   guardar la referencia del SIC, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   guardar la referencia del SIC, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   cancelar un conteo, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   cancelar un conteo, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   mandar el reporte por correo, sin sesión → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+OK   mandar el reporte por correo, con una sesión inventada → rechazó: Error: Tu sesión venció. Vuelve a entrar.
+FIN · 39 pruebas · todas OK · 30/11/2026, 11:20:20 a. m.
+```
+
+**Qué prueba:** en el clon, las trece funciones del conteo no contestan sin sesión ni con una sesión inventada (ni
+guardar, ni cancelar, ni mandar el correo), y la parte interna de cada una no existe para el navegador.
