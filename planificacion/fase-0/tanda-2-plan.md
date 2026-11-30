@@ -216,6 +216,69 @@ reportes (el de tránsito y la lectura de Optimar), el acceso del web app y baja
 **El activador viejo `motorImportarAutomatico` del clon se borra.** Lo borra quien entra al editor del clon: yo no puedo
 abrirlo.
 
+## Decidido por la dirección (30/11/2026, mediodía)
+
+Respuestas al informe del 30/11 (`prompt-informe-2026-11-30.md`). **El orden cambia: E (con el guardado rápido) → F → M2.**
+D, G, H, C9 y C11 pasan al paquete de antes del original: se hacen entre las piezas de M2, con la revisión local y una
+prueba de 5 minutos cada uno.
+
+| # | La decisión | Cómo queda |
+|---|---|---|
+| 1 | **Sesión: releer como mucho cada 30 segundos por persona.** Guardar en «Usuarios y roles» invalida al instante a esa persona. Al releer, quien está inactivo o ya no existe pierde su sesión; si la hoja se lee mal, nada cambia. Medirlo en el clon antes de darlo por bueno; recortar más solo si todavía se nota | **Hecho** (commit `8a1bc33`), en el clon como versión 135. Cambia la decisión 3 del 26/11 y una mía del bloque A (ya no se conserva la sesión del inactivo). Falta la medida dentro del clon |
+| 2 | **C9 y C11, después de E.** Mientras exista la lista, la prueba que recorre las públicas la cruza con el servidor. **Antes del original, obligatorios** | **Hecha la prueba** (`pruebas_wms/publicas.test.js`, commit `a0b9d3d`): las 120 públicas clasificadas, toda puerta con `_sesion_` en la lista, y todo lo de la lista existe, recibe el token de primero y pide sesión |
+| 3 | **Guardar un renglón entra en el bloque E, no en la tanda 3.** Primero el guardado rápido (leer solo lo necesario), después el candado, solo alrededor de la escritura y su fila de auditoría. En la misma función: que el renglón sea de ese conteo, y que el conteo exista y esté abierto. El autoguardado avisa si falla: reintenta solo y, si no puede, marca la casilla como no guardada. Antes, medir cuántos guardados se habrían rechazado | **Medido: ninguno** (abajo). Lo demás, en el bloque E |
+| 4 | **Una prueba de 5 minutos por bloque, y un solo mensaje por bloque:** qué pegar en la consola, qué mirar y qué debe salir. Nada entre medio | Así desde hoy |
+| 5 | **Revalorar una vez** los renglones abiertos con costo viejo. El antes y el después, en el informe | **Hecho** a las 12:57 p. m. (abajo) |
+| a | **Reingreso:** el acceso sale con el usuario fijo; si entra otra persona, se recarga sin repetir nada; una sola pantalla de acceso aunque fallen varias llamadas: se encolan y se repiten en orden, una vez; nunca en bucle. Si falta, va antes de E | **Faltaban tres cosas y están hechas** (commit `b34866e`, versión 135): el usuario no iba fijo, lo pendiente se repetía todo a la vez y no en orden, y la otra persona entraba sin recargar. Falta verlo dentro del clon (la recarga de la página no se puede probar fuera) |
+| b | **`WMS_Auditoria` protegida:** solo la cuenta dueña la edita | Anotado en el bloque E |
+| c | Confirmar que lo demás está anotado con su bloque | Abajo: dos estaban; **tres no estaban y quedan anotadas ahora** |
+
+### Lo que la dirección pidió confirmar (punto c)
+
+| Qué | Bloque | ¿Estaba anotado? | Cómo queda anotado |
+|---|---|---|---|
+| El plan B de la guardia del editor | D | **No** (solo estaban las dos miradas en el clon) | Las 13 que se corren a mano llevan la guardia del menú. Primero se mira en el clon si el editor ofrece funciones terminadas en «_» y si deja pasar una con guardia. **Plan B, si el editor no las deja correr:** se ponen en el menú del libro (de donde la guardia sí deja pasar), y las que no deben estar a mano de nadie se vuelven privadas |
+| El orden de las claves | G | **No** (solo «comprobar que nadie se queda fuera») | 1) Dentro del WMS, contar los usuarios activos que solo tienen la clave en texto (cuentas e identificadores, nunca la clave). 2) Esos entran una vez (su clave pasa a huella) o se les pide clave nueva. 3) `ACCESO_BORRAR_TEXTO=SI`. 4) Al final, `ACCESO_ACEPTAR_TEXTO=NO`. En ese orden: si se apaga primero el texto, quien no tiene huella se queda fuera |
+| Dónde se muestran las fotos | H | **A medias** («ver quién abre hoy esos enlaces») | Antes de quitar «cualquiera con el enlace»: la lista de cada sitio donde hoy se enseña una foto o un documento (Logística y cierre de Compras, la cola de llegadas, los correos y los PDF), y cómo se verá en cada uno después |
+| Los Activadores del original contra las funciones renombradas | Antes del original | Sí (en «Cómo va», bloque B) | Antes de cualquier subida, la lista de Activadores del original se compara con las 451 renombradas (`ejecutarReporteSemanalAutomatico` pudo ser de un activador puesto a mano) |
+| `doGet` y `doPost` | D | **No** | `doGet` es la única entrada y es de «antes de entrar»; no hay `doPost`. La prueba que recorre las públicas falla si aparece uno. Quién puede abrir la página (el acceso del web app) sigue sin nombrarse |
+
+### Cuántos guardados se habrían rechazado (medido el 30/11/2026, solo lectura)
+
+En la historia del WMS original que guarda el cierre (cada versión de cada renglón, del 29/09 al 30/11/2026):
+
+| Qué | Lo medido |
+|---|---|
+| Renglones de conteo | 5,466 (5,965 versiones) |
+| Guardados vistos (el físico de un renglón cambió entre dos versiones) | 261 |
+| Con el conteo en «Abierto» o «Conteo Iniciado» antes del cambio | 261 |
+| **Con el conteo ya cerrado antes del cambio** | **0** |
+| Renglones cuyo conteo no existe (última copia) | 0 |
+| Identificadores de renglón repetidos | 0 |
+
+**Las reglas nuevas no habrían rechazado ningún guardado.** Lo que la historia no deja ver: un guardado que no cambió nada, y
+si alguna vez llegó un renglón con el número de otro conteo (con identificadores sin repetir y sin renglones huérfanos, la
+pantalla siempre manda la pareja correcta).
+
+### La revaloración de una sola vez (30/11/2026, 12:57 p. m.)
+
+`cierre_semanal/revalorar_una_vez.py` (commit `dab9ec6`), entre dos vueltas del cierre, en una sola transacción.
+
+| | Antes | Después |
+|---|---|---|
+| Renglones abiertos con un costo anterior | 44 (R04: 43; R06: 1), de las semanas 39 a 47 | 0 |
+| Lo que suman esos 44 | RD$ 4,993,494.16 | RD$ 4,992,282.45 (−RD$ 1,211.71) |
+| Pérdida abierta | RD$ 989,337.96 | RD$ 989,337.96 (igual: ninguno es de pérdida) |
+| Todos los abiertos | RD$ 16,410,944.48 | RD$ 16,409,732.77 |
+
+- **Por qué 44 y no 114, y RD$ 1,212 y no RD$ 11,137:** no se cerró ninguno ni los volvió a ver su regla. En cuatro días
+  el costo del maestro de 70 de esos renglones alcanzó al que tenían guardado (el maestro toma el precio de la última
+  compra, que el kárdex ya traía). La diferencia del 26/11 era, en buena parte, cuestión de horas.
+- Cada renglón lleva su evento «revalora» con el antes y el después. No cambió ningún estado ni corrió ninguna regla.
+- **No es para siempre.** Lo abierto de semanas viejas se vuelve a quedar atrás cada vez que cambia un costo en el
+  maestro: la vuelta de las 6:10 p. m. solo revalora cinco semanas. Para que no vuelva a pasar, esa vuelta tendría que
+  revalorar todo lo abierto. Es una decisión de la dirección; no está hecho.
+
 ## Cómo va
 
 ### Bloque A — hecho y en el clon (26/11/2026, 1:48 p. m.; implementación V40, versión 129)
@@ -396,6 +459,7 @@ Antes de subir, el clon tenía exactamente lo de la versión 133; después, la v
 
 - **Qué son:** que las 35 funciones que ya pedían sesión dejen de recibir el token «a mano» desde cada pantalla (cinco lo
   reciben de último) y lo ponga siempre el envoltorio; y borrar la lista. Es la decisión 2 de la dirección.
+- **Decisión de la dirección del 30/11/2026: después de E, sí; y obligatorios antes de cualquier subida al original.**
 - **Por qué después:** no cambian la seguridad (esas 35 ya la piden), tocan todas las pantallas (tablero, diferencias,
   Expediente, IA, Centro de mando, Manual, turnos, usuarios y los reportes) y obligarían a otro recorrido completo dentro
   del clon. El 30/11 quien prueba dijo que no siente avances: lo que sigue debe acercar a M2 y verse.
