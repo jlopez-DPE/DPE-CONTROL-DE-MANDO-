@@ -95,7 +95,7 @@ function paginaDe(s, p, o) {
     // «Mantenimiento» pide el estado del cargador al abrirse: se contesta con lo que dice el servidor de verdad (null si no es Admin).
     'const ESTADO = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'estado') : null) + ';\n' +
     'const CIFRAS = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'cifras') : null) + ';\n' +
-    'RESPUESTAS.mandoAdmin = function (tok, accion) { window.__admin = (window.__admin || []).concat([String(accion)]); if (accion === "estado") return ESTADO; if (accion === "cifras") return CIFRAS; if (accion === "eco") return ESTADO ? { ok: true, texto: "", ms: 4 } : null; ' +
+    'RESPUESTAS.mandoAdmin = function (tok, accion) { window.__admin = (window.__admin || []).concat([String(accion)]); if (accion === "estado") return ESTADO; if (accion === "cifras") return CIFRAS; if (accion === "eco") return ESTADO ? { ok: true, texto: "", ms: 4, pasos: { cache: 1, leer: 2 } } : null; ' +
     'return { ok: true, texto: "En la página local no hay cargador.", cargador: ESTADO && ESTADO.cargador }; };';
   // El Admin no cae en el Centro de mando al entrar: lo abre con su botón (que aparece cuando el servidor contesta que es Admin).
   const arranque = o.arranque || (admin ? 'await new Promise(function (r) { setTimeout(r, 350); }); document.getElementById("nav-mando").click();' : '');
@@ -328,7 +328,8 @@ const MIRAR = `(function () {
         c.aperturas[0].portada === 'repartir' && typeof c.aperturas[0].abrio_ms === 'number' && c.aperturas[0].ya_armada === true && !!c.cargador && c.cargador.senal === true &&
         c.cargador.carpeta_ok === true && c.cargador.disparadores === 1 && /^\d{4}-\d{2}-\d{2} /.test(c.cargador.disparo) && !/[A-Za-z0-9_-]{25,}/.test(JSON.stringify(c.cargador)),
         c ? JSON.stringify([c.aperturas, c.cargador]).substring(0, 260) : '');
-      prueba('admin: y la medida de una llamada vacía (ida y vuelta, y lo que puso el servidor)', !!c && !!c.eco && typeof c.eco.ida_y_vuelta_ms === 'number' && c.eco.servidor_ms === 4, c ? JSON.stringify(c.eco) : '');
+      prueba('admin: y la medida de una llamada vacía (ida y vuelta, lo que puso el servidor y los pasos de la sesión)', !!c && !!c.eco && typeof c.eco.ida_y_vuelta_ms === 'number' && c.eco.servidor_ms === 4 &&
+        !!c.eco.pasos && c.eco.pasos.cache === 1 && c.eco.pasos.leer === 2, c ? JSON.stringify(c.eco) : '');
       await clic('#mando-cuerpo [data-md="copiar"]');
       await espera(150);
       const aviso = await edge.evaluar('(document.querySelector("#mando-cuerpo [data-md-copiado]") || {}).textContent || ""');

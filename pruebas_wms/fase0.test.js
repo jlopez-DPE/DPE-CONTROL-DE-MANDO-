@@ -342,3 +342,36 @@ test('tanda 2, C6: el texto de la consola del conteo da todo OK, delata una puer
   assert.strictEqual(foto(), antes, 'ni una celda de los conteos cambió');
   assert.deepStrictEqual(sinPuertas.correos, [], 'ni salió ningún correo');
 });
+
+test('tanda 2, C7, C8 y C10: el texto de la consola del Monitor da todo OK, delata una puerta abierta y, aun con todas abiertas, no toca nada', async () => {
+  const DOC = 'tanda-2-c7-prueba-en-el-clon.md';
+  const PUERTAS = ['getTrazabilidadJerarquica', 'getDashboardCalidad', 'buscarProductosSQL', 'enviarKardexPDF', 'enviarReportePDF', 'enviarSeguimientoPDF',
+    'exportarTablaExcel', 'exportarExcelSeguimientoInventario', 'exportarExcelSeguimientoDetalle', 'exportarExcelDevolucionesRetro', 'exportarExcelMovRetro',
+    'exportarExcelNotasRetro', 'crearCiclicoDesdeConteosCierre', 'getFiltrosDisponibles', 'getProveedoresCache'];
+  const bien = await correrConsola(servidor(), DOC);
+  assert.match(bien, /FIN · 49 pruebas · todas OK/, bien.split('\n').filter((l) => /^MAL/.test(l)).join(' | '));
+  assert.ok(!/^MAL/m.test(bien), 'ningún renglón MAL');
+  PUERTAS.forEach((n) => assert.match(bien, new RegExp('^OK   ' + n + '_ → no existe para el navegador$', 'm'), 'el trabajo de ' + n + ' es privado'));
+  ['formatMoney', 'formatMoney_', '_stripMoney', '_stripMoney_'].forEach((n) => assert.match(bien, new RegExp('^OK   ' + n + ' → no existe para el navegador$', 'm')));
+  // Una puerta que deja de pedir sesión, y una interna que vuelve a ser pública: las dos se notan.
+  const abierto = servidor();
+  abierto.correr('function getProveedoresCache(token) { return []; } function formatMoney(n) { return String(n); }');
+  const mal = await correrConsola(abierto, DOC);
+  assert.match(mal, /^MAL  la lista de proveedores, sin sesión → CONTESTÓ \(object\)$/m);
+  assert.match(mal, /^MAL  la lista de proveedores, con una sesión inventada → CONTESTÓ \(object\)$/m);
+  assert.match(mal, /^MAL  formatMoney → CONTESTÓ \(string\)$/m);
+  assert.match(mal, /FIN · 49 pruebas · 3 MAL/);
+  // Lo peor que puede pasar: las quince puertas ABIERTAS (sin sesión, directo al trabajo). El texto las delata todas y aun
+  // así no deja nada escrito ni manda un correo: va sin datos y sin correo de destino.
+  const sinPuertas = servidor();
+  sinPuertas.hoja('WMS_Conteos_Header', [['ConteoID', 'FechaCreacion', 'TipoOrigen', 'ReferenciaOrigen', 'AlmacenID', 'Estado', 'UsuarioAsignado'],
+    ['CIC-DE-VERDAD', '2026-11-30 08:00:00', 'Ciclico', 'Un conteo de verdad', '101', 'Abierto', '7']]);
+  sinPuertas.hoja('WMS_Conteos_Detalle', [['DetalleID', 'ConteoID', 'ArticuloID', 'Descripcion']]);
+  sinPuertas.correr(PUERTAS.map((n) => 'function ' + n + '(token) { try { return ' + n + '_.apply(null, Array.prototype.slice.call(arguments, 1)); } catch (e) { return { success: false, msg: String(e.message) }; } }').join('\n'));
+  const hojasAntes = Array.from(sinPuertas.hojas.keys()).sort().join(','), antes = JSON.stringify(sinPuertas.hojas.get('WMS_Conteos_Header').v);
+  const peor = await correrConsola(sinPuertas, DOC);
+  assert.match(peor, /FIN · 49 pruebas · 30 MAL/, 'las 30 llamadas quedan en MAL: ' + peor.split('\n').filter((l) => /^OK/.test(l) && !/no existe/.test(l)).join(' | '));
+  assert.strictEqual(JSON.stringify(sinPuertas.hojas.get('WMS_Conteos_Header').v), antes, 'ni un conteo nuevo');
+  assert.strictEqual(Array.from(sinPuertas.hojas.keys()).sort().join(','), hojasAntes, 'ni una hoja nueva');
+  assert.deepStrictEqual(sinPuertas.correos, [], 'ni salió ningún correo');
+});

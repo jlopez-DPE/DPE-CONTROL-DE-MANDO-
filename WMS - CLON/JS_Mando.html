@@ -435,7 +435,7 @@ const VistaMando = (function () {
     if (accion === 'cifras') {
       // Antes de pedir las cifras, una llamada vacía: cuánto tarda cualquier llamada a este WMS, haga lo que haga el servidor.
       const e0 = Date.now();
-      try { const e = await runGoogleScript('mandoAdmin', token(), 'eco'); eco = e ? { ida_y_vuelta_ms: Date.now() - e0, servidor_ms: e.ms || 0 } : null; } catch (err) { eco = null; }
+      try { const e = await runGoogleScript('mandoAdmin', token(), 'eco'); eco = e ? { ida_y_vuelta_ms: Date.now() - e0, servidor_ms: e.ms || 0, pasos: e.pasos || null } : null; } catch (err) { eco = null; }
     }
     try {
       r = await runGoogleScript('mandoAdmin', token(), accion);

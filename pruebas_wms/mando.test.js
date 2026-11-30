@@ -529,7 +529,10 @@ test('las cifras para el cotejo: las cuentas de las cinco portadas, sin casos ni
   // La llamada vacía, para medir cuánto tarda cualquier llamada al WMS: comprueba la sesión, no toca nada y solo contesta al Admin.
   v.dejar(archivo(T0 - 10 * MIN));
   const eco = v.c('mandoAdmin', 't1', 'eco');
-  assert.deepStrictEqual([Object.keys(eco).sort(), eco.ok, typeof eco.ms], [['ms', 'ok', 'texto'], true, 'number']);
+  assert.deepStrictEqual([Object.keys(eco).sort(), eco.ok, typeof eco.ms], [['ms', 'ok', 'pasos', 'texto'], true, 'number']);
+  // Desde el 30/11/2026 dice en qué se fue el tiempo de comprobar la sesión: los seis pasos, en su orden.
+  assert.deepStrictEqual(Object.keys(eco.pasos), ['cache', 'abrir', 'medidas', 'leer', 'usuario', 'renovar']);
+  assert.ok(Object.values(eco.pasos).every((n) => Number.isInteger(n) && n >= 0), JSON.stringify(eco.pasos));
   assert.deepStrictEqual([v.gas.hojas.get('WMS_Alertas'), v.gas.props.get('MANDO_ESTADO')], [undefined, undefined], 'el eco no carga nada ni anota nada');
   for (const tok of ['t30', 't60', 't5', undefined]) assert.strictEqual(v.c('mandoAdmin', tok, 'eco'), null, 'y sin sesión de Admin no contesta');
 });

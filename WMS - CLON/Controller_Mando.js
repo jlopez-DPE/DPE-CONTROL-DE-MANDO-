@@ -118,9 +118,10 @@ function _mandoEdificios_(almacenes) {
  * El usuario de la sesión, releído de la hoja: {id, nivel, admin, almacenes, edificios} o null (sin token, sesión vencida,
  * usuario inactivo). Es la única puerta de las funciones públicas de este archivo.
  */
-function _mandoSesion_(token) {
+function _mandoSesion_(token, pasos) {
   // Fase 0, tanda 2 (26/11/2026): la sesión la lee _sesionLeer_, como en todo el WMS (relee al usuario y la renueva).
-  var s = _sesionLeer_(token);
+  // pasos (opcional): se llena con lo que tardó cada parte de leer la sesión; lo usa la llamada vacía ('eco') para medir.
+  var s = _sesionLeer_(token, pasos);
   if (!s) return null;
   var admin = _usuAdmins_().indexOf(String(s.id).toUpperCase()) >= 0 && s.rol === 'ADMIN';
   return { id: s.id, nivel: s.nivel || 0, admin: admin, almacenes: s.almacenes, edificios: _mandoEdificios_(s.almacenes) };
@@ -745,13 +746,15 @@ function _mandoCifras_() {
  * {ok, texto, cargador} o null sin sesión de Admin.
  */
 function mandoAdmin(token, accion) {
-  var t0 = Date.now(), s = _mandoSesion_(token);
+  var t0 = Date.now(), pasos = {}, s = _mandoSesion_(token, pasos);
   if (!s || !s.admin) return null;
   accion = String(accion || 'estado');
   var texto = '';
   // 'eco': no hace nada más que comprobar la sesión y contestar. Sirve para medir cuánto tarda una llamada cualquiera a este
-  // WMS (ida y vuelta, que mide el navegador) aparte de lo que tarda el servidor en hacer algo (ms).
-  if (accion === 'eco') return { ok: true, texto: '', ms: Date.now() - t0 };
+  // WMS (ida y vuelta, que mide el navegador) aparte de lo que tarda el servidor en hacer algo (ms). Desde el 30/11/2026
+  // dice además en qué se fue ese tiempo (pasos): leer la sesión guardada, abrir la hoja de usuarios, medirla, leerla,
+  // armar al usuario y renovar la sesión. Es la misma comprobación que hace toda función con puerta.
+  if (accion === 'eco') return { ok: true, texto: '', ms: Date.now() - t0, pasos: pasos };
   if (accion === 'cifras') {
     var cifras = _mandoCifras_();
     return { ok: !!cifras, texto: cifras ? '' : 'Todavía no hay ninguna revisión cargada.', cifras: cifras, cargador: _mandoDiagnostico_() };
