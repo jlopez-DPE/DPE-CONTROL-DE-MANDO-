@@ -615,7 +615,10 @@
         logout();
         const enlace = document.getElementById('loginOtroEnlace');
         const destino = enlace && typeof enlace.getAttribute === 'function' ? String(enlace.getAttribute('href') || '') : '';
-        return destino.indexOf('https://') === 0;
+        // OJO (30/11/2026): en los guiones de la página, dos barras seguidas NUNCA dentro de un texto. Al servir la página,
+        // Apps Script corta desde ahí hasta el fin del renglón, como si fuera un comentario, y el guion entero deja de
+        // correr (así no arrancaron las versiones 135 y 136 del clon). Lo vigila pruebas_wms/pagina.test.js.
+        return destino.indexOf('https:') === 0;
     }
 
     // Si la persona sale (o entra otra) con un reingreso pendiente, lo pendiente se suelta: no se repite.
