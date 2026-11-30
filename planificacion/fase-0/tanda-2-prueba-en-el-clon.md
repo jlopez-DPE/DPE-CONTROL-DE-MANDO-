@@ -84,7 +84,7 @@ El bloque B cambió el nombre de 451 funciones por dentro, en casi todos los arc
 | # | Pantalla | Qué hacer | Admin | Almacén |
 |---|---|---|---|---|
 | 1 | Dashboard | Abrirlo | | |
-| 2 | Recepción | Elegir un proveedor y ver sus órdenes | | |
+| 2 | Recepción → «Recepción sin turno» | En «Buscar Proveedor» escribir SUCURSAL: deben salir cinco (101 a 301). Después elegir un proveedor, «Cargar OCs» y ver sus órdenes | | |
 | 3 | Conteo cíclico | Buscar productos | | |
 | 4 | Mis tareas | Ver la lista | | |
 | 5 | Ejecución de un conteo | Entrar a un conteo abierto y ver sus productos | | |
