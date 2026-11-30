@@ -300,6 +300,13 @@ sale de la sesión, la sesión vencida que no saca a nadie y lo que queda por mi
 - **Por qué no lo vieron mis pruebas:** probaban cada función y el envoltorio por separado, no lo que una página pide
   sola al cargar. Quedaron dos pruebas nuevas, y una regla para lo que falta del bloque C: **antes de ponerle sesión a
   una función, buscar si alguna página la llama al cargar** (`DOMContentLoaded`) o antes de entrar.
+- **Para que no dependa de acordarme (30/11/2026, 9:57 a. m.):** `pruebas_wms/manual/recorrido.js` abre la página de
+  verdad en un Edge sin ventana, con un servidor de mentira que ahora exige la sesión como el de verdad. Recorre 14
+  pantallas, la página recién cargada con la entrada por el formulario, y la sesión que vence con la pantalla abierta:
+  **71 comprobaciones. Contra la versión 130 fallan 35, con el mismo texto que salió en el clon; con la 131 pasan todas.**
+  Se corre antes de cada subida al clon, con las pruebas de Node (357) y `mando_local.js` (131). Lo que no cubre: lo que
+  contesta el servidor de verdad (eso lo prueban las pruebas de Node y la consola dentro del clon) y las pantallas que no
+  están en las fotos del manual (Dashboard, Kárdex, reportes, Expediente, Control de ajuste).
 
 El detalle del bloque (cómo se hace y el orden) está en `tanda-2-bloque-c.md`.
 

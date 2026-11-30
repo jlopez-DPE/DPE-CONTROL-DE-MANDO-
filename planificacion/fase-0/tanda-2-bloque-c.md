@@ -71,3 +71,22 @@ probado dentro del clon.
 - La pantalla, con las comprobaciones de DOM de mentira donde existen, y dentro del clon por quien entra como Admin y con
   un usuario de almacén.
 - Antes y después: cuánto tarda guardar un renglón de un conteo.
+- **La página entera, antes de cada subida al clon (desde el 30/11/2026):** `node pruebas_wms/manual/recorrido.js`. Abre
+  el WMS de verdad en un Edge sin ventana, con un servidor de mentira que exige la sesión igual que el de verdad
+  (`simulador.js` lee la lista `WMS_CON_TOKEN`). Recorre las 14 pantallas de las fotos del manual, la página recién
+  cargada con la entrada por el formulario, y la sesión que vence con la pantalla abierta. En cada una: ninguna función
+  con puerta llegó sin sesión, a nadie se le pidió la clave otra vez, la consola quedó limpia y la pantalla trae lo suyo.
+  Con `WMS_DIR=<carpeta>` corre contra otra versión bajada del clon.
+
+## Qué mirar antes de ponerle puerta a una función
+
+Lo que enseñó el error de la versión 130 (30/11/2026):
+
+1. **Quién la llama al cargar la página.** `DOMContentLoaded` y el código suelto de cada `JS_*.html` corren antes de que
+   alguien entre. Hoy hay tres: el de `Global_JS.html` (retoma la sesión), el de `JS_Recepcion.html` (pedía las
+   sucursales; ya espera a `initData`) y el de `JS_Monitor.html` (arma los filtros y espera, mirando cada segundo, a que
+   `initData` llene `mapFiltros`; no llama al servidor).
+2. **`initData()`** (al entrar) pide `getProveedoresCache` y `getFiltrosDisponibles` con `google.script.run` directo: son
+   el paso C8 y hay que pasarlas por el envoltorio en ese mismo cambio.
+3. **Las llamadas directas** a `google.script.run` que no pasan por `runGoogleScript`: no llevan el token.
+4. Correr el recorrido: si algo de eso se escapó, sale en «ninguna función con puerta llegó sin sesión».

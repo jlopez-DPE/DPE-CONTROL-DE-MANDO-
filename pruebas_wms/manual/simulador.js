@@ -1,9 +1,11 @@
 // simulador.js — El WMS DE VERDAD en una página local, con un servidor de mentira y datos inventados.
 //
 // Arma Index.html con todo lo que incluye (igual que Apps Script al servir la página) y le pone delante un
-// `google.script.run` falso que contesta con lo que diga cada pantalla. Sirve para sacar las fotos del manual y para ver
-// el manual en esta PC. Nada sale de aquí y nada se lee de producción: las personas y los proveedores son inventados; los
-// productos son del catálogo, con cantidades inventadas.
+// `google.script.run` falso que contesta con lo que diga cada pantalla. Sirve para sacar las fotos del manual, para ver
+// el manual en esta PC y para el recorrido de las pantallas (recorrido.js). Nada sale de aquí y nada se lee de producción:
+// las personas y los proveedores son inventados; los productos son del catálogo, con cantidades inventadas.
+//
+// El servidor de mentira exige la sesión como el de verdad en las funciones que ya tienen puerta (WMS_CON_TOKEN).
 //
 //   const { pagina } = require('./simulador');
 //   pagina({ usuario, respuestas: {funcion: valor}, arranque: 'código que corre al entrar' }, { extra: 'código del servidor falso' })
@@ -11,7 +13,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const WMS = path.resolve(__dirname, '..', '..', 'WMS - CLON');
+// WMS_DIR: otra carpeta del WMS (por ejemplo, una versión anterior bajada del clon), igual que en las pruebas de Node.
+const WMS = process.env.WMS_DIR ? path.resolve(process.env.WMS_DIR) : path.resolve(__dirname, '..', '..', 'WMS - CLON');
 
 /** Un archivo .html del WMS con sus inclusiones resueltas, como lo entrega `include()` en Apps Script. */
 function incluir(nombre, origen, pila) {
@@ -20,6 +23,16 @@ function incluir(nombre, origen, pila) {
   let t = fs.readFileSync(path.join(origen, nombre + '.html'), 'utf8');
   t = t.replace(/<\?!=\s*include\('([^']+)'\);?\s*\?>/g, (_, n) => incluir(n, origen, pila.concat(nombre)));
   return t.replace(/<\?=[\s\S]*?\?>/g, 'no');   // lo único que la plantilla le pregunta al servidor: si el código por correo está encendido
+}
+
+/**
+ * Las funciones que piden sesión por el envoltorio: la lista WMS_CON_TOKEN de Global_JS.html, que crece pantalla por
+ * pantalla. (Cuando la lista se borre y el token viaje en toda llamada, esta regla pasa a ser «todas menos las de antes
+ * de entrar».)
+ */
+function conPuerta(origen) {
+  const m = /const WMS_CON_TOKEN = \{([\s\S]*?)\};/.exec(fs.readFileSync(path.join(origen, 'Global_JS.html'), 'utf8'));
+  return m ? Array.from(m[1].replace(/\/\/[^\n]*/g, '').matchAll(/([A-Za-z_$][\w$]*)\s*:/g), (x) => x[1]) : [];
 }
 
 // Lo que el WMS pide al entrar, sea cual sea la pantalla.
@@ -44,6 +57,12 @@ function pagina(p, opciones) {
 // Servidor de mentira: contesta con datos inventados. Lo que no conoce contesta vacío y lo anota en la consola.
 (function () {
   const RESPUESTAS = ${JSON.stringify(Object.assign({}, DE_SIEMPRE, p.respuestas || {}))};
+  // Como el servidor de verdad (30/11/2026): una función con puerta solo contesta si su primer dato es la sesión viva.
+  // Lo que llega sin ella se rechaza con el texto de siempre y queda anotado en window.__sinSesion. Una prueba puede
+  // cambiar window.__sesionViva para «vencer» la sesión con la pantalla abierta.
+  const PUERTAS = ${JSON.stringify(conPuerta(origen))};
+  window.__sesionViva = ${JSON.stringify(usuario.token)};
+  window.__sinSesion = [];
   ${opciones.extra || ''}
   const cadena = () => {
     const c = { ok: null, mal: null };
@@ -52,6 +71,10 @@ function pagina(p, opciones) {
       if (n === 'withFailureHandler') return (f) => { t.mal = f; return pr; };
       return (...a) => setTimeout(() => {
         try {
+          if (PUERTAS.indexOf(String(n)) >= 0 && a[0] !== window.__sesionViva) {
+            window.__sinSesion.push(String(n));
+            throw new Error('Tu sesión venció. Vuelve a entrar.');
+          }
           if (!(n in RESPUESTAS)) console.warn('servidor de mentira: no conozco ' + String(n));
           const v = RESPUESTAS[n];
           const r = typeof v === 'function' ? v(...a) : v;
@@ -82,4 +105,4 @@ window.addEventListener('load', function () {
   return html.replace('</body>', () => arranque + '</body>');
 }
 
-module.exports = { pagina, incluir, WMS };
+module.exports = { pagina, incluir, conPuerta, WMS };

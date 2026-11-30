@@ -163,12 +163,17 @@ const MIRAR = `(function () {
 
   const edge = await abrirEdge();
   const medir = (ancho, alto, tel) => edge.llamar('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: !!tel });
+  // El servidor de mentira exige la sesión como el de verdad (simulador.js): lo que una página pida sin ella queda aquí.
+  const sinSesion = [];
+  let abiertas = 0;
   const abrir = async (nombre, html, ancho, alto, tel) => {
     const f = path.join(SALIDA, 'mando_' + nombre + '.html');
     fs.writeFileSync(f, html);
     await medir(ancho, alto, tel);
     await edge.abrir(pathToFileURL(f).href);
     await espera(300);
+    abiertas++;
+    (await edge.evaluar('(window.__sinSesion || []).slice()')).forEach((n) => sinSesion.push(nombre + ': ' + n));
     return edge.evaluar(MIRAR);
   };
   const foto = async (nombre, ancho, tel) => {
@@ -450,6 +455,9 @@ const MIRAR = `(function () {
       prueba(p.clave + ' a 390 px: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
       await foto(FOTO[p.portada] + '_390', 390, true);
     }
+
+    console.log('== La sesión, en todas las páginas abiertas');
+    prueba('en ninguna de las ' + abiertas + ' páginas llegó sin sesión una función que la pide', abiertas > 0 && sinSesion.length === 0, sinSesion.slice(0, 5).join(' | '));
   } finally {
     await edge.cerrar();
   }
