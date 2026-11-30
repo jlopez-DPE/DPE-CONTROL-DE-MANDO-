@@ -66,7 +66,7 @@ vm.runInContext(fs.readFileSync(path.join(CLON, 'Controller_AuditoriaDocumentos.
 
 // El _stripMoney de verdad, sacado de Controller_Reportes.js: lo que el WMS le hace al resultado de quien no ve moneda.
 const reportes = fs.readFileSync(path.join(CLON, 'Controller_Reportes.js'), 'utf8');
-const ini = reportes.indexOf('function _stripMoney(res)');
+const ini = reportes.indexOf('function _stripMoney_(res)');      // desde el 30/11/2026 es privada: termina en «_»
 const cierre = ini < 0 ? null : /\r?\n\}\r?\n/.exec(reportes.substring(ini));
 if (!cierre) throw new Error('no encontré _stripMoney en Controller_Reportes.js');
 vm.runInContext(reportes.substring(ini, ini + cierre.index) + '\n}', contexto, { filename: '_stripMoney' });
@@ -350,7 +350,7 @@ if (sqlEfectos.length) console.log('   la consulta de efectos: ' + sqlEfectos.ma
 
 // Lo que recibe quien no ve moneda.
 const copia = JSON.parse(JSON.stringify(res));
-contexto._stripMoney(copia);
+contexto._stripMoney_(copia);
 comprobar('sin permiso: no viaja ningún monto', copia.data.every((f) => f['09_MONTO_RD'] === undefined && f['16_CAMBIO_RD'] === undefined));
 comprobar('sin permiso: tampoco en los pasos', Object.keys(copia.trazas || {}).every((k) => copia.trazas[k].every((x) => x.CAMBIO_RD === undefined)) && Object.keys(copia.trazas || {}).length > 0 === res.data.length > 0);
 comprobar('sin permiso: la tarjeta de dinero queda con candado', copia.kpis['Cobrado o cargado de más RD$'] === '🔒');

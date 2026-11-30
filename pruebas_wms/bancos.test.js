@@ -26,6 +26,13 @@ test('los bancos de pruebas_wms llaman a funciones del WMS que existen', () => {
     for (const nombre of llamadas) {
       assert.ok(defineAlguno(nombre), banco + ' llama a ' + nombre + '(), que ya no existe en el WMS con ese nombre (¿se renombró?)');
     }
+    // Un banco también puede sacar una función del WMS buscando su texto («function nombre(»), o pedirla por su nombre al
+    // contexto (contexto.nombre(…)). Así se rompió banco_auditoria_documentos.js el 30/11 sin que esta prueba lo viera.
+    const buscadas = Array.from(new Set(Array.from(texto.matchAll(/['"`]function\s+([A-Za-z_$][\w$]*)\s*\(/g), (m) => m[1])
+      .concat(Array.from(texto.matchAll(/\bcontexto\.(_[A-Za-z_$][\w$]*)\s*\(/g), (m) => m[1]))));
+    for (const nombre of buscadas) {
+      assert.ok(defineAlguno(nombre), banco + ' busca la función ' + nombre + '(), que ya no existe en el WMS con ese nombre (¿se renombró?)');
+    }
   }
 });
 

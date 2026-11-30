@@ -1,0 +1,105 @@
+// antes_de_subir.js — TODO lo que tiene que pasar antes de cada subida al clon, en una sola orden.
+//
+// Decisión de la dirección del 30/11/2026: «los bancos: que corran antes de cada subida, no solo cuando se te ocurra
+// correr uno». Cuatro bancos estuvieron rotos del 26 al 30/11 sin que nadie lo viera, porque no corren con las pruebas.
+//
+//   node pruebas_wms/antes_de_subir.js              todo
+//   node pruebas_wms/antes_de_subir.js --sin-sic    sin los bancos que leen el SIC en vivo (si el SIC no contesta). Lo dice al final:
+//                                                   una subida así va con esa salvedad escrita.
+//
+// Qué corre, en este orden:
+//   1. Las pruebas de Node (entre ellas el peso de la página y que los bancos nombren funciones que existen).
+//   2. El recorrido de la página entera y el Centro de mando, en un Edge sin ventana.
+//   3. Los bancos del dibujo (los renderizadores de los reportes, con un DOM de mentira).
+//   4. Los bancos del cierre que corren módulos del WMS contra la base del cierre.
+//   5. Los bancos en vivo: el WMS de verdad en Node contra el SIC (solo lectura).
+//
+// Los bancos de 4 y 5 no corren junto con una vuelta del cierre ni justo antes: si hay una corriendo (logs/ciclo.lock) o
+// falta poco para la siguiente, esto espera a que termine. Nada de aquí escribe en el SIC ni en producción.
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const RAIZ = path.resolve(__dirname, '..');
+const CIERRE = path.join(RAIZ, 'cierre_semanal');
+const PYTHON = path.join(CIERRE, '.venv', 'Scripts', 'python.exe');
+const SIN_SIC = process.argv.includes('--sin-sic');
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const PASOS = [
+  { grupo: 'pruebas', nombre: 'Pruebas de Node', cmd: process.execPath, args: ['--test'], cwd: __dirname, minutos: 5 },
+  { grupo: 'pagina', nombre: 'Recorrido de la página', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'recorrido.js')], cwd: RAIZ, minutos: 8 },
+  { grupo: 'pagina', nombre: 'Centro de mando en local', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'mando_local.js')], cwd: RAIZ, minutos: 8 },
+  { grupo: 'dibujo', nombre: 'Banco del dibujo · Expediente', cmd: process.execPath, args: [path.join(__dirname, 'banco_render_expediente.js')], cwd: RAIZ, minutos: 3 },
+  { grupo: 'dibujo', nombre: 'Banco del dibujo · Packing', cmd: process.execPath, args: [path.join(__dirname, 'banco_render_packing.js')], cwd: RAIZ, minutos: 3 },
+  { grupo: 'dibujo', nombre: 'Banco del dibujo · Auditoría de documentos', cmd: process.execPath, args: [path.join(__dirname, 'banco_render_auditoria_documentos.js')], cwd: RAIZ, minutos: 3 },
+  { grupo: 'base', nombre: 'Banco del cierre · extracción', cmd: PYTHON, args: [path.join(CIERRE, 'banco_extraccion.py')], cwd: RAIZ, minutos: 5 },
+  { grupo: 'base', nombre: 'Banco del cierre · conteos en la base', cmd: PYTHON, args: [path.join(CIERRE, 'banco_conteos_base.py')], cwd: RAIZ, minutos: 5 },
+  { grupo: 'base', nombre: 'Banco del cierre · devoluciones', cmd: PYTHON, args: [path.join(CIERRE, 'banco_devoluciones.py')], cwd: RAIZ, minutos: 5 },
+  { grupo: 'sic', nombre: 'Banco en vivo · Packing', cmd: process.execPath, args: [path.join(__dirname, 'banco_packing.js')], cwd: RAIZ, minutos: 8 },
+  { grupo: 'sic', nombre: 'Banco en vivo · Expediente', cmd: process.execPath, args: [path.join(__dirname, 'banco_expediente.js')], cwd: RAIZ, minutos: 10 },
+  { grupo: 'sic', nombre: 'Banco en vivo · Auditoría de documentos', cmd: process.execPath, args: [path.join(__dirname, 'banco_auditoria_documentos.js')], cwd: RAIZ, minutos: 10 },
+];
+
+/** Cuántos segundos faltan para la próxima vuelta completa del cierre (cada 30 minutos), o null si no se sabe. */
+function segundosParaLaVuelta() {
+  try {
+    const v = JSON.parse(fs.readFileSync(path.join(CIERRE, 'logs', 'vueltas.json'), 'utf8'));
+    const inicio = new Date(String(v.completa.inicio).replace(' ', 'T')).getTime();
+    if (!inicio) return null;
+    let proxima = inicio;
+    while (proxima <= Date.now()) proxima += 30 * 60 * 1000;
+    return Math.round((proxima - Date.now()) / 1000);
+  } catch (e) { return null; }
+}
+const hayVuelta = () => fs.existsSync(path.join(CIERRE, 'logs', 'ciclo.lock'));
+
+/** Antes de un banco que toca la base del cierre o el SIC: que no haya una vuelta corriendo ni a punto de arrancar. */
+async function esperarAlCierre(minutosDelBanco) {
+  const margen = Math.max(3, minutosDelBanco > 5 ? 5 : 3) * 60;
+  for (let i = 0; i < 200; i++) {
+    const faltan = segundosParaLaVuelta();
+    if (hayVuelta()) { if (i % 6 === 0) console.log('     (hay una vuelta del cierre corriendo: espero a que termine)'); await espera(5000); continue; }
+    if (faltan !== null && faltan < margen) {
+      if (i % 6 === 0) console.log('     (faltan ' + faltan + ' s para la vuelta del cierre: espero a que pase)');
+      await espera(5000);
+      continue;
+    }
+    return;
+  }
+  throw new Error('la vuelta del cierre no termina: no corro bancos junto con ella');
+}
+
+(async function () {
+  const resultados = [];
+  let peso = '';
+  for (const p of PASOS) {
+    if (p.grupo === 'sic' && SIN_SIC) { resultados.push({ p, salto: true }); console.log('  --     ' + p.nombre + ': no corre (--sin-sic)'); continue; }
+    if (!fs.existsSync(p.args[p.args.length - 1]) && p.args[0] !== '--test') { resultados.push({ p, ok: false, resumen: 'no existe ' + p.args[p.args.length - 1] }); continue; }
+    if (p.grupo === 'base' || p.grupo === 'sic') await esperarAlCierre(p.minutos);
+    const t0 = Date.now();
+    const r = spawnSync(p.cmd, p.args, { cwd: p.cwd, encoding: 'utf8', timeout: p.minutos * 60 * 1000, maxBuffer: 64 * 1024 * 1024, env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8' }) });
+    // Primero lo que el paso dice (la salida) y después sus avisos: el resumen es el último renglón de lo que dice.
+    const dice = String(r.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const lineas = dice.concat(String(r.stderr || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
+    const ok = r.status === 0 && !r.error;
+    const pesa = lineas.find((l) => l.indexOf('la página pesa') >= 0);
+    if (pesa) peso = pesa.replace(/^[^l]*/, '');
+    // El resumen: en las pruebas de Node, las cuentas; en lo demás, el último renglón que dice algo.
+    const cuenta = ['tests', 'pass', 'fail'].map((k) => (lineas.find((l) => new RegExp('^\\S* ?' + k + ' \\d+').test(l)) || '').replace(/^\S* ?/, '')).filter(Boolean).join(' · ');
+    const resumen = r.error ? String(r.error.message) : (p.args[0] === '--test' && cuenta ? cuenta : (dice[dice.length - 1] || lineas[lineas.length - 1] || '').slice(0, 110));
+    resultados.push({ p, ok, resumen, segundos: Math.round((Date.now() - t0) / 1000) });
+    console.log((ok ? '  ok     ' : '  FALLA  ') + p.nombre + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s · ' + resumen);
+    if (!ok) lineas.filter((l) => /FALL|✖|Error|not ok/i.test(l)).slice(0, 8).forEach((l) => console.log('           ' + l.slice(0, 160)));
+  }
+  const fallan = resultados.filter((x) => !x.salto && !x.ok), saltados = resultados.filter((x) => x.salto);
+  console.log('');
+  if (peso) console.log(peso);
+  if (fallan.length) {
+    console.log('NO SUBIR: ' + fallan.length + ' de ' + (resultados.length - saltados.length) + ' no pasan (' + fallan.map((x) => x.p.nombre).join('; ') + ').');
+    process.exit(1);
+  }
+  console.log('LISTO PARA SUBIR: pasan los ' + (resultados.length - saltados.length) + ' pasos.' +
+    (saltados.length ? ' OJO: no corrieron los ' + saltados.length + ' bancos que leen el SIC (--sin-sic): la subida va con esa salvedad.' : ''));
+})().catch((e) => { console.error('ERROR: ' + e.message); process.exit(1); });

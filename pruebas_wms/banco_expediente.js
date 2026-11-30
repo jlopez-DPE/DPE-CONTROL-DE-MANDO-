@@ -144,7 +144,12 @@ if (ARTICULO === '1235' && ALMACEN === '101' && inv) {
   comprobar('bandeja 2D: la compra del 22/10 queda descartada', (inv.movimientos || []).some((m) => /10104843/.test(m.doc) && m.veredicto === 'Descartado'));
   comprobar('bandeja 2D: la doble facturación del 04/11 se ve, corregida y fuera de la ventana',
     (inv.doble_facturacion || []).some((d) => /101010039432/.test(JSON.stringify(d)) && d.corregida && d.fuera_de_ventana));
-  comprobar('bandeja 2D: el ajuste del 12/11 no llegó al SIC', (inv.acciones || []).some((a) => /RCT-20261112-1508-417/.test(a.texto)));
+  // 30/11/2026: este caso es real y cambia con los días. El 13/11 el ajuste del recuento del 12/11 no había llegado al SIC
+  // y el Expediente lo decía entre sus acciones; después alguien lo hizo en el SIC. Lo que se comprueba es que el
+  // Expediente diga lo que dice el SIC: o la tarjeta «En el SIC» dice «ajustado», o la acción de que no llegó está.
+  const enElSic = String((res.kpis || {})['En el SIC'] || ''), avisaQueNoLlego = (inv.acciones || []).some((a) => /RCT-20261112-1508-417/.test(a.texto));
+  comprobar('bandeja 2D: el ajuste del 12/11, como está hoy en el SIC (' + (enElSic || 'sin dato') + ')',
+    enElSic === 'ajustado' ? !avisaQueNoLlego : avisaQueNoLlego, JSON.stringify({ enElSic: enElSic, avisaQueNoLlego: avisaQueNoLlego }));
   comprobar('bandeja 2D: los antecedentes nombran las recepciones con de más', (inv.antecedentes || []).some((a) => /recepci/i.test(a)));
 }
 
