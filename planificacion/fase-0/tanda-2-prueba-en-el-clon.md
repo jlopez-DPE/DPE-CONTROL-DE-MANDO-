@@ -1,7 +1,7 @@
 # Fase 0 · Tanda 2 — la prueba dentro del clon (bloques B y C1 a C5)
 
-**Fecha:** 30/11/2026. El clon tiene desde ese día a las 9:30 a. m. (implementación V40, versión 130) el bloque B (451
-funciones internas, privadas) y los pasos C1 a C5 (el token lo pone el navegador; Mis tareas, Cíclico, Recepción y
+**Fecha:** 30/11/2026. El clon tiene desde ese día a las 9:30 a. m. (implementación V40, versión 130; versión 131 desde
+las 9:46 a. m., con un arreglo) el bloque B (451 funciones internas, privadas) y los pasos C1 a C5 (el token lo pone el navegador; Mis tareas, Cíclico, Recepción y
 Logística piden sesión). La hace quien entra al clon como Admin.
 
 Antes de empezar: recarga el clon con **Ctrl + Shift + R**.
@@ -71,6 +71,9 @@ Mis tareas, Cíclico, Recepción y Logística no contestan sin sesión. No crea 
 ```
 
 **Qué debe salir:** 54 renglones con **OK** y el renglón **FIN · 54 pruebas · todas OK**.
+
+**Tarda unos dos minutos.** Al pegar sale `Promise {<pending>}`: está trabajando. Son 30 llamadas al servidor, una tras
+otra, de unos 3 segundos cada una. El resultado aparece solo.
 
 ---
 

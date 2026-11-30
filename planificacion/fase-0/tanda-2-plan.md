@@ -289,6 +289,18 @@ versión 129; después, la versión 130 quedó igual a la carpeta local (83 arch
 La prueba dentro del clon está en `tanda-2-prueba-en-el-clon.md`: la consola (54 pruebas), el recorrido, el usuario que
 sale de la sesión, la sesión vencida que no saca a nadie y lo que queda por mirar.
 
+**Un error mío que la prueba en el clon encontró a los quince minutos (30/11/2026), arreglado en la versión 131:**
+
+- «Recepción» pedía la lista de sucursales **al cargar la página, antes de que nadie entrara**. Desde el paso C4 esa
+  lista pide sesión: la llamada fallaba y las sucursales no se cargaban (sin ellas no se puede recibir un traslado).
+- Además el envoltorio tomaba ese fallo por una sesión vencida: le cambiaba el título al acceso («Tu sesión venció») y,
+  cuando la persona entraba, la trataba como «otra persona».
+- **El arreglo (commit `8583307`):** las sucursales se piden al entrar (`initData`), y el envoltorio no intenta un
+  reingreso si no hay nadie dentro.
+- **Por qué no lo vieron mis pruebas:** probaban cada función y el envoltorio por separado, no lo que una página pide
+  sola al cargar. Quedaron dos pruebas nuevas, y una regla para lo que falta del bloque C: **antes de ponerle sesión a
+  una función, buscar si alguna página la llama al cargar** (`DOMContentLoaded`) o antes de entrar.
+
 El detalle del bloque (cómo se hace y el orden) está en `tanda-2-bloque-c.md`.
 
 | Paso | Commit | Qué |
