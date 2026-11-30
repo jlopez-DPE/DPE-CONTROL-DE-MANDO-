@@ -119,8 +119,15 @@
             btn.classList.replace('bg-blue-600', 'bg-slate-400');
         }
 
-        // 2. Llamada al Backend
-        google.script.run.withSuccessHandler(res => {
+        // 2. Llamada al Backend. Fase 0, tanda 2, C6 (30/11/2026): por el envoltorio, que pone el token; ya no directo.
+        const restaurarBoton = () => {
+            if(btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-plus"></i> Agregar';
+                btn.classList.replace('bg-slate-400', 'bg-blue-600');
+            }
+        };
+        runGoogleScript('agregarProductoExtraConteo', currentTaskId, producto).then(res => {
             if (res.success) {
                 // A. Cambiar botón a "Agregado"
                 if(btn) {
@@ -136,7 +143,7 @@
                 setTimeout(() => { toast.remove(); }, 3000);
 
                 // C. Recargar la tabla de fondo
-        google.script.run.withSuccessHandler(items => {
+        runGoogleScript('obtenerDetalleConteo', currentTaskId).then(items => {
             if(typeof renderEjecucion === 'function') {
                 
                 // --- AGREGAR ESTA LÍNEA CRÍTICA ---
@@ -146,16 +153,16 @@
                 renderEjecucion(items);
                 if(typeof updateLockStatus === 'function') updateLockStatus();
             }
-        }).obtenerDetalleConteo(currentTaskId);
+        }).catch(() => {});      // si la recarga falla, la tabla se queda como estaba
 
             } else {
                 alert("Error: " + res.msg);
-                if(btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-plus"></i> Agregar';
-                    btn.classList.replace('bg-slate-400', 'bg-blue-600');
-                }
+                restaurarBoton();
             }
-        }).agregarProductoExtraConteo(currentTaskId, producto);
+        }).catch(err => {
+            // Antes, si la llamada fallaba, el botón se quedaba girando para siempre.
+            alert("Error: " + ((err && err.message) || err));
+            restaurarBoton();
+        });
     }
 </script>

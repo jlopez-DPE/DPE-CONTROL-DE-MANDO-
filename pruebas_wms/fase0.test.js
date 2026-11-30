@@ -308,3 +308,37 @@ test('tanda 2: el texto de la consola de los bloques B y C da todo OK contra est
   assert.deepStrictEqual(limpio.correos, [], 'ningún correo');
   assert.ok(!limpio.hojas.has('WMS_Conteos_Header') || limpio.hojas.get('WMS_Conteos_Header').v.length <= 1, 'ningún conteo creado');
 });
+
+test('tanda 2, C6: el texto de la consola del conteo da todo OK, delata una puerta abierta y, aun con todas abiertas, no toca nada', async () => {
+  const DOC = 'tanda-2-c6-prueba-en-el-clon.md';
+  const CONTEO = ['obtenerDetalleConteo', 'getEstadoLogistico', 'getHeaderInfoRapido', 'guardarAvanceConteo', 'registrarImpresionConteo',
+    'agregarProductoExtraConteo', 'calcularDiferencias', 'guardarYFinalizar', 'cerrarConRecuento', 'cerrarConAjuste', 'guardarReferenciaSIC',
+    'cancelarConteo', 'enviarHojaConteoManual'];
+  const bien = await correrConsola(servidor(), DOC);
+  assert.match(bien, /FIN · 39 pruebas · todas OK/, bien.split('\n').filter((l) => /^MAL/.test(l)).join(' | '));
+  assert.ok(!/^MAL/m.test(bien), 'ningún renglón MAL');
+  CONTEO.forEach((n) => assert.match(bien, new RegExp('^OK   ' + n + '_ → no existe para el navegador$', 'm'), 'el trabajo de ' + n + ' es privado'));
+  // Una puerta que deja de pedir sesión se nota en sus dos renglones.
+  const abierto = servidor();
+  abierto.correr('function cancelarConteo(token, conteoId, motivo, u) { return { success: false }; }');
+  const mal = await correrConsola(abierto, DOC);
+  assert.match(mal, /^MAL  cancelar un conteo, sin sesión → CONTESTÓ \(object\)$/m);
+  assert.match(mal, /^MAL  cancelar un conteo, con una sesión inventada → CONTESTÓ \(object\)$/m);
+  assert.match(mal, /FIN · 39 pruebas · 2 MAL/);
+  // Lo peor que puede pasar: el clon con las trece puertas ABIERTAS (sin sesión, directo al trabajo). El texto las delata
+  // todas y aun así no deja nada escrito ni manda un correo, porque todo va contra un conteo que no existe y sin datos.
+  const sinPuertas = servidor();
+  sinPuertas.hoja('WMS_Conteos_Header', [['ConteoID', 'FechaCreacion', 'TipoOrigen', 'ReferenciaOrigen', 'AlmacenID', 'Estado', 'UsuarioAsignado', 'Prioridad', 'FechaCierre', 'MotivoCierre',
+    'ReferenciaERP_Cierre', 'HoraLlegada', 'HoraSalida', 'Transporte_Datos', 'ConteoPadreID', 'EntradaERP_Datos', 'Estado_Logistica'],
+    ['CIC-DE-VERDAD', '2026-11-30 08:00:00', 'CICLICO', 'Un conteo de verdad', '101', 'Conteo Iniciado', '7', 'Media', '', '', '', '', '', '', '', '', '']]);
+  sinPuertas.hoja('WMS_Conteos_Detalle', [['DetalleID', 'ConteoID', 'ArticuloID', 'Descripcion', 'UMB_Principal', 'Cantidad_Esperada', 'Stock_Snapshot', 'Costo_Snapshot', 'Conteo_Cajas',
+    'Conteo_Unidades', 'Cantidad_Averiada', 'Comentario_Linea', 'Total_Convertido', 'Factor_Caja', 'Diferencia', 'Metadata_Ordenes', 'Cantidad_Recibida_Logistica'],
+    ['d1', 'CIC-DE-VERDAD', "'A1", 'Producto de prueba', 'CAJAS', 0, 5, 10, '', 4, 0, '', 4, 1, -1, '[]', '']]);
+  sinPuertas.correr(CONTEO.map((n) => 'function ' + n + '(token) { return ' + n + '_.apply(null, Array.prototype.slice.call(arguments, 1)); }').join('\n'));
+  const foto = () => JSON.stringify([sinPuertas.hojas.get('WMS_Conteos_Header').v, sinPuertas.hojas.get('WMS_Conteos_Detalle').v]);
+  const antes = foto();
+  const peor = await correrConsola(sinPuertas, DOC);
+  assert.match(peor, /FIN · 39 pruebas · 26 MAL/, 'las 26 llamadas quedan en MAL: ' + peor.split('\n').filter((l) => /^OK/.test(l) && !/no existe/.test(l)).join(' | '));
+  assert.strictEqual(foto(), antes, 'ni una celda de los conteos cambió');
+  assert.deepStrictEqual(sinPuertas.correos, [], 'ni salió ningún correo');
+});

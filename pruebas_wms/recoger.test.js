@@ -542,12 +542,13 @@ test('corte 2: las copias del servicio crean la REC y mueven el turno, el acuse 
   assert.deepEqual([header().length, detalle().length], [1, 2], 'ni otra REC ni otras líneas');
   // De solo lectura en el WMS: la lleva el servicio.
   gas.cache.set('wms_tok_t7', JSON.stringify({ id: '7', almacenes: ['101'], verMoneda: false, verIA: false }));
-  const b = gas.correr('guardarAvanceConteo(' + JSON.stringify(recId) + ', [])');
+  // (Desde el paso C6 de la Fase 0 el bloqueo vive en el trabajo de cada función, el que termina en «_».)
+  const b = gas.correr('guardarAvanceConteo_(' + JSON.stringify(recId) + ', [])');
   assert.equal(b.success, false); assert.match(b.msg, /mini app/);
-  assert.match(gas.correr('cerrarConAjuste(' + JSON.stringify(recId) + ', "x", "1")').msg, /solo lectura/);
-  assert.match(gas.correr('guardarReferenciaSIC(' + JSON.stringify(recId) + ', "E-1")').msg, /solo lectura/);
-  assert.match(gas.correr('registrarImpresionConteo(' + JSON.stringify(recId) + ', "Pedro", "7")').msg, /solo lectura/);
-  assert.match(gas.correr('cancelarConteo(' + JSON.stringify(recId) + ', "x", "1")').msg, /solo lectura/);
+  assert.match(gas.correr('cerrarConAjuste_(' + JSON.stringify(recId) + ', "x", "1")').msg, /solo lectura/);
+  assert.match(gas.correr('guardarReferenciaSIC_(' + JSON.stringify(recId) + ', "E-1")').msg, /solo lectura/);
+  assert.match(gas.correr('registrarImpresionConteo_(' + JSON.stringify(recId) + ', "Pedro", "7")').msg, /solo lectura/);
+  assert.match(gas.correr('cancelarConteo_(' + JSON.stringify(recId) + ', "x", "1")').msg, /solo lectura/);
   assert.throws(() => gas.correr('guardarLogisticaAlmacen_(' + JSON.stringify(recId) + ', {}, [], [], [], "7")'), /solo lectura/);
   assert.equal(header()[0].Estado, 'Abierto', 'nada cambió');
   // La REC del servicio no va en recs_abiertas; una REC manual (creada aquí) sí, con sus OC.
@@ -615,7 +616,7 @@ test('corte 2 (F3): la foto del SIC, lo contado y el recuento del servicio llega
   const hr = header(rctId);
   assert.deepEqual([hr.TipoOrigen, hr.ReferenciaOrigen, hr.ConteoPadreID, hr.Estado, String(hr.AlmacenID)], ['Recuento', 'Recuento de ' + recId, recId, 'Abierto', '101'], 'el RCT con su padre');
   assert.deepEqual(detalle(rctId).map((x) => [x.DetalleID, String(x.ArticuloID).replace(/'/g, ''), x.Cantidad_Esperada, x.Metadata_Ordenes]), [['R1', '1248', 0, '[]']], 'solo la línea recontada, esperado 0');
-  assert.match(gas.correr('guardarAvanceConteo(' + JSON.stringify(rctId) + ', [])').msg, /solo lectura/, 'el recuento hereda el bloqueo de su REC');
+  assert.match(gas.correr('guardarAvanceConteo_(' + JSON.stringify(rctId) + ', [])').msg, /solo lectura/, 'el recuento hereda el bloqueo de su REC');
   s.copiasAplicadas.clear(); gas.props.delete('TURNOS_COPIAS_APLICADAS');
   recoger();
   assert.equal(gas.hojas.get('WMS_Conteos_Header').objetos().filter((x) => x.ConteoID === rctId).length, 1, 'repetir rct.crear no duplica el recuento');

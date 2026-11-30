@@ -244,3 +244,178 @@ test('C5 · Logística: la página las llama por el envoltorio, y el cierre de C
   const servidor = fs.readFileSync(path.join(WMS, 'Controller_Logistica.js'), 'utf8');
   assert.match(servidor, /const dataItems = obtenerDetalleCierreLogistico_\(recepcionId\);/);
 });
+
+// ── C6 · El conteo (30/11/2026) ─────────────────────────────────────────────────────────────────────────────────────
+
+const CONTEO = ['obtenerDetalleConteo', 'getEstadoLogistico', 'getHeaderInfoRapido', 'guardarAvanceConteo', 'registrarImpresionConteo',
+  'agregarProductoExtraConteo', 'calcularDiferencias', 'guardarYFinalizar', 'cerrarConRecuento', 'cerrarConAjuste', 'guardarReferenciaSIC',
+  'cancelarConteo', 'enviarHojaConteoManual'];
+
+/** Cada puerta del conteo, llamada como la llama la página (el token lo pone el envoltorio, de primero). */
+function llamadasDelConteo(w, usuarioDeLaPagina) {
+  const u = usuarioDeLaPagina;
+  return {
+    obtenerDetalleConteo: (t) => w.c.obtenerDetalleConteo(t, 'CIC-PRUEBA-101'),
+    getEstadoLogistico: (t) => w.c.getEstadoLogistico(t, 'CIC-PRUEBA-101'),
+    getHeaderInfoRapido: (t) => w.c.getHeaderInfoRapido(t, 'CIC-PRUEBA-101'),
+    guardarAvanceConteo: (t) => w.c.guardarAvanceConteo(t, 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 9, total: 9 }]),
+    registrarImpresionConteo: (t) => w.c.registrarImpresionConteo(t, 'CIC-PRUEBA-101', 'Pedro', u),
+    agregarProductoExtraConteo: (t) => w.c.agregarProductoExtraConteo(t, 'CIC-PRUEBA-101', { articuloId: 'A9', descripcion: 'Extra de prueba' }),
+    calcularDiferencias: (t) => w.c.calcularDiferencias(t, 'CIC-PRUEBA-101'),
+    guardarYFinalizar: (t) => w.c.guardarYFinalizar(t, 'CIC-PRUEBA-101', [], 'Cierre Usuario', u),
+    cerrarConRecuento: (t) => w.c.cerrarConRecuento(t, 'CIC-PRUEBA-101', 'Decisión Usuario', u, [{ articuloId: 'A1' }]),
+    cerrarConAjuste: (t) => w.c.cerrarConAjuste(t, 'CIC-PRUEBA-101', 'Decisión Usuario', u, []),     // la página manda un dato de más: sobra
+    guardarReferenciaSIC: (t) => w.c.guardarReferenciaSIC(t, 'CIC-PRUEBA-101', 'AJ-1'),
+    cancelarConteo: (t) => w.c.cancelarConteo(t, 'CIC-PRUEBA-101', 'prueba', u),
+    enviarHojaConteoManual: (t) => w.c.enviarHojaConteoManual(t, 'CIC-PRUEBA-101', 'alguien@prueba.test'),
+  };
+}
+
+/** Dos renglones en el conteo de prueba del 101. */
+function conRenglones(w) {
+  const det = w.gas.hojas.get('WMS_Conteos_Detalle');
+  det.appendRow(['d1', 'CIC-PRUEBA-101', "'A1", 'Producto de prueba', 'CAJAS', 0, '', '', '', '', 0, '', '', 1, 0, '[]', '']);
+  det.appendRow(['d2', 'CIC-PRUEBA-101', "'A2", 'Otro producto de prueba', 'CAJAS', 0, '', '', '', '', 0, '', '', 1, 0, '[]', '']);
+  return det;
+}
+
+test('C6 · el conteo: sin sesión ninguna de sus trece funciones contesta, ni escribe, ni manda correo', () => {
+  const w = wms();
+  conRenglones(w);
+  const foto = () => JSON.stringify([w.gas.hojas.get('WMS_Conteos_Header').v, w.gas.hojas.get('WMS_Conteos_Detalle').v]);
+  const antes = foto();
+  const llamadas = llamadasDelConteo(w, '1');
+  assert.deepStrictEqual(Object.keys(llamadas).sort(), CONTEO.slice().sort(), 'están las trece');
+  CONTEO.forEach((n) => {
+    assert.strictEqual(typeof w.c[n + '_'], 'function', n + '_ existe y es privada');
+    sinSesionNoContesta(w, llamadas[n]);
+  });
+  // Con la firma de antes (el conteo donde ahora va el token), tampoco.
+  assert.throws(() => w.c.guardarAvanceConteo('CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 9, total: 9 }]), VENCIDA);
+  assert.throws(() => w.c.cancelarConteo('CIC-PRUEBA-101', 'prueba', '1'), VENCIDA);
+  assert.throws(() => w.c.enviarHojaConteoManual('CIC-PRUEBA-101', 'alguien@prueba.test'), VENCIDA);
+  assert.strictEqual(foto(), antes, 'ni una celda cambió en los conteos');
+  assert.deepStrictEqual(w.gas.correos, [], 'ni salió ningún correo');
+});
+
+test('C6 · el conteo: con sesión, cada puerta le pasa al trabajo lo de antes, con el usuario de la sesión', () => {
+  const w = wms();
+  const vistos = [];
+  CONTEO.forEach((n) => { w.c[n + '_'] = (...a) => { vistos.push([n].concat(a)); return { success: true }; }; });
+  const t7 = w.entrar('7');
+  const llamadas = llamadasDelConteo(w, '1');          // la página dice que es el usuario 1; la sesión es del 7
+  CONTEO.forEach((n) => llamadas[n](t7));
+  assert.deepStrictEqual(plano(vistos), [
+    ['obtenerDetalleConteo', 'CIC-PRUEBA-101'],
+    ['getEstadoLogistico', 'CIC-PRUEBA-101'],
+    ['getHeaderInfoRapido', 'CIC-PRUEBA-101'],
+    ['guardarAvanceConteo', 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 9, total: 9 }]],
+    ['registrarImpresionConteo', 'CIC-PRUEBA-101', 'Pedro', '7'],
+    ['agregarProductoExtraConteo', 'CIC-PRUEBA-101', { articuloId: 'A9', descripcion: 'Extra de prueba' }],
+    ['calcularDiferencias', 'CIC-PRUEBA-101'],
+    ['guardarYFinalizar', 'CIC-PRUEBA-101', [], 'Cierre Usuario', '7'],
+    ['cerrarConRecuento', 'CIC-PRUEBA-101', 'Decisión Usuario', '7', [{ articuloId: 'A1' }]],
+    ['cerrarConAjuste', 'CIC-PRUEBA-101', 'Decisión Usuario', '7'],
+    ['guardarReferenciaSIC', 'CIC-PRUEBA-101', 'AJ-1'],
+    ['cancelarConteo', 'CIC-PRUEBA-101', 'prueba', '7'],
+    ['enviarHojaConteoManual', 'CIC-PRUEBA-101', 'alguien@prueba.test'],
+  ]);
+});
+
+test('C6 · guardar un renglón: guarda lo mismo que antes y dice cuánto tardó cada parte', () => {
+  const w = wms();
+  const det = conRenglones(w);
+  const renglon = (id) => det.v.find((f) => f[0] === id);
+  const t7 = w.entrar('7'), t9 = w.entrar('9');
+  const r = plano(w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd2', cantidad: 3, total: 3.5 }]));
+  assert.strictEqual(r.success, true, JSON.stringify(r));
+  assert.ok(r.ms && Number.isInteger(r.ms.sesion) && Number.isInteger(r.ms.trabajo) && r.ms.sesion >= 0 && r.ms.trabajo >= 0, 'trae lo que tardó la sesión y el guardado: ' + JSON.stringify(r));
+  assert.deepStrictEqual([renglon('d2')[9], renglon('d2')[12]], [3, 3.5], 'lo digitado y el total, en sus columnas');
+  assert.deepStrictEqual([renglon('d1')[9], renglon('d1')[12]], ['', ''], 'el otro renglón no se tocó');
+  // Un conteo cerrado sigue sin dejar guardar, y la respuesta también trae los tiempos.
+  w.gas.hojas.get('WMS_Conteos_Header').v.find((f) => f[0] === 'CIC-PRUEBA-202')[5] = 'Cerrado';
+  const cerrado = plano(w.c.guardarAvanceConteo(t9, 'CIC-PRUEBA-202', [{ detalleId: 'd1', cantidad: 8, total: 8 }]));
+  assert.strictEqual(cerrado.success, false); assert.match(cerrado.msg, /Tarea cerrada/); assert.ok(cerrado.ms);
+  assert.deepStrictEqual([renglon('d1')[9], renglon('d1')[12]], ['', ''], 'y no escribió');
+});
+
+test('C6 · finalizar: por dentro llama a los trabajos (no vuelve a pedir sesión) y encuentra la diferencia', () => {
+  const w = wms();
+  const det = conRenglones(w);
+  const t7 = w.entrar('7');
+  w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd2', cantidad: 3, total: 3.5 }]);
+  const r = plano(w.c.guardarYFinalizar(t7, 'CIC-PRUEBA-101', [], 'Cierre Usuario', 'admin'));
+  assert.deepStrictEqual([r.success, r.status, r.items.length], [true, 'DIFERENCIA', 2], JSON.stringify(r));
+  assert.deepStrictEqual(r.items.map((i) => [i.articuloId, i.diferencia, i.tieneDiferencia]).sort(), [['A1', 0, false], ['A2', 3.5, true]]);
+  assert.strictEqual(det.v.find((f) => f[0] === 'd2')[14], 3.5, 'la diferencia quedó escrita en su columna');
+  // El reporte de discrepancias de la pantalla (calcularDiferencias) da lo mismo por su puerta.
+  assert.strictEqual(plano(w.c.calcularDiferencias(t7, 'CIC-PRUEBA-101')).hayDiferencias, true);
+});
+
+test('C6 · cancelar un conteo: «solo el usuario 1» ya no se puede fingir desde el navegador', () => {
+  const w = wms();
+  const estado = (id) => String(w.gas.hojas.get('WMS_Conteos_Header').v.find((f) => f[0] === id)[5]);
+  const t7 = w.entrar('7'), t1 = w.entrar('1');
+  // Antes bastaba mandar «1» en el puesto del usuario. Ahora ese puesto se ignora.
+  const no = plano(w.c.cancelarConteo(t7, 'CIC-PRUEBA-101', 'prueba', '1'));
+  assert.strictEqual(no.success, false); assert.match(no.msg, /No autorizado/);
+  assert.strictEqual(estado('CIC-PRUEBA-101'), 'Pendiente', 'nada cambió');
+  // El usuario 1 cancela, mande lo que mande la página.
+  const si = plano(w.c.cancelarConteo(t1, 'CIC-PRUEBA-101', 'prueba', '7'));
+  assert.strictEqual(si.success, true, JSON.stringify(si));
+  assert.strictEqual(estado('CIC-PRUEBA-101'), 'Cancelado');
+});
+
+test('C6 · cerrar con recuento: el recuento queda a nombre de quien tiene la sesión', () => {
+  const w = wms();
+  conRenglones(w);
+  w.c.getDatosArticulosBatch_ = () => ({});            // el SIC no entra en esta prueba
+  w.c.notificarCreacionTarea_ = () => {};
+  w.c.notificarCierreConteo_ = () => {};
+  const t7 = w.entrar('7');
+  const r = plano(w.c.cerrarConRecuento(t7, 'CIC-PRUEBA-101', 'Decisión Usuario', '9', [{ articuloId: 'A2', descripcion: 'Otro producto de prueba' }]));
+  assert.strictEqual(r.success, true, JSON.stringify(r));
+  const h = w.gas.hojas.get('WMS_Conteos_Header').v;
+  const padre = h.find((f) => f[0] === 'CIC-PRUEBA-101'), hijo = h.find((f) => String(f[14]) === 'CIC-PRUEBA-101');
+  assert.strictEqual(String(padre[5]), 'Cerrado', 'el conteo queda cerrado');
+  assert.ok(hijo, 'y nace su recuento');
+  assert.deepStrictEqual([String(hijo[2]), String(hijo[4]), String(hijo[6])], ['Recuento', '101', '7'], 'a nombre del de la SESIÓN (7), no del que mandó la página (9)');
+});
+
+test('C6 · imprimir la hoja: el correo de inicio dice el usuario de la sesión', () => {
+  const w = wms();
+  conRenglones(w);
+  w.c.getStocksBatch_ = () => ({});                    // el SIC no entra en esta prueba
+  w.c.getDbConfig_ = () => ({ emailRecipients: 'avisos@prueba.test' });
+  const t7 = w.entrar('7');
+  const r = plano(w.c.registrarImpresionConteo(t7, 'CIC-PRUEBA-101', 'Pedro', 'admin'));
+  assert.strictEqual(r.success, true, JSON.stringify(r));
+  assert.strictEqual(String(w.gas.hojas.get('WMS_Conteos_Header').v.find((f) => f[0] === 'CIC-PRUEBA-101')[5]), 'Conteo Iniciado');
+  assert.strictEqual(w.gas.correos.length, 1);
+  assert.match(w.gas.correos[0].htmlBody, /Responsable: Pedro<br>Usuario: 7</, 'el usuario es el de la sesión, no «admin»');
+});
+
+test('C6 · las páginas llaman a las trece por el envoltorio, y el servidor llama a los trabajos', () => {
+  ['obtenerDetalleConteo', 'getEstadoLogistico', 'getHeaderInfoRapido', 'guardarAvanceConteo', 'registrarImpresionConteo', 'calcularDiferencias',
+    'guardarYFinalizar', 'guardarReferenciaSIC', 'cancelarConteo', 'enviarHojaConteoManual'].forEach((n) => vaPorElEnvoltorio(n, 'JS_Ejecucion.html'));
+  vaPorElEnvoltorio('agregarProductoExtraConteo', 'Modal_ExtraEjecucion.html');
+  vaPorElEnvoltorio('obtenerDetalleConteo', 'Modal_ExtraEjecucion.html');
+  // Cerrar con recuento o con ajuste: la página arma el nombre y lo manda por el envoltorio.
+  ['cerrarConRecuento', 'cerrarConAjuste'].forEach((n) => assert.match(PAGINA, new RegExp('\\b' + n + ':\\s*1\\b'), n + ' está en la lista'));
+  assert.match(PAGINA, /const method = accion === 'recuento' \? 'cerrarConRecuento' : 'cerrarConAjuste';\s*const res = await runGoogleScript\(method, currentTaskId, "Decisión Usuario", currentUser\.id, itemsParaRecuento\);/);
+  // Ninguna página llama directo (sin el envoltorio) a ninguna de las trece.
+  fs.readdirSync(WMS).filter((f) => f.endsWith('.html')).forEach((f) => {
+    const texto = fs.readFileSync(path.join(WMS, f), 'utf8');
+    CONTEO.forEach((n) => assert.ok(!new RegExp('google\\.script\\.run[^;]{0,400}\\.' + n + '\\(').test(texto), f + ' llama directo a ' + n));
+  });
+  // El servidor, por dentro, llama a los trabajos.
+  const servidor = SERVIDOR.map((a) => fs.readFileSync(path.join(WMS, a), 'utf8')).join('\n');
+  assert.match(servidor, /const saveRes = guardarAvanceConteo_\(conteoId, updates\);/);
+  assert.match(servidor, /const diffRes = calcularDiferencias_\(conteoId\);/);
+  assert.match(servidor, /const dataDiff = calcularDiferencias_\(currentId\);/);
+  assert.match(servidor, /const headerInfo = getHeaderInfoRapido_\(currentId\);/);
+  CONTEO.forEach((n) => {
+    const llamadasALaPuerta = servidor.split('\n').filter((l) => new RegExp('(^|[^A-Za-z0-9_$.])' + n + '\\(').test(l) && !/^\s*(\/\/|\*)/.test(l) && !new RegExp('^function ' + n + '\\(').test(l));
+    assert.deepStrictEqual(llamadasALaPuerta, [], 'nadie en el servidor llama a la puerta de ' + n);
+  });
+});

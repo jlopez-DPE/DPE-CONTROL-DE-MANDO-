@@ -133,6 +133,73 @@ const pausa = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + 
       prueba('la sesión nueva queda en la pantalla y guardada en la pestaña', d.token === 'sesion-nueva' && r.guardado === 'sesion-nueva', JSON.stringify([d.token === 'sesion-nueva', r.guardado === 'sesion-nueva']));
       prueba('y la consola quedó sin errores', c.length === 0, c.length + ' → ' + corto(c));
     }
+
+    // El conteo es la pantalla que más se usa y la que más escribe (paso C6): guardar un renglón, agregar un producto que
+    // no estaba en la lista, y que la sesión venza a mitad de un conteo sin que se pierda lo digitado.
+    console.log('== El conteo: guardar un renglón, agregar un producto y la sesión que vence a mitad');
+    {
+      const C = PANTALLAS.find((p) => p.id === 'conteo');
+      const CONTEO_ID = 'CIC-20261019-0830-101';
+      const desde = edge.consola.length;
+      const cambiar = (detalle, valor) => " (function () { var m = document.querySelector('.master-input[data-id=\"" + detalle + "\"]'); m.value = '" + valor + "'; m.dispatchEvent(new Event('change', { bubbles: true })); })();";
+      const mirar = "{ acceso: " + ACCESO + ", guardados: (window.__guardados || []).slice(), sinSesion: window.__sinSesion.slice(), detalles: window.__detalles || 0, extra: window.__extra || null," +
+        " vista: !document.getElementById('view-ejecucion').classList.contains('hidden-view'), d5: (document.querySelector('.master-input[data-id=\"d5\"]') || {}).value || '', token: currentUser ? currentUser.token : '' }";
+      await abrir('conteo_guardar', pagina({ usuario: C.usuario, respuestas: C.respuestas, reposo: 500,
+        arranque: C.arranque +
+          cambiar('d4', 7) + pausa(300) + ' window.__paso1 = ' + mirar + ';' +                              // 1. un renglón
+          " abrirModalExtraEjecucion(); document.getElementById('inputSearchEjecucion').value = 'TAPAS'; filtrarExtraEjecucion();" + pausa(300) +
+          " var b = document.getElementById('btn-add-1631'); if (b) b.click();" + pausa(400) +              // 2. un producto que no estaba
+          " window.__paso2 = " + mirar + "; window.__boton = b ? b.textContent.trim() : '(no salió el botón)'; cerrarModalExtra();" +
+          " window.__sesionViva = 'sesion-nueva';" + cambiar('d5', 4) + pausa(400) +                        // 3. la sesión vence y la persona sigue contando
+          ' window.__paso3 = ' + mirar + ';' + ESCRIBIR_CLAVE + pausa(700) },
+        { extra: 'const DETALLE = RESPUESTAS.obtenerDetalleConteo;\n' +
+                 'RESPUESTAS.obtenerDetalleConteo = function (tok, id) { window.__detalles = (window.__detalles || 0) + 1; return DETALLE; };\n' +
+                 'RESPUESTAS.guardarAvanceConteo = function (tok, id, ups) { window.__guardados = (window.__guardados || []).concat([{ id: id, ups: ups }]); return { success: true, ms: { sesion: 1, trabajo: 2 } }; };\n' +
+                 'RESPUESTAS.buscarProductosAvanzado = function (tok, f) { return [{ articuloId: "1631", descripcion: "TAPAS #16 10X100 PF - CAJAS", umb: "CAJAS" }]; };\n' +
+                 'RESPUESTAS.agregarProductoExtraConteo = function (tok, id, prod) { window.__extra = { id: id, articulo: prod && prod.articuloId }; return { success: true, msg: "Producto agregado." }; };\n' +
+                 'RESPUESTAS.verificarCredenciales = function (u, c) { return { success: true, user: ' + JSON.stringify(Object.assign({}, USUARIO, { token: 'sesion-nueva' })) + ' }; };' }));
+      const r = await edge.evaluar("({ p1: window.__paso1, p2: window.__paso2, boton: window.__boton, p3: window.__paso3, fin: " + mirar + " })");
+      const c = consola(desde), p1 = r.p1 || {}, p2 = r.p2 || {}, p3 = r.p3 || {}, fin = r.fin || {};
+      const renglon = (g, detalle, n) => !!g && g.id === CONTEO_ID && g.ups.length === 1 && g.ups[0].detalleId === detalle && g.ups[0].cantidad === n && g.ups[0].total === n;
+      prueba('al cambiar una cantidad, el renglón se guarda con la sesión', (p1.guardados || []).length === 1 && renglon(p1.guardados[0], 'd4', 7) && p1.sinSesion.length === 0, JSON.stringify([p1.guardados, p1.sinSesion]));
+      prueba('agregar un producto pasa por el envoltorio, el botón dice «Agregado» y la tabla se recarga', !!p2.extra && p2.extra.id === CONTEO_ID && p2.extra.articulo === '1631' && /Agregado/.test(r.boton) && p2.detalles === p1.detalles + 1 && p2.sinSesion.length === 0,
+        JSON.stringify([p2.extra, r.boton, p1.detalles, p2.detalles, p2.sinSesion]));
+      prueba('la sesión vence a mitad del conteo: sale el acceso encima, la pantalla sigue en el conteo y lo digitado sigue ahí', !!p3.acceso && p3.acceso.abierto && p3.acceso.titulo === 'Tu sesión venció' && p3.vista === true && p3.d5 === '4' &&
+        (p3.guardados || []).length === 1 && p3.sinSesion.join(',') === 'guardarAvanceConteo', JSON.stringify([p3.acceso, p3.vista, p3.d5, (p3.guardados || []).length, p3.sinSesion]));
+      prueba('al entrar, el renglón pendiente se guarda solo, con la sesión nueva', (fin.guardados || []).length === 2 && renglon(fin.guardados[1], 'd5', 4) && fin.token === 'sesion-nueva' && fin.sinSesion.length === 1, JSON.stringify([fin.guardados, fin.sinSesion]));
+      prueba('y la persona sigue en su conteo, sin pasar por el inicio y con la consola limpia', !!fin.acceso && !fin.acceso.abierto && fin.vista === true && fin.d5 === '4' && c.length === 0, JSON.stringify([fin.acceso, fin.vista, fin.d5]) + ' ' + corto(c));
+    }
+
+    // El texto que mide cuánto tarda guardar un renglón (el que se pega en la consola dentro del clon) se prueba aquí antes
+    // de dárselo a nadie: sale de la hoja de prueba del paso C6, tal cual.
+    console.log('== El texto que mide el guardado (hoja de prueba del paso C6)');
+    {
+      const hoja = fs.readFileSync(path.join(__dirname, '..', '..', 'planificacion', 'fase-0', 'tanda-2-c6-prueba-en-el-clon.md'), 'utf8');
+      const MEDIR = Array.from(hoja.matchAll(/```js\r?\n([\s\S]*?)```/g), (m) => m[1]).find((b) => b.indexOf('ida y vuelta') >= 0);
+      prueba('la hoja de prueba trae el texto que mide', !!MEDIR && MEDIR.indexOf("runGoogleScript('guardarAvanceConteo'") >= 0);
+      const C = PANTALLAS.find((p) => p.id === 'conteo');
+      const atrapar = "window.__salida = []; console.log = function (t) { window.__salida.push(String(t)); }; true";
+      const leer = "({ salida: window.__salida.join('\\n'), guardados: (window.__guardados || []).slice(), sinSesion: window.__sinSesion.slice() })";
+      const desde = edge.consola.length;
+      await abrir('conteo_medir', pagina({ usuario: C.usuario, respuestas: C.respuestas, arranque: C.arranque, reposo: 500 },
+        { extra: 'RESPUESTAS.guardarAvanceConteo = function (tok, id, ups) { window.__guardados = (window.__guardados || []).concat([{ id: id, ups: ups }]); return { success: true, ms: { sesion: 11, trabajo: 222 } }; };' }));
+      await edge.evaluar(atrapar);
+      await edge.evaluar(MEDIR);
+      await espera(400);              // el último guardado (dejar el renglón como estaba) no lo espera el texto
+      const m = await edge.evaluar(leer), lineas = m.salida.split('\n');
+      prueba('con un conteo abierto: cinco medidas con lo que tardó cada parte, y el FIN', lineas.length === 6 && lineas.slice(0, 5).every((l, i) => new RegExp('^guardar ' + (i + 1) + ': ida y vuelta \\d+ ms · en el servidor: sesión 11 ms \\+ guardar 222 ms$').test(l)) &&
+        /^FIN · el renglón quedó como estaba en pantalla · /.test(lineas[5]), m.salida.slice(0, 300));
+      prueba('guarda cinco veces el primer renglón y al final lo deja como estaba en pantalla', m.guardados.length === 6 && m.guardados.slice(0, 5).every((g, i) => g.ups[0].detalleId === 'd1' && g.ups[0].cantidad === i + 1 && g.ups[0].total === i + 1) &&
+        m.guardados[5].ups[0].detalleId === 'd1' && m.guardados[5].ups[0].cantidad === 12 && m.guardados[5].ups[0].total === 12 && m.sinSesion.length === 0, JSON.stringify(m.guardados.map((g) => g.ups[0])));
+      // Pegado donde no hay un conteo abierto, no guarda nada y dice qué hacer.
+      const T2 = PANTALLAS.find((p) => p.id === 'tareas');
+      await abrir('medir_sin_conteo', pagina(T2));
+      await edge.evaluar(atrapar);
+      await edge.evaluar(MEDIR);
+      const s = await edge.evaluar(leer);
+      prueba('sin un conteo abierto no guarda nada y lo dice', /^AQUÍ NO\. Abre primero un conteo/.test(s.salida) && s.guardados.length === 0, s.salida.slice(0, 120));
+      prueba('y la consola quedó sin errores', consola(desde).length === 0, corto(consola(desde)));
+    }
   } finally {
     const desconocidas = [...new Set(edge.consola.filter((x) => x.indexOf('servidor de mentira: no conozco') >= 0).map((x) => x.split('no conozco ')[1]))];
     if (desconocidas.length) console.log('(el servidor de mentira contestó vacío a: ' + desconocidas.join(', ') + ')');

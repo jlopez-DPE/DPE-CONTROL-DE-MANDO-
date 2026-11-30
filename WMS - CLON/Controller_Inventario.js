@@ -254,13 +254,80 @@ function crearTareaConteo_(tipo, ref, items, suc, uid, parentId) {
   return { success: true, conteoId: id };
 }
 
+// ── Las puertas del conteo (Fase 0, tanda 2, C6; 30/11/2026) ─────────────────────────────────────────────────────────
+// Las once funciones de este archivo que llama la pantalla del conteo. Cada una pide la sesión (el token lo pone el
+// envoltorio del navegador, de primero) y llama a su trabajo, que termina en «_». Donde la página mandaba el usuario, ese
+// puesto se conserva y SE IGNORA: el usuario es el de la sesión. Por eso «solo el usuario 1 cancela» ya no depende de lo
+// que diga el navegador. Las otras funciones del servidor llaman a los trabajos, no a estas puertas.
+
+function obtenerDetalleConteo(token, conteoId) {
+  _sesion_(token);
+  return obtenerDetalleConteo_(conteoId);
+}
+
+function getEstadoLogistico(token, conteoId) {
+  _sesion_(token);
+  return getEstadoLogistico_(conteoId);
+}
+
+function registrarImpresionConteo(token, conteoId, responsable, usuarioIgnorado) {
+  const s = _sesion_(token);
+  return registrarImpresionConteo_(conteoId, responsable, s.id);
+}
+
+// Guardar un renglón es lo que más se llama en todo el WMS. La respuesta dice cuánto tardó cada parte en el servidor
+// (ms.sesion: comprobar la sesión; ms.trabajo: guardar), para poder medirlo sin adivinar.
+function guardarAvanceConteo(token, conteoId, updates) {
+  const t0 = Date.now();
+  _sesion_(token);
+  const t1 = Date.now();
+  const r = guardarAvanceConteo_(conteoId, updates);
+  if (r && typeof r === 'object') r.ms = { sesion: t1 - t0, trabajo: Date.now() - t1 };
+  return r;
+}
+
+function agregarProductoExtraConteo(token, conteoId, prod) {
+  _sesion_(token);
+  return agregarProductoExtraConteo_(conteoId, prod);
+}
+
+function calcularDiferencias(token, conteoId) {
+  _sesion_(token);
+  return calcularDiferencias_(conteoId);
+}
+
+function guardarYFinalizar(token, conteoId, updates, cierreData, usuarioIgnorado) {
+  const s = _sesion_(token);
+  return guardarYFinalizar_(conteoId, updates, cierreData, s.id);
+}
+
+function cerrarConRecuento(token, conteoId, motivo, usuarioIgnorado, itemsParaRecuento) {
+  const s = _sesion_(token);
+  return cerrarConRecuento_(conteoId, motivo, s.id, itemsParaRecuento);
+}
+
+function cerrarConAjuste(token, conteoId, motivo, usuarioIgnorado) {
+  const s = _sesion_(token);
+  return cerrarConAjuste_(conteoId, motivo, s.id);
+}
+
+function guardarReferenciaSIC(token, conteoId, referenciaSic) {
+  _sesion_(token);
+  return guardarReferenciaSIC_(conteoId, referenciaSic);
+}
+
+function cancelarConteo(token, conteoId, motivo, usuarioIgnorado) {
+  const s = _sesion_(token);
+  return cancelarConteo_(conteoId, motivo, s.id);
+}
+
 /**
  * ============================================================================
  * #REGION 2: LECTURA DE DETALLE Y DEPENDENCIAS (READ)
  * ============================================================================
  */
 
-function obtenerDetalleConteo(conteoId) {
+function obtenerDetalleConteo_(conteoId) {
   const ss = getWmsSheet_();
   const sh = ss.getSheetByName(SHEET_DETALLE);
   
@@ -446,7 +513,7 @@ function capturarSnapshotSiNoExiste_(conteoId) {
   return { success: true, count: itemsToUpdate.length };
 }
 
-function registrarImpresionConteo(conteoId, responsable, usuarioId) {
+function registrarImpresionConteo_(conteoId, responsable, usuarioId) {
   const snapRes = capturarSnapshotSiNoExiste_(conteoId);
   if (!snapRes.success) {
       if (snapRes.isBlocked) return { success: false, msg: snapRes.msg };
@@ -536,7 +603,7 @@ function getStocksBatch_(ids, almacenTarget) {
  * ============================================================================
  */
 
-function guardarAvanceConteo(conteoId, updates) {
+function guardarAvanceConteo_(conteoId, updates) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
@@ -567,7 +634,7 @@ function guardarAvanceConteo(conteoId, updates) {
   return { success: true };
 }
 
-function agregarProductoExtraConteo(conteoId, prod) {
+function agregarProductoExtraConteo_(conteoId, prod) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   
@@ -595,7 +662,7 @@ function agregarProductoExtraConteo(conteoId, prod) {
   return { success: true, msg: "Producto agregado." };
 }
 
-function calcularDiferencias(conteoId) {
+function calcularDiferencias_(conteoId) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const shD = ss.getSheetByName(SHEET_DETALLE);
@@ -647,11 +714,11 @@ function calcularDiferencias(conteoId) {
   return { hayDiferencias: hayDiff, items: diffs, esPrimerConteo: !padreId };
 }
 
-function guardarYFinalizar(conteoId, updates, cierreData, uid) {
-  const saveRes = guardarAvanceConteo(conteoId, updates);
+function guardarYFinalizar_(conteoId, updates, cierreData, uid) {
+  const saveRes = guardarAvanceConteo_(conteoId, updates);
   if (!saveRes.success) return saveRes;
 
-  const diffRes = calcularDiferencias(conteoId);
+  const diffRes = calcularDiferencias_(conteoId);
 
   if (diffRes.hayDiferencias) {
     // Incluir el contador de reenvíos actual para que el modal lo muestre
@@ -686,7 +753,7 @@ function guardarYFinalizar(conteoId, updates, cierreData, uid) {
  * Col 12 (index 11) = contador de reenvíos.
  * Al alcanzar el límite obliga a usar cerrarConAjuste().
  */
-function cerrarConRecuento(conteoId, motivo, uid, itemsParaRecuento) {
+function cerrarConRecuento_(conteoId, motivo, uid, itemsParaRecuento) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const MAX_REENVIOS = 3;
   const ss = getWmsSheet_();
@@ -734,7 +801,7 @@ function cerrarConRecuento(conteoId, motivo, uid, itemsParaRecuento) {
   };
 }
 
-function cerrarConAjuste(conteoId, motivo, uid) {
+function cerrarConAjuste_(conteoId, motivo, uid) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
@@ -756,7 +823,7 @@ function cerrarConAjuste(conteoId, motivo, uid) {
   return { success: false, msg: "Error al cerrar tarea." };
 }
 
-function guardarReferenciaSIC(conteoId, referenciaSic) {
+function guardarReferenciaSIC_(conteoId, referenciaSic) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
@@ -777,7 +844,7 @@ function guardarReferenciaSIC(conteoId, referenciaSic) {
  * Permite cancelar cualquier conteo independientemente de su estado.
  * Solo el usuario con ID "1" tiene este permiso.
  */
-function cancelarConteo(conteoId, motivo, uid) {
+function cancelarConteo_(conteoId, motivo, uid) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   if (String(uid).trim() !== '1') {
     return { success: false, msg: "No autorizado. Solo el administrador principal puede cancelar conteos." };
@@ -842,7 +909,7 @@ function crearTareaInventarioGeneral_(almacen, descripcion, usuarioId) {
   }
 }
 
-function getEstadoLogistico(conteoId) {
+function getEstadoLogistico_(conteoId) {
   const ss = getWmsSheet_();
   const sh = ss.getSheetByName('WMS_Conteos_Header');
   const data = sh.getDataRange().getValues();

@@ -234,7 +234,9 @@ function crearGas(opciones) {
       const texto = fs.readFileSync(archivo, 'utf8');
       return { getContent: () => texto };
     } },
-    MailApp: { sendEmail: (o) => gas.correos.push(o), getRemainingDailyQuota: () => gas.cuotaCorreo },
+    // Como el de verdad: un correo sin destinatario no sale, da error («Failed to send email: no recipient»).
+    MailApp: { sendEmail: (o) => { if (o && typeof o === 'object' && !String(o.to == null ? '' : o.to).trim()) throw new Error('Failed to send email: no recipient'); return gas.correos.push(o); },
+               getRemainingDailyQuota: () => gas.cuotaCorreo },
     ScriptApp: {
       // gas.sinPermisoDeDisparadores = true: un proyecto que declara sus permisos a mano y no trae el de disparadores (el WMS
       // original). AuthMode: valores de Apps Script, objetos que se escriben con su nombre; un navegador no puede mandar uno.

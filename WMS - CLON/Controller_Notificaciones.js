@@ -74,8 +74,21 @@ function notificarCierreConteo_(conteoId, almacen, esCierreFinal) {
   } catch(e) { Logger.log("Error enviando reporte cierre: " + e.message); }
 }
 
+// ── Las puertas del conteo que viven aquí (Fase 0, tanda 2, C6; 30/11/2026) ──────────────────────────────────────────
+// Piden la sesión y llaman a su trabajo. construirHiloReportes_ (los correos de cierre) llama a los trabajos.
+
+function enviarHojaConteoManual(token, conteoId, targetEmail) {
+  _sesion_(token);
+  return enviarHojaConteoManual_(conteoId, targetEmail);
+}
+
+function getHeaderInfoRapido(token, id) {
+  _sesion_(token);
+  return getHeaderInfoRapido_(id);
+}
+
 // --- 3. ENVÍO MANUAL A USUARIO ---
-function enviarHojaConteoManual(conteoId, targetEmail) {
+function enviarHojaConteoManual_(conteoId, targetEmail) {
   const hiloReportes = construirHiloReportes_(conteoId);
   const htmlBody = generarHtmlCorreoReporte_("📋 Reporte de Estado Manual", conteoId, hiloReportes, "#3b82f6");
   
@@ -100,10 +113,10 @@ function construirHiloReportes_(conteoIdActual) {
   while (currentId && seguridad < 6) { 
     
     // 1. Calcular discrepancias de ese conteo específico
-    const dataDiff = calcularDiferencias(currentId); 
+    const dataDiff = calcularDiferencias_(currentId); 
     
     // 2. Obtener metadatos del header (Fecha, Usuario, PadreID)
-    const headerInfo = getHeaderInfoRapido(currentId); 
+    const headerInfo = getHeaderInfoRapido_(currentId); 
     
     if(dataDiff.items.length > 0) {
         reportes.push({
@@ -124,7 +137,7 @@ function construirHiloReportes_(conteoIdActual) {
   return reportes;
 }
 
-function getHeaderInfoRapido(id) {
+function getHeaderInfoRapido_(id) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sh = ss.getSheetByName('WMS_Conteos_Header');
   const data = sh.getDataRange().getValues();
