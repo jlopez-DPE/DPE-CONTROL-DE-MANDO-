@@ -707,6 +707,20 @@ function getTrazabilidadJerarquica(token, filtros) {
   return getTrazabilidadJerarquica_(filtros);
 }
 
+/**
+ * Fase 0, tanda 2, bloque F (decisión de la dirección del 26/11/2026): el % de margen de una venta cuenta como un monto.
+ * A quien no ve montos no le llega ese % ni su alerta (margen de más, venta bajo el costo, margen normal): cada movimiento
+ * del Kárdex sale como uno sin auditoría de ventas, y la respuesta lo dice (sinMargen) para que la pantalla tampoco ponga
+ * esas dos columnas en el Excel. La auditoría de los traslados no es un monto: se queda.
+ * La llama _stripMoney_ (Controller_Reportes.js), que es por donde pasa todo reporte de quien no ve montos.
+ */
+function _kardexSinMargen_(kardex) {
+  if (!kardex || !Array.isArray(kardex.movimientos)) return kardex;
+  kardex.movimientos.forEach(function (m) { if (m && typeof m === 'object') { m.auditVentas = 'N/A'; m.margenPct = null; } });
+  kardex.sinMargen = true;
+  return kardex;
+}
+
 function getDashboardCalidad(token, filtros) {
   _sesion_(token);
   return getDashboardCalidad_(filtros);

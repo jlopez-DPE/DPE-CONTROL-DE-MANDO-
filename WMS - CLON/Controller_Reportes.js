@@ -2600,6 +2600,8 @@ function _stripMoney_(res) {
   if (res.personas) delete res.personas;
   // ...y el dinero de los pasos de cada caso (la ventana de trazabilidad).
   if (res.trazas) Object.keys(res.trazas).forEach(function(k){ stripArr(res.trazas[k]); });
+  // Kárdex (Fase 0, bloque F; 30/11/2026): el % de margen de cada venta y su alerta cuentan como monto.
+  if (Array.isArray(res.movimientos)) _kardexSinMargen_(res);
   return res;
 }
 

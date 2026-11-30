@@ -701,7 +701,7 @@
             { k:'salidaNeg', l:'Salida', t:'num' }, { k:'saldo', l:'Saldo', t:'num' },
             { k:'auditVentas', l:'Audit_Ventas', t:'text' }, { k:'margenPct', l:'Margen%', t:'text' },
             { k:'auditTraslado', l:'Audit_Traslado', t:'text' }, { k:'usuario', l:'Usuario', t:'text' }
-        ];
+        ].filter(c => !currentKardexData.sinMargen || (c.k !== 'auditVentas' && c.k !== 'margenPct'));   // a quien no ve montos, sin el margen (bloque F)
         const data = [{
             fecha: currentKardexData.rango.inicio, id: '-', tipoDesc: 'SALDO INICIAL', referencia: '-', observacion: '-',
             entrada: 0, salidaNeg: 0, saldo: currentKardexData.saldoInicial, auditVentas: '-', margenPct: '-', auditTraslado: '-', usuario: '-'

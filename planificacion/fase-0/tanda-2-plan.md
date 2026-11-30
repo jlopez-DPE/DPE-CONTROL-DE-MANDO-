@@ -544,3 +544,21 @@ conteo sea de un almacén de la persona. Con `WMS_Auditoria` ya se podrá medir 
 hoja de prueba contra el servidor de aquí), 95 del recorrido de la página (9 del autoguardado que falla) y 131 del Centro
 de mando. **La página pesa 1,015,877 bytes:** el aviso del autoguardado sumó 5.9 KB y quedan 24.5 KB hasta donde la
 prueba del peso falla.
+
+### Bloque F — hecho en esta PC el 30/11/2026; sin subir al clon
+
+**No está en el clon.** Sube junto con el bloque E, cuando quien prueba conteste por la versión 136. Su prueba, de 3
+minutos: `tanda-2-f-prueba-en-el-clon.md` (pide un usuario de prueba que no vea montos).
+
+- **El Kárdex, a quien no ve montos, llega sin el % de margen de cada venta y sin su alerta** (margen de más, venta bajo
+  el costo, margen normal). Lo quita el servidor (`_kardexSinMargen_`, que llama `_stripMoney_`: por ahí pasa todo reporte
+  de quien no ve montos) y lo dice en la respuesta (`sinMargen`). La auditoría de los traslados no es un monto: se queda.
+- **La pantalla:** sin esos datos no pinta la etiqueta del porcentaje ni el renglón en rojo o naranja, y el Excel del
+  Kárdex sale sin las columnas `Audit_Ventas` y `Margen%`. El PDF por correo se arma con lo que tiene la pantalla.
+- **La otra mitad del bloque F** («la prueba que recorre todas las públicas») ya estaba: `pruebas_wms/publicas.test.js`
+  (30/11).
+- **Pruebas:** 424 de Node (4 del bloque F: `pruebas_wms/bloque_f.test.js`), 95 del recorrido y 131 del Centro de mando.
+
+**Para que la dirección decida (no lo toqué):** el reporte «Auditoría de Facturación (Margen)» también trae dos columnas
+de margen (`15_MARGEN_BRUTO%` y `16_MARGEN_VS_MIN%`) que hoy le llegan a quien no ve montos: `_stripMoney_` le quita el
+precio y el costo, y esas dos no. La decisión del 26/11 nombra el Kárdex. ¿Esas también?
