@@ -146,13 +146,15 @@ with B.conexion() as con:
                                    "ajustes": aj_js, "masters": [{"Art": a, "Master": m} for a, m in master.items()],
                                    "filtros": {"fechaInicio": "2025-11-01", "fechaFin": hoy}, "hoy": hoy}), encoding="utf-8")
         guion = ("const fs=require('fs');const X=JSON.parse(fs.readFileSync(%s,'utf8'));"
-                 "global.cleanID=id=>String(id||'').replace(/['\"]/g,'').trim().toUpperCase();"
-                 "global.getDbConfig=()=>({dbDpe:'dbDPE',dbSic:'dbOPT'});global.SCRIPT_TIMEZONE='America/Santo_Domingo';"
+                 # 30/11/2026: desde la Fase 0 (bloques B y C, 26 y 30/11) las funciones internas del WMS terminan en «_»
+                 # y el reporte es getReporteConteosCierre_ (la puerta con sesion la pone Controller_Reportes.js).
+                 "global.cleanID_=id=>String(id||'').replace(/['\"]/g,'').trim().toUpperCase();"
+                 "global.getDbConfig_=()=>({dbDpe:'dbDPE',dbSic:'dbOPT'});global.SCRIPT_TIMEZONE='America/Santo_Domingo';"
                  "global.Utilities={formatDate:()=>X.hoy};"
-                 "global.ejecutarConsultaSQL=sql=>/SELECT ArticuloID AS Art/.test(sql)?X.masters:X.ajustes;"
+                 "global.ejecutarConsultaSQL_=sql=>/SELECT ArticuloID AS Art/.test(sql)?X.masters:X.ajustes;"
                  "const hoja=rows=>({getLastRow:()=>rows.length+1,getDataRange:()=>({getValues:()=>[[]].concat(rows)})});"
-                 "global.getWmsSheet=()=>({getSheetByName:n=>X.H[n]?hoja(X.H[n]):null});"
-                 "eval(fs.readFileSync(%s,'utf8'));fs.writeFileSync(%s,JSON.stringify(getReporteConteosCierre(X.filtros).data));"
+                 "global.getWmsSheet_=()=>({getSheetByName:n=>X.H[n]?hoja(X.H[n]):null});"
+                 "eval(fs.readFileSync(%s,'utf8'));fs.writeFileSync(%s,JSON.stringify(getReporteConteosCierre_(X.filtros).data));"
                  % (json.dumps(str(ent)), json.dumps(str(CONTROLADOR)), json.dumps(str(sal))))
         res = subprocess.run(["node", "-e", guion], capture_output=True, text=True)
         suyas = json.loads(sal.read_text(encoding="utf-8")) if res.returncode == 0 else []

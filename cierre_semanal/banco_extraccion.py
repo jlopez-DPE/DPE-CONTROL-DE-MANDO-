@@ -176,7 +176,8 @@ with tempfile.TemporaryDirectory() as tmp:
              "getRange:(r,c,nr,nc)=>{const v=[];for(let i=0;i<nr;i++){const f=r+i;v.push(f===1?cab.slice(0,nc):cab.slice(0,nc).map(h=>h+'-'+f));}"
              "return {getValues:()=>v,getDisplayValues:()=>v};}};}"
              "global.SpreadsheetApp={getActiveSpreadsheet:()=>({getName:()=>'WMS - PRUEBA',getId:()=>'ID-PRUEBA',getSheets:()=>[%s]})};"
-             "eval(fs.readFileSync(%s,'utf8'));fs.writeFileSync(%s,JSON.stringify(exportarInstantanea()));"
+             # 30/11/2026: desde el bloque B de la Fase 0 (26/11) la funcion es privada y se llama exportarInstantanea_.
+             "eval(fs.readFileSync(%s,'utf8'));fs.writeFileSync(%s,JSON.stringify(exportarInstantanea_()));"
              % (libro_js, json.dumps(str(CONTROLADOR)), json.dumps(str(salida))))
     res = subprocess.run(["node", "-e", guion], capture_output=True, text=True)
     debe(res.returncode == 0, "el exportador corre" + ("" if res.returncode == 0 else ": " + res.stderr[:300]))

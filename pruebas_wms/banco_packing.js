@@ -218,7 +218,7 @@ comprobar('días hábiles: sin fecha es 0', H('', '2026-11-23') === 0 && H('2026
 
 // _stripMoney (el de verdad) no se lleva ninguna columna nueva ni ninguna tarjeta nueva.
 const copia = JSON.parse(JSON.stringify(res));
-gas.ctx._stripMoney(copia);
+gas.ctx._stripMoney_(copia);
 comprobar('_stripMoney deja todas las columnas', copia.data.every((r, i) => Object.keys(r).length === Object.keys(data[i]).length));
 comprobar('_stripMoney deja las tarjetas nuevas', ['% No cargado', 'Líneas no cargadas', 'Cargadas a medias', 'Packing completos', 'Facturado a tiempo'].every((x) => copia.kpis[x] === k[x]));
 

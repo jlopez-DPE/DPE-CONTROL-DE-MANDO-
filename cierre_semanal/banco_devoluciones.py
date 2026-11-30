@@ -66,9 +66,10 @@ with B.conexion() as con:
     with tempfile.TemporaryDirectory() as tmp:
         ent, sal = Path(tmp) / "entrada.json", Path(tmp) / "salida.json"
         ent.write_text(json.dumps(entrada), encoding="utf-8")
-        guion = ("const fs=require('fs');global.cleanID=id=>String(id||'').replace(/['\"]/g,'').trim().toUpperCase();"
+        # 30/11/2026: desde la Fase 0 (bloque B, 26/11) las funciones internas del WMS terminan en «_».
+        guion = ("const fs=require('fs');global.cleanID_=id=>String(id||'').replace(/['\"]/g,'').trim().toUpperCase();"
                  "eval(fs.readFileSync(%s,'utf8'));const rows=JSON.parse(fs.readFileSync(%s,'utf8'));"
-                 "const out=rows.map(r=>_expDevoluciones([r],'2099-12-31')[0].bandera);fs.writeFileSync(%s,JSON.stringify(out));"
+                 "const out=rows.map(r=>_expDevoluciones_([r],'2099-12-31')[0].bandera);fs.writeFileSync(%s,JSON.stringify(out));"
                  % (json.dumps(str(CONTROLADOR)), json.dumps(str(ent)), json.dumps(str(sal))))
         res = subprocess.run(["node", "-e", guion], capture_output=True, text=True)
         if res.returncode != 0:
