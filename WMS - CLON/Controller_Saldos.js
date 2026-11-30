@@ -53,7 +53,7 @@
  *   (≈2 s). La suma del kardex incluye todos sus renglones: así es como cuadra
  *   con la existencia guardada en 1,879 de los 1,889 artículos del 203.
  *
- * DINERO: solo en claves con «RD$» (ver _stripMoney).
+ * DINERO: solo en claves con «RD$» (ver _stripMoney_).
  * INSTALACIÓN: este archivo, una línea en _REPORTES_PERMITIDOS, la opción del
  * selector y el render en JS_Monitor. El Expediente lo usa si está presente.
  * ============================================================================

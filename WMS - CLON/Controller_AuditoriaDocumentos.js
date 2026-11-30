@@ -130,12 +130,12 @@
  *   prueba. De una toma física el SIC no guarda quién la hizo, y se dice así.
  *   Ninguna de las dos listas lleva montos.
  *
- * DINERO: solo en claves con «MONTO» o «_RD» (ver _stripMoney), también en los
+ * DINERO: solo en claves con «MONTO» o «_RD» (ver _stripMoney_), también en los
  * pasos. Los textos no llevan montos. NOMBRES DE USUARIO: las filas y los
- * pasos llevan «u12»; el diccionario `personas` viaja aparte y _stripMoney lo
+ * pasos llevan «u12»; el diccionario `personas` viaja aparte y _stripMoney_ lo
  * quita a quien no ve moneda.
  * INSTALACIÓN: este archivo, una línea en _REPORTES_PERMITIDOS, dos en
- * _stripMoney, el corte en Controller_IA, la opción del selector y el render
+ * _stripMoney_, el corte en Controller_IA, la opción del selector y el render
  * en JS_Monitor.
  * ============================================================================
  */

@@ -19,7 +19,7 @@ const SUCURSAL_MAP = {
 };
 
 // --- 1. TRAZABILIDAD JERÁRQUICA (Mantenido - Lee de Sheets) ---
-function getTrazabilidadJerarquica(filtros) {
+function getTrazabilidadJerarquica_(filtros) {
   Logger.log("--- INICIO TRAZABILIDAD ---");
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName('WMS_Conteos_Header');
@@ -111,7 +111,7 @@ function getTrazabilidadJerarquica(filtros) {
 }
 
 // --- 2. DASHBOARD DE CALIDAD (FUGAS ABC) ---
-function getDashboardCalidad(filtros) {
+function getDashboardCalidad_(filtros) {
   const config = getDbConfig_();
   const mapItems = {};
   const monthlyTrend = {};
@@ -585,7 +585,7 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
 }
 
 // --- 4. BUSCADOR SQL (FILTRO MASTER) ---
-function buscarProductosSQL(texto) {
+function buscarProductosSQL_(texto) {
   if (!texto || texto.length < 3) return [];
   const config = getDbConfig_();
   try {
@@ -608,7 +608,7 @@ function buscarProductosSQL(texto) {
 }
 
 // --- 5. EXPORTAR PDF POR CORREO ---
-function enviarKardexPDF(dataReporte, emailDestino) {
+function enviarKardexPDF_(dataReporte, emailDestino) {
   try {
     const template = HtmlService.createTemplateFromFile('PDF_Template_Kardex');
     template.data = dataReporte;
@@ -663,7 +663,7 @@ function TEST_Controller_Monitor_() {
   Logger.log("=== INICIANDO PRUEBA DE CONTROLLER_MONITOR ===");
   try {
     Logger.log("Probando BuscarProductosSQL (Texto: 'BOMBILLO')...");
-    const prods = buscarProductosSQL("BOMBILLO");
+    const prods = buscarProductosSQL_("BOMBILLO");
     Logger.log("✅ Productos obtenidos: " + prods.length);
 
     // Pruebas recomendadas por el usuario
@@ -696,4 +696,28 @@ function TEST_Controller_Monitor_() {
     Logger.log("❌ ERROR DURANTE LA PRUEBA:");
     Logger.log(error.message);
   }
+}
+
+// ── Las puertas del Monitor (Fase 0, tanda 2, C7; 30/11/2026) ────────────────────────────────────────────────────────
+// Piden la sesión (el token lo pone el envoltorio del navegador, de primero) y llaman a su trabajo, que termina en «_».
+// Los disparadores y las otras funciones del servidor llaman a los trabajos, no a estas puertas.
+
+function getTrazabilidadJerarquica(token, filtros) {
+  _sesion_(token);
+  return getTrazabilidadJerarquica_(filtros);
+}
+
+function getDashboardCalidad(token, filtros) {
+  _sesion_(token);
+  return getDashboardCalidad_(filtros);
+}
+
+function buscarProductosSQL(token, texto) {
+  _sesion_(token);
+  return buscarProductosSQL_(texto);
+}
+
+function enviarKardexPDF(token, dataReporte, emailDestino) {
+  _sesion_(token);
+  return enviarKardexPDF_(dataReporte, emailDestino);
 }

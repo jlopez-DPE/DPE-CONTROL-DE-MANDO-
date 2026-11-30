@@ -642,7 +642,7 @@ function getReporteConteosCierre_(filtros) {
 // choquen.
 // ═══════════════════════════════════════════════════════════════════════════
 
-function crearCiclicoDesdeConteosCierre(items, usuarioId, nombre) {
+function crearCiclicoDesdeConteosCierre_(items, usuarioId, nombre) {
   try {
     if (!usuarioId) return { success: false, msg: 'Falta el usuario que crea el conteo.' };
     if (!items || !items.length) return { success: false, msg: 'No hay productos marcados.' };
@@ -783,4 +783,25 @@ function verificarConteosCierre() {
   di('EL REPORTE DEVUELVE: ' + res.data.length + ' filas | ' + JSON.stringify(res.kpis));
   if ((res.avisos || []).length) di('AVISOS: ' + res.avisos.join(' '));
   return L.join('\n');
+}
+
+// ── La puerta de «mandar a contar» (Fase 0, tanda 2, C7; 30/11/2026) ─────────────────────────────────────────────────
+// Pide la sesión. El conteo queda a nombre de quien tiene la sesión: lo que mande la página en ese puesto se ignora.
+// Como al crear un cíclico, cada almacén de lo marcado tiene que ser de la persona (el rol ADMIN los tiene todos). En la
+// copia del WMS del 30/11/2026, de 1,262 conteos ninguno lo creó alguien que no tuviera ese almacén.
+function crearCiclicoDesdeConteosCierre(token, items, usuarioIgnorado, nombre) {
+  var s = _sesion_(token);
+  if (s.rol !== 'ADMIN') {
+    var ajenos = {};
+    (Array.isArray(items) ? items : []).forEach(function (i) {
+      var a = _ccTxt_(i && i.alm);
+      if (a && s.almacenes.indexOf(a) < 0) ajenos[a] = 1;
+    });
+    var lista = Object.keys(ajenos).sort();
+    if (lista.length) {
+      return { success: false, msg: 'No tienes ' + (lista.length === 1 ? 'el almacén ' : 'los almacenes ') + lista.join(', ') +
+               ' entre los tuyos: ese conteo lo crea quien lo tenga.' };
+    }
+  }
+  return crearCiclicoDesdeConteosCierre_(items, s.id, nombre);
 }

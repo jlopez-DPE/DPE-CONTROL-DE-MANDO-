@@ -373,7 +373,7 @@ function _sobreventaSQLMovimientos_(cab, desde, config, presentes) {
 // (PLAZO: A TIEMPO / TARDE / SIN FACTURA).
 //
 // No escribe nada: agrega columnas a las filas y cinco tarjetas. El conteo se
-// crea desde la pantalla con crearCiclicoDesdeConteosCierre, que ya existe.
+// crea desde la pantalla con crearCiclicoDesdeConteosCierre_, que ya existe.
 //
 // INSTALACIÓN: este bloque, cuatro columnas en la consulta de
 // getReportePackingList_ (ALM, ESTADO_RUTA, F_PEDIDO, F_FACTURA) y su llamada.

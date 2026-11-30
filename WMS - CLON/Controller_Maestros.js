@@ -360,7 +360,7 @@ function buscarProductosAvanzado(token, filtros) {
  * Líneas y clases disponibles, derivadas del catálogo en vivo.
  * Solo considera Masters activos, que es lo que se puede contar.
  */
-function getFiltrosDisponibles() {
+function getFiltrosDisponibles_() {
   const cat = getCatalogoProductos_(false);
   const vistos = {};
   const pares = [];
@@ -414,7 +414,7 @@ function getEstadoCatalogo_(forceRefresh) {
  * ----------------------------------------------------------------------------
  */
 
-function getProveedoresCache() {
+function getProveedoresCache_() {
   const config = getDbConfig_();
 
   try {
@@ -452,7 +452,7 @@ function sincronizarMaestrosDesdeSQL_() {
 
   try {
     // --- 1. PROVEEDORES ---
-    const proveedores = getProveedoresCache();
+    const proveedores = getProveedoresCache_();
     const dataProv = proveedores.map(function(p) {
       return [String(p.id || '').trim(), p.nombre || ''];
     });
@@ -534,13 +534,26 @@ function TEST_Controller_Maestros_() {
     Logger.log('   Devueltos: ' + limitado.items.length + ' de ' + limitado.total + ' | Truncado: ' + limitado.truncado);
 
     Logger.log('5) Filtros Línea/Clase disponibles...');
-    Logger.log('   Pares Linea|Clase: ' + getFiltrosDisponibles().length);
+    Logger.log('   Pares Linea|Clase: ' + getFiltrosDisponibles_().length);
 
     Logger.log('6) Proveedores...');
-    Logger.log('   Proveedores: ' + getProveedoresCache().length);
+    Logger.log('   Proveedores: ' + getProveedoresCache_().length);
 
     Logger.log('=== PRUEBA FINALIZADA CON ÉXITO ===');
   } catch (error) {
     Logger.log('❌ ERROR DURANTE LA PRUEBA: ' + error.message);
   }
+}
+
+// ── Las puertas de lo común (Fase 0, tanda 2, C8; 30/11/2026) ────────────────────────────────────────────────────────
+// Las pide la página al entrar (initData), ya con la persona dentro. Piden la sesión y llaman a su trabajo.
+
+function getFiltrosDisponibles(token) {
+  _sesion_(token);
+  return getFiltrosDisponibles_();
+}
+
+function getProveedoresCache(token) {
+  _sesion_(token);
+  return getProveedoresCache_();
 }

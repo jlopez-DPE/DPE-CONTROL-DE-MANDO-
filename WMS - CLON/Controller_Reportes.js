@@ -2563,7 +2563,7 @@ function getReporteSeguro(funcName, filtros, token) {
   const sesion = _reporteSesionViva_(token);
   if (!sesion) throw new Error(SESION_VENCIDA);
   const res = globalThis[funcName + '_'](filtros || {}) || {};
-  if (!sesion.moneda) _stripMoney(res);
+  if (!sesion.moneda) _stripMoney_(res);
   return res;
 }
 
@@ -2579,7 +2579,7 @@ function _reporteSesionViva_(token) {
  * intactas las de unidades/cantidades. Cubre data, calidad, kpis y estructuras
  * anidadas. (Los KPIs de dinero quedan en '🔒'.)
  */
-function _stripMoney(res) {
+function _stripMoney_(res) {
   const reKey = /IMPACTO|COSTO|PRECIO|SUBTOTAL|VALOR|EXPOSI|PERDIDA|BRUTA|RIESGO|MONTO|INVERSION|DEBITO|CREDITO|_RD($|_)|RD\$|NET[AO]_?RD|AJ_ERP/i;
   const reKpi = /RD\$|\$|Valor|Impacto|Neto RD|Monto|Exposici|Pérdida|Perdida|Riesgo|Inmovilizado|Bruta|Descuadre|Salidas RD|Entradas RD/i;
   const stripObj = function(o) { if (o && typeof o === 'object') Object.keys(o).forEach(function(k){ if (reKey.test(k)) delete o[k]; }); };
@@ -3821,7 +3821,7 @@ function _seguimientoAjustesERP_(fIni, fFin, sucF, config) {
  * Incluye TODOS los productos contados (también los exactos). Código como texto
  * (conserva ceros a la izquierda). Devuelve el xlsx en base64. Hoja "INVENTARIO".
  */
-function exportarExcelSeguimientoInventario(data) {
+function exportarExcelSeguimientoInventario_(data) {
   try {
     if (!data || !data.length) return { success: false, msg: "No hay datos para exportar." };
 
@@ -3874,7 +3874,7 @@ function exportarExcelSeguimientoInventario(data) {
  * xlsx real con las columnas EN EL MISMO ORDEN que la pantalla/PDF (no el CSV
  * desordenado). Encabezado con estilo, código como texto, números formateados.
  */
-function exportarExcelSeguimientoDetalle(data) {
+function exportarExcelSeguimientoDetalle_(data) {
   try {
     if (!data || !data.length) return { success: false, msg: "No hay datos para exportar." };
 
@@ -3958,12 +3958,12 @@ function exportarExcelSeguimientoDetalle(data) {
 
 /**
  * Exportador xlsx GENÉRICO (todas las descargas del Monitor). Reusa el patrón de
- * exportarExcelSeguimientoDetalle: SpreadsheetApp -> export?format=xlsx -> base64.
+ * exportarExcelSeguimientoDetalle_: SpreadsheetApp -> export?format=xlsx -> base64.
  * payload = { fileName, sheetName, columns:[{k,l,t}], data:[{...}] }.
  *   t: 'text' | 'int' | 'num' | 'money'. Si no viene t: 1ª columna = text (conserva
  *   ceros del código); el resto se intenta como número y cae a texto si no es numérico.
  */
-function exportarTablaExcel(payload) {
+function exportarTablaExcel_(payload) {
   try {
     payload = payload || {};
     const cols = payload.columns || [];
@@ -4042,7 +4042,7 @@ function exportarTablaExcel(payload) {
  * cabecera, y sus productos indentados debajo. Gran total al final. Tipos correctos
  * (código/fechas como texto, montos como número).
  */
-function exportarExcelDevolucionesRetro(data) {
+function exportarExcelDevolucionesRetro_(data) {
   try {
     if (!data || !data.length) return { success: false, msg: "No hay datos para exportar." };
 
@@ -4126,7 +4126,7 @@ function exportarExcelDevolucionesRetro(data) {
  * Jerárquico: por Clase de Movimiento (subtotal # docs + Impacto), cada documento con
  * su cabecera, y sus productos indentados. Gran total al final. Tipos correctos.
  */
-function exportarExcelMovRetro(data) {
+function exportarExcelMovRetro_(data) {
   try {
     if (!data || !data.length) return { success: false, msg: "No hay datos para exportar." };
 
@@ -4209,7 +4209,7 @@ function exportarExcelMovRetro(data) {
  * Jerárquico: por Tipo (subtotal # notas + Monto), cada nota con su cabecera repetida
  * en cada fila de detalle (referencias/NCF). Gran total al final. Tipos correctos.
  */
-function exportarExcelNotasRetro(data) {
+function exportarExcelNotasRetro_(data) {
   try {
     if (!data || !data.length) return { success: false, msg: "No hay datos para exportar." };
 
@@ -4288,7 +4288,7 @@ function exportarExcelNotasRetro(data) {
 /**
  * 14. PDF
  */
-function enviarReportePDF(payload, email) {
+function enviarReportePDF_(payload, email) {
     try {
         var TITULO_MAP = {
           'stock':'Stock Físico','rotacion':'Rotación','packing':'Packing List',
@@ -4332,7 +4332,7 @@ function enviarReportePDF(payload, email) {
  * cantidad de productos lo impida. Se envía por correo como adjunto.
  * payload = { kpis, data, calidad, ajustesERP:{rango} }
  */
-function enviarSeguimientoPDF(payload, email) {
+function enviarSeguimientoPDF_(payload, email) {
   try {
     payload = payload || {};
     const data = payload.data || [];
@@ -4621,4 +4621,48 @@ function TEST_Controller_Reportes_() {
     Logger.log("❌ ERROR DURANTE LA PRUEBA:");
     Logger.log(error.message);
   }
+}
+
+// ── Las puertas de los Excel y los PDF del Monitor (Fase 0, tanda 2, C7; 30/11/2026) ─────────────────────────────────
+// Piden la sesión (el token lo pone el envoltorio del navegador, de primero) y llaman a su trabajo, que termina en «_».
+// El envío automático del seguimiento (Controller_Automation) llama al trabajo.
+
+function exportarExcelSeguimientoInventario(token, data) {
+  _sesion_(token);
+  return exportarExcelSeguimientoInventario_(data);
+}
+
+function exportarExcelSeguimientoDetalle(token, data) {
+  _sesion_(token);
+  return exportarExcelSeguimientoDetalle_(data);
+}
+
+function exportarTablaExcel(token, payload) {
+  _sesion_(token);
+  return exportarTablaExcel_(payload);
+}
+
+function exportarExcelDevolucionesRetro(token, data) {
+  _sesion_(token);
+  return exportarExcelDevolucionesRetro_(data);
+}
+
+function exportarExcelMovRetro(token, data) {
+  _sesion_(token);
+  return exportarExcelMovRetro_(data);
+}
+
+function exportarExcelNotasRetro(token, data) {
+  _sesion_(token);
+  return exportarExcelNotasRetro_(data);
+}
+
+function enviarReportePDF(token, payload, email) {
+  _sesion_(token);
+  return enviarReportePDF_(payload, email);
+}
+
+function enviarSeguimientoPDF(token, payload, email) {
+  _sesion_(token);
+  return enviarSeguimientoPDF_(payload, email);
 }

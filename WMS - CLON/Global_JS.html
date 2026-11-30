@@ -225,8 +225,9 @@
     function initData() {
         // Lo que las pantallas piden una vez y necesita sesión se pide aquí, ya con la persona dentro (30/11/2026).
         if (typeof initRecepcion === 'function') initRecepcion();      // las sucursales de «Recepción»
-        google.script.run.withSuccessHandler(l => cacheProveedores = l).getProveedoresCache();
-        google.script.run.withSuccessHandler(pares => { 
+        // Fase 0, tanda 2, C8 (30/11/2026): las dos listas comunes van por el envoltorio, que pone el token; ya no directo.
+        runGoogleScript('getProveedoresCache').then(l => { cacheProveedores = l; }).catch(() => {});
+        runGoogleScript('getFiltrosDisponibles').then(pares => {
             mapFiltros = pares;
             const lineasUnicas = [...new Set(pares.map(x => x.linea))].filter(Boolean).sort();
             const selLinea = document.getElementById('filtroLinea');
@@ -236,7 +237,7 @@
                 selLinea.onchange = actualizarComboClases;
             }
             actualizarComboClases();
-        }).getFiltrosDisponibles();
+        }).catch(() => {});
     }
     
     function actualizarComboClases() {
@@ -496,6 +497,12 @@
         guardarAvanceConteo: 1, registrarImpresionConteo: 1, agregarProductoExtraConteo: 1,
         calcularDiferencias: 1, guardarYFinalizar: 1, cerrarConRecuento: 1, cerrarConAjuste: 1,
         guardarReferenciaSIC: 1, cancelarConteo: 1, enviarHojaConteoManual: 1,
+        getTrazabilidadJerarquica: 1, getDashboardCalidad: 1, buscarProductosSQL: 1,    // C7 · el Monitor
+        enviarKardexPDF: 1, enviarReportePDF: 1, enviarSeguimientoPDF: 1, exportarTablaExcel: 1,
+        exportarExcelSeguimientoInventario: 1, exportarExcelSeguimientoDetalle: 1,
+        exportarExcelDevolucionesRetro: 1, exportarExcelMovRetro: 1, exportarExcelNotasRetro: 1,
+        crearCiclicoDesdeConteosCierre: 1,
+        getFiltrosDisponibles: 1, getProveedoresCache: 1,                              // C8 · lo común (al entrar)
     };
     const WMS_SESION_VENCIDA = 'Tu sesión venció. Vuelve a entrar.';
     let accesoReingreso = null;      // mientras se pide la clave otra vez: {usuario, promesa, listo, falla}

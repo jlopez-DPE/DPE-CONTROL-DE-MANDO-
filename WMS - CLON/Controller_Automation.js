@@ -98,7 +98,7 @@ function triggerVerificarVencimientoConteos() {
  * ----------------------------------------------------------------------------
  * Reusa el motor del reporte ejecutivo ya desplegado:
  *   getReporteSeguimientoConteos_(filtros)  (Controller_Reportes.js)
- *   enviarSeguimientoPDF(payload, email)   (Controller_Reportes.js)
+ *   enviarSeguimientoPDF_(payload, email)   (Controller_Reportes.js)
  * En ambas cadencias: los CONTEOS son del período (semana/mes) y los AJUSTES
  * ERP son ACUMULADOS DEL AÑO. Se ocultan las filas de impacto 0 (solo detalle;
  * la exactitud/calidad se calcula sobre TODO lo contado). Envío consolidado
@@ -152,7 +152,7 @@ function generarYEnviarSeguimientoPeriodo_(almacenId, conteoInicio, conteoFin, e
   const dests = almacenId ? getEmailsDeAlmacen_(almacenId) : getEmailsAdminsOnly_();
   if (!dests || dests.length === 0) { Logger.log('⚠️ Seguimiento ' + etiquetaPeriodo + ' (' + (almacenId || 'consolidado') + '): sin destinatarios.'); return; }
 
-  enviarSeguimientoPDF(payload, dests.join(','));
+  enviarSeguimientoPDF_(payload, dests.join(','));
   Logger.log('✅ Seguimiento ' + etiquetaPeriodo + ' (' + (almacenId || 'consolidado') + ') → ' + dests.length + ' dest.');
 }
 
@@ -528,13 +528,13 @@ function procesarEnvioReporte_(tipoReporte, sucursalTarget, frecuencia) {
           sucursal: sucursalTarget 
       };
       
-      let resultadoABC = getDashboardCalidad(filtrosABC); // Llama a Controller_Monitor.js
+      let resultadoABC = getDashboardCalidad_(filtrosABC); // Llama a Controller_Monitor.js
       let tituloReporte = `Reporte ${frecuencia} de Calidad Inventario (YTD ${hoy.getFullYear()})`;
       let mensajeAlerta = "";
 
       if (!resultadoABC || !resultadoABC.items || resultadoABC.items.length === 0) {
           filtrosABC = { anio: '', mes: '', sucursal: sucursalTarget };
-          resultadoABC = getDashboardCalidad(filtrosABC);
+          resultadoABC = getDashboardCalidad_(filtrosABC);
           
           if (resultadoABC && resultadoABC.items && resultadoABC.items.length > 0) {
               tituloReporte = `Reporte Histórico 12 Meses (Sin actividad reciente)`;
@@ -811,7 +811,7 @@ function generarHtmlCalidadABC_(data, sucursal, titulo, alertaOpcional) {
                 ${formatNum_(bultos)}
             </td>
             <td style="padding:8px; text-align:right; font-size:11px; color:#64748b;">
-                ${formatMoney(dinero)}
+                ${formatMoney_(dinero)}
             </td>
           </tr>`;
       });
@@ -943,7 +943,7 @@ function generarYEnviarReporteSemanalConteos_(semana, anio, almacenId) {
       totalItems: metrics.items,
       itemsDiff:  metrics.conDiff,
       impacto:    metrics.impacto,
-      impactoFmt: formatMoney(metrics.impacto)
+      impactoFmt: formatMoney_(metrics.impacto)
     });
 
     // Registrar SKUs que tuvieron conteo en la semana
@@ -971,9 +971,9 @@ function generarYEnviarReporteSemanalConteos_(semana, anio, almacenId) {
       teorico: parseFloat(r[6]) || 0,
       fisico:  parseFloat(r[12]) || 0,
       diferencia: diff,
-      costoFmt: formatMoney(costo),
+      costoFmt: formatMoney_(costo),
       impacto: impacto,
-      impactoFmt: formatMoney(impacto)
+      impactoFmt: formatMoney_(impacto)
     });
   });
   diferencias.sort((a, b) => Math.abs(b.impacto) - Math.abs(a.impacto));
@@ -1029,8 +1029,8 @@ function generarYEnviarReporteSemanalConteos_(semana, anio, almacenId) {
           linea: String(row['Linea'] || ''),
           sucursal: SUCURSAL_MAP[sucId] || ('Almacén ' + sucId),
           cantidad: formatNum_(cant),
-          costoFmt: formatMoney(costo),
-          valorFmt: formatMoney(cant * costo),
+          costoFmt: formatMoney_(costo),
+          valorFmt: formatMoney_(cant * costo),
           tipoMov: String(row['TipoMov'] || ''),
           fecha: String(row['UltimaFecha'] || '')
         });
@@ -1061,7 +1061,7 @@ function generarYEnviarReporteSemanalConteos_(semana, anio, almacenId) {
     else if (ESTADOS_CERRADOS.has(c.estado))                                      r.ok++;
     else                                                                           r.abierto++;
   });
-  TIPOS_REPORTE.forEach(function(t) { resumenPorTipo[t].impactoFmt = formatMoney(resumenPorTipo[t].impacto); });
+  TIPOS_REPORTE.forEach(function(t) { resumenPorTipo[t].impactoFmt = formatMoney_(resumenPorTipo[t].impacto); });
 
   // Jerarquía master→hijo: separar masters (padreId vacío) de hijos
   const mastersMap = {};
@@ -1088,7 +1088,7 @@ function generarYEnviarReporteSemanalConteos_(semana, anio, almacenId) {
       totalConteos:   conteosEnSemana.length,
       finalizados:    conteosOK,
       conDiferencias: conteosConDiff,
-      impactoTotal:   formatMoney(totalImpacto),
+      impactoTotal:   formatMoney_(totalImpacto),
       sinContar:      sinContar.length
     },
     resumenPorTipo:    resumenPorTipo,       // Nuevo: tabla resumen por tipo
@@ -1123,7 +1123,7 @@ function generarYEnviarReporteSemanalConteos_(semana, anio, almacenId) {
                  'Almacén: ' + almacenLabel + '\n\n' +
                  '• Total conteos: '          + conteosEnSemana.length + '\n' +
                  '• Con diferencias: '        + conteosConDiff + '\n' +
-                 '• Impacto financiero: '     + formatMoney(totalImpacto) + '\n' +
+                 '• Impacto financiero: '     + formatMoney_(totalImpacto) + '\n' +
                  '• Prods. recibidos sin contar: ' + sinContar.length + '\n\n' +
                  'WMS DPE Unified V16';
 
@@ -1182,4 +1182,4 @@ function getRangoDeSemana_(semana, anio) {
 
 // Helpers locales para formato
 function formatNum_(n) { return new Intl.NumberFormat('en-US').format(n); }
-function formatMoney(n) { return new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(n); }
+function formatMoney_(n) { return new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(n); }

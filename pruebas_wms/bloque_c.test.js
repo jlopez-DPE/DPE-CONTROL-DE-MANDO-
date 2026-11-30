@@ -426,3 +426,166 @@ test('C6 · las páginas llaman a las trece por el envoltorio, y el servidor lla
     assert.deepStrictEqual(llamadasALaPuerta, [], 'nadie en el servidor llama a la puerta de ' + n);
   });
 });
+
+// ── C7 · El Monitor (30/11/2026) ────────────────────────────────────────────────────────────────────────────────────
+
+const MONITOR = ['getTrazabilidadJerarquica', 'getDashboardCalidad', 'buscarProductosSQL', 'enviarKardexPDF', 'enviarReportePDF', 'enviarSeguimientoPDF',
+  'exportarTablaExcel', 'exportarExcelSeguimientoInventario', 'exportarExcelSeguimientoDetalle', 'exportarExcelDevolucionesRetro', 'exportarExcelMovRetro',
+  'exportarExcelNotasRetro', 'crearCiclicoDesdeConteosCierre'];
+
+/** Cada puerta del Monitor, llamada como la llama la página (el token lo pone el envoltorio, de primero). */
+function llamadasDelMonitor(w) {
+  return {
+    getTrazabilidadJerarquica: (t) => w.c.getTrazabilidadJerarquica(t, { anio: 2026, mes: 10 }),
+    getDashboardCalidad: (t) => w.c.getDashboardCalidad(t, { anio: 2026 }),
+    buscarProductosSQL: (t) => w.c.buscarProductosSQL(t, 'tapas'),
+    enviarKardexPDF: (t) => w.c.enviarKardexPDF(t, { titulo: 'Kárdex de prueba' }, 'alguien@prueba.test'),
+    enviarReportePDF: (t) => w.c.enviarReportePDF(t, { titulo: 'Reporte de prueba' }, 'alguien@prueba.test'),
+    enviarSeguimientoPDF: (t) => w.c.enviarSeguimientoPDF(t, { titulo: 'Seguimiento de prueba' }, 'alguien@prueba.test'),
+    exportarTablaExcel: (t) => w.c.exportarTablaExcel(t, { titulo: 'Tabla de prueba', filas: [] }),
+    exportarExcelSeguimientoInventario: (t) => w.c.exportarExcelSeguimientoInventario(t, [{ a: 1 }]),
+    exportarExcelSeguimientoDetalle: (t) => w.c.exportarExcelSeguimientoDetalle(t, [{ a: 2 }]),
+    exportarExcelDevolucionesRetro: (t) => w.c.exportarExcelDevolucionesRetro(t, [{ a: 3 }]),
+    exportarExcelMovRetro: (t) => w.c.exportarExcelMovRetro(t, [{ a: 4 }]),
+    exportarExcelNotasRetro: (t) => w.c.exportarExcelNotasRetro(t, [{ a: 5 }]),
+    crearCiclicoDesdeConteosCierre: (t) => w.c.crearCiclicoDesdeConteosCierre(t, [{ codigo: 'A1', alm: '101', producto: 'Producto de prueba', umb: 'CAJAS' }], '1', 'Conteo de prueba'),
+  };
+}
+
+test('C7 · el Monitor: sin sesión ninguna de sus trece funciones contesta, ni escribe, ni manda correo', () => {
+  const w = wms();
+  const llamados = [];
+  MONITOR.forEach((n) => {
+    assert.strictEqual(typeof w.c[n + '_'], 'function', n + '_ existe y es privada');
+    w.c[n + '_'] = () => { llamados.push(n); return {}; };
+  });
+  const antes = JSON.stringify(w.gas.hojas.get('WMS_Conteos_Header').v);
+  const llamadas = llamadasDelMonitor(w);
+  assert.deepStrictEqual(Object.keys(llamadas).sort(), MONITOR.slice().sort(), 'están las trece');
+  MONITOR.forEach((n) => sinSesionNoContesta(w, llamadas[n]));
+  // Con la firma de antes (el primer dato donde ahora va el token), tampoco.
+  assert.throws(() => w.c.enviarReportePDF({ titulo: 'x' }, 'alguien@prueba.test'), VENCIDA);
+  assert.throws(() => w.c.crearCiclicoDesdeConteosCierre([{ codigo: 'A1', alm: '101' }], '1', 'x'), VENCIDA);
+  assert.deepStrictEqual(llamados, [], 'ningún trabajo se llamó');
+  assert.strictEqual(JSON.stringify(w.gas.hojas.get('WMS_Conteos_Header').v), antes, 'ni un conteo nuevo');
+  assert.deepStrictEqual(w.gas.correos, [], 'ni salió ningún correo');
+});
+
+test('C7 · el Monitor: con sesión, cada puerta le pasa al trabajo lo de antes', () => {
+  const w = wms();
+  const vistos = [];
+  MONITOR.forEach((n) => { w.c[n + '_'] = (...a) => { vistos.push([n].concat(a)); return { success: true }; }; });
+  const t7 = w.entrar('7');
+  const llamadas = llamadasDelMonitor(w);
+  MONITOR.forEach((n) => llamadas[n](t7));
+  assert.deepStrictEqual(plano(vistos), [
+    ['getTrazabilidadJerarquica', { anio: 2026, mes: 10 }],
+    ['getDashboardCalidad', { anio: 2026 }],
+    ['buscarProductosSQL', 'tapas'],
+    ['enviarKardexPDF', { titulo: 'Kárdex de prueba' }, 'alguien@prueba.test'],
+    ['enviarReportePDF', { titulo: 'Reporte de prueba' }, 'alguien@prueba.test'],
+    ['enviarSeguimientoPDF', { titulo: 'Seguimiento de prueba' }, 'alguien@prueba.test'],
+    ['exportarTablaExcel', { titulo: 'Tabla de prueba', filas: [] }],
+    ['exportarExcelSeguimientoInventario', [{ a: 1 }]],
+    ['exportarExcelSeguimientoDetalle', [{ a: 2 }]],
+    ['exportarExcelDevolucionesRetro', [{ a: 3 }]],
+    ['exportarExcelMovRetro', [{ a: 4 }]],
+    ['exportarExcelNotasRetro', [{ a: 5 }]],
+    ['crearCiclicoDesdeConteosCierre', [{ codigo: 'A1', alm: '101', producto: 'Producto de prueba', umb: 'CAJAS' }], '7', 'Conteo de prueba'],   // el 7 de la sesión, no el «1» de la página
+  ]);
+});
+
+test('C7 · mandar a contar desde un reporte: a nombre de la sesión, y solo en almacenes de la persona', () => {
+  const w = wms();
+  const vistos = [];
+  w.c.crearCiclicoDesdeConteosCierre_ = (...a) => { vistos.push(a); return { success: true, tareas: [] }; };
+  const t7 = w.entrar('7'), t1 = w.entrar('1');
+  const del101 = { codigo: 'A1', alm: '101', producto: 'Uno' }, del202 = { codigo: 'A2', alm: 202, producto: 'Dos' }, del203 = { codigo: 'A3', alm: '203', producto: 'Tres' };
+  // Lo suyo: pasa, a su nombre.
+  assert.strictEqual(plano(w.c.crearCiclicoDesdeConteosCierre(t7, [del101], 'admin', 'Prueba')).success, true);
+  assert.deepStrictEqual(plano(vistos), [[[del101], '7', 'Prueba']]);
+  // Con un almacén que no tiene: no se crea NINGUNO (ni el suyo), y se le dice cuál.
+  const no = plano(w.c.crearCiclicoDesdeConteosCierre(t7, [del101, del202, del203], '7', 'Prueba'));
+  assert.strictEqual(no.success, false);
+  assert.strictEqual(no.msg, 'No tienes los almacenes 202, 203 entre los tuyos: ese conteo lo crea quien lo tenga.');
+  assert.strictEqual(plano(w.c.crearCiclicoDesdeConteosCierre(t7, [del202], '7', 'Prueba')).msg, 'No tienes el almacén 202 entre los tuyos: ese conteo lo crea quien lo tenga.');
+  assert.strictEqual(vistos.length, 1, 'el trabajo no se llamó');
+  // El rol ADMIN los tiene todos.
+  assert.strictEqual(plano(w.c.crearCiclicoDesdeConteosCierre(t1, [del101, del202, del203], '7', 'Prueba')).success, true);
+  assert.deepStrictEqual(plano(vistos[1]), [[del101, del202, del203], '1', 'Prueba']);
+  // Lo que no es una lista llega al trabajo tal cual: él contesta que no hay productos marcados.
+  w.c.crearCiclicoDesdeConteosCierre(t7, null, '7', 'Prueba');
+  assert.deepStrictEqual(plano(vistos[2]), [null, '7', 'Prueba']);
+});
+
+test('C7 · mandar a contar, de punta a punta: el conteo nace a nombre de quien tiene la sesión', () => {
+  const w = wms();
+  w.c.getDatosArticulosBatch_ = () => ({});            // el SIC no entra en esta prueba
+  w.c.notificarCreacionTarea_ = () => {};
+  const t7 = w.entrar('7');
+  const r = plano(w.c.crearCiclicoDesdeConteosCierre(t7, [{ codigo: 'ZZ9', alm: '101', producto: 'Producto de prueba', umb: 'CAJAS' }], 'admin', 'Seguimiento de prueba'));
+  assert.strictEqual(r.success, true, JSON.stringify(r));
+  const fila = w.gas.hojas.get('WMS_Conteos_Header').v.find((f) => f[0] === r.tareas[0].id);
+  assert.deepStrictEqual([String(fila[3]), String(fila[4]), String(fila[5]), String(fila[6])], ['Seguimiento de prueba', '101', 'Abierto', '7']);
+});
+
+test('C7 · las páginas llaman a las trece por el envoltorio, y los envíos automáticos llaman a los trabajos', () => {
+  ['getTrazabilidadJerarquica', 'getDashboardCalidad', 'buscarProductosSQL', 'enviarKardexPDF', 'enviarReportePDF', 'enviarSeguimientoPDF', 'exportarTablaExcel',
+    'exportarExcelSeguimientoInventario', 'exportarExcelSeguimientoDetalle', 'crearCiclicoDesdeConteosCierre'].forEach((n) => vaPorElEnvoltorio(n, 'JS_Monitor.html'));
+  // Los tres Excel de lo retrofechado: la página arma el nombre y lo manda por el envoltorio.
+  const monitor = fs.readFileSync(path.join(WMS, 'JS_Monitor.html'), 'utf8');
+  ['exportarExcelDevolucionesRetro', 'exportarExcelMovRetro', 'exportarExcelNotasRetro'].forEach((n) => {
+    assert.match(PAGINA, new RegExp('\\b' + n + ':\\s*1\\b'), n + ' está en la lista');
+    assert.ok(monitor.indexOf("'" + n + "'") >= 0, 'la página arma el nombre ' + n);
+  });
+  assert.match(monitor, /const res = await runGoogleScript\(fn, currentReportData\);/);
+  fs.readdirSync(WMS).filter((f) => f.endsWith('.html')).forEach((f) => {
+    const texto = fs.readFileSync(path.join(WMS, f), 'utf8');
+    MONITOR.forEach((n) => assert.ok(!new RegExp('google\\.script\\.run[^;]{0,400}\\.' + n + '\\(').test(texto), f + ' llama directo a ' + n));
+  });
+  const servidor = SERVIDOR.map((a) => fs.readFileSync(path.join(WMS, a), 'utf8')).join('\n');
+  assert.match(servidor, /enviarSeguimientoPDF_\(payload, dests\.join\(','\)\);/, 'el envío automático del seguimiento llama al trabajo');
+  assert.match(servidor, /resultadoABC = getDashboardCalidad_\(filtrosABC\);/, 'el reporte semanal del ABC llama al trabajo');
+  MONITOR.forEach((n) => {
+    const aLaPuerta = servidor.split('\n').filter((l) => new RegExp('(^|[^A-Za-z0-9_$.])' + n + '\\(').test(l) && !/^\s*(\/\/|\*)/.test(l) && !new RegExp('^function ' + n + '\\(').test(l));
+    assert.deepStrictEqual(aLaPuerta, [], 'nadie en el servidor llama a la puerta de ' + n);
+  });
+});
+
+// ── C8 · Lo común: las dos listas que la página pide al entrar (30/11/2026) ──────────────────────────────────────────
+
+test('C8 · filtros y proveedores: sin sesión no contestan; con sesión dan lo de siempre; la página las pide al entrar, por el envoltorio', () => {
+  const w = wms();
+  w.c.getFiltrosDisponibles_ = (...a) => ({ que: 'filtros', datos: a });
+  w.c.getProveedoresCache_ = (...a) => ({ que: 'proveedores', datos: a });
+  sinSesionNoContesta(w, (t) => w.c.getFiltrosDisponibles(t));
+  sinSesionNoContesta(w, (t) => w.c.getProveedoresCache(t));
+  const t7 = w.entrar('7');
+  assert.deepStrictEqual(plano(w.c.getFiltrosDisponibles(t7)), { que: 'filtros', datos: [] });
+  assert.deepStrictEqual(plano(w.c.getProveedoresCache(t7)), { que: 'proveedores', datos: [] });
+  // La página: dentro de initData (que corre al entrar), por el envoltorio y ya no directo.
+  ['getFiltrosDisponibles', 'getProveedoresCache'].forEach((n) => vaPorElEnvoltorio(n, 'Global_JS.html'));
+  const initData = /function initData\(\) \{[\s\S]*?\n    \}\n/.exec(PAGINA)[0];
+  assert.match(initData, /runGoogleScript\('getProveedoresCache'\)/);
+  assert.match(initData, /runGoogleScript\('getFiltrosDisponibles'\)/);
+  // El servidor, por dentro, llama a los trabajos.
+  const maestros = fs.readFileSync(path.join(WMS, 'Controller_Maestros.js'), 'utf8');
+  assert.match(maestros, /const proveedores = getProveedoresCache_\(\);/);
+});
+
+// ── C10 · Las dos falsas alarmas (30/11/2026) ───────────────────────────────────────────────────────────────────────
+
+test('C10 · formatMoney y _stripMoney del servidor son privadas; la página conserva su propio formatMoney', () => {
+  const w = wms();
+  ['formatMoney', '_stripMoney'].forEach((n) => {
+    assert.strictEqual(typeof w.c[n], 'undefined', n + ' ya no existe para el navegador');
+    assert.strictEqual(typeof w.c[n + '_'], 'function', n + '_ existe y es privada');
+  });
+  const servidor = SERVIDOR.map((a) => fs.readFileSync(path.join(WMS, a), 'utf8')).join('\n');
+  assert.ok(!/(^|[^A-Za-z0-9_$])formatMoney([^A-Za-z0-9_$]|$)/m.test(servidor), 'en el servidor no queda el nombre viejo de formatMoney');
+  assert.ok(!/(^|[^A-Za-z0-9_$])_stripMoney([^A-Za-z0-9_$]|$)/m.test(servidor), 'ni el de _stripMoney');
+  assert.match(PAGINA, /const formatMoney = \(num\) =>/, 'el formatMoney del navegador sigue en su sitio');
+  // Quitar los montos sigue funcionando por la puerta de los reportes.
+  assert.match(servidor, /if \(!sesion\.moneda\) _stripMoney_\(res\);/);
+  assert.strictEqual(w.c.formatMoney_(1234.5), '$1,234.50');
+});

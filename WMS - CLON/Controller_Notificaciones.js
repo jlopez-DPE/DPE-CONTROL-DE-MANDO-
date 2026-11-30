@@ -207,7 +207,7 @@ function generarHtmlCorreoReporte_(tituloPrincipal, idPrincipal, listaReportes, 
             ${formatNum_(i.diferencia)}
           </td>
           <td style="padding: 10px; text-align: right; font-size: 13px; font-weight: bold; color: ${colorImp};">
-            ${formatMoney(i.impactoFinanciero)}
+            ${formatMoney_(i.impactoFinanciero)}
           </td>
         </tr>
       `;
@@ -236,7 +236,7 @@ function generarHtmlCorreoReporte_(tituloPrincipal, idPrincipal, listaReportes, 
         <tfoot>
            <tr style="background-color: #e2e8f0; border-top: 2px solid #cbd5e1;">
               <td colspan="4" style="text-align: right; padding: 12px 10px; font-size: 12px; font-weight: bold; color: #334155; text-transform: uppercase;">Total Neto a Ajustar:</td>
-              <td style="text-align: right; padding: 12px 10px; font-size: 16px; font-weight: 900; color: ${totalImpactoNeto < 0 ? '#dc2626' : '#16a34a'};">${formatMoney(totalImpactoNeto)}</td>
+              <td style="text-align: right; padding: 12px 10px; font-size: 16px; font-weight: 900; color: ${totalImpactoNeto < 0 ? '#dc2626' : '#16a34a'};">${formatMoney_(totalImpactoNeto)}</td>
            </tr>
         </tfoot>
       </table>
@@ -266,7 +266,7 @@ function generarHtmlCorreoReporte_(tituloPrincipal, idPrincipal, listaReportes, 
           <td style="padding: 8px; text-align: right; font-size: 11px;">${formatNum_(i.teorico)}</td>
           <td style="padding: 8px; text-align: right; font-size: 11px; font-weight: bold;">${formatNum_(i.fisico)}</td>
           <td style="padding: 8px; text-align: right; font-size: 11px; font-weight: bold; color: ${colorDiff};">${formatNum_(i.diferencia)}</td>
-          <td style="padding: 8px; text-align: right; font-size: 11px; color: ${colorDiff};">${formatMoney(i.impactoFinanciero)}</td>
+          <td style="padding: 8px; text-align: right; font-size: 11px; color: ${colorDiff};">${formatMoney_(i.impactoFinanciero)}</td>
         </tr>
       `;
     });
@@ -322,7 +322,7 @@ function generarHtmlCorreoReporte_(tituloPrincipal, idPrincipal, listaReportes, 
 
 // Helpers de formato
 function formatNum_(n) { return new Intl.NumberFormat('en-US').format(n); }
-function formatMoney(n) { return new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(n); }
+function formatMoney_(n) { return new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(n); }
 
 /**
  * REPORTE DE TRÁNSITO (GLOBAL)

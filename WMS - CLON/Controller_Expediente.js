@@ -99,11 +99,11 @@
  *   esto; lo de siempre queda plegado en «Ver el detalle técnico».
  *
  * DINERO: las claves con dinero llevan «RD$» en el nombre para que
- * _stripMoney las borre a quien no puede verlo; ninguna otra clave usa las
+ * _stripMoney_ las borre a quien no puede verlo; ninguna otra clave usa las
  * palabras de su regex (valor, impacto, riesgo…).
  *
  * INSTALACIÓN: este archivo, una línea en _REPORTES_PERMITIDOS y tres en
- * _stripMoney (Controller_Reportes), la opción del selector y el bloque de
+ * _stripMoney_ (Controller_Reportes), la opción del selector y el bloque de
  * render en JS_Monitor. Ver INSTALAR_EN_WMS_ORIGINAL.md.
  * ============================================================================
  */
@@ -3488,7 +3488,7 @@ function getReporteExpediente_(filtros) {
   }
 
   // Las tarjetas de arriba son las de la investigación; las de siempre van al detalle técnico. Las de dinero no se
-  // copian ahí: _stripMoney solo pone el candado en `kpis` (la misma lista de palabras que su reKpi).
+  // copian ahí: _stripMoney_ solo pone el candado en `kpis` (la misma lista de palabras que su reKpi).
   var kpisTecnicos = {}, resumenTecnico = resumen;
   Object.keys(kpis).forEach(function (k) { if (!/RD\$|\$|Valor|Impacto|Monto|Exposici|P[ée]rdida|Riesgo|Inmovilizado|Bruta|Descuadre/i.test(k)) kpisTecnicos[k] = kpis[k]; });
   if (investigacion) {

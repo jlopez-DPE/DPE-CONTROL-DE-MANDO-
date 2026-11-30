@@ -2348,7 +2348,7 @@
 
         // ── 1. Tarjetas ──
         // Pérdida real = positivos + negativos: las tres cuadran entre sí. Las
-        // claves llevan «RD$» para que _stripMoney las quite a quien no ve moneda;
+        // claves llevan «RD$» para que _stripMoney_ las quite a quien no ve moneda;
         // el rótulo se muestra sin ese sufijo.
         const orden = ['Pérdida real del período', 'Ajustes positivos (+) RD$', 'Ajustes negativos (−) RD$'];
         const esDinero = k => /Pérdida real|RD\$/.test(k);
@@ -5177,9 +5177,9 @@
       // ── Salud del Conteo ──────────────────────────────────────────
       // Las cuatro últimas vienen del barrido del motor y van vacías si no
       // hay uno que cubra la ventana. Las claves de riesgo se llaman idx_*
-      // porque _stripMoney borra por nombre y su regex incluye RIESGO.
+      // porque _stripMoney_ borra por nombre y su regex incluye RIESGO.
       // ── Cartera Reincidente ───────────────────────────────────────
-      // Las dos claves de dinero llevan RD$ a propósito: _stripMoney las
+      // Las dos claves de dinero llevan RD$ a propósito: _stripMoney_ las
       // borra para quien no tiene permiso de moneda, y las de unidades
       // sobreviven. El conteo físico no es información restringida.
       // Ocho columnas visibles. El resto de la fila viaja igual (compensación,

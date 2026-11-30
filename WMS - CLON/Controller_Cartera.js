@@ -809,7 +809,7 @@ function _carteraFilas_(cartera, pareto) {
       ultimo_ajuste: x.ultimo,
       almacenes: Object.keys(x.almacenes).sort().join(','),
       compensacion: x.compensacion === null ? '' : Math.round(x.compensacion * 1000) / 10,
-      // Las claves con RD$ las borra _stripMoney para quien no tiene permiso
+      // Las claves con RD$ las borra _stripMoney_ para quien no tiene permiso
       // de moneda. Las de unidades sobreviven: el conteo físico no es
       // información restringida.
       'RD$ movido': Math.round(x.rd_movido),
@@ -888,9 +888,9 @@ function _carteraKpis_(cartera, perfiles, rows, umbral, pareto, ventana) {
   //     cifra grande y positiva que escondía la pérdida), «Toma física RD$» y
   //     «Ataca primero». Victor pidió el 2026-09-17 separar el movimiento en
   //     sus dos sentidos y quitar las otras dos.
-  //   - Las claves llevan «RD$» para que _stripMoney las borre a quien no tiene
+  //   - Las claves llevan «RD$» para que _stripMoney_ las borre a quien no tiene
   //     permiso de moneda; el Monitor muestra el rótulo sin ese sufijo. Las
-  //     frases NO llevan montos: _stripMoney no las toca.
+  //     frases NO llevan montos: _stripMoney_ no las toca.
   //   - Las tomas físicas siguen fuera del dinero (ver CARTERA_TOMA_FISICA): su
   //     deriva acumulada no es pérdida del período.
   var kpis = {}, resumen = {};
@@ -1350,7 +1350,7 @@ function _carteraEvolucion_(rows, previas, ini, fin) {
     var c = cerrar(g);
     a.comparado_con = p0 + ' a ' + p1;
     a.hay_anterior = c.renglones > 0;
-    // Planos, no anidados: _stripMoney borra por nombre de clave en el primer
+    // Planos, no anidados: _stripMoney_ borra por nombre de clave en el primer
     // nivel y un objeto anidado se le escaparía con el dinero adentro.
     a.renglones_ant = c.renglones;
     a.documentos_ant = c.documentos;
