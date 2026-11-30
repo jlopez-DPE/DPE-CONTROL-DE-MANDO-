@@ -2023,7 +2023,11 @@ function getReporteExposicionClase_(filtros) {
         'Top Clase': data.length ? data[0]['02_CLASE'] : '—',
         'Año': String(anio)
       },
-      data: data
+      data: data,
+      // Monto aunque el nombre no lo diga: el % de fuga sale de dos montos, cada mes trae RD$ netos, y la clase «top» lo
+      // es por su monto.
+      _monto: { columnas: ['06_PCT_FUGA'].concat(MES.slice(1, maxMes + 1).map(function (nombre, i) { return (10 + i) + '_' + nombre; })),
+                tarjetas: ['Top Clase'] }
     };
   } catch(e) { throw new Error("Error Exposición Clase: " + e.message); }
 }
@@ -2429,7 +2433,8 @@ function getReporteDevolucionesRetro_(filtros) {
         'Neto RD$': parseFloat(totNeto.toFixed(2)),
         'Usuario Top': usrTop
       },
-      data: data
+      data: data,
+      _monto: { columnas: ['7_NETO_DOC'] }       // el neto en RD$ de cada devolución
     };
   } catch(e) { throw new Error("Error Devoluciones Retro: " + e.message); }
 }
@@ -2564,6 +2569,7 @@ function getReporteSeguro(funcName, filtros, token) {
   if (!sesion) throw new Error(SESION_VENCIDA);
   const res = globalThis[funcName + '_'](filtros || {}) || {};
   if (!sesion.moneda) _stripMoney_(res);
+  delete res._monto;       // lo que el reporte declara como monto es para _stripMoney_: no viaja al navegador
   return res;
 }
 
@@ -2602,6 +2608,20 @@ function _stripMoney_(res) {
   if (res.trazas) Object.keys(res.trazas).forEach(function(k){ stripArr(res.trazas[k]); });
   // Kárdex (Fase 0, bloque F; 30/11/2026): el % de margen de cada venta y su alerta cuentan como monto.
   if (Array.isArray(res.movimientos)) _kardexSinMargen_(res);
+  // Regla general de la dirección (30/11/2026): «todo lo que sale del costo o del precio es monto (margen, % contra el
+  // mínimo, utilidad)». Lo que no se reconoce por el nombre lo declara cada reporte en res._monto:
+  //   columnas: llaves de cada fila de data · tarjetas: llaves de kpis · listas: listas enteras de la respuesta.
+  const monto = res._monto;
+  if (monto && typeof monto === 'object') {
+    const columnas = Array.isArray(monto.columnas) ? monto.columnas : [];
+    if (columnas.length && Array.isArray(res.data)) {
+      res.data.forEach(function (fila) { if (fila && typeof fila === 'object') columnas.forEach(function (k) { delete fila[k]; }); });
+    }
+    (Array.isArray(monto.tarjetas) ? monto.tarjetas : []).forEach(function (k) {
+      if (res.kpis && Object.prototype.hasOwnProperty.call(res.kpis, k)) res.kpis[k] = '🔒';
+    });
+    (Array.isArray(monto.listas) ? monto.listas : []).forEach(function (k) { if (Array.isArray(res[k])) res[k] = []; });
+  }
   return res;
 }
 
@@ -2948,7 +2968,12 @@ function getReporteAuditoriaFacturacion_(filtros) {
         'Sin Precio Lista'     : sinPrecio
       },
       data: data,
-      docsAfectados: Array.from(docsAfectados)
+      docsAfectados: Array.from(docsAfectados),
+      // Todo esto sale del precio o del costo: la venta neta, los dos márgenes, el estado (precio contra costo y contra
+      // mínimo), las tarjetas que cuentan esos estados y la lista de documentos afectados.
+      _monto: { columnas: ['08_VENTA_NETA', '15_MARGEN_BRUTO%', '16_MARGEN_VS_MIN%', '17_ESTADO'],
+                tarjetas: ['Bajo Costo (crítico)', 'Bajo Mínimo', 'Documentos Afectados', 'Sin Precio Lista'],
+                listas: ['docsAfectados'] }
     };
   } catch(e) { throw new Error("Error Auditoría Facturación: " + e.message); }
 }

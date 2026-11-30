@@ -78,6 +78,67 @@ test('F · sin sesión el Kárdex no contesta, y el filtro no toca lo que no es 
   assert.deepStrictEqual(otro, { data: [{ ARTICULO: 'A1' }], kpis: {} });
 });
 
+// ── La regla general (dirección, 30/11/2026 por la tarde): «todo lo que sale del costo o del precio es monto» ─────────
+// Tres reportes más traían columnas así con un nombre que _stripMoney_ no reconoce. Cada uno las declara (res._monto).
+// Aquí corre el reporte de verdad, con renglones de la consulta inventados.
+const FILTROS = { fechaInicio: '2026-11-01', fechaFin: '2026-11-30', anio: 2026, sucursal: '101' };
+const REPORTES_CON_MONTO = [
+  { nombre: 'getReporteAuditoriaFacturacion',
+    sic: [{ Fecha: '2026-11-08', SucursalID: 101, DocumentoID: 7001, ArticuloID: 'A1', Nombre: 'Producto de prueba', Linea: 'LINEA', Cantidad: 10, VentaNeta: 987.65,
+            PrecioUnit: 98.765, CostoBase: 114.5, PrecioMin: 135.9, Precio_L1: 151.2, Precio_L3: 142.3, Precio_L5: 133.4, MargenBrutoPct: -13.7, MargenVsMinPct: -27.3 }],
+    columnas: ['08_VENTA_NETA', '15_MARGEN_BRUTO%', '16_MARGEN_VS_MIN%', '17_ESTADO'], tarjetas: ['Bajo Costo (crítico)', 'Bajo Mínimo', 'Documentos Afectados', 'Sin Precio Lista'],
+    listas: ['docsAfectados'], secretos: [/987\.65/, /98\.76/, /114\.5/, /135\.9/, /-13\.7/, /-27\.3/, /BAJO COSTO/] },
+  { nombre: 'getReporteExposicionClase',
+    sic: [{ Linea: 'LINEA', Clase: 'CLASE UNO', Mes: 3, Bruta: 5000, Neta: -1234.5, Movs: 7 }, { Linea: 'LINEA', Clase: 'CLASE DOS', Mes: 11, Bruta: 800, Neta: -77.7, Movs: 2 }],
+    columnas: ['06_PCT_FUGA', '10_ENE', '12_MAR', '20_NOV'], tarjetas: ['Top Clase'], listas: [], secretos: [/1234\.5/, /77\.7/, /24\.7/, /5000/] },
+  { nombre: 'getReporteDevolucionesRetro',
+    sic: [{ Suc: 101, Doc: 7001, FechaDoc: '2026-11-01', Registro: '2026-11-09', DiasAtras: 8, NetoDoc: 4321.5, NetoLinea: 4321.5, Precio: 86.43, Usuario: 'u12',
+            Codigo: 'A1', Producto: 'Producto de prueba', Clase: 'CLASE', Cantidad: 50 }],
+    columnas: ['7_NETO_DOC'], tarjetas: [], listas: [], secretos: [/4321\.5/, /86\.43/] },
+];
+
+for (const R of REPORTES_CON_MONTO) {
+  test('F · ' + R.nombre.replace('getReporte', '') + ': lo que sale del costo o del precio no le llega a quien no ve montos', () => {
+    const w = wms();
+    w.gas.props.set('WS_URL_DPE', 'http://sic-de-prueba'); w.gas.props.set('WS_URL_SIC', 'http://sic-de-prueba'); w.gas.props.set('DB_NAME_DPE', 'dbSICdPlasticosEdison2020');
+    w.gas.sql = () => R.sic.map((f) => Object.assign({}, f));
+    // Quien ve montos lo recibe todo: las columnas declaradas existen de verdad (un nombre mal escrito en la declaración se nota aquí).
+    const todo = plano(w.c.getReporteSeguro(R.nombre, FILTROS, w.entrar('1')));
+    assert.ok(todo.data.length >= 1, 'el reporte trae filas');
+    for (const k of R.columnas) assert.ok(todo.data.some((f) => Object.prototype.hasOwnProperty.call(f, k)), 'a quien ve montos le llega ' + k);
+    for (const k of R.tarjetas) assert.ok(Object.prototype.hasOwnProperty.call(todo.kpis, k) && todo.kpis[k] !== '🔒', 'y la tarjeta ' + k);
+    for (const k of R.listas) assert.ok(Array.isArray(todo[k]) && todo[k].length >= 1, 'y la lista ' + k);
+    assert.strictEqual(todo._monto, undefined, 'la declaración no viaja al navegador');
+    // Quien no ve montos: ni esas columnas, ni esas tarjetas, ni esas listas, ni ningún número que salga de ellas.
+    const sin = plano(w.c.getReporteSeguro(R.nombre, FILTROS, w.entrar('7')));
+    assert.strictEqual(sin.data.length, todo.data.length, 'las mismas filas');
+    for (const k of R.columnas) assert.ok(sin.data.every((f) => !Object.prototype.hasOwnProperty.call(f, k)), 'sin ' + k);
+    for (const k of R.tarjetas) assert.strictEqual(sin.kpis[k], '🔒', 'la tarjeta ' + k + ', con candado');
+    for (const k of R.listas) assert.deepStrictEqual(sin[k], [], 'la lista ' + k + ', vacía');
+    assert.strictEqual(sin._monto, undefined);
+    const texto = JSON.stringify(sin);
+    for (const s of R.secretos) assert.ok(!s.test(texto), 'en lo que viaja no queda ' + s);
+    // Y nada más se pierde: las columnas que quedan son las de antes, menos las que _stripMoney_ ya quitaba y las declaradas.
+    const quitadas = Object.keys(todo.data[0]).filter((k) => !Object.prototype.hasOwnProperty.call(sin.data[0], k));
+    assert.ok(R.columnas.filter((k) => Object.prototype.hasOwnProperty.call(todo.data[0], k)).every((k) => quitadas.indexOf(k) >= 0));
+    assert.ok(Object.keys(sin.data[0]).length >= 3, 'quedan las columnas que no son monto: ' + Object.keys(sin.data[0]).join(', '));
+  });
+}
+
+test('F · _stripMoney_ quita lo que un reporte declara como monto, y solo eso', () => {
+  const w = wms();
+  const res = { kpis: { 'Filas': 2, 'Tope': 'CLASE UNO' }, data: [{ '01_A': 'x', '02_PCT': 5, '03_B': 1 }, { '01_A': 'y', '02_PCT': 9, '03_B': 2 }], extra: ['a', 'b'], otra: ['c'],
+    _monto: { columnas: ['02_PCT'], tarjetas: ['Tope', 'No existe'], listas: ['extra', 'tampoco'] } };
+  const r = plano(w.c._stripMoney_(res));
+  assert.deepStrictEqual(r.data, [{ '01_A': 'x', '03_B': 1 }, { '01_A': 'y', '03_B': 2 }]);
+  assert.deepStrictEqual(r.kpis, { 'Filas': 2, 'Tope': '🔒' }, 'una tarjeta declarada que no existe no se inventa');
+  assert.deepStrictEqual([r.extra, r.otra], [[], ['c']]);
+  // Una declaración rara no rompe nada.
+  for (const raro of [null, 'x', 5, {}, { columnas: 'x', tarjetas: 3, listas: null }]) {
+    assert.deepStrictEqual(plano(w.c._stripMoney_({ kpis: { A: 1 }, data: [{ '01_A': 'x' }], _monto: raro })).data, [{ '01_A': 'x' }]);
+  }
+});
+
 test('F · la pantalla no pone las dos columnas del margen en el Excel de quien no ve montos', () => {
   const pagina = fs.readFileSync(path.join(WMS, 'JS_Monitor.html'), 'utf8');
   const m = /async function exportarKardexExcel\(\) \{[\s\S]*?const cols = \[([\s\S]*?)\]\.filter\(([^\n]*)\);/.exec(pagina);
