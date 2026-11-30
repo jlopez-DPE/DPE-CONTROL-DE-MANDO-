@@ -7,7 +7,7 @@ que va saliendo.
 |---|---|---|
 | Bloque A (la sesión que se renueva) | 129 | Pasó: «todo bien» (30/11/2026) |
 | Bloque B y C1 a C5 · Parte 1, la consola | 131 | **Pasó: 54 de 54** (30/11/2026, 10:07 a. m.) |
-| Bloque B y C1 a C5 · Parte 2, el recorrido | 131 | Pendiente |
+| Bloque B y C1 a C5 · Parte 2, el recorrido | 131 | Dicho por quien prueba: «todo bien» (30/11/2026, 10:13 a. m.). **Falta confirmar qué alcanzó a recorrer** |
 | Bloque B y C1 a C5 · Parte 3, el usuario sale de la sesión | 131 | Pendiente |
 | Bloque B y C1 a C5 · Parte 4, la sesión vencida | 131 | Pendiente |
 | Bloque B y C1 a C5 · Parte 5, cifras y «Ejecuciones» | 131 | Pendiente |
@@ -105,7 +105,12 @@ FIN · 54 pruebas · todas OK · 30/11/2026, 10:07:58 a. m.
 - El servidor de verdad manda el texto con «Error: » delante. El envoltorio de la página busca el texto dentro del
   mensaje, no el mensaje exacto, así que lo reconoce igual (la Parte 4 lo comprueba con la pantalla abierta).
 
-### Parte 2 · El recorrido por pantalla — pendiente
+### Parte 2 · El recorrido por pantalla — «todo bien» (30/11/2026, 10:13 a. m.), por confirmar su alcance
+
+La lista se entregó en el chat a las 10:11 a. m.: 13 pantallas y los 31 reportes como Admin, y después las pantallas del
+usuario de almacén, sin montos. La respuesta, «todo bien», llegó unos dos minutos después. En dos minutos no cabe el
+recorrido entero (solo los 31 reportes llevan más): o parte ya estaba hecha de antes, o se miró una parte. **Hasta que
+quien prueba diga qué recorrió, esta parte no se da por completa.** Se le preguntó en el chat a las 10:15 a. m.
 
 ### Parte 3 · El usuario sale de la sesión — pendiente
 
