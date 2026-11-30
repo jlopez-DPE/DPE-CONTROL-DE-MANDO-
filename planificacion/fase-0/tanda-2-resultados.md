@@ -229,3 +229,39 @@ FIN · 39 pruebas · todas OK · 30/11/2026, 11:20:20 a. m.
 
 **Qué prueba:** en el clon, las trece funciones del conteo no contestan sin sesión ni con una sesión inventada (ni
 guardar, ni cancelar, ni mandar el correo), y la parte interna de cada una no existe para el navegador.
+
+### Parte 4 · Cuánto tarda guardar un renglón — medido (30/11/2026, 11:34 a. m.)
+
+Lo que imprimió la consola del clon, tal cual (cinco guardados seguidos del primer renglón de la tarea de prueba):
+
+```
+guardar 1: ida y vuelta 12711 ms · en el servidor: sesión 859 ms + guardar 5608 ms
+guardar 2: ida y vuelta 9296 ms · en el servidor: sesión 778 ms + guardar 2444 ms
+guardar 3: ida y vuelta 6418 ms · en el servidor: sesión 628 ms + guardar 3255 ms
+guardar 4: ida y vuelta 7628 ms · en el servidor: sesión 1159 ms + guardar 3374 ms
+guardar 5: ida y vuelta 6649 ms · en el servidor: sesión 678 ms + guardar 3079 ms
+FIN · el renglón quedó como estaba en pantalla · 30/11/2026, 11:34:35 a. m.
+```
+
+| | Mínimo | Mediana | Máximo |
+|---|---|---|---|
+| Ida y vuelta (lo que tarda en volver la respuesta) | 6.4 s | 7.6 s | 12.7 s |
+| En el servidor, guardar (lo que ya tardaba) | 2.4 s | 3.3 s | 5.6 s |
+| En el servidor, la sesión (lo que agrega la tanda 2) | 0.6 s | 0.8 s | 1.2 s |
+| Lo demás: el viaje y el arranque de Apps Script | 2.5 s | 3.1 s | 6.2 s |
+
+**Lo que dice, sin adornos:**
+
+1. **La sesión cuesta unos 0.8 segundos por llamada. Es más de lo que yo suponía** (no lo había medido; el plan pedía
+   medirlo aquí y por eso está medido). Sobre los 3.3 s que ya tardaba guardar en el servidor, es un 25 % más.
+2. **Guardar un renglón ya era lento antes de este cambio:** unos 3 segundos en el servidor y de 6 a 13 de ida y vuelta.
+   La función lee enteras las dos hojas de conteos (encabezados y renglones) para escribir dos celdas.
+3. **Quien cuenta no espera ese tiempo:** la pantalla manda el renglón y deja seguir escribiendo. Lo que crece es el
+   tiempo que cada guardado ocupa el servidor; con mucha gente contando a la vez, eso suma.
+4. **Lo que esta medida no separa:** una parte de «sesión» puede ser el costo de abrir el libro, que el guardado pagaba
+   de todos modos (antes lo pagaba dentro de «guardar»). La sesión hace siete u ocho llamadas a los servicios de Google
+   (la caché, la hoja de usuarios, cuántas filas y columnas tiene, dos lecturas, y volver a guardar la sesión).
+
+**Qué sigue:** medir paso por paso en qué se van esos 0.8 s y recortarlos sin tocar la decisión de la dirección (releer
+los usuarios en cada llamada). Después, repetir esta misma medida. Las partes 2 y 3 quedan por confirmar: la medida
+enseña que el conteo estaba abierto y que guardar con sesión funciona (cinco guardados sin error), nada más.
