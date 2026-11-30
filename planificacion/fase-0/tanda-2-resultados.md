@@ -265,3 +265,8 @@ FIN · el renglón quedó como estaba en pantalla · 30/11/2026, 11:34:35 a. m.
 **Qué sigue:** medir paso por paso en qué se van esos 0.8 s y recortarlos sin tocar la decisión de la dirección (releer
 los usuarios en cada llamada). Después, repetir esta misma medida. Las partes 2 y 3 quedan por confirmar: la medida
 enseña que el conteo estaba abierto y que guardar con sesión funciona (cinco guardados sin error), nada más.
+
+**30/11/2026, 11:46 a. m.: versión 133 en el clon (commit `88aed3e`), solo para medir.** La sesión y el guardado anotan
+cuánto tarda cada paso, y guardar un renglón lo devuelve. No cambia lo que hace el WMS (83 archivos, iguales a la carpeta
+local; antes de subir, el clon tenía exactamente lo de la 132). El texto de la Parte 4 de la hoja ya imprime los pasos.
+Con esa medida se decide qué recortar; lo que salga se anota aquí debajo.
