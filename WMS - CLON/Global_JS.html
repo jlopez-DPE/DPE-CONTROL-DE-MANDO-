@@ -222,7 +222,9 @@
     }
 
     let mapFiltros = [];
-    function initData() { 
+    function initData() {
+        // Lo que las pantallas piden una vez y necesita sesión se pide aquí, ya con la persona dentro (30/11/2026).
+        if (typeof initRecepcion === 'function') initRecepcion();      // las sucursales de «Recepción»
         google.script.run.withSuccessHandler(l => cacheProveedores = l).getProveedoresCache();
         google.script.run.withSuccessHandler(pares => { 
             mapFiltros = pares;
@@ -511,7 +513,9 @@
         if (!WMS_CON_TOKEN[funcName]) return _wmsLlamar(funcName, args);
         const conToken = () => _wmsLlamar(funcName, [(currentUser && currentUser.token) || ''].concat(args));
         return conToken().catch(err => {
-            if (!_wmsSesionVencida(err)) throw err;
+            // Sin nadie dentro (la página recién cargada) no hay sesión que retomar: la llamada falla y ya. El reingreso es
+            // solo para quien estaba trabajando y se le venció la sesión.
+            if (!_wmsSesionVencida(err) || !currentUser) throw err;
             return accesoPedirClaveOtraVez().then(conToken);     // una sola vez: si vuelve a fallar, sale el error
         });
     }

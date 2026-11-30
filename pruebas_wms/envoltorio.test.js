@@ -167,6 +167,39 @@ test('si la persona sale con algo pendiente, se suelta; y un error que no es de 
   assert.strictEqual(n.accesoAbierto(), true, 'el acceso sigue como lo dejó la sesión vencida; el otro error no lo tocó');
 });
 
+test('sin nadie dentro (la página recién cargada), una llamada que pide sesión falla y ya: no abre el reingreso ni toca el acceso', async () => {
+  // El error del 30/11/2026: «Recepción» pedía las sucursales al cargar la página; el envoltorio lo tomó por una sesión
+  // vencida, cambió el título del acceso y, cuando la persona entró, la trató como «otra persona».
+  const n = navegador(['guardarAlgo']);
+  n.conSesiones(new Set());
+  n.correr('currentUser = null');
+  await assert.rejects(n.llamar('guardarAlgo', 1), /Tu sesión venció/);
+  assert.strictEqual(n.accesoAbierto(), false, 'el envoltorio no abrió el acceso');
+  assert.strictEqual(n.elemento('loginTitulo').innerText, '', 'ni le cambió el título');
+  assert.deepStrictEqual(n.llamadas, [['guardarAlgo', ['', 1]]], 'la llamada salió una vez, sin token, y no se repitió');
+  // Y entrar después es entrar de cero, sin el mensaje de «otra persona».
+  n.entra({ id: '7', token: 'token-nuevo' });
+  assert.deepStrictEqual(n.entradas, ['7']);
+});
+
+test('«Recepción» no pide las sucursales antes de que alguien entre; las pide initData, ya con la persona dentro', async () => {
+  const recepcion = fs.readFileSync(path.join(WMS, 'JS_Recepcion.html'), 'utf8');
+  const funcion = /function initRecepcion\(\) \{[\s\S]*?\n    \}\n/.exec(recepcion);
+  assert.ok(funcion, 'JS_Recepcion.html trae initRecepcion');
+  const pedidas = [];
+  const caja = { runGoogleScript: (nombre) => { pedidas.push(nombre); return Promise.resolve([{ id: '101', nombre: 'Sucursal de prueba' }]); },
+    console: { log: () => {}, error: () => {} }, setTimeout, Promise };
+  vm.createContext(caja);
+  vm.runInContext('let currentUser = null; let cacheSucursales = [];\n' + funcion[0], caja);
+  vm.runInContext('initRecepcion()', caja);
+  assert.deepStrictEqual(pedidas, [], 'sin nadie dentro no pide nada');
+  vm.runInContext('currentUser = { id: "7", token: "t" }; initRecepcion()', caja);
+  await turno();
+  assert.deepStrictEqual(pedidas, ['getSucursalesVirtuales'], 'con la persona dentro, sí');
+  assert.strictEqual(vm.runInContext('cacheSucursales.length', caja), 1, 'y la lista queda cargada');
+  assert.match(PAGINA, /function initData\(\) \{[\s\S]{0,400}initRecepcion\(\);/, 'initData (que corre al entrar) llama a initRecepcion');
+});
+
 test('las dos entradas del acceso pasan por accesoDespuesDeEntrar, y salir suelta lo pendiente', () => {
   const login = fs.readFileSync(path.join(WMS, 'Modal_Login.html'), 'utf8');
   assert.match(PAGINA, /if \(r && r\.success\) \{\s*accesoDespuesDeEntrar\(r\.user\);/, '«Entrar»');

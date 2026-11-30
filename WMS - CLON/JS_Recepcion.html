@@ -16,7 +16,10 @@
             setTimeout(initRecepcion, 500);
             return;
         }
-        
+        // Fase 0, tanda 2 (30/11/2026): las sucursales se piden con sesión. Al cargar la página todavía no ha entrado
+        // nadie: no se piden. initData() (Global_JS) vuelve a llamar a esta función en cuanto la persona entra.
+        if (typeof currentUser === 'undefined' || !currentUser) return;
+
         runGoogleScript('getSucursalesVirtuales')
             .then(res => {
                 cacheSucursales = res || [];
