@@ -17,10 +17,23 @@ function doGet(e) {
     .setSandboxMode(HtmlService.SandboxMode.IFRAME);
 }
 
+// Lo que lleva aligerar la página en esta carga, en milisegundos. La dirección pidió medirlo mientras dure el parche
+// (30/11/2026): Index.html lo deja en la página (WMS_ALIGERAR_MS) y la consola de la prueba lo dice.
+var _ALIGERAR_MS_ = 0;
+
 function include(filename) {
   // CLAVE: Debe usar createTemplateFromFile().evaluate() para permitir recursividad
   // 30/11/2026: lo incluido se entrega aligerado (ver _aligerar_). La página entera no puede llegar a 1,048,576 bytes.
-  return _aligerar_(HtmlService.createTemplateFromFile(filename).evaluate().getContent());
+  const html = HtmlService.createTemplateFromFile(filename).evaluate().getContent();
+  const t0 = Date.now();
+  const ligero = _aligerar_(html);
+  _ALIGERAR_MS_ += Date.now() - t0;
+  return ligero;
+}
+
+/** Lo que llevó aligerar hasta aquí, en milisegundos (lo imprime Index.html al final de la página). */
+function _aligerarMs_() {
+  return _ALIGERAR_MS_;
 }
 
 /**

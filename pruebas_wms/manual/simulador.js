@@ -49,7 +49,8 @@ function incluir(nombre, origen, pila) {
   t = t.replace(/<\?!=\s*include\('([^']+)'\);?\s*\?>/g, (_, n) => aligerador(origen)(incluir(n, origen, pila.concat(nombre))));
   // Lo que la plantilla le pregunta al servidor: si el código por correo está encendido («no») y, desde el 30/11/2026, la
   // dirección del WMS para recargarlo entero (aquí no hay: '' y la pantalla se limpia en su sitio).
-  return t.replace(/<\?=([\s\S]*?)\?>/g, (_, cuerpo) => (/_accesoUrl_/.test(cuerpo) ? '' : 'no'));
+  // …y, mientras dure el parche que aligera la página, cuánto tardó en aligerarla (aquí, 0).
+  return t.replace(/<\?=([\s\S]*?)\?>/g, (_, cuerpo) => (/_accesoUrl_/.test(cuerpo) ? '' : /_aligerarMs_/.test(cuerpo) ? '0' : 'no'));
 }
 
 /**

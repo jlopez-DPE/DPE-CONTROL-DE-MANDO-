@@ -42,12 +42,12 @@ function archivosDeLaPagina() {
 /** Lo propio de un archivo: sin lo que incluye y con sus guiones de plantilla contestados (como en el simulador). */
 function propio(nombre) {
   return fs.readFileSync(path.join(WMS, nombre + '.html'), 'utf8').replace(INCLUSION, '')
-    .replace(/<\?=([\s\S]*?)\?>/g, (_, cuerpo) => (/_accesoUrl_/.test(cuerpo) ? '' : 'no'));
+    .replace(/<\?=([\s\S]*?)\?>/g, (_, cuerpo) => (/_accesoUrl_/.test(cuerpo) ? '' : /_aligerarMs_/.test(cuerpo) ? '0' : 'no'));
 }
 /** La página sin aligerar: como se sirvió hasta la versión 135. */
 function paginaCruda(nombre) {
   return fs.readFileSync(path.join(WMS, (nombre || 'Index') + '.html'), 'utf8').replace(INCLUSION, (_, n) => paginaCruda(n))
-    .replace(/<\?=([\s\S]*?)\?>/g, (_, cuerpo) => (/_accesoUrl_/.test(cuerpo) ? '' : 'no'));
+    .replace(/<\?=([\s\S]*?)\?>/g, (_, cuerpo) => (/_accesoUrl_/.test(cuerpo) ? '' : /_aligerarMs_/.test(cuerpo) ? '0' : 'no'));
 }
 /** Los valores de atributo entre comillas de las etiquetas de un trozo de marcado. */
 function valoresDeAtributos(marcado) {
@@ -88,6 +88,13 @@ test('el servidor aligera todo lo que incluye, y la página de las pruebas es es
   assert.strictEqual(caja.__include('X'), '<div>\n<b>uno</b>\n</div>\n<script>\n    var a = 1;   \n\n    // <!-- queda -->\n</script>\n');
   // El simulador (el recorrido, el Centro de mando en local, las fotos del manual) arma la página con esa misma función.
   assert.strictEqual(aligerar(contenido.X), caja.__include('X'));
+  // Mientras dure el parche se mide (dirección, 30/11/2026): el servidor lleva la cuenta de lo que tarda en aligerar y la
+  // página lo trae al final, dentro de una cadena (así no depende de cómo escriba Apps Script un número).
+  const medida = vm.runInNewContext(fuente + '\n;include("X"); include("X"); _aligerarMs_();', { HtmlService: caja.HtmlService });
+  assert.ok(Number.isInteger(medida) && medida >= 0, 'la cuenta de milisegundos: ' + medida);
+  const indice = fs.readFileSync(path.join(WMS, 'Index.html'), 'utf8');
+  assert.match(indice, /<script>window\.WMS_ALIGERAR_MS = Number\('<\?= _aligerarMs_\(\) \?>'\);<\/script>\s*<\/body>/, 'va al final de la página, después de todo lo incluido');
+  assert.match(incluir('Index', WMS), /window\.WMS_ALIGERAR_MS = Number\('0'\);/, 'y en la página de las pruebas, en cero');
   assert.ok(bytes(incluir('Index', WMS)) < bytes(paginaCruda()), 'la página que usan las pruebas es la aligerada');
 });
 
