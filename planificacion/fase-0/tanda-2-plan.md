@@ -282,7 +282,7 @@ abrirlo.
 - **Fuera del WMS nadie las llama.** Varios programas del cierre nombran funciones del WMS, pero en sus comentarios (son
   su espejo en Python); la carpeta «16-Recepción y Conteo Cíclicos» es una copia vieja que no se toca.
 
-### Bloque C — C1 a C5 hechos el 26/11/2026; en el clon desde el 30/11/2026 a las 9:30 a. m. (versión 130). Parada antes del conteo
+### Bloque C — C1 a C5 probados dentro del clon el 30/11/2026 (versión 131); C6, el conteo, en el clon desde las 11:11 a. m. (versión 132)
 
 **La versión 130 lleva juntos el bloque B y los pasos C1 a C5.** Antes de subir, el clon tenía exactamente lo de la
 versión 129; después, la versión 130 quedó igual a la carpeta local (83 archivos). Volver atrás: apuntar la V40 a la 129.
@@ -317,15 +317,51 @@ El detalle del bloque (cómo se hace y el orden) está en `tanda-2-bloque-c.md`.
 | C3 | `c18be39` | Cíclico: crear un cíclico, por clase o general, y el buscador de productos (5 funciones) |
 | C4 | `e683acd` | Recepción: 5 funciones |
 | C5 | `e4adf98` | Logística: 4 funciones |
+| C4, arreglo | `8583307` | Recepción ya no pide las sucursales antes de que alguien entre (versión 131) |
+| C6 | `f0b89a4` | El conteo: 13 funciones (versión 132) |
 
-- **De las 80 funciones que llama el navegador, 50 ya piden sesión** (eran 35). Faltan 30: el conteo (13), el Monitor
-  (13), dos comunes y las dos falsas alarmas.
+- **Con C1 a C5, de las 80 funciones que llama el navegador, 50 ya pedían sesión** (eran 35). Faltaban 30: el conteo
+  (13), el Monitor (13), dos comunes y las dos falsas alarmas. (Con C6 son 63; ver abajo.)
 - **Cada una quedó partida en puerta y trabajo.** La puerta pide la sesión; el trabajo es privado. Donde la página mandaba
   el usuario, se ignora: el conteo, la recepción y lo guardado en Logística quedan a nombre de quien está en la sesión.
 - **Crear un cíclico o una recepción comprueba además el almacén:** tiene que ser uno de los de la persona.
 - **Una puerta que se cerró de paso:** «Mis tareas» entregaba las tareas de todos los almacenes a quien mandara «admin»
   como usuario. Ya no.
 - **Pruebas del WMS:** 354, todas pasan (`bloque_c.test.js` y `envoltorio.test.js` son nuevas).
-- **Por qué paro aquí:** el conteo (C6) es la pantalla que más se usa y la que más escribe. Antes de tocarla, el patrón
-  tiene que verse funcionando dentro del clon: el envoltorio, el reingreso con la sesión vencida y estas cuatro pantallas.
-  Y el clon todavía espera la prueba del bloque A.
+- **La parada antes del conteo se cumplió.** El conteo (C6) es la pantalla que más se usa y la que más escribe: antes de
+  tocarla, el patrón tenía que verse funcionando dentro del clon. Quien entra al clon probó el bloque A y, el 30/11/2026,
+  la ronda del bloque B y de C1 a C5 (`tanda-2-resultados.md`): la consola 54 de 54, el recorrido, el usuario de la
+  sesión, la sesión vencida, y las cifras del Centro de mando 140 de 140.
+
+#### C6 — el conteo (30/11/2026; commit `f0b89a4`; en el clon desde las 11:11 a. m., versión 132)
+
+Antes de subir, el clon tenía exactamente lo de la versión 131; después, la versión 132 quedó igual a la carpeta local
+(83 archivos). Volver atrás: apuntar la V40 a la 131.
+
+- **Las trece funciones de la pantalla del conteo piden sesión.** Con las 15 de antes van 28 con puerta; de las 80 que
+  llama el navegador, **63 ya piden sesión**. Faltan 17: el Monitor (13), dos comunes y las dos falsas alarmas.
+- **Lo que deja de creerle al navegador:** «solo el usuario 1 cancela un conteo» se decidía con el usuario que mandaba
+  la página; bastaba mandar «1». Ahora sale de la sesión. Igual el recuento (queda a nombre de quien lo mandó a recontar)
+  y el correo de «Inicio Conteo».
+- **«Enviar» (el reporte por correo) ya no es una función abierta:** quien pudiera abrir la página del WMS podía, sin
+  entrar, hacer que el WMS mandara ese correo a la dirección que quisiera.
+- **Solo la sesión, todavía no el almacén.** Es el primer paso de los dos que dice `tanda-2-bloque-c.md`: ninguna función
+  contesta sin sesión. Exigir además que el conteo sea de un almacén de la persona queda para cuando `WMS_Auditoria`
+  (bloque E) enseñe quién toca qué: hoy no hay con qué comprobar que esa regla no deja a nadie sin poder contar.
+- **Guardar un renglón dice cuánto tardó:** la respuesta trae `ms.sesion` (comprobar la sesión) y `ms.trabajo`
+  (guardar). Es el «antes y después» del plan en una sola medida: antes tardaba `trabajo`; ahora, `sesion + trabajo`.
+- **Agregar un producto ya no llama directo** (`Modal_ExtraEjecucion.html`). De paso: si la llamada fallaba, el botón se
+  quedaba girando para siempre; ahora avisa y vuelve a su estado.
+- **Pruebas:** 366 de Node (8 nuevas del conteo, y el texto de consola de la hoja de prueba, que ni con las trece puertas
+  abiertas toca nada), 81 del recorrido de la página (guardar, agregar un producto, la sesión que vence a mitad de un
+  conteo y el texto que mide el guardado) y 131 del Centro de mando.
+- **La prueba dentro del clon:** `tanda-2-c6-prueba-en-el-clon.md`, seis partes.
+
+**Lo que vi de paso y no toqué (para la tanda 3, integridad):**
+
+- **El autoguardado del conteo no avisa si falla.** La pantalla manda el renglón y no mira la respuesta: si el servidor
+  no guarda (se cayó la red, la tarea ya está cerrada), quien cuenta no se entera. Es de siempre, no de esta tanda.
+- **Guardar un renglón no comprueba que el renglón sea de ese conteo.** Lo busca por su identificador en toda la hoja:
+  con el número de un conteo abierto y el identificador de un renglón de uno cerrado, lo escribe. Va con «no editar
+  conteos cerrados».
+- **Si el conteo no aparece en la hoja, guarda igual:** la comprobación de «tarea cerrada» solo corre si lo encuentra.

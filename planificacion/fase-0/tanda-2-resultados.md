@@ -12,6 +12,8 @@ que va saliendo.
 | Bloque B y C1 a C5 · Parte 4, la sesión vencida | 131 | Pasó, dicho por quien prueba: «todo bien» (10:52 a. m.) |
 | Bloque B y C1 a C5 · Parte 5, cifras y «Ejecuciones» | 131 | **Cifras: 140 de 140 cuadran, y la llamada del Centro de mando tarda lo mismo** (10:26 a. m.). «Ejecuciones» y el activador huérfano: «todo bien» (10:52 a. m.) |
 
+| C6, el conteo · seis partes (`tanda-2-c6-prueba-en-el-clon.md`) | 132 | Pendiente (en el clon desde el 30/11/2026, 11:11 a. m.) |
+
 **La ronda del bloque B y de C1 a C5 quedó probada dentro del clon el 30/11/2026 a las 10:52 a. m.** De las cinco partes,
 dos dejaron evidencia que se puede volver a mirar (la consola, 54 de 54, y las cifras, 140 de 140); las otras tres
 quedan con la palabra de quien las hizo, que es como se acordó.

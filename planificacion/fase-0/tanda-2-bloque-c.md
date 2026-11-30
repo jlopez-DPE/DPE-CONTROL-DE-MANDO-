@@ -1,8 +1,12 @@
 # Fase 0 · Tanda 2 · Bloque C — sesión en las funciones que llama el navegador
 
-**Fecha:** 26/11/2026. **Estado:** C1 a C5 hechos en el repositorio (2:55 p. m.); falta verlos dentro del clon antes de
-seguir con el conteo (C6). Es el detalle del bloque C del plan aprobado (`tanda-2-plan.md`): cómo se hace y en qué
-orden. El mapa sale de `mapa_bloque_c.py`.
+**Fecha:** 26/11/2026. **Estado al 30/11/2026:** C1 a C5 probados dentro del clon (versión 131); C6, el conteo, en el
+clon desde las 11:11 a. m. (versión 132), esperando su prueba. Siguen C7 a C11. Es el detalle del bloque C del plan
+aprobado (`tanda-2-plan.md`): cómo se hace y en qué orden. El mapa sale de `mapa_bloque_c.py`.
+
+**Cómo va la cuenta (30/11/2026, con C6):** de las 80 funciones públicas que nombra alguna página, 63 piden sesión y 17
+no (el Monitor, 13; dos comunes; dos falsas alarmas). Solo una recibe todavía del navegador quién es el usuario
+(`crearCiclicoDesdeConteosCierre`, del Monitor).
 
 ## Lo que hay (clon, después de los bloques A y B)
 
@@ -44,6 +48,10 @@ orden. El mapa sale de `mapa_bloque_c.py`.
   Una función que usan dos pantallas acepta cualquiera de las dos.
 - Antes de exigir un permiso se mira cómo decide hoy el menú qué pantallas ve cada quien: un permiso mal puesto deja a
   alguien sin poder trabajar.
+- **Cómo va (30/11/2026, con C6):** el primer paso está en las 28 funciones con puerta. El segundo solo donde el almacén
+  llega como dato (crear un cíclico o una recepción). En el conteo y en Logística, donde habría que ir a buscar de qué
+  almacén es la tarea, **no se exige todavía**: no hay con qué comprobar que nadie cuenta hoy tareas de un almacén que no
+  tiene en su lista. Cuando `WMS_Auditoria` (bloque E) lleve unas semanas anotando quién toca qué, se decide con datos.
 
 ## El orden, de menor a mayor riesgo
 
