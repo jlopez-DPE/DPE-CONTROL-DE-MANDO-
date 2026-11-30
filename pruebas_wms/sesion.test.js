@@ -72,12 +72,51 @@ test('la sesión dice quién es con lo que la hoja dice hoy', () => {
   const sinNombre = w.leer(w.abrir('15'));
   assert.deepStrictEqual([sinNombre.nombre, sinNombre.almacenes, sinNombre.nivel], ['15', ['101', '102'], 0], 'sin nombre vale su usuario; 101102 son dos almacenes; sin nivel es 0');
   assert.deepStrictEqual(sinNombre.vistas, ['dashboard', 'recepcion', 'conteo', 'ciclico', 'logistica'], 'sin pantallas anotadas, las de siempre');
-  // No se confía en lo que quedó guardado al entrar: manda la hoja.
+});
+
+test('relee la hoja como mucho cada 30 segundos por persona: entre una lectura y otra vale lo que leyó', () => {
+  const w = wms();
   const t = w.abrir('7');
+  assert.strictEqual(w.leer(t).rol, 'ALMACEN');              // la primera llamada lee la hoja
+  const lecturas = w.leidas.length;
+  // Alguien cambia la hoja A MANO (no desde «Usuarios y roles»).
   w.fila('7')[4] = 'GERENCIA'; w.fila('7')[3] = '203'; w.fila('7')[6] = 'monitor';
+  for (const seg of [0, 5, 29]) {
+    w.ahora = T0 + seg * 1000;
+    const s = w.leer(t);
+    assert.deepStrictEqual([s.rol, s.almacenes, s.vistas, s.moneda], ['ALMACEN', ['101', '102'], ['recepcion', 'conteo'], false], 'a los ' + seg + ' s vale lo leído');
+  }
+  assert.strictEqual(w.leidas.length, lecturas, 'y en esas llamadas no se volvió a la hoja de usuarios');
+  // Pasados los 30 segundos, manda la hoja otra vez.
+  w.ahora = T0 + 30 * 1000;
   const d = w.leer(t);
-  assert.deepStrictEqual([d.rol, d.almacenes, d.vistas, d.moneda], ['GERENCIA', ['203'], ['monitor'], true], 'el cambio vale desde la llamada siguiente');
-  assert.deepStrictEqual(w.guardada(t), { id: '7', verMoneda: true, verIA: true, almacenes: ['203'] }, 'y la sesión guardada queda al día, con su llave y su «id» de siempre');
+  assert.deepStrictEqual([d.rol, d.almacenes, d.vistas, d.moneda], ['GERENCIA', ['203'], ['monitor'], true], 'a los 30 s vale el cambio');
+  assert.ok(w.leidas.length > lecturas, 'esa vez sí leyó la hoja');
+  const g = w.guardada(t);
+  assert.deepStrictEqual([g.id, g.verMoneda, g.verIA, g.almacenes, g.t, g.u.rol, g.u.token], ['7', true, true, ['203'], T0 + 30 * 1000, 'GERENCIA', undefined],
+    'la sesión guardada queda al día, con su llave y su «id» de siempre, lo que se sabe de la persona y cuándo se leyó; sin el token dentro');
+  assert.ok(!/clave-de-prueba/.test(JSON.stringify(g)), 'y sin ninguna clave');
+});
+
+test('guardar en «Usuarios y roles» vale al instante: todas las sesiones releen en su llamada siguiente', () => {
+  const w = wms();
+  const t = w.abrir('7'), otro = w.abrir('12');
+  w.leer(t); w.leer(otro);
+  const lecturas = w.leidas.length;
+  w.fila('7')[4] = 'GERENCIA';
+  w.ahora = T0 + 2000;
+  assert.strictEqual(w.leer(t).rol, 'ALMACEN', 'sin el sello, todavía vale lo leído');
+  w.gas.ctx._sesionInvalidar_();                              // lo que hace «Usuarios y roles» al guardar
+  assert.strictEqual(w.leer(t).rol, 'GERENCIA', 'a quien le cambiaron algo le vale ya');
+  assert.strictEqual(w.leer(otro).rol, 'COMPRAS', 'los demás releen una vez, y siguen igual');
+  const despues = w.leidas.length;
+  assert.ok(despues > lecturas);
+  w.leer(t); w.leer(otro);
+  assert.strictEqual(w.leidas.length, despues, 'y ya no vuelven a la hoja hasta los 30 segundos');
+  // Otro guardado, otro sello: se relee otra vez.
+  w.gas.ctx._sesionInvalidar_();
+  w.leer(t);
+  assert.ok(w.leidas.length > despues);
 });
 
 test('se renueva con cada uso: vence a las 6 horas de no usarla, no a las 6 de haber entrado', () => {
@@ -98,34 +137,87 @@ test('se renueva con cada uso: vence a las 6 horas de no usarla, no a las 6 de h
   assert.strictEqual(w.leer(quieta), null);
 });
 
-test('un usuario desactivado pierde la sesión al instante; si la hoja se lee mal un momento, nadie queda fuera', () => {
+test('al releer, quien está inactivo o ya no existe pierde su sesión (se borra)', () => {
   const w = wms();
   const t = w.abrir('7');
   assert.ok(w.leer(t));
+  // Lo desactivan a mano en la hoja: dentro de los 30 segundos todavía vale lo leído; al releer, se acabó.
   w.fila('7')[5] = false;
-  assert.strictEqual(w.leer(t), null, 'desactivado: sin sesión, en cada llamada');
+  w.ahora = T0 + 29 * 1000;
+  assert.strictEqual(w.leer(t).id, '7', 'a los 29 s, con lo leído');
+  w.ahora = T0 + 31 * 1000;
+  assert.strictEqual(w.leer(t), null, 'al releer: sin sesión');
   assert.throws(() => w.sesion(t), VENCIDA);
-  assert.ok(w.guardada(t), 'lo guardado no se borra: si fue un error y lo reactivan, sigue trabajando sin volver a entrar');
+  assert.strictEqual(w.guardada(t), null, 'y la sesión guardada se borró');
   w.fila('7')[5] = true;
-  assert.strictEqual(w.leer(t).id, '7');
-  // La hoja de usuarios vacía un instante (un mal rato de Sheets): esa llamada no pasa, pero la sesión no se pierde.
-  const filas = w.hoja.v.splice(1);
-  assert.strictEqual(w.leer(t), null, 'sin usuarios a la vista, esa llamada no pasa');
-  w.hoja.v.push(...filas);
-  assert.strictEqual(w.leer(t).id, '7', 'y a la siguiente, sigue dentro');
-  // Si la hoja no se deja leer, sale ESE error: no se le dice a la persona que su sesión venció.
-  const leer = w.hoja.getRange;
-  w.hoja.getRange = () => { throw new Error('Servicio no disponible: Hojas de cálculo'); };
-  assert.throws(() => w.leer(t), { message: 'Servicio no disponible: Hojas de cálculo' });
-  w.hoja.getRange = leer;
-  assert.strictEqual(w.leer(t).id, '7');
-  assert.strictEqual(w.leer(w.abrir('9')), null, 'un usuario inactivo no tiene sesión aunque alguien le guarde una');
+  assert.strictEqual(w.leer(t), null, 'aunque lo reactiven, tiene que volver a entrar');
+  // Desde «Usuarios y roles» (con el sello) es al instante.
+  const adm = w.abrir('ADM');
+  assert.ok(w.leer(adm));
+  w.fila('ADM')[5] = false;
+  w.gas.ctx._sesionInvalidar_();
+  assert.strictEqual(w.leer(adm), null, 'desactivado desde «Usuarios y roles»: en la llamada siguiente');
+  assert.strictEqual(w.guardada(adm), null);
+  w.fila('ADM')[5] = true;
+  // Quien ya no existe en la hoja.
+  const c = w.abrir('12');
+  assert.ok(w.leer(c));
+  w.hoja.v.splice(w.hoja.v.findIndex((r) => String(r[0]) === '12'), 1);
+  w.ahora += 31 * 1000;
+  assert.strictEqual(w.leer(c), null);
+  assert.strictEqual(w.guardada(c), null, 'su sesión también se borra');
+  // Un usuario inactivo no tiene sesión aunque alguien le guarde una; y «inactivo» se escribe de varias maneras.
+  assert.strictEqual(w.leer(w.abrir('9')), null);
   for (const inactivo of ['NO', 'FALSE', 0, '', 'inactivo']) {
     const otra = w.abrir('ADM');
     w.fila('ADM')[5] = inactivo;
     assert.strictEqual(w.leer(otra), null, 'inactivo escrito como ' + JSON.stringify(inactivo));
     w.fila('ADM')[5] = true;
   }
+});
+
+test('si la hoja se lee mal, nada cambia: se sigue con lo que se sabía, y nadie pierde la sesión', () => {
+  const w = wms();
+  const t = w.abrir('7');
+  assert.strictEqual(w.leer(t).id, '7');
+  const antes = JSON.stringify(w.guardada(t));
+  // La hoja no se deja leer justo cuando toca releer.
+  const leer = w.hoja.getRange;
+  w.hoja.getRange = () => { throw new Error('Servicio no disponible: Hojas de cálculo'); };
+  w.ahora = T0 + 40 * 1000;
+  assert.deepStrictEqual([w.leer(t).id, w.leer(t).rol], ['7', 'ALMACEN'], 'se sigue con lo que se sabía de la persona');
+  assert.strictEqual(JSON.stringify(w.guardada(t)), antes, 'y la sesión guardada no se toca: en la llamada siguiente se vuelve a intentar');
+  w.hoja.getRange = leer;
+  assert.strictEqual(w.leer(t).id, '7');
+  assert.strictEqual(w.guardada(t).t, T0 + 40 * 1000, 'en cuanto la hoja se deja leer, se relee');
+  // La hoja llega vacía un instante (un mal rato de Sheets): eso es una mala lectura, no «el usuario ya no existe».
+  const filas = w.hoja.v.splice(1);
+  w.ahora += 40 * 1000;
+  assert.strictEqual(w.leer(t).id, '7', 'sin ningún usuario a la vista no se saca a nadie');
+  assert.ok(w.guardada(t), 'ni se borra su sesión');
+  w.hoja.v.push(...filas);
+  assert.strictEqual(w.leer(t).id, '7');
+  // Si de la persona no se sabía nada (una sesión recién guardada, sin leer) y la hoja no se deja leer, sale ESE error:
+  // no se le dice que su sesión venció.
+  const nueva = w.abrir('ADM');
+  w.hoja.getRange = () => { throw new Error('Servicio no disponible: Hojas de cálculo'); };
+  assert.throws(() => w.leer(nueva), { message: 'Servicio no disponible: Hojas de cálculo' });
+  w.hoja.getRange = leer;
+  assert.strictEqual(w.leer(nueva).id, 'ADM');
+});
+
+test('la sesión vive 6 horas desde el último uso, con 30 segundos de menos como mucho', () => {
+  const w = wms();
+  const t = w.abrir('7');
+  assert.ok(w.leer(t));                                       // lee la hoja y renueva
+  w.ahora = T0 + 10 * 1000;
+  assert.ok(w.leer(t));                                       // con lo leído: no renueva
+  w.ahora = T0 + 6 * HORA - 1000;
+  assert.ok(w.leer(t), 'un segundo antes de las 6 horas de la última lectura, viva (y esa llamada la renueva)');
+  w.ahora = T0 + 12 * HORA - 2000;
+  assert.ok(w.leer(t), 'renovada: 6 horas más');
+  w.ahora = T0 + 18 * HORA + 5000;
+  assert.strictEqual(w.leer(t), null, 'pasadas 6 horas sin uso, vencida');
 });
 
 test('_sesion_: el permiso de pantalla y el almacén se comprueban aquí; ADMIN pasa los dos', () => {
@@ -172,12 +264,17 @@ test('para medir: la sesión dice cuánto tardó cada paso si se lo piden, y sin
   const pasos = {};
   const con = plano(w.gas.ctx._sesionLeer_(t, pasos)), sin = w.leer(t);
   assert.deepStrictEqual(con, sin, 'la sesión es la misma, se mida o no');
-  assert.deepStrictEqual(Object.keys(pasos), ['cache', 'abrir', 'medidas', 'leer', 'usuario', 'renovar'], 'los seis pasos, en su orden');
+  assert.deepStrictEqual(Object.keys(pasos), ['cache', 'abrir', 'medidas', 'leer', 'usuario', 'renovar'], 'cuando lee la hoja: los seis pasos, en su orden');
   assert.ok(Object.values(pasos).every((n) => Number.isInteger(n) && n >= 0), JSON.stringify(pasos));
-  // Por la puerta también; y una sesión que no existe deja anotado solo el primer paso.
+  // Por la puerta también. Dentro de los 30 segundos no vuelve a la hoja: solo el primer paso.
   const p2 = {};
   assert.strictEqual(plano(w.gas.ctx._sesion_(t, '', undefined, p2)).id, '7');
-  assert.strictEqual(Object.keys(p2).length, 6);
+  assert.deepStrictEqual(Object.keys(p2), ['cache'], 'con lo leído hace poco, solo se lee la sesión guardada');
+  // Y pasados los 30 segundos, otra vez los seis.
+  w.ahora = T0 + 31 * 1000;
+  const p4 = {};
+  w.gas.ctx._sesionLeer_(t, p4);
+  assert.strictEqual(Object.keys(p4).length, 6);
   const p3 = {};
   assert.strictEqual(w.gas.ctx._sesionLeer_('no-existe', p3), null);
   assert.deepStrictEqual(Object.keys(p3), ['cache']);

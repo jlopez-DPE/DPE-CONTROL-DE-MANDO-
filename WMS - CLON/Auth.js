@@ -385,8 +385,10 @@ function _accesoUsuario_(L, fila, token) {
 function _accesoAbrirSesion_(L, fila) {
   var token = Utilities.getUuid(), u = _accesoUsuario_(L, fila, token);
   try {
-    CacheService.getScriptCache().put('wms_tok_' + token,
-      JSON.stringify({ id: u.id, verMoneda: u.verMoneda, verIA: u.verIA, almacenes: u.almacenes }), ACCESO_SESION_S);
+    // Con la sesión va lo que se sabe de la persona y cuándo se leyó: _sesionLeer_ no vuelve a la hoja hasta 30 segundos
+    // después, salvo que alguien guarde en «Usuarios y roles» (decisión del 30/11/2026).
+    var cache = CacheService.getScriptCache();
+    cache.put('wms_tok_' + token, _sesionGuardada_(u, _accesoAhora_(), String(cache.get(SESION_LLAVE_CAMBIO) || '')), ACCESO_SESION_S);
   } catch (e) {}
   return u;
 }
@@ -455,46 +457,88 @@ function accesoCerrarSesion(token) {
 // Hasta esta tanda cada módulo leía la caché de la sesión a su manera (diez lugares en siete archivos) y nadie la
 // renovaba: a las 6 horas de haber entrado, se acababa. Ahora hay un solo lector:
 //   - lee la sesión que dejó el acceso (caché wms_tok_<token>);
-//   - relee la fila del usuario en WMS_Usuarios: un usuario desactivado pierde el acceso al instante, y un cambio de
-//     rol, de almacenes o de permisos vale desde la llamada siguiente;
-//   - RENUEVA la sesión: 6 horas desde esta llamada (decisión de la dirección: desde la última acción, no desde que entró).
+//   - relee la fila del usuario en WMS_Usuarios COMO MUCHO CADA 30 SEGUNDOS por persona (decisión del 30/11/2026: releer
+//     en cada llamada costaba unos 0.8 segundos, medido en el clon). Entre una lectura y otra vale lo que se leyó;
+//   - si alguien guarda en «Usuarios y roles», todos releen en su llamada siguiente: a quien le cambiaron algo le vale
+//     al instante (un sello en la caché, SESION_LLAVE_CAMBIO, que esa pantalla mueve al guardar);
+//   - RENUEVA la sesión cada vez que relee: 6 horas desde la última vez que la persona usó el WMS.
 // El usuario sale siempre de aquí, nunca de un dato que mande el navegador.
 
 var SESION_VENCIDA = 'Tu sesión venció. Vuelve a entrar.';
 var SESION_SIN_PERMISO = 'No tienes permiso para esto.';
+var SESION_RELEER_S = 30;                     // cada cuánto, como mucho, se vuelve a la hoja de usuarios por una persona
+var SESION_LLAVE_CAMBIO = 'wms_usr_cambio';   // el sello que mueve «Usuarios y roles» al guardar
+
+/** Lo que se guarda con la sesión: quién es (como lo dejó la hoja), cuándo se leyó y con qué sello. Nunca la clave. */
+function _sesionGuardada_(u, cuando, sello) {
+  var sinToken = {};
+  for (var k in u) if (k !== 'token') sinToken[k] = u[k];
+  return JSON.stringify({ id: u.id, verMoneda: u.verMoneda, verIA: u.verIA, almacenes: u.almacenes, u: sinToken, t: cuando, v: String(sello || '') });
+}
+
+/** «Usuarios y roles» guardó algo: todas las sesiones releen la hoja en su llamada siguiente. */
+function _sesionInvalidar_() {
+  try {
+    CacheService.getScriptCache().put(SESION_LLAVE_CAMBIO, String(_accesoAhora_()) + '-' + Utilities.getUuid().substring(0, 8), ACCESO_SESION_S);
+  } catch (e) { /* sin el sello, el cambio vale igual a los 30 segundos como mucho */ }
+}
 
 /**
  * La sesión de un token, o null (sin token, sesión vencida, usuario que ya no existe o está inactivo).
  * Devuelve {id, nombre, rol, almacenes, vistas, moneda, ia, nivel, token, usuario}:
- *   rol en mayúsculas; almacenes y vistas como listas de texto; moneda e ia, lo que la hoja dice HOY;
- *   usuario, el objeto que recibe el navegador al entrar (sin clave ni huellas).
- * Si la hoja no se puede leer, lanza el error de la hoja: eso no es una sesión vencida.
+ *   rol en mayúsculas; almacenes y vistas como listas de texto; moneda e ia, lo que la hoja dijo la última vez que se
+ *   leyó (hace 30 segundos como mucho); usuario, el objeto que recibe el navegador al entrar (sin clave ni huellas).
+ * Al releer: quien está inactivo o ya no existe PIERDE su sesión (se borra). Si la hoja se lee mal, nada cambia: se sigue
+ * con lo que se sabía de la persona; y si no se sabía nada, sale el error de la hoja, que no es una sesión vencida.
  */
 function _sesionLeer_(token, pasos) {
-  // pasos (opcional): un objeto que se llena con lo que tardó cada parte, en milisegundos. Es solo para medir (30/11/2026:
-  // la sesión resultó costar unos 0.8 s por llamada); sin él, la función hace exactamente lo mismo.
+  // pasos (opcional): un objeto que se llena con lo que tardó cada parte, en milisegundos. Es solo para medir; sin él, la
+  // función hace exactamente lo mismo. Cuando no hizo falta volver a la hoja, solo trae «cache».
   var t0 = Date.now(), marca = function (n) { if (pasos) { var t = Date.now(); pasos[n] = t - t0; t0 = t; } };
   token = String(token == null ? '' : token);
   if (!token || token.length > 64) return null;
-  var cache = CacheService.getScriptCache(), llave = 'wms_tok_' + token, c = null;
-  try { var raw = cache.get(llave); c = raw ? JSON.parse(raw) : null; } catch (e) { c = null; }
+  var cache = CacheService.getScriptCache(), llave = 'wms_tok_' + token, c = null, sello = '';
+  try {
+    var dos = cache.getAll([llave, SESION_LLAVE_CAMBIO]) || {};      // la sesión y el sello, en una sola llamada
+    c = dos[llave] ? JSON.parse(dos[llave]) : null;
+    sello = String(dos[SESION_LLAVE_CAMBIO] || '');
+  } catch (e) { c = null; }
   marca('cache');                                    // leer la sesión guardada
   if (!c || !c.id) return null;
-  var L = _sesionLibro_(pasos ? marca : null);
-  var fila = L ? _accesoFilaDeId_(L, c.id) : -1;
-  // Un usuario que ya no está o está inactivo no tiene sesión. NO se borra lo guardado: si la hoja se leyó mal un
-  // momento, no se saca a nadie del WMS a mitad del turno; y a quien de verdad lo desactivaron se le rechaza en cada llamada.
-  if (fila < 1 || !_accesoActivo_(L.data[fila][5])) return null;
-  var u = _accesoUsuario_(L, fila, token);
-  marca('usuario');                                  // armar al usuario con lo leído (sin llamadas a Google)
-  // Renovar: 6 horas desde esta llamada, y con lo que la hoja dice hoy. La llave y el campo «id» no cambian nunca.
-  try {
-    cache.put(llave, JSON.stringify({ id: u.id, verMoneda: u.verMoneda, verIA: u.verIA, almacenes: u.almacenes }), ACCESO_SESION_S);
-  } catch (e) { /* si la caché no deja renovar, la sesión sigue hasta que venza: no es motivo para rechazar */ }
-  marca('renovar');                                  // volver a guardar la sesión, por 6 horas más
-  return { id: u.id, nombre: String(u.name == null || u.name === '' ? u.id : u.name), rol: String(u.rol || '').toUpperCase().trim(),
-           almacenes: (u.almacenes || []).map(String), vistas: u.vistas || [], moneda: u.verMoneda === true, ia: u.verIA === true,
-           nivel: u.nivel || 0, token: token, usuario: u };
+  var ahora = _accesoAhora_(), u = null;
+  var sabido = c.u && typeof c.u === 'object' && String(c.u.id) === String(c.id) ? c.u : null;
+  // ¿Vale lo que se leyó la última vez? Si fue hace menos de 30 segundos y nadie guardó en «Usuarios y roles» desde entonces.
+  if (sabido && typeof c.t === 'number' && ahora >= c.t && ahora - c.t < SESION_RELEER_S * 1000 && String(c.v || '') === sello) {
+    u = sabido;
+  } else {
+    var L = null, leida = false;
+    // Una hoja sin ningún usuario no es «esta persona ya no existe»: es una mala lectura (siempre hay al menos un ADMIN).
+    try { L = _sesionLibro_(pasos ? marca : null); leida = !!L && L.data.length > 1; } catch (e) {
+      if (!sabido) throw e;                          // no se sabía nada de la persona: el error de la hoja sale tal cual
+    }
+    if (!leida) {
+      if (!sabido) return null;                      // (la hoja de usuarios no existe y no se sabía nada)
+      u = sabido;                                    // la hoja se leyó mal: nada cambia; se vuelve a intentar en la llamada siguiente
+    } else {
+      var fila = _accesoFilaDeId_(L, c.id);
+      if (fila < 1 || !_accesoActivo_(L.data[fila][5])) {
+        // Decisión del 30/11/2026: al releer, quien está inactivo o ya no existe pierde su sesión.
+        try { cache.remove(llave); } catch (e) {}
+        return null;
+      }
+      u = _accesoUsuario_(L, fila, token);
+      marca('usuario');                              // armar al usuario con lo leído (sin llamadas a Google)
+      // Renovar: 6 horas desde esta lectura, con lo que la hoja dice ahora. La llave y el campo «id» no cambian nunca.
+      try { cache.put(llave, _sesionGuardada_(u, ahora, sello), ACCESO_SESION_S); } catch (e) { /* si la caché no deja renovar, la sesión sigue hasta que venza */ }
+      marca('renovar');                              // volver a guardar la sesión, por 6 horas más
+    }
+  }
+  var usuario = {};
+  for (var k in u) usuario[k] = u[k];
+  usuario.token = token;
+  return { id: usuario.id, nombre: String(usuario.name == null || usuario.name === '' ? usuario.id : usuario.name), rol: String(usuario.rol || '').toUpperCase().trim(),
+           almacenes: (usuario.almacenes || []).map(String), vistas: usuario.vistas || [], moneda: usuario.verMoneda === true, ia: usuario.verIA === true,
+           nivel: usuario.nivel || 0, token: token, usuario: usuario };
 }
 
 /**

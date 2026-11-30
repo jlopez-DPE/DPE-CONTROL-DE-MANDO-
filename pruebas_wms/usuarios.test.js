@@ -279,6 +279,28 @@ test('desactivar saca al usuario (su sesión deja de valer) y reactivar lo devue
   igual(w.cambios().map((c) => c.slice(3)), [['Activo', 'sí', 'no'], ['Activo', 'no', 'sí']]);
 });
 
+test('lo que se guarda aquí vale al instante: la sesión de esa persona relee la hoja en su llamada siguiente (30/11/2026)', () => {
+  const w = wms();
+  const t = w.entrar('15', 'Quince-2026x').user.token;
+  const vistas = () => JSON.parse(JSON.stringify(w.gas.ctx._sesionLeer_(t).vistas));
+  assert.ok(vistas().indexOf('recepcion') >= 0, 'al entrar tiene «recepcion»');
+  // Un cambio hecho a mano en la hoja espera a la relectura (30 segundos como mucho)...
+  w.poner('15', 'PermisosVista', 'conteo, monitor');
+  assert.ok(vistas().indexOf('monitor') < 0, 'a mano, todavía no');
+  // ...y uno guardado desde la pantalla vale ya.
+  const r = guardar(w, Object.assign(datosDe(w.u('15')), { pantallas: ['conteo'] }));
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  igual(vistas(), ['conteo'], 'sin esperar');
+  // Guardar sin cambiar nada no mueve el sello: nadie relee de más.
+  const sello = w.gas.cache.get('wms_usr_cambio');
+  assert.ok(sello, 'el sello quedó en la caché');
+  igual(guardar(w, datosDe(w.u('15'))).cambios, []);
+  assert.strictEqual(w.gas.cache.get('wms_usr_cambio'), sello);
+  // Quitar un bloqueo también lo mueve (no cambia permisos, pero no cuesta nada).
+  accion(w, '15', 'desbloquear');
+  assert.notStrictEqual(w.gas.cache.get('wms_usr_cambio'), sello);
+});
+
 test('el historial de un usuario, del más nuevo al más viejo, solo el suyo', () => {
   const w = wms();
   accion(w, '15', 'desactivar');

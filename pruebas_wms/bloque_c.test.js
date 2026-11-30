@@ -305,9 +305,10 @@ test('C6 · el conteo: con sesión, cada puerta le pasa al trabajo lo de antes, 
   const t7 = w.entrar('7');
   const llamadas = llamadasDelConteo(w, '1');          // la página dice que es el usuario 1; la sesión es del 7
   CONTEO.forEach((n) => llamadas[n](t7));
-  // Guardar un renglón le pasa además al trabajo la libreta de los tiempos, con los seis pasos de la sesión ya anotados.
+  // Guardar un renglón le pasa además al trabajo la libreta de los tiempos, con lo que tardó la sesión ya anotado (aquí solo
+  // «cache»: la persona se leyó en la primera llamada y no se vuelve a la hoja hasta 30 segundos después).
   const guardar = vistos.find((v) => v[0] === 'guardarAvanceConteo');
-  assert.deepStrictEqual(Object.keys(guardar[3]), ['cache', 'abrir', 'medidas', 'leer', 'usuario', 'renovar']);
+  assert.deepStrictEqual(Object.keys(guardar[3]), ['cache']);
   guardar.length = 3;
   assert.deepStrictEqual(plano(vistos), [
     ['obtenerDetalleConteo', 'CIC-PRUEBA-101'],

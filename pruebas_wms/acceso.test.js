@@ -308,8 +308,18 @@ test('si desactivan al usuario, su sesión no se retoma', () => {
   const w = wms();
   const t = w.entrar('7', 'clave-vieja-7').user.token;
   w.poner('7', 'Activo', false);
-  igual(w.gas.ctx.accesoVerificarSesion(t), { success: false });
+  // Desde el 30/11/2026 la hoja se relee como mucho cada 30 segundos por persona: un cambio hecho a mano vale al releer.
+  igual(w.gas.ctx.accesoVerificarSesion(t).success, true, 'recién leído, todavía vale lo que se sabía');
+  w.pasan(1);
+  igual(w.gas.ctx.accesoVerificarSesion(t), { success: false }, 'al releer (30 segundos como mucho), ya no');
   igual(w.gas.ctx._tokenAlmacenes_(t), [], 'y el token se borra');
+  assert.strictEqual(w.gas.cache.has('wms_tok_' + t), false, 'la sesión guardada se borró: aunque lo reactiven, vuelve a entrar');
+  // Desde «Usuarios y roles» (que mueve el sello al guardar), al instante.
+  w.poner('7', 'Activo', true);
+  const t2 = w.entrar('7', 'clave-vieja-7').user.token;
+  w.poner('7', 'Activo', false);
+  w.gas.ctx._sesionInvalidar_();
+  igual(w.gas.ctx.accesoVerificarSesion(t2), { success: false }, 'con el sello, en la llamada siguiente');
 });
 
 test('la sesión dura seis horas desde el último uso (antes, desde que la persona entró)', () => {

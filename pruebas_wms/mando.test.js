@@ -481,6 +481,7 @@ test('las portadas quedan armadas con cada carga: abrir una no vuelve a leer las
   assert.deepStrictEqual(w.portada('t70'), { ok: false, motivo: 'sin_nivel' });
   assert.strictEqual(w.portada(undefined, 'directiva'), null);
   w.hoja.v.find((f) => String(f[0]) === '30')[5] = false;         // al Encargado del 203 lo desactivan: deja de ver, aunque su portada siga guardada
+  w.gas.ctx._sesionInvalidar_();                                  // (desde «Usuarios y roles», que mueve el sello: vale en la llamada siguiente)
   assert.strictEqual(w.portada('t30'), null);
   // Con la carga siguiente las llaves cambian: nadie ve lo de la carga anterior.
   w.ahora = T0 + 30 * MIN;
@@ -530,9 +531,13 @@ test('las cifras para el cotejo: las cuentas de las cinco portadas, sin casos ni
   v.dejar(archivo(T0 - 10 * MIN));
   const eco = v.c('mandoAdmin', 't1', 'eco');
   assert.deepStrictEqual([Object.keys(eco).sort(), eco.ok, typeof eco.ms], [['ms', 'ok', 'pasos', 'texto'], true, 'number']);
-  // Desde el 30/11/2026 dice en qué se fue el tiempo de comprobar la sesión: los seis pasos, en su orden.
-  assert.deepStrictEqual(Object.keys(eco.pasos), ['cache', 'abrir', 'medidas', 'leer', 'usuario', 'renovar']);
-  assert.ok(Object.values(eco.pasos).every((n) => Number.isInteger(n) && n >= 0), JSON.stringify(eco.pasos));
+  // Desde el 30/11/2026 dice en qué se fue el tiempo de comprobar la sesión. Con lo leído hace menos de 30 segundos, solo
+  // se lee la sesión guardada; cuando toca volver a la hoja de usuarios, los seis pasos en su orden.
+  assert.deepStrictEqual(Object.keys(eco.pasos), ['cache'], 'la sesión se acababa de leer: no vuelve a la hoja');
+  v.gas.ctx._sesionInvalidar_();
+  const releyo = v.c('mandoAdmin', 't1', 'eco');
+  assert.deepStrictEqual(Object.keys(releyo.pasos), ['cache', 'abrir', 'medidas', 'leer', 'usuario', 'renovar']);
+  assert.ok(Object.values(releyo.pasos).every((n) => Number.isInteger(n) && n >= 0), JSON.stringify(releyo.pasos));
   assert.deepStrictEqual([v.gas.hojas.get('WMS_Alertas'), v.gas.props.get('MANDO_ESTADO')], [undefined, undefined], 'el eco no carga nada ni anota nada');
   for (const tok of ['t30', 't60', 't5', undefined]) assert.strictEqual(v.c('mandoAdmin', tok, 'eco'), null, 'y sin sesión de Admin no contesta');
 });

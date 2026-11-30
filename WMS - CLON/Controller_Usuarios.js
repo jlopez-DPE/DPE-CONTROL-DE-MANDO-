@@ -259,6 +259,7 @@ function usuariosAdmGuardar(token, d) {
       });
     }
     cambios.forEach(function (c) { _usuAnotar_(q.id, v.id, c.que, c.antes, c.despues); });
+    _sesionInvalidar_();     // 30/11/2026: lo guardado vale al instante; las sesiones releen la hoja en su llamada siguiente
     return { ok: true, usuario: _usuFicha_(L, fila, q.id), cambios: cambios };
   } finally { try { candado.releaseLock(); } catch (e) {} }
 }
@@ -311,6 +312,7 @@ function usuariosAdmAccion(token, id, accion) {
       _usuAnotar_(q.id, u.id, 'Activo', 'no', 'sí');
       texto = 'Reactivado.';
     }
+    _sesionInvalidar_();     // 30/11/2026: desactivar (o reactivar) vale al instante, no a los 30 segundos
     return { ok: true, usuario: _usuFicha_(L, fila, q.id), texto: texto };
   } finally { try { candado.releaseLock(); } catch (e) {} }
 }

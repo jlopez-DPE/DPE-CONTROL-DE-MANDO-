@@ -188,6 +188,8 @@ function crearGas(opciones) {
     LockService: { getScriptLock: candado, getDocumentLock: candado, getUserLock: candado },
     CacheService: { getScriptCache: () => ({
       get: (k) => (cacheViva(k) ? gas.cache.get(k) : null),
+      // Como el de verdad: varias llaves en una sola llamada; devuelve un objeto solo con las que encontró.
+      getAll: (llaves) => { const o = {}; (llaves || []).forEach((k) => { if (cacheViva(k)) o[k] = gas.cache.get(k); }); return o; },
       put: (k, v, segundos) => {
         if (segundos > 21600) throw new Error('CacheService: lo más que guarda son 21600 segundos');
         if (Buffer.byteLength(String(v), 'utf8') > 100000) throw new Error('Argument too large: value');   // como el de verdad: 100 KB por valor
