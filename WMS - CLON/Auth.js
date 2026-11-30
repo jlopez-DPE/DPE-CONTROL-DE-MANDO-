@@ -470,22 +470,28 @@ var SESION_SIN_PERMISO = 'No tienes permiso para esto.';
  *   usuario, el objeto que recibe el navegador al entrar (sin clave ni huellas).
  * Si la hoja no se puede leer, lanza el error de la hoja: eso no es una sesión vencida.
  */
-function _sesionLeer_(token) {
+function _sesionLeer_(token, pasos) {
+  // pasos (opcional): un objeto que se llena con lo que tardó cada parte, en milisegundos. Es solo para medir (30/11/2026:
+  // la sesión resultó costar unos 0.8 s por llamada); sin él, la función hace exactamente lo mismo.
+  var t0 = Date.now(), marca = function (n) { if (pasos) { var t = Date.now(); pasos[n] = t - t0; t0 = t; } };
   token = String(token == null ? '' : token);
   if (!token || token.length > 64) return null;
   var cache = CacheService.getScriptCache(), llave = 'wms_tok_' + token, c = null;
   try { var raw = cache.get(llave); c = raw ? JSON.parse(raw) : null; } catch (e) { c = null; }
+  marca('cache');                                    // leer la sesión guardada
   if (!c || !c.id) return null;
-  var L = _sesionLibro_();
+  var L = _sesionLibro_(pasos ? marca : null);
   var fila = L ? _accesoFilaDeId_(L, c.id) : -1;
   // Un usuario que ya no está o está inactivo no tiene sesión. NO se borra lo guardado: si la hoja se leyó mal un
   // momento, no se saca a nadie del WMS a mitad del turno; y a quien de verdad lo desactivaron se le rechaza en cada llamada.
   if (fila < 1 || !_accesoActivo_(L.data[fila][5])) return null;
   var u = _accesoUsuario_(L, fila, token);
+  marca('usuario');                                  // armar al usuario con lo leído (sin llamadas a Google)
   // Renovar: 6 horas desde esta llamada, y con lo que la hoja dice hoy. La llave y el campo «id» no cambian nunca.
   try {
     cache.put(llave, JSON.stringify({ id: u.id, verMoneda: u.verMoneda, verIA: u.verIA, almacenes: u.almacenes }), ACCESO_SESION_S);
   } catch (e) { /* si la caché no deja renovar, la sesión sigue hasta que venza: no es motivo para rechazar */ }
+  marca('renovar');                                  // volver a guardar la sesión, por 6 horas más
   return { id: u.id, nombre: String(u.name == null || u.name === '' ? u.id : u.name), rol: String(u.rol || '').toUpperCase().trim(),
            almacenes: (u.almacenes || []).map(String), vistas: u.vistas || [], moneda: u.verMoneda === true, ia: u.verIA === true,
            nivel: u.nivel || 0, token: token, usuario: u };
@@ -496,13 +502,17 @@ function _sesionLeer_(token) {
  * cambiar la clave. Son dos lecturas (de la A a la B, y de la D al final) armadas con la forma de _accesoLibro_, con la
  * C vacía: así las columnas siguen en su puesto de siempre.
  */
-function _sesionLibro_() {
+function _sesionLibro_(marca) {
+  // marca (opcional): anota lo que tardó cada parte, para medir. Ver _sesionLeer_.
   var hoja = getWmsSheet_().getSheetByName(SHEET_USUARIOS);
+  if (marca) marca('abrir');                         // abrir el libro y la hoja de usuarios
   if (!hoja) return null;
   var filas = hoja.getLastRow(), cols = hoja.getLastColumn();
+  if (marca) marca('medidas');                       // cuántas filas y columnas tiene
   if (filas < 1) return null;
   var ab = hoja.getRange(1, 1, filas, 2).getValues();
   var resto = cols > 3 ? hoja.getRange(1, 4, filas, cols - 3).getValues() : [];
+  if (marca) marca('leer');                          // las dos lecturas (todo menos la clave)
   var data = ab.map(function (r, i) { return [r[0], r[1], ''].concat(resto[i] || []); });
   var L = { data: data, enc: (data[0] || []).map(function (h) { return String(h).toUpperCase().trim(); }) };
   L.col = function (n) { return L.enc.indexOf(String(n).toUpperCase()); };
@@ -515,8 +525,8 @@ function _sesionLibro_() {
  *   almacen: si viene, la persona debe tenerlo entre los suyos.
  * El rol ADMIN pasa las dos comprobaciones, como en el resto del WMS.
  */
-function _sesion_(token, permiso, almacen) {
-  var s = _sesionLeer_(token);
+function _sesion_(token, permiso, almacen, pasos) {
+  var s = _sesionLeer_(token, pasos);                // pasos: opcional, solo para medir
   if (!s) throw new Error(SESION_VENCIDA);
   if (s.rol === 'ADMIN') return s;
   if (permiso && s.vistas.indexOf(String(permiso).toLowerCase().trim()) < 0) throw new Error(SESION_SIN_PERMISO);

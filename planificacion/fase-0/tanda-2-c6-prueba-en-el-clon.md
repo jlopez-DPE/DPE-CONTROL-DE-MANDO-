@@ -131,9 +131,10 @@ deja como estaba. Tarda unos 25 segundos. Pega en el chat lo que salga.
   };
   const lineas = [];
   for (let i = 1; i <= 5; i++) {
-    const g = await guardar(i, i), s = g.r.ms || {};
+    const g = await guardar(i, i), s = g.r.ms || {}, p = s.pasos || {};
     lineas.push('guardar ' + i + ': ida y vuelta ' + g.ms + ' ms · en el servidor: sesión ' + (s.sesion === undefined ? '?' : s.sesion) + ' ms + guardar ' + (s.trabajo === undefined ? '?' : s.trabajo) + ' ms' +
       (g.r.falla ? ' · FALLÓ: ' + g.r.falla : g.r.success === false ? ' · no guardó: ' + String(g.r.msg || '').slice(0, 50) : ''));
+    if (Object.keys(p).length) lineas.push('   pasos (ms): ' + Object.keys(p).map((k) => k + ' ' + p[k]).join(' · '));
   }
   if (casilla) { casilla.value = antes; if (typeof calcTotal === 'function') calcTotal(renglon.detalleId); }
   lineas.push('FIN · el renglón quedó como estaba en pantalla · ' + new Date().toLocaleString('es-DO'));
@@ -141,8 +142,13 @@ deja como estaba. Tarda unos 25 segundos. Pega en el chat lo que salga.
 })();
 ```
 
-**Qué debe salir:** cinco renglones «guardar …» y el renglón **FIN**. «sesión» es lo que agrega este cambio; «guardar» es
-lo que ya tardaba antes.
+**Qué debe salir:** cinco renglones «guardar …», cada uno con su renglón de «pasos» (desde la versión 133), y el renglón
+**FIN**. «sesión» es lo que agrega este cambio; «guardar» es lo que ya tardaba antes.
+
+Los pasos, en orden. De la sesión: `cache` (leer la sesión guardada), `abrir` (el libro y la hoja de usuarios), `medidas`
+(cuántas filas y columnas tiene), `leer` (los usuarios, sin la clave), `usuario` (armarlo), `renovar` (guardar la sesión
+6 horas más). Del guardado: `bloqueo` (¿la lleva la mini app?), `encabezados` y `renglones` (las dos hojas de conteos,
+enteras), `escribir` (las dos celdas).
 
 ---
 

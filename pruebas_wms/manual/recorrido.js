@@ -182,13 +182,14 @@ const pausa = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + 
       const leer = "({ salida: window.__salida.join('\\n'), guardados: (window.__guardados || []).slice(), sinSesion: window.__sinSesion.slice() })";
       const desde = edge.consola.length;
       await abrir('conteo_medir', pagina({ usuario: C.usuario, respuestas: C.respuestas, arranque: C.arranque, reposo: 500 },
-        { extra: 'RESPUESTAS.guardarAvanceConteo = function (tok, id, ups) { window.__guardados = (window.__guardados || []).concat([{ id: id, ups: ups }]); return { success: true, ms: { sesion: 11, trabajo: 222 } }; };' }));
+        { extra: 'RESPUESTAS.guardarAvanceConteo = function (tok, id, ups) { window.__guardados = (window.__guardados || []).concat([{ id: id, ups: ups }]); return { success: true, ms: { sesion: 11, trabajo: 222, pasos: { cache: 1, abrir: 2, renglones: 200 } } }; };' }));
       await edge.evaluar(atrapar);
       await edge.evaluar(MEDIR);
       await espera(400);              // el último guardado (dejar el renglón como estaba) no lo espera el texto
       const m = await edge.evaluar(leer), lineas = m.salida.split('\n');
-      prueba('con un conteo abierto: cinco medidas con lo que tardó cada parte, y el FIN', lineas.length === 6 && lineas.slice(0, 5).every((l, i) => new RegExp('^guardar ' + (i + 1) + ': ida y vuelta \\d+ ms · en el servidor: sesión 11 ms \\+ guardar 222 ms$').test(l)) &&
-        /^FIN · el renglón quedó como estaba en pantalla · /.test(lineas[5]), m.salida.slice(0, 300));
+      prueba('con un conteo abierto: cinco medidas con lo que tardó cada parte y sus pasos, y el FIN', lineas.length === 11 &&
+        [0, 1, 2, 3, 4].every((i) => new RegExp('^guardar ' + (i + 1) + ': ida y vuelta \\d+ ms · en el servidor: sesión 11 ms \\+ guardar 222 ms$').test(lineas[2 * i]) && lineas[2 * i + 1] === '   pasos (ms): cache 1 · abrir 2 · renglones 200') &&
+        /^FIN · el renglón quedó como estaba en pantalla · /.test(lineas[10]), m.salida.slice(0, 300));
       prueba('guarda cinco veces el primer renglón y al final lo deja como estaba en pantalla', m.guardados.length === 6 && m.guardados.slice(0, 5).every((g, i) => g.ups[0].detalleId === 'd1' && g.ups[0].cantidad === i + 1 && g.ups[0].total === i + 1) &&
         m.guardados[5].ups[0].detalleId === 'd1' && m.guardados[5].ups[0].cantidad === 12 && m.guardados[5].ups[0].total === 12 && m.sinSesion.length === 0, JSON.stringify(m.guardados.map((g) => g.ups[0])));
       // Pegado donde no hay un conteo abierto, no guarda nada y dice qué hacer.

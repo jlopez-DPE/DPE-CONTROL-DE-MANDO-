@@ -276,13 +276,13 @@ function registrarImpresionConteo(token, conteoId, responsable, usuarioIgnorado)
 }
 
 // Guardar un renglón es lo que más se llama en todo el WMS. La respuesta dice cuánto tardó cada parte en el servidor
-// (ms.sesion: comprobar la sesión; ms.trabajo: guardar), para poder medirlo sin adivinar.
+// (ms.sesion: comprobar la sesión; ms.trabajo: guardar; ms.pasos: cada paso de las dos), para medirlo sin adivinar.
 function guardarAvanceConteo(token, conteoId, updates) {
-  const t0 = Date.now();
-  _sesion_(token);
+  const t0 = Date.now(), pasos = {};
+  _sesion_(token, '', undefined, pasos);
   const t1 = Date.now();
-  const r = guardarAvanceConteo_(conteoId, updates);
-  if (r && typeof r === 'object') r.ms = { sesion: t1 - t0, trabajo: Date.now() - t1 };
+  const r = guardarAvanceConteo_(conteoId, updates, pasos);
+  if (r && typeof r === 'object') r.ms = { sesion: t1 - t0, trabajo: Date.now() - t1, pasos: pasos };
   return r;
 }
 
@@ -603,14 +603,19 @@ function getStocksBatch_(ids, almacenTarget) {
  * ============================================================================
  */
 
-function guardarAvanceConteo_(conteoId, updates) {
+function guardarAvanceConteo_(conteoId, updates, pasos) {
+  // pasos (opcional): se llena con lo que tardó cada parte, en milisegundos. Solo para medir; no cambia lo que se guarda.
+  let t0 = Date.now();
+  const marca = (n) => { if (pasos) { const t = Date.now(); pasos[n] = t - t0; t0 = t; } };
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
+  marca('bloqueo');                                  // ¿es una recepción que lleva la mini app?
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const dataH = shH.getDataRange().getValues();
+  marca('encabezados');                              // leer entera la hoja de encabezados de los conteos
   const key = cleanID_(conteoId);
   const rowHeader = dataH.find(r => cleanID_(r[0]) === key);
-  
+
   if (rowHeader) {
       const estado = String(rowHeader[5]);
       if (estado === 'Finalizado' || estado === 'Cerrado' || estado === 'Cerrado con Ajuste') {
@@ -620,17 +625,19 @@ function guardarAvanceConteo_(conteoId, updates) {
 
   const shD = ss.getSheetByName(SHEET_DETALLE);
   const data = shD.getDataRange().getValues();
+  marca('renglones');                                // leer entera la hoja de renglones de todos los conteos
   const map = {};
-  
+
   for(let i=1; i<data.length; i++) map[String(data[i][0]).trim()] = i + 1;
-  
+
   updates.forEach(u => {
     const row = map[u.detalleId];
-    if(row) { 
-      shD.getRange(row, 10).setValue(u.cantidad); 
-      shD.getRange(row, 13).setValue(u.total); 
+    if(row) {
+      shD.getRange(row, 10).setValue(u.cantidad);
+      shD.getRange(row, 13).setValue(u.total);
     }
   });
+  marca('escribir');                                 // las dos celdas (Google las termina de asentar al acabar la llamada)
   return { success: true };
 }
 

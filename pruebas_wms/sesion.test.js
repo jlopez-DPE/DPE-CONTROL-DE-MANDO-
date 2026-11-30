@@ -165,3 +165,20 @@ test('accesoVerificarSesion sigue contestando igual', () => {
   assert.deepStrictEqual([r.user.id, r.user.name, r.user.rol, r.user.token], ['7', 'Encargado Uno', 'Almacen', t]);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(w.gas.ctx.accesoVerificarSesion('no-es-un-token'))), { success: false });
 });
+
+test('para medir: la sesión dice cuánto tardó cada paso si se lo piden, y sin pedirlo hace lo mismo', () => {
+  const w = wms();
+  const t = w.abrir('7');
+  const pasos = {};
+  const con = plano(w.gas.ctx._sesionLeer_(t, pasos)), sin = w.leer(t);
+  assert.deepStrictEqual(con, sin, 'la sesión es la misma, se mida o no');
+  assert.deepStrictEqual(Object.keys(pasos), ['cache', 'abrir', 'medidas', 'leer', 'usuario', 'renovar'], 'los seis pasos, en su orden');
+  assert.ok(Object.values(pasos).every((n) => Number.isInteger(n) && n >= 0), JSON.stringify(pasos));
+  // Por la puerta también; y una sesión que no existe deja anotado solo el primer paso.
+  const p2 = {};
+  assert.strictEqual(plano(w.gas.ctx._sesion_(t, '', undefined, p2)).id, '7');
+  assert.strictEqual(Object.keys(p2).length, 6);
+  const p3 = {};
+  assert.strictEqual(w.gas.ctx._sesionLeer_('no-existe', p3), null);
+  assert.deepStrictEqual(Object.keys(p3), ['cache']);
+});
