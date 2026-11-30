@@ -1,12 +1,13 @@
 # Fase 0 · Tanda 2 · Bloque C — sesión en las funciones que llama el navegador
 
-**Fecha:** 26/11/2026. **Estado al 30/11/2026:** C1 a C5 probados dentro del clon (versión 131); C6, el conteo, en el
-clon desde las 11:11 a. m. (versión 132), esperando su prueba. Siguen C7 a C11. Es el detalle del bloque C del plan
+**Fecha:** 26/11/2026. **Estado al 30/11/2026, 12:14 p. m.:** C1 a C6 probados dentro del clon; C7, C8 y C10 en el clon
+(versión 134), esperando la prueba de 5 minutos que cierra el bloque. **C9 y C11, aplazados** (el porqué, en
+`tanda-2-plan.md`). Es el detalle del bloque C del plan
 aprobado (`tanda-2-plan.md`): cómo se hace y en qué orden. El mapa sale de `mapa_bloque_c.py`.
 
-**Cómo va la cuenta (30/11/2026, con C6):** de las 80 funciones públicas que nombra alguna página, 63 piden sesión y 17
-no (el Monitor, 13; dos comunes; dos falsas alarmas). Solo una recibe todavía del navegador quién es el usuario
-(`crearCiclicoDesdeConteosCierre`, del Monitor).
+**Cómo va la cuenta (30/11/2026, con C7, C8 y C10):** las 78 funciones públicas que nombra alguna página piden sesión.
+Ninguna recibe del navegador quién es el usuario y ninguna se llama sin el envoltorio. De ellas, 43 reciben el token del
+envoltorio (la lista `WMS_CON_TOKEN`) y 35 todavía «a mano» desde su pantalla (C9).
 
 ## Lo que hay (clon, después de los bloques A y B)
 

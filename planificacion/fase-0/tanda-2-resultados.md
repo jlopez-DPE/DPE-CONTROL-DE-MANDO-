@@ -14,6 +14,8 @@ que va saliendo.
 
 | C6, el conteo · seis partes (`tanda-2-c6-prueba-en-el-clon.md`) | 132 y 133 | **Probado dentro del clon el 30/11/2026** (consola 39 de 39; lo demás, «todo bien.» a las 11:54 a. m.). Queda abierto lo que cuesta la sesión: 0.8 s por llamada |
 
+| C7, C8 y C10, el Monitor y lo común · tres partes (`tanda-2-c7-prueba-en-el-clon.md`) | 134 | Pendiente (en el clon desde el 30/11/2026, 12:14 p. m.) |
+
 **La ronda del bloque B y de C1 a C5 quedó probada dentro del clon el 30/11/2026 a las 10:52 a. m.** De las cinco partes,
 dos dejaron evidencia que se puede volver a mirar (la consola, 54 de 54, y las cifras, 140 de 140); las otras tres
 quedan con la palabra de quien las hizo, que es como se acordó.
@@ -275,3 +277,7 @@ Con esa medida se decide qué recortar; lo que salga se anota aquí debajo.
 los `1` guardados al volver a abrir; la Parte 3: «Tu sesión venció» y el `2` guardado; la Parte 5: finalizar, recuento, ajustar,
 Discrepancias, Ref. SIC y Enviar; la Parte 6: «Ejecuciones» sin rojos que no sean de las pruebas). En el mismo mensaje se le había pedido
 repetir la medida con el texto nuevo (el que imprime los pasos): **eso no llegó**, y se le volvió a pedir.
+
+**30/11/2026, hacia las 11:55 a. m.:** en vez de la medida, quien prueba escribió que no siente avances en el proyecto. Se le
+contestó para qué es esto y dónde va, y se cambió la forma de trabajar: una sola prueba corta por bloque. La medida paso por
+paso ya no se le pide: desde la versión 134 sale con las «Cifras para el cotejo».

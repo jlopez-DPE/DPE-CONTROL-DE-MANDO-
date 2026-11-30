@@ -282,7 +282,7 @@ abrirlo.
 - **Fuera del WMS nadie las llama.** Varios programas del cierre nombran funciones del WMS, pero en sus comentarios (son
   su espejo en Python); la carpeta «16-Recepción y Conteo Cíclicos» es una copia vieja que no se toca.
 
-### Bloque C — C1 a C5 probados dentro del clon el 30/11/2026 (versión 131); C6, el conteo, en el clon desde las 11:11 a. m. (versión 132)
+### Bloque C — las 78 funciones que usan las pantallas piden sesión (30/11/2026, versión 134); C1 a C6 probados dentro del clon; C9 y C11, aplazados
 
 **La versión 130 lleva juntos el bloque B y los pasos C1 a C5.** Antes de subir, el clon tenía exactamente lo de la
 versión 129; después, la versión 130 quedó igual a la carpeta local (83 archivos). Volver atrás: apuntar la V40 a la 129.
@@ -319,6 +319,9 @@ El detalle del bloque (cómo se hace y el orden) está en `tanda-2-bloque-c.md`.
 | C5 | `e4adf98` | Logística: 4 funciones |
 | C4, arreglo | `8583307` | Recepción ya no pide las sucursales antes de que alguien entre (versión 131) |
 | C6 | `f0b89a4` | El conteo: 13 funciones (versión 132) |
+| C6, medir | `88aed3e` | La sesión y el guardado dicen cuánto tarda cada paso (versión 133) |
+| C7, C8 y C10 | `8319b10` | El Monitor (13), las dos listas comunes y las dos falsas alarmas (versión 134) |
+| C9 y C11 | — | **Aplazados** (ver abajo): que el token lo ponga siempre el envoltorio, y borrar la lista |
 
 - **Con C1 a C5, de las 80 funciones que llama el navegador, 50 ya pedían sesión** (eran 35). Faltaban 30: el conteo
   (13), el Monitor (13), dos comunes y las dos falsas alarmas. (Con C6 son 63; ver abajo.)
@@ -365,3 +368,36 @@ Antes de subir, el clon tenía exactamente lo de la versión 131; después, la v
   con el número de un conteo abierto y el identificador de un renglón de uno cerrado, lo escribe. Va con «no editar
   conteos cerrados».
 - **Si el conteo no aparece en la hoja, guarda igual:** la comprobación de «tarea cerrada» solo corre si lo encuentra.
+
+**El paso C6 quedó probado dentro del clon el 30/11/2026** (`tanda-2-resultados.md`): la consola, 39 de 39; lo demás, dicho
+por quien prueba. **Y lo que la medida enseñó:** la sesión agrega unos 0.8 segundos por llamada (entre 0.6 y 1.2), y guardar
+un renglón ya tardaba unos 3 segundos en el servidor. Falta decidir cómo recortar lo de la sesión; los pasos salen con las
+«Cifras para el cotejo» desde la versión 134.
+
+#### C7, C8 y C10 — el Monitor, lo común y las falsas alarmas (30/11/2026; commit `8319b10`; en el clon desde las 12:14 p. m., versión 134)
+
+Antes de subir, el clon tenía exactamente lo de la versión 133; después, la versión 134 quedó igual a la carpeta local
+(83 archivos). Volver atrás: apuntar la V40 a la 133.
+
+- **Con esto, las 78 funciones públicas que nombra alguna página piden sesión.** Ninguna recibe del navegador quién es el
+  usuario y ninguna se llama sin pasar por el envoltorio (`mapa_bloque_c.py`: 0 sin sesión). Eran 80; las dos falsas
+  alarmas (`formatMoney` y `_stripMoney` del servidor) pasaron a ser privadas.
+- **El Monitor (13):** la trazabilidad, las fugas ABC, el buscador del Kárdex, los tres PDF por correo, los seis Excel y
+  «mandar a contar» desde un reporte. Los PDF mandaban un correo a la dirección que dijera el navegador, sin sesión.
+- **«Mandar a contar» queda a nombre de quien tiene la sesión y solo en almacenes de la persona,** como crear un cíclico.
+  Se miró antes en la copia del WMS original del 30/11/2026: de 1,262 conteos, ninguno lo creó alguien que no tuviera
+  ese almacén (915 los creó un ADMIN). La regla no le quita nada a nadie.
+- **Lo común (2):** las listas de líneas y de proveedores, que la página pide al entrar, van por el envoltorio.
+- **Los envíos automáticos** (el seguimiento y el ABC semanal) llaman a los trabajos: no dependen de ninguna sesión.
+- **Pruebas:** 375 de Node, 81 del recorrido de la página y 131 del Centro de mando.
+- **La prueba dentro del clon, una sola para cerrar el bloque:** `tanda-2-c7-prueba-en-el-clon.md` (5 minutos).
+
+#### C9 y C11 — aplazados (decisión mía del 30/11/2026, dicha a quien prueba; falta que la dirección la acepte)
+
+- **Qué son:** que las 35 funciones que ya pedían sesión dejen de recibir el token «a mano» desde cada pantalla (cinco lo
+  reciben de último) y lo ponga siempre el envoltorio; y borrar la lista. Es la decisión 2 de la dirección.
+- **Por qué después:** no cambian la seguridad (esas 35 ya la piden), tocan todas las pantallas (tablero, diferencias,
+  Expediente, IA, Centro de mando, Manual, turnos, usuarios y los reportes) y obligarían a otro recorrido completo dentro
+  del clon. El 30/11 quien prueba dijo que no siente avances: lo que sigue debe acercar a M2 y verse.
+- **Qué propongo en su lugar:** seguir con el bloque E (la hoja de auditoría: quién cambió qué), que M2 necesita y que se
+  ve, y con el D (guardias). C9 y C11 se hacen cuando el recorrido local cubra esas pantallas, sin cargarle la prueba a nadie.
