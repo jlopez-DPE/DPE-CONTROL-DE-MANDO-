@@ -10,7 +10,7 @@ que va saliendo.
 | Bloque B y C1 a C5 · Parte 2, el recorrido | 131 | Dicho por quien prueba: «todo bien» (30/11/2026, 10:13 a. m.). **Falta confirmar qué alcanzó a recorrer** |
 | Bloque B y C1 a C5 · Parte 3, el usuario sale de la sesión | 131 | Pendiente |
 | Bloque B y C1 a C5 · Parte 4, la sesión vencida | 131 | Pendiente |
-| Bloque B y C1 a C5 · Parte 5, cifras y «Ejecuciones» | 131 | Pendiente |
+| Bloque B y C1 a C5 · Parte 5, cifras y «Ejecuciones» | 131 | **Cifras: 140 de 140 cuadran, y la llamada tarda lo mismo** (30/11/2026, 10:26 a. m.). Falta mirar «Ejecuciones» |
 
 ---
 
@@ -116,4 +116,25 @@ quien prueba diga qué recorrió, esta parte no se da por completa.** Se le preg
 
 ### Parte 4 · La sesión vencida no saca a nadie — pendiente
 
-### Parte 5 · Cifras y «Ejecuciones» — pendiente
+### Parte 5 · Cifras y «Ejecuciones» — las cifras, **140 de 140**; «Ejecuciones», pendiente
+
+**Las cifras** («Centro de mando» → «Mantenimiento» → «Cifras para el cotejo»), pegadas en el chat hacia las 10:25 a. m.
+y cotejadas a las 10:26 con `cierre_semanal/cotejo_mando.py`, antes de la vuelta siguiente del cierre:
+
+- **Revisión de las 10:08 (ejecución 4154): 140 cifras, todas cuadran** con la base del cierre, el archivo publicado y la
+  línea base. Es el mismo cotejo de M1 (`planificacion/centro-de-mando/cotejo_m1.md`), ahora con el bloque B dentro: 451
+  funciones cambiaron de nombre y el Centro de mando arma exactamente lo mismo.
+- **El cargador corre con el código nuevo:** un disparador, última corrida a las 10:24:52, con el sobre de un disparador de
+  verdad, señal al día y sin falla. El dato tenía 17 minutos y no salió ninguna banda.
+- **Lo que tarda una llamada, igual que con el bloque A:**
+
+| Medida | Antes de la tanda 2 (26/11, versión 128) | Con el bloque A (26/11, versión 129) | Ahora (versión 131) |
+|---|---|---|---|
+| Llamada vacía, ida y vuelta | 3.3 s | 3.3 a 3.7 s | 3.7 s |
+| Llamada vacía, en el servidor | 0.4 s | 0.7 a 0.8 s | 0.7 s |
+| Portada sin recargar la página | 3.8 a 4.9 s | — | 4.0 y 4.1 s (0.9 y 1.1 s en el servidor) |
+
+Releer los usuarios en cada llamada cuesta unas tres décimas de segundo en el servidor, lo mismo que se midió con el
+bloque A. Las puertas de C1 a C5 no agregan nada que se note. Las cifras llevan montos: no se guardan en el repositorio.
+
+**«Ejecuciones» y el activador huérfano (`motorImportarAutomatico`):** pendientes de quien entra al editor del clon.
