@@ -298,6 +298,94 @@ test('E · _auditar_: lo que escribe una persona no se ejecuta en la hoja, y ace
     [false, false, true, true, true, false, true]);
 });
 
+// ── La hoja de prueba del clon ───────────────────────────────────────────────────────────────────────────────────────
+/** Corre el texto de consola de la hoja de prueba del bloque E contra este servidor, como lo haría el navegador. */
+function correrConsola(w, deLaPagina) {
+  const vm = require('node:vm');
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'planificacion', 'fase-0', 'tanda-2-e-prueba-en-el-clon.md'), 'utf8');
+  const bloque = /```js\r?\n([\s\S]*?)```/.exec(doc);
+  assert.ok(bloque, 'la hoja de prueba trae el texto de la consola');
+  const publicas = w.gas.correr('Object.getOwnPropertyNames(globalThis).filter(function (n) { return typeof globalThis[n] === "function" && !/_$/.test(n); })');
+  const corredor = (ok, mal) => {
+    const o = { withSuccessHandler: (f) => corredor(f, mal), withFailureHandler: (f) => corredor(ok, f) };
+    publicas.forEach((n) => {
+      o[n] = (...args) => setTimeout(() => {
+        try { const r = w.gas.ctx[n](...JSON.parse(JSON.stringify(args))); if (ok) ok(r === undefined ? null : JSON.parse(JSON.stringify(r))); }
+        catch (e) { if (mal) mal(e); }
+      }, 0);
+    });
+    return o;
+  };
+  return new Promise((listo) => {
+    const caja = Object.assign({ console: { log: (t) => listo(String(t)) }, setTimeout, clearTimeout, Date, Promise, google: { script: { run: corredor(null, null) } } }, deLaPagina || {});
+    vm.runInContext(bloque[1], vm.createContext(caja));
+  });
+}
+/** La pantalla del conteo, lo justo para el texto: la primera casilla (con su valor) y la celda del total. */
+function pantallaDelConteo(w, token, conteoId, detalleId, valor, total) {
+  return { currentUser: { token: token }, currentTaskId: conteoId, parseFloat, String, Object, Math,
+    document: { querySelector: () => ({ dataset: { id: detalleId }, value: String(valor) }), getElementById: () => ({ innerText: String(total) }) } };
+}
+
+test('E · el texto de la consola de la hoja de prueba: todo OK contra este servidor, y delata lo que falle', async () => {
+  const w = wms();
+  const t7 = w.entrar('7');
+  w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 2, total: 2.5 }]);
+  const antes = w.auditoria().length;
+  const salida = await correrConsola(w, pantallaDelConteo(w, t7, 'CIC-PRUEBA-101', 'd1', 2, 2.5));
+  const lineas = salida.split('\n');
+  assert.match(lineas[lineas.length - 1], /^FIN · todo OK · /, salida);
+  assert.strictEqual(lineas.filter((l) => /^OK   .* → no existe para el navegador$/.test(l)).length, 5);
+  const guardar = lineas.filter((l) => /^ {5}guardar \d: /.test(l));
+  assert.strictEqual(guardar.length, 5);
+  guardar.forEach((l, i) => assert.match(l, new RegExp('^     guardar ' + (i + 1) + ': guardó · ida y vuelta \\d+ ms · en el servidor: sesión \\d+ ms \\+ guardar \\d+ ms · pasos: .*encabezado \\d+, bloqueo \\d+, ubicar \\d+, candado \\d+, renglon \\d+, escribir \\d+ · filas de auditoría: 1$'), l));
+  assert.ok(lineas.some((l) => /^OK   los cinco guardados pasaron y el renglón quedó como está en pantalla$/.test(l)));
+  assert.ok(lineas.some((l) => /guardar, en el servidor: mediana \d+ ms \(antes de este cambio: unos 3300 ms\)$/.test(l)));
+  assert.strictEqual(lineas.filter((l) => /^OK   .* → lo rechazó$/.test(l)).length, 3);
+  // El renglón quedó como estaba, y en la auditoría quedaron las seis filas del ir y venir, a nombre de quien corrió la consola.
+  assert.deepStrictEqual([w.renglon('d1')[9], w.renglon('d1')[12]], [2, 2.5]);
+  const nuevas = w.auditoria().slice(antes).map((f) => f.slice(1));
+  assert.deepStrictEqual(nuevas.map((f) => [f[0], f[1], f[2], f[3], f[4], f[5], f[6]]), [
+    [7, 'cantidad', 'CIC-PRUEBA-101', 'd1', 'Total_Convertido', 2.5, 3.5], [7, 'cantidad', 'CIC-PRUEBA-101', 'd1', 'Total_Convertido', 3.5, 2.5],
+    [7, 'cantidad', 'CIC-PRUEBA-101', 'd1', 'Total_Convertido', 2.5, 3.5], [7, 'cantidad', 'CIC-PRUEBA-101', 'd1', 'Total_Convertido', 3.5, 2.5],
+    [7, 'cantidad', 'CIC-PRUEBA-101', 'd1', 'Total_Convertido', 2.5, 3.5], [7, 'cantidad', 'CIC-PRUEBA-101', 'd1', 'Total_Convertido', 3.5, 2.5]]);
+  // No imprime nada de lo que el servidor devuelve: ni un mensaje, ni un dato.
+  assert.ok(!/Vuelve a abrir|tiene que ser|Mis Tareas y ábrelo/.test(salida), 'los mensajes del servidor no salen en la consola');
+  // Si el servidor dejara guardar una fórmula o un renglón ajeno, lo dice.
+  const flojo = wms();
+  const tf = flojo.entrar('7');
+  flojo.gas.correr('guardarAvanceConteo = function (token, id, ups) { _sesion_(token); return { success: true, cambios: 1, ms: { sesion: 1, trabajo: 2, pasos: {} } }; };');
+  const mal = await correrConsola(flojo, pantallaDelConteo(flojo, tf, 'CIC-PRUEBA-101', 'd1', 2, 2.5));
+  assert.match(mal, /^MAL  un renglón que no es de este conteo → LO GUARDÓ$/m);
+  assert.match(mal, /^MAL  una cantidad que no es un número → LO GUARDÓ$/m);
+  assert.match(mal, /^MAL  un conteo que no existe → LO GUARDÓ$/m);
+  assert.match(mal, /FIN · 3 MAL · /);
+  // Sin un conteo abierto no guarda nada y dice qué hacer.
+  const sin = await correrConsola(w, { currentUser: { token: t7 }, currentTaskId: null, document: { querySelector: () => null, getElementById: () => null } });
+  assert.match(sin, /^Abre primero el conteo de prueba/);
+});
+
+test('E · un candado dentro de otro: el de dentro no lo suelta, y si algo falla se suelta igual', () => {
+  const w = wms();
+  const h = w.gas.candado.historia;
+  const r = w.c._conCandado_(() => {
+    const dentro = w.c._conCandado_(() => w.gas.candado.tomado);
+    return { dentro: dentro, sigue: w.gas.candado.tomado };
+  });
+  assert.deepStrictEqual(plano(r), { dentro: true, sigue: true }, 'después del de dentro, el de fuera sigue con el candado');
+  assert.deepStrictEqual(h, ['tomar', 'asentar', 'soltar'], 'se tomó y se soltó una sola vez');
+  // Si lo de dentro falla, el candado se suelta y la falla sale.
+  assert.throws(() => w.c._conCandado_(() => { throw new Error('falló al escribir'); }), /falló al escribir/);
+  assert.strictEqual(w.gas.candado.tomado, false);
+  assert.strictEqual(w.c._CANDADO_TOMADO_, 0);
+  assert.strictEqual(w.c._conCandado_(() => 'bien'), 'bien', 'y el siguiente lo toma sin problema');
+  // Ocupado: no corre nada.
+  w.gas.candado.ocupado = true;
+  let corrio = false;
+  assert.deepStrictEqual(plano(w.c._conCandado_(() => { corrio = true; })), { success: false, ocupado: true, msg: OCUPADO });
+  assert.strictEqual(corrio, false);
+});
+
 test('E · el candado y la auditoría no existen para el navegador', () => {
   const w = wms();
   for (const n of ['_conCandado_', '_auditar_', '_auditoriaHoja_', '_auditoriaProteger_', '_auditoriaValor_', '_mismoValor_', '_conteoEncabezado_', '_conteoFila_',

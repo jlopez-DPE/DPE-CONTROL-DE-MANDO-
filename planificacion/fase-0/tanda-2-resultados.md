@@ -15,6 +15,7 @@ que va saliendo.
 | C6, el conteo · seis partes (`tanda-2-c6-prueba-en-el-clon.md`) | 132 y 133 | **Probado dentro del clon el 30/11/2026** (consola 39 de 39; lo demás, «todo bien.» a las 11:54 a. m.). Queda abierto lo que cuesta la sesión: 0.8 s por llamada |
 
 | C7, C8 y C10, el Monitor y lo común (`tanda-2-c7-prueba-en-el-clon.md`) | 134 | **La consola pasó: 49 de 49** (30/11/2026, 12:21 p. m.). De las cinco cosas que se ven y de las cifras no llegó respuesta |
+| Bloque E: guardar rápido, el candado y `WMS_Auditoria` (`tanda-2-e-prueba-en-el-clon.md`) | — | Hecho en esta PC el 30/11/2026; **sin subir**: espera la respuesta por la versión 136 |
 | La sesión cada 30 segundos y el reingreso (`tanda-2-sesion-prueba-en-el-clon.md`) | 136 | Pendiente. La versión 135 (12:51 p. m.) no arrancó en el clon; la 136, con la página aligerada, está desde la 1:59 p. m. |
 
 **La ronda del bloque B y de C1 a C5 quedó probada dentro del clon el 30/11/2026 a las 10:52 a. m.** De las cinco partes,

@@ -26,16 +26,25 @@ var CANDADO_OCUPADO = 'Otra persona está guardando. Intenta de nuevo.';
  * { success: false, ocupado: true, msg }.
  *
  * `escribir` debe ser corto y no llamar a nada que tome el candado por su cuenta (acceso, turnos, usuarios): el candado
- * del script no se anida, y quien lo suelta dentro lo suelta para todos.
+ * del script no se anida, y quien lo suelta dentro lo suelta para todos. Un _conCandado_ dentro de otro sí se puede: el
+ * de dentro corre con el candado que ya tiene la llamada y no lo suelta.
  */
+var _CANDADO_TOMADO_ = 0;      // cuántos _conCandado_ lleva abiertos esta llamada (cada llamada del navegador empieza en cero)
+
 function _conCandado_(escribir) {
+  if (_CANDADO_TOMADO_ > 0) {
+    _CANDADO_TOMADO_++;
+    try { return escribir(); } finally { _CANDADO_TOMADO_--; }
+  }
   var candado = LockService.getScriptLock();
   if (!candado.tryLock(CANDADO_ESPERA_MS)) return { success: false, ocupado: true, msg: CANDADO_OCUPADO };
+  _CANDADO_TOMADO_ = 1;
   try {
     var r = escribir();
     SpreadsheetApp.flush();
     return r;
   } finally {
+    _CANDADO_TOMADO_ = 0;
     candado.releaseLock();
   }
 }

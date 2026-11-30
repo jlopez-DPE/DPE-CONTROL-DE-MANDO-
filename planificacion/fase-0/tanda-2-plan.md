@@ -480,3 +480,67 @@ Antes de subir, el clon tenía exactamente lo de la versión 133; después, la v
   cada bloque agrega código (78 KB entre el 23 y el 30/11). Caminos: (a) que el Monitor se cargue solo al abrirlo (516 KB,
   la mitad de la página); (b) quitar también la sangría y los comentarios de los guiones (unos 185 KB; pide una herramienta
   que entienda JavaScript, porque dentro de una plantilla de texto la sangría sí cuenta); (c) las dos.
+
+### Bloque E — hecho en esta PC el 30/11/2026 (commits `f973cab` y `1a139ea`); sin subir al clon
+
+**No está en el clon.** Sube cuando quien prueba conteste por la versión 136 (si la página carga): así cada versión
+contesta una sola pregunta. La prueba, una sola y de 5 minutos: `tanda-2-e-prueba-en-el-clon.md`.
+
+**1. Guardar un renglón, rápido** (decisión 3 del 30/11):
+
+- Antes leía enteras las dos hojas de conteos (y otra vez los encabezados, y la cola de llegadas) para escribir dos
+  celdas. Ahora lee la columna de los números de conteo, la fila del conteo y las dos columnas que ubican los renglones.
+  En la prueba, con 400 renglones ajenos delante: menos de la quinta parte de las celdas. **Cuánto tarda de verdad, lo
+  dirá la consola de la prueba dentro del clon** (antes: 3.3 s de mediana en el servidor).
+- **El conteo tiene que existir y estar abierto.** Cerrado quiere decir: Finalizado, Cerrado, Cerrado con Ajuste,
+  Cancelado, Cancelado - No Cumplimiento, Exportado ERP, Completado o Ajustado (antes solo miraba los tres primeros, y si
+  el conteo no existía guardaba igual).
+- **El renglón tiene que ser de ese conteo.** Si uno no lo es, o ya no existe, no se escribe ninguno.
+- **Solo números.** Un texto en la cantidad no entra a la hoja (uno que empiece por «=» sería una fórmula).
+- **Solo se escribe lo que cambia.** Un autoguardado con el mismo valor no escribe ni anota nada.
+- Un conteo que no es una recepción ni un recuento no consulta la cola de llegadas: nunca está en ella.
+
+**2. El candado** (`_conCandado_`, en `Auditoria.js`): el del script, 10 segundos; ocupado, la respuesta dice «Otra persona
+está guardando. Intenta de nuevo.» Va **solo alrededor de la escritura y de su fila de auditoría**. Lo lento queda fuera:
+ubicar el conteo y los renglones, el SIC, subir fotos a Drive, los correos, crear el recuento. Dentro se vuelve a leer la
+fila como está en ese instante: el estado del conteo (si lo cerraron mientras se esperaba, no se guarda), el contador de
+recuentos, el estado previo al cancelar, si la hoja ya fue impresa y las fotos que ya tenía la recepción.
+
+**3. `WMS_Auditoria`** (`_auditar_`): `Fecha`, `UsuarioID`, `Accion`, `ConteoID`, `DetalleID`, `Campo`, `Antes`, `Despues`,
+`Motivo`, `CasoID`. Nace sola con el primer cambio, al final del libro, y **protegida**: la editan la cuenta dueña del
+libro y la cuenta con la que corre el WMS (Google no deja quitar a ninguna de las dos); nadie más. No usa ningún permiso
+nuevo del proyecto. Viaja en la copia de cada noche y **el cierre la ignora** (`extraer_wms.py`, `IGNORAR`, en este mismo
+cambio; su banco lo comprueba).
+
+| Acción (`Accion`) | Qué anota |
+|---|---|
+| `cantidad` | Una fila por renglón que cambió: `Total_Convertido`, antes y después (si solo cambió lo digitado, `Conteo_Unidades`) |
+| `imprimir` | `Estado`: de «Abierto» a «Conteo Iniciado» |
+| `finalizar` | `Estado`: a «Finalizado» |
+| `recuento` | `Estado`: a «Cerrado», con la nota «Reenvío n/3: motivo» |
+| `ajuste` | `Estado`: a «Cerrado con Ajuste», con el motivo |
+| `referencia_sic` | `ReferenciaERP_Cierre`, antes y después (si es la misma, nada) |
+| `cancelar` | `Estado`: a «Cancelado», con el motivo |
+| `recepcion_fisica` | Por renglón, lo recibido y lo averiado que cambió; y el transporte en corto (placa, chofer, documentos, cuántas fotos, las dos horas). Las direcciones de las fotos no van |
+| `cierre_compras` | `Estado_Logistica`: a «Exportado ERP», con «documento → entrada del SIC» de cada uno |
+
+**4. La pantalla del conteo avisa si el guardado falla:** reintenta sola a los 2, 5 y 10 segundos (el renglón, en ámbar:
+«Guardando otra vez…»); si no puede, queda en rojo: «Sin guardar · tocar para reintentar», con el porqué. Si el conteo
+está cerrado no insiste. **Con un renglón sin guardar no se deja finalizar.** Un renglón nunca tiene dos guardados en
+camino: si cambia otra vez mientras tanto, al volver sale el último valor.
+
+**Lo que cambia de lo de antes, además de lo pedido (para que la dirección lo sepa):**
+
+- El motivo del ajuste y la referencia del SIC se guardan como texto: lo que escribe una persona no se ejecuta en la hoja.
+- Al imprimir, la foto de las existencias se escribe por tramos de renglones seguidos (las mismas celdas y valores): el
+  candado dura poco aunque el conteo traiga miles de renglones.
+- Si el candado está ocupado al guardar una recepción física, las fotos ya subieron a Drive y quedan sueltas (al
+  reintentar suben otra vez). Es raro; se anota.
+
+**Lo que no entra (no estaba en las nueve acciones):** crear un conteo, agregar un producto a un conteo y exigir que el
+conteo sea de un almacén de la persona. Con `WMS_Auditoria` ya se podrá medir esto último.
+
+**Pruebas:** 418 de Node (20 del bloque E: `pruebas_wms/bloque_e.test.js`, que también corre el texto de consola de la
+hoja de prueba contra el servidor de aquí), 95 del recorrido de la página (9 del autoguardado que falla) y 131 del Centro
+de mando. **La página pesa 1,015,877 bytes:** el aviso del autoguardado sumó 5.9 KB y quedan 24.5 KB hasta donde la
+prueba del peso falla.
