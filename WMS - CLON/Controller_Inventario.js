@@ -287,8 +287,8 @@ function guardarAvanceConteo(token, conteoId, updates) {
 }
 
 function agregarProductoExtraConteo(token, conteoId, prod) {
-  _sesion_(token);
-  return agregarProductoExtraConteo_(conteoId, prod);
+  const s = _sesion_(token);
+  return agregarProductoExtraConteo_(conteoId, prod, s.id);
 }
 
 function calcularDiferencias(token, conteoId) {
@@ -466,20 +466,28 @@ function capturarSnapshotSiNoExiste_(conteoId, usuarioId) {
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
   const shD = ss.getSheetByName(SHEET_DETALLE);
-  
+
   const dataH = shH.getDataRange().getValues();
   const key = cleanID_(conteoId);
   const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === key);
-  
+
   if (rowIdx === -1) return { success: false, msg: "Header no encontrado" };
-  
+
   const rowHeader = dataH[rowIdx];
   const estadoActual = String(rowHeader[5]);
-  const almacenId = String(rowHeader[4]).trim(); 
-  
-  if (estadoActual === 'Conteo Iniciado' || estadoActual === 'Finalizado' || estadoActual === 'Cerrado' || estadoActual === 'Cerrado con Ajuste') {
+  const almacenId = String(rowHeader[4]).trim();
+  const yaImpresa = (estado) => estado === 'Conteo Iniciado' || estado === 'Finalizado' || estado === 'Cerrado' || estado === 'Cerrado con Ajuste';
+
+  if (yaImpresa(estadoActual)) {
       return { success: false, msg: "La hoja ya fue impresa previamente. Acción bloqueada.", isBlocked: true };
   }
+
+  // ¿Quedó a medias una foto anterior? Si otra pantalla la está tomando ahora, se espera. Si murió, se toma ENTERA otra
+  // vez: todo el conteo sale de una sola lectura del SIC, no de dos momentos distintos.
+  const props = PropertiesService.getScriptProperties(), llave = _conteoFotoLlave_(key);
+  const marca = _conteoFotoAMedias_(key);
+  if (marca && Date.now() - marca < CONTEO_FOTO_VIVA_MS) return { success: false, msg: CONTEO_FOTO_EN_CURSO, isBlocked: true };
+  const rehacer = marca !== null;
 
   const dataD = shD.getDataRange().getValues();
   const itemsToUpdate = [];
@@ -487,7 +495,7 @@ function capturarSnapshotSiNoExiste_(conteoId, usuarioId) {
 
   for (let i = 1; i < dataD.length; i++) {
     const valSnap = dataD[i][6];
-    if (cleanID_(dataD[i][1]) === key && (valSnap === "" || valSnap == null)) {
+    if (cleanID_(dataD[i][1]) === key && (rehacer || valSnap === "" || valSnap == null)) {
         let artId = String(dataD[i][2]).replace(/'/g,'');
         if(artId) {
             artIds.push(artId);
@@ -496,33 +504,59 @@ function capturarSnapshotSiNoExiste_(conteoId, usuarioId) {
     }
   }
 
-  // Las existencias y los costos se piden al SIC fuera del candado (es lo lento).
-  const stocks = itemsToUpdate.length > 0 ? getStocksBatch_(artIds, almacenId) : {};
+  // 1. Las existencias y los costos se leen del SIC UNA sola vez, fuera del candado (es lo lento). Si el SIC no contesta,
+  //    no se imprime nada: antes la foto se guardaba en ceros.
+  let stocks = {};
+  if (itemsToUpdate.length > 0) {
+    try { stocks = getStocksBatch_(artIds, almacenId, true); }
+    catch (e) { return { success: false, msg: 'No se pudieron leer las existencias del SIC. No se imprimió nada: intenta de nuevo. (' + e.message + ')' }; }
+  }
 
-  // Bloque E (30/11/2026): la foto de las existencias, el cambio de estado y su fila de auditoría, dentro del candado.
-  // Dentro se vuelve a mirar el estado: si otra persona la imprimió mientras tanto, esta no pisa su foto.
-  const r = _conCandado_(function () {
+  // 2. La marca «a medias», dentro del candado. Desde aquí el conteo no se puede contar ni finalizar hasta que la foto
+  //    quede completa. Dentro se vuelve a mirar: si otra persona la imprimió (o la está imprimiendo), esta no sigue.
+  const empezo = _conCandado_(function () {
     const ahora = _conteoFila_(shH, rowIdx + 1);
     if (ahora.clave !== key) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
-    if (ahora.estado === 'Conteo Iniciado' || ahora.estado === 'Finalizado' || ahora.estado === 'Cerrado' || ahora.estado === 'Cerrado con Ajuste') {
-        return { success: false, msg: "La hoja ya fue impresa previamente. Acción bloqueada.", isBlocked: true };
-    }
-    // Las mismas celdas y los mismos valores que antes, escritos por tramos de renglones seguidos (un conteo general trae miles).
+    if (yaImpresa(ahora.estado)) return { success: false, msg: "La hoja ya fue impresa previamente. Acción bloqueada.", isBlocked: true };
+    const otra = _conteoFotoAMedias_(key);
+    if (otra && otra !== marca && Date.now() - otra < CONTEO_FOTO_VIVA_MS) return { success: false, msg: CONTEO_FOTO_EN_CURSO, isBlocked: true };
+    props.setProperty(llave, String(Date.now()));
+    return { success: true };
+  });
+  if (!empezo.success) return empezo.ocupado ? { success: false, msg: empezo.msg, isBlocked: true, ocupado: true } : empezo;
+
+  try {
+    // 3. Por partes: tramos de renglones seguidos, de 500 en 500. Cada parte queda asentada antes de seguir con la otra.
     let k = 0;
     while (k < itemsToUpdate.length) {
       const inicio = itemsToUpdate[k].rowIndex, valores = [];
-      while (k < itemsToUpdate.length && itemsToUpdate[k].rowIndex === inicio + valores.length) {
+      while (k < itemsToUpdate.length && valores.length < CONTEO_FOTO_PARTE && itemsToUpdate[k].rowIndex === inicio + valores.length) {
         const data = stocks[itemsToUpdate[k].artIdKey];
         valores.push([(data && data.stock !== undefined) ? data.stock : 0, (data && data.costo !== undefined) ? data.costo : 0]);
         k++;
       }
       shD.getRange(inicio, 7, valores.length, 2).setValues(valores);
+      SpreadsheetApp.flush();
     }
-    shH.getRange(rowIdx + 1, 6).setValue('Conteo Iniciado');
-    _auditar_(usuarioId, 'imprimir', { conteoId: ahora.valores[0], campo: 'Estado', antes: ahora.valores[5], despues: 'Conteo Iniciado' });
-    return { success: true, count: itemsToUpdate.length };
-  });
-  return r.ocupado ? { success: false, msg: r.msg, isBlocked: true, ocupado: true } : r;
+
+    // 4. Completa: el estado, quitar la marca y la fila de auditoría, dentro del candado.
+    const r = _conCandado_(function () {
+      const ahora = _conteoFila_(shH, rowIdx + 1);
+      if (ahora.clave !== key) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+      shH.getRange(rowIdx + 1, 6).setValue('Conteo Iniciado');
+      props.deleteProperty(llave);
+      _auditar_(usuarioId, 'imprimir', { conteoId: ahora.valores[0], campo: 'Estado', antes: ahora.valores[5], despues: 'Conteo Iniciado',
+                                         motivo: rehacer ? 'La foto de existencias anterior quedó a medias: se tomó entera otra vez' : '' });
+      return { success: true, count: itemsToUpdate.length };
+    });
+    if (r.success) return r;
+    props.setProperty(llave, '0');       // no se pudo completar: queda a medias, y se puede reimprimir ya
+    return r.ocupado ? { success: false, msg: r.msg, isBlocked: true, ocupado: true } : r;
+  } catch (e) {
+    // Quedó a medias: la marca se queda (como muerta, para poder reimprimir ya) y el conteo no se cuenta hasta entonces.
+    try { props.setProperty(llave, '0'); } catch (e2) {}
+    return { success: false, msg: 'La hoja no terminó de imprimirse y quedó a medias (' + e.message + '). Vuelve a imprimirla.', isBlocked: true };
+  }
 }
 
 function registrarImpresionConteo_(conteoId, responsable, usuarioId) {
@@ -549,7 +583,9 @@ function registrarImpresionConteo_(conteoId, responsable, usuarioId) {
   return { success: true, msg: "Listo" };
 }
 
-function getStocksBatch_(ids, almacenTarget) {
+// estricto (30/11/2026): si el SIC no contesta, la falla sale en vez de devolver vacío. Lo usa la foto de existencias al
+// imprimir: un vacío se guardaba como existencia cero en todos los renglones.
+function getStocksBatch_(ids, almacenTarget, estricto) {
   if (!ids || ids.length === 0) return {};
   const config = getDbConfig_();
   const res = {};
@@ -605,6 +641,7 @@ function getStocksBatch_(ids, almacenTarget) {
     return res;
   } catch (e) {
     Logger.log("Error Stock WS: " + e.message);
+    if (estricto) throw e;
     return {};
   }
 }
@@ -623,6 +660,26 @@ const CONTEO_COLS_RENGLON = 13;         // hasta Total_Convertido: lo que se lee
 
 function _conteoCerrado_(estado) {
   return CONTEO_ESTADOS_CERRADOS.indexOf(String(estado == null ? '' : estado).trim()) >= 0;
+}
+
+// La foto de las existencias que se guarda al imprimir (decisión de la dirección del 30/11/2026): se lee del SIC una sola
+// vez, se escribe por partes y se marca completa al final. Mientras no esté completa, el conteo lleva la marca «a medias»
+// (una propiedad del proyecto, con la hora en que empezó) y no se puede contar ni finalizar hasta reimprimirlo.
+const CONTEO_FOTO_PARTE = 500;                    // renglones por parte
+const CONTEO_FOTO_VIVA_MS = 6 * 60 * 1000;        // lo más que dura una llamada: una marca más vieja es de una foto que murió
+const CONTEO_FOTO_A_MEDIAS = 'La hoja de este conteo quedó a medias al imprimir. Vuelve a imprimirla para poder contar.';
+const CONTEO_FOTO_EN_CURSO = 'La hoja de este conteo se está imprimiendo en otra pantalla. Espera unos minutos y vuelve a intentar.';
+
+function _conteoFotoLlave_(clave) { return 'FOTO_A_MEDIAS_' + clave; }
+
+/**
+ * ¿La foto de las existencias de este conteo quedó a medias? null si no; si sí, la hora (en milisegundos) en que empezó la
+ * que no terminó, o 0 si se sabe que murió. Al completarse la foto, la marca se quita en el mismo candado que pasa el
+ * conteo a «Conteo Iniciado»: un conteo en ese estado nunca la tiene.
+ */
+function _conteoFotoAMedias_(clave) {
+  const v = PropertiesService.getScriptProperties().getProperty(_conteoFotoLlave_(clave));
+  return (v === null || v === undefined) ? null : (Number(v) || 0);
 }
 
 /** Lo que llega de la pantalla como cantidad: un número, o undefined si no vino. null = vino otra cosa (no se guarda). */
@@ -701,7 +758,11 @@ function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
   if (!enc) return { success: false, msg: 'Ese conteo no existe. Vuelve a Mis Tareas y ábrelo de nuevo.' };
   if (_conteoCerrado_(enc.estado)) return { success: false, cerrado: true, msg: "Tarea cerrada. No se pueden guardar cambios." };
   const bloqueoSrv = _conteoBloqueoREC_(conteoId, enc); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
-  marca('bloqueo');                                  // ¿es una recepción que lleva la mini app?
+  // Con la foto de existencias a medias no se cuenta ni se finaliza (la marca solo puede estar si el conteo no ha
+  // llegado a «Conteo Iniciado»: para los que ya están contando no se lee nada).
+  const sinIniciar = enc.estado !== 'Conteo Iniciado';
+  if (sinIniciar && _conteoFotoAMedias_(enc.clave) !== null) return { success: false, fotoAMedias: true, msg: CONTEO_FOTO_A_MEDIAS };
+  marca('bloqueo');                                  // ¿es una recepción que lleva la mini app? ¿quedó la foto a medias?
 
   // Lo que manda la pantalla: por renglón, lo digitado y el total, que son números. Otra cosa no se escribe en la hoja
   // (un texto que empiece por «=» sería una fórmula). Si un renglón viene dos veces, vale lo último.
@@ -741,6 +802,7 @@ function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
     const ahora = _conteoFila_(shH, enc.fila);
     if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
     if (_conteoCerrado_(ahora.estado)) return { success: false, cerrado: true, msg: "Tarea cerrada. No se pueden guardar cambios." };
+    if (sinIniciar && ahora.estado !== 'Conteo Iniciado' && _conteoFotoAMedias_(enc.clave) !== null) return { success: false, fotoAMedias: true, msg: CONTEO_FOTO_A_MEDIAS };
     const renglones = _renglonesAhora_(shD, lineas.map(l => l.fila), CONTEO_COLS_RENGLON);
     const cambios = [];
     for (let k = 0; k < lineas.length; k++) {
@@ -769,32 +831,42 @@ function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
   return r;
 }
 
-function agregarProductoExtraConteo_(conteoId, prod) {
+function agregarProductoExtraConteo_(conteoId, prod, usuarioId) {
+  // Bloque E (decisión de la dirección del 30/11/2026): agregar un producto a un conteo es la décima acción auditada.
+  // El renglón nuevo y su fila de auditoría van dentro del candado, y dentro se mira si el producto ya está: dos personas
+  // que agregan el mismo a la vez no lo duplican.
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
-  
-  const dataH = shH.getDataRange().getValues();
-  const rowHeader = dataH.find(r => cleanID_(r[0]) === cleanID_(conteoId));
-  if (rowHeader) {
-      const estado = String(rowHeader[5]);
-      if (estado !== 'Abierto' && estado !== 'Alta') {
-          return { success: false, msg: "No se pueden agregar items después de imprimir o cerrar." };
-      }
+  const enc = _conteoEncabezado_(shH, conteoId);
+  if (!enc) return { success: false, msg: 'Ese conteo no existe. Vuelve a Mis Tareas y ábrelo de nuevo.' };
+  const abierto = (estado) => estado === 'Abierto' || estado === 'Alta';
+  if (!abierto(enc.estado)) {
+      return { success: false, msg: "No se pueden agregar items después de imprimir o cerrar." };
+  }
+  if (!prod || typeof prod !== 'object' || !String(prod.articuloId == null ? '' : prod.articuloId).trim()) {
+      return { success: false, msg: 'Falta el producto que se quiere agregar.' };
   }
 
   const shD = ss.getSheetByName(SHEET_DETALLE);
   const targetId = String(prod.articuloId).trim();
-  const data = shD.getDataRange().getValues();
-  
-  if(data.some(r => cleanID_(r[1]) === cleanID_(conteoId) && String(r[2]).includes(targetId))) {
-      return { success: false, msg: "El producto ya está en la lista." };
-  }
-  
-  shD.appendRow([
-    Utilities.getUuid(), conteoId, "'" + targetId, prod.descripcion, prod.umb || 'UNIDAD', 
-    0, '', '', '', '', 0, 'Extra Manual', '', 1, 0, '[]'
-  ]);
-  return { success: true, msg: "Producto agregado." };
+  return _conCandado_(function () {
+    const ahora = _conteoFila_(shH, enc.fila);
+    if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    if (!abierto(ahora.estado)) return { success: false, msg: "No se pueden agregar items después de imprimir o cerrar." };
+    // ¿Ya está en la lista? Las dos columnas que lo dicen (el conteo y el artículo) de todos los renglones.
+    const filas = shD.getLastRow();
+    const bc = filas > 1 ? shD.getRange(2, 2, filas - 1, 2).getValues() : [];
+    if (bc.some(r => cleanID_(r[0]) === enc.clave && String(r[1]).includes(targetId))) {
+        return { success: false, msg: "El producto ya está en la lista." };
+    }
+    const detalleId = Utilities.getUuid();
+    shD.appendRow([
+      detalleId, ahora.valores[0], "'" + targetId, _auditoriaValor_(prod.descripcion), _auditoriaValor_(prod.umb || 'UNIDAD'),
+      0, '', '', '', '', 0, 'Extra Manual', '', 1, 0, '[]'
+    ]);
+    _auditar_(usuarioId, 'agregar_producto', { conteoId: ahora.valores[0], detalleId: detalleId, campo: 'ArticuloID', antes: '', despues: targetId, motivo: 'Extra Manual' });
+    return { success: true, msg: "Producto agregado." };
+  });
 }
 
 function calcularDiferencias_(conteoId) {
@@ -1023,6 +1095,7 @@ function cancelarConteo_(conteoId, motivo, uid) {
     shH.getRange(enc.fila, 9).setValue(new Date());
     shH.getRange(enc.fila, 10).setValue('CANCELADO [' + ts + ']: ' + (motivo || 'Sin motivo') + ' (Estado previo: ' + estadoAnterior + ')');
     _auditar_(uid, 'cancelar', { conteoId: ahora.valores[0], campo: 'Estado', antes: ahora.valores[5], despues: 'Cancelado', motivo: motivo || 'Sin motivo' });
+    PropertiesService.getScriptProperties().deleteProperty(_conteoFotoLlave_(enc.clave));      // si tenía la foto a medias, ya no importa
     return { success: true, msg: "Conteo " + conteoId + " cancelado exitosamente." };
   });
   if (r.success) Logger.log('⚠️ Conteo ' + conteoId + ' CANCELADO por UID=' + uid + '. Motivo: ' + motivo);

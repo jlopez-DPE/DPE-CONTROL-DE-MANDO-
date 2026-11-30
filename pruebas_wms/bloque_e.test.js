@@ -29,6 +29,7 @@ const HISTORIAL = ['Fecha Registro', 'Conteo ID', 'Referencia', 'Proveedor', 'Al
   'Hora Llegada', 'Hora Salida', 'Documentos', 'Total Esperado', 'Total Recibido', 'Diferencia Global', 'Total Averías', 'URLs Fotos'];
 const AUDITORIA = ['Fecha', 'UsuarioID', 'Accion', 'ConteoID', 'DetalleID', 'Campo', 'Antes', 'Despues', 'Motivo', 'CasoID'];
 const OCUPADO = 'Otra persona está guardando. Intenta de nuevo.';
+const MARCA_202 = 'FOTO_A_MEDIAS_CIC-PRUEBA-202';      // la marca «foto a medias» del conteo de prueba del 202 (propiedad del proyecto)
 const RELLENO = 400;      // renglones de otros conteos, delante de los de la prueba: la hoja de verdad tiene miles
 
 /** Un WMS de prueba: tres conteos abiertos (uno es una recepción) y una hoja de renglones con muchos renglones ajenos. */
@@ -389,7 +390,7 @@ test('E · un candado dentro de otro: el de dentro no lo suelta, y si algo falla
 test('E · el candado y la auditoría no existen para el navegador', () => {
   const w = wms();
   for (const n of ['_conCandado_', '_auditar_', '_auditoriaHoja_', '_auditoriaProteger_', '_auditoriaValor_', '_mismoValor_', '_conteoEncabezado_', '_conteoFila_',
-    '_conteoBloqueoREC_', '_conteoCerrado_', '_conteoNumero_']) {
+    '_conteoBloqueoREC_', '_conteoCerrado_', '_conteoNumero_', '_conteoFotoLlave_', '_conteoFotoAMedias_', '_renglonesAhora_']) {
     assert.strictEqual(typeof w.c[n], 'function', n + ' existe');
     assert.match(n, /_$/, n + ' termina en «_»: Apps Script no se la ofrece al navegador');
   }
@@ -414,20 +415,34 @@ function ocupadoNoEscribe(w, llamar) {
   assert.strictEqual(w.foto(), antes, 'no escribió nada');
 }
 
-test('E · imprimir: la foto de las existencias, el estado y su fila de auditoría, con el candado', () => {
+test('E · imprimir: las existencias se leen una vez, se escriben por partes y se marcan completas al final', () => {
   const w = wms();
   const t9 = w.entrar('9');
+  w.c._auditoriaHoja_();
+  let lecturasSic = 0;
+  const sic = w.gas.sql;
+  w.gas.sql = (sql) => { if (/Stock101_102/.test(sql)) lecturasSic++; return sic(sql); };
   ocupadoNoEscribe(w, () => w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x'));
+  assert.strictEqual(w.gas.props.has(MARCA_202), false, 'con el candado ocupado ni la marca queda');
+  lecturasSic = 0;
   w.limpiar();
   const r = plano(w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x'));
   assert.strictEqual(r.success, true, JSON.stringify(r));
-  // Las existencias y el costo del almacén 202, en cada renglón del conteo (los dos tramos), y nada en el renglón ajeno del medio.
+  assert.strictEqual(lecturasSic, 1, 'las existencias se leyeron del SIC una sola vez');
+  // Las existencias y el costo del almacén 202, en cada renglón del conteo, y nada en el renglón ajeno del medio.
   assert.deepStrictEqual([w.renglon('e1').slice(6, 8), w.renglon('e2').slice(6, 8), w.renglon('e3').slice(6, 8)].map((x) => Array.from(x)), [[7, 25], [3, 30], [0, 0]]);
   assert.deepStrictEqual(Array.from(w.renglon('r1').slice(6, 8)), ['', ''], 'el renglón de otra tarea, entre los dos tramos, no se tocó');
   assert.strictEqual(w.encabezado('CIC-PRUEBA-202')[5], 'Conteo Iniciado');
   assert.deepStrictEqual(ultima(w), [9, 'imprimir', 'CIC-PRUEBA-202', '', 'Estado', 'Abierto', 'Conteo Iniciado', '', '']);
-  const e = escrito(w, HOJAS);
-  assert.ok(e.conCandado && e.cuantas >= 4, 'todo con el candado: ' + JSON.stringify(e));
+  // Por partes: cada tramo de renglones seguidos es una escritura, fuera del candado y asentada antes de la siguiente.
+  const partes = w.gas.escrituras.filter((e) => e.hoja === 'WMS_Conteos_Detalle');
+  assert.deepStrictEqual(partes.map((e) => [e.columna, e.filas, e.conCandado]), [[7, 1, false], [7, 2, false]]);
+  // El estado y la fila de auditoría, al final y con el candado. Y la marca «a medias», puesta al empezar y quitada al completar.
+  const final = w.gas.escrituras.filter((e) => e.hoja !== 'WMS_Conteos_Detalle');
+  assert.ok(final.length === 2 && final.every((e) => e.conCandado), JSON.stringify(final));
+  assert.deepStrictEqual(w.gas.candado.historia, ['tomar', 'asentar', 'soltar', 'asentar', 'asentar', 'tomar', 'asentar', 'soltar'],
+    'candado para la marca; las dos partes, cada una asentada; candado para completar');
+  assert.strictEqual(w.gas.props.has(MARCA_202), false, 'completa: sin marca');
   assert.strictEqual(w.gas.candado.tomado, false);
   // Otra vez: ya fue impresa (como antes).
   const otra = plano(w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x'));
@@ -439,6 +454,126 @@ test('E · imprimir: la foto de las existencias, el estado y su fila de auditor�
   assert.strictEqual(dos.success, false); assert.match(dos.msg, /ya fue impresa/);
   assert.strictEqual(w2.renglon('e1')[6], 99, 'la foto de la primera sigue ahí');
   assert.deepStrictEqual(w2.auditoria(), []);
+  assert.strictEqual(w2.gas.props.has(MARCA_202), false);
+});
+
+test('E · un conteo grande se escribe de 500 en 500 renglones', () => {
+  const w = wms();
+  const det = w.gas.hojas.get('WMS_Conteos_Detalle');
+  w.gas.hojas.get('WMS_Conteos_Header').appendRow(['CIC-GRANDE-101', '2026-11-30 08:00:00', 'Inventario General', 'Conteo general de prueba', '101', 'Abierto', '7', 'Alta', '', '', '', '', '', '', '', '', '']);
+  for (let i = 0; i < 1200; i++) det.appendRow(['g' + i, 'CIC-GRANDE-101', "'G" + i, 'Producto de prueba', 'CAJAS', 0, '', '', '', '', 0, '', '', 1, 0, '[]', '']);
+  w.limpiar();
+  const r = plano(w.c.registrarImpresionConteo(w.entrar('7'), 'CIC-GRANDE-101', 'Pedro', 'x'));
+  assert.strictEqual(r.success, true, JSON.stringify(r));
+  assert.deepStrictEqual(w.gas.escrituras.filter((e) => e.hoja === 'WMS_Conteos_Detalle').map((e) => e.filas), [500, 500, 200]);
+  assert.ok(det.v.filter((f) => f[1] === 'CIC-GRANDE-101').every((f) => f[6] === 0 && f[7] === 0), 'los 1,200 con su foto');
+  assert.strictEqual(w.gas.correr('CONTEO_FOTO_PARTE'), 500);
+});
+
+test('E · si la foto queda a medias, el conteo no se puede contar ni finalizar hasta reimprimirlo', () => {
+  const w = wms();
+  const t9 = w.entrar('9');
+  w.gas.hojas.get('WMS_Conteos_Detalle').fallarEnLaEscritura = 2;          // la segunda parte no se escribe: la hoja se cae a mitad
+  const mal = plano(w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x'));
+  assert.strictEqual(mal.success, false); assert.match(mal.msg, /quedó a medias/);
+  assert.deepStrictEqual([w.renglon('e1')[6], w.renglon('e2')[6], w.renglon('e3')[6], w.encabezado('CIC-PRUEBA-202')[5]], [7, '', '', 'Abierto'],
+    'un renglón con foto, dos sin ella, y el conteo sigue «Abierto»');
+  assert.strictEqual(w.gas.props.get(MARCA_202), '0', 'queda la marca «a medias»');
+  assert.deepStrictEqual(w.auditoria(), [], 'sin fila de auditoría: no se imprimió');
+  assert.strictEqual(w.gas.candado.tomado, false);
+  // No se puede contar...
+  const antes = w.foto();
+  const guardar = plano(w.c.guardarAvanceConteo(t9, 'CIC-PRUEBA-202', [{ detalleId: 'e1', cantidad: 5, total: 5 }]));
+  assert.deepStrictEqual([guardar.success, guardar.fotoAMedias], [false, true], JSON.stringify(guardar));
+  assert.match(guardar.msg, /quedó a medias al imprimir\. Vuelve a imprimirla/);
+  // ...ni finalizar.
+  const fin = plano(w.c.guardarYFinalizar(t9, 'CIC-PRUEBA-202', [], 'Cierre Usuario', 'x'));
+  assert.strictEqual(fin.success, false); assert.match(fin.msg, /quedó a medias al imprimir/);
+  assert.strictEqual(w.foto(), antes, 'ni el guardado ni el finalizar escribieron nada');
+  // Los demás conteos se siguen contando.
+  assert.strictEqual(w.c.guardarAvanceConteo(w.entrar('7'), 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 1, total: 1 }]).success, true);
+  // Reimprimir: la foto se toma ENTERA otra vez, de una sola lectura (el SIC cambió entretanto: del producto A1 ya no hay 7 sino 9).
+  w.gas.sql = (sql) => (/Stock101_102/.test(sql) ? [
+    { MasterArticuloID: 'A1', Stock101_102: 10, Stock202: 9, Stock203: 0, CostoConsolidado: 26 },
+    { MasterArticuloID: 'A2', Stock101_102: 4, Stock202: 3, Stock203: 0, CostoConsolidado: 30 }] : []);
+  const bien = plano(w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x'));
+  assert.strictEqual(bien.success, true, JSON.stringify(bien));
+  assert.deepStrictEqual([w.renglon('e1').slice(6, 8), w.renglon('e2').slice(6, 8), w.renglon('e3').slice(6, 8)].map((x) => Array.from(x)), [[9, 26], [3, 30], [0, 0]],
+    'el renglón que ya tenía la foto vieja toma la nueva: todo el conteo es de la misma lectura');
+  assert.strictEqual(w.encabezado('CIC-PRUEBA-202')[5], 'Conteo Iniciado');
+  assert.strictEqual(w.gas.props.has(MARCA_202), false);
+  assert.deepStrictEqual(ultima(w), [9, 'imprimir', 'CIC-PRUEBA-202', '', 'Estado', 'Abierto', 'Conteo Iniciado', 'La foto de existencias anterior quedó a medias: se tomó entera otra vez', '']);
+  // Y ya se puede contar.
+  assert.strictEqual(w.c.guardarAvanceConteo(t9, 'CIC-PRUEBA-202', [{ detalleId: 'e1', cantidad: 5, total: 5 }]).success, true);
+});
+
+test('E · la foto: si otra pantalla la está tomando se espera; si el SIC no contesta no se imprime nada; cancelar quita la marca', () => {
+  const w = wms();
+  const t9 = w.entrar('9');
+  // Otra pantalla empezó hace un momento.
+  w.gas.props.set(MARCA_202, String(Date.now()));
+  const antes = w.foto();
+  const enCurso = plano(w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x'));
+  assert.strictEqual(enCurso.success, false); assert.match(enCurso.msg, /se está imprimiendo en otra pantalla/);
+  assert.strictEqual(w.foto(), antes);
+  // Una marca de hace más de seis minutos es de una foto que murió: se reimprime.
+  w.gas.props.set(MARCA_202, String(Date.now() - 7 * 60 * 1000));
+  assert.strictEqual(w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x').success, true);
+  assert.strictEqual(w.gas.props.has(MARCA_202), false);
+  // El SIC no contesta: antes la foto se guardaba en ceros. Ahora no se imprime nada.
+  const w2 = wms();
+  w2.gas.sql = (sql) => { if (/Stock101_102/.test(sql)) throw new Error('el SIC no contesta'); return []; };
+  const antes2 = w2.foto();
+  const sinSic = plano(w2.c.registrarImpresionConteo(w2.entrar('9'), 'CIC-PRUEBA-202', 'Pedro', 'x'));
+  assert.strictEqual(sinSic.success, false); assert.match(sinSic.msg, /No se pudieron leer las existencias del SIC/);
+  assert.strictEqual(w2.foto(), antes2, 'nada escrito');
+  assert.deepStrictEqual([w2.gas.props.has(MARCA_202), w2.encabezado('CIC-PRUEBA-202')[5], w2.gas.candado.historia.length], [false, 'Abierto', 0], 'ni marca, ni estado, ni candado');
+  // Cancelar un conteo con la foto a medias quita la marca.
+  const w3 = wms();
+  w3.gas.props.set(MARCA_202, '0');
+  assert.strictEqual(w3.c.cancelarConteo(w3.entrar('1'), 'CIC-PRUEBA-202', 'prueba', 'x').success, true);
+  assert.strictEqual(w3.gas.props.has(MARCA_202), false);
+});
+
+test('E · agregar un producto a un conteo: la décima acción auditada, con candado y sin duplicar', () => {
+  const w = wms();
+  const t9 = w.entrar('9');
+  w.c._auditoriaHoja_();
+  const det = w.gas.hojas.get('WMS_Conteos_Detalle');
+  const prod = { articuloId: 'A9', descripcion: '=PELIGRO()', umb: 'CAJAS' };
+  ocupadoNoEscribe(w, () => w.c.agregarProductoExtraConteo(t9, 'CIC-PRUEBA-202', prod));
+  w.limpiar();
+  const r = plano(w.c.agregarProductoExtraConteo(t9, 'CIC-PRUEBA-202', prod));
+  assert.deepStrictEqual(r, { success: true, msg: 'Producto agregado.' });
+  const nuevo = det.v.find((f) => f[1] === 'CIC-PRUEBA-202' && f[2] === 'A9');
+  assert.ok(nuevo, 'el renglón nuevo');
+  assert.deepStrictEqual(Array.from(nuevo).slice(1, 16), ['CIC-PRUEBA-202', 'A9', '=PELIGRO()', 'CAJAS', 0, '', '', '', '', 0, 'Extra Manual', '', 1, 0, '[]'],
+    'como antes; la descripción, como texto (en la hoja de verdad, con apóstrofo delante)');
+  assert.deepStrictEqual(ultima(w), [9, 'agregar_producto', 'CIC-PRUEBA-202', nuevo[0], 'ArticuloID', '', 'A9', 'Extra Manual', '']);
+  assert.deepStrictEqual(escrito(w, HOJAS), { cuantas: 2, conCandado: true, hojas: ['WMS_Auditoria', 'WMS_Conteos_Detalle'] });
+  // El mismo otra vez: ya está, y no se anota nada.
+  const n = w.auditoria().length;
+  const otra = plano(w.c.agregarProductoExtraConteo(t9, 'CIC-PRUEBA-202', prod));
+  assert.strictEqual(otra.success, false); assert.match(otra.msg, /ya está en la lista/);
+  assert.strictEqual(w.auditoria().length, n);
+  // Dos personas agregan el mismo a la vez: la segunda lo ve dentro del candado y no lo duplica.
+  const w2 = wms();
+  const det2 = w2.gas.hojas.get('WMS_Conteos_Detalle');
+  w2.gas.candado.alTomar = () => { det2.appendRow(['otro', 'CIC-PRUEBA-202', "'A9", 'Extra de otra persona', 'CAJAS', 0, '', '', '', '', 0, 'Extra Manual', '', 1, 0, '[]']); };
+  const dos = plano(w2.c.agregarProductoExtraConteo(w2.entrar('9'), 'CIC-PRUEBA-202', prod));
+  assert.strictEqual(dos.success, false); assert.match(dos.msg, /ya está en la lista/);
+  assert.strictEqual(det2.v.filter((f) => f[1] === 'CIC-PRUEBA-202' && f[2] === 'A9').length, 1);
+  // Después de imprimir no se agrega; a un conteo que no existe, tampoco; y sin producto, menos.
+  const impreso = plano(w.c.agregarProductoExtraConteo(w.entrar('7'), 'CIC-PRUEBA-101', { articuloId: 'A8', descripcion: 'x' }));
+  assert.strictEqual(impreso.success, false); assert.match(impreso.msg, /después de imprimir o cerrar/);
+  const noExiste = plano(w.c.agregarProductoExtraConteo(t9, 'CIC-NO-EXISTE', prod));
+  assert.strictEqual(noExiste.success, false); assert.match(noExiste.msg, /no existe/);
+  for (const sin of [null, {}, { articuloId: '  ' }, 'A9']) assert.strictEqual(w.c.agregarProductoExtraConteo(t9, 'CIC-PRUEBA-202', sin).success, false, JSON.stringify(sin));
+  // Lo cierran mientras esta llamada esperaba el candado: no se agrega.
+  const w3 = wms();
+  w3.gas.candado.alTomar = () => { w3.encabezado('CIC-PRUEBA-202')[5] = 'Conteo Iniciado'; };
+  const tarde = plano(w3.c.agregarProductoExtraConteo(w3.entrar('9'), 'CIC-PRUEBA-202', prod));
+  assert.strictEqual(tarde.success, false); assert.match(tarde.msg, /después de imprimir o cerrar/);
 });
 
 test('E · finalizar: el estado y su fila de auditoría, con el candado; con diferencias no cambia nada', () => {

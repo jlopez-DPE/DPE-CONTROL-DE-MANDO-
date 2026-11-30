@@ -318,7 +318,7 @@ test('C6 · el conteo: con sesión, cada puerta le pasa al trabajo lo de antes, 
     ['getHeaderInfoRapido', 'CIC-PRUEBA-101'],
     ['guardarAvanceConteo', 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 9, total: 9 }]],
     ['registrarImpresionConteo', 'CIC-PRUEBA-101', 'Pedro', '7'],
-    ['agregarProductoExtraConteo', 'CIC-PRUEBA-101', { articuloId: 'A9', descripcion: 'Extra de prueba' }],
+    ['agregarProductoExtraConteo', 'CIC-PRUEBA-101', { articuloId: 'A9', descripcion: 'Extra de prueba' }, '7'],     // con el usuario, para la auditoría (bloque E)
     ['calcularDiferencias', 'CIC-PRUEBA-101'],
     ['guardarYFinalizar', 'CIC-PRUEBA-101', [], 'Cierre Usuario', '7'],
     ['cerrarConRecuento', 'CIC-PRUEBA-101', 'Decisión Usuario', '7', [{ articuloId: 'A1' }]],

@@ -45,6 +45,8 @@ class Rango {
   getDisplayValues() { return this.getValues().map((r) => r.map((v) => (Object.prototype.toString.call(v) === '[object Date]' ? v.toISOString() : String(v)))); }
   getValue() { return this.getValues()[0][0]; }
   setValues(vals) {
+    // hoja.fallarEnLaEscritura = n: la escritura número n de esta hoja (contando desde ahora) falla, como una hoja que se cae a mitad.
+    if (this.hoja.fallarEnLaEscritura && --this.hoja.fallarEnLaEscritura === 0) throw new Error('falló la hoja al escribir (prueba)');
     // Como Sheets: no se puede escribir más allá de las columnas que tiene la hoja (solo si la prueba le puso un ancho: maxCols).
     if (this.hoja.maxCols && this.c - 1 + Math.max(...vals.map((f) => f.length)) > this.hoja.maxCols) {
       throw new Error('Las coordenadas del intervalo están fuera de las dimensiones de la hoja.');
