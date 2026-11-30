@@ -353,7 +353,8 @@ def vuelta_completa(a, log, inicio=None, tope_carga=None):
         raise Atascada("La carga", {"carga": NO_TERMINO})
     # R00: si una fuente no esta fresca y entera, no se juzga con ella.
     salud = _correr("salud", ["salud.py"], log)
-    reglas = None if salud[0] == 2 else _correr("reglas", ["reglas.py", "--semanas", "5" if a.dia else "1"], log)
+    # La vuelta del cierre mira cinco semanas y, al final, revalora todo lo abierto (direccion, 30/11/2026).
+    reglas = None if salud[0] == 2 else _correr("reglas", ["reglas.py", "--semanas"] + (["5", "--revalorar"] if a.dia else ["1"]), log)
     pasos["carga"], pasos["salud"] = carga[0], salud[0]
     if reglas is not None:
         pasos["reglas"] = reglas[0]

@@ -192,6 +192,53 @@ with B.conexion(autocommit=False) as con:
     b2 = cur.execute("SELECT rd_impacto, costo_unitario, hallazgo_id, estado FROM aud.hallazgo WHERE hallazgo_id = ?", b[2]).fetchone()
     debe(abs(float(a2[0]) - round(3 * leidos[art_c], 2)) < 0.01 and a2[3] == "Abierta", "el abierto, al volver a verlo, toma el costo nuevo: %s" % a2[0])
     debe(float(b2[0]) == float(b[0]) and float(b2[1]) == float(b[1]) and b2[3] == "Cerrada", "el cerrado guarda el monto con que se cerro: %s" % b2[0])
+    # 30/11/2026 (direccion): «la vuelta de las 6:10 p. m. revalora todo lo abierto. Un evento solo cuando el valor cambia.
+    # Un caso que ya tiene firma no cambia de valor». Todo esto va dentro de un punto de guardado que se deshace: revalorar
+    # mira la base entera, y lo que sigue del banco la mide como estaba.
+    print("\n-- revalorar_abiertos: todo lo abierto, un evento solo si cambia, y lo firmado no se toca --")
+    cur.execute("SAVE TRANSACTION banco_revalorar")
+    costo_antes_del_cambio = leidos[art_c]
+    fila = lambda hid: cur.execute("SELECT rd_impacto, costo_unitario, estado FROM aud.hallazgo WHERE hallazgo_id = ?", hid).fetchone()   # noqa: E731
+    revaloras = lambda hid: cur.execute("SELECT COUNT(*) FROM aud.hallazgo_evento WHERE hallazgo_id = ? AND accion = 'revalora'", hid).fetchone()[0]   # noqa: E731
+    c_ = nace("BANCO-VALORAC-C", diferencia=-3.0)                    # abierto; nadie lo vuelve a ver
+    d_ = nace("BANCO-VALORAC-D", diferencia=-2.0)                    # abierto y con firma
+    e_ = nace("BANCO-VALORAC-E", diferencia=-3.0, rd_impacto=999.99) # trae el monto de su regla: no depende del costo
+    cur.execute("UPDATE aud.hallazgo SET es_heredado = 1 WHERE hallazgo_id = ?", c_[2])       # heredado: tambien es «lo abierto»
+    cur.execute("""INSERT INTO aud.hallazgo_evento (hallazgo_id, ts, usuario, accion, estado_antes, estado_despues, detalle)
+                   VALUES (?, ?, 'banco', 'firma', 'Abierta', 'Abierta', 'banco: una firma')""", d_[2], dt.datetime.now().replace(microsecond=0))
+    leidos[art_c] = round(real[art_c] + 40, 4)                       # el costo del maestro cambia
+    C.cargar_costos(cur, leidos)
+    R._CACHE.clear()
+    r1 = R.revalorar_abiertos(cur)
+    c2, d2, e2, bb = fila(c_[2]), fila(d_[2]), fila(e_[2]), fila(b[2])
+    debe(abs(float(c2[0]) - round(3 * leidos[art_c], 2)) < 0.01 and abs(float(c2[1]) - leidos[art_c]) < 0.0001 and revaloras(c_[2]) == 1,
+         "un abierto que ninguna regla volvio a ver (y heredado) toma el costo de hoy, con UN evento «revalora»: de %s a %s" % (c_[0], c2[0]))
+    det = cur.execute("SELECT detalle, usuario, estado_antes, estado_despues FROM aud.hallazgo_evento WHERE hallazgo_id = ? AND accion = 'revalora'", c_[2]).fetchone()
+    debe(("de RD$ %.2f" % float(c_[0])) in det[0] and ("a RD$ %.2f" % float(c2[0])) in det[0] and det[1] == "motor" and det[2] == det[3] == "Abierta",
+         "el evento dice el antes y el despues, y no cambia el estado")
+    debe(float(d2[0]) == float(d_[0]) and float(d2[1]) == float(d_[1]) and revaloras(d_[2]) == 0 and r1["con_firma"] >= 1,
+         "el que tiene firma no cambia de valor ni deja evento, y se cuenta aparte (%d)" % r1["con_firma"])
+    debe(float(e2[0]) == 999.99 and revaloras(e_[2]) == 0, "el que trae el monto de su regla no depende del costo: se queda en 999.99")
+    debe(float(bb[0]) == float(b[0]) and bb[2] == "Cerrada" and revaloras(b[2]) == 0, "el cerrado sigue con el monto con que se cerro")
+    debe(r1["revalorados"] >= 1 and r1["mirados"] >= 3, "la cuenta: %d abiertos mirados, %d revalorados (RD$ %s -> RD$ %s)"
+         % (r1["mirados"], r1["revalorados"], format(r1["rd_antes"], ",.2f"), format(r1["rd_despues"], ",.2f")))
+    r2 = R.revalorar_abiertos(cur)
+    debe(r2["revalorados"] == 0 and revaloras(c_[2]) == 1, "otra vez, sin que cambie ningun costo: nada se revalora y no hay evento nuevo")
+    d3 = nace("BANCO-VALORAC-D", diferencia=-2.0)                    # la regla vuelve a ver el caso firmado
+    debe(float(d3[0]) == float(d_[0]) and float(d3[1]) == float(d_[1]) and d3[3] == "Abierta",
+         "la regla que vuelve a ver un caso con firma tampoco le cambia el monto: %s" % d3[0])
+    c3 = nace("BANCO-VALORAC-C", diferencia=-3.0)                    # y al que no tiene firma lo deja al costo de hoy, como siempre
+    debe(abs(float(c3[0]) - round(3 * leidos[art_c], 2)) < 0.01, "y al que no tiene firma lo deja al costo de hoy")
+    cur.execute("UPDATE aud.hallazgo SET estado = 'Cerrada' WHERE hallazgo_id = ?", d_[2])
+    d4 = nace("BANCO-VALORAC-D", diferencia=-2.0)                    # cerrado y vuelve a aparecer: se reabre y se valora de nuevo
+    debe(d4[3] == "Reabierta" and abs(float(d4[0]) - round(2 * leidos[art_c], 2)) < 0.01,
+         "un caso firmado que se cerro y vuelve a aparecer se reabre y se valora de nuevo: %s" % d4[0])
+    cur.execute("ROLLBACK TRANSACTION banco_revalorar")
+    leidos[art_c] = costo_antes_del_cambio
+    R._CACHE.clear()
+    debe(cur.execute("SELECT COUNT(*) FROM aud.hallazgo WHERE documento_erp IN ('BANCO-VALORAC-C', 'BANCO-VALORAC-D', 'BANCO-VALORAC-E')").fetchone()[0] == 0
+         and abs(float(fila(a[2])[1]) - leidos[art_c]) < 0.0001, "y esta parte del banco se deshace entera: la base queda como estaba antes de ella")
+
     cur.execute("DELETE FROM aud.hallazgo_evento WHERE hallazgo_id IN (?, ?)", a[2], b[2])
     cur.execute("DELETE FROM aud.hallazgo WHERE hallazgo_id IN (?, ?)", a[2], b[2])
 

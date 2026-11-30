@@ -484,7 +484,7 @@ try:
          "la vuelta completa sigue igual que antes, con el Centro de mando (25/11) después de las reglas")
     del corridos[:]
     C.vuelta_completa(Args(dia=True), None)
-    debe([c[1] for c in corridos][2:] == [["reglas.py", "--semanas", "5"], ["mando.py"], ["pulso.py", "--dia"], ["bot_auditoria.py", "--dia"], ["entrega.py"]],
+    debe([c[1] for c in corridos][2:] == [["reglas.py", "--semanas", "5", "--revalorar"], ["mando.py"], ["pulso.py", "--dia"], ["bot_auditoria.py", "--dia"], ["entrega.py"]],
          "y la del cierre también")
 
     # 11/11/2026: la vuelta que empezó otro día (la PC se durmió a media vuelta) se abandona sin juzgar ni mandar nada.

@@ -131,6 +131,79 @@ def abc_de(cur, articulo):
     return _CACHE["abc"].get(P.cod(articulo)) if articulo else None
 
 
+ACCION_FIRMA = "firma"
+TOLERANCIA_RD = 0.02      # dos montos que difieren en menos son el mismo (centavos de redondeo)
+
+
+def con_firma(cur):
+    """
+    Los casos (hallazgo_id) que ya tienen una firma. Decision de la direccion del 30/11/2026: «un caso que ya tiene firma
+    no cambia de valor (con M2, el monto decide quien firma)».
+
+    Una firma es un evento «firma» en la historia del caso (aud.hallazgo_evento). Hoy no hay ninguno: las firmas llegan
+    con M2, que las anota ahi al cargar lo que la gente firma en el WMS. Ese es el contrato: quien registre una firma lo
+    hace con ese evento, y desde entonces ni la revaloracion de la noche ni la regla que vuelve a ver el caso le cambian
+    el monto ni el costo. Si el caso se cierra y vuelve a aparecer (se reabre), se valora de nuevo: es otra vuelta.
+    """
+    if "firmados" not in _CACHE:
+        _CACHE["firmados"] = {int(r[0]) for r in cur.execute(
+            "SELECT DISTINCT hallazgo_id FROM aud.hallazgo_evento WHERE accion = ?", ACCION_FIRMA).fetchall()}
+    return _CACHE["firmados"]
+
+
+def revalorar_abiertos(cur, ahora=None):
+    """
+    Revalora TODO lo abierto que se valora por costo. Decision de la direccion del 30/11/2026: «la vuelta de las 6:10
+    p. m. revalora todo lo abierto. Un evento solo cuando el valor cambia. Un caso que ya tiene firma no cambia de valor».
+
+    Por que hace falta. Una regla revalora lo que vuelve a ver: la semana en curso cada media hora y cinco semanas a las
+    6:10 p. m. Lo abierto de semanas mas viejas (y lo heredado) no lo vuelve a mirar nadie, y se quedaba con el costo de
+    la ultima vez que lo vieron.
+
+    Que toca. Solo rd_impacto y costo_unitario de los renglones abiertos (heredados o no) que cumplen todo esto:
+      - su monto guardado ES su diferencia por el costo que tienen guardado (los que traen el monto de su regla no
+        dependen del costo y se quedan como estan);
+      - ese monto ya NO es su diferencia por el costo de hoy (costo_de);
+      - el caso no tiene firma (con_firma).
+    A cada uno le deja un evento «revalora» con el antes y el despues. El que ya esta al dia ni se toca ni deja evento.
+    No cambia estados, severidades, fechas ni responsables. No confirma: el que llama decide la transaccion.
+
+    Devuelve {mirados, revalorados, con_firma, rd_antes, rd_despues} (los dos montos, de los revalorados).
+    """
+    ahora = ahora or dt.datetime.now().replace(microsecond=0)
+    firmados = con_firma(cur)
+    filas = cur.execute("""SELECT hallazgo_id, estado, articulo_id, diferencia, rd_impacto, costo_unitario
+                           FROM aud.hallazgo WHERE estado IN ('Abierta', 'Reabierta', 'En investigacion')
+                           ORDER BY hallazgo_id""").fetchall()
+    out = {"mirados": len(filas), "revalorados": 0, "con_firma": 0, "rd_antes": 0.0, "rd_despues": 0.0}
+    for hid, estado, articulo, dif, rd, costo_guardado in filas:
+        costo_hoy = costo_de(cur, articulo)
+        if dif is None or rd is None or costo_guardado is None or costo_hoy is None:
+            continue
+        unidades, monto, costo_guardado = abs(float(dif)), abs(float(rd)), float(costo_guardado)
+        nuevo = round(unidades * costo_hoy, 2)
+        if abs(nuevo - monto) <= TOLERANCIA_RD:
+            continue                                    # al dia: ni se toca ni deja evento
+        if abs(unidades * costo_guardado - monto) > TOLERANCIA_RD:
+            continue                                    # trae el monto de su regla: no depende del costo
+        if int(hid) in firmados:
+            out["con_firma"] += 1                       # con firma: su valor no cambia
+            continue
+        cur.execute("""UPDATE aud.hallazgo SET rd_impacto = ?, costo_unitario = ?
+                       WHERE hallazgo_id = ? AND estado = ?""", nuevo, costo_hoy, hid, estado)
+        if cur.rowcount != 1:
+            continue                                    # cambio de estado mientras tanto: lo vera la proxima vuelta
+        detalle = "de RD$ %.2f (costo %.4f) a RD$ %.2f (costo %.4f): lo abierto se revalora al costo de hoy" % (
+            monto, costo_guardado, nuevo, costo_hoy)
+        cur.execute("""INSERT INTO aud.hallazgo_evento (hallazgo_id, ts, usuario, accion, estado_antes, estado_despues, detalle)
+                       VALUES (?, ?, 'motor', 'revalora', ?, ?, ?)""", hid, ahora, estado, estado, detalle[:400])
+        out["revalorados"] += 1
+        out["rd_antes"] += monto
+        out["rd_despues"] += nuevo
+    out["rd_antes"], out["rd_despues"] = round(out["rd_antes"], 2), round(out["rd_despues"], 2)
+    return out
+
+
 def registrar(cur, ejecucion_id, h):
     """
     Un hallazgo: nace, se actualiza o se reabre, y siempre deja su evento.
@@ -162,9 +235,13 @@ def registrar(cur, ejecucion_id, h):
     # Lo que describe al hallazgo y se refresca cada vez que la regla lo ve.
     datos = (h["severidad"], h.get("diferencia"), rd, costo, (h.get("tipo") or "")[:40] or None,
              (h.get("tercero") or "")[:120] or None, abc_de(cur, h.get("articulo_id")))
-    prev = cur.execute("""SELECT hallazgo_id, estado, severidad_actual FROM aud.hallazgo WHERE huella = ?""", huella).fetchone()
+    prev = cur.execute("""SELECT hallazgo_id, estado, severidad_actual, rd_impacto, costo_unitario
+                          FROM aud.hallazgo WHERE huella = ?""", huella).fetchone()
     if prev:
         estado_antes = prev[1]
+        if estado_antes not in ("Cerrada", "Justificada", "Desaparecida") and int(prev[0]) in con_firma(cur):
+            # Un caso con firma no cambia de valor (direccion, 30/11/2026): la regla le refresca todo menos el monto y su costo.
+            datos = datos[:2] + (prev[3], prev[4]) + datos[4:]
         # «Desaparecida» tambien se reabre: si la corrida la vuelve a ver, no
         # desaparecio. Antes se quedaba asi para siempre, fuera de la cuenta de
         # la semana (un descuadre de R13 que va y viene entre dos fotos).
@@ -1841,6 +1918,8 @@ def main():
     p.add_argument("--motivo", default=None)
     p.add_argument("--recepcion", action="store_true",
                    help="solo las reglas de la recepcion del servicio (la vuelta corta): R16 a R26 y lo de R04, R08 y R12 que juzga sus RECs")
+    p.add_argument("--revalorar", action="store_true",
+                   help="al final, revalora todo lo abierto que se valora por costo (la vuelta de las 6:10 p. m.)")
     a = p.parse_args()
     if a.recepcion:
         a.reglas = "R16,R17,R18,R19,R20,R21,R22,R23,R24,R25,R26"
@@ -1962,6 +2041,24 @@ def main():
             aislados = aplicar_excepciones(cur)
             subieron = actualizar_edades(cur)
             print("politica: %d hallazgos cambiaron de lado · edad: %d subieron de nivel de escalamiento" % (aislados, subieron))
+        if a.revalorar and not (a.cerrar or a.reabrir):
+            # La vuelta de las 6:10 p. m. (direccion, 30/11/2026): todo lo abierto, al costo de hoy. Va entero o no va, y si
+            # falla no tumba la corrida: las reglas ya quedaron registradas.
+            try:
+                con.autocommit = False
+                r = revalorar_abiertos(cur)
+                con.commit()
+                print("REVALORACION: %d abiertos mirados · %d revalorados (RD$ %s -> RD$ %s) · %d con firma, sin tocar"
+                      % (r["mirados"], r["revalorados"], format(r["rd_antes"], ",.2f"), format(r["rd_despues"], ",.2f"), r["con_firma"]))
+            except Exception as e:     # noqa: BLE001
+                try:
+                    con.rollback()
+                except Exception:      # noqa: BLE001
+                    pass
+                print("AVISO: la revaloracion de lo abierto no corrio (%s: %s). Lo demas de la corrida quedo como siempre."
+                      % (type(e).__name__, str(e)[:200]))
+            finally:
+                con.autocommit = True
         if a.cerrar:
             r = cerrar_semana(cur, a.cerrar, a.analista, a.gerente, a.aprobacion, eid)
             print("cierre %s (%s a %s, corte %s): calculado %s · %d bloqueantes, %d advertencias abiertas (y %d + %d heredados aparte) · %s%s · huella %s"
