@@ -8,20 +8,25 @@
 - **`WMS_Auditoria`, una hoja nueva:** quién cambió qué, con el antes y el después. Una fila solo cuando el valor cambia.
 - **Un candado** para que dos personas que guardan a la vez no se pisen. Si alguien espera más de 10 segundos, la
   pantalla dice «Otra persona está guardando. Intenta de nuevo.»
+- **Al imprimir, las existencias se guardan por partes y se marcan completas al final.** Si quedan a medias, el conteo no
+  se puede contar ni finalizar hasta reimprimirlo. Y si el SIC no contesta, no se imprime nada.
+- **Agregar un producto a un conteo** también queda anotado en `WMS_Auditoria`.
 
 La hace quien entra al clon como Admin. **Son unos 5 minutos.** Antes de empezar: recarga el clon con **Ctrl + Shift + R**.
 
-**Usa un conteo de prueba** (un cíclico de dos o tres productos, creado para esto): la consola le cambia una cantidad y se
-la devuelve.
+**Crea un conteo de prueba** (un cíclico de dos o tres productos, solo para esto): la consola le cambia una cantidad y
+se la devuelve.
 
 ---
 
 ## 1 · Qué pegar en la consola (1 minuto)
 
-1. Entra, ve a **Mis Tareas** y **abre el conteo de prueba**. Si no deja escribir cantidades, pulsa **Imprimir** primero.
-2. **F12** → **Console** → donde dice **top**, elige **userHtmlFrame**.
-3. Pega este texto. **Tarda medio minuto.**
-4. Copia todo lo que salga, hasta el renglón **FIN**, y pégalo en el chat.
+1. Entra, ve a **Mis Tareas** y **abre el conteo de prueba**.
+2. Pulsa **Agregar** y agrégale un producto más. **Debe salir** en la lista.
+3. Pulsa **Imprimir** (y cierra la ventana de impresión). El conteo **debe quedar** en «Conteo Iniciado».
+4. **F12** → **Console** → donde dice **top**, elige **userHtmlFrame**.
+5. Pega este texto. **Tarda medio minuto.**
+6. Copia todo lo que salga, hasta el renglón **FIN**, y pégalo en el chat.
 
 ```js
 (async () => {
@@ -76,6 +81,8 @@ la devuelve.
   await rechaza('un renglón que no es de este conteo', [tok, currentTaskId, [{ detalleId: 'renglon-que-no-existe', cantidad: 1, total: 1 }]], /ya no está en este conteo|no es de este conteo/);
   await rechaza('una cantidad que no es un número', [tok, currentTaskId, [{ detalleId: id, cantidad: '=1+1', total: 1 }]], /tiene que ser un número/);
   await rechaza('un conteo que no existe', [tok, 'CONTEO-QUE-NO-EXISTE', [{ detalleId: id, cantidad: 1, total: 1 }]], /no existe/);
+  // 4. Lo que tardó el servidor en aligerar la página al servirla (un dato que pidió la dirección; no es una prueba).
+  lineas.push('     aligerar la página al servirla: ' + (typeof WMS_ALIGERAR_MS === 'number' && !isNaN(WMS_ALIGERAR_MS) ? WMS_ALIGERAR_MS + ' ms' : 'sin dato'));
   lineas.push('FIN · ' + (mal ? mal + ' MAL' : 'todo OK') + ' · ' + new Date().toLocaleString('es-DO'));
   console.log(lineas.join('\n'));
 })();
@@ -87,7 +94,8 @@ la devuelve.
 - Cinco renglones «guardar …: guardó», cada uno con sus pasos y **filas de auditoría: 1**.
 - **OK los cinco guardados pasaron…** y, debajo, la mediana de guardar en el servidor. **Debe ser bastante menos de
   3300 ms.**
-- Tres renglones **OK … lo rechazó** y **FIN · todo OK**.
+- Tres renglones **OK … lo rechazó**.
+- Un renglón «aligerar la página al servirla: … ms» (es un dato, no una prueba) y **FIN · todo OK**.
 
 ---
 
@@ -102,8 +110,9 @@ la devuelve.
    - **Enciende el wifi**, espera 10 segundos y **toca el aviso rojo**. **Debe irse** el rojo: el renglón quedó guardado.
 2. **La hoja de auditoría.** Abre el libro de Google Sheets del clon:
    - Hay una pestaña nueva al final: **`WMS_Auditoria`**, con un candado en la pestaña.
-   - **Deben estar** las filas de la consola (seis, con `cantidad`, el conteo de prueba, el antes y el después) y la del
-     renglón que guardaste al final, todas con tu número de usuario.
+   - **Deben estar,** todas con tu número de usuario: la del producto que agregaste (`agregar_producto`), la de imprimir
+     (`imprimir`: de «Abierto» a «Conteo Iniciado»), las seis de la consola (`cantidad`, con el antes y el después) y la
+     del renglón que guardaste al final.
 3. **Lo de siempre sigue igual.** En el conteo de prueba pulsa **Finalizar** (si hay diferencias, **Cerrar con ajuste**).
    - Debe cerrar como siempre.
    - En `WMS_Auditoria` aparece una fila más: `finalizar` o `ajuste`, con el estado de antes y el de después.

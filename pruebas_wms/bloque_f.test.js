@@ -139,6 +139,63 @@ test('F · _stripMoney_ quita lo que un reporte declara como monto, y solo eso',
   }
 });
 
+// ── La hoja de prueba del clon ───────────────────────────────────────────────────────────────────────────────────────
+/** Corre el texto de consola de la hoja de prueba del bloque F contra este servidor, como lo haría el navegador. */
+function correrConsola(w, deLaPagina) {
+  const vm = require('node:vm');
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'planificacion', 'fase-0', 'tanda-2-f-prueba-en-el-clon.md'), 'utf8');
+  const bloque = /```js\r?\n([\s\S]*?)```/.exec(doc);
+  assert.ok(bloque, 'la hoja de prueba trae el texto de la consola');
+  const publicas = w.gas.correr('Object.getOwnPropertyNames(globalThis).filter(function (n) { return typeof globalThis[n] === "function" && !/_$/.test(n); })');
+  const corredor = (ok, mal) => {
+    const o = { withSuccessHandler: (f) => corredor(f, mal), withFailureHandler: (f) => corredor(ok, f) };
+    publicas.forEach((n) => {
+      o[n] = (...args) => setTimeout(() => {
+        try { const r = w.gas.ctx[n](...JSON.parse(JSON.stringify(args))); if (ok) ok(r === undefined ? null : JSON.parse(JSON.stringify(r))); }
+        catch (e) { if (mal) mal(e); }
+      }, 0);
+    });
+    return o;
+  };
+  return new Promise((listo) => {
+    const caja = Object.assign({ console: { log: (t) => listo(String(t)) }, setTimeout, clearTimeout, Date, Promise, String, Object, Array,
+      google: { script: { run: corredor(null, null) } } }, deLaPagina || {});
+    vm.runInContext(bloque[1], vm.createContext(caja));
+  });
+}
+
+test('F · el texto de la consola de la hoja de prueba: lo que debe salir con un usuario que ve montos y con uno que no', async () => {
+  const w = wms();
+  w.gas.props.set('WS_URL_DPE', 'http://sic-de-prueba'); w.gas.props.set('WS_URL_SIC', 'http://sic-de-prueba'); w.gas.props.set('DB_NAME_DPE', 'dbSICdPlasticosEdison2020');
+  const de = (nombre) => REPORTES_CON_MONTO.find((r) => r.nombre === nombre).sic.map((f) => Object.assign({}, f));
+  w.gas.sql = (sql) => (/MargenBrutoPct/.test(sql) ? de('getReporteAuditoriaFacturacion') : /NetoDoc/.test(sql) ? de('getReporteDevolucionesRetro') : /Bruta/.test(sql) ? de('getReporteExposicionClase') : []);
+  const pantalla = (id, verMoneda) => {
+    const token = w.entrar(id);
+    return { currentUser: { token: token, verMoneda: verMoneda }, currentKardexData: plano(w.c.getReporteSeguro('getReporteKardex', { sku: 'A1', suc: '101' }, token)) };
+  };
+  const admin = (await correrConsola(w, pantalla('1', true))).split('\n');
+  assert.deepStrictEqual(admin.slice(0, 5), [
+    'Este usuario ve montos',
+    'Kárdex · movimientos: 5 · con % de margen: 3 · con alerta de ventas: 3 · marca «sin margen» del servidor: no',
+    'Auditoría de Facturación · filas: 1 · columnas de monto que llegan: 4 de 4 · tarjetas con candado: 0 de 4',
+    'Exposición por clase · filas: 2 · columnas de monto que llegan: 2 de 2 · tarjetas con candado: 0 de 1',
+    'Devoluciones retrofechadas · filas: 1 · columnas de monto que llegan: 1 de 1 · tarjetas con candado: 0 de 0']);
+  assert.match(admin[5], /^FIN · /);
+  const almacen = (await correrConsola(w, pantalla('7', false))).split('\n');
+  assert.deepStrictEqual(almacen.slice(0, 5), [
+    'Este usuario NO ve montos',
+    'Kárdex · movimientos: 5 · con % de margen: 0 · con alerta de ventas: 0 · marca «sin margen» del servidor: sí',
+    'Auditoría de Facturación · filas: 1 · columnas de monto que llegan: 0 de 4 · tarjetas con candado: 4 de 4',
+    'Exposición por clase · filas: 2 · columnas de monto que llegan: 0 de 2 · tarjetas con candado: 1 de 1',
+    'Devoluciones retrofechadas · filas: 1 · columnas de monto que llegan: 0 de 1 · tarjetas con candado: 0 de 0']);
+  // No imprime ningún dato: ni un monto, ni un producto, ni un documento.
+  assert.ok(!/987|114\.5|4321|1234|Producto de prueba|7001|u12/.test(admin.concat(almacen).join('\n')), 'solo cuentas');
+  // Pegado sin un Kárdex en pantalla, lo dice y sigue con los reportes.
+  const sin = (await correrConsola(w, { currentUser: { token: w.entrar('7'), verMoneda: false }, currentKardexData: null })).split('\n');
+  assert.strictEqual(sin[1], 'Kárdex · no hay ninguno en pantalla: búscalo antes de pegar');
+  assert.strictEqual(sin.length, 6);
+});
+
 test('F · la pantalla no pone las dos columnas del margen en el Excel de quien no ve montos', () => {
   const pagina = fs.readFileSync(path.join(WMS, 'JS_Monitor.html'), 'utf8');
   const m = /async function exportarKardexExcel\(\) \{[\s\S]*?const cols = \[([\s\S]*?)\]\.filter\(([^\n]*)\);/.exec(pagina);
