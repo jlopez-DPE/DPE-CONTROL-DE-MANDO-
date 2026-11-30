@@ -307,8 +307,10 @@ test('C6 · el conteo: con sesión, cada puerta le pasa al trabajo lo de antes, 
   CONTEO.forEach((n) => llamadas[n](t7));
   // Guardar un renglón le pasa además al trabajo la libreta de los tiempos, con lo que tardó la sesión ya anotado (aquí solo
   // «cache»: la persona se leyó en la primera llamada y no se vuelve a la hoja hasta 30 segundos después).
+  // Desde el bloque E le pasa también el usuario de la sesión (para la auditoría), no el que diga la página.
   const guardar = vistos.find((v) => v[0] === 'guardarAvanceConteo');
   assert.deepStrictEqual(Object.keys(guardar[3]), ['cache']);
+  assert.strictEqual(guardar[4], '7');
   guardar.length = 3;
   assert.deepStrictEqual(plano(vistos), [
     ['obtenerDetalleConteo', 'CIC-PRUEBA-101'],
@@ -321,7 +323,7 @@ test('C6 · el conteo: con sesión, cada puerta le pasa al trabajo lo de antes, 
     ['guardarYFinalizar', 'CIC-PRUEBA-101', [], 'Cierre Usuario', '7'],
     ['cerrarConRecuento', 'CIC-PRUEBA-101', 'Decisión Usuario', '7', [{ articuloId: 'A1' }]],
     ['cerrarConAjuste', 'CIC-PRUEBA-101', 'Decisión Usuario', '7'],
-    ['guardarReferenciaSIC', 'CIC-PRUEBA-101', 'AJ-1'],
+    ['guardarReferenciaSIC', 'CIC-PRUEBA-101', 'AJ-1', '7'],
     ['cancelarConteo', 'CIC-PRUEBA-101', 'prueba', '7'],
     ['enviarHojaConteoManual', 'CIC-PRUEBA-101', 'alguien@prueba.test'],
   ]);
@@ -419,7 +421,7 @@ test('C6 · las páginas llaman a las trece por el envoltorio, y el servidor lla
   });
   // El servidor, por dentro, llama a los trabajos.
   const servidor = SERVIDOR.map((a) => fs.readFileSync(path.join(WMS, a), 'utf8')).join('\n');
-  assert.match(servidor, /const saveRes = guardarAvanceConteo_\(conteoId, updates\);/);
+  assert.match(servidor, /const saveRes = guardarAvanceConteo_\(conteoId, updates, null, uid\);/);     // desde el bloque E, con el usuario (para la auditoría)
   assert.match(servidor, /const diffRes = calcularDiferencias_\(conteoId\);/);
   assert.match(servidor, /const dataDiff = calcularDiferencias_\(currentId\);/);
   assert.match(servidor, /const headerInfo = getHeaderInfoRapido_\(currentId\);/);

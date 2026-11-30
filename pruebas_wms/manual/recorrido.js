@@ -200,6 +200,51 @@ const pausa = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + 
       prueba('y la persona sigue en su conteo, sin pasar por el inicio y con la consola limpia', !!fin.acceso && !fin.acceso.abierto && fin.vista === true && fin.d5 === '4' && c.length === 0, JSON.stringify([fin.acceso, fin.vista, fin.d5]) + ' ' + corto(c));
     }
 
+    // Bloque E (30/11/2026): el autoguardado avisa si falla. Reintenta solo; si no puede, el renglón queda marcado «Sin
+    // guardar», no se deja finalizar así, y al tocar el aviso se intenta otra vez.
+    console.log('== El autoguardado que falla: reintenta solo y, si no puede, marca el renglón');
+    {
+      const C = PANTALLAS.find((p) => p.id === 'conteo');
+      const desde = edge.consola.length;
+      const cambiar = (detalle, valor) => " (function () { var m = document.querySelector('.master-input[data-id=\"" + detalle + "\"]'); m.value = '" + valor + "'; m.dispatchEvent(new Event('change', { bubbles: true })); })();";
+      const mirar = (detalle) => "(function () { var m = document.querySelector('.master-input[data-id=\"" + detalle + "\"]'), a = m.parentElement.querySelector('.guardado-aviso'), g = guardados['" + detalle + "'] || {};" +
+        " return { llamadas: window.__guardados.length, valores: window.__guardados.map(function (x) { return x.ups[0].detalleId + '=' + x.ups[0].cantidad; }), aviso: a ? a.textContent : '', titulo: a ? a.title : ''," +
+        " rojo: m.classList.contains('ring-red-500'), ambar: m.classList.contains('ring-amber-400'), estado: g.estado || '', finalizar: window.__finalizar || 0 }; })()";
+      await abrir('conteo_falla', pagina({ usuario: C.usuario, respuestas: C.respuestas, reposo: 300,
+        arranque: C.arranque + ' GUARDADO_ESPERAS.splice(0, 3, 60, 60, 60); window.__guardados = [];' +
+          " window.__modo = 'dos';" + cambiar('d4', 7) + pausa(120) + ' window.__a1 = ' + mirar('d4') + ';' + pausa(500) + ' window.__a2 = ' + mirar('d4') + ';' +   // 1. falla dos veces y a la tercera pasa
+          " window.__guardados = []; window.__modo = 'siempre';" + cambiar('d5', 4) + pausa(700) + ' window.__b1 = ' + mirar('d5') + ';' +                           // 2. no pasa nunca
+          ' await finalizarTarea(); window.__b2 = ' + mirar('d5') + ';' +                                                                                          //    y así no se finaliza
+          " window.__modo = 'bien'; document.querySelector('.master-input[data-id=\"d5\"]').parentElement.querySelector('.guardado-aviso').click();" + pausa(300) +
+          ' window.__b3 = ' + mirar('d5') + ';' +                                                                                                                  //    al tocar el aviso, se guarda
+          " window.__guardados = []; window.__modo = 'cerrado';" + cambiar('d4', 8) + pausa(400) + ' window.__c1 = ' + mirar('d4') + ';' +                          // 3. el conteo está cerrado: no se insiste
+          " window.__guardados = []; window.__modo = 'cae';" + cambiar('d5', 5) + pausa(700) + ' window.__d1 = ' + mirar('d5') + ';' +                              // 4. se cae la red: se insiste
+          " window.__guardados = []; window.__modo = 'bien';" + cambiar('d5', 1) + cambiar('d5', 2) + cambiar('d5', 3) + pausa(400) + ' window.__e1 = ' + mirar('d5') + ';' },   // 5. tres cambios seguidos
+        { extra: 'const OCUPADO = { success: false, ocupado: true, msg: "Otra persona está guardando. Intenta de nuevo." };\n' +
+                 'RESPUESTAS.guardarAvanceConteo = function (tok, id, ups) {\n' +
+                 '  window.__guardados = (window.__guardados || []).concat([{ id: id, ups: ups }]);\n' +
+                 '  const m = window.__modo, n = window.__guardados.length;\n' +
+                 '  if (m === "siempre" || (m === "dos" && n <= 2)) return OCUPADO;\n' +
+                 '  if (m === "cerrado") return { success: false, cerrado: true, msg: "Tarea cerrada. No se pueden guardar cambios." };\n' +
+                 '  if (m === "cae") throw new Error("se cayó la red");\n' +
+                 '  return { success: true, cambios: 1 };\n' +
+                 '};\n' +
+                 'RESPUESTAS.guardarYFinalizar = function () { window.__finalizar = (window.__finalizar || 0) + 1; return { success: true, status: "OK", msg: "Conteo Finalizado" }; };' }));
+      const r = await edge.evaluar('({ a1: window.__a1, a2: window.__a2, b1: window.__b1, b2: window.__b2, b3: window.__b3, c1: window.__c1, d1: window.__d1, e1: window.__e1 })');
+      const c = consola(desde), a1 = r.a1 || {}, a2 = r.a2 || {}, b1 = r.b1 || {}, b2 = r.b2 || {}, b3 = r.b3 || {}, c1 = r.c1 || {}, d1 = r.d1 || {}, e1 = r.e1 || {};
+      const aviso = c.filter((x) => x.indexOf('alert: ') >= 0), otros = c.filter((x) => x.indexOf('alert: ') < 0);
+      prueba('un guardado que falla se reintenta solo: mientras tanto el renglón va en ámbar («Guardando otra vez…»)', a1.ambar === true && /Guardando otra vez/.test(a1.aviso) && a1.estado === 'reintentando', JSON.stringify(a1));
+      prueba('a la tercera pasa: tres llamadas con el mismo valor y el renglón queda sin marca', a2.llamadas === 3 && a2.valores.join(',') === 'd4=7,d4=7,d4=7' && a2.aviso === '' && !a2.rojo && !a2.ambar && a2.estado === 'guardado', JSON.stringify(a2));
+      prueba('si no puede (cuatro intentos), el renglón queda en rojo con «Sin guardar · tocar para reintentar» y el porqué', b1.llamadas === 4 && b1.rojo === true && /^Sin guardar · tocar para reintentar$/.test(b1.aviso) &&
+        /Otra persona está guardando/.test(b1.titulo) && b1.estado === 'sin-guardar', JSON.stringify(b1));
+      prueba('con un renglón sin guardar no se finaliza: lo dice y no llama al servidor', b2.finalizar === 0 && aviso.length === 1 && /Hay 1 renglón sin guardar/.test(aviso[0]), JSON.stringify([b2.finalizar, aviso]));
+      prueba('al tocar el aviso se intenta otra vez, y si pasa la marca se va', b3.llamadas === 5 && b3.aviso === '' && !b3.rojo && b3.estado === 'guardado', JSON.stringify(b3));
+      prueba('si el conteo está cerrado no se insiste: una sola llamada y el renglón marcado con ese motivo', c1.llamadas === 1 && c1.rojo === true && /Tarea cerrada/.test(c1.titulo), JSON.stringify(c1));
+      prueba('si se cae la red se insiste igual (cuatro intentos) y queda marcado', d1.llamadas === 4 && d1.rojo === true && /se cayó la red/.test(d1.titulo), JSON.stringify(d1));
+      prueba('tres cambios seguidos en el mismo renglón: sale el primero y, al volver, el último (nunca dos a la vez)', e1.llamadas === 2 && e1.valores.join(',') === 'd5=1,d5=3' && e1.estado === 'guardado' && !e1.rojo, JSON.stringify(e1));
+      prueba('y la consola quedó sin errores (salvo el aviso de finalizar)', otros.length === 0, corto(otros));
+    }
+
     // El texto que mide cuánto tarda guardar un renglón (el que se pega en la consola dentro del clon) se prueba aquí antes
     // de dárselo a nadie: sale de la hoja de prueba del paso C6, tal cual.
     console.log('== El texto que mide el guardado (hoja de prueba del paso C6)');

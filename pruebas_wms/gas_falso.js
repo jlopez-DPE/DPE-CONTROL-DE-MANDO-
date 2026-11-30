@@ -119,6 +119,7 @@ function crearDrive(gas) {
     getLastUpdated() { return new Date(this.actualizado); }
     getId() { return this.id; }
     getName() { return this.blob.getName(); }
+    setName(n) { this.blob.setName(n); return this; }
     getUrl() { return 'https://drive.google.com/file/d/' + this.id + '/view'; }
     getBlob() { return new Blob(this.blob.bytes, this.blob.tipo, this.blob.nombre); }
     setSharing(acceso) { this.compartido = acceso; return this; }

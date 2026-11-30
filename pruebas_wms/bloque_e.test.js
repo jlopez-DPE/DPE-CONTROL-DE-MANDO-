@@ -25,6 +25,8 @@ const HEADER = ['ConteoID', 'FechaCreacion', 'TipoOrigen', 'ReferenciaOrigen', '
 const DETALLE = ['DetalleID', 'ConteoID', 'ArticuloID', 'Descripcion', 'UMB_Principal', 'Cantidad_Esperada', 'Stock_Snapshot',
   'Costo_Snapshot', 'Conteo_Cajas', 'Conteo_Unidades', 'Cantidad_Averiada', 'Comentario_Linea', 'Total_Convertido', 'Factor_Caja',
   'Diferencia', 'Metadata_Ordenes', 'Cantidad_Recibida_Logistica'];
+const HISTORIAL = ['Fecha Registro', 'Conteo ID', 'Referencia', 'Proveedor', 'Almacén', 'Usuario', 'Placa Vehículo', 'Nombre Chofer',
+  'Hora Llegada', 'Hora Salida', 'Documentos', 'Total Esperado', 'Total Recibido', 'Diferencia Global', 'Total Averías', 'URLs Fotos'];
 const AUDITORIA = ['Fecha', 'UsuarioID', 'Accion', 'ConteoID', 'DetalleID', 'Campo', 'Antes', 'Despues', 'Motivo', 'CasoID'];
 const OCUPADO = 'Otra persona está guardando. Intenta de nuevo.';
 const RELLENO = 400;      // renglones de otros conteos, delante de los de la prueba: la hoja de verdad tiene miles
@@ -35,7 +37,8 @@ function wms() {
   gas.hoja('WMS_Usuarios', [USUARIOS,
     ['1', 'Admin de Prueba', 'clave-de-prueba-1', '101,202,203', 'ADMIN', true, 'dashboard,conteo,recepcion,ciclico,logistica,monitor', ''],
     ['7', 'Almacén 101', 'clave-de-prueba-7', '101', 'ALMACEN', true, 'conteo,recepcion,logistica', ''],
-    ['9', 'Almacén 202', 'clave-de-prueba-9', '202', 'ALMACEN', true, 'conteo', '']]);
+    ['9', 'Almacén 202', 'clave-de-prueba-9', '202', 'ALMACEN', true, 'conteo', ''],
+    ['20', 'Compras de Prueba', 'clave-de-prueba-20', '101', 'COMPRAS', true, 'logistica', '']]);
   const hoy = new Date().toISOString().slice(0, 10) + ' 08:00:00';
   const viejos = [];
   for (let i = 0; i < 60; i++) viejos.push(['CIC-VIEJO-' + i, hoy, 'Ciclico', 'Conteo viejo', '101', 'Cerrado', '7', 'Media', '', '', '', '', '', '{"placa":"X"}', '', '', '']);
@@ -49,9 +52,19 @@ function wms() {
     ['d1', 'CIC-PRUEBA-101', "'A1", 'Producto de prueba', 'CAJAS', 0, 10, 25, '', '', 0, '', '', 1, 0, '[]', ''],
     ['d2', 'CIC-PRUEBA-101', "'A2", 'Otro producto de prueba', 'CAJAS', 0, 4, 30, '', '', 0, '', '', 1, 0, '[]', ''],
     ['d3', 'CIC-PRUEBA-101', "'A3", 'Tercer producto de prueba', 'CAJAS', 0, 0, 12, '', '', 0, '', '', 1, 0, '[]', ''],
-    ['e1', 'CIC-PRUEBA-202', "'A1", 'Producto de prueba', 'CAJAS', 0, 7, 25, '', '', 0, '', '', 1, 0, '[]', ''],
-    ['r1', 'REC-PRUEBA-101', "'A1", 'Producto de prueba', 'CAJAS', 6, '', '', '', '', 0, '', '', 1, 0, '[]', '']]));
+    // El conteo del 202 todavía no se imprimió: sus renglones no tienen la foto de las existencias. Van en dos tramos.
+    ['e1', 'CIC-PRUEBA-202', "'A1", 'Producto de prueba', 'CAJAS', 0, '', '', '', '', 0, '', '', 1, 0, '[]', ''],
+    ['r1', 'REC-PRUEBA-101', "'A1", 'Producto de prueba', 'CAJAS', 6, '', '', '', '', 0, '', '', 1, 0, '[]', ''],
+    ['e2', 'CIC-PRUEBA-202', "'A2", 'Otro producto de prueba', 'CAJAS', 0, '', '', '', '', 0, '', '', 1, 0, '[]', ''],
+    ['e3', 'CIC-PRUEBA-202', "'A3", 'Tercer producto de prueba', 'CAJAS', 0, '', '', '', '', 0, '', '', 1, 0, '[]', '']]));
   gas.hoja('WMS_Recepcion_Llegada', [L.TURNOS_COLUMNAS.slice()]);
+  gas.hoja('WMS_Logistica_Historial', [HISTORIAL]);
+  gas.props.set('WS_URL_DPE', 'http://sic-de-prueba'); gas.props.set('WS_URL_SIC', 'http://sic-de-prueba'); gas.props.set('DB_NAME_DPE', 'dbSICdPlasticosEdison2020');
+  gas.props.set('DRIVE_FOLDER_ID', new gas.drive.Carpeta('Logistica').getId());        // la carpeta de las fotos de logística
+  // El SIC de mentira: las existencias y el costo de los tres productos (para la foto al imprimir); lo demás, vacío.
+  gas.sql = (sql) => (/Stock101_102/.test(sql) ? [
+    { MasterArticuloID: 'A1', Stock101_102: 10, Stock202: 7, Stock203: 0, CostoConsolidado: 25 },
+    { MasterArticuloID: 'A2', Stock101_102: 4, Stock202: 3, Stock203: 0, CostoConsolidado: 30 }] : []);
   const cache = gas.ctx.CacheService.getScriptCache();
   const w = { gas, c: gas.ctx };
   w.entrar = (id) => { const t = gas.ctx.Utilities.getUuid(); cache.put('wms_tok_' + t, JSON.stringify({ id, verMoneda: false, verIA: false, almacenes: [] }), 21600); return t; };
@@ -292,4 +305,213 @@ test('E · el candado y la auditoría no existen para el navegador', () => {
     assert.strictEqual(typeof w.c[n], 'function', n + ' existe');
     assert.match(n, /_$/, n + ' termina en «_»: Apps Script no se la ofrece al navegador');
   }
+});
+
+// ── Las otras ocho acciones: el mismo candado y su fila de auditoría ─────────────────────────────────────────────────
+/** Lo escrito en las hojas del WMS desde la última limpieza, y si todo fue con el candado tomado. */
+function escrito(w, hojas) {
+  const lista = w.gas.escrituras.filter((e) => hojas.indexOf(e.hoja) >= 0);
+  return { cuantas: lista.length, conCandado: lista.every((e) => e.conCandado), hojas: Array.from(new Set(lista.map((e) => e.hoja))).sort() };
+}
+const HOJAS = ['WMS_Conteos_Header', 'WMS_Conteos_Detalle', 'WMS_Auditoria', 'WMS_Logistica_Historial'];
+const ultima = (w) => { const f = w.auditoria(); return f.length ? f[f.length - 1].slice(1) : null; };
+/** Con el candado ocupado la acción no escribe nada y lo dice. */
+function ocupadoNoEscribe(w, llamar) {
+  const antes = w.foto();
+  w.gas.candado.ocupado = true;
+  const r = plano(llamar());
+  w.gas.candado.ocupado = false;
+  assert.strictEqual(r.success, false, JSON.stringify(r));
+  assert.strictEqual(r.msg, OCUPADO);
+  assert.strictEqual(w.foto(), antes, 'no escribió nada');
+}
+
+test('E · imprimir: la foto de las existencias, el estado y su fila de auditoría, con el candado', () => {
+  const w = wms();
+  const t9 = w.entrar('9');
+  ocupadoNoEscribe(w, () => w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x'));
+  w.limpiar();
+  const r = plano(w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x'));
+  assert.strictEqual(r.success, true, JSON.stringify(r));
+  // Las existencias y el costo del almacén 202, en cada renglón del conteo (los dos tramos), y nada en el renglón ajeno del medio.
+  assert.deepStrictEqual([w.renglon('e1').slice(6, 8), w.renglon('e2').slice(6, 8), w.renglon('e3').slice(6, 8)].map((x) => Array.from(x)), [[7, 25], [3, 30], [0, 0]]);
+  assert.deepStrictEqual(Array.from(w.renglon('r1').slice(6, 8)), ['', ''], 'el renglón de otra tarea, entre los dos tramos, no se tocó');
+  assert.strictEqual(w.encabezado('CIC-PRUEBA-202')[5], 'Conteo Iniciado');
+  assert.deepStrictEqual(ultima(w), [9, 'imprimir', 'CIC-PRUEBA-202', '', 'Estado', 'Abierto', 'Conteo Iniciado', '', '']);
+  const e = escrito(w, HOJAS);
+  assert.ok(e.conCandado && e.cuantas >= 4, 'todo con el candado: ' + JSON.stringify(e));
+  assert.strictEqual(w.gas.candado.tomado, false);
+  // Otra vez: ya fue impresa (como antes).
+  const otra = plano(w.c.registrarImpresionConteo(t9, 'CIC-PRUEBA-202', 'Pedro', 'x'));
+  assert.strictEqual(otra.success, false); assert.match(otra.msg, /ya fue impresa/);
+  // Dos personas la imprimen a la vez: la segunda no pisa la foto de la primera.
+  const w2 = wms();
+  w2.gas.candado.alTomar = () => { w2.encabezado('CIC-PRUEBA-202')[5] = 'Conteo Iniciado'; w2.renglon('e1')[6] = 99; };
+  const dos = plano(w2.c.registrarImpresionConteo(w2.entrar('9'), 'CIC-PRUEBA-202', 'Pedro', 'x'));
+  assert.strictEqual(dos.success, false); assert.match(dos.msg, /ya fue impresa/);
+  assert.strictEqual(w2.renglon('e1')[6], 99, 'la foto de la primera sigue ahí');
+  assert.deepStrictEqual(w2.auditoria(), []);
+});
+
+test('E · finalizar: el estado y su fila de auditoría, con el candado; con diferencias no cambia nada', () => {
+  const w = wms();
+  const t7 = w.entrar('7');
+  // Con diferencias (nada contado contra 10 y 4 de existencia): no finaliza ni anota.
+  const dif = plano(w.c.guardarYFinalizar(t7, 'CIC-PRUEBA-101', [], 'Cierre Usuario', 'x'));
+  assert.deepStrictEqual([dif.success, dif.status], [true, 'DIFERENCIA']);
+  assert.strictEqual(w.encabezado('CIC-PRUEBA-101')[5], 'Conteo Iniciado');
+  assert.deepStrictEqual(w.auditoria(), []);
+  // Contado igual que la existencia: finaliza.
+  w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 10, total: 10 }, { detalleId: 'd2', cantidad: 4, total: 4 }, { detalleId: 'd3', cantidad: 0, total: 0 }]);
+  ocupadoNoEscribeEstado(w, 'CIC-PRUEBA-101', () => w.c.guardarYFinalizar(t7, 'CIC-PRUEBA-101', [], 'Cierre Usuario', 'x'));
+  w.limpiar();
+  const r = plano(w.c.guardarYFinalizar(t7, 'CIC-PRUEBA-101', [], 'Cierre Usuario', 'x'));
+  assert.deepStrictEqual([r.success, r.status, r.msg], [true, 'OK', 'Conteo Finalizado'], JSON.stringify(r));
+  const enc = w.encabezado('CIC-PRUEBA-101');
+  assert.strictEqual(enc[5], 'Finalizado');
+  assert.strictEqual(Object.prototype.toString.call(enc[8]), '[object Date]', 'con su fecha de cierre');
+  assert.deepStrictEqual(ultima(w), [7, 'finalizar', 'CIC-PRUEBA-101', '', 'Estado', 'Conteo Iniciado', 'Finalizado', '', '']);
+  const cabecera = w.gas.escrituras.filter((e) => e.hoja === 'WMS_Conteos_Header' || e.hoja === 'WMS_Auditoria');
+  assert.ok(cabecera.length === 3 && cabecera.every((e) => e.conCandado), 'el estado, la fecha y la auditoría, con el candado');
+  // Ya finalizado: no se vuelve a finalizar.
+  const otra = plano(w.c.guardarYFinalizar(t7, 'CIC-PRUEBA-101', [], 'Cierre Usuario', 'x'));
+  assert.strictEqual(otra.success, false); assert.match(otra.msg, /Tarea cerrada/);
+});
+/** Como ocupadoNoEscribe, pero mirando solo el estado y la auditoría (finalizar recalcula antes las diferencias, que sí se escriben). */
+function ocupadoNoEscribeEstado(w, conteoId, llamar) {
+  const antes = JSON.stringify([w.encabezado(conteoId), w.auditoria().length]);
+  w.gas.candado.ocupado = true;
+  const r = plano(llamar());
+  w.gas.candado.ocupado = false;
+  assert.strictEqual(r.success, false, JSON.stringify(r));
+  assert.strictEqual(r.msg, OCUPADO);
+  assert.strictEqual(JSON.stringify([w.encabezado(conteoId), w.auditoria().length]), antes, 'ni el estado ni la auditoría cambiaron');
+}
+
+test('E · mandar a recuento: el contador se lee dentro del candado; el recuento se crea fuera', () => {
+  const w = wms();
+  const t7 = w.entrar('7');
+  const items = [{ articuloId: 'A1', descripcion: 'Producto de prueba' }];
+  w.c._auditoriaHoja_();        // ya existe: crearla es una escritura más, una sola vez en la vida
+  ocupadoNoEscribe(w, () => w.c.cerrarConRecuento(t7, 'CIC-PRUEBA-101', 'Decisión Usuario', 'x', items));
+  w.limpiar();
+  const r = plano(w.c.cerrarConRecuento(t7, 'CIC-PRUEBA-101', 'Decisión Usuario', 'x', items));
+  assert.deepStrictEqual([r.success, r.reenvios, r.restantes], [true, 1, 2], JSON.stringify(r));
+  const enc = w.encabezado('CIC-PRUEBA-101');
+  assert.deepStrictEqual([enc[5], enc[9], enc[11]], ['Cerrado', 'Reenvío 1/3: Decisión Usuario', 1]);
+  assert.deepStrictEqual(ultima(w), [7, 'recuento', 'CIC-PRUEBA-101', '', 'Estado', 'Conteo Iniciado', 'Cerrado', 'Reenvío 1/3: Decisión Usuario', '']);
+  // El estado, la nota, el contador y la auditoría, con el candado; el recuento nuevo (su encabezado y su renglón), fuera.
+  const filaEnc = w.gas.hojas.get('WMS_Conteos_Header').v.indexOf(enc) + 1;
+  const delConteo = w.gas.escrituras.filter((e) => (e.hoja === 'WMS_Conteos_Header' && e.fila === filaEnc) || e.hoja === 'WMS_Auditoria');
+  assert.ok(delConteo.length === 4 && delConteo.every((e) => e.conCandado), JSON.stringify(delConteo));
+  const recuento = w.gas.hojas.get('WMS_Conteos_Header').v.find((f) => f[14] === 'CIC-PRUEBA-101');
+  assert.ok(recuento && /^RCT-/.test(recuento[0]) && recuento[2] === 'Recuento', 'se creó el recuento');
+  assert.ok(w.gas.escrituras.filter((e) => e.hoja === 'WMS_Conteos_Header' && e.fila !== filaEnc).every((e) => !e.conCandado), 'el recuento se crea fuera del candado');
+  // El límite se mira dentro: si otro reenvío llegó al tope mientras este esperaba, este no pasa.
+  const w2 = wms();
+  w2.gas.candado.alTomar = () => { w2.encabezado('CIC-PRUEBA-101')[11] = 3; };
+  const tope = plano(w2.c.cerrarConRecuento(w2.entrar('7'), 'CIC-PRUEBA-101', 'Decisión Usuario', 'x', items));
+  assert.deepStrictEqual([tope.success, tope.limitAlcanzado, tope.reenvios], [false, true, 3]);
+  assert.strictEqual(w2.encabezado('CIC-PRUEBA-101')[5], 'Conteo Iniciado');
+  assert.deepStrictEqual(w2.auditoria(), []);
+  assert.ok(!w2.gas.hojas.get('WMS_Conteos_Header').v.some((f) => f[14] === 'CIC-PRUEBA-101'), 'y no se creó ningún recuento');
+});
+
+test('E · cerrar con ajuste, guardar la referencia del SIC y cancelar: candado, auditoría y el texto como texto', () => {
+  const w = wms();
+  const t7 = w.entrar('7'), t1 = w.entrar('1');
+  w.c._auditoriaHoja_();        // ya existe: crearla es una escritura más, una sola vez en la vida
+  // Ajuste: un motivo que empieza como fórmula entra como texto.
+  ocupadoNoEscribe(w, () => w.c.cerrarConAjuste(t7, 'CIC-PRUEBA-101', 'faltaron 2 cajas', 'x'));
+  w.limpiar();
+  const aj = plano(w.c.cerrarConAjuste(t7, 'CIC-PRUEBA-101', '=1+1', 'x'));
+  assert.strictEqual(aj.success, true, JSON.stringify(aj));
+  assert.deepStrictEqual([w.encabezado('CIC-PRUEBA-101')[5], w.encabezado('CIC-PRUEBA-101')[9]], ['Cerrado con Ajuste', '=1+1'], 'el motivo quedó como texto (en la hoja de verdad, con apóstrofo delante)');
+  assert.deepStrictEqual(ultima(w), [7, 'ajuste', 'CIC-PRUEBA-101', '', 'Estado', 'Conteo Iniciado', 'Cerrado con Ajuste', '=1+1', '']);
+  assert.deepStrictEqual(escrito(w, HOJAS), { cuantas: 3, conCandado: true, hojas: ['WMS_Auditoria', 'WMS_Conteos_Header'] });
+
+  // Referencia del SIC: una fila solo si cambia.
+  ocupadoNoEscribe(w, () => w.c.guardarReferenciaSIC(t7, 'CIC-PRUEBA-101', 'AJ-1'));
+  w.limpiar();
+  assert.strictEqual(w.c.guardarReferenciaSIC(t7, 'CIC-PRUEBA-101', 'AJ-1').success, true);
+  assert.strictEqual(w.encabezado('CIC-PRUEBA-101')[10], 'AJ-1');
+  assert.deepStrictEqual(ultima(w), [7, 'referencia_sic', 'CIC-PRUEBA-101', '', 'ReferenciaERP_Cierre', '', 'AJ-1', '', '']);
+  assert.deepStrictEqual(escrito(w, HOJAS), { cuantas: 2, conCandado: true, hojas: ['WMS_Auditoria', 'WMS_Conteos_Header'] });
+  const n = w.auditoria().length;
+  w.limpiar();
+  assert.strictEqual(w.c.guardarReferenciaSIC(t1, 'CIC-PRUEBA-101', 'AJ-1').success, true);
+  assert.deepStrictEqual([w.auditoria().length, w.gas.escrituras.length], [n, 0], 'la misma referencia: ni fila ni escritura');
+  w.c.guardarReferenciaSIC(t1, 'CIC-PRUEBA-101', 'AJ-2');
+  assert.deepStrictEqual(ultima(w), [1, 'referencia_sic', 'CIC-PRUEBA-101', '', 'ReferenciaERP_Cierre', 'AJ-1', 'AJ-2', '', '']);
+  assert.strictEqual(w.c.guardarReferenciaSIC(t1, 'CIC-NO-EXISTE', 'AJ-2').success, false);
+
+  // Cancelar: solo el usuario 1, y el estado previo es el de ese instante.
+  const no = plano(w.c.cancelarConteo(t7, 'CIC-PRUEBA-202', 'prueba', '1'));
+  assert.strictEqual(no.success, false); assert.match(no.msg, /No autorizado/);
+  ocupadoNoEscribe(w, () => w.c.cancelarConteo(t1, 'CIC-PRUEBA-202', 'prueba', 'x'));
+  w.limpiar();
+  const c = plano(w.c.cancelarConteo(t1, 'CIC-PRUEBA-202', 'prueba', 'x'));
+  assert.strictEqual(c.success, true, JSON.stringify(c));
+  const enc = w.encabezado('CIC-PRUEBA-202');
+  assert.strictEqual(enc[5], 'Cancelado');
+  assert.strictEqual(Object.prototype.toString.call(enc[8]), '[object Date]');
+  assert.match(enc[9], /^CANCELADO \[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\]: prueba \(Estado previo: Abierto\)$/);
+  assert.deepStrictEqual(ultima(w), [1, 'cancelar', 'CIC-PRUEBA-202', '', 'Estado', 'Abierto', 'Cancelado', 'prueba', '']);
+  assert.deepStrictEqual(escrito(w, HOJAS), { cuantas: 4, conCandado: true, hojas: ['WMS_Auditoria', 'WMS_Conteos_Header'] });
+});
+
+test('E · la recepción física: lo que cambia en cada renglón y en el transporte, con el candado; las fotos no se pisan', () => {
+  const w = wms();
+  const t7 = w.entrar('7');
+  const transp = { placa: 'A123456', chofer: 'Chofer de Prueba', horaLlegada: '08:00', horaSalida: '09:10' };
+  const items = [{ articuloId: 'A1', esperado: 6, recibido: 5, averiado: 1 }];
+  ocupadoNoEscribe(w, () => w.c.guardarLogisticaAlmacen(t7, 'REC-PRUEBA-101', transp, ['F-001'], items, [], 'x'));
+  w.limpiar();
+  const r = plano(w.c.guardarLogisticaAlmacen(t7, 'REC-PRUEBA-101', transp, ['F-001'], items, [], 'x'));
+  assert.deepStrictEqual(r, { success: true, msg: 'Recepción Física Guardada Correctamente.' });
+  assert.deepStrictEqual([w.renglon('r1')[16], w.renglon('r1')[10]], [5, 1], 'lo recibido y lo averiado, en sus columnas');
+  const enc = w.encabezado('REC-PRUEBA-101');
+  assert.deepStrictEqual([enc[11], enc[12], JSON.parse(enc[13])], ['08:00', '09:10', { placa: 'A123456', chofer: 'Chofer de Prueba', docs: ['F-001'], fotos: [] }]);
+  const hist = w.gas.hojas.get('WMS_Logistica_Historial').v;
+  assert.strictEqual(hist.length, 2, 'una fila en el historial');
+  assert.deepStrictEqual(Array.from(hist[1]).slice(1, 15), ['REC-PRUEBA-101', 'REC - PROVEEDOR DE PRUEBA SRL', 'PROVEEDOR DE PRUEBA SRL', 101, 'Almacén 101', 'A123456', 'Chofer de Prueba', '08:00', '09:10', 'F-001', 6, 5, -1, 1]);
+  // La auditoría: el transporte (sin las direcciones de las fotos) y cada cantidad que cambió.
+  const filas = w.auditoria().map((f) => f.slice(1));
+  assert.deepStrictEqual(filas, [
+    [7, 'recepcion_fisica', 'REC-PRUEBA-101', '', 'Transporte_Datos', '{"placa":"","chofer":"","docs":[],"fotos":0,"llegada":"","salida":""}',
+      '{"placa":"A123456","chofer":"Chofer de Prueba","docs":["F-001"],"fotos":0,"llegada":"08:00","salida":"09:10"}', '', ''],
+    [7, 'recepcion_fisica', 'REC-PRUEBA-101', 'r1', 'Cantidad_Recibida_Logistica', '', 5, '', ''],
+    [7, 'recepcion_fisica', 'REC-PRUEBA-101', 'r1', 'Cantidad_Averiada', 0, 1, '', '']]);
+  const e = escrito(w, HOJAS);
+  assert.deepStrictEqual([e.conCandado, e.hojas], [true, HOJAS.slice().sort()], 'todo lo escrito, con el candado');
+  // Lo mismo otra vez: el historial suma su fila (como antes) y la auditoría no, porque nada cambió.
+  w.c.guardarLogisticaAlmacen(t7, 'REC-PRUEBA-101', transp, ['F-001'], items, [], 'x');
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Logistica_Historial').v.length, w.auditoria().length], [3, 3]);
+  // Las fotos que ya tenía se leen dentro del candado: si otra persona subió una mientras esta esperaba, no se pierde.
+  w.gas.candado.alTomar = () => { const o = JSON.parse(enc[13]); o.fotos = ['https://drive.google.com/file/d/de-otra-persona/view']; enc[13] = JSON.stringify(o); };
+  w.c.guardarLogisticaAlmacen(t7, 'REC-PRUEBA-101', transp, ['F-001'], items, [], 'x');
+  assert.deepStrictEqual(JSON.parse(w.encabezado('REC-PRUEBA-101')[13]).fotos, ['https://drive.google.com/file/d/de-otra-persona/view']);
+  assert.strictEqual(w.auditoria().length, 3, 'la foto de la otra persona no es un cambio de este guardado');
+  // Una foto nueva: sube a Drive fuera del candado, se suma a las que había y la auditoría dice cuántas, no dónde están.
+  const foto = { data: Buffer.from('foto de prueba').toString('base64'), mimeType: 'image/jpeg', fileName: 'foto.jpg' };
+  w.c.guardarLogisticaAlmacen(t7, 'REC-PRUEBA-101', transp, ['F-001'], items, [foto], 'x');
+  assert.strictEqual(JSON.parse(w.encabezado('REC-PRUEBA-101')[13]).fotos.length, 2);
+  assert.match(ultima(w)[5], /"fotos":1/); assert.match(ultima(w)[6], /"fotos":2/);
+  assert.ok(!/drive\.google/.test(JSON.stringify(w.auditoria())), 'las direcciones de las fotos no van a la auditoría');
+});
+
+test('E · el cierre de Compras: las dos celdas y su fila de auditoría, con el candado', () => {
+  const w = wms();
+  const t20 = w.entrar('20');
+  w.c._auditoriaHoja_();
+  const docs = [{ doc: 'F-001', entryID: '12345' }, { doc: 'F-002', entryID: '12346' }];
+  ocupadoNoEscribe(w, () => w.c.cerrarConciliacionCompras(t20, 'REC-PRUEBA-101', docs, 'x'));
+  w.limpiar();
+  const r = plano(w.c.cerrarConciliacionCompras(t20, 'REC-PRUEBA-101', docs, 'x'));
+  assert.deepStrictEqual(r, { success: true, msg: 'Entrada SIC Confirmada. Estado Logístico actualizado.' });
+  const enc = w.encabezado('REC-PRUEBA-101');
+  assert.deepStrictEqual([JSON.parse(enc[15]), enc[16], enc[5]], [[{ doc: 'F-001', entryID: '12345', fileUrl: null }, { doc: 'F-002', entryID: '12346', fileUrl: null }], 'Exportado ERP', 'Abierto'],
+    'el estado de logística cambia; el del conteo no');
+  assert.deepStrictEqual(ultima(w), [20, 'cierre_compras', 'REC-PRUEBA-101', '', 'Estado_Logistica', '', 'Exportado ERP', 'F-001 → 12345; F-002 → 12346', '']);
+  assert.deepStrictEqual(escrito(w, HOJAS), { cuantas: 3, conCandado: true, hojas: ['WMS_Auditoria', 'WMS_Conteos_Header'] });
 });

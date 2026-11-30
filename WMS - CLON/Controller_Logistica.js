@@ -311,22 +311,15 @@ function guardarLogisticaAlmacen_(recepcionId, datosTransp, listaDocumentos, ite
   const shH = ss.getSheetByName('WMS_Conteos_Header');
   const shD = ss.getSheetByName('WMS_Conteos_Detalle');
   const shHist = ss.getSheetByName(SHEET_HISTORIAL_LOG);
-  
+
   const row = shH.getDataRange().getValues().findIndex(r => String(r[0]) === String(recepcionId)) + 1;
-  
+
   if (row > 0) {
+    // Bloque E (30/11/2026): lo lento va FUERA del candado (subir las fotos a Drive, leer la cola de llegadas, ubicar los
+    // renglones y el correo); dentro, solo lo que se escribe en las hojas y su auditoría.
+
     // 2. Procesar Archivos (Múltiples)
     const fotosUrls = procesarArchivosLogistica_(filesData);
-    
-    // Recuperar fotos anteriores
-    const currentJson = shH.getRange(row, 14).getValue();
-    let oldFotos = [];
-    try {
-        const parsed = JSON.parse(currentJson);
-        if(parsed.fotos && Array.isArray(parsed.fotos)) oldFotos = parsed.fotos;
-    } catch(e){}
-    
-    const allFotos = [...oldFotos, ...fotosUrls];
 
     // REC que viene de un turno de llegada (Controller_Turnos.js): placa, chofer, documentos y hora
     // de llegada los registró el turno y no se pisan. Lo decide el servidor, no la pantalla.
@@ -337,105 +330,155 @@ function guardarLogisticaAlmacen_(recepcionId, datosTransp, listaDocumentos, ite
       : datosTransp;
     const docs = turno ? [turno.factura].filter(d => !!d) : listaDocumentos;
 
-    // 3. Guardar Cabecera
-    if (turno) {
-      // Sin la col L (también es el contador de recuentos) y sin rehacer Transporte_Datos: solo se suman las fotos.
-      if (turno.horaSalida) shH.getRange(row, 13).setValue(turno.horaSalida);
-      let previo = {};
-      try { previo = JSON.parse(currentJson) || {}; } catch (e) {}
-      previo.fotos = allFotos;
-      shH.getRange(row, 14).setValue(JSON.stringify(previo));
-    } else {
-      shH.getRange(row, 12).setValue(datosTransp.horaLlegada || '');
-      shH.getRange(row, 13).setValue(datosTransp.horaSalida || '');
-
-      const jsonInfo = JSON.stringify({
-        placa: datosTransp.placa,
-        chofer: datosTransp.chofer,
-        docs: listaDocumentos,
-        fotos: allFotos
-      });
-      shH.getRange(row, 14).setValue(jsonInfo);
-    }
-    
-    // 4. Guardar Detalle (Doble Verdad: Col Q y Col K)
-    let totalEsperado = 0;
-    let totalRecibido = 0;
-    let totalAveria = 0;
-
+    // Los renglones de esta recepción, por artículo (la lectura grande).
+    const mapRows = {};
     if(itemsConfirmados && itemsConfirmados.length > 0) {
         const dataD = shD.getDataRange().getValues();
-        const mapRows = {};
         for(let i=1; i<dataD.length; i++) {
             if(String(dataD[i][1]) === String(recepcionId)) {
                 const art = String(dataD[i][2]).replace(/'/g,'').trim();
-                mapRows[art] = i + 1; 
+                mapRows[art] = i + 1;
             }
         }
+    }
 
-        itemsConfirmados.forEach(itm => {
-            const fila = mapRows[itm.articuloId];
-            if(fila) {
-                // Actualizamos Col Q y Col K
-                shD.getRange(fila, 17).setValue(itm.recibido); 
-                shD.getRange(fila, 11).setValue(itm.averiado);
-            }
-            // Acumulamos para el historial
-            totalEsperado += (itm.esperado || 0);
-            totalRecibido += (itm.recibido || 0);
-            totalAveria += (itm.averiado || 0);
+    let allFotos = [];
+    let almacenId = '';
+    const r = _conCandado_(function () {
+      // La fila de la recepción como está ahora: las fotos que ya tenía se leen aquí dentro, para que dos guardados a la
+      // vez no se pisen las fotos.
+      const fila = shH.getRange(row, 1, 1, 17).getValues()[0];
+      if (String(fila[0]) !== String(recepcionId)) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+      almacenId = fila[4];
+
+      // Recuperar fotos anteriores
+      const currentJson = fila[13];
+      let oldFotos = [];
+      try {
+          const parsed = JSON.parse(currentJson);
+          if(parsed.fotos && Array.isArray(parsed.fotos)) oldFotos = parsed.fotos;
+      } catch(e){}
+
+      allFotos = [...oldFotos, ...fotosUrls];
+      const cambios = [];
+      let nuevoJson, nuevaLlegada = fila[11], nuevaSalida = fila[12];
+
+      // 3. Guardar Cabecera
+      if (turno) {
+        // Sin la col L (también es el contador de recuentos) y sin rehacer Transporte_Datos: solo se suman las fotos.
+        if (turno.horaSalida) { shH.getRange(row, 13).setValue(turno.horaSalida); nuevaSalida = turno.horaSalida; }
+        let previo = {};
+        try { previo = JSON.parse(currentJson) || {}; } catch (e) {}
+        previo.fotos = allFotos;
+        nuevoJson = JSON.stringify(previo);
+        shH.getRange(row, 14).setValue(nuevoJson);
+      } else {
+        nuevaLlegada = datosTransp.horaLlegada || ''; nuevaSalida = datosTransp.horaSalida || '';
+        shH.getRange(row, 12).setValue(_auditoriaValor_(nuevaLlegada));
+        shH.getRange(row, 13).setValue(_auditoriaValor_(nuevaSalida));
+
+        nuevoJson = JSON.stringify({
+          placa: datosTransp.placa,
+          chofer: datosTransp.chofer,
+          docs: listaDocumentos,
+          fotos: allFotos
         });
-    }
-    
-    // 5. ESCRIBIR EN HISTORIAL (WMS_Logistica_Historial)
-    if (shHist) {
-        const dataHeader = shH.getDataRange().getValues();
-        const rowData = dataHeader[row-1];
-        const referencia = rowData[3];
-        const almacenId = rowData[4];
-        
-        let proveedor = "General";
-        const partsRef = referencia.split(' - ');
-        if(partsRef.length >= 2) proveedor = partsRef[1];
+        shH.getRange(row, 14).setValue(nuevoJson);
+      }
+      const antesTransp = _logisticaResumen_(currentJson, fila[11], fila[12]), despuesTransp = _logisticaResumen_(nuevoJson, nuevaLlegada, nuevaSalida);
+      if (antesTransp !== despuesTransp) cambios.push({ conteoId: fila[0], campo: 'Transporte_Datos', antes: antesTransp, despues: despuesTransp });
 
-        const diffGlobal = totalRecibido - totalEsperado;
-        const urlsString = allFotos.join('\n'); 
+      // 4. Guardar Detalle (Doble Verdad: Col Q y Col K)
+      let totalEsperado = 0;
+      let totalRecibido = 0;
+      let totalAveria = 0;
 
-        shHist.appendRow([
-            new Date(),           
-            recepcionId,          
-            referencia,           
-            proveedor,            
-            almacenId,            
-            nombreUsuario,
-            transp.placa,
-            transp.chofer,
-            transp.horaLlegada,
-            transp.horaSalida,
-            docs.join(', '),
-            totalEsperado,        
-            totalRecibido,        
-            diffGlobal,           
-            totalAveria,          
-            urlsString            
-        ]);
-    }
+      if(itemsConfirmados && itemsConfirmados.length > 0) {
+          const filas = itemsConfirmados.map(itm => mapRows[itm.articuloId]).filter(f => !!f);
+          const ahora = _renglonesAhora_(shD, filas, 17);
+          for (let k = 0; k < filas.length; k++) {
+            if (String(ahora[filas[k]][1]) !== String(recepcionId)) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+          }
+          itemsConfirmados.forEach(itm => {
+              const f = mapRows[itm.articuloId];
+              if(f) {
+                  // Actualizamos Col Q y Col K
+                  shD.getRange(f, 17).setValue(_auditoriaValor_(itm.recibido));
+                  shD.getRange(f, 11).setValue(_auditoriaValor_(itm.averiado));
+                  // La auditoría, solo de lo que cambió.
+                  const v = ahora[f];
+                  if (!_mismoValor_(v[16], itm.recibido)) cambios.push({ conteoId: fila[0], detalleId: v[0], campo: 'Cantidad_Recibida_Logistica', antes: v[16], despues: itm.recibido });
+                  if (!_mismoValor_(v[10], itm.averiado)) cambios.push({ conteoId: fila[0], detalleId: v[0], campo: 'Cantidad_Averiada', antes: v[10], despues: itm.averiado });
+              }
+              // Acumulamos para el historial
+              totalEsperado += (itm.esperado || 0);
+              totalRecibido += (itm.recibido || 0);
+              totalAveria += (itm.averiado || 0);
+          });
+      }
+
+      // 5. ESCRIBIR EN HISTORIAL (WMS_Logistica_Historial)
+      if (shHist) {
+          const referencia = fila[3];
+
+          let proveedor = "General";
+          const partsRef = referencia.split(' - ');
+          if(partsRef.length >= 2) proveedor = partsRef[1];
+
+          const diffGlobal = totalRecibido - totalEsperado;
+          const urlsString = allFotos.join('\n');
+
+          shHist.appendRow([
+              new Date(),
+              recepcionId,
+              referencia,
+              proveedor,
+              almacenId,
+              nombreUsuario,
+              transp.placa,
+              transp.chofer,
+              transp.horaLlegada,
+              transp.horaSalida,
+              docs.join(', '),
+              totalEsperado,
+              totalRecibido,
+              diffGlobal,
+              totalAveria,
+              urlsString
+          ]);
+      }
+
+      if (cambios.length) _auditar_(usuarioId, 'recepcion_fisica', cambios);
+      return { success: true };
+    });
+    if (!r.success) return r;
 
     // 6. Notificación
-    const almacenId = shH.getRange(row, 5).getValue();
     notificarRecepcionFisica_(
         recepcionId,
         almacenId,
         transp,
         docs,
-        nombreUsuario, 
+        nombreUsuario,
         itemsConfirmados, // Items para tabla
         allFotos          // Fotos para links
     );
-    
+
     return { success: true, msg: "Recepción Física Guardada Correctamente." };
   }
   return { success: false, msg: "Tarea no encontrada." };
+}
+
+/**
+ * Los datos del transporte de una recepción, en corto, para la auditoría: placa, chofer, documentos, cuántas fotos y las
+ * dos horas. Las direcciones de las fotos no van a la auditoría: solo cuántas son.
+ */
+function _logisticaResumen_(json, llegada, salida) {
+  let o = {};
+  try { o = JSON.parse(json) || {}; } catch (e) {}
+  const hora = (h) => (Object.prototype.toString.call(h) === '[object Date]') ? Utilities.formatDate(h, SCRIPT_TIMEZONE, 'HH:mm') : String(h == null ? '' : h);
+  return JSON.stringify({ placa: o.placa || '', chofer: o.chofer || '', docs: Array.isArray(o.docs) ? o.docs : [],
+                          fotos: Array.isArray(o.fotos) ? o.fotos.length : 0, llegada: hora(llegada), salida: hora(salida) });
 }
 
 /**
@@ -455,32 +498,45 @@ function cerrarConciliacionCompras_(recepcionId, conciliacionDocs, usuarioId) {
   const nombreUsuario = getNombreUsuario_(usuarioId);
 
   const row = dataH.findIndex(r => String(r[0]) === String(recepcionId)) + 1;
-  
+
   if (row > 0) {
-    // Procesar archivos
+    // Procesar archivos (fuera del candado: subir a Drive es lo lento)
     const conciliacionFinal = conciliacionDocs.map(c => {
         let fileUrl = null;
         if (c.file) {
-            const urls = procesarArchivosLogistica_([c.file]); 
+            const urls = procesarArchivosLogistica_([c.file]);
             if(urls.length > 0) fileUrl = urls[0];
         }
         return { doc: c.doc, entryID: c.entryID, fileUrl: fileUrl };
     });
 
-    // 1. Guardar JSON en Columna P (16)
-    shH.getRange(row, 16).setValue(JSON.stringify(conciliacionFinal)); 
-    
-    // 2. CORRECCIÓN: Actualizar solo el Estado LOGÍSTICO en Columna Q (17)
-    // Dejamos la Columna F (6 - Estado Operativo) intacta para que el almacén siga contando.
-    shH.getRange(row, 17).setValue('Exportado ERP'); 
-    
-    // Opcional: Fecha de cierre administrativo en Columna I (9) se puede actualizar o dejar separada.
-    // Recomendación: No tocar FechaCierre (Col 9) hasta que el almacén finalice.
-    // shH.getRange(row, 9).setValue(new Date()); 
-    
-    const almacenId = shH.getRange(row, 5).getValue();
+    // Bloque E (30/11/2026): las dos celdas y su fila de auditoría, dentro del candado; el correo, fuera.
+    let almacenId = '';
+    const r = _conCandado_(function () {
+      const fila = shH.getRange(row, 1, 1, 17).getValues()[0];
+      if (String(fila[0]) !== String(recepcionId)) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+      almacenId = fila[4];
+
+      // 1. Guardar JSON en Columna P (16)
+      shH.getRange(row, 16).setValue(JSON.stringify(conciliacionFinal));
+
+      // 2. CORRECCIÓN: Actualizar solo el Estado LOGÍSTICO en Columna Q (17)
+      // Dejamos la Columna F (6 - Estado Operativo) intacta para que el almacén siga contando.
+      shH.getRange(row, 17).setValue('Exportado ERP');
+
+      // Opcional: Fecha de cierre administrativo en Columna I (9) se puede actualizar o dejar separada.
+      // Recomendación: No tocar FechaCierre (Col 9) hasta que el almacén finalice.
+      // shH.getRange(row, 9).setValue(new Date());
+
+      // La auditoría dice con qué entrada del SIC se cerró cada documento (el número lo teclea Compras).
+      _auditar_(usuarioId, 'cierre_compras', { conteoId: fila[0], campo: 'Estado_Logistica', antes: fila[16], despues: 'Exportado ERP',
+                                               motivo: conciliacionFinal.map(c => String(c.doc == null ? '' : c.doc) + ' → ' + String(c.entryID == null ? '' : c.entryID)).join('; ') });
+      return { success: true };
+    });
+    if (!r.success) return r;
+
     const dataItems = obtenerDetalleCierreLogistico_(recepcionId);
-    
+
     notificarCierreFinalRecepcion_(recepcionId, almacenId, conciliacionFinal, dataItems.items, nombreUsuario);
 
     return { success: true, msg: "Entrada SIC Confirmada. Estado Logístico actualizado." };

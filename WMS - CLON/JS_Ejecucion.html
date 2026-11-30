@@ -228,6 +228,7 @@
     function renderEjecucion(items, readOnly) {
         const c = document.getElementById('exec-list');
         if(!c) return;
+        olvidarGuardados();
         c.innerHTML = '';
 
         if(!items || items.length === 0) {
@@ -374,15 +375,103 @@
         const totalEl = document.getElementById(`total-${parentId}`);
         if(totalEl) totalEl.innerText = total.toLocaleString('en-US', {maximumFractionDigits: 2});
 
-        // 4. Auto-Guardado
-        if(autoSave) {
-            // Guardamos tanto lo digitado en master como el total calculado
-            runGoogleScript('guardarAvanceConteo', currentTaskId, [{
-                detalleId: parentId, 
-                cantidad: masterVal, // Lo que escribió el usuario en el campo principal
-                total: total         // El total real convertido
-            }]);
+        // 4. Auto-Guardado: lo digitado en el campo principal y el total ya convertido
+        if(autoSave) guardarRenglon(parentId, masterVal, total);
+    }
+
+    // --- AUTOGUARDADO DE UN RENGLÓN (Fase 0, bloque E; 30/11/2026) ---
+    // Cada renglón se guarda solo al cambiar. Si el guardado falla, se reintenta solo (a los 2, 5 y 10 segundos). Si no
+    // puede, el renglón queda marcado «Sin guardar»: al tocar el aviso se reintenta, y no se deja finalizar así.
+    // Un renglón nunca tiene dos guardados en camino: si cambia otra vez mientras tanto, al volver sale el último valor.
+    const GUARDADO_ESPERAS = [2000, 5000, 10000];
+    let guardados = {};            // detalleId → { tarea, cantidad, total, estado, enVuelo, pendiente, intentos, falla, reloj, promesa }
+
+    // Al pintar un conteo, lo que quedó pendiente de la pantalla anterior se olvida: la lista muestra lo que hay guardado.
+    function olvidarGuardados() {
+        Object.keys(guardados).forEach(id => { if (guardados[id].reloj) clearTimeout(guardados[id].reloj); guardados[id].olvidado = true; });
+        guardados = {};
+    }
+
+    function guardarRenglon(detalleId, cantidad, total) {
+        const g = guardados[detalleId] || (guardados[detalleId] = {});
+        g.tarea = currentTaskId; g.cantidad = cantidad; g.total = total; g.intentos = 0; g.falla = ''; g.aMano = false;
+        if (g.reloj) { clearTimeout(g.reloj); g.reloj = null; }
+        if (g.enVuelo) { g.pendiente = true; return g.promesa; }
+        return enviarRenglon(detalleId, g);
+    }
+
+    function enviarRenglon(detalleId, g) {
+        g.enVuelo = true; g.pendiente = false;
+        marcarRenglon(detalleId, g, g.intentos ? 'reintentando' : 'guardando');
+        g.promesa = runGoogleScript('guardarAvanceConteo', g.tarea, [{ detalleId: detalleId, cantidad: g.cantidad, total: g.total }])
+            .then(res => ({ res: res }), err => ({ err: err }))
+            .then(x => {
+                g.enVuelo = false;
+                if (g.olvidado) return;
+                if (g.pendiente) return enviarRenglon(detalleId, g);             // cambió mientras tanto: sale el último valor
+                if (x.res && x.res.success) { g.intentos = 0; g.falla = ''; marcarRenglon(detalleId, g, 'guardado'); return; }
+                // No se guardó. Reintentar solo sirve si fue pasajero (otra persona guardando, la red, el servidor); si el
+                // conteo está cerrado o el renglón ya no es de este conteo, se dice de una vez.
+                const pasajero = !x.res || x.res.ocupado || x.res.reintentar;
+                g.falla = x.res ? (x.res.msg || 'No se pudo guardar.') : ((x.err && x.err.message) || 'No se pudo guardar.');
+                if (pasajero && g.intentos < GUARDADO_ESPERAS.length) {
+                    marcarRenglon(detalleId, g, 'reintentando');
+                    g.reloj = setTimeout(() => { g.reloj = null; if (!g.olvidado) enviarRenglon(detalleId, g); }, GUARDADO_ESPERAS[g.intentos++]);
+                    return;
+                }
+                marcarRenglon(detalleId, g, 'sin-guardar');
+                if (g.aMano) { g.aMano = false; alert('No se pudo guardar este renglón.\n' + g.falla); }
+            });
+        return g.promesa;
+    }
+
+    // El aviso «Sin guardar» de un renglón: al tocarlo se intenta otra vez.
+    function reintentarRenglon(detalleId) {
+        const g = guardados[detalleId];
+        if (!g || g.enVuelo) return;
+        if (g.reloj) { clearTimeout(g.reloj); g.reloj = null; }
+        g.intentos = 0; g.aMano = true;
+        enviarRenglon(detalleId, g);
+    }
+
+    // Cómo se ve un renglón según su guardado: nada si va bien; ámbar mientras se reintenta; rojo si quedó sin guardar.
+    function marcarRenglon(detalleId, g, estado) {
+        g.estado = estado;
+        const input = document.querySelector('.master-input[data-id="' + detalleId + '"]');
+        if (!input) return;
+        const caja = input.parentElement;
+        let aviso = caja.querySelector('.guardado-aviso');
+        const rojo = ['ring-2', 'ring-red-500'], ambar = ['ring-2', 'ring-amber-400'];
+        input.classList.remove('ring-2', 'ring-red-500', 'ring-amber-400');
+        if (estado !== 'reintentando' && estado !== 'sin-guardar') { if (aviso) aviso.remove(); return; }
+        if (!aviso) {
+            aviso = document.createElement('button');
+            aviso.type = 'button';
+            aviso.className = 'guardado-aviso block w-full mt-1 text-[10px] font-bold leading-tight rounded px-1 py-0.5';
+            aviso.onclick = () => reintentarRenglon(detalleId);
+            caja.appendChild(aviso);
         }
+        aviso.classList.remove('text-red-700', 'bg-red-100', 'text-amber-700', 'bg-amber-100');
+        if (estado === 'sin-guardar') {
+            input.classList.add(...rojo);
+            aviso.classList.add('text-red-700', 'bg-red-100');
+            aviso.textContent = 'Sin guardar · tocar para reintentar';
+            aviso.title = g.falla || '';
+            aviso.disabled = false;
+        } else {
+            input.classList.add(...ambar);
+            aviso.classList.add('text-amber-700', 'bg-amber-100');
+            aviso.textContent = 'Guardando otra vez…';
+            aviso.title = g.falla || '';
+            aviso.disabled = true;
+        }
+    }
+
+    // Antes de finalizar: espera lo que está en camino y dice si quedó algún renglón sin guardar.
+    async function renglonesSinGuardar() {
+        const enCamino = Object.keys(guardados).map(id => guardados[id]).filter(g => g.enVuelo && g.promesa).map(g => g.promesa);
+        if (enCamino.length) await Promise.all(enCamino);
+        return Object.keys(guardados).filter(id => guardados[id].estado === 'sin-guardar' || guardados[id].estado === 'reintentando' || guardados[id].enVuelo);
     }
 
     function toggleDetalle(id) {
@@ -509,8 +598,15 @@
     }
 
     async function finalizarTarea() {
+        // Bloque E (30/11/2026): con un renglón sin guardar no se finaliza; el conteo se cerraría con un dato que no es.
+        const pendientes = await renglonesSinGuardar();
+        if (pendientes.length) {
+            alert('Hay ' + pendientes.length + (pendientes.length === 1 ? ' renglón' : ' renglones') + ' sin guardar (marcados en rojo o en ámbar).\n' +
+                  'Toca «Sin guardar» en cada uno para reintentar y vuelve a finalizar.');
+            return;
+        }
         if(!confirm("¿Está seguro de finalizar el conteo?\nEsta acción es irreversible si no hay diferencias.")) return;
-        
+
         showLoader(true);
         const res = await runGoogleScript('guardarYFinalizar', currentTaskId, [], "Cierre Usuario", currentUser.id);
         showLoader(false);

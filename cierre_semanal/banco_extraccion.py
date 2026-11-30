@@ -140,6 +140,10 @@ with tempfile.TemporaryDirectory() as _tmp:
     # Las dos hojas del modulo de turnos (espejo del servicio de recepcion): hoy solo en el clon.
     _copia["hojas"]["WMS_Diferencias"] = {"columnas": ["DifID", "ConteoID", "Estado"], "filas": [["D1", "REC-1", "Abierta"]], "total": 1}
     _copia["hojas"]["WMS_OC_Enlaces"] = {"columnas": ["OrdenID", "AlmacenID", "URL"], "filas": [["1", "203", "un-enlace"]], "total": 1}
+    # La hoja de auditoria del WMS (30/11/2026, Fase 0, bloque E): viaja en la copia de cada noche y el cierre la salta.
+    _copia["hojas"]["WMS_Auditoria"] = {
+        "columnas": ["Fecha", "UsuarioID", "Accion", "ConteoID", "DetalleID", "Campo", "Antes", "Despues", "Motivo", "CasoID"],
+        "filas": [["2026-11-30 14:00:00", "7", "cantidad", "CIC-1", "d1", "Total_Convertido", "", "5", "un-motivo-de-prueba", ""]], "total": 1}
     _ruta = Path(_tmp) / "wms_instantanea_20261125_1023.json"
     _ruta.write_text(json.dumps(_copia), encoding="utf-8")
     _hojas, _meta = E.leer_instantanea(_ruta)
@@ -149,6 +153,8 @@ with tempfile.TemporaryDirectory() as _tmp:
     debe({"WMS_Diferencias", "WMS_OC_Enlaces"} <= E.IGNORAR and "WMS_Diferencias" not in _hojas and "WMS_OC_Enlaces" not in _hojas
          and "un-enlace" not in json.dumps(_hojas),
          "las hojas del modulo de turnos (WMS_Diferencias y WMS_OC_Enlaces) se saltan: su dueno es el servicio de recepcion, y los enlaces no entran a la base")
+    debe("WMS_Auditoria" in E.IGNORAR and "WMS_Auditoria" not in _hojas and "un-motivo-de-prueba" not in json.dumps(_hojas),
+         "la hoja de auditoria del WMS (WMS_Auditoria) viaja en la copia y el cierre la salta: no tumba la carga")
 
 print("\n7. El exportador del WMS manda la hoja entera, por grande que sea")
 # Controller_Exportador.js corrido en node contra un libro de mentira, y su

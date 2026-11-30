@@ -312,8 +312,8 @@ function cerrarConAjuste(token, conteoId, motivo, usuarioIgnorado) {
 }
 
 function guardarReferenciaSIC(token, conteoId, referenciaSic) {
-  _sesion_(token);
-  return guardarReferenciaSIC_(conteoId, referenciaSic);
+  const s = _sesion_(token);
+  return guardarReferenciaSIC_(conteoId, referenciaSic, s.id);
 }
 
 function cancelarConteo(token, conteoId, motivo, usuarioIgnorado) {
@@ -461,7 +461,7 @@ function getDatosArticulosBatch_(ids, suc) {
  * ============================================================================
  */
 
-function capturarSnapshotSiNoExiste_(conteoId) {
+function capturarSnapshotSiNoExiste_(conteoId, usuarioId) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
@@ -496,25 +496,37 @@ function capturarSnapshotSiNoExiste_(conteoId) {
     }
   }
 
-  if (itemsToUpdate.length > 0) {
-      const stocks = getStocksBatch_(artIds, almacenId);
-      itemsToUpdate.forEach(item => {
-        const data = stocks[item.artIdKey];
-        const stk = (data && data.stock !== undefined) ? data.stock : 0; 
-        const cst = (data && data.costo !== undefined) ? data.costo : 0; 
-        shD.getRange(item.rowIndex, 7).setValue(stk); 
-        shD.getRange(item.rowIndex, 8).setValue(cst); 
-      });
-  }
-  
-  shH.getRange(rowIdx + 1, 6).setValue('Conteo Iniciado');
-  SpreadsheetApp.flush(); 
+  // Las existencias y los costos se piden al SIC fuera del candado (es lo lento).
+  const stocks = itemsToUpdate.length > 0 ? getStocksBatch_(artIds, almacenId) : {};
 
-  return { success: true, count: itemsToUpdate.length };
+  // Bloque E (30/11/2026): la foto de las existencias, el cambio de estado y su fila de auditoría, dentro del candado.
+  // Dentro se vuelve a mirar el estado: si otra persona la imprimió mientras tanto, esta no pisa su foto.
+  const r = _conCandado_(function () {
+    const ahora = _conteoFila_(shH, rowIdx + 1);
+    if (ahora.clave !== key) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    if (ahora.estado === 'Conteo Iniciado' || ahora.estado === 'Finalizado' || ahora.estado === 'Cerrado' || ahora.estado === 'Cerrado con Ajuste') {
+        return { success: false, msg: "La hoja ya fue impresa previamente. Acción bloqueada.", isBlocked: true };
+    }
+    // Las mismas celdas y los mismos valores que antes, escritos por tramos de renglones seguidos (un conteo general trae miles).
+    let k = 0;
+    while (k < itemsToUpdate.length) {
+      const inicio = itemsToUpdate[k].rowIndex, valores = [];
+      while (k < itemsToUpdate.length && itemsToUpdate[k].rowIndex === inicio + valores.length) {
+        const data = stocks[itemsToUpdate[k].artIdKey];
+        valores.push([(data && data.stock !== undefined) ? data.stock : 0, (data && data.costo !== undefined) ? data.costo : 0]);
+        k++;
+      }
+      shD.getRange(inicio, 7, valores.length, 2).setValues(valores);
+    }
+    shH.getRange(rowIdx + 1, 6).setValue('Conteo Iniciado');
+    _auditar_(usuarioId, 'imprimir', { conteoId: ahora.valores[0], campo: 'Estado', antes: ahora.valores[5], despues: 'Conteo Iniciado' });
+    return { success: true, count: itemsToUpdate.length };
+  });
+  return r.ocupado ? { success: false, msg: r.msg, isBlocked: true, ocupado: true } : r;
 }
 
 function registrarImpresionConteo_(conteoId, responsable, usuarioId) {
-  const snapRes = capturarSnapshotSiNoExiste_(conteoId);
+  const snapRes = capturarSnapshotSiNoExiste_(conteoId, usuarioId);
   if (!snapRes.success) {
       if (snapRes.isBlocked) return { success: false, msg: snapRes.msg };
       return { success: false, msg: "Error al capturar inventario: " + snapRes.msg };
@@ -642,6 +654,23 @@ function _conteoFila_(shH, fila) {
 }
 
 /**
+ * Dentro del candado: los renglones `filas` (números de fila de la hoja) como están ahora mismo, hasta la columna
+ * `columnas`. Devuelve { fila: valores }. Un conteo suele ir en renglones seguidos: los lee de una sola vez.
+ */
+function _renglonesAhora_(shD, filas, columnas) {
+  const ahora = {};
+  if (!filas.length) return ahora;
+  const desde = Math.min.apply(null, filas), hasta = Math.max.apply(null, filas);
+  if (hasta - desde + 1 <= 4 * filas.length + 50) {
+    const bloque = shD.getRange(desde, 1, hasta - desde + 1, columnas).getValues();
+    filas.forEach(f => { ahora[f] = bloque[f - desde]; });
+  } else {
+    filas.forEach(f => { ahora[f] = shD.getRange(f, 1, 1, columnas).getValues()[0]; });
+  }
+  return ahora;
+}
+
+/**
  * ¿Este conteo lo lleva el servicio de recepción (mini app)? Solo puede pasar con una recepción o con un recuento, que
  * sigue a su padre: un conteo cíclico o general sin padre nunca está en la cola de llegadas, y para ese no se lee nada.
  */
@@ -712,13 +741,11 @@ function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
     const ahora = _conteoFila_(shH, enc.fila);
     if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
     if (_conteoCerrado_(ahora.estado)) return { success: false, cerrado: true, msg: "Tarea cerrada. No se pueden guardar cambios." };
-    const filas = lineas.map(l => l.fila), desde = Math.min.apply(null, filas), hasta = Math.max.apply(null, filas);
-    const junto = (hasta - desde + 1) <= 4 * lineas.length + 50;      // un conteo suele ir en renglones seguidos: una sola lectura
-    const bloque = junto ? shD.getRange(desde, 1, hasta - desde + 1, CONTEO_COLS_RENGLON).getValues() : null;
+    const renglones = _renglonesAhora_(shD, lineas.map(l => l.fila), CONTEO_COLS_RENGLON);
     const cambios = [];
     for (let k = 0; k < lineas.length; k++) {
       const l = lineas[k];
-      const v = bloque ? bloque[l.fila - desde] : shD.getRange(l.fila, 1, 1, CONTEO_COLS_RENGLON).getValues()[0];
+      const v = renglones[l.fila];
       if (String(v[0]).trim() !== l.id || cleanID_(v[1]) !== enc.clave) {
         return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
       }
@@ -823,16 +850,16 @@ function calcularDiferencias_(conteoId) {
 }
 
 function guardarYFinalizar_(conteoId, updates, cierreData, uid) {
-  const saveRes = guardarAvanceConteo_(conteoId, updates);
+  const saveRes = guardarAvanceConteo_(conteoId, updates, null, uid);
   if (!saveRes.success) return saveRes;
 
   const diffRes = calcularDiferencias_(conteoId);
+  const shH = getWmsSheet_().getSheetByName(SHEET_HEADER);
+  const enc = _conteoEncabezado_(shH, conteoId);
 
   if (diffRes.hayDiferencias) {
     // Incluir el contador de reenvíos actual para que el modal lo muestre
-    const shH2 = getWmsSheet_().getSheetByName(SHEET_HEADER);
-    const rowH2 = shH2.getDataRange().getValues().find(r => cleanID_(r[0]) === cleanID_(conteoId));
-    const numReenvios = rowH2 ? (parseInt(rowH2[11]) || 0) : 0;
+    const numReenvios = enc ? (parseInt(enc.valores[11]) || 0) : 0;
     return {
       success: true, status: 'DIFERENCIA',
       items: diffRes.items, esPrimerConteo: diffRes.esPrimerConteo,
@@ -840,20 +867,22 @@ function guardarYFinalizar_(conteoId, updates, cierreData, uid) {
       msg: "Diferencias encontradas."
     };
   }
-  
-  const ss = getWmsSheet_();
-  const shH = ss.getSheetByName(SHEET_HEADER);
-  const rowIdx = shH.getDataRange().getValues().findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
-  
-  if(rowIdx > -1) {
-    shH.getRange(rowIdx + 1, 6).setValue('Finalizado');
-    shH.getRange(rowIdx + 1, 9).setValue(new Date());
-    const dataH = shH.getDataRange().getValues(); 
-    const almacen = dataH[rowIdx][4]; 
-    notificarCierreConteo_(conteoId, almacen, true); 
+
+  if (!enc) return { success: false, msg: 'Error al finalizar' };
+  // Bloque E (30/11/2026): el cambio de estado y su fila de auditoría, dentro del candado; el correo, fuera.
+  let almacen = enc.almacen;
+  const r = _conCandado_(function () {
+    const ahora = _conteoFila_(shH, enc.fila);
+    if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    if (_conteoCerrado_(ahora.estado)) return { success: false, cerrado: true, msg: "Tarea cerrada. No se pueden guardar cambios." };
+    shH.getRange(enc.fila, 6).setValue('Finalizado');
+    shH.getRange(enc.fila, 9).setValue(new Date());
+    almacen = ahora.almacen;
+    _auditar_(uid, 'finalizar', { conteoId: ahora.valores[0], campo: 'Estado', antes: ahora.valores[5], despues: 'Finalizado' });
     return { success: true, status: 'OK', msg: 'Conteo Finalizado' };
-  }
-  return { success: false, msg: 'Error al finalizar' };
+  });
+  if (r.success) notificarCierreConteo_(conteoId, almacen, true);
+  return r;
 }
 
 /**
@@ -866,32 +895,39 @@ function cerrarConRecuento_(conteoId, motivo, uid, itemsParaRecuento) {
   const MAX_REENVIOS = 3;
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
-  const dataH = shH.getDataRange().getValues();
-  const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
+  const enc = _conteoEncabezado_(shH, conteoId);
 
-  if (rowIdx === -1) return { success: false, msg: "Tarea no encontrada." };
+  if (!enc) return { success: false, msg: "Tarea no encontrada." };
 
-  // -- Leer y validar contador de reenvíos (col 12, índice 11) --
-  const numReenvios = parseInt(dataH[rowIdx][11]) || 0;
+  // Bloque E (30/11/2026): el contador, el estado, la nota y su fila de auditoría, dentro del candado. El contador se
+  // lee ahí dentro: dos reenvíos a la vez no cuentan como uno. Crear el recuento (que consulta el SIC) y el correo, fuera.
+  let nuevoContador = 0, suc = enc.almacen;
+  const r = _conCandado_(function () {
+    const ahora = _conteoFila_(shH, enc.fila);
+    if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    // -- Leer y validar contador de reenvíos (col 12, índice 11) --
+    const numReenvios = parseInt(ahora.valores[11]) || 0;
+    if (numReenvios >= MAX_REENVIOS) {
+      return {
+        success: false,
+        limitAlcanzado: true,
+        reenvios: numReenvios,
+        msg: `Este conteo ya fue reenviado a recuento ${numReenvios} veces (límite: ${MAX_REENVIOS}). ` +
+             `Debe proceder con "Cerrar con Ajuste" para registrar las diferencias.`
+      };
+    }
+    nuevoContador = numReenvios + 1;
+    // -- Actualizar estado, nota y contador --
+    shH.getRange(enc.fila, 6).setValue('Cerrado');
+    shH.getRange(enc.fila, 10).setValue(`Reenvío ${nuevoContador}/${MAX_REENVIOS}: ${motivo}`);
+    shH.getRange(enc.fila, 12).setValue(nuevoContador);  // contador en col 12
+    suc = ahora.almacen;
+    _auditar_(uid, 'recuento', { conteoId: ahora.valores[0], campo: 'Estado', antes: ahora.valores[5], despues: 'Cerrado',
+                                 motivo: `Reenvío ${nuevoContador}/${MAX_REENVIOS}: ${motivo}` });
+    return { success: true };
+  });
+  if (!r.success) return r;
 
-  if (numReenvios >= MAX_REENVIOS) {
-    return {
-      success: false,
-      limitAlcanzado: true,
-      reenvios: numReenvios,
-      msg: `Este conteo ya fue reenviado a recuento ${numReenvios} veces (límite: ${MAX_REENVIOS}). ` +
-           `Debe proceder con "Cerrar con Ajuste" para registrar las diferencias.`
-    };
-  }
-
-  const nuevoContador = numReenvios + 1;
-
-  // -- Actualizar estado, nota y contador --
-  shH.getRange(rowIdx + 1, 6).setValue('Cerrado');
-  shH.getRange(rowIdx + 1, 10).setValue(`Reenvío ${nuevoContador}/${MAX_REENVIOS}: ${motivo}`);
-  shH.getRange(rowIdx + 1, 12).setValue(nuevoContador);  // contador en col 12
-
-  const suc = dataH[rowIdx][4];
   crearTareaRecuentoInterno_(conteoId, itemsParaRecuento, uid, suc);
 
   try {
@@ -913,36 +949,45 @@ function cerrarConAjuste_(conteoId, motivo, uid) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
-  
-  const dataH = shH.getDataRange().getValues();
-  const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
-  
-  if(rowIdx > -1) {
-    shH.getRange(rowIdx + 1, 6).setValue('Cerrado con Ajuste');
-    shH.getRange(rowIdx + 1, 10).setValue(motivo);
+  const enc = _conteoEncabezado_(shH, conteoId);
+  if (!enc) return { success: false, msg: "Error al cerrar tarea." };
 
-    const almacen = dataH[rowIdx][4];
-    try {
-        notificarCierreConteo_(conteoId, almacen, true);
-    } catch(e) { Logger.log("Error notificación ajuste: " + e.message); }
-
+  // Bloque E (30/11/2026): el estado, el motivo y su fila de auditoría, dentro del candado; el correo, fuera.
+  let almacen = enc.almacen;
+  const r = _conCandado_(function () {
+    const ahora = _conteoFila_(shH, enc.fila);
+    if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    shH.getRange(enc.fila, 6).setValue('Cerrado con Ajuste');
+    shH.getRange(enc.fila, 10).setValue(_auditoriaValor_(motivo));       // lo que escribe una persona entra como texto, nunca como fórmula
+    almacen = ahora.almacen;
+    _auditar_(uid, 'ajuste', { conteoId: ahora.valores[0], campo: 'Estado', antes: ahora.valores[5], despues: 'Cerrado con Ajuste', motivo: motivo });
     return { success: true, msg: "Ajuste registrado y reporte enviado." };
-  }
-  return { success: false, msg: "Error al cerrar tarea." };
+  });
+  if (!r.success) return r;
+
+  try {
+      notificarCierreConteo_(conteoId, almacen, true);
+  } catch(e) { Logger.log("Error notificación ajuste: " + e.message); }
+  return r;
 }
 
-function guardarReferenciaSIC_(conteoId, referenciaSic) {
+function guardarReferenciaSIC_(conteoId, referenciaSic, usuarioId) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
-  const dataH = shH.getDataRange().getValues();
-  const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
+  const enc = _conteoEncabezado_(shH, conteoId);
+  if (!enc) return { success: false, msg: "Error: Tarea no encontrada." };
 
-  if (rowIdx > -1) {
-    shH.getRange(rowIdx + 1, 11).setValue(referenciaSic);
+  // Bloque E (30/11/2026): la referencia y su fila de auditoría, dentro del candado. Si es la misma, no se escribe ni se anota.
+  return _conCandado_(function () {
+    const ahora = _conteoFila_(shH, enc.fila);
+    if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    if (!_mismoValor_(ahora.valores[10], referenciaSic)) {
+      shH.getRange(enc.fila, 11).setValue(_auditoriaValor_(referenciaSic));    // entra como texto, nunca como fórmula
+      _auditar_(usuarioId, 'referencia_sic', { conteoId: ahora.valores[0], campo: 'ReferenciaERP_Cierre', antes: ahora.valores[10], despues: referenciaSic });
+    }
     return { success: true, msg: "Referencia SIC guardada correctamente." };
-  }
-  return { success: false, msg: "Error: Tarea no encontrada." };
+  });
 }
 
 /**
@@ -960,22 +1005,28 @@ function cancelarConteo_(conteoId, motivo, uid) {
 
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
-  const dataH = shH.getDataRange().getValues();
-  const rowIdx = dataH.findIndex(r => cleanID_(r[0]) === cleanID_(conteoId));
+  const enc = _conteoEncabezado_(shH, conteoId);
 
-  if (rowIdx === -1) {
+  if (!enc) {
     return { success: false, msg: "Tarea no encontrada." };
   }
 
-  const estadoAnterior = String(dataH[rowIdx][5]);
-  const ts = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+  // Bloque E (30/11/2026): el estado, la fecha, la nota y su fila de auditoría, dentro del candado. El estado previo es
+  // el que tiene el conteo en ese instante.
+  const r = _conCandado_(function () {
+    const ahora = _conteoFila_(shH, enc.fila);
+    if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    const estadoAnterior = String(ahora.valores[5]);
+    const ts = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
 
-  shH.getRange(rowIdx + 1, 6).setValue('Cancelado');
-  shH.getRange(rowIdx + 1, 9).setValue(new Date());
-  shH.getRange(rowIdx + 1, 10).setValue('CANCELADO [' + ts + ']: ' + (motivo || 'Sin motivo') + ' (Estado previo: ' + estadoAnterior + ')');
-
-  Logger.log('⚠️ Conteo ' + conteoId + ' CANCELADO por UID=' + uid + '. Motivo: ' + motivo);
-  return { success: true, msg: "Conteo " + conteoId + " cancelado exitosamente." };
+    shH.getRange(enc.fila, 6).setValue('Cancelado');
+    shH.getRange(enc.fila, 9).setValue(new Date());
+    shH.getRange(enc.fila, 10).setValue('CANCELADO [' + ts + ']: ' + (motivo || 'Sin motivo') + ' (Estado previo: ' + estadoAnterior + ')');
+    _auditar_(uid, 'cancelar', { conteoId: ahora.valores[0], campo: 'Estado', antes: ahora.valores[5], despues: 'Cancelado', motivo: motivo || 'Sin motivo' });
+    return { success: true, msg: "Conteo " + conteoId + " cancelado exitosamente." };
+  });
+  if (r.success) Logger.log('⚠️ Conteo ' + conteoId + ' CANCELADO por UID=' + uid + '. Motivo: ' + motivo);
+  return r;
 }
 
 function crearTareaRecuentoInterno_(padreId, itemsDiff, uid, suc) {

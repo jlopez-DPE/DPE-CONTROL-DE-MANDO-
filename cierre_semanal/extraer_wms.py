@@ -111,7 +111,12 @@ PROHIBIDAS = {"WMS_Usuarios": {"Password"}}
 # el cierre ya lo lee de ahi (fuente RECEPCION: las diferencias, los ajustes, las investigaciones): la copia del WMS seria
 # un duplicado. WMS_OC_Enlaces ademas no es inventario: son los enlaces de entrada de cada orden de compra, que no tienen
 # por que guardarse en la base del cierre. Sin esto, el dia que el modulo suba al original la instantanea entera se rechaza.
-IGNORAR = {"WMS_Dashboard_Cache", "WMS_Usuarios_Cambios", "WMS_Alertas", "WMS_KPI_Diario", "WMS_Diferencias", "WMS_OC_Enlaces"}
+# WMS_Auditoria (30/11/2026, Fase 0, bloque E): quien cambio que en el WMS (una fila por cada cambio de verdad, con el
+# antes y el despues). Decision de la direccion del 26/11/2026: SI viaja en la copia de cada noche (es su respaldo) y el
+# cierre la ignora desde el mismo cambio que la crea, para que no tumbe la carga. Se leera cuando M4 necesite los
+# patrones por persona; ese dia se declara en ESQUEMA y sale de aqui.
+IGNORAR = {"WMS_Dashboard_Cache", "WMS_Usuarios_Cambios", "WMS_Alertas", "WMS_KPI_Diario", "WMS_Diferencias", "WMS_OC_Enlaces",
+           "WMS_Auditoria"}
 # Columnas que el WMS agrego AL FINAL de una hoja declarada. No se exigen (una copia vieja no las trae) y no cambian la
 # revision: _revisar solo mira que las declaradas vengan primero y en su orden. Estan aqui para que conste que el cierre
 # las conoce: una columna nueva se anota aqui en el mismo cambio que la crea, y siempre va al final (en medio, o con otro
