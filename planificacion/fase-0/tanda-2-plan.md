@@ -465,3 +465,18 @@ Antes de subir, el clon tenía exactamente lo de la versión 133; después, la v
   del clon. El 30/11 quien prueba dijo que no siente avances: lo que sigue debe acercar a M2 y verse.
 - **Qué propongo en su lugar:** seguir con el bloque E (la hoja de auditoría: quién cambió qué), que M2 necesita y que se
   ve, y con el D (guardias). C9 y C11 se hacen cuando el recorrido local cubra esas pantallas, sin cargarle la prueba a nadie.
+
+### La página y el mebibyte (30/11/2026)
+
+- **La versión 135 no arrancó en el clon** (la V40 volvió a la 133 a la 1:26 p. m.). La página entera había llegado a
+  1,048,542 bytes, a 34 del mebibyte (1,048,576). **Causa probable, no probada: el peso.** El detalle, en
+  `tanda-2-resultados.md`.
+- **Versión 136 (commit `8483b33`, 1:59 p. m.):** el contenido de la 135 con la página aligerada al servirla
+  (`_aligerar_`, en `Main.js`): 1,009,687 bytes. Antes de subir, el clon tenía exactamente lo del commit `0f2dc55`;
+  después, la versión 136 quedó igual a la carpeta local (83 archivos). Volver atrás: apuntar la V40 a la 133.
+- **Regla nueva antes de cada subida:** `pruebas_wms/pagina.test.js` (el peso de la página). Falla 8 KB antes del
+  mebibyte: si falla, no se sube.
+- **Decisión que falta, de la dirección:** cómo sacar peso de la carga inicial. Quedan 30 KB hasta donde la prueba falla y
+  cada bloque agrega código (78 KB entre el 23 y el 30/11). Caminos: (a) que el Monitor se cargue solo al abrirlo (516 KB,
+  la mitad de la página); (b) quitar también la sangría y los comentarios de los guiones (unos 185 KB; pide una herramienta
+  que entienda JavaScript, porque dentro de una plantilla de texto la sangría sí cuenta); (c) las dos.

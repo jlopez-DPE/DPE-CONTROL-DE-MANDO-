@@ -15,7 +15,7 @@ que va saliendo.
 | C6, el conteo · seis partes (`tanda-2-c6-prueba-en-el-clon.md`) | 132 y 133 | **Probado dentro del clon el 30/11/2026** (consola 39 de 39; lo demás, «todo bien.» a las 11:54 a. m.). Queda abierto lo que cuesta la sesión: 0.8 s por llamada |
 
 | C7, C8 y C10, el Monitor y lo común (`tanda-2-c7-prueba-en-el-clon.md`) | 134 | **La consola pasó: 49 de 49** (30/11/2026, 12:21 p. m.). De las cinco cosas que se ven y de las cifras no llegó respuesta |
-| La sesión cada 30 segundos y el reingreso (`tanda-2-sesion-prueba-en-el-clon.md`) | 135 | Pendiente (en el clon desde el 30/11/2026, 12:51 p. m.) |
+| La sesión cada 30 segundos y el reingreso (`tanda-2-sesion-prueba-en-el-clon.md`) | 136 | Pendiente. La versión 135 (12:51 p. m.) no arrancó en el clon; la 136, con la página aligerada, está desde la 1:59 p. m. |
 
 **La ronda del bloque B y de C1 a C5 quedó probada dentro del clon el 30/11/2026 a las 10:52 a. m.** De las cinco partes,
 dos dejaron evidencia que se puede volver a mirar (la consola, 54 de 54, y las cifras, 140 de 140); las otras tres
@@ -287,3 +287,34 @@ paso ya no se le pide: desde la versión 134 sale con las «Cifras para el cotej
 común rechazan sin sesión y con una sesión inventada, sus trabajos son privados, y `formatMoney` y `_stripMoney` ya no
 existen para el navegador. Llegó junto con las respuestas de la dirección al informe; de la parte 2 (cinco cosas que se
 ven) y de la 3 (las cifras) no llegó nada, y no se volvió a pedir: la dirección ordenó un solo mensaje por bloque.
+
+**30/11/2026, poco antes de la 1:26 p. m.: la versión 135 no arranca en el clon.** Lo vio quien prueba: la pantalla se
+queda en el esqueleto, sin el acceso. En la consola: «Uncaught SyntaxError: Failed to execute 'write' on 'Document':
+Invalid or unexpected token», justo después de «Carga Vistas Completa.»; el último guion de la página (`Global_JS`) no
+corre. **A la 1:26 p. m. la V40 volvió a la versión 133.**
+
+- **Lo que se sabe:** con la 135 la página entera (Index con todo lo que incluye) llegó a 1,048,542 bytes: le faltaban 34
+  para el mebibyte (1,048,576). La 131 pesaba 1,043,768; la 132 y la 133, 1,044,548; la 134, 1,045,252. Lo que cambió en
+  la página entre la 133 y la 135 es código corriente (el envoltorio, el reingreso, un enlace). Armada en esta PC, la
+  misma página corre bien en Edge (el recorrido, 86 de 86), y ahí pesa más de un mebibyte: al navegador el peso no le
+  estorba. El daño aparece al servirla Apps Script.
+- **Lo que no se sabe:** que el peso sea la causa. Google no documenta un tope para la página, y en dos búsquedas no
+  encontré a nadie que lo cuente. Es la explicación que mejor casa con lo visto (el daño está al final de la página, donde
+  va `Global_JS`, y aparece justo al llegar al mebibyte), no una causa probada. Tampoco se sabe si la página de la versión
+  134 cargaba: nadie la recargó.
+- **Lo hecho (commit `8483b33`; versión 136, en el clon desde la 1:59 p. m.):** `include()` entrega lo incluido aligerado
+  (`_aligerar_`, en `Main.js`): quita del marcado los comentarios, la sangría, los espacios del final y los renglones en
+  blanco. Los guiones y los estilos salen byte por byte. La página baja a 1,009,687 bytes (38,715 menos). El contenido es
+  el de la 135: la sesión cada 30 segundos y el reingreso.
+- **Cómo sé que no cambia nada más:** los 34 guiones y estilos son los mismos, byte por byte; el marcado es el mismo
+  salvo espacio en blanco y comentarios; y las 14 pantallas del recorrido se pintan igual que antes, elemento por
+  elemento (dónde queda cada uno, cuánto mide y el texto que se ve). 398 pruebas de Node, 86 del recorrido y 131 del
+  Centro de mando.
+- **Para que no vuelva a pasar sin aviso:** `pruebas_wms/pagina.test.js` falla cuando a la página le faltan 8 KB para el
+  mebibyte. Hoy quedan 30 KB hasta ahí. Las pruebas de esta PC no podían ver esta avería: la página es correcta; se daña
+  al servirla.
+- **Lo que dirá la versión 136:** si carga, la avería de la 135 no estaba en el código de los guiones (son los mismos,
+  byte por byte): era el peso, o algo que pasa al llegar ahí. Si no carga, la V40 vuelve a la 133 y se busca por partes
+  entre la 134 y la 135.
+- **Queda para la dirección:** 30 KB no alcanzan para E, F y M2 (la página creció 78 KB entre el 23 y el 30/11). Hay que
+  decidir cómo se saca peso de la carga inicial. Lo más grande es el Monitor: 516 KB, la mitad de la página.

@@ -9,6 +9,9 @@
 
 La hace quien entra al clon como Admin. **Son unos 5 minutos.** Antes de empezar: recarga el clon con **Ctrl + Shift + R**.
 
+**Lo primero (versión 136, 30/11/2026, 1:59 p. m.):** al recargar debe salir la pantalla de acceso, como siempre. La
+versión 135 no arrancaba (la pantalla se quedaba en el esqueleto, sin el acceso): si vuelve a pasar, no sigas y avisa.
+
 ---
 
 ## 1 · Qué pegar en la consola (1 minuto)
