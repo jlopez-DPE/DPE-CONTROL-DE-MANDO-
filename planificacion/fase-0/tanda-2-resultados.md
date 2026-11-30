@@ -10,7 +10,7 @@ que va saliendo.
 | Bloque B y C1 a C5 · Parte 2, el recorrido | 131 | Dicho por quien prueba: «todo bien» (30/11/2026, 10:13 a. m.). **Falta confirmar qué alcanzó a recorrer** |
 | Bloque B y C1 a C5 · Parte 3, el usuario sale de la sesión | 131 | Pendiente |
 | Bloque B y C1 a C5 · Parte 4, la sesión vencida | 131 | Pendiente |
-| Bloque B y C1 a C5 · Parte 5, cifras y «Ejecuciones» | 131 | **Cifras: 140 de 140 cuadran, y la llamada tarda lo mismo** (30/11/2026, 10:26 a. m.). Falta mirar «Ejecuciones» |
+| Bloque B y C1 a C5 · Parte 5, cifras y «Ejecuciones» | 131 | **Cifras: 140 de 140 cuadran, y la llamada del Centro de mando tarda lo mismo** (30/11/2026, 10:26 a. m.). Falta mirar «Ejecuciones» |
 
 ---
 
@@ -126,15 +126,18 @@ y cotejadas a las 10:26 con `cierre_semanal/cotejo_mando.py`, antes de la vuelta
   funciones cambiaron de nombre y el Centro de mando arma exactamente lo mismo.
 - **El cargador corre con el código nuevo:** un disparador, última corrida a las 10:24:52, con el sobre de un disparador de
   verdad, señal al día y sin falla. El dato tenía 17 minutos y no salió ninguna banda.
-- **Lo que tarda una llamada, igual que con el bloque A:**
+- **Lo que tarda una llamada, igual que antes de la tanda 2:**
 
-| Medida | Antes de la tanda 2 (26/11, versión 128) | Con el bloque A (26/11, versión 129) | Ahora (versión 131) |
-|---|---|---|---|
-| Llamada vacía, ida y vuelta | 3.3 s | 3.3 a 3.7 s | 3.7 s |
-| Llamada vacía, en el servidor | 0.4 s | 0.7 a 0.8 s | 0.7 s |
-| Portada sin recargar la página | 3.8 a 4.9 s | — | 4.0 y 4.1 s (0.9 y 1.1 s en el servidor) |
+| Medida | Antes de la tanda 2 (26/11, versión 127, tres medidas) | Ahora (versión 131, una medida) |
+|---|---|---|
+| Llamada vacía, ida y vuelta | 3.3 a 3.7 s | 3.7 s |
+| Llamada vacía, en el servidor | 0.4 a 0.8 s | 0.7 s |
+| Portada sin recargar la página | 3.8 a 4.9 s (0.8 a 1.4 s en el servidor) | 4.0 y 4.1 s (0.9 y 1.1 s en el servidor) |
 
-Releer los usuarios en cada llamada cuesta unas tres décimas de segundo en el servidor, lo mismo que se midió con el
-bloque A. Las puertas de C1 a C5 no agregan nada que se note. Las cifras llevan montos: no se guardan en el repositorio.
+Las medidas de ahora caen dentro de lo que ya se medía. Ojo con lo que esto prueba: las llamadas del Centro de mando ya
+releían los usuarios antes del bloque A, así que aquí no se ve lo que cuesta esa relectura en las pantallas que antes no
+miraban la sesión (Mis tareas, Cíclico, Recepción, Logística). Eso no está medido: no hay una medida de la versión 129
+ni un «antes y después» de esas pantallas. Queda para el paso C6, donde se va a medir cuánto tarda guardar un renglón de
+un conteo. Las cifras llevan montos: no se guardan en el repositorio.
 
 **«Ejecuciones» y el activador huérfano (`motorImportarAutomatico`):** pendientes de quien entra al editor del clon.
