@@ -562,3 +562,128 @@ minutos: `tanda-2-f-prueba-en-el-clon.md` (pide un usuario de prueba que no vea 
 **Para que la dirección decida (no lo toqué):** el reporte «Auditoría de Facturación (Margen)» también trae dos columnas
 de margen (`15_MARGEN_BRUTO%` y `16_MARGEN_VS_MIN%`) que hoy le llegan a quien no ve montos: `_stripMoney_` le quita el
 precio y el costo, y esas dos no. La decisión del 26/11 nombra el Kárdex. ¿Esas también?
+
+## Decidido por la dirección (30/11/2026, por la tarde)
+
+Respuestas al informe de las 3:20 p. m. (`prompt-informe-2026-11-30-tarde.md`). **El orden que sale de aquí:** que la
+versión 136 cargue en el clon → E y F juntos → el Monitor se carga al abrirlo (y se quita el parche que aligera) → M2,
+que ya nace cargándose al abrirlo.
+
+| # | La decisión | Cómo queda |
+|---|---|---|
+| 1 | **Peso: el Monitor se carga al abrirlo.** Regla desde hoy: M2, M3 y M4 también se cargan al abrirlos, no en la página principal. La función que entrega cada módulo pide sesión y solo sirve los archivos de una lista fija. Antes, que la 136 cargue en el clon | **Sin empezar.** Espera la respuesta por la 136. Va después de subir E y F |
+| 2 | **Lo que aligera la página al servirla: aceptado como parche.** Se quita cuando el Monitor cargue al abrirlo. Mientras dure: medir cuánto suma al abrir, y confirmar que en el marcado no hay `<pre>`, `<textarea>` ni texto donde los espacios cuenten | **Confirmado y medido** (abajo). El dato de dentro del clon lo trae la consola de la prueba de E |
+| 3 | **Todo lo que sale del costo o del precio es monto** (margen, % contra el mínimo, utilidad). Revisar todos los reportes y decir qué columnas hay | **Hecho** (abajo): tres reportes más, además del Kárdex. Cinco cosas quedan para que la dirección decida |
+| 4 | **Bloque E, aceptado con dos cambios.** (a) Las existencias que se guardan al imprimir se leen una sola vez, se escriben por partes y se marcan completas al final; a medias, el conteo no se puede contar ni finalizar hasta reimprimirlo. (b) Agregar un producto a un conteo es la décima acción auditada | **Hechos** (commit `d68daf3`; abajo) |
+| 5 | **E y F: una sola versión, un solo mensaje con las dos pruebas** | Así suben |
+| 6 | **La vuelta de las 6:10 p. m. revalora todo lo abierto.** Un evento solo cuando el valor cambia. Un caso que ya tiene firma no cambia de valor (con M2, el monto decide quién firma) | **Hecho** (commit `761d89a`; abajo). Corre desde la vuelta de hoy, si esa vuelta corre: el viernes 27/11 no corrió (abajo) |
+| 7 | **Los bancos corren antes de cada subida** | **Hecho:** `node pruebas_wms/antes_de_subir.js`, una sola orden (abajo) |
+
+**Anotado para después:**
+
+- **Tanda 3:** que un texto no se vuelva fórmula aplica a todo lo que se escribe en el WMS, no solo al conteo. (Hoy lo
+  cumplen: las cantidades del conteo, el motivo del ajuste, la referencia del SIC, lo recibido y lo averiado de la
+  recepción, la descripción de un producto agregado y todo lo que entra a `WMS_Auditoria`.)
+- **El día del original:** decidir qué cuentas quedan como editoras de `WMS_Auditoria`. Google no deja quitar ni a la
+  cuenta dueña del libro ni a la cuenta con la que corre el WMS.
+
+### 2 · El parche que aligera la página
+
+- **Lo que no hay en el marcado de la página** (los 30 archivos; lo que está fuera de los guiones y los estilos): ningún
+  `<pre>`, ningún `<textarea>`, ningún `white-space: pre`, ningún `contenteditable` y ningún valor de atributo que ocupe
+  más de un renglón. Si algún día hubiera un `<pre>` o un `<textarea>`, salen byte por byte. `pagina.test.js` falla si
+  aparece cualquiera de lo demás.
+- **Cuánto suma:** aligerar la página entera lleva **7.8 ms** en esta PC (armarla sin aligerar, 8.0 ms). Dentro del clon
+  lo mide el servidor en cada carga y la página trae el dato (`WMS_ALIGERAR_MS`): sale en la consola de la prueba de E.
+- **Se quita** cuando el Monitor se cargue al abrirlo (punto 1): la página bajará a la mitad sin él.
+
+### 3 · Lo que sale del costo o del precio — la revisión de los reportes
+
+Revisé los 32 reportes que pasan por la puerta común (`getReporteSeguro`), con un rastreo desde cada costo, precio o
+valor en RD$ de la consulta hasta las columnas que el reporte entrega, y después a mano.
+
+**Columnas que le llegaban a quien no ve montos, ya quitadas** (commits `ee59e2c` y `75909cd`):
+
+| Reporte | Qué le llegaba | Por qué es monto |
+|---|---|---|
+| Kárdex | El % de margen de cada venta y su alerta | Precio contra costo |
+| Auditoría de Facturación | `08_VENTA_NETA`, `15_MARGEN_BRUTO%`, `16_MARGEN_VS_MIN%`, `17_ESTADO`; las tarjetas «Bajo Costo (crítico)», «Bajo Mínimo», «Sin Precio Lista» y «Documentos Afectados»; la lista de documentos afectados | La venta en RD$, los dos márgenes, y el estado, que sale de comparar el precio con el costo y con el mínimo |
+| Exposición por clase | `06_PCT_FUGA`, las columnas de cada mes (`10_ENE`, `11_FEB`…) y la tarjeta «Top Clase» | El % es la fuga neta entre la bruta, las dos en RD$; cada mes trae RD$ netos; la clase «top» lo es por su monto |
+| Devoluciones retrofechadas | `7_NETO_DOC` | El neto en RD$ de cada devolución |
+
+Los otros 28 no traen nada así: lo que tienen de dinero ya lleva un nombre que el filtro reconoce (los más nuevos, con
+«RD$» en el nombre de la columna).
+
+**Cómo queda hecho:** cada reporte declara lo que es monto aunque su nombre no lo diga, y el filtro de siempre lo quita.
+Una prueba corre cada uno de esos reportes de verdad: a quien ve montos le llega todo y a quien no, nada de eso.
+
+**Para que la dirección decida (no lo toqué):**
+
+| Dónde | Qué | Por qué no lo toqué |
+|---|---|---|
+| Expediente de producto, «ventas» | El estado de cada línea (BAJO COSTO, BAJO MÍNIMO, SIN COBRO). La lista solo trae las líneas vendidas bajo costo o bajo mínimo: su sola presencia lo dice | El Expediente usa esa lista en sus pruebas y en su lectura. Hay que mirar qué se rompe antes de quitarla |
+| El reporte de diferencias de un conteo (al finalizar) | `costoUnitario` e `impactoFinanciero` de cada renglón, a cualquiera que tenga sesión | Es la pantalla del conteo, la que más se usa. Quitarlo cambia lo que ve el almacén al finalizar |
+| Monitor, «Calidad» (fugas) | El dinero de cada producto y de cada mes, a cualquiera que tenga sesión. La pantalla lo esconde; el servidor lo manda | No pasa por la puerta de los reportes: tiene la suya |
+| Rotación | `6_ABC`: la letra sale del valor vendido | Es una letra, no un monto |
+| Auditoría de documentos | `01_NIVEL` (CRÍTICO desde RD$ 10,000…) | Así lo decidió la dirección: el nivel dice la gravedad sin decir el monto |
+
+### 4 · Los dos cambios del bloque E
+
+**a. La foto de las existencias al imprimir** (`capturarSnapshotSiNoExiste_`):
+
+- **Se lee una sola vez:** una consulta al SIC por impresión, antes de escribir nada.
+- **Se escribe por partes:** tramos de renglones seguidos, de 500 en 500. Cada parte queda asentada antes de la otra.
+- **Se marca completa al final:** el conteo pasa a «Conteo Iniciado» en el mismo candado que quita la marca.
+- **Mientras tanto lleva la marca «foto a medias»** (una propiedad del proyecto, con la hora). Con ella **no se puede
+  contar ni finalizar**: guardar un renglón contesta «La hoja de este conteo quedó a medias al imprimir. Vuelve a
+  imprimirla para poder contar.»
+- **Al reimprimir, la foto se toma entera otra vez:** todo el conteo sale de una sola lectura, no de dos momentos.
+- Si otra pantalla la está imprimiendo en ese momento, se espera. Cancelar el conteo quita la marca.
+- **De paso, algo que estaba mal:** si el SIC no contestaba, la foto se guardaba en ceros en todos los renglones y el
+  conteo quedaba «iniciado». Ahora no se imprime nada y lo dice.
+
+**b. Agregar un producto a un conteo, décima acción auditada** (`agregar_producto`): el renglón nuevo y su fila de
+auditoría van dentro del candado, y ahí dentro se mira si el producto ya está (dos personas a la vez no lo duplican). A
+un conteo que no existe ya no se le agrega nada.
+
+### 6 · La vuelta de las 6:10 p. m. revalora todo lo abierto
+
+- `reglas.py --revalorar`, que `ciclo.py` pasa solo en la vuelta del cierre. Va entero o no va; si falla, no tumba la
+  corrida y lo dice en el registro.
+- **Qué toca:** lo abierto que se valora por costo, heredado o no, cuyo monto ya no es su diferencia por el costo de hoy.
+- **Un evento solo cuando el valor cambia:** el que está al día ni se toca ni deja evento.
+- **Un caso con firma no cambia de valor.** Una firma es un evento «firma» en la historia del caso. Hoy no hay ninguno:
+  **M2 lo escribirá ahí** al cargar lo que la gente firme en el WMS. Con firma, tampoco lo cambia la regla que vuelve a
+  ver el caso. Si el caso se cierra y vuelve a aparecer, se valora de nuevo.
+- **Medido hoy** (solo lectura, 3:36 p. m.): tocaría 8 renglones de 2,725 abiertos (1 no heredado y 7 heredados), RD$
+  5,832 menos.
+- Lo que no cambia: la regla que vuelve a ver un caso sin firma lo sigue revalorando cada media hora, sin evento, como
+  desde el 25/11. Si la dirección quiere también ese evento, se agrega.
+
+**Ojo: la vuelta de las 6:10 p. m. puede no correr, y no avisa.** La revaloración viaja en ella.
+
+- **El viernes 27/11 no corrió.** La PC estuvo apagada o dormida entre las 6 y las 7:51 p. m. (no hay pulso a las 6:25,
+  6:55 ni 7:25). Al volver, el Programador de tareas lanzó a la vez el pulso atrasado y el reporte del día (este, a las
+  7:51:32 p. m., con resultado 0). El pulso tomó el candado primero (su vuelta empieza a las 7:51:41) y la del cierre,
+  al ver otra vuelta corriendo, terminó sin hacer nada: `ciclo.py` contesta «otra vuelta sigue corriendo: esta no
+  arranca» con código 0 y no deja renglón en el registro. La vuelta completa solo espera a una corta, no a un pulso.
+- **Es la causa probable, no probada:** el Programador no guarda su historial en esta PC, así que no hay un renglón que
+  lo diga. Lo que sí hay: la hora de arranque de la tarea, su resultado 0 y que ese día no existe «reporte del día» en
+  el registro. Los días 19, 20 y 23/11 la PC también volvió después de las 6:10 y la vuelta del cierre sí corrió, tarde
+  (entre las 6:33 y las 6:38 p. m.).
+- **También puede pasar con la PC encendida.** Los pulsos cambian de minuto cada vez que la PC vuelve; hoy salen a los
+  :07 y :37. El de las 6:07 dura hoy de 84 a 131 segundos y termina antes de las 6:10. Si un día tarda más de tres
+  minutos, la del cierre se pierde igual: el 27/11 los pulsos duraron hasta 211 segundos y el 26/11 uno duró 432.
+- **Propuesta, sin programar (espera el visto bueno):** que la vuelta del cierre espere hasta 20 minutos a que termine
+  el pulso en vez de rendirse, y que deje un renglón en el registro cuando una vuelta no arranca. No cambia textos ni
+  destinatarios: evita que el reporte del día y la revaloración se pierdan en silencio.
+
+### 7 · Los bancos, antes de cada subida
+
+`node pruebas_wms/antes_de_subir.js` corre, en orden: las pruebas de Node, el recorrido de la página, el Centro de mando
+en local, los tres bancos del dibujo, los tres bancos del cierre que corren módulos del WMS, y los tres bancos en vivo
+contra el SIC (solo lectura). Los que tocan la base del cierre o el SIC esperan a que pase la vuelta del cierre. Al
+final dice «LISTO PARA SUBIR» o «NO SUBIR» y por qué. Con `--sin-sic` (si el SIC no contesta) lo dice, y la subida va con
+esa salvedad escrita.
+
+**Las dos primeras corridas (30/11/2026):** la primera (4:10 p. m.) dijo **NO SUBIR: 2 de 12 no pasan**, y los dos eran de verdad. Uno, un quinto banco roto por un cambio de nombre: `banco_auditoria_documentos.js` buscaba `_stripMoney` por su texto. Otro no era código: el caso real que trae el banco del Expediente había cambiado (el ajuste del recuento del 12/11 ya llegó al SIC). Corregidos los dos, la segunda (4:18 p. m.) dijo **LISTO PARA SUBIR: pasan los 12 pasos** — 433 pruebas de Node, 95 comprobaciones del recorrido, 131 del Centro de mando, 49, 114 y 130 de los bancos del dibujo, los tres bancos del cierre y, en vivo contra el SIC, Packing 47, Expediente 14 y Auditoría de documentos 75. La página pesa 1,016,080 bytes: quedan 24,304 hasta donde la prueba falla. La orden entera tarda unos seis minutos, más lo que espere a la vuelta del cierre.
