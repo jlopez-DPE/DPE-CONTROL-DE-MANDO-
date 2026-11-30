@@ -256,7 +256,7 @@ test('el menú del libro: sincronizar maestros y configurar la conexión no corr
  * Corre el texto de la consola (el que se pega dentro del clon: planificacion/fase-0/tanda-1-prueba-en-el-clon.md) como lo
  * haría el navegador: con un google.script.run que solo ofrece las funciones públicas del servidor. Devuelve lo que imprime.
  */
-function correrConsola(gas, documento) {
+function correrConsola(gas, documento, deLaPagina) {
   const doc = fs.readFileSync(path.join(__dirname, '..', 'planificacion', 'fase-0', documento || 'tanda-1-prueba-en-el-clon.md'), 'utf8');
   const bloque = /```js\r?\n([\s\S]*?)```/.exec(doc);
   assert.ok(bloque, 'el documento de la prueba trae el texto de la consola');
@@ -272,7 +272,7 @@ function correrConsola(gas, documento) {
     return o;
   };
   return new Promise((listo) => {
-    const caja = { console: { log: (t) => listo(String(t)) }, setTimeout, clearTimeout, Date, Promise };
+    const caja = Object.assign({ console: { log: (t) => listo(String(t)) }, setTimeout, clearTimeout, Date, Promise }, deLaPagina || {});
     if (gas) caja.google = { script: { run: corredor(null, null) } };
     vm.runInContext(bloque[1], vm.createContext(caja));
   });
@@ -380,4 +380,30 @@ test('tanda 2, C7, C8 y C10: el texto de la consola del Monitor da todo OK, dela
   assert.strictEqual(JSON.stringify(sinPuertas.hojas.get('WMS_Conteos_Header').v), antes, 'ni un conteo nuevo');
   assert.strictEqual(Array.from(sinPuertas.hojas.keys()).sort().join(','), hojasAntes, 'ni una hoja nueva');
   assert.deepStrictEqual(sinPuertas.correos, [], 'ni salió ningún correo');
+});
+
+test('tanda 2, la sesión cada 30 segundos: el texto de la consola mide, dice qué llamadas releyeron la hoja y deja la sesión cerrada', async () => {
+  const DOC = 'tanda-2-sesion-prueba-en-el-clon.md';
+  const gas = servidor();
+  const admin = sesion(gas, { id: '1' });
+  const sale = await correrConsola(gas, DOC, { currentUser: { id: '1', token: admin } });
+  assert.match(sale, /^FIN · todo OK · /m, sale);
+  ['_sesionLeer_', '_sesionInvalidar_', '_sesionGuardada_', '_accesoUrl_'].forEach((n) => assert.match(sale, new RegExp('^OK   ' + n + ' → no existe para el navegador$', 'm')));
+  const llamadas = sale.split('\n').filter((l) => /^     llamada \d: /.test(l));
+  assert.strictEqual(llamadas.length, 6);
+  assert.match(llamadas[0], /releyó la hoja de usuarios · pasos: cache \d+, abrir \d+, medidas \d+, leer \d+, usuario \d+, renovar \d+$/, 'la primera relee: la sesión recién guardada no traía a la persona');
+  llamadas.slice(1).forEach((l) => assert.match(l, /con lo leído hace poco · pasos: cache \d+$/, 'las demás no vuelven a la hoja'));
+  assert.match(sale, /^OK   de 6 llamadas seguidas, 5 no volvieron a la hoja de usuarios \(en el servidor, mediana \d+ ms\)$/m);
+  assert.match(sale, /^OK   con la sesión cerrada en el servidor, esa misma llamada ya no contesta$/m);
+  assert.strictEqual(gas.cache.has('wms_tok_' + admin), false, 'la sesión quedó cerrada de verdad');
+  assert.ok(!/ws-|http|clave-de-prueba/i.test(sale), 'no imprime ningún dato del servidor');
+  // Quien no es Admin no recibe la medida, y el texto lo dice en vez de dar todo por bueno.
+  const gas2 = servidor();
+  const almacen = sesion(gas2, { id: '7' });
+  const otro = await correrConsola(gas2, DOC, { currentUser: { id: '7', token: almacen } });
+  assert.match(otro, /no contestó: ¿entraste como Admin\?/);
+  assert.match(otro, /^FIN · \d+ MAL · /m);
+  // Sin nadie dentro, o fuera del marco de la página, no hace nada y dice qué hacer.
+  assert.match(await correrConsola(servidor(), DOC, { currentUser: null }), /^Entra primero al WMS como Admin/);
+  assert.match(await correrConsola(null, DOC), /^AQUÍ NO\. .*userHtmlFrame/);
 });
