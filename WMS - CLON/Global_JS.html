@@ -505,7 +505,9 @@
         getFiltrosDisponibles: 1, getProveedoresCache: 1,                              // C8 · lo común (al entrar)
     };
     const WMS_SESION_VENCIDA = 'Tu sesión venció. Vuelve a entrar.';
-    let accesoReingreso = null;      // mientras se pide la clave otra vez: {usuario, promesa, listo, falla}
+    // Mientras se pide la clave otra vez, y mientras se repite lo que quedó a medias: {usuario, cola, repitiendo}.
+    //   cola: las llamadas que esperan, en el orden en que llegaron. Cada una se repite UNA vez, en su turno.
+    let accesoReingreso = null;
 
     function _wmsLlamar(funcName, args) {
         return new Promise((resolve, reject) => {
@@ -523,67 +525,107 @@
     function runGoogleScript(funcName, ...args) {
         if (!WMS_CON_TOKEN[funcName]) return _wmsLlamar(funcName, args);
         const conToken = () => _wmsLlamar(funcName, [(currentUser && currentUser.token) || ''].concat(args));
+        // Si ya se está pidiendo la clave (o repitiendo lo pendiente), esta llamada no sale todavía: va a la cola, detrás de
+        // las que llegaron antes. Así lo que la persona hizo se guarda en el orden en que lo hizo.
+        if (accesoReingreso && currentUser) return accesoALaCola(conToken);
         return conToken().catch(err => {
             // Sin nadie dentro (la página recién cargada) no hay sesión que retomar: la llamada falla y ya. El reingreso es
             // solo para quien estaba trabajando y se le venció la sesión.
             if (!_wmsSesionVencida(err) || !currentUser) throw err;
-            return accesoPedirClaveOtraVez().then(conToken);     // una sola vez: si vuelve a fallar, sale el error
+            return accesoALaCola(conToken);              // espera el reingreso y se repite una sola vez, en su turno
         });
     }
 
-    // La sesión venció con la pantalla abierta: el acceso se abre encima, sin tocar la pantalla. Varias llamadas que
-    // vencen a la vez esperan el mismo reingreso.
+    // Pone una llamada a esperar. Abre el acceso si no estaba abierto: una sola pantalla de acceso para todas.
+    function accesoALaCola(repetir) {
+        return new Promise((listo, falla) => {
+            accesoPedirClaveOtraVez();
+            accesoReingreso.cola.push({ repetir: repetir, listo: listo, falla: falla });
+        });
+    }
+
+    // La sesión venció con la pantalla abierta: el acceso se abre encima, sin tocar la pantalla, con el usuario FIJO
+    // (quien entra tiene que ser la misma persona; otra entra por «No soy esa persona», que recarga la página).
     function accesoPedirClaveOtraVez() {
-        if (accesoReingreso) return accesoReingreso.promesa;
-        const r = { usuario: currentUser ? String(currentUser.id) : '' };
-        r.promesa = new Promise((listo, falla) => { r.listo = listo; r.falla = falla; });
-        accesoReingreso = r;
+        if (accesoReingreso) return;
+        accesoReingreso = { usuario: currentUser ? String(currentUser.id) : '', cola: [], repitiendo: false };
         accesoTextoDeEntrada(true);
         const usuario = document.getElementById('user'), clave = document.getElementById('pass'), error = document.getElementById('loginError');
-        if (usuario && !usuario.value && r.usuario) usuario.value = r.usuario;
+        if (usuario) usuario.value = accesoReingreso.usuario;
         if (clave) clave.value = '';
         if (error) error.classList.add('hidden');
         if (typeof accesoPanel === 'function') accesoPanel('entrar');
         showLoader(false);
         document.getElementById('modalLogin').classList.remove('hidden');
-        return r.promesa;
     }
 
-    // El título del acceso: el de siempre, o el del reingreso.
+    // El acceso, como siempre o como reingreso: el título, el usuario fijo y el enlace para quien no sea esa persona.
     function accesoTextoDeEntrada(reingreso) {
         const titulo = document.getElementById('loginTitulo'), sub = document.getElementById('loginSub');
         if (titulo) titulo.innerText = reingreso ? 'Tu sesión venció' : 'Iniciar sesión';
         if (sub) sub.innerText = reingreso ? 'Entra otra vez para seguir donde estabas. No pierdes lo que tenías abierto.' : 'Entra con tu usuario o tu correo, y tu clave.';
+        const usuario = document.getElementById('user'), otro = document.getElementById('loginOtro');
+        if (usuario) {
+            usuario.readOnly = !!reingreso;
+            usuario.classList.toggle('bg-slate-100', !!reingreso);
+            usuario.classList.toggle('text-slate-500', !!reingreso);
+            usuario.classList.toggle('cursor-not-allowed', !!reingreso);
+        }
+        if (otro) otro.classList.toggle('hidden', !reingreso);
     }
 
     // Después de comprobar la clave: entrar de cero (lo de siempre) o, si era un reingreso, seguir donde estaba.
     function accesoDespuesDeEntrar(user) {
-        if (!accesoReingreso) return accesoEntrar(user);
-        const r = accesoReingreso;
-        accesoReingreso = null;
-        accesoTextoDeEntrada(false);
-        if (currentUser && user && String(user.id) === r.usuario) {
-            // La misma persona: solo cambia el token. La pantalla queda como estaba.
+        if (!accesoReingreso || accesoReingreso.repitiendo) return accesoEntrar(user);
+        if (currentUser && user && String(user.id) === accesoReingreso.usuario) {
+            // La misma persona: solo cambia el token. La pantalla queda como estaba y lo pendiente se repite en su orden.
             currentUser.token = user.token;
             accesoToken(user.token);
+            accesoTextoDeEntrada(false);
             const clave = document.getElementById('pass');
             if (clave) clave.value = '';
             document.getElementById('modalLogin').classList.add('hidden');
-            r.listo();
+            accesoRepetirCola();
             return;
         }
-        // Entró otra persona: lo que estaba a medias era de la anterior y no se repite a su nombre. Entra de cero.
-        r.falla(new Error('Entró otra persona: lo que estaba a medias no se guardó.'));
+        // Entró otra persona (con el usuario fijo solo pasa si creó una clave nueva con otro correo): nada de lo pendiente
+        // se repite a su nombre, la pantalla se limpia y entra de cero.
+        accesoOtraPersona();
         accesoEntrar(user);
     }
 
-    // Si la persona sale (o se le saca) con un reingreso pendiente, lo pendiente se suelta.
+    // Lo que quedó a medias, en el orden en que llegó, de una en una y UNA sola vez. Si una vuelve a fallar, sale su
+    // error: no se vuelve a pedir la clave por ella (nunca en bucle). Lo que llegue mientras tanto va detrás.
+    async function accesoRepetirCola() {
+        const r = accesoReingreso;
+        if (!r || r.repitiendo) return;
+        r.repitiendo = true;
+        while (r.cola.length) {
+            const p = r.cola.shift();
+            try { p.listo(await p.repetir()); } catch (e) { p.falla(e); }
+        }
+        if (accesoReingreso === r) accesoReingreso = null;
+    }
+
+    // «No soy esa persona: entrar con otro usuario». Nada de lo pendiente se repite, la pantalla queda limpia (como al
+    // salir) y el enlace recarga la página entera. Devuelve si hay adónde recargar: sin dirección, se queda en el acceso
+    // limpio, que para quien entra es lo mismo.
+    function accesoOtraPersona() {
+        accesoSoltarReingreso('Entró otra persona: lo que estaba a medias no se guardó.');
+        logout();
+        const enlace = document.getElementById('loginOtroEnlace');
+        const destino = enlace && typeof enlace.getAttribute === 'function' ? String(enlace.getAttribute('href') || '') : '';
+        return destino.indexOf('https://') === 0;
+    }
+
+    // Si la persona sale (o entra otra) con un reingreso pendiente, lo pendiente se suelta: no se repite.
     function accesoSoltarReingreso(motivo) {
         if (!accesoReingreso) return;
         const r = accesoReingreso;
         accesoReingreso = null;
         accesoTextoDeEntrada(false);
-        r.falla(new Error(motivo || 'Saliste del WMS: lo que estaba a medias no se guardó.'));
+        const error = new Error(motivo || 'Saliste del WMS: lo que estaba a medias no se guardó.');
+        r.cola.splice(0).forEach(p => p.falla(error));
     }
     // ── fin del token y el reingreso ──────────────────────────────────────────────────────────────────────────────
 

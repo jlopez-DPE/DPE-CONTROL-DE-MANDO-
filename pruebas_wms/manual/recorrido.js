@@ -113,7 +113,8 @@ const pausa = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + 
     console.log('== La sesión vence con la pantalla abierta');
     {
       const desde = edge.consola.length;
-      const mirar = "{ acceso: " + ACCESO + ", campo: document.getElementById('user').value, vista: !document.getElementById('view-conteo').classList.contains('hidden-view')," +
+      const mirar = "{ acceso: " + ACCESO + ", campo: document.getElementById('user').value, fijo: document.getElementById('user').readOnly, otro: !document.getElementById('loginOtro').classList.contains('hidden')," +
+        " vista: !document.getElementById('view-conteo').classList.contains('hidden-view')," +
         " tareas: document.querySelectorAll('#col-ciclicos > div').length, pedidas: window.__tareasPedidas || 0, sinSesion: window.__sinSesion.slice(), token: currentUser ? currentUser.token : '' }";
       await abrir('vencida', pagina({ usuario: T.usuario, respuestas: {}, reposo: 500,
         arranque: T.arranque + ' window.__antes = ' + mirar + ';' +
@@ -126,12 +127,41 @@ const pausa = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + 
       const c = consola(desde), a = r.antes || {}, v = r.vencida || {}, d = r.despues || {};
       prueba('antes de vencer: «Mis tareas» con su lista y nada rechazado', a.vista && a.tareas > 0 && a.sinSesion.length === 0 && !a.acceso.abierto, JSON.stringify([a.vista, a.tareas, a.sinSesion]));
       prueba('vence la sesión: el servidor rechaza la llamada, una sola vez', !!v.sinSesion && v.sinSesion.join(',') === 'obtenerMisConteos' && v.pedidas === a.pedidas, JSON.stringify([v.sinSesion, v.pedidas, a.pedidas]));
-      prueba('sale el acceso con el título «Tu sesión venció» y el usuario ya puesto', !!v.acceso && v.acceso.abierto && v.acceso.titulo === 'Tu sesión venció' && v.campo === USUARIO.id, JSON.stringify([v.acceso, v.campo]));
+      prueba('sale el acceso con el título «Tu sesión venció», el usuario ya puesto y FIJO, y el enlace «No soy esa persona»', !!v.acceso && v.acceso.abierto && v.acceso.titulo === 'Tu sesión venció' && v.campo === USUARIO.id &&
+        v.fijo === true && v.otro === true, JSON.stringify([v.acceso, v.campo, v.fijo, v.otro]));
       prueba('la pantalla de atrás sigue en «Mis tareas»: no se fue al inicio', v.vista === true, v.vista);
-      prueba('al escribir la clave entra la misma persona y el acceso se cierra, con su título de siempre', r.entro === USUARIO.id && !!d.acceso && !d.acceso.abierto && d.acceso.titulo === 'Iniciar sesión', JSON.stringify([r.entro, d.acceso]));
+      prueba('al escribir la clave entra la misma persona y el acceso se cierra: título de siempre, usuario sin fijar, enlace escondido', r.entro === USUARIO.id && !!d.acceso && !d.acceso.abierto && d.acceso.titulo === 'Iniciar sesión' &&
+        d.fijo === false && d.otro === false, JSON.stringify([r.entro, d.acceso, d.fijo, d.otro]));
       prueba('la llamada se repite sola con la sesión nueva, y la lista vuelve a salir', d.pedidas === a.pedidas + 1 && d.tareas > 0 && d.vista === true && d.sinSesion.length === 1, JSON.stringify([a.pedidas, d.pedidas, d.tareas, d.sinSesion]));
       prueba('la sesión nueva queda en la pantalla y guardada en la pestaña', d.token === 'sesion-nueva' && r.guardado === 'sesion-nueva', JSON.stringify([d.token === 'sesion-nueva', r.guardado === 'sesion-nueva']));
       prueba('y la consola quedó sin errores', c.length === 0, c.length + ' → ' + corto(c));
+    }
+
+    // «No soy esa persona: entrar con otro usuario». Aquí no hay adónde recargar (la dirección del WMS la da el servidor de
+    // verdad): la pantalla se limpia en su sitio. La recarga de la página entera solo se puede ver dentro del clon.
+    console.log('== La sesión vence y quien llega es otra persona');
+    {
+      const desde = edge.consola.length;
+      const OTRA = { id: '21', name: 'Persona De Compras', almacenes: ['101'], rol: 'COMPRAS', vistas: ['logistica'], email: '', verMoneda: true, verIA: false, token: 'sesion-de-otra' };
+      const mirar = "{ acceso: " + ACCESO + ", campo: document.getElementById('user').value, fijo: document.getElementById('user').readOnly, otro: !document.getElementById('loginOtro').classList.contains('hidden')," +
+        " quien: currentUser ? String(currentUser.id) : '', menu: !document.getElementById('sidebar').classList.contains('hidden'), tareasVista: !document.getElementById('view-conteo').classList.contains('hidden-view')," +
+        " columna: (document.getElementById('col-ciclicos') || {}).innerText || '', pedidas: window.__tareasPedidas || 0, logistica: window.__logistica || 0, guardado: (function () { try { return sessionStorage.getItem('wms_sesion'); } catch (e) { return 'sin almacenamiento'; } })() }";
+      await abrir('otra_persona', pagina({ usuario: T.usuario, respuestas: {}, reposo: 500,
+        arranque: T.arranque + " window.__sesionViva = 'sesion-de-otra'; cargarMisTareas();" + pausa(400) + ' window.__vencida = ' + mirar + ';' +
+          " window.__navega = document.getElementById('loginOtroEnlace').onclick();" + pausa(200) + ' window.__limpia = ' + mirar + ';' +     // «No soy esa persona»
+          " document.getElementById('user').value = '21';" + ESCRIBIR_CLAVE + pausa(700) },
+        { extra: 'RESPUESTAS.obtenerMisConteos = function (tok) { window.__tareasPedidas = (window.__tareasPedidas || 0) + 1; return ' + JSON.stringify(TAREAS) + '; };\n' +
+                 'RESPUESTAS.getRecepcionesPendientesLogistica = function (tok) { window.__logistica = (window.__logistica || 0) + 1; return []; };\n' +
+                 'RESPUESTAS.verificarCredenciales = function (u, c) { window.__entro = String(u); return { success: true, user: ' + JSON.stringify(OTRA) + ' }; };' }));
+      const r = await edge.evaluar("({ vencida: window.__vencida, navega: window.__navega, limpia: window.__limpia, entro: window.__entro || '', fin: " + mirar + " })");
+      const c = consola(desde).filter((x) => x.indexOf('Error cargando tareas') < 0), v = r.vencida || {}, l = r.limpia || {}, f = r.fin || {};
+      prueba('con la sesión vencida, el acceso sale con el usuario de antes, fijo', !!v.acceso && v.acceso.abierto && v.campo === USUARIO.id && v.fijo === true && v.otro === true, JSON.stringify([v.acceso, v.campo, v.fijo]));
+      prueba('«No soy esa persona» limpia la pantalla: nadie dentro, sin menú, el acceso de siempre con el usuario en blanco y sin fijar', r.navega === false && l.quien === '' && l.menu === false && l.tareasVista === false &&
+        !!l.acceso && l.acceso.abierto && l.acceso.titulo === 'Iniciar sesión' && l.campo === '' && l.fijo === false && l.otro === false && !l.guardado, JSON.stringify([r.navega, l.quien, l.menu, l.acceso, l.campo, l.fijo, l.guardado]));
+      prueba('lo que estaba a medias no se repite: la lista de la persona anterior no se volvió a pedir', l.pedidas === v.pedidas && f.pedidas === v.pedidas, JSON.stringify([v.pedidas, l.pedidas, f.pedidas]));
+      prueba('la otra persona entra de cero, con lo suyo (Logística), y no ve «Mis tareas» de la anterior', r.entro === '21' && f.quien === '21' && !f.acceso.abierto && f.tareasVista === false && f.logistica >= 1 && f.guardado === 'sesion-de-otra',
+        JSON.stringify([r.entro, f.quien, f.acceso, f.tareasVista, f.logistica, f.guardado]));
+      prueba('y la consola quedó sin errores (salvo el aviso de la lista que se soltó)', c.length === 0, c.length + ' → ' + corto(c));
     }
 
     // El conteo es la pantalla que más se usa y la que más escribe (paso C6): guardar un renglón, agregar un producto que

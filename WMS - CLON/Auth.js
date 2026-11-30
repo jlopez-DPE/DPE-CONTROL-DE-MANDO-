@@ -92,6 +92,20 @@ function _accesoSi_(k, porDefecto) {
 /** Para la pantalla de acceso: 'si' cuando el código por correo está encendido (entonces se ve su enlace). */
 function _accesoCodigoActivo_() { return _accesoSi_('ACCESO_CODIGO_ACTIVO', false) ? 'si' : 'no'; }
 
+/**
+ * Para la pantalla de acceso: la dirección de este WMS, para recargarlo entero cuando en un reingreso entra otra persona
+ * («No soy esa persona»). Manda la propiedad WMS_URL si alguien la puso; si no, la que dice Apps Script. '' si no se sabe:
+ * entonces la pantalla se limpia en su sitio, sin recargar.
+ */
+function _accesoUrl_() {
+  var buena = function (u) { u = String(u == null ? '' : u).trim(); return /^https:\/\/script\.google\.com\/[^\s"'<>]+$/.test(u) ? u : ''; };
+  try {
+    var puesta = buena(_accesoProp_('WMS_URL'));
+    if (puesta) return puesta;
+    return buena(ScriptApp.getService().getUrl());
+  } catch (e) { return ''; }
+}
+
 /** Activo es lo de siempre (la casilla marcada); una casilla vacía o un «FALSE», «NO», «0» escritos como texto es inactivo. */
 function _accesoActivo_(v) {
   if (!v) return false;

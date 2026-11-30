@@ -279,3 +279,19 @@ test('para medir: la sesión dice cuánto tardó cada paso si se lo piden, y sin
   assert.strictEqual(w.gas.ctx._sesionLeer_('no-existe', p3), null);
   assert.deepStrictEqual(Object.keys(p3), ['cache']);
 });
+
+test('la dirección del WMS para recargarlo entero: la propiedad WMS_URL si está, si no la de Apps Script, y nada que no sea una dirección', () => {
+  const w = wms();
+  const url = () => w.gas.ctx._accesoUrl_();
+  assert.strictEqual(url(), '', 'sin propiedad y sin servicio a mano: no se sabe, y la pantalla se limpia en su sitio');
+  w.gas.ctx.ScriptApp = Object.assign({}, w.gas.ctx.ScriptApp, { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/de-apps-script/exec' }) });
+  assert.strictEqual(url(), 'https://script.google.com/macros/s/de-apps-script/exec');
+  w.gas.props.set('WMS_URL', ' https://script.google.com/a/macros/ejemplo.test/s/puesta-a-mano/exec ');
+  assert.strictEqual(url(), 'https://script.google.com/a/macros/ejemplo.test/s/puesta-a-mano/exec', 'manda la que alguien puso');
+  for (const mala of ['javascript:alert(1)', 'http://script.google.com/x', 'https://otro.sitio.test/exec', 'https://script.google.com/x" onclick="y', 'no']) {
+    w.gas.props.set('WMS_URL', mala);
+    assert.strictEqual(url(), 'https://script.google.com/macros/s/de-apps-script/exec', 'una propiedad que no es una dirección del WMS no se usa: ' + mala);
+  }
+  w.gas.ctx.ScriptApp = Object.assign({}, w.gas.ctx.ScriptApp, { getService: () => ({ getUrl: () => null }) });
+  assert.strictEqual(url(), '');
+});

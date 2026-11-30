@@ -130,12 +130,15 @@ test('la pantalla arranca oculta y no trae dependencias nuevas', () => {
   assert.doesNotMatch(visible, /\d/, 'sin cifras del negocio antes de entrar');
 });
 
-test('lo único que la pantalla le pregunta al servidor al armarse es si el código está encendido, y no se rompe si no puede', () => {
+test('la pantalla le pregunta al servidor dos cosas al armarse (si el código está encendido y la dirección para recargar), y no se rompe si no puede', () => {
   const trozos = modal.match(/<\?[\s\S]*?\?>/g) || [];
-  assert.strictEqual(trozos.length, 1, 'un solo trozo de plantilla');
+  assert.strictEqual(trozos.length, 2, 'dos trozos de plantilla');
   assert.strictEqual(trozos[0], "<?= typeof _accesoCodigoActivo_ === 'function' ? _accesoCodigoActivo_() : 'no' ?>");
   assert.ok(modal.includes('data-codigo="' + trozos[0] + '"'));
-  assert.ok(ocultoAlNacer('accesoLink') && ocultoAlNacer('loginPanelClave') && ocultoAlNacer('accesoConCodigo') && ocultoAlNacer('accesoAviso') && ocultoAlNacer('accesoOtro'));
+  // 30/11/2026: la dirección del WMS, para que «No soy esa persona» recargue la página entera. Si el servidor no la sabe, va vacía.
+  assert.strictEqual(trozos[1], "<?= typeof _accesoUrl_ === 'function' ? _accesoUrl_() : '' ?>");
+  assert.ok(modal.includes('href="' + trozos[1] + '">No soy esa persona: entrar con otro usuario</a>'), 'va de último en el enlace, que nace escondido');
+  assert.ok(ocultoAlNacer('accesoLink') && ocultoAlNacer('loginPanelClave') && ocultoAlNacer('accesoConCodigo') && ocultoAlNacer('accesoAviso') && ocultoAlNacer('accesoOtro') && ocultoAlNacer('loginOtro'));
 });
 
 test('el enlace «¿Primera vez o se te olvidó la clave?» solo se ve cuando el código está encendido', () => {

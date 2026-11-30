@@ -88,6 +88,13 @@
                                 class="w-full rounded-xl bg-blue-700 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-800 active:scale-[0.99] disabled:opacity-70 disabled:cursor-wait">Entrar</button>
                     </form>
 
+                    <!-- Solo en el reingreso (la sesión venció con la pantalla abierta): ahí el usuario va fijo. Quien no sea
+                         esa persona entra por aquí: nada de lo pendiente se repite y la página se recarga entera. -->
+                    <p id="loginOtro" class="hidden mt-5 text-center">
+                        <a id="loginOtroEnlace" onclick="return accesoOtraPersona()" class="text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                           href="<?= typeof _accesoUrl_ === 'function' ? _accesoUrl_() : '' ?>">No soy esa persona: entrar con otro usuario</a>
+                    </p>
+
                     <!-- Solo se ve cuando el código por correo está encendido -->
                     <p id="accesoLink" class="hidden mt-5 text-center">
                         <button type="button" onclick="accesoPanel('clave')" class="text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline">¿Primera vez o se te olvidó la clave?</button>

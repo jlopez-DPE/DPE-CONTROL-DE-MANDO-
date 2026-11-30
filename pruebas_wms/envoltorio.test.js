@@ -29,24 +29,25 @@ function navegador(funcionesConToken) {
   const elemento = (id) => {
     if (!elementos[id]) {
       const clases = new Set(id === 'modalLogin' ? ['hidden'] : []);
-      elementos[id] = { id, value: '', innerText: '', classList: {
+      elementos[id] = { id, value: '', innerText: '', readOnly: false, attrs: {}, getAttribute(a) { return this.attrs[a] === undefined ? null : this.attrs[a]; }, classList: {
         add: (c) => clases.add(c), remove: (c) => clases.delete(c), contains: (c) => clases.has(c),
         toggle: (c, si) => ((si === undefined ? !clases.has(c) : si) ? clases.add(c) : clases.delete(c)) } };
     }
     return elementos[id];
   };
-  const n = { servidor: {}, llamadas: [], entradas: [], tokensGuardados: [], elemento };
+  const n = { servidor: {}, llamadas: [], entradas: [], tokensGuardados: [], elemento, traza: [], salidas: 0, demora: 0 };
   const corredor = (ok, mal) => new Proxy({}, { get: (_, nombre) => {
     if (nombre === 'withSuccessHandler') return (f) => corredor(f, mal);
     if (nombre === 'withFailureHandler') return (f) => corredor(ok, f);
-    return (...args) => setTimeout(() => {
+    return (...args) => { n.traza.push('sale:' + JSON.stringify(args[args.length - 1])); return setTimeout(() => {
       n.llamadas.push([nombre, JSON.parse(JSON.stringify(args))]);
+      n.traza.push('vuelve:' + JSON.stringify(args[args.length - 1]));
       try {
         if (typeof n.servidor[nombre] !== 'function') throw new Error('Script function not found: ' + nombre);
         const r = n.servidor[nombre](...args);
         if (ok) ok(r === undefined ? null : JSON.parse(JSON.stringify(r)));
       } catch (e) { if (mal) mal(e); }
-    }, 0);
+    }, n.demora); };
   } });
   const caja = {
     google: { script: { run: corredor(null, null) } },
@@ -54,6 +55,8 @@ function navegador(funcionesConToken) {
     accesoToken: (t) => { if (t !== undefined) n.tokensGuardados.push(t); return t || ''; },
     accesoEntrar: (u) => { n.entradas.push(u.id); },
     accesoPanel: () => {}, showLoader: () => {}, setTimeout, Promise, Error, String,
+    // Salir, como en la página: suelta lo pendiente, borra el token y deja a nadie dentro.
+    logout: () => { n.salidas++; vm.runInContext("accesoSoltarReingreso(); accesoToken(''); currentUser = null;", caja); },
   };
   vm.createContext(caja);
   vm.runInContext('let currentUser = { id: "7", name: "Persona Siete", token: "token-viejo", vistas: ["conteo"] };', caja);
@@ -97,6 +100,8 @@ test('sesión vencida: el acceso se abre encima y, al entrar la misma persona, l
   assert.strictEqual(n.elemento('loginTitulo').innerText, 'Tu sesión venció');
   assert.match(n.elemento('loginSub').innerText, /seguir donde estabas/);
   assert.strictEqual(n.elemento('user').value, '7', 'con su usuario ya puesto');
+  assert.strictEqual(n.elemento('user').readOnly, true, 'y FIJO: no se puede cambiar');
+  assert.strictEqual(n.elemento('loginOtro').classList.contains('hidden'), false, 'se ve «No soy esa persona»');
   assert.strictEqual(resultado, null, 'la llamada espera');
   vivos.add('token-nuevo');
   n.entra({ id: '7', name: 'Persona Siete', token: 'token-nuevo', vistas: ['conteo', 'recepcion'] });
@@ -105,23 +110,39 @@ test('sesión vencida: el acceso se abre encima y, al entrar la misma persona, l
   assert.deepStrictEqual(resultado, { ok: true, dato: { renglon: 5, cantidad: 12 }, token: 'token-nuevo' }, 'se repitió con el mismo dato y el token nuevo');
   assert.strictEqual(n.accesoAbierto(), false, 'el acceso se cerró');
   assert.strictEqual(n.elemento('loginTitulo').innerText, 'Iniciar sesión', 'y vuelve a su título de siempre');
+  assert.strictEqual(n.elemento('user').readOnly, false, 'el usuario deja de estar fijo');
+  assert.strictEqual(n.elemento('loginOtro').classList.contains('hidden'), true, 'y «No soy esa persona» se esconde');
   assert.deepStrictEqual(n.usuario(), { id: '7', name: 'Persona Siete', token: 'token-nuevo', vistas: ['conteo'] }, 'la pantalla no se rehízo: solo cambió el token');
   assert.deepStrictEqual(n.entradas, [], 'no se entró de cero');
   assert.deepStrictEqual(n.tokensGuardados, ['token-nuevo'], 'y el token nuevo quedó guardado para el refrescar');
   assert.deepStrictEqual(n.llamadas.map((l) => l[1][0]), ['token-viejo', 'token-nuevo']);
 });
 
-test('varias llamadas que vencen a la vez esperan un solo reingreso, y todas se repiten', async () => {
+test('varias llamadas que vencen a la vez: una sola pantalla de acceso, y se repiten en orden, de una en una y una sola vez', async () => {
   const n = navegador(['guardarAlgo']);
   const vivos = new Set();
   n.conSesiones(vivos);
+  n.demora = 3;                                    // el servidor tarda: si salieran todas a la vez, se vería en la traza
   const promesas = [1, 2, 3].map((i) => n.llamar('guardarAlgo', i));
-  await turno();
+  await new Promise((r) => setTimeout(r, 30));
   assert.strictEqual(n.accesoAbierto(), true);
+  assert.strictEqual(n.llamadas.length, 3, 'las tres vencieron');
+  // Con el acceso abierto, lo que la persona alcance a disparar NO sale al servidor: se pone a la cola, detrás.
+  promesas.push(n.llamar('guardarAlgo', 4));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(n.llamadas.length, 3, 'la cuarta no salió: espera en la cola');
+  n.traza.length = 0;
   vivos.add('token-nuevo');
   n.entra({ id: '7', token: 'token-nuevo' });
-  assert.deepStrictEqual((await Promise.all(promesas)).map((r) => r.dato), [1, 2, 3]);
-  assert.strictEqual(n.llamadas.length, 6, 'tres que vencieron y tres repetidas');
+  // Mientras se repite lo pendiente, lo nuevo también va detrás.
+  promesas.push(n.llamar('guardarAlgo', 5));
+  assert.deepStrictEqual((await Promise.all(promesas)).map((r) => r.dato), [1, 2, 3, 4, 5]);
+  assert.deepStrictEqual(n.traza, ['sale:1', 'vuelve:1', 'sale:2', 'vuelve:2', 'sale:3', 'vuelve:3', 'sale:4', 'vuelve:4', 'sale:5', 'vuelve:5'],
+    'en el orden en que llegaron, y cada una sale cuando la anterior volvió');
+  assert.strictEqual(n.llamadas.length, 8, 'tres que vencieron y cinco repetidas, cada una una sola vez');
+  assert.strictEqual(n.correr('accesoReingreso'), null, 'al terminar no queda nada pendiente');
+  // Y lo que venga después sale directo, como siempre.
+  assert.strictEqual((await n.llamar('guardarAlgo', 6)).dato, 6);
 });
 
 test('si entra otra persona, lo pendiente no se repite a su nombre: entra de cero', async () => {
@@ -135,8 +156,32 @@ test('si entra otra persona, lo pendiente no se repite a su nombre: entra de cer
   n.entra({ id: '9', name: 'Persona Nueve', token: 'token-de-otra' });
   await promesa;
   assert.match(String(error && error.message), /Entró otra persona/);
-  assert.deepStrictEqual(n.entradas, ['9'], 'la otra persona entra de cero, como siempre');
+  assert.strictEqual(n.salidas, 1, 'la pantalla se limpia como al salir: nada de la persona anterior queda a la vista');
+  assert.deepStrictEqual(n.entradas, ['9'], 'la otra persona entra de cero');
   assert.strictEqual(n.llamadas.length, 1, 'la llamada de la primera no se repitió');
+  assert.strictEqual(n.elemento('user').readOnly, false);
+});
+
+test('«No soy esa persona»: suelta lo pendiente, limpia la pantalla y dice si hay adónde recargar', async () => {
+  const n = navegador(['guardarAlgo']);
+  n.conSesiones(new Set());
+  const errores = [];
+  const promesas = [1, 2].map((i) => n.llamar('guardarAlgo', i).catch((e) => { errores.push(String(e.message)); }));
+  await turno();
+  assert.strictEqual(n.accesoAbierto(), true);
+  // Sin dirección adonde recargar (el servidor no la supo): se queda en el acceso limpio y el enlace no navega.
+  assert.strictEqual(n.correr('accesoOtraPersona()'), false);
+  await Promise.all(promesas);
+  assert.deepStrictEqual(errores, ['Entró otra persona: lo que estaba a medias no se guardó.', 'Entró otra persona: lo que estaba a medias no se guardó.']);
+  assert.strictEqual(n.salidas, 1);
+  assert.strictEqual(n.correr('currentUser'), null, 'nadie queda dentro');
+  assert.deepStrictEqual([n.elemento('loginTitulo').innerText, n.elemento('user').readOnly, n.elemento('loginOtro').classList.contains('hidden')], ['Iniciar sesión', false, true]);
+  assert.strictEqual(n.llamadas.length, 2, 'nada se repitió');
+  // Con la dirección del WMS en el enlace, deja que el enlace recargue la página entera.
+  n.elemento('loginOtroEnlace').attrs.href = 'https://script.google.com/macros/s/de-prueba/exec';
+  assert.strictEqual(n.correr('accesoOtraPersona()'), true);
+  n.elemento('loginOtroEnlace').attrs.href = 'no';
+  assert.strictEqual(n.correr('accesoOtraPersona()'), false, 'algo que no es una dirección no cuenta');
 });
 
 test('si el token nuevo tampoco vale, sale el error: no se queda pidiendo la clave en círculo', async () => {
@@ -149,6 +194,8 @@ test('si el token nuevo tampoco vale, sale el error: no se queda pidiendo la cla
   await promesa;
   assert.match(String(error && error.message), /Tu sesión venció/);
   assert.strictEqual(n.llamadas.length, 2);
+  assert.strictEqual(n.accesoAbierto(), false, 'por esa llamada no se vuelve a pedir la clave: nunca en bucle');
+  assert.strictEqual(n.correr('accesoReingreso'), null);
 });
 
 test('si la persona sale con algo pendiente, se suelta; y un error que no es de sesión pasa tal cual', async () => {
@@ -208,4 +255,8 @@ test('las dos entradas del acceso pasan por accesoDespuesDeEntrar, y salir suelt
   assert.match(PAGINA, /accesoSoltarReingreso\(\);[^\n]*\n\s*accesoToken\(''\);/, 'salir suelta lo pendiente');
   assert.match(login, /id="loginTitulo"/);
   assert.match(login, /id="loginSub"/);
+  assert.match(login, /<p id="loginOtro" class="hidden[^"]*">\s*<a id="loginOtroEnlace" onclick="return accesoOtraPersona\(\)"[^>]*\s+href="<\?= typeof _accesoUrl_ === 'function' \? _accesoUrl_\(\) : '' \?>"/,
+    '«No soy esa persona»: escondido, con la dirección que da el servidor, y pasa por accesoOtraPersona');
+  const indice = fs.readFileSync(path.join(WMS, 'Index.html'), 'utf8');
+  assert.match(indice, /<base target="_top">/, 'los enlaces de la página navegan la ventana entera: así el enlace la recarga');
 });

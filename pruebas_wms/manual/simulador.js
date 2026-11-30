@@ -22,7 +22,9 @@ function incluir(nombre, origen, pila) {
   if (pila.includes(nombre)) throw new Error('inclusión circular: ' + pila.concat(nombre).join(' → '));
   let t = fs.readFileSync(path.join(origen, nombre + '.html'), 'utf8');
   t = t.replace(/<\?!=\s*include\('([^']+)'\);?\s*\?>/g, (_, n) => incluir(n, origen, pila.concat(nombre)));
-  return t.replace(/<\?=[\s\S]*?\?>/g, 'no');   // lo único que la plantilla le pregunta al servidor: si el código por correo está encendido
+  // Lo que la plantilla le pregunta al servidor: si el código por correo está encendido («no») y, desde el 30/11/2026, la
+  // dirección del WMS para recargarlo entero (aquí no hay: '' y la pantalla se limpia en su sitio).
+  return t.replace(/<\?=([\s\S]*?)\?>/g, (_, cuerpo) => (/_accesoUrl_/.test(cuerpo) ? '' : 'no'));
 }
 
 /**
