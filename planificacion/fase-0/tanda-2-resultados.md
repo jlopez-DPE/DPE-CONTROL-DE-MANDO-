@@ -328,3 +328,34 @@ devoluciones y el del packing también llamaban a funciones del WMS por el nombr
 afectada:** son herramientas de comprobación, y no corren con las pruebas. Corregidos los cuatro y corridos entre dos
 vueltas del cierre: todos pasan. `pruebas_wms/bancos.test.js` vigila desde hoy que lo que los bancos nombran exista en el
 WMS (commit `c5cce0d`).
+
+## La 135 y la 136 no arrancaron en el clon: dos barras dentro de un texto (30/11/2026)
+
+**No era el peso de la página.** La versión 136, 39 KB más liviana que la 133, tampoco arrancó (quien prueba la recargó
+a las 5 p. m.). Lo del mebibyte fue una coincidencia: la 135 quedó a 34 bytes.
+
+**Lo que se encontró** comparando lo bajado de la 133 (carga) con la 135 y la 136 (no cargan):
+
+- La 135 trajo el primer «//» dentro de un texto de todos los guiones de la página: `destino.indexOf('https://')`, en
+  `Global_JS.html` (el enlace «No soy esa persona» del reingreso).
+- Antes no había ninguno. Lo único parecido eran dos expresiones regulares del Monitor con las barras escapadas, que
+  siempre han cargado.
+- Al servir la página, Apps Script quita los comentarios `//` de los guiones, y corta también ese texto. Queda un texto
+  sin cerrar: «Invalid or unexpected token», el error que salió en la consola del clon. El guion entero (el último de la
+  página) no corre, y por eso no aparecía el acceso.
+- En esta PC nadie le quita nada a la página: es correcta, y ni las pruebas ni el recorrido lo veían.
+
+**La prueba de que era eso:** la versión 137 fue la 136 tal cual más ese único renglón (se compara `'https:'`, sin las
+dos barras). Subió a las 5:22 p. m. desde una carpeta aparte, sin los bloques E y F. **Cargó.**
+
+**Para que no vuelva a pasar:** `pruebas_wms/pagina_barras.test.js` recorre los guiones de la página sabiendo qué es
+código, texto, plantilla, expresión regular o comentario, y falla si hay «//» dentro de un texto o de una plantilla.
+Comprobado que falla contra la 136. Regla: una dirección se compara por `'https:'` o se arma por partes.
+
+**Lo que queda por decidir:** lo que aligera la página al servirla (versión 136) se hizo para una causa que no era. No
+hace daño y la página pesa 39 KB menos, pero ya no hay prueba de que haga falta para cargar. La dirección dijo quitarlo
+cuando el Monitor cargue al abrirlo: sigue así salvo que diga otra cosa.
+
+**Después, la versión 138 (5:33 p. m.):** los bloques E y F juntos, la medida del aligerado y el arreglo. Antes de
+subir: la orden completa de antes de subir («LISTO PARA SUBIR», 12 pasos) y las 436 pruebas de Node. Quien prueba tiene
+las dos pruebas en un solo mensaje.
