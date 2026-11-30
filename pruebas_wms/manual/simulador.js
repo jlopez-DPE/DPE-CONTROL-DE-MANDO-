@@ -12,16 +12,41 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 // WMS_DIR: otra carpeta del WMS (por ejemplo, una versión anterior bajada del clon), igual que en las pruebas de Node.
 const WMS = process.env.WMS_DIR ? path.resolve(process.env.WMS_DIR) : path.resolve(__dirname, '..', '..', 'WMS - CLON');
 
-/** Un archivo .html del WMS con sus inclusiones resueltas, como lo entrega `include()` en Apps Script. */
+/**
+ * `_aligerar_` de Main.js, la de verdad: el servidor se la aplica a todo lo que entrega `include()` (30/11/2026). Así la
+ * página de aquí es la que llega al navegador, no la de los archivos. Una versión anterior del WMS no la trae: ahí lo
+ * incluido iba tal cual.
+ */
+const ALIGERADORES = new Map();
+function aligerador(origen) {
+  if (!ALIGERADORES.has(origen)) {
+    const fuente = fs.readFileSync(path.join(origen, 'Main.js'), 'utf8');
+    let f = (t) => t;
+    if (/function _aligerar_\s*\(/.test(fuente)) {
+      const caja = {};
+      vm.runInNewContext(fuente + '\n;this.__aligerar = _aligerar_;', caja, { filename: 'Main.js' });
+      f = caja.__aligerar;
+    }
+    ALIGERADORES.set(origen, f);
+  }
+  return ALIGERADORES.get(origen);
+}
+
+/**
+ * Un archivo .html del WMS evaluado como plantilla, igual que en Apps Script: cada inclusión entra como la entrega
+ * `include()` (evaluada y aligerada) y los guiones de plantilla quedan contestados. El archivo que se pide aquí no se
+ * aligera: eso lo hace quien lo incluye (a Index, que sirve doGet, no lo incluye nadie).
+ */
 function incluir(nombre, origen, pila) {
   pila = pila || [];
   if (pila.includes(nombre)) throw new Error('inclusión circular: ' + pila.concat(nombre).join(' → '));
   let t = fs.readFileSync(path.join(origen, nombre + '.html'), 'utf8');
-  t = t.replace(/<\?!=\s*include\('([^']+)'\);?\s*\?>/g, (_, n) => incluir(n, origen, pila.concat(nombre)));
+  t = t.replace(/<\?!=\s*include\('([^']+)'\);?\s*\?>/g, (_, n) => aligerador(origen)(incluir(n, origen, pila.concat(nombre))));
   // Lo que la plantilla le pregunta al servidor: si el código por correo está encendido («no») y, desde el 30/11/2026, la
   // dirección del WMS para recargarlo entero (aquí no hay: '' y la pantalla se limpia en su sitio).
   return t.replace(/<\?=([\s\S]*?)\?>/g, (_, cuerpo) => (/_accesoUrl_/.test(cuerpo) ? '' : 'no'));
@@ -107,4 +132,4 @@ window.addEventListener('load', function () {
   return html.replace('</body>', () => arranque + '</body>');
 }
 
-module.exports = { pagina, incluir, conPuerta, WMS };
+module.exports = { pagina, incluir, aligerador, conPuerta, WMS };
