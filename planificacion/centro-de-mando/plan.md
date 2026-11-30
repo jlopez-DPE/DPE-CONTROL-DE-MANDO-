@@ -531,3 +531,90 @@ No las decido yo. Una por línea.
    tarda la página del WMS en arrancar, es trabajo sobre el WMS entero (`choques_fase0.md`, sección H).
 
 Resueltas el 26/11: la valoración (prendida, con el costo del maestro) y el valor del inventario (el mismo costo).
+
+## Decidido por la dirección el 30/11/2026: dueños, escalera y firmas (D4)
+
+Llegó el 30/11/2026 por la tarde. **Reemplaza la escala de firmas del 24/11.** Aquí las personas van por su función o su
+número de usuario; la lista con nombres se entregó aparte a la dirección y no vive en el repositorio.
+
+**1. Dueños por área (101, 202 y 203)**
+
+- Inventario (conteos y ajustes), Almacén (traslados) y Despacho (tránsito): el Encargado de Almacén de cada almacén.
+- Los saldos de Inventario: el Coordinador de Operaciones. El Encargado de Almacén no ve esos casos.
+- Logística (compras y recepciones): un responsable de Compras por almacén. El Coordinador de Operaciones les da
+  seguimiento a los tres.
+- Sistemas: el usuario 2, en los tres almacenes.
+- Facturación: un responsable por sucursal. El usuario 2 les da seguimiento a las tres.
+- «Seguimiento» es nuevo: quien lo tiene ve todos los casos de esa área en los tres almacenes, sin ser dueño. No cambia
+  la escalera.
+
+**2. Escalera de los vencidos**
+
+- Dueño → Coordinador de Operaciones (los tres almacenes) → Encargado de Sucursal (uno por almacén) → Directiva.
+- Facturación sube igual, al Coordinador.
+- La Directiva no decide, solo recibe la información. Lo que se vence en el Encargado de Sucursal se queda con él,
+  marcado, y la Directiva se entera.
+- El Coordinador de BI sigue con patrones y muestras.
+- Sin suplentes: si el dueño no está, el caso sigue su plazo y sube.
+
+**3. Firmas**
+
+- Toda diferencia de un almacén pasa primero por su Encargado de Almacén: visto bueno siempre, sea cual sea el monto,
+  sin ver RD$.
+- Hasta RD$ 5,000, basta con ese visto bueno.
+- Más de RD$ 5,000: firma además el Encargado de Sucursal, sin tope. La Directiva ya no firma.
+- Si el ajuste viene de un conteo del propio Encargado de Almacén: él lo ve, pero firma el Encargado de Sucursal, aunque
+  sea de menos de RD$ 5,000.
+- Un caso de saldos que termina en ajuste: el ajuste pasa por el Encargado de Almacén como cualquier otro, sin RD$.
+- El Coordinador sigue sin firmar.
+- La Directiva se entera de todo: un resumen semanal con todos los ajustes y casos, y un aviso inmediato de lo que pase
+  de RD$ 25,000.
+
+**4. Antes de usarla** (lo que pidió la dirección, y cómo quedó el 30/11; todo fue lectura)
+
+| Lo pedido | Cómo quedó |
+|---|---|
+| Medir, con tres meses, cuántos ajustes al mes le llegarían al Encargado de Sucursal con RD$ 5,000 y con RD$ 25,000 | **Medido** (abajo) |
+| Proponer los nombres desde «Usuarios y roles» del original, por rol y almacén | **Propuesto, a medias:** la hoja solo tiene tres roles (ADMIN, COMPRAS, ALMACEN) y no dice el puesto. Falta que la dirección confirme |
+| Guardar la tabla por número de usuario | Así se guardará |
+| Decir quién está inactivo, sin ese almacén, con otro nivel o es de los ADMIN de más | **Dicho:** 2 inactivos; ninguno sin su almacén; nadie tiene nivel en el original; 11 ADMIN de más |
+| Decir si alguien no tiene usuario | **Facturación no tiene ninguno.** Compras tiene uno por almacén |
+| Decir si alguien queda dos veces en una escalera | Pendiente de los nombres. A mirar: el usuario 2, si además fuera el Coordinador de Operaciones |
+| Revisar qué dependía de que la Directiva firmara | **Revisado** (abajo). No se tocó nada |
+
+**La medición (del 01/09 al 30/11/2026; el 101 con el 102):**
+
+- Por documento de ajuste manual del SIC (clases 17, 18 y 19; el monto, como lo lleva el cierre): 72 ajustes; 21 pasan
+  de RD$ 5,000 y 6 de RD$ 25,000.
+- Al mes, al Encargado de Sucursal: con RD$ 5,000 → 101: 3.3, 202: 2.0, 203: 1.7. Con RD$ 25,000 → 1.7, 0.3 y 0.
+- Por renglón de conteo que el WMS cerró «con ajuste» y con diferencia (al último costo del maestro): 199 renglones; 30
+  pasan de RD$ 5,000 y 13 de RD$ 25,000. El 202 es el de más carga: 7.7 al mes con RD$ 5,000.
+- Sin medir: los ajustes que vienen de un conteo del propio Encargado de Almacén (falta saber quién es).
+
+**Qué dependía de que la Directiva firmara o decidiera (sin tocar):**
+
+- **M1:** el cuadro «Quién firma qué» (tres tramos); la portada de la Directiva («Esperan tu decisión»); los «esperan a
+  la Directiva» de las portadas del Encargado de Almacén, del Encargado de Sucursal y de «Repartir»; el texto «la firma va
+  por monto: aquí solo verás si te toca».
+- **El cierre:** los casos por tramo de monto con dos topes de firma (`mando.firma_topes`); lo que espera política
+  «espera a la Directiva»; la revaloración («un caso con firma no cambia de valor»: con dos firmas hay que decir cuál);
+  y el ajuste que «aprueba gerencia» del servicio de recepción, que está en pausa.
+- **Este plan:** la escala de seis niveles y «Quién firma»; el último escalón de «Un caso vencido sube»; «Quien contó o
+  recontó la línea no la firma»; «Pérdida confirmada lo pasa a la Directiva»; las 16 compras del 202 («una sola decisión
+  de la Directiva»); «Lo que la Directiva no decide»; el plazo de la firma (2 días hábiles, y ahora son dos firmas).
+- **Nuevo para el diseño de M2:** se firma el ajuste, no el caso (un caso de saldos es del Coordinador y su ajuste pasa
+  por el Encargado de Almacén); y «seguimiento», que no existe en M1.
+
+**Preguntas hechas a la dirección el 30/11:**
+
+1. Los casos que esperan una decisión de política (hoy, las 16 compras del 202): ¿quién decide ahora?
+2. «Pérdida confirmada»: ¿a quién pasa el caso?
+3. ¿El Encargado de Almacén ve que, después de su visto bueno, firma el Encargado de Sucursal? (Verlo le dice que pasa
+   de RD$ 5,000.)
+4. ¿Qué firma congela el valor del caso? Propuesto: el visto bueno.
+5. El plazo de cada firma: ¿2 días hábiles cada una?
+
+**El repositorio (mismo día):** llegó su dirección; la firma de los commits, en blanco otra vez. Revisado todo lo que
+subiría (196 commits, 1,222 versiones de 578 archivos): ningún `.env`, credencial ni copia de datos; ninguna clave real;
+`.gitignore` deja fuera lo sensible. Pendiente en la historia: el nombre del servidor de n8n en versiones viejas de tres
+documentos, que sale al reescribirla una vez, junto con la firma. Suben solo `main` y `login-wms`, por su nombre.
