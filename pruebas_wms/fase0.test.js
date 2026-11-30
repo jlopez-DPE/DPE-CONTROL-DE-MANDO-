@@ -250,8 +250,8 @@ test('el menú del libro: sincronizar maestros y configurar la conexión no corr
  * Corre el texto de la consola (el que se pega dentro del clon: planificacion/fase-0/tanda-1-prueba-en-el-clon.md) como lo
  * haría el navegador: con un google.script.run que solo ofrece las funciones públicas del servidor. Devuelve lo que imprime.
  */
-function correrConsola(gas) {
-  const doc = fs.readFileSync(path.join(__dirname, '..', 'planificacion', 'fase-0', 'tanda-1-prueba-en-el-clon.md'), 'utf8');
+function correrConsola(gas, documento) {
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'planificacion', 'fase-0', documento || 'tanda-1-prueba-en-el-clon.md'), 'utf8');
   const bloque = /```js\r?\n([\s\S]*?)```/.exec(doc);
   assert.ok(bloque, 'el documento de la prueba trae el texto de la consola');
   const publicas = gas ? gas.correr('Object.getOwnPropertyNames(globalThis).filter(function (n) { return typeof globalThis[n] === "function" && !/_$/.test(n); })') : [];
@@ -287,4 +287,24 @@ test('el texto de la consola da todo OK contra este servidor, delata una puerta 
   assert.ok(!/ws-de-mentira/.test(mal), 'ni siquiera entonces imprime lo que la función devolvió');
   // Pegado fuera del marco de la página (donde no existe google.script.run), no prueba nada y dice qué hacer.
   assert.match(await correrConsola(null), /^AQUÍ NO\. .*userHtmlFrame/);
+});
+
+test('tanda 2: el texto de la consola de los bloques B y C da todo OK contra este servidor, y delata lo que se abra', async () => {
+  const DOC = 'tanda-2-prueba-en-el-clon.md';
+  const bien = await correrConsola(servidor(), DOC);
+  assert.match(bien, /FIN · 54 pruebas · todas OK/, bien.split('\n').filter((l) => /^MAL/.test(l)).join(' | '));
+  assert.ok(!/^MAL/m.test(bien), 'ningún renglón MAL');
+  // Una interna que vuelve a ser pública y una puerta que deja de pedir sesión: las dos se notan.
+  const abierto = servidor();
+  abierto.correr('function getWmsSheet() { return {}; } function obtenerMisConteos(token, u, a, f) { return []; }');
+  const mal = await correrConsola(abierto, DOC);
+  assert.match(mal, /^MAL  getWmsSheet → CONTESTÓ \(object\)$/m);
+  assert.match(mal, /^MAL  Mis tareas, sin sesión → CONTESTÓ \(object\)$/m);
+  assert.match(mal, /^MAL  Mis tareas, con una sesión inventada → CONTESTÓ \(object\)$/m);
+  assert.match(mal, /FIN · 54 pruebas · 3 MAL/);
+  // Sin sesión, ninguna puerta escribió nada: ni un conteo ni un correo.
+  const limpio = servidor();
+  await correrConsola(limpio, DOC);
+  assert.deepStrictEqual(limpio.correos, [], 'ningún correo');
+  assert.ok(!limpio.hojas.has('WMS_Conteos_Header') || limpio.hojas.get('WMS_Conteos_Header').v.length <= 1, 'ningún conteo creado');
 });

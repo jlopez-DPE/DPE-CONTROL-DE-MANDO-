@@ -248,9 +248,12 @@ abrirlo.
      mitad del turno por un mal rato de la hoja. Y si la hoja no se deja leer, sale ese error, no «sesión vencida».
 - **Pruebas del WMS:** 333, todas pasan. Las comprobaciones de pantallas (auditoría, expediente, packing y Centro de
   mando), también.
-- **Falta:** la prueba dentro del clon y medir cuánto tarda ahora una llamada (sale en las «Cifras para el cotejo»).
+- **Probado dentro del clon el 30/11/2026:** quien entra como Admin contestó «todo bien» (un reporte, el Centro de
+  mando, Usuarios y roles, el Manual y un reporte con el usuario de almacén). La copia a Drive de la noche del 26/11 ya
+  salió con este bloque y pasó la revisión del cierre.
+- **Falta:** medir cuánto tarda ahora una llamada (sale en las «Cifras para el cotejo»; se pide con la prueba siguiente).
 
-### Bloque B — hecho en el repositorio (26/11/2026, 2:38 p. m.). Al clon sube cuando el bloque A esté probado allí
+### Bloque B — hecho el 26/11/2026; en el clon desde el 30/11/2026 a las 9:30 a. m. (implementación V40, versión 130)
 
 **451 funciones internas ya son privadas.** El navegador podía llamar a 573 funciones del clon; ahora, a 122.
 
@@ -279,7 +282,12 @@ abrirlo.
 - **Fuera del WMS nadie las llama.** Varios programas del cierre nombran funciones del WMS, pero en sus comentarios (son
   su espejo en Python); la carpeta «16-Recepción y Conteo Cíclicos» es una copia vieja que no se toca.
 
-### Bloque C — C1 a C5 hechos en el repositorio (26/11/2026, 2:55 p. m.). Parada antes del conteo
+### Bloque C — C1 a C5 hechos el 26/11/2026; en el clon desde el 30/11/2026 a las 9:30 a. m. (versión 130). Parada antes del conteo
+
+**La versión 130 lleva juntos el bloque B y los pasos C1 a C5.** Antes de subir, el clon tenía exactamente lo de la
+versión 129; después, la versión 130 quedó igual a la carpeta local (83 archivos). Volver atrás: apuntar la V40 a la 129.
+La prueba dentro del clon está en `tanda-2-prueba-en-el-clon.md`: la consola (54 pruebas), el recorrido, el usuario que
+sale de la sesión, la sesión vencida que no saca a nadie y lo que queda por mirar.
 
 El detalle del bloque (cómo se hace y el orden) está en `tanda-2-bloque-c.md`.
 
