@@ -335,8 +335,9 @@ test('C6 · guardar un renglón: guarda lo mismo que antes y dice cuánto tardó
   const r = plano(w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd2', cantidad: 3, total: 3.5 }]));
   assert.strictEqual(r.success, true, JSON.stringify(r));
   assert.ok(r.ms && Number.isInteger(r.ms.sesion) && Number.isInteger(r.ms.trabajo) && r.ms.sesion >= 0 && r.ms.trabajo >= 0, 'trae lo que tardó la sesión y el guardado: ' + JSON.stringify(r));
-  // Y cada paso de las dos partes, en su orden (versión 133: para saber en qué se van los 0.8 s de la sesión y los 3 s de guardar).
-  assert.deepStrictEqual(Object.keys(r.ms.pasos), ['cache', 'abrir', 'medidas', 'leer', 'usuario', 'renovar', 'bloqueo', 'encabezados', 'renglones', 'escribir']);
+  // Y cada paso de las dos partes, en su orden (versión 133: para saber en qué se van los 0.8 s de la sesión y los 3 s de guardar;
+  // desde el bloque E, el guardado lee solo lo necesario y sus pasos son otros).
+  assert.deepStrictEqual(Object.keys(r.ms.pasos), ['cache', 'abrir', 'medidas', 'leer', 'usuario', 'renovar', 'encabezado', 'bloqueo', 'ubicar', 'candado', 'renglon', 'escribir']);
   assert.ok(Object.values(r.ms.pasos).every((n) => Number.isInteger(n) && n >= 0), JSON.stringify(r.ms.pasos));
   assert.deepStrictEqual([renglon('d2')[9], renglon('d2')[12]], [3, 3.5], 'lo digitado y el total, en sus columnas');
   assert.deepStrictEqual([renglon('d1')[9], renglon('d1')[12]], ['', ''], 'el otro renglón no se tocó');

@@ -30,6 +30,9 @@ function celda(v) {
 class Rango {
   constructor(hoja, f, c, nf, nc) { Object.assign(this, { hoja, f, c, nf: nf || 1, nc: nc || 1 }); }
   getValues() {
+    // Cuánto se lee de cada hoja (para probar que una función lee solo lo necesario): llamadas y celdas.
+    this.hoja.lecturas = (this.hoja.lecturas || 0) + 1;
+    this.hoja.celdasLeidas = (this.hoja.celdasLeidas || 0) + this.nf * this.nc;
     const out = [];
     for (let r = 0; r < this.nf; r++) {
       const fila = this.hoja.v[this.f - 1 + r] || [];
@@ -51,6 +54,7 @@ class Rango {
       while (this.hoja.v.length <= i) this.hoja.v.push([]);
       this.hoja.v[i][this.c - 1 + k] = celda(v);
     }));
+    this.hoja.anotarEscritura(this.f, this.c, vals.length);
     return this;
   }
   setValue(v) { return this.setValues([[v]]); }
@@ -68,7 +72,26 @@ class Hoja {
   insertRowsAfter(_pos, cuantas) { if (this.maxRows) this.maxRows += cuantas; return this; }
   getDataRange() { return new Rango(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(f, c, nf, nc) { return new Rango(this, f, c, nf, nc); }
-  appendRow(vals) { this.v.splice(this.getLastRow(), 0, vals.map(celda)); return this; }
+  appendRow(vals) { const fila = this.getLastRow() + 1; this.v.splice(fila - 1, 0, vals.map(celda)); this.anotarEscritura(fila, 1, 1); return this; }
+  // Cada escritura queda anotada en gas.escrituras con si el candado del script estaba tomado en ese momento.
+  anotarEscritura(fila, columna, filas) { if (this.gas) this.gas.escrituras.push({ hoja: this.nombre, fila, columna, filas, conCandado: this.gas.candado.tomado }); }
+  // Como Sheets: proteger la hoja. Google no deja quitar de los editores ni al dueño ni a quien corre el guion.
+  protect() {
+    const hoja = this;
+    hoja.proteccion = { descripcion: '', editores: ['dueno@prueba.test', 'quien-corre@prueba.test', 'otro-editor@prueba.test'], dominio: true };
+    const p = {
+      setDescription(d) { hoja.proteccion.descripcion = d; return p; },
+      getEditors() { return hoja.proteccion.editores.slice(); },
+      removeEditors(lista) {
+        if (hoja.noSePuedeProteger) throw new Error('No tienes permiso para cambiar la protección');
+        hoja.proteccion.editores = hoja.proteccion.editores.filter((e) => lista.indexOf(e) < 0 || e === 'dueno@prueba.test' || e === 'quien-corre@prueba.test');
+        return p;
+      },
+      canDomainEdit() { return hoja.proteccion.dominio; },
+      setDomainEdit(b) { hoja.proteccion.dominio = !!b; return p; },
+    };
+    return p;
+  }
   clearContents() { this.v = this.v.map((r) => r.map(() => '')); return this; }   // como Sheets: borra los valores, la hoja queda
   setFrozenRows() { return this; }
   objetos() { const enc = this.v[0]; return this.v.slice(1).map((r) => Object.fromEntries(enc.map((h, i) => [h, r[i] === undefined ? '' : r[i]]))); }
@@ -176,15 +199,32 @@ function crearGas(opciones) {
     getId: () => opciones.libroId || 'libro-de-prueba',
     getName: () => 'Libro de prueba',
     getSheetByName: (n) => gas.hojas.get(n) || null,
-    insertSheet: (n) => { const h = new Hoja(n, []); gas.hojas.set(n, h); return h; },
+    insertSheet: (n) => { const h = new Hoja(n, []); h.gas = gas; gas.hojas.set(n, h); return h; },
     getSheets: () => [...gas.hojas.values()],
   };
-  gas.hoja = (nombre, filas) => { const h = new Hoja(nombre, filas); gas.hojas.set(nombre, h); return h; };
-  const candado = () => ({ tryLock: () => true, waitLock: () => true, releaseLock: () => {}, hasLock: () => true });
+  gas.hoja = (nombre, filas) => { const h = new Hoja(nombre, filas); h.gas = gas; gas.hojas.set(nombre, h); return h; };
+  // El candado del script, uno para todo. gas.candado.ocupado = true: lo tiene «otra persona» y no se suelta (tryLock
+  // devuelve false; waitLock falla). historia: tomar, asentar (flush), soltar, ocupado, en el orden en que pasaron.
+  // gas.escrituras: cada escritura en una hoja, con si el candado estaba tomado.
+  gas.candado = { tomado: false, ocupado: false, historia: [] };
+  gas.escrituras = [];
+  // gas.candado.alTomar: lo que «otra persona» alcanzó a hacer mientras esta llamada esperaba el candado (corre una vez, al tomarlo).
+  const tomar = () => {
+    gas.candado.tomado = true; gas.candado.historia.push('tomar');
+    const antes = gas.candado.alTomar; gas.candado.alTomar = null;
+    if (typeof antes === 'function') { gas.candado.tomado = false; antes(); gas.candado.tomado = true; }
+    return true;
+  };
+  const candado = () => ({
+    tryLock: () => { if (gas.candado.ocupado) { gas.candado.historia.push('ocupado'); return false; } return tomar(); },
+    waitLock: () => { if (gas.candado.ocupado) { gas.candado.historia.push('ocupado'); throw new Error('No se pudo tomar el candado a tiempo'); } return tomar(); },
+    releaseLock: () => { gas.candado.tomado = false; gas.candado.historia.push('soltar'); },
+    hasLock: () => gas.candado.tomado,
+  });
 
   const contexto = {
     console, Logger: { log: (...a) => gas.log.push(a.join(' ')) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => libro, flush: () => {} },
+    SpreadsheetApp: { getActiveSpreadsheet: () => libro, flush: () => { gas.candado.historia.push('asentar'); } },
     LockService: { getScriptLock: candado, getDocumentLock: candado, getUserLock: candado },
     CacheService: { getScriptCache: () => ({
       get: (k) => (cacheViva(k) ? gas.cache.get(k) : null),
@@ -253,8 +293,10 @@ function crearGas(opciones) {
     if (gas.sinPermisoDeDisparadores) throw new Error('You do not have permission to call ScriptApp.' + que + '. Required permissions: https://www.googleapis.com/auth/script.scriptapp');
   }
   vm.createContext(contexto);
-  const archivos = opciones.archivos || ['Config.js', 'Auth.js', 'Controller_Inventario.js', 'Controller_Notificaciones.js',
-    'Controller_Recepcion.js', 'Controller_Logistica.js', 'Turnos_Logica.js', 'Controller_Turnos.js', 'Controller_Diferencias.js'];
+  // Auditoria.js (el candado y WMS_Auditoria, bloque E de la Fase 0) existe desde el 30/11/2026: una carpeta anterior no lo trae.
+  const archivos = opciones.archivos || ['Config.js', 'Auth.js', 'Auditoria.js', 'Controller_Inventario.js', 'Controller_Notificaciones.js',
+    'Controller_Recepcion.js', 'Controller_Logistica.js', 'Turnos_Logica.js', 'Controller_Turnos.js', 'Controller_Diferencias.js']
+    .filter((a) => a !== 'Auditoria.js' || fs.existsSync(path.join(WMS, a)));
   for (const a of archivos) vm.runInContext(fs.readFileSync(path.join(WMS, a), 'utf8'), contexto, { filename: a });
   // El SIC: la prueba responde por el texto de la consulta.
   vm.runInContext('ejecutarConsultaSQL_ = function (sql, url) { return __sql(sql, url); };', Object.assign(contexto, {

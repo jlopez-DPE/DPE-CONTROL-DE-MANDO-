@@ -279,9 +279,9 @@ function registrarImpresionConteo(token, conteoId, responsable, usuarioIgnorado)
 // (ms.sesion: comprobar la sesión; ms.trabajo: guardar; ms.pasos: cada paso de las dos), para medirlo sin adivinar.
 function guardarAvanceConteo(token, conteoId, updates) {
   const t0 = Date.now(), pasos = {};
-  _sesion_(token, '', undefined, pasos);
+  const s = _sesion_(token, '', undefined, pasos);
   const t1 = Date.now();
-  const r = guardarAvanceConteo_(conteoId, updates, pasos);
+  const r = guardarAvanceConteo_(conteoId, updates, pasos, s.id);
   if (r && typeof r === 'object') r.ms = { sesion: t1 - t0, trabajo: Date.now() - t1, pasos: pasos };
   return r;
 }
@@ -603,42 +603,143 @@ function getStocksBatch_(ids, almacenTarget) {
  * ============================================================================
  */
 
-function guardarAvanceConteo_(conteoId, updates, pasos) {
-  // pasos (opcional): se llena con lo que tardó cada parte, en milisegundos. Solo para medir; no cambia lo que se guarda.
+// Un conteo en uno de estos estados ya no admite cambios en sus renglones.
+const CONTEO_ESTADOS_CERRADOS = ['Finalizado', 'Cerrado', 'Cerrado con Ajuste', 'Cancelado', 'Cancelado - No Cumplimiento',
+                                 'Exportado ERP', 'Completado', 'Ajustado'];
+const CONTEO_COLS_ENCABEZADO = 15;      // hasta ConteoPadreID: lo que se lee de la fila de un conteo
+const CONTEO_COLS_RENGLON = 13;         // hasta Total_Convertido: lo que se lee de un renglón antes de escribirlo
+
+function _conteoCerrado_(estado) {
+  return CONTEO_ESTADOS_CERRADOS.indexOf(String(estado == null ? '' : estado).trim()) >= 0;
+}
+
+/** Lo que llega de la pantalla como cantidad: un número, o undefined si no vino. null = vino otra cosa (no se guarda). */
+function _conteoNumero_(x) {
+  if (x === undefined) return undefined;
+  if (typeof x === 'number') return isFinite(x) ? x : null;
+  if (typeof x === 'string' && x.trim() !== '' && isFinite(Number(x))) return Number(x);
+  return null;
+}
+
+/**
+ * El encabezado de un conteo leyendo solo lo necesario: la columna de los números de conteo (para ubicarlo) y después su
+ * fila. Devuelve null si no existe; si no, { fila, valores, estado, tipo, almacen, padre }.
+ */
+function _conteoEncabezado_(shH, conteoId) {
+  const n = shH.getLastRow(), clave = cleanID_(conteoId);
+  if (n < 2 || !clave) return null;
+  const ids = shH.getRange(2, 1, n - 1, 1).getValues();
+  let fila = 0;
+  for (let i = 0; i < ids.length; i++) { if (cleanID_(ids[i][0]) === clave) { fila = i + 2; break; } }
+  return fila ? _conteoFila_(shH, fila) : null;
+}
+
+/** La fila de un conteo, tal como está ahora mismo en la hoja (una lectura corta). */
+function _conteoFila_(shH, fila) {
+  const v = shH.getRange(fila, 1, 1, CONTEO_COLS_ENCABEZADO).getValues()[0];
+  return { fila: fila, valores: v, clave: cleanID_(v[0]), estado: String(v[5] == null ? '' : v[5]).trim(), tipo: String(v[2] == null ? '' : v[2]).trim(),
+           almacen: v[4], padre: String(v[14] == null ? '' : v[14]).trim() };
+}
+
+/**
+ * ¿Este conteo lo lleva el servicio de recepción (mini app)? Solo puede pasar con una recepción o con un recuento, que
+ * sigue a su padre: un conteo cíclico o general sin padre nunca está en la cola de llegadas, y para ese no se lee nada.
+ */
+function _conteoBloqueoREC_(conteoId, enc) {
+  if (!enc.padre && !/^recepci/i.test(enc.tipo) && !/^REC-/i.test(enc.clave)) return null;
+  return turnosBloqueoREC_(conteoId);
+}
+
+/**
+ * Guardar renglones de un conteo (lo que más se llama en todo el WMS). Bloque E de la Fase 0, 30/11/2026:
+ *
+ * - Lee solo lo necesario: del encabezado, la columna de los números y la fila del conteo; de los renglones, las dos
+ *   columnas que dicen cuál es cada uno y de qué conteo. Antes leía enteras las dos hojas (y otra vez el encabezado).
+ * - El conteo tiene que existir y estar abierto, y cada renglón tiene que ser de ese conteo: si no, no se escribe nada.
+ * - El candado, solo alrededor de la escritura y de su fila de auditoría. Dentro se vuelve a mirar el estado del conteo y
+ *   el renglón, como están en ese instante.
+ * - Solo se escribe (y se anota en WMS_Auditoria) lo que cambia de verdad.
+ *
+ * pasos (opcional) se llena con lo que tardó cada parte, en milisegundos. usuarioId es el de la sesión.
+ */
+function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
   let t0 = Date.now();
   const marca = (n) => { if (pasos) { const t = Date.now(); pasos[n] = t - t0; t0 = t; } };
-  const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
-  marca('bloqueo');                                  // ¿es una recepción que lleva la mini app?
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
-  const dataH = shH.getDataRange().getValues();
-  marca('encabezados');                              // leer entera la hoja de encabezados de los conteos
-  const key = cleanID_(conteoId);
-  const rowHeader = dataH.find(r => cleanID_(r[0]) === key);
+  const enc = _conteoEncabezado_(shH, conteoId);
+  marca('encabezado');                               // ubicar el conteo y leer su fila
+  if (!enc) return { success: false, msg: 'Ese conteo no existe. Vuelve a Mis Tareas y ábrelo de nuevo.' };
+  if (_conteoCerrado_(enc.estado)) return { success: false, cerrado: true, msg: "Tarea cerrada. No se pueden guardar cambios." };
+  const bloqueoSrv = _conteoBloqueoREC_(conteoId, enc); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
+  marca('bloqueo');                                  // ¿es una recepción que lleva la mini app?
 
-  if (rowHeader) {
-      const estado = String(rowHeader[5]);
-      if (estado === 'Finalizado' || estado === 'Cerrado' || estado === 'Cerrado con Ajuste') {
-          return { success: false, msg: "Tarea cerrada. No se pueden guardar cambios." };
-      }
+  // Lo que manda la pantalla: por renglón, lo digitado y el total, que son números. Otra cosa no se escribe en la hoja
+  // (un texto que empiece por «=» sería una fórmula). Si un renglón viene dos veces, vale lo último.
+  const pedido = {};
+  const lista = Array.isArray(updates) ? updates : [];
+  for (let k = 0; k < lista.length; k++) {
+    const u = lista[k];
+    const id = (u && typeof u === 'object') ? String(u.detalleId == null ? '' : u.detalleId).trim() : '';
+    if (!id) return { success: false, msg: 'Falta el renglón que se quiere guardar.' };
+    const cantidad = _conteoNumero_(u.cantidad), total = _conteoNumero_(u.total);
+    if (cantidad === null || total === null) return { success: false, msg: 'La cantidad tiene que ser un número.' };
+    pedido[id] = { id: id, cantidad: cantidad, total: total };
   }
+  const ids = Object.keys(pedido);
+  if (!ids.length) return { success: true, cambios: 0 };
 
+  // Ubicar los renglones: DetalleID y ConteoID de todos, dos columnas. (Si un identificador se repitiera, vale el último, como antes.)
   const shD = ss.getSheetByName(SHEET_DETALLE);
-  const data = shD.getDataRange().getValues();
-  marca('renglones');                                // leer entera la hoja de renglones de todos los conteos
-  const map = {};
+  const nD = shD.getLastRow();
+  const ab = nD > 1 ? shD.getRange(2, 1, nD - 1, 2).getValues() : [];
+  const filaDe = {};
+  for (let i = 0; i < ab.length; i++) filaDe[String(ab[i][0]).trim()] = i + 2;
+  const lineas = [];
+  for (let k = 0; k < ids.length; k++) {
+    const l = pedido[ids[k]];
+    l.fila = filaDe[l.id];
+    if (!l.fila) return { success: false, msg: 'Un renglón ya no está en este conteo. Vuelve a abrir el conteo.' };
+    if (cleanID_(ab[l.fila - 2][1]) !== enc.clave) return { success: false, msg: 'Ese renglón no es de este conteo. Vuelve a abrir el conteo.' };
+    lineas.push(l);
+  }
+  marca('ubicar');                                   // leer las dos columnas que ubican los renglones
 
-  for(let i=1; i<data.length; i++) map[String(data[i][0]).trim()] = i + 1;
-
-  updates.forEach(u => {
-    const row = map[u.detalleId];
-    if(row) {
-      shD.getRange(row, 10).setValue(u.cantidad);
-      shD.getRange(row, 13).setValue(u.total);
+  const esperado = Date.now();
+  const r = _conCandado_(function () {
+    if (pasos) { pasos.candado = Date.now() - esperado; t0 = Date.now(); }     // lo que hubo que esperar a otro
+    // Como están ahora mismo: el conteo (¿lo cerraron mientras tanto?) y cada renglón (el antes).
+    const ahora = _conteoFila_(shH, enc.fila);
+    if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    if (_conteoCerrado_(ahora.estado)) return { success: false, cerrado: true, msg: "Tarea cerrada. No se pueden guardar cambios." };
+    const filas = lineas.map(l => l.fila), desde = Math.min.apply(null, filas), hasta = Math.max.apply(null, filas);
+    const junto = (hasta - desde + 1) <= 4 * lineas.length + 50;      // un conteo suele ir en renglones seguidos: una sola lectura
+    const bloque = junto ? shD.getRange(desde, 1, hasta - desde + 1, CONTEO_COLS_RENGLON).getValues() : null;
+    const cambios = [];
+    for (let k = 0; k < lineas.length; k++) {
+      const l = lineas[k];
+      const v = bloque ? bloque[l.fila - desde] : shD.getRange(l.fila, 1, 1, CONTEO_COLS_RENGLON).getValues()[0];
+      if (String(v[0]).trim() !== l.id || cleanID_(v[1]) !== enc.clave) {
+        return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+      }
+      l.antesCantidad = v[9]; l.antesTotal = v[12];
     }
+    marca('renglon');                                // dentro del candado: el estado del conteo y los renglones, como están ahora
+    lineas.forEach(l => {
+      const cambiaCantidad = l.cantidad !== undefined && !_mismoValor_(l.antesCantidad, l.cantidad);
+      const cambiaTotal = l.total !== undefined && !_mismoValor_(l.antesTotal, l.total);
+      if (cambiaCantidad) shD.getRange(l.fila, 10).setValue(l.cantidad);
+      if (cambiaTotal) shD.getRange(l.fila, 13).setValue(l.total);
+      // Una fila de auditoría por renglón que cambió: lo contado es el total; si solo cambió lo digitado, eso.
+      if (cambiaTotal) cambios.push({ conteoId: enc.valores[0], detalleId: l.id, campo: 'Total_Convertido', antes: l.antesTotal, despues: l.total });
+      else if (cambiaCantidad) cambios.push({ conteoId: enc.valores[0], detalleId: l.id, campo: 'Conteo_Unidades', antes: l.antesCantidad, despues: l.cantidad });
+    });
+    if (cambios.length) _auditar_(usuarioId, 'cantidad', cambios);
+    SpreadsheetApp.flush();
+    marca('escribir');                               // las celdas que cambiaron y su fila de auditoría, ya asentadas
+    return { success: true, cambios: cambios.length };
   });
-  marca('escribir');                                 // las dos celdas (Google las termina de asentar al acabar la llamada)
-  return { success: true };
+  return r;
 }
 
 function agregarProductoExtraConteo_(conteoId, prod) {
