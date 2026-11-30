@@ -7,10 +7,14 @@ que va saliendo.
 |---|---|---|
 | Bloque A (la sesión que se renueva) | 129 | Pasó: «todo bien» (30/11/2026) |
 | Bloque B y C1 a C5 · Parte 1, la consola | 131 | **Pasó: 54 de 54** (30/11/2026, 10:07 a. m.) |
-| Bloque B y C1 a C5 · Parte 2, el recorrido | 131 | Dicho por quien prueba: «todo bien» (30/11/2026, 10:13 a. m.). **Falta confirmar qué alcanzó a recorrer** |
-| Bloque B y C1 a C5 · Parte 3, el usuario sale de la sesión | 131 | Pendiente |
-| Bloque B y C1 a C5 · Parte 4, la sesión vencida | 131 | Pendiente |
-| Bloque B y C1 a C5 · Parte 5, cifras y «Ejecuciones» | 131 | **Cifras: 140 de 140 cuadran, y la llamada del Centro de mando tarda lo mismo** (30/11/2026, 10:26 a. m.). Falta mirar «Ejecuciones» |
+| Bloque B y C1 a C5 · Parte 2, el recorrido | 131 | Pasó, dicho por quien prueba: «todo bien» (30/11/2026, 10:13 y 10:52 a. m.) |
+| Bloque B y C1 a C5 · Parte 3, el usuario sale de la sesión | 131 | Pasó, dicho por quien prueba: «todo bien» (10:52 a. m.) |
+| Bloque B y C1 a C5 · Parte 4, la sesión vencida | 131 | Pasó, dicho por quien prueba: «todo bien» (10:52 a. m.) |
+| Bloque B y C1 a C5 · Parte 5, cifras y «Ejecuciones» | 131 | **Cifras: 140 de 140 cuadran, y la llamada del Centro de mando tarda lo mismo** (10:26 a. m.). «Ejecuciones» y el activador huérfano: «todo bien» (10:52 a. m.) |
+
+**La ronda del bloque B y de C1 a C5 quedó probada dentro del clon el 30/11/2026 a las 10:52 a. m.** De las cinco partes,
+dos dejaron evidencia que se puede volver a mirar (la consola, 54 de 54, y las cifras, 140 de 140); las otras tres
+quedan con la palabra de quien las hizo, que es como se acordó.
 
 ---
 
@@ -109,14 +113,26 @@ FIN · 54 pruebas · todas OK · 30/11/2026, 10:07:58 a. m.
 
 La lista se entregó en el chat a las 10:11 a. m.: 13 pantallas y los 31 reportes como Admin, y después las pantallas del
 usuario de almacén, sin montos. La respuesta, «todo bien», llegó unos dos minutos después. En dos minutos no cabe el
-recorrido entero (solo los 31 reportes llevan más): o parte ya estaba hecha de antes, o se miró una parte. **Hasta que
-quien prueba diga qué recorrió, esta parte no se da por completa.** Se le preguntó en el chat a las 10:15 a. m.
+recorrido entero (solo los 31 reportes llevan más): o parte ya estaba hecha de antes, o se miró una parte. Se le
+preguntó en el chat a las 10:15 y otra vez a las 10:28 a. m., con las demás partes en una lista numerada.
 
-### Parte 3 · El usuario sale de la sesión — pendiente
+**La respuesta, a las 10:52 a. m. (24 minutos después): «todo bien».** No detalló qué recorrió; se toma como la lista
+entera. Lo que respalda a esta parte, aparte de su palabra: las cifras del Centro de mando cuadran 140 de 140 con el
+código nuevo, y el recorrido local (`recorrido.js`, 71 comprobaciones) pasa. Lo que no tiene otro respaldo: los 31
+reportes contra el SIC, que solo se pueden correr dentro del clon.
 
-### Parte 4 · La sesión vencida no saca a nadie — pendiente
+### Parte 3 · El usuario sale de la sesión — «todo bien» (30/11/2026, 10:52 a. m.)
 
-### Parte 5 · Cifras y «Ejecuciones» — las cifras, **140 de 140**; «Ejecuciones», pendiente
+Crear un cíclico de prueba con un producto («PRUEBA TANDA 2»), verlo en «Mis Tareas», y con el usuario de almacén ver
+solo lo de su almacén. La tarea de prueba se queda en el clon. Se puede volver a mirar en la copia a Drive de esa noche
+(la hoja de conteos trae quién la creó).
+
+### Parte 4 · La sesión vencida no saca a nadie — «todo bien» (30/11/2026, 10:52 a. m.)
+
+Cerrar la sesión en el servidor desde la consola, volver a pulsar «Mis Tareas», ver el acceso con «Tu sesión venció»,
+escribir la clave y quedar en «Mis Tareas» con su lista. Es el mismo recorrido que `recorrido.js` hace en esta PC.
+
+### Parte 5 · Cifras y «Ejecuciones» — las cifras, **140 de 140**; «Ejecuciones», «todo bien»
 
 **Las cifras** («Centro de mando» → «Mantenimiento» → «Cifras para el cotejo»), pegadas en el chat hacia las 10:25 a. m.
 y cotejadas a las 10:26 con `cierre_semanal/cotejo_mando.py`, antes de la vuelta siguiente del cierre:
@@ -140,4 +156,9 @@ miraban la sesión (Mis tareas, Cíclico, Recepción, Logística). Eso no está 
 ni un «antes y después» de esas pantallas. Queda para el paso C6, donde se va a medir cuánto tarda guardar un renglón de
 un conteo. Las cifras llevan montos: no se guardan en el repositorio.
 
-**«Ejecuciones» y el activador huérfano (`motorImportarAutomatico`):** pendientes de quien entra al editor del clon.
+**«Ejecuciones» y el activador huérfano (`motorImportarAutomatico`):** «todo bien» (10:52 a. m.), a las dos preguntas
+(`turnosRecoger` sin rojo y ningún rojo que no sea de las pruebas; el activador, borrado). Desde aquí no se puede ver el
+editor del clon: queda con la palabra de quien entró.
+
+**Lo que falta de esta ronda y no depende de nadie:** la copia a Drive de la noche del 30/11 sale con las funciones
+renombradas del bloque B. Se revisa el 01/12 con la misma revisión del cierre que pasó la del 26/11.
