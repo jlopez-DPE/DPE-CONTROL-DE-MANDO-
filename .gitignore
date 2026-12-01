@@ -85,3 +85,6 @@ Handoff_CentroMando_WMS/
 # Lo que se entrega a otras personas (01/12/2026): reportes con cifras y tablas de productos sacadas del SIC, y los
 # guiones con que se generaron. Se queda en la PC.
 entregas/
+
+# El sello de cada subida al clon, para la autoprueba (lo escribe quien sube; cambia en cada subida).
+WMS - CLON/Autoprueba_Sello.js

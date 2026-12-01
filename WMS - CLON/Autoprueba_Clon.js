@@ -1,0 +1,637 @@
+/**
+ * ============================================================================
+ * AUTOPRUEBA DEL CLON (01/12/2026) — SOLO DEL CLON. NO VIAJA AL WMS ORIGINAL.
+ * ============================================================================
+ * El clon se prueba solo: un reloj propio corre aquí dentro, con las hojas de verdad y el SIC de verdad, lo que antes
+ * pegaba una persona en la consola. Deja en Drive solo «bien» o «mal» por renglón, cuentas y tiempos: ningún dato.
+ *
+ * CÓMO SE DISPARA
+ *   - Un reloj cada 5 minutos, instalado UNA vez desde el menú del libro (así corre «Encabezado»: el código recién
+ *     subido, antes de publicarlo). Lo instala autopruebaMenu().
+ *   - Corre cuando ve código nuevo (AUTOPRUEBA_SELLO, que escribe la subida en Autoprueba_Sello.js) o cuando encuentra
+ *     un pedido en su carpeta de Drive (pedido.json: { id, pruebas: ['E', 'F'] }).
+ *   - Si no hay sello nuevo ni pedido, termina enseguida: no gasta la cuota diaria de Google.
+ *
+ * LAS CONDICIONES DE LA DIRECCIÓN (01/12/2026)
+ *   - Se niega a correr fuera del clon: compara la huella del libro (un SHA-256, no su identificador).
+ *   - Para probar las puertas crea sesiones SIN clave, y solo de PRB1, PRB2 y PRB3. Nunca de una persona.
+ *   - La sesión de prueba dura minutos (AUTOPRUEBA_SESION_S), no 6 horas, por si falla el borrado. Se borra al terminar
+ *     cada prueba y, por si una vuelta muere, al empezar la vuelta siguiente del reloj.
+ *   - El token nunca sale del servidor: ni a Drive ni al resultado (del resultado se quita todo lo que parezca uno).
+ *   - No sale ningún correo: antes de crear nada se apaga el correo de ESTA ejecución; si no se puede apagar, no corre.
+ *   - Los conteos «AUTOPRUEBA» no crecen sin fin: quedan como mucho AUTOPRUEBA_TOPE_CONTEOS; el más viejo se borra.
+ *   - Todo es privado (termina en «_») menos autopruebaMenu, que solo corre desde el menú del libro.
+ *   - Cada corrida deja su fila en WMS_Auditoria.
+ */
+
+var AUTOPRUEBA_HUELLA_CLON = 'e8cba141708e0537b8e49f0d91ec97d34df3a16944aa31bf6f138c9a58268b88';   // SHA-256 del libro del clon
+var AUTOPRUEBA_NO_ES_EL_CLON = 'La autoprueba solo corre en el clon.';
+var AUTOPRUEBA_MARCA = 'AUTOPRUEBA';                 // quién firma en WMS_Auditoria y cómo empieza la referencia de sus conteos
+var AUTOPRUEBA_USUARIOS = ['PRB1', 'PRB2', 'PRB3'];  // los únicos usuarios con los que entra
+var AUTOPRUEBA_VISTAS = 'dashboard,recepcion,ciclico,conteo,monitor,logistica';   // las pantallas que la instalación les pone
+var AUTOPRUEBA_SESION_S = 120;                       // lo que dura una sesión de prueba
+var AUTOPRUEBA_TOPE_CONTEOS = 3;                     // cuántos conteos «AUTOPRUEBA» quedan en las hojas, como mucho
+var AUTOPRUEBA_RELOJ = 'autopruebaReloj_';
+var AUTOPRUEBA_CADA_MIN = 5;
+var AUTOPRUEBA_SEGUIR_MS = 90000;                    // tras una prueba, solo empieza otra en la misma vuelta si van menos de 90 s
+var AUTOPRUEBA_INTENTOS = 2;                         // una prueba que no termina (el tope de 6 minutos de Google) se intenta dos veces
+var AUTOPRUEBA_SUBCARPETA = 'autoprueba';            // dentro de la carpeta de la copia de cada noche
+var AUTOPRUEBA_PEDIDO = 'pedido.json';
+var AUTOPRUEBA_RESULTADOS = 30;                      // resultados que se conservan en Drive
+var AUTOPRUEBA_PROP_CARPETA = 'AUTOPRUEBA_CARPETA_ID';
+var AUTOPRUEBA_PROP_ESTADO = 'AUTOPRUEBA_ESTADO';
+var AUTOPRUEBA_GUARDAR_MAX_MS = 2200;                // guardar un renglón, en el servidor: antes del bloque E eran unos 3300 ms
+
+var AUTOPRUEBA_TOPE_MS = 300000;                     // una vuelta del reloj no empieza nada lento pasados 5 minutos (Google corta a los 6)
+
+var _AUTOPRUEBA_TOKENS_ = [];                        // los tokens que creó ESTA ejecución (para borrarlos y para que no salgan)
+var _AUTOPRUEBA_HASTA_ = 0;                          // hasta cuándo puede seguir esta vuelta (0 = sin tope: no la corre el reloj)
+
+/** ¿Le quedan a esta vuelta al menos `ms` milisegundos antes de su tope? */
+function _autopruebaQuedaTiempo_(ms) { return !_AUTOPRUEBA_HASTA_ || Date.now() + (ms || 0) < _AUTOPRUEBA_HASTA_; }
+
+/** Las pruebas que hay. Cada una recibe el anotador y no devuelve nada. */
+function _autopruebaPruebas_() { return { E: _autopruebaE_, F: _autopruebaF_ }; }
+
+/** El sello de la subida (Autoprueba_Sello.js, que escribe quien sube). Vacío si esa subida no trajo sello. */
+function _autopruebaSello_() { return (typeof AUTOPRUEBA_SELLO === 'string') ? AUTOPRUEBA_SELLO : ''; }
+
+function _autopruebaJson_(texto) { try { return texto ? JSON.parse(texto) : null; } catch (e) { return null; } }
+
+function _autopruebaAhora_() { return Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyyMMdd_HHmmss'); }
+
+/** ¿Este libro es el del clon? Por su huella: aquí no está escrito el identificador de ningún libro. */
+function _autopruebaEsElClon_() {
+  try {
+    var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, _accesoBytes_(String(getWmsSheet_().getId())));
+    return d.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('') === AUTOPRUEBA_HUELLA_CLON;
+  } catch (e) { return false; }
+}
+
+/** Un mensaje de fuera (un error, lo que contestó una función), sin direcciones ni identificadores y corto. */
+function _autopruebaLimpio_(x) {
+  return String(x == null ? '' : (x.message || x))
+    .replace(/https?:\/\/\S+/gi, '<dirección>')
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '<dirección>')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
+    .replace(/\s+/g, ' ').trim().slice(0, 90);
+}
+
+// ── El menú del libro: instalar o quitar el reloj ────────────────────────────────────────────────────────────────────
+
+function _autopruebaRelojes_() {
+  return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === AUTOPRUEBA_RELOJ; });
+}
+
+/** Pública porque el menú la busca por su nombre. Solo corre desde el menú del libro, y solo en el clon. */
+function autopruebaMenu() {
+  if (!_esMenuDelLibro_()) throw new Error('Solo desde el menú del libro.');
+  var ui = SpreadsheetApp.getUi();
+  if (!_autopruebaEsElClon_()) { ui.alert(AUTOPRUEBA_NO_ES_EL_CLON); return; }
+  var r = ui.alert('Autoprueba del clon',
+    'SÍ: instalar (o reinstalar) el reloj de la autoprueba y preparar los usuarios de prueba.\n' +
+    'NO: quitar el reloj.\nCancelar: no hacer nada.', ui.ButtonSet.YES_NO_CANCEL);
+  var texto;
+  try {
+    if (r === ui.Button.YES) texto = _autopruebaInstalar_();
+    else if (r === ui.Button.NO) texto = _autopruebaQuitar_();
+    else return;
+  } catch (e) { texto = 'No se pudo: ' + e.message; }
+  ui.alert('Autoprueba del clon', texto, ui.ButtonSet.OK);
+}
+
+/** Deja listo lo que la autoprueba necesita: las pantallas de PRB1 a PRB3, su carpeta en Drive y el reloj. Se puede repetir. */
+function _autopruebaInstalar_() {
+  if (!_autopruebaEsElClon_()) throw new Error(AUTOPRUEBA_NO_ES_EL_CLON);
+  var lineas = [];
+  var u = _autopruebaPrepararUsuarios_();
+  lineas.push(u.faltan.length ? 'FALTAN usuarios de prueba en WMS_Usuarios: ' + u.faltan.join(', ') + '.'
+                              : 'Usuarios de prueba: ' + AUTOPRUEBA_USUARIOS.join(', ') + (u.cambiados.length ? ' (pantallas puestas a ' + u.cambiados.join(', ') + ').' : ' (ya tenían sus pantallas).'));
+  _autopruebaCarpeta_(true);
+  lineas.push('Carpeta de resultados en Drive: lista.');
+  _autopruebaRelojes_().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger(AUTOPRUEBA_RELOJ).timeBased().everyMinutes(AUTOPRUEBA_CADA_MIN).create();
+  lineas.push('Reloj instalado: cada ' + AUTOPRUEBA_CADA_MIN + ' minutos.');
+  _conCandado_(function () {
+    _auditar_(AUTOPRUEBA_MARCA, 'autoprueba_instalar', { campo: 'Reloj', antes: '', despues: 'cada ' + AUTOPRUEBA_CADA_MIN + ' minutos', motivo: 'Desde el menú del libro' });
+    return { success: true };
+  });
+  return lineas.join('\n');
+}
+
+function _autopruebaQuitar_() {
+  var l = _autopruebaRelojes_();
+  l.forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  _conCandado_(function () {
+    _auditar_(AUTOPRUEBA_MARCA, 'autoprueba_quitar', { campo: 'Reloj', antes: l.length ? 'instalado' : '', despues: '', motivo: 'Desde el menú del libro' });
+    return { success: true };
+  });
+  return l.length ? 'Reloj de la autoprueba retirado.' : 'No había reloj de la autoprueba.';
+}
+
+/**
+ * A PRB1, PRB2 y PRB3 les pone las pantallas que las pruebas necesitan (decisión de la dirección del 01/12/2026). Solo
+ * toca la celda de PermisosVista de esas tres filas; de la hoja lee la columna de los números y esa celda: nunca la clave.
+ */
+function _autopruebaPrepararUsuarios_() {
+  var sh = getWmsSheet_().getSheetByName(SHEET_USUARIOS), faltan = [], cambiados = [];
+  if (!sh || sh.getLastRow() < 2) return { faltan: AUTOPRUEBA_USUARIOS.slice(), cambiados: cambiados };
+  var cab = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).toUpperCase().trim(); });
+  var colVistas = cab.indexOf('PERMISOSVISTA') + 1;
+  if (colVistas < 1) throw new Error('WMS_Usuarios no tiene la columna PermisosVista.');
+  var ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+  AUTOPRUEBA_USUARIOS.forEach(function (id) {
+    var fila = 0;
+    for (var i = 0; i < ids.length; i++) { if (String(ids[i][0]).toUpperCase().trim() === id) { fila = i + 2; break; } }
+    if (!fila) { faltan.push(id); return; }
+    _conCandado_(function () {
+      var celda = sh.getRange(fila, colVistas), antes = String(celda.getValue() == null ? '' : celda.getValue()).trim();
+      if (String(sh.getRange(fila, 1).getValue()).toUpperCase().trim() !== id || antes === AUTOPRUEBA_VISTAS) return { success: true };
+      celda.setValue(AUTOPRUEBA_VISTAS);
+      _auditar_(AUTOPRUEBA_MARCA, 'autoprueba_instalar', { detalleId: id, campo: 'PermisosVista', antes: antes, despues: AUTOPRUEBA_VISTAS, motivo: 'Pantallas del usuario de prueba' });
+      cambiados.push(id);
+      return { success: true };
+    });
+  });
+  if (cambiados.length) _sesionInvalidar_();
+  return { faltan: faltan, cambiados: cambiados };
+}
+
+/** La carpeta de la autoprueba en Drive (dentro de la de la copia de cada noche). Con `crear`, la hace si falta. */
+function _autopruebaCarpeta_(crear) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty(AUTOPRUEBA_PROP_CARPETA);
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* la borraron: se busca otra vez */ } }
+  if (!crear) return null;
+  var raizId = props.getProperty(EXPORT_PROP_CARPETA);
+  if (!raizId) throw new Error('Falta la carpeta de Drive de la copia de cada noche (' + EXPORT_PROP_CARPETA + ').');
+  var raiz = DriveApp.getFolderById(raizId), it = raiz.getFoldersByName(AUTOPRUEBA_SUBCARPETA);
+  var c = it.hasNext() ? it.next() : raiz.createFolder(AUTOPRUEBA_SUBCARPETA);
+  props.setProperty(AUTOPRUEBA_PROP_CARPETA, c.getId());
+  return c;
+}
+
+// ── El reloj ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Lo que corre cada 5 minutos. Privada: su reloj se crea por código (_autopruebaInstalar_) y el navegador no la ve.
+ * Sin sello nuevo ni pedido termina enseguida: lee una propiedad y mira si hay un archivo de pedido.
+ */
+function autopruebaReloj_(e) {
+  var t0 = Date.now();
+  if (!_esDisparoReal_(e, AUTOPRUEBA_RELOJ)) return 'Solo la corre su reloj.';
+  if (!_autopruebaEsElClon_()) return AUTOPRUEBA_NO_ES_EL_CLON;
+  var cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties();
+  _autopruebaBarrer_();                                         // sesiones de prueba de una vuelta que murió
+  if (cache.get('autoprueba_corriendo')) return 'Otra vuelta sigue corriendo.';
+  var estado = _autopruebaJson_(props.getProperty(AUTOPRUEBA_PROP_ESTADO)) || {};
+  var pendientes = Array.isArray(estado.pendientes) ? estado.pendientes : [];
+  var sello = _autopruebaSello_(), nombres = Object.keys(_autopruebaPruebas_());
+  if (!pendientes.length) {
+    if (sello && estado.ultimo !== sello) {                     // código nuevo: todas las pruebas
+      estado = { ultimo: estado.ultimo || '', sello: sello, pedido: '', corrida: _autopruebaAhora_(), pendientes: nombres.slice(), intentos: {} };
+    } else {
+      var pedido = _autopruebaPedido_(nombres);
+      if (!pedido) {
+        try { cache.put('autoprueba_vacio_ms', String(Date.now() - t0), 21600); } catch (err) {}
+        return 'Nada que probar.';
+      }
+      estado = { ultimo: estado.ultimo || '', sello: sello, pedido: pedido.id, corrida: _autopruebaAhora_(), pendientes: pedido.pruebas, intentos: {} };
+    }
+  }
+  cache.put('autoprueba_corriendo', '1', 360);
+  _AUTOPRUEBA_HASTA_ = t0 + AUTOPRUEBA_TOPE_MS;
+  try {
+    while (estado.pendientes.length) {
+      var nombre = estado.pendientes[0];
+      estado.intentos = estado.intentos || {};
+      estado.intentos[nombre] = (estado.intentos[nombre] || 0) + 1;
+      props.setProperty(AUTOPRUEBA_PROP_ESTADO, JSON.stringify(estado));       // si esta vuelta muere, la que sigue lo sabe
+      var res = estado.intentos[nombre] > AUTOPRUEBA_INTENTOS
+        ? { prueba: nombre, bien: 0, mal: 1, sin_dato: 0, ms: 0,
+            renglones: ['MAL  la prueba no terminó en ' + AUTOPRUEBA_INTENTOS + ' intentos (el tope de tiempo de Google): no se intenta más'] }
+        : _autopruebaCorrer_(nombre);
+      _autopruebaEscribir_(estado, res);
+      estado.pendientes.shift();
+      if (!estado.pendientes.length && !estado.pedido) estado.ultimo = estado.sello;     // este código ya quedó probado
+      props.setProperty(AUTOPRUEBA_PROP_ESTADO, JSON.stringify(estado));
+      if (Date.now() - t0 > AUTOPRUEBA_SEGUIR_MS) break;                      // lo que falta, en la vuelta siguiente
+    }
+  } finally {
+    _autopruebaBarrer_();
+    try { cache.remove('autoprueba_corriendo'); } catch (err2) {}
+  }
+  return 'Probado.';
+}
+
+/** El pedido que dejaron en Drive ({ id, pruebas }), o null. Lo retira al leerlo: un pedido se atiende una vez. */
+function _autopruebaPedido_(nombres) {
+  var carpeta = _autopruebaCarpeta_(false);
+  if (!carpeta) return null;
+  var it = carpeta.getFilesByName(AUTOPRUEBA_PEDIDO);
+  if (!it.hasNext()) return null;
+  var archivo = it.next(), p = _autopruebaJson_(archivo.getBlob().getDataAsString());
+  archivo.setTrashed(true);
+  if (!p || typeof p !== 'object') return null;
+  var pruebas = (Array.isArray(p.pruebas) ? p.pruebas : []).map(String).filter(function (n, i, l) { return nombres.indexOf(n) >= 0 && l.indexOf(n) === i; });
+  if (!pruebas.length) return null;
+  return { id: String(p.id == null ? '' : p.id).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40) || 'pedido', pruebas: pruebas };
+}
+
+/** Quien anota: OK o MAL por renglón, un dato suelto, o «sin dato» cuando la prueba no pudo decir nada. */
+function _autopruebaAnotador_() {
+  var R = { lineas: [], bien: 0, mal: 0, sinDato: 0 };
+  R.ok = function (bien, texto) { if (bien) R.bien++; else R.mal++; R.lineas.push((bien ? 'OK   ' : 'MAL  ') + texto); return !!bien; };
+  R.dato = function (texto) { R.lineas.push('     ' + texto); };
+  R.nada = function (texto) { R.sinDato++; R.lineas.push('s/d  ' + texto); };
+  return R;
+}
+
+/** Corre una prueba, con el correo apagado y sus sesiones borradas al terminar, y deja su fila en WMS_Auditoria. */
+function _autopruebaCorrer_(nombre) {
+  var t0 = Date.now(), R = _autopruebaAnotador_(), correo = _autopruebaApagarCorreo_();
+  if (!correo.apagado) {
+    R.ok(false, 'no se pudo apagar el correo de esta ejecución: la prueba no corrió y no se creó nada');
+  } else {
+    try { _autopruebaPruebas_()[nombre](R); }
+    catch (e) { R.ok(false, 'la prueba se detuvo: ' + _autopruebaLimpio_(e)); }
+    finally { _autopruebaBarrer_(); }
+    R.dato('correos que habrían salido y no salieron: ' + correo.n);
+  }
+  try {
+    _conCandado_(function () {
+      _auditar_(AUTOPRUEBA_MARCA, 'autoprueba', { campo: nombre, antes: '', despues: 'bien ' + R.bien + ' · mal ' + R.mal + ' · sin dato ' + R.sinDato, motivo: _autopruebaSello_() });
+      return { success: true };
+    });
+  } catch (e2) { R.dato('no se pudo anotar la corrida en WMS_Auditoria'); }
+  return { prueba: nombre, bien: R.bien, mal: R.mal, sin_dato: R.sinDato, ms: Date.now() - t0, renglones: R.lineas };
+}
+
+/**
+ * Apaga el correo de ESTA ejecución (cada ejecución de Apps Script tiene los suyos: a nadie más le cambia nada) y cuenta
+ * lo que habría salido. Si no se puede apagar, lo dice: la prueba no corre.
+ */
+function _autopruebaApagarCorreo_() {
+  var c = { n: 0, apagado: false };
+  var mudo = function () { c.n++; };
+  try { MailApp.sendEmail = mudo; c.apagado = (MailApp.sendEmail === mudo); } catch (e) { c.apagado = false; }
+  if (!c.apagado) {
+    try {
+      globalThis.MailApp = { sendEmail: mudo, getRemainingDailyQuota: function () { return 0; } };
+      c.apagado = (MailApp.sendEmail === mudo);
+    } catch (e2) { c.apagado = false; }
+  }
+  return c;
+}
+
+/** Deja el resultado de una prueba en Drive. De lo escrito se quita todo lo que parezca un token o un identificador. */
+function _autopruebaEscribir_(estado, res) {
+  var vacio = null;
+  try { vacio = Number(CacheService.getScriptCache().get('autoprueba_vacio_ms')) || null; } catch (e) {}
+  var cuerpo = { version: 1, sello: estado.sello || '', pedido: estado.pedido || '', corrida: estado.corrida, escrito: _autopruebaAhora_(),
+                 intento: (estado.intentos || {})[res.prueba] || 1, reloj_en_vacio_ms: vacio,
+                 prueba: res.prueba, bien: res.bien, mal: res.mal, sin_dato: res.sin_dato, ms: res.ms, renglones: res.renglones };
+  var texto = JSON.stringify(cuerpo, null, 1);
+  _AUTOPRUEBA_TOKENS_.forEach(function (t) { texto = texto.split(t).join('<token>'); });
+  texto = texto.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>');
+  var carpeta = _autopruebaCarpeta_(true);
+  carpeta.createFile('resultado_' + estado.corrida + '_' + res.prueba + '.json', texto, 'application/json');
+  var viejos = [], it = carpeta.getFiles();
+  while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf('resultado_') === 0) viejos.push(f); }
+  viejos.sort(function (a, b) { return b.getName().localeCompare(a.getName()); });
+  for (var i = AUTOPRUEBA_RESULTADOS; i < viejos.length; i++) viejos[i].setTrashed(true);
+}
+
+// ── Las sesiones de prueba ───────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Entra como un usuario de prueba, SIN clave. Solo PRB1, PRB2 y PRB3, y solo en el clon. La sesión vive
+ * AUTOPRUEBA_SESION_S segundos; el token no sale de aquí. Devuelve { id, token, u } para _autopruebaLlamar_.
+ */
+function _autopruebaEntrar_(usuarioId) {
+  usuarioId = String(usuarioId == null ? '' : usuarioId).toUpperCase().trim();
+  if (AUTOPRUEBA_USUARIOS.indexOf(usuarioId) < 0) throw new Error('La autoprueba solo entra como un usuario de prueba.');
+  if (!_autopruebaEsElClon_()) throw new Error(AUTOPRUEBA_NO_ES_EL_CLON);
+  var L = _sesionLibro_(), fila = L ? _accesoFilaDeId_(L, usuarioId) : -1;
+  if (fila < 1 || !_accesoActivo_(L.data[fila][5])) throw new Error('Falta el usuario de prueba ' + usuarioId + ' (o está inactivo) en WMS_Usuarios del clon.');
+  var token = Utilities.getUuid(), S = { id: usuarioId, token: token, u: _accesoUsuario_(L, fila, token) };
+  _AUTOPRUEBA_TOKENS_.push(token);
+  var cache = CacheService.getScriptCache(), vivas = _autopruebaJson_(cache.get('autoprueba_vivas')) || [];
+  vivas.push(token);
+  cache.put('autoprueba_vivas', JSON.stringify(vivas), 600);     // para que la vuelta siguiente del reloj las borre si esta muere
+  _autopruebaRefrescar_(S);
+  return S;
+}
+
+/**
+ * Guarda (otra vez) la sesión de prueba por AUTOPRUEBA_SESION_S segundos y recién leída: así la puerta no vuelve a la hoja
+ * de usuarios ni la renueva por 6 horas, que es lo que hace con la sesión de una persona.
+ */
+function _autopruebaRefrescar_(S) {
+  var cache = CacheService.getScriptCache();
+  cache.put('wms_tok_' + S.token, _sesionGuardada_(S.u, _accesoAhora_(), String(cache.get(SESION_LLAVE_CAMBIO) || '')), AUTOPRUEBA_SESION_S);
+}
+
+/** Llama a una función pública con la sesión de prueba: el token va de primero (o de último, como en getReporteSeguro). */
+function _autopruebaLlamar_(S, nombre, args, tokenAlFinal) {
+  var f = globalThis[nombre];
+  if (typeof f !== 'function') throw new Error('No existe la función ' + nombre + '.');
+  _autopruebaRefrescar_(S);
+  return f.apply(null, tokenAlFinal ? (args || []).concat([S.token]) : [S.token].concat(args || []));
+}
+
+/** La misma llamada con un token cualquiera y sin tocar la sesión: para probar que una sesión cerrada ya no pasa. */
+function _autopruebaLlamarCon_(token, nombre, args) {
+  return globalThis[nombre].apply(null, [token].concat(args || []));
+}
+
+function _autopruebaSalir_(S) {
+  try { CacheService.getScriptCache().remove('wms_tok_' + S.token); } catch (e) {}
+}
+
+/** Borra todas las sesiones de prueba: las de esta ejecución y las que dejó anotadas una vuelta anterior. */
+function _autopruebaBarrer_() {
+  var cache = CacheService.getScriptCache(), vivas = [];
+  try { vivas = _autopruebaJson_(cache.get('autoprueba_vivas')) || []; } catch (e) { vivas = []; }
+  vivas.concat(_AUTOPRUEBA_TOKENS_).forEach(function (t) { try { cache.remove('wms_tok_' + t); } catch (e) {} });
+  try { cache.remove('autoprueba_vivas'); } catch (e2) {}
+}
+
+/** El mensaje con que falla `hacer`, o null si no falló. */
+function _autopruebaError_(hacer) {
+  try { hacer(); return null; } catch (e) { return String(e && e.message || e); }
+}
+
+// ── Lo que las pruebas leen de las hojas ─────────────────────────────────────────────────────────────────────────────
+
+/** Los renglones de un conteo: [{ fila, detalleId, v }], con v = sus primeras 13 columnas. */
+function _autopruebaRenglones_(shD, conteoId) {
+  var n = shD.getLastRow(), clave = cleanID_(conteoId), lista = [];
+  if (n < 2) return lista;
+  var ab = shD.getRange(2, 1, n - 1, 2).getValues();
+  for (var i = 0; i < ab.length; i++) if (cleanID_(ab[i][1]) === clave) lista.push({ fila: i + 2, detalleId: String(ab[i][0]).trim() });
+  lista.forEach(function (r) { r.v = shD.getRange(r.fila, 1, 1, CONTEO_COLS_RENGLON).getValues()[0]; });
+  return lista;
+}
+
+/** Productos para armar el conteo de prueba: los de los últimos conteos del clon, distintos entre sí. */
+function _autopruebaProductos_(shD, cuantos) {
+  var n = shD.getLastRow(), lista = [], vistos = {};
+  if (n < 2) return lista;
+  var desde = Math.max(2, n - 399), filas = shD.getRange(desde, 3, n - desde + 1, 3).getValues();
+  for (var i = filas.length - 1; i >= 0 && lista.length < cuantos; i--) {
+    var id = String(filas[i][0]).replace(/'/g, '').trim();
+    if (id.length < 8 || vistos[id]) continue;
+    if (lista.some(function (p) { return p.articuloId.indexOf(id) >= 0 || id.indexOf(p.articuloId) >= 0; })) continue;
+    vistos[id] = true;
+    lista.push({ articuloId: id, descripcion: String(filas[i][1]), umb: String(filas[i][2] || 'UNIDAD') });
+  }
+  return lista;
+}
+
+/** Las filas de WMS_Auditoria de un conteo (mira las últimas 300): [{ usuario, accion, campo, antes, despues }]. */
+function _autopruebaAuditoria_(conteoId) {
+  var sh = getWmsSheet_().getSheetByName(AUDITORIA_HOJA), lista = [];
+  if (!sh || sh.getLastRow() < 2) return lista;
+  var n = sh.getLastRow(), desde = Math.max(2, n - 299), clave = cleanID_(conteoId);
+  sh.getRange(desde, 1, n - desde + 1, AUDITORIA_COLUMNAS.length).getValues().forEach(function (f) {
+    if (cleanID_(f[3]) === clave) lista.push({ usuario: String(f[1]).trim(), accion: String(f[2]).trim(), campo: String(f[5]).trim(), antes: f[6], despues: f[7] });
+  });
+  return lista;
+}
+
+/**
+ * Los conteos «AUTOPRUEBA» no crecen sin fin: deja los `dejar` más nuevos y borra los demás, con sus renglones. Solo toca
+ * conteos cíclicos cuya referencia empieza por «AUTOPRUEBA » y que creó un usuario de prueba. Como mucho cinco por vez.
+ */
+function _autopruebaLimpiarConteos_(dejar) {
+  var ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), shD = ss.getSheetByName(SHEET_DETALLE);
+  var n = shH.getLastRow(), mios = [], borrados = 0;
+  var esMio = function (v) {
+    return /^CIC-/.test(String(v[0]).trim()) && String(v[2]).trim() === 'Ciclico' && String(v[3]).indexOf(AUTOPRUEBA_MARCA + ' ') === 0 &&
+           AUTOPRUEBA_USUARIOS.indexOf(String(v[6]).toUpperCase().trim()) >= 0;
+  };
+  if (n > 1) shH.getRange(2, 1, n - 1, 7).getValues().forEach(function (v, i) { if (esMio(v)) mios.push({ id: String(v[0]).trim(), fila: i + 2 }); });
+  var sobran = mios.slice(0, Math.max(0, mios.length - dejar)).slice(0, 5);
+  if (!sobran.length) return { habia: mios.length, borrados: 0 };
+  _conCandado_(function () {
+    sobran.slice().reverse().forEach(function (c) {            // de abajo hacia arriba: las filas de arriba no se mueven
+      var ahora = _conteoFila_(shH, c.fila);
+      if (ahora.clave !== cleanID_(c.id) || !esMio(ahora.valores)) return;      // la hoja cambió: este no se toca
+      var nd = shD.getLastRow(), b = nd > 1 ? shD.getRange(2, 2, nd - 1, 1).getValues() : [];
+      for (var k = b.length - 1; k >= 0; k--) if (cleanID_(b[k][0]) === ahora.clave) shD.deleteRow(k + 2);
+      shH.deleteRow(c.fila);
+      PropertiesService.getScriptProperties().deleteProperty(_conteoFotoLlave_(ahora.clave));
+      _auditar_(AUTOPRUEBA_MARCA, 'autoprueba_limpiar', { conteoId: c.id, campo: 'Conteo', antes: ahora.estado, despues: '(borrado)',
+                                                          motivo: 'Tope de ' + AUTOPRUEBA_TOPE_CONTEOS + ' conteos de prueba' });
+      borrados++;
+    });
+    return { success: true };
+  });
+  return { habia: mios.length, borrados: borrados };
+}
+
+// ── Prueba E: guardar rápido, el candado y WMS_Auditoria ─────────────────────────────────────────────────────────────
+
+/**
+ * Lo que antes se pegaba en la consola para el bloque E, y un poco más: crea un cíclico con PRB1, le agrega un producto,
+ * lo imprime (la foto de existencias sale del SIC), guarda un renglón varias veces y lo mide, prueba lo que se rechaza,
+ * mira las filas de WMS_Auditoria, lo finaliza con una diferencia y lo cierra con ajuste. El conteo se queda en el clon.
+ */
+function _autopruebaE_(R) {
+  var ss = getWmsSheet_(), shH = ss.getSheetByName(SHEET_HEADER), shD = ss.getSheetByName(SHEET_DETALLE);
+  var limpieza = _autopruebaLimpiarConteos_(AUTOPRUEBA_TOPE_CONTEOS - 1);
+  R.dato('conteos AUTOPRUEBA que había: ' + limpieza.habia + ' · borrados: ' + limpieza.borrados + ' · tope: ' + AUTOPRUEBA_TOPE_CONTEOS);
+  var prods = _autopruebaProductos_(shD, 4);
+  if (!R.ok(prods.length === 4, 'hay cuatro productos en los conteos del clon para armar el de prueba')) return;
+
+  var S = _autopruebaEntrar_('PRB1'), almacen = String((S.u.almacenes || [])[0] || '');
+  var llamar = function (nombre, args) { return _autopruebaLlamar_(S, nombre, args); };
+  var items = prods.slice(0, 3).map(function (p) { return { articuloId: p.articuloId, descripcion: p.descripcion, umb: p.umb }; });
+  if (!R.ok(!!almacen, 'PRB1 tiene un almacén')) return;
+
+  // Crear en un almacén que no es suyo: la puerta no deja.
+  var ajeno = ['101', '102', '202', '203'].filter(function (a) { return (S.u.almacenes || []).indexOf(a) < 0; })[0];
+  if (ajeno) {
+    var antesH = shH.getLastRow();
+    var e1 = _autopruebaError_(function () { llamar('crearTareaCiclico', [AUTOPRUEBA_MARCA + ' no debe crearse', items, ajeno, '1']); });
+    R.ok(e1 === SESION_SIN_PERMISO && shH.getLastRow() === antesH, 'crear un cíclico en un almacén que no es de PRB1 → no deja');
+  }
+
+  // El número de un cíclico lleva el minuto: si ya hay uno de este minuto, se espera al siguiente.
+  var deEsteMinuto = function () { return _conteoEncabezado_(shH, 'CIC-' + Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'yyyyMMdd-HHmm')); };
+  if (deEsteMinuto()) Utilities.sleep((61 - new Date().getSeconds()) * 1000);
+  if (!R.ok(!deEsteMinuto(), 'no hay otro cíclico creado en este mismo minuto')) return;
+
+  var r = llamar('crearTareaCiclico', [AUTOPRUEBA_MARCA + ' E ' + _autopruebaAhora_(), items, almacen, '1']);
+  if (!R.ok(!!r && r.success === true && /^CIC-/.test(String(r.id)), 'crear un cíclico de tres productos con PRB1')) return;
+  var id = String(r.id), enc = _conteoEncabezado_(shH, id);
+  R.ok(!!enc && enc.estado === 'Abierto' && String(enc.valores[6]).toUpperCase().trim() === 'PRB1',
+       'queda «Abierto» y a nombre de PRB1, no del usuario que mandó la pantalla');
+  R.ok(_autopruebaRenglones_(shD, id).length === 3, 'con sus tres renglones');
+
+  var extra = prods[3];
+  r = llamar('agregarProductoExtraConteo', [id, { articuloId: extra.articuloId, descripcion: extra.descripcion, umb: extra.umb }]);
+  R.ok(!!r && r.success === true, 'agregarle un producto');
+  r = llamar('agregarProductoExtraConteo', [id, { articuloId: extra.articuloId, descripcion: extra.descripcion, umb: extra.umb }]);
+  R.ok(!!r && r.success === false && _autopruebaRenglones_(shD, id).length === 4, 'agregarlo otra vez → no lo duplica');
+
+  var t = Date.now();
+  r = llamar('registrarImpresionConteo', [id, AUTOPRUEBA_MARCA, '1']);
+  var imprimio = !!r && r.success === true;
+  R.ok(imprimio, 'imprimir: la foto de existencias sale del SIC' + (imprimio ? ' (' + (Date.now() - t) + ' ms)' : ' → ' + _autopruebaLimpio_(r && r.msg)));
+  if (!imprimio) { R.dato('el conteo de prueba se queda abierto; lo borra una corrida posterior'); return; }
+  enc = _conteoEncabezado_(shH, id);
+  var filas = _autopruebaRenglones_(shD, id);
+  R.ok(enc.estado === 'Conteo Iniciado' && _conteoFotoAMedias_(enc.clave) === null, 'queda en «Conteo Iniciado» y sin la marca de foto a medias');
+  R.ok(filas.length === 4 && filas.every(function (f) { return typeof f.v[6] === 'number' && typeof f.v[7] === 'number'; }),
+       'los cuatro renglones tienen su existencia y su costo guardados');
+  r = llamar('registrarImpresionConteo', [id, AUTOPRUEBA_MARCA, '1']);
+  R.ok(!!r && r.success === false, 'imprimirlo otra vez → no deja');
+
+  // Guardar un renglón: seis veces, alternando el valor; y una séptima con el mismo valor.
+  var d1 = filas[0].detalleId, trabajo = [], sesion = [], guardados = 0, conFila = 0;
+  for (var i = 1; i <= 6; i++) {
+    var val = i % 2;                                       // 1, 0, 1, 0, 1, 0
+    r = llamar('guardarAvanceConteo', [id, [{ detalleId: d1, cantidad: val, total: val }]]);
+    if (r && r.success === true) {
+      guardados++;
+      if (r.cambios === 1) conFila++;
+      if (r.ms) { trabajo.push(r.ms.trabajo); sesion.push(r.ms.sesion); }
+    }
+  }
+  R.ok(guardados === 6, 'guardar un renglón seis veces');
+  R.ok(conFila === 6, 'cada guardado que cambia el valor dice que dejó una fila de auditoría');
+  r = llamar('guardarAvanceConteo', [id, [{ detalleId: d1, cantidad: 0, total: 0 }]]);
+  R.ok(!!r && r.success === true && r.cambios === 0, 'guardar el mismo valor → no deja fila');
+  var mediana = function (l) { var o = l.slice().sort(function (a, b) { return a - b; }); return o.length ? o[Math.floor(o.length / 2)] : null; };
+  var mt = mediana(trabajo), msn = mediana(sesion);
+  R.dato('guardar, en el servidor: mediana ' + mt + ' ms (antes del bloque E: unos 3300 ms) · comprobar la sesión: mediana ' + msn + ' ms');
+  R.ok(mt !== null && mt < AUTOPRUEBA_GUARDAR_MAX_MS, 'guardar tarda menos de ' + AUTOPRUEBA_GUARDAR_MAX_MS + ' ms en el servidor');
+
+  // Lo que se rechaza, sin escribir nada.
+  var rechaza = function (texto, args, patron) {
+    var x = llamar('guardarAvanceConteo', args), msg = x && x.success === false ? String(x.msg || '') : '';
+    R.ok(!!msg && patron.test(msg), texto + ' → ' + (msg && patron.test(msg) ? 'lo rechazó' : (x && x.success ? 'LO GUARDÓ' : 'no contestó como se esperaba')));
+  };
+  rechaza('un renglón que no existe', [id, [{ detalleId: 'renglon-que-no-existe', cantidad: 1, total: 1 }]], /ya no está en este conteo|no es de este conteo/);
+  var nD = shD.getLastRow(), otro = null, ab = nD > 1 ? shD.getRange(2, 1, nD - 1, 2).getValues() : [];
+  for (var k = 0; k < ab.length && !otro; k++) if (cleanID_(ab[k][1]) !== enc.clave && String(ab[k][0]).trim()) otro = { detalleId: String(ab[k][0]).trim(), fila: k + 2 };
+  if (otro) {
+    var antesOtro = JSON.stringify(shD.getRange(otro.fila, 10, 1, 4).getValues());
+    rechaza('un renglón de otro conteo', [id, [{ detalleId: otro.detalleId, cantidad: 1, total: 1 }]], /no es de este conteo/);
+    R.ok(JSON.stringify(shD.getRange(otro.fila, 10, 1, 4).getValues()) === antesOtro, 'y ese renglón ajeno quedó como estaba');
+  } else R.nada('no hay renglones de otro conteo para probar el rechazo');
+  rechaza('una cantidad que no es un número', [id, [{ detalleId: d1, cantidad: '=1+1', total: 1 }]], /tiene que ser un número/);
+  rechaza('un conteo que no existe', ['CONTEO-QUE-NO-EXISTE', [{ detalleId: d1, cantidad: 1, total: 1 }]], /no existe/);
+
+  // WMS_Auditoria: quién, qué, el antes y el después.
+  var cuenta = function () {
+    var c = {}, lista = _autopruebaAuditoria_(id);
+    lista.forEach(function (a) { c[a.accion] = (c[a.accion] || 0) + 1; });
+    return { c: c, lista: lista };
+  };
+  var aud = cuenta();
+  R.ok(aud.c.agregar_producto === 1 && aud.c.imprimir === 1 && aud.c.cantidad === 6,
+       'WMS_Auditoria: 1 fila de agregar, 1 de imprimir y 6 de cantidad (hay ' + (aud.c.agregar_producto || 0) + ', ' + (aud.c.imprimir || 0) + ' y ' + (aud.c.cantidad || 0) + ')');
+  R.ok(aud.lista.length > 0 && aud.lista.every(function (a) { return a.usuario === 'PRB1'; }), 'todas a nombre de PRB1');
+  var ultima = aud.lista.filter(function (a) { return a.accion === 'cantidad'; }).pop();
+  R.ok(!!ultima && Number(ultima.antes) === 1 && Number(ultima.despues) === 0, 'la última de cantidad trae el antes (1) y el después (0)');
+  var protegida = null;
+  try { protegida = ss.getSheetByName(AUDITORIA_HOJA).getProtections(SpreadsheetApp.ProtectionType.SHEET).length > 0; } catch (e2) { protegida = null; }
+  if (protegida === null) R.nada('no se pudo mirar si la hoja WMS_Auditoria está protegida'); else R.ok(protegida, 'la hoja WMS_Auditoria está protegida');
+
+  // Finalizar con una diferencia de una unidad en un renglón, y cerrar con ajuste.
+  var updates = _autopruebaRenglones_(shD, id).map(function (f, j) {
+    var total = (Number(f.v[6]) || 0) + (j === 0 ? 1 : 0);
+    return { detalleId: f.detalleId, cantidad: total, total: total };
+  });
+  r = llamar('guardarYFinalizar', [id, updates, {}, '1']);
+  var itemsDif = (r && Array.isArray(r.items)) ? r.items : [];
+  R.ok(!!r && r.success === true && r.status === 'DIFERENCIA', 'finalizar con un renglón distinto → avisa de la diferencia');
+  R.ok(itemsDif.filter(function (x) { return x && x.tieneDiferencia; }).length === 1, 'la diferencia es de un solo renglón');
+  var conCosto = itemsDif.filter(function (x) { return x && (Object.prototype.hasOwnProperty.call(x, 'costoUnitario') || Object.prototype.hasOwnProperty.call(x, 'impactoFinanciero')); }).length;
+  R.dato('renglones de la diferencia que le llegan con costo a quien no ve montos: ' + conCosto + ' de ' + itemsDif.length +
+         ' (decisión del 01/12/2026: en la versión que sigue deben ser 0)');
+  r = llamar('cerrarConAjuste', [id, AUTOPRUEBA_MARCA + ': cierre de la prueba', '1']);
+  enc = _conteoEncabezado_(shH, id);
+  R.ok(!!r && r.success === true && !!enc && enc.estado === 'Cerrado con Ajuste', 'cerrar con ajuste → queda «Cerrado con Ajuste»');
+  aud = cuenta();
+  R.ok(aud.c.ajuste === 1, 'y deja su fila de ajuste en WMS_Auditoria');
+  r = llamar('guardarAvanceConteo', [id, [{ detalleId: d1, cantidad: 9, total: 9 }]]);
+  R.ok(!!r && r.success === false && r.cerrado === true, 'un conteo cerrado ya no se deja guardar');
+
+  // Con la sesión cerrada, la puerta no contesta.
+  var token = S.token;
+  _autopruebaSalir_(S);
+  var e3 = _autopruebaError_(function () { _autopruebaLlamarCon_(token, 'guardarAvanceConteo', [id, [{ detalleId: d1, cantidad: 1, total: 1 }]]); });
+  R.ok(e3 === SESION_VENCIDA, 'con la sesión de prueba cerrada, la puerta dice que la sesión venció');
+}
+
+// ── Prueba F: lo que sale del costo o del precio es monto ────────────────────────────────────────────────────────────
+
+/**
+ * Lo que antes se pegaba dos veces en la consola para el bloque F: los tres reportes y el Kárdex, pedidos por la puerta
+ * de los reportes con un usuario que ve montos (PRB2) y con uno que no (PRB1). Solo se cuentan filas y columnas.
+ */
+function _autopruebaF_(R) {
+  var conMontos = _autopruebaEntrar_('PRB2'), sinMontos = _autopruebaEntrar_('PRB1');
+  var bien = R.ok(conMontos.u.verMoneda === true, 'PRB2 ve montos');
+  bien = R.ok(sinMontos.u.verMoneda !== true, 'PRB1 no ve montos') && bien;
+  if (!bien) return;
+  var tiene = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
+  var fecha = function (d) { return Utilities.formatDate(d, SCRIPT_TIMEZONE, 'yyyy-MM-dd'); };
+  var hoy = new Date(), fin = fecha(hoy), hace7 = fecha(new Date(hoy.getTime() - 7 * 86400000)), hace30 = fecha(new Date(hoy.getTime() - 30 * 86400000));
+  var pedir = function (S, nombre, filtros) {
+    var t = Date.now();
+    try { return { r: _autopruebaLlamar_(S, 'getReporteSeguro', [nombre, filtros], true) || {}, ms: Date.now() - t }; }
+    catch (e) { return { falla: _autopruebaLimpio_(e), ms: Date.now() - t }; }
+  };
+  var REPORTES = [
+    ['Auditoría de Facturación', 'getReporteAuditoriaFacturacion', { fechaInicio: hace7, fechaFin: fin },
+      ['08_VENTA_NETA', '15_MARGEN_BRUTO%', '16_MARGEN_VS_MIN%', '17_ESTADO'], ['Bajo Costo (crítico)', 'Bajo Mínimo', 'Documentos Afectados', 'Sin Precio Lista']],
+    ['Exposición por clase', 'getReporteExposicionClase', { anio: Number(Utilities.formatDate(hoy, SCRIPT_TIMEZONE, 'yyyy')) }, ['06_PCT_FUGA', '10_ENE'], ['Top Clase']],
+    ['Devoluciones retrofechadas', 'getReporteDevolucionesRetro', { fechaInicio: hace30, fechaFin: fin }, ['7_NETO_DOC'], []]
+  ];
+  var sku = '';
+  REPORTES.forEach(function (rep) {
+    var titulo = rep[0], columnas = rep[3], tarjetas = rep[4];
+    if (!_autopruebaQuedaTiempo_(90000)) { R.nada(titulo + ': no dio tiempo en esta vuelta del reloj'); return; }
+    var a = pedir(conMontos, rep[1], rep[2]), b = pedir(sinMontos, rep[1], rep[2]);
+    if (a.falla || b.falla) { R.ok(false, titulo + ': no contestó → ' + (a.falla || b.falla)); return; }
+    var fa = Array.isArray(a.r.data) ? a.r.data : [], fb = Array.isArray(b.r.data) ? b.r.data : [];
+    R.dato(titulo + ': ' + fa.length + ' filas · ' + a.ms + ' ms con montos y ' + b.ms + ' ms sin ellos');
+    R.ok(!tiene(a.r, '_monto') && !tiene(b.r, '_monto'), titulo + ': la lista de lo que es monto no viaja');
+    if (!fa.length) { R.nada(titulo + ': sin filas en estos días, no dice nada de las columnas'); return; }
+    R.ok(fb.length === fa.length, titulo + ': las mismas filas para los dos');
+    var llegan = columnas.filter(function (c) { return fa.some(function (f) { return tiene(f, c); }); }).length;
+    var seCuelan = columnas.filter(function (c) { return fb.some(function (f) { return tiene(f, c); }); }).length;
+    R.ok(llegan === columnas.length, titulo + ': a quien ve montos le llegan sus ' + columnas.length + ' columnas de monto (llegan ' + llegan + ')');
+    R.ok(seCuelan === 0, titulo + ': a quien no ve montos no le llega ninguna (llegan ' + seCuelan + ')');
+    var ka = a.r.kpis || {}, kb = b.r.kpis || {}, estan = tarjetas.filter(function (k) { return tiene(ka, k); });
+    if (estan.length) {
+      R.ok(estan.every(function (k) { return ka[k] !== '🔒'; }) && estan.every(function (k) { return kb[k] === '🔒'; }),
+           titulo + ': sus ' + estan.length + ' tarjetas de monto llevan candado solo para quien no ve montos');
+    }
+    if (!sku && tiene(fa[0], '04_ARTICULO')) sku = String(fa[0]['04_ARTICULO']).trim();
+  });
+
+  // El Kárdex de un producto con ventas (el primero del reporte de facturación; si no hubo, uno de los conteos).
+  if (!sku) {
+    var p = _autopruebaProductos_(getWmsSheet_().getSheetByName(SHEET_DETALLE), 1);
+    sku = p.length ? p[0].articuloId : '';
+  }
+  if (!sku) { R.nada('Kárdex: no hay un producto con el que probar'); return; }
+  if (!_autopruebaQuedaTiempo_(60000)) { R.nada('Kárdex: no dio tiempo en esta vuelta del reloj'); return; }
+  var suc = String((sinMontos.u.almacenes || [])[0] || '101'), filtros = { sku: sku, suc: suc, ini: hace30, fin: fin };
+  var ka = pedir(conMontos, 'getReporteKardex', filtros), kb = pedir(sinMontos, 'getReporteKardex', filtros);
+  if (ka.falla || kb.falla) { R.ok(false, 'Kárdex: no contestó → ' + (ka.falla || kb.falla)); return; }
+  var ma = Array.isArray(ka.r.movimientos) ? ka.r.movimientos : [], mb = Array.isArray(kb.r.movimientos) ? kb.r.movimientos : [];
+  var conMargen = function (l) { return l.filter(function (m) { return m && m.margenPct !== null && m.margenPct !== undefined; }).length; };
+  var conAlerta = function (l) { return l.filter(function (m) { return m && m.auditVentas && m.auditVentas !== 'N/A'; }).length; };
+  R.dato('Kárdex: ' + ma.length + ' movimientos en 30 días · ' + ka.ms + ' ms con montos y ' + kb.ms + ' ms sin ellos');
+  if (!ma.length) { R.nada('Kárdex: el producto no tuvo movimientos, no dice nada'); return; }
+  R.ok(mb.length === ma.length, 'Kárdex: los mismos movimientos para los dos');
+  if (conMargen(ma) === 0) R.nada('Kárdex: ningún movimiento con margen (no hubo ventas), no dice nada de quien ve montos');
+  else R.ok(ka.r.sinMargen !== true, 'Kárdex: a quien ve montos le llega el % de margen (' + conMargen(ma) + ' movimientos)');
+  R.ok(conMargen(mb) === 0 && conAlerta(mb) === 0 && kb.r.sinMargen === true, 'Kárdex: a quien no ve montos no le llega ni el margen ni la alerta de ventas');
+}

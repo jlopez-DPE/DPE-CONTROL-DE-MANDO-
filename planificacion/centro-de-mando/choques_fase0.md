@@ -303,6 +303,27 @@ dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al 
     prueba. En el original, los niveles y los usuarios nuevos los pone la dirección a mano (la lista está en
     `m2-plan.md`).
 
+- **La autoprueba del clon** (decisión de la dirección del 01/12/2026; `planificacion/fase-0/autoprueba.md`): el clon
+  se prueba solo, con un reloj propio. Es solo del clon.
+  - No viajan `Autoprueba_Clon.js` ni `Autoprueba_Sello.js` (este ni siquiera está en git).
+  - **Al armar el paquete del original, comprobar que no viaja nada suyo:** ni esos dos archivos, ni `autopruebaMenu`,
+    ni un reloj `autopruebaReloj_`, ni las propiedades `AUTOPRUEBA_*`, ni los usuarios PRB1 a PRB3 con sus pantallas.
+  - Aunque viajara, se niega a correr: compara la huella del libro con la del clon.
+
+**4. Los relojes del original** (regla de la dirección del 01/12/2026):
+
+- **Los relojes se instalan desde el libro** (su menú o su editor), nunca desde el web app.
+  - Medido el 26/11 (`tanda-1-resultados.md`): un reloj instalado desde el libro dice «Encabezado» y corre el código
+    del editor. Uno instalado desde el web app se queda con la versión publicada de ese día: el del Centro de mando
+    del clon decía «Versión 127».
+  - En el clon, el menú del libro trae «Reinstalar el reloj del Centro de mando» (`menuRelojMando`, en `WMS_Setup.js`,
+    que no viaja). El original no deja crear relojes por código: allí se crea a mano en el editor, en «Activadores».
+  - **Pendiente de decidir:** el botón «instalar» de «Mantenimiento» (`mandoAdmin`, acción `instalar`) crea el reloj
+    desde el web app, pegado a la versión. Con esta regla sobra o tiene que decir que se hace desde el libro.
+- **El código se sube y se publica en el mismo momento.** Un reloj en «Encabezado» corre lo subido aunque no esté
+  publicado: entre subir y publicar, los relojes correrían código que las pantallas todavía no tienen.
+  - En el clon ese rato existe a propósito: es cuando corre la autoprueba, antes de publicar.
+
 El cierre no espera nada de esto: desde el 25/11 ya ignora las hojas nuevas (las dos de M1 y las dos del módulo de
 turnos) y acepta la columna «Nivel», así que ninguna subida de M1 puede dejarlo sin datos del WMS.
 

@@ -75,6 +75,8 @@ class Hoja {
   getDataRange() { return new Rango(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(f, c, nf, nc) { return new Rango(this, f, c, nf, nc); }
   appendRow(vals) { const fila = this.getLastRow() + 1; this.v.splice(fila - 1, 0, vals.map(celda)); this.anotarEscritura(fila, 1, 1); return this; }
+  // Como Sheets: borrar una fila sube las de abajo.
+  deleteRow(fila) { this.v.splice(fila - 1, 1); this.anotarEscritura(fila, 1, 1); return this; }
   // Cada escritura queda anotada en gas.escrituras con si el candado del script estaba tomado en ese momento.
   anotarEscritura(fila, columna, filas) { if (this.gas) this.gas.escrituras.push({ hoja: this.nombre, fila, columna, filas, conCandado: this.gas.candado.tomado }); }
   // Como Sheets: proteger la hoja. Google no deja quitar de los editores ni al dueño ni a quien corre el guion.
@@ -94,6 +96,7 @@ class Hoja {
     };
     return p;
   }
+  getProtections() { return this.proteccion ? [this.proteccion] : []; }           // como Sheets: las protecciones de la hoja
   clearContents() { this.v = this.v.map((r) => r.map(() => '')); return this; }   // como Sheets: borra los valores, la hoja queda
   setFrozenRows() { return this; }
   objetos() { const enc = this.v[0]; return this.v.slice(1).map((r) => Object.fromEntries(enc.map((h, i) => [h, r[i] === undefined ? '' : r[i]]))); }
@@ -227,7 +230,7 @@ function crearGas(opciones) {
 
   const contexto = {
     console, Logger: { log: (...a) => gas.log.push(a.join(' ')) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => libro, flush: () => { gas.candado.historia.push('asentar'); } },
+    SpreadsheetApp: { getActiveSpreadsheet: () => libro, flush: () => { gas.candado.historia.push('asentar'); }, ProtectionType: { SHEET: 'SHEET', RANGE: 'RANGE' } },
     LockService: { getScriptLock: candado, getDocumentLock: candado, getUserLock: candado },
     CacheService: { getScriptCache: () => ({
       get: (k) => (cacheViva(k) ? gas.cache.get(k) : null),

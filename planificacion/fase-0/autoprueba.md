@@ -1,0 +1,81 @@
+# La autoprueba del clon
+
+**Con visto bueno de la dirección el 01/12/2026.** El clon se prueba solo: lo que antes pegaba una persona en la
+consola corre ahora dentro del clon, con las hojas de verdad y el SIC de verdad, y deja su resultado en Drive.
+
+- El código: `WMS - CLON/Autoprueba_Clon.js`. **Solo del clon: no viaja al original.**
+- El lado de esta PC: `pruebas_wms/autoprueba.js`.
+- Sus pruebas locales: `pruebas_wms/autoprueba.test.js`.
+
+## Lo que decidió la dirección (01/12/2026)
+
+1. Vale como la prueba de cada bloque en todo lo que hoy se pega en la consola.
+2. A quien prueba le queda un minuto por versión, sin consola: que la página arranque y lo que se le pida mirar.
+3. Puede crear sesiones de PRB1, PRB2 y PRB3 sin clave, y ponerles sus pantallas. Solo en el clon.
+4. La sesión de prueba dura minutos, no 6 horas, por si falla el borrado.
+5. El token nunca sale del servidor: ni a Drive ni al resultado.
+6. El reloj termina en un par de segundos cuando no hay sello nuevo ni pedido. No gasta la cuota diaria de Google.
+7. Los conteos AUTOPRUEBA no crecen sin fin: reusa los suyos o limpia lo que creó.
+8. Orden: autoprueba con E y F → Monitor (139) → sesión → M2, bloque 1.
+
+## Cómo quedó cada condición
+
+| Condición | Cómo se cumple |
+|---|---|
+| Solo en el clon | Compara la huella del libro (un SHA-256, no su identificador). Fuera del clon no hace nada: ni el menú, ni el reloj, ni una sesión |
+| Solo su reloj o el menú | Todo es privado menos `autopruebaMenu`, que solo corre desde el menú del libro. El trabajo del reloj comprueba que lo llamó su reloj |
+| Sesiones sin clave | Solo PRB1, PRB2 y PRB3. Nunca el número de una persona |
+| Minutos, no 6 horas | Cada sesión se guarda por **120 segundos**. Se vuelve a guardar por 120 antes de cada llamada, así la puerta no la renueva por 6 horas |
+| Si falla el borrado | Se borra al terminar cada prueba. Si la vuelta muere, la vuelta siguiente del reloj borra las que quedaron (como mucho 5 minutos después) |
+| El token no sale | Del resultado se quita todo lo que tenga forma de token o de identificador antes de escribirlo |
+| Reloj barato | En vacío lee una propiedad y mira si hay un archivo de pedido. No abre ninguna hoja |
+| Sin correos | Antes de crear nada apaga el correo de esa ejecución. Si no se puede apagar, no corre |
+| Tope de conteos | **Como mucho 3 conteos AUTOPRUEBA** (unos 12 renglones). Al crear el cuarto se borra el más viejo, con sus renglones |
+| Rastro | Una fila en `WMS_Auditoria` por cada corrida, por cada conteo borrado y por la instalación |
+
+**Lo que no se borra:** las filas de `WMS_Auditoria`. Cada corrida de la prueba E deja unas 12.
+
+## Cómo se dispara
+
+- **Un reloj cada 5 minutos,** instalado una sola vez desde el menú del libro del clon: «WMS Admin V15» → «Entorno de
+  pruebas» → «Autoprueba: instalar o quitar su reloj».
+- **Corre el código recién subido, antes de publicarlo.** Un reloj instalado desde el libro corre «Encabezado».
+- **Con código nuevo:** la subida escribe un sello (`Autoprueba_Sello.js`). Si el sello es distinto del último que
+  probó, corre todas las pruebas.
+- **A pedido:** un archivo `pedido.json` en su carpeta de Drive. Corre las pruebas que diga, sin subir nada.
+- **Una prueba por vuelta** si la anterior tardó más de 90 segundos. Una prueba que no termina se intenta dos veces.
+
+## Cómo queda una subida al clon
+
+1. `node pruebas_wms/antes_de_subir.js` → «LISTO PARA SUBIR». Sigue siendo obligatorio.
+2. `node pruebas_wms/autoprueba.js sellar`
+3. Subir el código **sin publicarlo.** Lo que se ve en el clon no cambia.
+4. `node pruebas_wms/autoprueba.js esperar` → «AUTOPRUEBA: todo OK». Unos 10 minutos.
+5. Publicar en la V40.
+6. Quien prueba entra y mira un minuto.
+
+## Qué prueba cada una
+
+**E · guardar rápido, el candado y la auditoría** (32 comprobaciones)
+
+- Crea un cíclico de tres productos con PRB1. En un almacén que no es suyo, no deja.
+- Le agrega un producto. Otra vez, no lo duplica.
+- Lo imprime: la foto de existencias sale del SIC y queda completa. Otra vez, no deja.
+- Guarda un renglón seis veces y lo mide. Con el mismo valor, no deja fila de auditoría.
+- Cuatro rechazos: un renglón que no existe, uno de otro conteo, una cantidad que no es número, un conteo que no existe.
+- `WMS_Auditoria`: las filas que debe haber, a nombre de PRB1, con su antes y su después, y la hoja protegida.
+- Lo finaliza con una diferencia, lo cierra con ajuste y comprueba que ya no se deja guardar.
+- Con la sesión cerrada, la puerta dice que venció.
+
+**F · lo que sale del costo o del precio es monto** (19 comprobaciones)
+
+- Auditoría de Facturación, Exposición por clase y Devoluciones retrofechadas, pedidos con PRB2 (ve montos) y con PRB1
+  (no los ve): las mismas filas, las columnas de monto solo para quien las ve, las tarjetas con candado para el otro.
+- El Kárdex de un producto con ventas: el margen y su alerta solo para quien ve montos.
+
+## Lo que no ve
+
+- **Que la página arranque en Google.** Solo se ve en un navegador con sesión de Google.
+- **Lo que se ve en pantalla:** colores, avisos, el Excel que baja, la pantalla del reingreso.
+- **Dos personas guardando a la vez.** Una corrida no puede chocar consigo misma.
+- **Lo que solo hacen los usuarios 1 y 2** (cancelar un conteo, la pestaña de usuarios). Solo prueba que a PRB se le niega.

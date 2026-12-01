@@ -1,0 +1,493 @@
+// autoprueba.test.js — La autoprueba del clon (Autoprueba_Clon.js, 01/12/2026), corrida aquí contra el Apps Script de mentira.
+//
+// Lo que decidió la dirección el 01/12/2026 y aquí se cuida:
+//   - solo corre en el clon, y solo la dispara su reloj o el menú del libro;
+//   - entra SIN clave únicamente como PRB1, PRB2 o PRB3; la sesión dura minutos y se borra; el token no sale a Drive;
+//   - no sale ningún correo: si el correo no se puede apagar, no corre;
+//   - el reloj en vacío no lee hojas ni escribe; los conteos «AUTOPRUEBA» no pasan de su tope;
+//   - y las pruebas E y F dicen MAL cuando el código que prueban está roto.
+// Los usuarios, los conteos y los productos son INVENTADOS aquí.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { crearGas } = require('./gas_falso');
+const L = require(path.resolve(__dirname, '..', 'WMS - CLON', 'Turnos_Logica.js'));
+
+const WMS = process.env.WMS_DIR ? path.resolve(process.env.WMS_DIR) : path.resolve(__dirname, '..', 'WMS - CLON');
+const SERVIDOR = fs.readdirSync(WMS).filter((f) => f.endsWith('.js')).sort();
+const HUELLA = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const LIBRO = 'libro-del-clon-de-prueba';
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+const USUARIOS = ['UsuarioID', 'NombreCompleto', 'Password', 'Almacenes', 'Rol', 'Activo', 'PermisosVista', 'EmailNotificacion'];
+const HEADER = ['ConteoID', 'FechaCreacion', 'TipoOrigen', 'ReferenciaOrigen', 'AlmacenID', 'Estado', 'UsuarioAsignado', 'Prioridad',
+  'FechaCierre', 'MotivoCierre', 'ReferenciaERP_Cierre', 'HoraLlegada', 'HoraSalida', 'Transporte_Datos', 'ConteoPadreID',
+  'EntradaERP_Datos', 'Estado_Logistica'];
+const DETALLE = ['DetalleID', 'ConteoID', 'ArticuloID', 'Descripcion', 'UMB_Principal', 'Cantidad_Esperada', 'Stock_Snapshot',
+  'Costo_Snapshot', 'Conteo_Cajas', 'Conteo_Unidades', 'Cantidad_Averiada', 'Comentario_Linea', 'Total_Convertido', 'Factor_Caja',
+  'Diferencia', 'Metadata_Ordenes', 'Cantidad_Recibida_Logistica'];
+const HISTORIAL = ['Fecha Registro', 'Conteo ID', 'Referencia', 'Proveedor', 'Almacén', 'Usuario', 'Placa Vehículo', 'Nombre Chofer',
+  'Hora Llegada', 'Hora Salida', 'Documentos', 'Total Esperado', 'Total Recibido', 'Diferencia Global', 'Total Averías', 'URLs Fotos'];
+const PRODUCTOS = ['001002010001', '001002010002', '001002010003', '001002010004', '001002010005', '001002010006'];
+const VISTAS = 'dashboard,recepcion,ciclico,conteo,monitor,logistica';
+
+/** Un clon de prueba: sus usuarios (con los tres PRB), conteos viejos con seis productos, el SIC de mentira y su carpeta de Drive. */
+function clon(opc) {
+  opc = opc || {};
+  const gas = crearGas({ archivos: SERVIDOR, libroId: opc.libro || LIBRO });
+  gas.correr("AUTOPRUEBA_HUELLA_CLON = '" + HUELLA(LIBRO) + "'; AUTOPRUEBA_SELLO = undefined;");
+  // El reloj de la prueba: se puede adelantar (el número de un cíclico lleva el minuto, y la caché vence por tiempo).
+  gas.correr('(function () { const D = Date; let corr = 0; globalThis.__adelantar = function (ms) { corr += ms; };' +
+    'globalThis.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + corr); } static now() { return D.now() + corr; } }; })()');
+  let corr = 0;
+  gas.reloj = () => Date.now() + corr;
+  gas.adelantar = (ms) => { corr += ms; gas.ctx.__adelantar(ms); };
+  gas.hoja('WMS_Usuarios', [USUARIOS,
+    ['1', 'Admin de Prueba', 'clave-de-prueba-1', '101,102,202,203', 'ADMIN', true, VISTAS, 'admin@prueba.test'],
+    ['7', 'Almacén 101', 'clave-de-prueba-7', '101', 'ALMACEN', true, 'conteo,recepcion', 'almacen101@prueba.test'],
+    ['PRB1', 'Prueba Almacén', 'clave-de-prueba-p1', '101', 'ALMACEN', opc.prb1Inactivo ? false : true, '', ''],
+    ['PRB2', 'Prueba Finanzas', 'clave-de-prueba-p2', '101', 'FINANZAS', true, '', ''],
+    ['PRB3', 'Prueba Gerencia', 'clave-de-prueba-p3', '101,102,202,203', 'GERENCIA', true, '', '']]);
+  const hoy = new Date().toISOString().slice(0, 10) + ' 08:00:00', viejos = [], renglones = [];
+  for (let i = 0; i < 6; i++) {
+    viejos.push(['CIC-VIEJO-' + i, hoy, 'Ciclico', 'Conteo viejo ' + i, '101', 'Cerrado', '7', 'Media', '', '', '', '', '', '', '', '', '']);
+    renglones.push(['v' + i, 'CIC-VIEJO-' + i, "'" + PRODUCTOS[i], 'Producto inventado ' + i, 'CAJAS', 0, 5, 10, '', 5, 0, '', 5, 1, 0, '[]', '']);
+  }
+  gas.hoja('WMS_Conteos_Header', [HEADER].concat(viejos));
+  gas.hoja('WMS_Conteos_Detalle', [DETALLE].concat(renglones));
+  gas.hoja('WMS_Recepcion_Llegada', [L.TURNOS_COLUMNAS.slice()]);
+  gas.hoja('WMS_Logistica_Historial', [HISTORIAL]);
+  gas.props.set('WS_URL_DPE', 'http://sic-de-prueba'); gas.props.set('WS_URL_SIC', 'http://sic-de-prueba'); gas.props.set('DB_NAME_DPE', 'dbSICdPlasticosEdison2020');
+  gas.props.set('EMAIL_NOTIFICATIONS', 'jefe@prueba.test');
+  const raiz = new gas.drive.Carpeta('WMS instantaneas');
+  gas.props.set('EXPORT_FOLDER_ID', raiz.getId());
+  gas.sql = (sql) => (/Stock101_102/.test(sql) ? PRODUCTOS.map((p, i) => ({ MasterArticuloID: p, Stock101_102: 10 + i, Stock202: 0, Stock203: 0, CostoConsolidado: 25 + i })) : []);
+  // El menú del libro: una interfaz de mentira que contesta lo que la prueba le diga.
+  const w = { gas, c: gas.ctx, raiz, avisos: [], contesta: 'YES' };
+  w.ui = { Button: { YES: 'YES', NO: 'NO', CANCEL: 'CANCEL', OK: 'OK' }, ButtonSet: { YES_NO: 1, YES_NO_CANCEL: 2, OK: 3, OK_CANCEL: 4 },
+           alert: (...a) => { w.avisos.push(a.filter((x) => typeof x === 'string').join(' · ')); return w.contesta; } };
+  w.conMenu = (hacer) => { gas.ctx.SpreadsheetApp.getUi = () => w.ui; try { return hacer(); } finally { delete gas.ctx.SpreadsheetApp.getUi; } };
+  w.instalar = () => w.conMenu(() => { w.contesta = 'YES'; return gas.ctx.autopruebaMenu(); });
+  w.reloj = () => gas.disparadores.find((t) => t.fn === 'autopruebaReloj_');
+  w.vuelta = () => gas.ctx.autopruebaReloj_({ triggerUid: w.reloj().uid, authMode: gas.ctx.ScriptApp.AuthMode.FULL });
+  w.carpeta = () => gas.drive.carpetas.get(gas.props.get('AUTOPRUEBA_CARPETA_ID'));
+  w.pedir = (id, pruebas) => w.carpeta().createFile('pedido.json', JSON.stringify({ id, pruebas }), 'application/json');
+  w.resultados = () => w.carpeta().archivos().filter((f) => f.getName().startsWith('resultado_'))
+    .sort((a, b) => a.getName().localeCompare(b.getName())).map((f) => ({ nombre: f.getName(), texto: f.getBlob().getDataAsString(), r: JSON.parse(f.getBlob().getDataAsString()) }));
+  w.encabezados = () => gas.hojas.get('WMS_Conteos_Header').v.slice(1);
+  w.mios = () => w.encabezados().filter((f) => String(f[3]).startsWith('AUTOPRUEBA '));
+  w.auditoria = () => { const h = gas.hojas.get('WMS_Auditoria'); return h ? h.v.slice(1).map((f) => Array.from(f)) : []; };
+  w.sesiones = () => [...gas.cache.keys()].filter((k) => k.startsWith('wms_tok_') && gas.ctx.CacheService.getScriptCache().get(k) !== null);
+  // Cada vez que se guarda una sesión, por cuántos segundos.
+  w.guardadas = [];
+  const real = gas.ctx.CacheService.getScriptCache;
+  gas.ctx.CacheService.getScriptCache = () => { const c = real(); const put = c.put; c.put = (k, v, s) => { if (String(k).startsWith('wms_tok_')) w.guardadas.push(s); return put(k, v, s); }; return c; };
+  return w;
+}
+const lineas = (r) => '\n' + r.renglones.join('\n');
+
+/** Los reportes del bloque F, ya armados (el SIC no entra en esta prueba), con lo que cada uno declara como monto. */
+function reportesDeMentira(w) {
+  w.c.getReporteAuditoriaFacturacion_ = () => ({
+    kpis: { 'Líneas': 2, 'Bajo Costo (crítico)': 1, 'Bajo Mínimo': 1, 'Documentos Afectados': 2, 'Sin Precio Lista': 0 },
+    data: [{ '01_FECHA': '2026-11-28', '04_ARTICULO': PRODUCTOS[0], '07_CANTIDAD': 2, '08_VENTA_NETA': 100, '15_MARGEN_BRUTO%': 12, '16_MARGEN_VS_MIN%': 3, '17_ESTADO': 'BAJO MÍNIMO' },
+           { '01_FECHA': '2026-11-29', '04_ARTICULO': PRODUCTOS[1], '07_CANTIDAD': 1, '08_VENTA_NETA': 40, '15_MARGEN_BRUTO%': -2, '16_MARGEN_VS_MIN%': -9, '17_ESTADO': 'BAJO COSTO' }],
+    _monto: { columnas: ['08_VENTA_NETA', '15_MARGEN_BRUTO%', '16_MARGEN_VS_MIN%', '17_ESTADO'], tarjetas: ['Bajo Costo (crítico)', 'Bajo Mínimo', 'Documentos Afectados', 'Sin Precio Lista'], listas: [] } });
+  w.c.getReporteExposicionClase_ = () => ({
+    kpis: { 'Clases': 2, 'Top Clase': 'VASOS' }, data: [{ '01_CLASE': 'VASOS', '02_UNIDADES': 5, '06_PCT_FUGA': 1.5, '10_ENE': 3 }, { '01_CLASE': 'BANDEJAS', '02_UNIDADES': 2, '06_PCT_FUGA': 0.2, '10_ENE': 1 }],
+    _monto: { columnas: ['06_PCT_FUGA', '10_ENE'], tarjetas: ['Top Clase'], listas: [] } });
+  w.c.getReporteDevolucionesRetro_ = () => ({ kpis: { 'Devoluciones': 1 }, data: [{ '1_SUC': 101, '3_DOC': '55', '7_NETO_DOC': 900 }], _monto: { columnas: ['7_NETO_DOC'], tarjetas: [], listas: [] } });
+  w.c.getReporteKardex_ = () => ({ saldoInicial: 10, sku: PRODUCTOS[0], movimientos: [
+    { id: 1, tipo: 'VENTA', salida: 2, saldo: 8, auditVentas: 'ALERTA_ROJO', margenPct: 187.5 },
+    { id: 2, tipo: 'VENTA', salida: 1, saldo: 7, auditVentas: 'NORMAL', margenPct: 31.4 },
+    { id: 3, tipo: 'COMPRA', entrada: 5, saldo: 12, auditVentas: 'N/A', margenPct: null }] });
+}
+
+// ── Solo en el clon, solo su reloj, solo el menú ────────────────────────────────────────────────────────────────────
+
+test('en un libro que no es el del clon no corre nada: ni el menú, ni el reloj, ni una sesión', () => {
+  const w = clon({ libro: 'el-libro-del-wms-original' });
+  assert.strictEqual(w.c._autopruebaEsElClon_(), false);
+  w.instalar();
+  assert.deepStrictEqual(w.avisos, ['La autoprueba solo corre en el clon.']);
+  assert.strictEqual(w.reloj(), undefined, 'no instaló ningún reloj');
+  assert.strictEqual(w.gas.props.has('AUTOPRUEBA_CARPETA_ID'), false);
+  assert.throws(() => w.c._autopruebaEntrar_('PRB1'), /solo corre en el clon/);
+  assert.throws(() => w.c._autopruebaInstalar_(), /solo corre en el clon/);
+  // Aunque alguien le instale el reloj a mano, su trabajo no hace nada.
+  const t = w.c.ScriptApp.newTrigger('autopruebaReloj_').timeBased().everyMinutes(5).create();
+  w.gas.correr("AUTOPRUEBA_SELLO = 'sello-nuevo'");
+  w.gas.escrituras.length = 0;
+  assert.strictEqual(w.c.autopruebaReloj_({ triggerUid: t.uid, authMode: w.c.ScriptApp.AuthMode.FULL }), 'La autoprueba solo corre en el clon.');
+  assert.deepStrictEqual(w.gas.escrituras, []);
+  assert.deepStrictEqual(w.sesiones(), []);
+});
+
+test('el menú: solo desde el libro; instala un solo reloj, les pone sus pantallas a PRB1, PRB2 y PRB3 y a nadie más', () => {
+  const w = clon();
+  assert.throws(() => w.c.autopruebaMenu(), { message: 'Solo desde el menú del libro.' }, 'desde el web app no corre');
+  const antes = JSON.stringify(w.gas.hojas.get('WMS_Usuarios').v.slice(1, 3));
+  w.instalar();
+  assert.match(w.avisos[1], /Reloj instalado: cada 5 minutos/);
+  assert.match(w.avisos[1], /pantallas puestas a PRB1, PRB2, PRB3/);
+  assert.strictEqual(w.gas.disparadores.filter((t) => t.fn === 'autopruebaReloj_').length, 1);
+  const u = w.gas.hojas.get('WMS_Usuarios').v;
+  assert.deepStrictEqual(u.slice(3).map((f) => [f[0], f[6]]), [['PRB1', VISTAS], ['PRB2', VISTAS], ['PRB3', VISTAS]]);
+  assert.strictEqual(JSON.stringify(u.slice(1, 3)), antes, 'los demás usuarios quedaron como estaban');
+  assert.deepStrictEqual(u.slice(1).map((f) => f[2]), ['clave-de-prueba-1', 'clave-de-prueba-7', 'clave-de-prueba-p1', 'clave-de-prueba-p2', 'clave-de-prueba-p3'], 'la columna de la clave no se tocó');
+  assert.strictEqual(w.carpeta().getName(), 'autoprueba');
+  assert.strictEqual(w.carpeta().padre, w.raiz, 'dentro de la carpeta de la copia de cada noche');
+  const aud = w.auditoria();
+  assert.deepStrictEqual(aud.map((f) => [f[1], f[2], f[4], f[5]]), [['AUTOPRUEBA', 'autoprueba_instalar', 'PRB1', 'PermisosVista'], ['AUTOPRUEBA', 'autoprueba_instalar', 'PRB2', 'PermisosVista'],
+    ['AUTOPRUEBA', 'autoprueba_instalar', 'PRB3', 'PermisosVista'], ['AUTOPRUEBA', 'autoprueba_instalar', '', 'Reloj']]);
+  // Otra vez: sigue habiendo un solo reloj y no vuelve a tocar a los usuarios.
+  w.instalar();
+  assert.strictEqual(w.gas.disparadores.filter((t) => t.fn === 'autopruebaReloj_').length, 1);
+  assert.match(w.avisos[3], /ya tenían sus pantallas/);
+  // «No»: lo quita. «Cancelar»: no hace nada.
+  w.conMenu(() => { w.contesta = 'CANCEL'; w.c.autopruebaMenu(); });
+  assert.ok(w.reloj(), 'con Cancelar el reloj sigue');
+  w.conMenu(() => { w.contesta = 'NO'; w.c.autopruebaMenu(); });
+  assert.strictEqual(w.reloj(), undefined);
+});
+
+test('si falta un usuario de prueba, la instalación lo dice', () => {
+  const w = clon();
+  w.gas.hojas.get('WMS_Usuarios').v.splice(4, 1);          // sin PRB2
+  w.instalar();
+  assert.match(w.avisos[1], /FALTAN usuarios de prueba en WMS_Usuarios: PRB2/);
+});
+
+test('el trabajo del reloj no corre si no lo llama su reloj', () => {
+  const w = clon();
+  w.instalar();
+  w.gas.correr("AUTOPRUEBA_SELLO = 'sello-nuevo'");
+  w.gas.escrituras.length = 0;
+  for (const e of [undefined, {}, { triggerUid: 'inventado', authMode: 'FULL' }, { triggerUid: 'inventado', authMode: { toString: () => 'FULL' } }]) {
+    assert.strictEqual(w.c.autopruebaReloj_(e), 'Solo la corre su reloj.');
+  }
+  assert.deepStrictEqual(w.gas.escrituras, []);
+  assert.deepStrictEqual(w.resultados(), []);
+  // Es privada, y de todo el archivo solo el menú es público.
+  const texto = fs.readFileSync(path.join(WMS, 'Autoprueba_Clon.js'), 'utf8');
+  assert.deepStrictEqual(Array.from(texto.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm), (m) => m[1]).filter((n) => !/_$/.test(n)), ['autopruebaMenu']);
+});
+
+test('el reloj en vacío (sin sello nuevo ni pedido) no lee ninguna hoja, no escribe nada y no deja sesiones', () => {
+  const w = clon();
+  w.instalar();
+  w.gas.escrituras.length = 0;
+  for (const h of w.gas.hojas.values()) { h.lecturas = 0; h.celdasLeidas = 0; }
+  const props = JSON.stringify([...w.gas.props]);
+  assert.strictEqual(w.vuelta(), 'Nada que probar.');
+  assert.strictEqual(w.vuelta(), 'Nada que probar.');
+  assert.deepStrictEqual(w.gas.escrituras, [], 'ninguna escritura en las hojas');
+  assert.deepStrictEqual([...w.gas.hojas.values()].filter((h) => h.lecturas).map((h) => h.nombre), [], 'ninguna lectura de las hojas');
+  assert.strictEqual(JSON.stringify([...w.gas.props]), props, 'ninguna propiedad cambió');
+  assert.deepStrictEqual(w.resultados(), []);
+  assert.deepStrictEqual(w.sesiones(), []);
+  assert.deepStrictEqual(w.gas.correos, []);
+  assert.ok(Number(w.gas.cache.get('autoprueba_vacio_ms')) >= 0, 'deja anotado lo que tardó en vacío');
+});
+
+// ── Las sesiones de prueba ──────────────────────────────────────────────────────────────────────────────────────────
+
+test('la sesión de prueba: solo PRB1 a PRB3, dura minutos aunque se use, y se borra', () => {
+  const w = clon();
+  w.instalar();
+  for (const id of ['1', '7', 'prb9', '', null]) assert.throws(() => w.c._autopruebaEntrar_(id), /solo entra como un usuario de prueba/, 'entró como ' + id);
+  const S = w.c._autopruebaEntrar_('PRB1');
+  assert.match(S.token, UUID);
+  assert.deepStrictEqual([S.id, S.u.id, S.u.rol, S.u.verMoneda], ['PRB1', 'PRB1', 'ALMACEN', false]);
+  // La puerta la acepta, y usarla no la alarga a 6 horas.
+  const r = w.c._autopruebaLlamar_(S, 'obtenerMisConteos', ['1', '101', '']);
+  assert.ok(r !== undefined);
+  w.gas.adelantar(45 * 1000);                              // pasados los 30 s en que la sesión no se relee
+  w.c._autopruebaLlamar_(S, 'obtenerMisConteos', ['1', '101', '']);
+  assert.ok(w.guardadas.length >= 3 && w.guardadas.every((s) => s === 120), 'se guardó por ' + w.guardadas.join(', ') + ' segundos');
+  assert.strictEqual(w.sesiones().length, 1);
+  // A los dos minutos sin usarla, ya no existe.
+  w.gas.adelantar(121 * 1000);
+  assert.deepStrictEqual(w.sesiones(), []);
+  assert.throws(() => w.c.obtenerMisConteos(S.token, '1', '101', ''), { message: 'Tu sesión venció. Vuelve a entrar.' });
+  // Y la que dejó viva una vuelta que murió la borra la vuelta siguiente del reloj.
+  const S2 = w.c._autopruebaEntrar_('PRB2');
+  w.gas.correr('_AUTOPRUEBA_TOKENS_ = []');                 // otra ejecución: no recuerda lo que creó la anterior
+  assert.strictEqual(w.sesiones().length, 1);
+  w.vuelta();
+  assert.deepStrictEqual(w.sesiones(), []);
+  assert.throws(() => w.c.obtenerMisConteos(S2.token, '1', '101', ''), { message: 'Tu sesión venció. Vuelve a entrar.' });
+});
+
+test('un usuario de prueba inactivo no entra', () => {
+  const w = clon({ prb1Inactivo: true });
+  assert.throws(() => w.c._autopruebaEntrar_('PRB1'), /Falta el usuario de prueba PRB1 \(o está inactivo\)/);
+});
+
+// ── La prueba E ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('E · un pedido la corre entera: todo OK, sin un solo correo, con la sesión borrada y sin que el token salga a Drive', () => {
+  const w = clon();
+  w.instalar();
+  const pedido = w.pedir('pedido-1', ['E']);
+  assert.strictEqual(w.vuelta(), 'Probado.');
+  assert.strictEqual(pedido.isTrashed(), true, 'el pedido se retira al leerlo');
+  const res = w.resultados();
+  assert.strictEqual(res.length, 1);
+  const r = res[0].r;
+  assert.deepStrictEqual([r.prueba, r.pedido, r.mal, r.sin_dato, r.intento], ['E', 'pedido-1', 0, 0, 1], lineas(r));
+  assert.strictEqual(r.bien, 32, lineas(r));
+  assert.ok(r.renglones.some((l) => /correos que habrían salido y no salieron: [3-9]/.test(l)), lineas(r));
+  assert.deepStrictEqual(w.gas.correos, [], 'no salió ningún correo');
+  // El conteo de prueba quedó cerrado, a nombre de PRB1, con cuatro renglones.
+  const mios = w.mios();
+  assert.strictEqual(mios.length, 1);
+  assert.deepStrictEqual([mios[0][2], mios[0][4], mios[0][5], mios[0][6]], ['Ciclico', 101, 'Cerrado con Ajuste', 'PRB1']);
+  assert.strictEqual(w.gas.hojas.get('WMS_Conteos_Detalle').v.filter((f) => f[1] === mios[0][0]).length, 4);
+  // La fila de la corrida en WMS_Auditoria.
+  const corrida = w.auditoria().filter((f) => f[2] === 'autoprueba');
+  assert.deepStrictEqual(corrida.map((f) => [f[1], f[5], f[7]]), [['AUTOPRUEBA', 'E', 'bien ' + r.bien + ' · mal 0 · sin dato 0']]);
+  // Sesiones: ninguna viva, ninguna guardada por más de dos minutos, y en Drive no hay nada que parezca un token.
+  assert.deepStrictEqual(w.sesiones(), []);
+  assert.ok(w.guardadas.length > 10 && w.guardadas.every((s) => s === 120), 'alguna sesión se guardó por más de 120 s: ' + [...new Set(w.guardadas)].join(', '));
+  assert.ok(!UUID.test(res[0].texto), 'el resultado trae algo con forma de token o de identificador');
+  // Ni el nombre de un producto ni su código: solo cuentas y tiempos.
+  assert.ok(!/Producto inventado|0010020100/.test(res[0].texto), 'el resultado trae datos');
+  // Después de eso, el reloj vuelve a estar en vacío.
+  assert.strictEqual(w.vuelta(), 'Nada que probar.');
+});
+
+test('E · dice MAL cuando el código que prueba está roto: sin auditoría, guardando lo que debía rechazar, sin la foto', () => {
+  // Sin filas de auditoría.
+  let w = clon(); w.instalar();
+  w.c._auditar_ = () => 0;
+  w.pedir('p', ['E']); w.vuelta();
+  let r = w.resultados()[0].r;
+  assert.ok(r.mal >= 3 && r.renglones.some((l) => /^MAL {2}WMS_Auditoria: 1 fila de agregar, 1 de imprimir y 6 de cantidad \(hay 0, 0 y 0\)/.test(l)), lineas(r));
+  // Un guardado que acepta un renglón de otro conteo.
+  w = clon(); w.instalar();
+  const real = w.c.guardarAvanceConteo_;
+  w.c.guardarAvanceConteo_ = (conteoId, updates, pasos, uid) => ((updates || []).some((u) => /^v\d$/.test(u.detalleId)) ? { success: true, cambios: 1 } : real(conteoId, updates, pasos, uid));
+  w.pedir('p', ['E']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.ok(r.renglones.some((l) => /^MAL {2}un renglón de otro conteo → LO GUARDÓ/.test(l)), lineas(r));
+  // El SIC no contesta: no se imprime, y la prueba lo dice sin copiar la dirección del SIC.
+  w = clon(); w.instalar();
+  w.gas.sql = (sql) => { if (/Stock101_102/.test(sql)) throw new Error('Address unavailable: http://10.1.2.3:8080/servicio'); return []; };
+  w.pedir('p', ['E']); w.vuelta();
+  r = w.resultados()[0];
+  assert.ok(r.r.mal >= 1 && r.r.renglones.some((l) => /^MAL {2}imprimir: la foto de existencias sale del SIC → /.test(l)), lineas(r.r));
+  assert.ok(!/10\.1\.2\.3|8080|http:/.test(r.texto), 'la dirección del SIC salió al resultado');
+  assert.deepStrictEqual(w.sesiones(), [], 'aunque la prueba se corte, la sesión se borra');
+});
+
+test('E · si el correo no se puede apagar, no corre: no crea nada y lo dice', () => {
+  const w = clon();
+  w.instalar();
+  let intentos = 0;
+  Object.defineProperty(w.c, 'MailApp', { value: Object.freeze({ sendEmail: () => { intentos++; }, getRemainingDailyQuota: () => 100 }), writable: false, configurable: false });
+  const antes = JSON.stringify(w.encabezados());
+  w.pedir('p', ['E']);
+  w.vuelta();
+  const r = w.resultados()[0].r;
+  assert.deepStrictEqual([r.bien, r.mal], [0, 1], lineas(r));
+  assert.match(r.renglones[0], /^MAL {2}no se pudo apagar el correo de esta ejecución: la prueba no corrió y no se creó nada/);
+  assert.strictEqual(JSON.stringify(w.encabezados()), antes, 'no creó ningún conteo');
+  assert.strictEqual(intentos, 0, 'no intentó mandar ningún correo');
+});
+
+test('E · los conteos AUTOPRUEBA no pasan del tope: el más viejo se borra con sus renglones y lo demás no se toca', () => {
+  const w = clon();
+  w.instalar();
+  const ajenos = () => JSON.stringify([w.encabezados().filter((f) => !String(f[3]).startsWith('AUTOPRUEBA ')), w.gas.hojas.get('WMS_Conteos_Detalle').v.filter((f) => String(f[1]).startsWith('CIC-VIEJO-'))]);
+  const antes = ajenos(), creados = [];
+  for (let i = 1; i <= 5; i++) {
+    w.pedir('p' + i, ['E']);
+    w.vuelta();
+    const r = w.resultados().pop().r;
+    assert.strictEqual(r.mal, 0, 'corrida ' + i + lineas(r));
+    creados.push(w.mios().pop()[0]);
+    assert.ok(w.mios().length <= 3, 'tras la corrida ' + i + ' hay ' + w.mios().length);
+    w.gas.adelantar(2 * 60 * 1000);                        // el número de un cíclico lleva el minuto
+  }
+  assert.strictEqual(new Set(creados).size, 5, 'cinco conteos distintos');
+  assert.deepStrictEqual(w.mios().map((f) => f[0]), creados.slice(2), 'quedan los tres más nuevos');
+  const detalle = w.gas.hojas.get('WMS_Conteos_Detalle').v;
+  creados.slice(0, 2).forEach((id) => assert.strictEqual(detalle.filter((f) => f[1] === id).length, 0, 'quedaron renglones de ' + id));
+  creados.slice(2).forEach((id) => assert.strictEqual(detalle.filter((f) => f[1] === id).length, 4));
+  assert.strictEqual(ajenos(), antes, 'los conteos que no son de la autoprueba quedaron como estaban');
+  assert.deepStrictEqual(w.auditoria().filter((f) => f[2] === 'autoprueba_limpiar').map((f) => [f[1], f[3], f[7]]), creados.slice(0, 2).map((id) => ['AUTOPRUEBA', id, '(borrado)']));
+});
+
+test('E · la limpieza no toca un conteo que alguien llamó «AUTOPRUEBA» pero no creó un usuario de prueba', () => {
+  const w = clon();
+  w.instalar();
+  const h = w.gas.hojas.get('WMS_Conteos_Header');
+  for (let i = 0; i < 4; i++) h.appendRow(['CIC-DE-PERSONA-' + i, '2026-12-01 08:00:00', 'Ciclico', 'AUTOPRUEBA de una persona', '101', 'Abierto', '7', 'Media', '', '', '', '', '', '', '', '', '']);
+  const r = w.c._autopruebaLimpiarConteos_(0);
+  assert.deepStrictEqual([r.habia, r.borrados], [0, 0]);
+  assert.strictEqual(w.encabezados().filter((f) => String(f[0]).startsWith('CIC-DE-PERSONA-')).length, 4);
+});
+
+// ── La prueba F ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('F · los tres reportes y el Kárdex, con quien ve montos y con quien no: todo OK', () => {
+  const w = clon();
+  w.instalar();
+  reportesDeMentira(w);
+  w.pedir('pedido-f', ['F']);
+  w.vuelta();
+  const res = w.resultados()[0], r = res.r;
+  assert.deepStrictEqual([r.prueba, r.mal, r.sin_dato], ['F', 0, 0], lineas(r));
+  assert.strictEqual(r.bien, 19, lineas(r));
+  assert.ok(!/VASOS|BANDEJAS|BAJO COSTO|187\.5|0010020100/.test(res.texto), 'el resultado trae datos de un reporte');
+  assert.deepStrictEqual(w.sesiones(), []);
+  assert.deepStrictEqual(w.mios(), [], 'la prueba F no crea conteos');
+});
+
+test('F · dice MAL si a quien no ve montos le llega algo, y «sin dato» si un reporte viene sin filas', () => {
+  // El filtro de montos no filtra nada.
+  let w = clon(); w.instalar(); reportesDeMentira(w);
+  w.c._stripMoney_ = (res) => res;
+  w.pedir('p', ['F']); w.vuelta();
+  let r = w.resultados()[0].r;
+  assert.ok(r.mal >= 4, lineas(r));
+  assert.ok(r.renglones.some((l) => /^MAL {2}Auditoría de Facturación: a quien no ve montos no le llega ninguna \(llegan 4\)/.test(l)), lineas(r));
+  assert.ok(r.renglones.some((l) => /^MAL {2}Kárdex: a quien no ve montos no le llega ni el margen ni la alerta de ventas/.test(l)), lineas(r));
+  // Un reporte sin filas no dice nada; uno que falla, sí, y sin copiar la dirección.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  w.c.getReporteExposicionClase_ = () => ({ kpis: {}, data: [] });
+  w.c.getReporteDevolucionesRetro_ = () => { throw new Error('Error Devoluciones: timeout en http://10.1.2.3:8080/x'); };
+  w.pedir('p', ['F']); w.vuelta();
+  r = w.resultados()[0];
+  assert.ok(r.r.renglones.some((l) => /^s\/d {2}Exposición por clase: sin filas/.test(l)), lineas(r.r));
+  assert.ok(r.r.renglones.some((l) => /^MAL {2}Devoluciones retrofechadas: no contestó → /.test(l)), lineas(r.r));
+  assert.ok(!/10\.1\.2\.3|http:/.test(r.texto));
+  assert.strictEqual(r.r.sin_dato, 1);
+});
+
+test('F · si a la vuelta del reloj ya no le queda tiempo, no empieza un reporte lento: lo deja «sin dato», no MAL', () => {
+  const w = clon(); w.instalar(); reportesDeMentira(w);
+  let pedidos = 0;
+  const real = w.c.getReporteSeguro;
+  w.c.getReporteSeguro = (...a) => { pedidos++; return real(...a); };
+  w.gas.correr('AUTOPRUEBA_TOPE_MS = 0');                    // la vuelta empieza ya sin tiempo
+  w.pedir('p', ['F']); w.vuelta();
+  const r = w.resultados()[0].r;
+  assert.deepStrictEqual([r.mal, r.sin_dato, pedidos], [0, 4, 0], lineas(r));
+  assert.ok(r.renglones.filter((l) => /^s\/d {2}.*no dio tiempo en esta vuelta del reloj/.test(l)).length === 4, lineas(r));
+});
+
+// ── El reloj: código nuevo, pedidos y pruebas que no terminan ───────────────────────────────────────────────────────
+
+test('con código nuevo (un sello distinto) corre todas las pruebas una vez; con el mismo sello no repite', () => {
+  const w = clon();
+  w.instalar();
+  reportesDeMentira(w);
+  w.gas.correr("AUTOPRUEBA_SELLO = 'subida-1'");
+  assert.strictEqual(w.vuelta(), 'Probado.');
+  let res = w.resultados();
+  assert.deepStrictEqual(res.map((x) => [x.r.prueba, x.r.sello, x.r.pedido, x.r.mal]), [['E', 'subida-1', '', 0], ['F', 'subida-1', '', 0]], res.map((x) => lineas(x.r)).join('\n'));
+  assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, 'subida-1');
+  assert.strictEqual(w.vuelta(), 'Nada que probar.');
+  assert.strictEqual(w.resultados().length, 2);
+  // Un pedido, con el mismo código: corre lo pedido y no cambia el sello probado.
+  w.gas.adelantar(2 * 60 * 1000);
+  w.pedir('otra-vez', ['F', 'F', 'NO-EXISTE']);
+  w.vuelta();
+  res = w.resultados();
+  assert.deepStrictEqual(res.slice(2).map((x) => [x.r.prueba, x.r.pedido]), [['F', 'otra-vez']]);
+  // Otra subida: todas otra vez.
+  w.gas.adelantar(2 * 60 * 1000);
+  w.gas.correr("AUTOPRUEBA_SELLO = 'subida-2'");
+  w.vuelta();
+  assert.deepStrictEqual(w.resultados().slice(3).map((x) => [x.r.prueba, x.r.sello]), [['E', 'subida-2'], ['F', 'subida-2']]);
+});
+
+test('una prueba larga deja la que sigue para la otra vuelta; y si otra vuelta sigue corriendo, esta no entra', () => {
+  const w = clon();
+  w.instalar();
+  reportesDeMentira(w);
+  w.gas.correr("AUTOPRUEBA_SELLO = 'subida-1'; AUTOPRUEBA_SEGUIR_MS = -1;");      // toda prueba «tardó demasiado»
+  w.vuelta();
+  assert.deepStrictEqual(w.resultados().map((x) => x.r.prueba), ['E']);
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).pendientes, ['F']);
+  w.gas.cache.set('autoprueba_corriendo', '1');
+  assert.strictEqual(w.vuelta(), 'Otra vuelta sigue corriendo.');
+  w.gas.cache.delete('autoprueba_corriendo');
+  w.vuelta();
+  assert.deepStrictEqual(w.resultados().map((x) => x.r.prueba), ['E', 'F']);
+  assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, 'subida-1');
+});
+
+test('una prueba que no termina (el tope de tiempo de Google) se intenta dos veces y se deja, diciéndolo', () => {
+  const w = clon();
+  w.instalar();
+  // Dos vueltas murieron a mitad de la prueba E: el estado quedó con dos intentos y la prueba pendiente.
+  w.gas.props.set('AUTOPRUEBA_ESTADO', JSON.stringify({ ultimo: '', sello: 'subida-1', pedido: 'p', corrida: '20261201_150000', pendientes: ['E'], intentos: { E: 2 } }));
+  w.vuelta();
+  const r = w.resultados()[0].r;
+  assert.deepStrictEqual([r.prueba, r.bien, r.mal, r.intento], ['E', 0, 1, 3]);
+  assert.match(r.renglones[0], /^MAL {2}la prueba no terminó en 2 intentos/);
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).pendientes, []);
+  assert.deepStrictEqual(w.mios(), [], 'y no volvió a crear nada');
+});
+
+test('en Drive se conservan los últimos 30 resultados', () => {
+  const w = clon();
+  w.instalar();
+  for (let i = 0; i < 33; i++) w.carpeta().createFile('resultado_20261101_' + String(100000 + i) + '_E.json', '{}', 'application/json');
+  reportesDeMentira(w);
+  w.pedir('p', ['F']);
+  w.vuelta();
+  const nombres = w.resultados().map((x) => x.nombre);
+  assert.strictEqual(nombres.length, 30);
+  assert.ok(nombres[nombres.length - 1].endsWith('_F.json') && nombres[0] === 'resultado_20261101_100004_E.json', nombres[0] + ' … ' + nombres[nombres.length - 1]);
+});
+
+test('el guion de esta PC (autoprueba.js) conoce las mismas pruebas que trae el clon, y el sello no va en git', () => {
+  const w = clon();
+  const delClon = Object.keys(w.c._autopruebaPruebas_());
+  const m = /const PRUEBAS = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(__dirname, 'autoprueba.js'), 'utf8'));
+  assert.deepStrictEqual(m[1].split(',').map((x) => x.trim().replace(/'/g, '')), delClon);
+  assert.match(fs.readFileSync(path.resolve(__dirname, '..', '.gitignore'), 'utf8'), /^WMS - CLON\/Autoprueba_Sello\.js$/m);
+  // Sin sello (una subida que no lo trajo) el reloj solo atiende pedidos.
+  assert.strictEqual(w.c._autopruebaSello_(), '');
+});
+
+// ── El menú del libro ───────────────────────────────────────────────────────────────────────────────────────────────
+
+test('el reloj del Centro de mando se reinstala desde el libro, y solo desde el libro', () => {
+  const w = clon();
+  assert.throws(() => w.c.menuRelojMando(), { message: 'Solo desde el menú del libro.' });
+  w.c.ScriptApp.newTrigger('mandoCargarPublicacion').timeBased().everyMinutes(5).create();      // el viejo, instalado desde el web app
+  const viejo = w.gas.disparadores[0].uid;
+  w.conMenu(() => { w.contesta = 'NO'; w.c.menuRelojMando(); });
+  assert.strictEqual(w.gas.disparadores[0].uid, viejo, 'con «No» no cambia nada');
+  w.conMenu(() => { w.contesta = 'YES'; w.c.menuRelojMando(); });
+  const relojes = w.gas.disparadores.filter((t) => t.fn === 'mandoCargarPublicacion');
+  assert.strictEqual(relojes.length, 1);
+  assert.notStrictEqual(relojes[0].uid, viejo, 'es uno nuevo');
+  assert.match(w.avisos[w.avisos.length - 1], /Reloj reinstalado/);
+  // En un proyecto que no deja crear relojes por código (el original), lo dice y explica cómo hacerlo a mano.
+  w.gas.sinPermisoDeDisparadores = true;
+  w.conMenu(() => { w.contesta = 'YES'; w.c.menuRelojMando(); });
+  assert.match(w.avisos[w.avisos.length - 1], /No se pudo.*se crea a mano en el editor.*mandoCargarPublicacion, cada 5 minutos/s);
+});
+
+test('el menú del libro ofrece la autoprueba solo donde está su archivo', () => {
+  const armar = (archivos) => {
+    const gas = crearGas({ archivos, libroId: LIBRO });
+    const puestos = [];
+    const menu = () => { const m = { addItem: (t, f) => { puestos.push(f); return m; }, addSeparator: () => m, addSubMenu: () => m, addToUi: () => m }; return m; };
+    gas.ctx.SpreadsheetApp.getUi = () => ({ createMenu: menu });
+    gas.ctx.onOpen();
+    return puestos;
+  };
+  assert.ok(armar(SERVIDOR).includes('autopruebaMenu'));
+  const sin = armar(SERVIDOR.filter((a) => a !== 'Autoprueba_Clon.js' && a !== 'Autoprueba_Sello.js'));
+  assert.ok(!sin.includes('autopruebaMenu') && sin.includes('menuRelojMando') && sin.includes('prepararClon'));
+});

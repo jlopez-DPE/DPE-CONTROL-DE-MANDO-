@@ -34,7 +34,14 @@ function onOpen() {
   clon.addItem('Traer datos desde producción', 'prepararClon');
   clon.addItem('Anonimizar usuarios del clon', 'anonimizarUsuarios');
   clon.addItem('Olvidar el origen guardado', 'olvidarOrigenDelClon');
+  // La autoprueba (Autoprueba_Clon.js) es un archivo solo del clon: donde no viaja, su renglón del menú no aparece.
+  if (typeof autopruebaMenu === 'function') clon.addItem('Autoprueba: instalar o quitar su reloj', 'autopruebaMenu');
   menu.addSubMenu(clon);
+
+  menu.addSeparator();
+  // Regla de la dirección (01/12/2026): los relojes se instalan desde el libro. Así corren el código del editor
+  // («Encabezado»); uno instalado desde el web app se queda con la versión publicada de ese día.
+  menu.addItem('⏱️ Reinstalar el reloj del Centro de mando', 'menuRelojMando');
 
   menu.addSeparator();
   menu.addItem('ℹ️ Ver versión WMS', 'mostrarVersionWms');
@@ -88,6 +95,26 @@ function menuConfigurarConexionSIC() {
              'El detalle está en el registro de ejecuciones del proyecto.', ui.ButtonSet.OK);
   } catch (e) {
     ui.alert('❌ Error', e.message, ui.ButtonSet.OK);
+  }
+}
+
+/**
+ * Quita el reloj del Centro de mando que haya y lo instala desde el libro (regla de la dirección del 01/12/2026). Un reloj
+ * instalado desde el web app corre la versión publicada el día que se instaló, no el código de hoy; desde el libro corre
+ * siempre el código del editor. Pública porque el menú la busca por su nombre; solo corre desde el libro.
+ */
+function menuRelojMando() {
+  if (!_esMenuDelLibro_()) throw new Error('Solo desde el menú del libro.');
+  const ui = SpreadsheetApp.getUi();
+  const resp = ui.alert('Reloj del Centro de mando',
+    'Se quita el reloj que haya y se instala otro desde el libro: así corre siempre el código del editor, no la versión de un día.\n\n¿Reinstalarlo?',
+    ui.ButtonSet.YES_NO);
+  if (resp !== ui.Button.YES) return;
+  try {
+    ui.alert('✅ Reloj reinstalado', _mandoInstalarDisparador_(), ui.ButtonSet.OK);
+  } catch (e) {
+    ui.alert('❌ No se pudo', e.message + '\n\nSi este proyecto no deja crear relojes por código, se crea a mano en el editor: ' +
+             'Activadores → Añadir activador → ' + MANDO_DISPARADOR + ', cada ' + MANDO_CADA_MIN + ' minutos.', ui.ButtonSet.OK);
   }
 }
 
