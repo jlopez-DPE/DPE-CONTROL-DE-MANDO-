@@ -94,6 +94,31 @@ consola corre ahora dentro del clon, con las hojas de verdad y el SIC de verdad,
 - A PRB1: la lista llega vacía, la cuenta no llega, tampoco los RD$ del resumen, y la respuesta lo dice (`sin_ventas`).
 - A PRB2: la lista y su cuenta llegan y coinciden. El resto del cerco llega igual a los dos.
 
+**S · la sesión vuelve a la hoja de usuarios como mucho cada 30 segundos** (12 comprobaciones; desde el 01/12/2026)
+
+- Es lo que se pegaba en la consola en `tanda-2-sesion-prueba-en-el-clon.md`, punto 1. Corre la primera, con la E.
+- Seis lecturas seguidas de la sesión: ninguna vuelve a la hoja. A los 25 segundos, todavía no. Pasados 30, sí, y vale
+  lo que dice la hoja.
+- Guardar en «Usuarios y roles» mueve el sello: una sesión recién leída vuelve a la hoja en su llamada siguiente.
+- Sin token, con basura o con un token que nadie abrió, no hay sesión. Con la sesión cerrada, la puerta dice que venció.
+- Mide los dos caminos en la misma corrida (sin volver a la hoja y volviendo).
+- **Todo con PRB1, sin tocar la hoja de usuarios.** La lectura de verdad renueva la sesión por 6 horas: la prueba la
+  vuelve a dejar por 120 segundos después de cada lectura.
+- **No prueba** que un usuario inactivo pierde su sesión (pediría desactivar a alguien en la hoja): eso lo cubren las
+  pruebas de esta PC. **Tampoco el reingreso** (usuario fijo, lo pendiente en orden, «No soy esa persona»): eso se ve
+  con los ojos.
+
+## Lo que enseñó el MAL del 01/12/2026 a las 4:50 p. m.: los reportes se piden sobre datos vivos
+
+- La F dio «MAL · Auditoría de Facturación: las mismas filas para los dos». **No era del WMS.**
+- El SIC iba lento: esa llamada tardó 256 segundos con montos y 188 sin ellos (lo normal son 40). En esos cuatro
+  minutos entró una venta, y la segunda llamada trajo una fila más.
+- **La regla se cumplió:** con un MAL no se publicó.
+- **La prueba cambió:** ya no cuenta filas. Mira que cada fila que vio quien ve montos esté entre las de quien no los
+  ve, y dice cuántas cambiaron entre una llamada y la otra. Tolera 2 filas o el 1 %.
+- **Y no empieza la segunda llamada** si la primera tardó tanto que no le va a dar tiempo: lo deja «sin dato».
+- Es el mismo error de la mañana (el tope fijo de milisegundos): una prueba que da MAL o BIEN según el rato no sirve.
+
 ## Lo que la autoprueba encontró el 01/12/2026: el Kárdex no da con la factura de ninguna venta
 
 - La prueba F nunca encontró una venta con margen en el Kárdex. Mirado en el SIC (solo lectura), no era la prueba:

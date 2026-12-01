@@ -400,6 +400,40 @@ test('F · dice MAL si a quien no ve montos le llega algo, y «sin dato» si un 
   assert.strictEqual(r.r.sin_dato, 1);
 });
 
+test('F · los reportes se piden dos veces sobre datos vivos: una venta que entra en medio no es un MAL; perder filas, sí', () => {
+  // Entre la llamada con montos y la llamada sin ellos entra una venta: quien no ve montos recibe una fila más.
+  let w = clon(); w.instalar(); reportesDeMentira(w);
+  const real = w.c.getReporteAuditoriaFacturacion_;
+  let veces = 0;
+  w.c.getReporteAuditoriaFacturacion_ = () => { const x = real(); veces++; if (veces % 2 === 0) x.data.push(Object.assign({}, x.data[0], { '01_FECHA': '2026-11-30', '07_CANTIDAD': 9 })); return x; };
+  w.pedir('p', ['F']); w.vuelta();
+  let r = w.resultados()[0].r;
+  assert.deepStrictEqual([r.mal, r.sin_dato, r.bien], [0, 0, 22], lineas(r));
+  assert.ok(r.renglones.some((l) => /^OK {3}Auditoría de Facturación: las filas de quien ve montos le llegan también a quien no los ve \(entre una llamada y la otra cambiaron 1: 0 ya no están y 1 son nuevas\)/.test(l)), lineas(r));
+  // A quien no ve montos le llega la mitad de las filas (o ninguna): eso sí es un MAL.
+  for (const quedan of [1, 0]) {
+    w = clon(); w.instalar(); reportesDeMentira(w);
+    const filtro = w.c._stripMoney_;
+    w.c.getReporteExposicionClase_ = () => ({ kpis: { 'Clases': 6 }, data: [1, 2, 3, 4, 5, 6].map((n) => ({ '01_CLASE': 'CLASE ' + n, '02_UNIDADES': n, '06_PCT_FUGA': n / 10, '10_ENE': n })),
+      _monto: { columnas: ['06_PCT_FUGA', '10_ENE'], tarjetas: [], listas: [] } });
+    w.c._stripMoney_ = (res) => { const x = filtro(res); if (x.data && x.data.length === 6) x.data = x.data.slice(0, quedan * 3); return x; };
+    w.pedir('p', ['F']); w.vuelta();
+    r = w.resultados()[0].r;
+    assert.ok(r.mal === 1 && r.renglones.some((l) => /^MAL {2}Exposición por clase: las filas de quien ve montos le llegan también a quien no los ve/.test(l)), 'con ' + quedan * 3 + ' filas' + lineas(r));
+  }
+  // Con el SIC lento, la primera llamada se come la vuelta: la segunda ni empieza, y se dice («sin dato», no MAL).
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  const rapido = w.c.getReporteAuditoriaFacturacion_;
+  let pedidas = 0;
+  w.c.getReporteAuditoriaFacturacion_ = () => { pedidas++; w.gas.adelantar(256000); return rapido(); };
+  w.pedir('p', ['F']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.strictEqual(pedidas, 1, 'la Auditoría de Facturación se pidió una sola vez');
+  assert.ok(r.mal === 0 && r.renglones.some((l) => /^s\/d {2}Auditoría de Facturación: con montos tardó 256 s y no dio tiempo de pedirlo sin montos en esta vuelta del reloj/.test(l)), lineas(r));
+  // Aun así dejó anotado, para el Kárdex y para la prueba G, el producto que vio vendido.
+  assert.ok(String(w.c.CacheService.getScriptCache().get('autoprueba_merma') || '').indexOf(PRODUCTOS[0]) >= 0);
+});
+
 test('F · si a la vuelta del reloj ya no le queda tiempo, no empieza un reporte lento: lo deja «sin dato», no MAL', () => {
   const w = clon(); w.instalar(); reportesDeMentira(w);
   let pedidos = 0;
@@ -454,6 +488,62 @@ test('F · el Kárdex busca un producto con ventas: prueba los de los conteos y 
   assert.ok(r.renglones.some((l) => /^s\/d {2}Kárdex: en 12 intentos \(producto y almacén\) ninguno tuvo movimientos/.test(l)), lineas(r));
 });
 
+// ── La prueba S ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('S · la sesión: relee como mucho cada 30 segundos, el sello la hace releer y una cerrada no pasa; todo con PRB1 y por minutos', () => {
+  const w = clon(); w.instalar();
+  const usuariosAntes = JSON.stringify(w.gas.hojas.get('WMS_Usuarios').v);
+  w.gas.escrituras.length = 0;
+  w.pedir('pedido-s', ['S']); w.vuelta();
+  const res = w.resultados()[0], r = res.r;
+  assert.deepStrictEqual([r.prueba, r.mal, r.sin_dato], ['S', 0, 0], lineas(r));
+  assert.ok(r.bien >= 11, lineas(r));
+  assert.ok(r.renglones.some((l) => /^OK {3}de 6 lecturas seguidas de la sesión, 6 no volvieron a la hoja de usuarios/.test(l)), lineas(r));
+  assert.ok(r.renglones.some((l) => /^OK {3}con lo leído hace más de 30 segundos vuelve a la hoja de usuarios, y vale lo que dice la hoja/.test(l)), lineas(r));
+  // No tocó la hoja de usuarios, no dejó sesiones y el token no salió a Drive.
+  assert.strictEqual(JSON.stringify(w.gas.hojas.get('WMS_Usuarios').v), usuariosAntes);
+  assert.deepStrictEqual(w.gas.escrituras.filter((e) => e.hoja === 'WMS_Usuarios'), []);
+  assert.deepStrictEqual(w.sesiones(), []);
+  assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(res.texto) && !/autoprueba-marca/.test(res.texto), 'ni un token ni la marca en el resultado');
+  // La lectura de verdad renueva la sesión por 6 horas: la prueba la vuelve a dejar por minutos enseguida, cada vez.
+  const largas = w.guardadas.map((s, i) => [s, w.guardadas[i + 1]]).filter((p) => p[0] > 120);
+  assert.ok(largas.length >= 2 && largas.every((p) => p[1] === 120), 'cada guardado de 6 horas va seguido de uno de 120 segundos: ' + JSON.stringify(largas));
+  assert.strictEqual(w.guardadas[w.guardadas.length - 1], 120);
+});
+
+test('S · dice MAL si la sesión vuelve a la hoja en cada llamada, si no vuelve nunca o si guardar en «Usuarios y roles» no mueve el sello', () => {
+  // Como antes del 30/11: relee en cada llamada.
+  let w = clon(); w.instalar();
+  const real = w.c._sesionLeer_;
+  w.gas.correr('SESION_RELEER_S_REAL = SESION_RELEER_S;');
+  w.c._sesionLeer_ = (t, pasos) => { w.gas.correr('SESION_RELEER_S = 0'); try { return real(t, pasos); } finally { w.gas.correr('SESION_RELEER_S = SESION_RELEER_S_REAL'); } };
+  w.pedir('p', ['S']); w.vuelta();
+  let r = w.resultados()[0].r;
+  assert.ok(r.mal >= 2 && r.renglones.some((l) => /^MAL {2}de 6 lecturas seguidas de la sesión, 0 no volvieron a la hoja de usuarios/.test(l)), lineas(r));
+  // Una sesión que nunca vuelve a la hoja: ni pasado el plazo ni con el sello movido.
+  w = clon(); w.instalar();
+  const real2 = w.c._sesionLeer_;
+  w.c._sesionLeer_ = (t, pasos) => { const c = w.c.CacheService.getScriptCache(), k = 'wms_tok_' + t, cruda = c.get(k);
+    if (cruda) { const o = JSON.parse(cruda); o.t = Date.now(); o.v = String(c.get('wms_usr_cambio') || ''); c.put(k, JSON.stringify(o), 120); }
+    return real2(t, pasos); };
+  w.pedir('p', ['S']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.ok(r.renglones.some((l) => /^MAL {2}con lo leído hace más de 30 segundos vuelve a la hoja/.test(l)) && r.renglones.some((l) => /^MAL {2}con el sello movido/.test(l)), lineas(r));
+  // Guardar en «Usuarios y roles» no mueve nada.
+  w = clon(); w.instalar();
+  w.c._sesionInvalidar_ = () => {};
+  w.pedir('p', ['S']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.ok(r.renglones.some((l) => /^MAL {2}guardar en «Usuarios y roles» mueve el sello de las sesiones/.test(l)) && r.renglones.some((l) => /^MAL {2}con el sello movido/.test(l)), lineas(r));
+  // Una sesión cerrada que siguiera pasando.
+  w = clon(); w.instalar();
+  w.c.accesoCerrarSesion = () => ({ success: true });
+  w.pedir('p', ['S']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.ok(r.mal === 3 && r.renglones.some((l) => /^MAL {2}con la sesión cerrada ya no hay sesión/.test(l)) && r.renglones.some((l) => /^MAL {2}y la puerta dice que la sesión venció/.test(l)), lineas(r));
+  assert.deepStrictEqual(w.sesiones(), [], 'aun así, la prueba no deja la sesión viva');
+});
+
 // ── La prueba G ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('G · el Expediente, con quien no ve montos y con quien sí: sin la lista de ventas con merma ni su cuenta', () => {
@@ -493,6 +583,16 @@ test('G · dice MAL si a quien no ve montos le llega la lista o la cuenta, y «s
   r = w.resultados()[0].r;
   assert.deepStrictEqual([r.mal, r.sin_dato, r.bien], [0, 1, 7], lineas(r));
   assert.ok(r.renglones.some((l) => /^s\/d {2}Expediente: ese producto no tuvo ventas con merma en 30 días/.test(l)), lineas(r));
+  // El SIC no dejó leer las ventas (así fue la primera corrida de verdad, con el SIC lento): se dice eso, no «no tuvo ventas».
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  const entero = w.c.getReporteExpediente_;
+  w.c.getReporteExpediente_ = (f) => { const x = entero(f); x.transaccional.ventas = []; x.transaccional.resumen.ventas_con_merma = 0;
+    x.avisos = ['No se pudo leer las ventas (Error de conexión con http://10.1.2.3:8080/x). El resto del expediente es válido.', 'No se pudo leer los packing (lo mismo). El resto del expediente es válido.']; return x; };
+  w.pedir('p', ['G']); w.vuelta();
+  let lento = w.resultados()[0];
+  assert.deepStrictEqual([lento.r.mal, lento.r.sin_dato], [0, 1], lineas(lento.r));
+  assert.ok(lento.r.renglones.some((l) => /^s\/d {2}Expediente: el SIC no dejó leer las ventas de ese producto en esta corrida/.test(l)), lineas(lento.r));
+  assert.ok(lento.r.renglones.some((l) => /partes que el SIC no dejó leer: 2 con montos y 2 sin ellos/.test(l)) && !/10\.1\.2\.3|http:/.test(lento.texto), lineas(lento.r));
   // Un Expediente que falla lo dice sin copiar la dirección; uno sin cerco (el código no existe) no dice nada.
   w = clon(); w.instalar(); reportesDeMentira(w);
   w.c.getReporteExpediente_ = () => { throw new Error('Error Expediente: timeout en http://10.1.2.3:8080/x'); };
@@ -521,21 +621,22 @@ test('con código nuevo (un sello distinto) corre todas las pruebas una vez; con
   w.gas.correr("WMS_SELLO = 'subida-1'");
   assert.strictEqual(w.vuelta(), 'Probado.');
   let res = w.resultados();
-  assert.deepStrictEqual(res.map((x) => [x.r.prueba, x.r.sello, x.r.pedido, x.r.mal]), [['E', 'subida-1', '', 0], ['F', 'subida-1', '', 0], ['G', 'subida-1', '', 0]], res.map((x) => lineas(x.r)).join('\n'));
+  const porPrueba = (l) => l.slice().sort((a, b) => a.r.prueba.localeCompare(b.r.prueba));      // en Drive quedan por nombre de archivo: la corrida es la misma
+  assert.deepStrictEqual(porPrueba(res).map((x) => [x.r.prueba, x.r.sello, x.r.pedido, x.r.mal]), [['E', 'subida-1', '', 0], ['F', 'subida-1', '', 0], ['G', 'subida-1', '', 0], ['S', 'subida-1', '', 0]], res.map((x) => lineas(x.r)).join('\n'));
   assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, 'subida-1');
   assert.strictEqual(w.vuelta(), 'Nada que probar.');
-  assert.strictEqual(w.resultados().length, 3);
+  assert.strictEqual(w.resultados().length, 4);
   // Un pedido, con el mismo código: corre lo pedido y no cambia el sello probado.
   w.gas.adelantar(2 * 60 * 1000);
   w.pedir('otra-vez', ['F', 'F', 'NO-EXISTE']);
   w.vuelta();
   res = w.resultados();
-  assert.deepStrictEqual(res.slice(3).map((x) => [x.r.prueba, x.r.pedido]), [['F', 'otra-vez']]);
+  assert.deepStrictEqual(res.filter((x) => x.r.pedido).map((x) => [x.r.prueba, x.r.pedido]), [['F', 'otra-vez']]);
   // Otra subida: todas otra vez.
   w.gas.adelantar(2 * 60 * 1000);
   w.gas.correr("WMS_SELLO = 'subida-2'");
   w.vuelta();
-  assert.deepStrictEqual(w.resultados().slice(4).map((x) => [x.r.prueba, x.r.sello]), [['E', 'subida-2'], ['F', 'subida-2'], ['G', 'subida-2']]);
+  assert.deepStrictEqual(porPrueba(w.resultados().filter((x) => x.r.sello === 'subida-2')).map((x) => x.r.prueba), ['E', 'F', 'G', 'S']);
 });
 
 test('una prueba larga deja la que sigue para la otra vuelta; y si otra vuelta sigue corriendo, esta no entra', () => {
@@ -543,17 +644,20 @@ test('una prueba larga deja la que sigue para la otra vuelta; y si otra vuelta s
   w.instalar();
   reportesDeMentira(w);
   w.gas.correr("WMS_SELLO = 'subida-1'; AUTOPRUEBA_SEGUIR_MS = -1;");      // toda prueba «tardó demasiado»
+  const hechas = () => w.resultados().map((x) => x.r.prueba).sort().join('');
   w.vuelta();
-  assert.deepStrictEqual(w.resultados().map((x) => x.r.prueba), ['E']);
-  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).pendientes, ['F', 'G']);
+  assert.strictEqual(hechas(), 'S');
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).pendientes, ['E', 'F', 'G']);
   w.gas.cache.set('autoprueba_corriendo', '1');
   assert.strictEqual(w.vuelta(), 'Otra vuelta sigue corriendo.');
   w.gas.cache.delete('autoprueba_corriendo');
   w.vuelta();
-  assert.deepStrictEqual(w.resultados().map((x) => x.r.prueba), ['E', 'F']);
+  assert.strictEqual(hechas(), 'ES');
+  w.vuelta();
+  assert.strictEqual(hechas(), 'EFS');
   assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, '', 'falta una: este código todavía no quedó probado');
   w.vuelta();
-  assert.deepStrictEqual(w.resultados().map((x) => x.r.prueba), ['E', 'F', 'G']);
+  assert.strictEqual(hechas(), 'EFGS');
   assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, 'subida-1');
 });
 

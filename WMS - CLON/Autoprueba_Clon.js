@@ -9,7 +9,7 @@
  *   - Un reloj cada 5 minutos, instalado UNA vez desde el menú del libro (así corre «Encabezado»: el código recién
  *     subido, antes de publicarlo). Lo instala autopruebaMenu().
  *   - Corre cuando ve código nuevo (WMS_SELLO, que escribe la subida en WMS_Sello.js) o cuando encuentra
- *     un pedido en su carpeta de Drive (pedido.json: { id, pruebas: ['E', 'F'] }).
+ *     un pedido en su carpeta de Drive (pedido.json: { id, pruebas: ['S', 'E', 'F', 'G'] }).
  *   - Si no hay sello nuevo ni pedido, termina enseguida: no gasta la cuota diaria de Google.
  *
  * LAS CONDICIONES DE LA DIRECCIÓN (01/12/2026)
@@ -52,7 +52,7 @@ var _AUTOPRUEBA_HASTA_ = 0;                          // hasta cuándo puede segu
 function _autopruebaQuedaTiempo_(ms) { return !_AUTOPRUEBA_HASTA_ || Date.now() + (ms || 0) < _AUTOPRUEBA_HASTA_; }
 
 /** Las pruebas que hay. Cada una recibe el anotador y no devuelve nada. */
-function _autopruebaPruebas_() { return { E: _autopruebaE_, F: _autopruebaF_, G: _autopruebaG_ }; }
+function _autopruebaPruebas_() { return { S: _autopruebaS_, E: _autopruebaE_, F: _autopruebaF_, G: _autopruebaG_ }; }
 
 /**
  * El sello de la subida (WMS_Sello.js, que escribe quien sube). Vacío si esa subida no trajo sello. Es el mismo sello
@@ -649,22 +649,9 @@ function _autopruebaF_(R) {
   REPORTES.forEach(function (rep) {
     var titulo = rep[0], columnas = rep[3], tarjetas = rep[4];
     if (!_autopruebaQuedaTiempo_(90000)) { R.nada(titulo + ': no dio tiempo en esta vuelta del reloj'); return; }
-    var a = pedir(conMontos, rep[1], rep[2]), b = pedir(sinMontos, rep[1], rep[2]);
-    if (a.falla || b.falla) { R.ok(false, titulo + ': no contestó → ' + (a.falla || b.falla)); return; }
-    var fa = Array.isArray(a.r.data) ? a.r.data : [], fb = Array.isArray(b.r.data) ? b.r.data : [];
-    R.dato(titulo + ': ' + fa.length + ' filas · ' + a.ms + ' ms con montos y ' + b.ms + ' ms sin ellos');
-    R.ok(!tiene(a.r, '_monto') && !tiene(b.r, '_monto'), titulo + ': la lista de lo que es monto no viaja');
-    if (!fa.length) { R.nada(titulo + ': sin filas en estos días, no dice nada de las columnas'); return; }
-    R.ok(fb.length === fa.length, titulo + ': las mismas filas para los dos');
-    var llegan = columnas.filter(function (c) { return fa.some(function (f) { return tiene(f, c); }); }).length;
-    var seCuelan = columnas.filter(function (c) { return fb.some(function (f) { return tiene(f, c); }); }).length;
-    R.ok(llegan === columnas.length, titulo + ': a quien ve montos le llegan sus ' + columnas.length + ' columnas de monto (llegan ' + llegan + ')');
-    R.ok(seCuelan === 0, titulo + ': a quien no ve montos no le llega ninguna (llegan ' + seCuelan + ')');
-    var ka = a.r.kpis || {}, kb = b.r.kpis || {}, estan = tarjetas.filter(function (k) { return tiene(ka, k); });
-    if (estan.length) {
-      R.ok(estan.every(function (k) { return ka[k] !== '🔒'; }) && estan.every(function (k) { return kb[k] === '🔒'; }),
-           titulo + ': sus ' + estan.length + ' tarjetas de monto llevan candado solo para quien no ve montos');
-    }
+    var a = pedir(conMontos, rep[1], rep[2]);
+    if (a.falla) { R.ok(false, titulo + ': no contestó → ' + a.falla); return; }
+    var fa = Array.isArray(a.r.data) ? a.r.data : [];
     fa.slice(0, 40).forEach(function (f) {
       // Solo ventas que el reporte trae con su margen: son las que el Kárdex puede enseñar con margen.
       if (ventas.length < 3 && tiene(f, '04_ARTICULO') && f['15_MARGEN_BRUTO%'] !== null && f['15_MARGEN_BRUTO%'] !== undefined &&
@@ -678,6 +665,40 @@ function _autopruebaF_(R) {
         merma.push({ sku: String(f['04_ARTICULO']).trim(), suc: String(f['02_SUC']).trim() });
       }
     });
+    // Con el SIC lento, una sola llamada puede comerse la vuelta (01/12, 4:50 p. m.: 256 s). La segunda no empieza si no
+    // le va a dar tiempo de terminar.
+    if (!_autopruebaQuedaTiempo_(Math.max(60000, Math.round(a.ms * 1.2)))) {
+      R.nada(titulo + ': con montos tardó ' + Math.round(a.ms / 1000) + ' s y no dio tiempo de pedirlo sin montos en esta vuelta del reloj');
+      return;
+    }
+    var b = pedir(sinMontos, rep[1], rep[2]);
+    if (b.falla) { R.ok(false, titulo + ': no contestó → ' + b.falla); return; }
+    var fb = Array.isArray(b.r.data) ? b.r.data : [];
+    R.dato(titulo + ': ' + fa.length + ' filas · ' + a.ms + ' ms con montos y ' + b.ms + ' ms sin ellos');
+    R.ok(!tiene(a.r, '_monto') && !tiene(b.r, '_monto'), titulo + ': la lista de lo que es monto no viaja');
+    if (!fa.length) { R.nada(titulo + ': sin filas en estos días, no dice nada de las columnas'); return; }
+    // Las mismas filas para los dos. El reporte se pide dos veces sobre datos vivos, y entre una llamada y la otra puede
+    // entrar una venta (el 01/12 a las 4:50 p. m. contar filas dio un MAL que no era del WMS). Por eso no se cuentan:
+    // cada fila que vio quien ve montos tiene que estar entre las de quien no los ve, mirando las columnas que le
+    // llegan a este. Se toleran 2 filas o el 1 %, que es lo que puede cambiar de verdad en ese rato.
+    var llaves = fb.length ? Object.keys(fb[0]).sort() : [];
+    var firma = function (f) { return JSON.stringify(llaves.map(function (k) { return (f && f[k] !== undefined) ? f[k] : null; })); };
+    var deB = {}, faltan = 0;
+    fb.forEach(function (f) { var s = firma(f); deB[s] = (deB[s] || 0) + 1; });
+    fa.forEach(function (f) { var s = firma(f); if (deB[s] > 0) deB[s]--; else faltan++; });
+    var deMas = fb.length - (fa.length - faltan);
+    R.ok(fb.length > 0 && faltan <= Math.max(2, Math.ceil(fa.length * 0.01)),
+         titulo + ': las filas de quien ve montos le llegan también a quien no los ve' +
+         ((faltan || deMas) ? ' (entre una llamada y la otra cambiaron ' + (faltan + deMas) + ': ' + faltan + ' ya no están y ' + deMas + ' son nuevas)' : ''));
+    var llegan = columnas.filter(function (c) { return fa.some(function (f) { return tiene(f, c); }); }).length;
+    var seCuelan = columnas.filter(function (c) { return fb.some(function (f) { return tiene(f, c); }); }).length;
+    R.ok(llegan === columnas.length, titulo + ': a quien ve montos le llegan sus ' + columnas.length + ' columnas de monto (llegan ' + llegan + ')');
+    R.ok(seCuelan === 0, titulo + ': a quien no ve montos no le llega ninguna (llegan ' + seCuelan + ')');
+    var ka = a.r.kpis || {}, kb = b.r.kpis || {}, estan = tarjetas.filter(function (k) { return tiene(ka, k); });
+    if (estan.length) {
+      R.ok(estan.every(function (k) { return ka[k] !== '🔒'; }) && estan.every(function (k) { return kb[k] === '🔒'; }),
+           titulo + ': sus ' + estan.length + ' tarjetas de monto llevan candado solo para quien no ve montos');
+    }
   });
   // Se queda en la caché del servidor (6 horas): de ahí lo toma la prueba G. No va a Drive ni al resultado.
   if (merma.length) { try { CacheService.getScriptCache().put(AUTOPRUEBA_CACHE_MERMA, JSON.stringify(merma), 21600); } catch (e) {} }
@@ -769,6 +790,10 @@ function _autopruebaG_(R) {
     try { return { r: _autopruebaLlamar_(S, 'getReporteSeguro', ['getReporteExpediente', filtros], true) || {}, ms: Date.now() - t }; }
     catch (e) { return { falla: _autopruebaLimpio_(e), ms: Date.now() - t }; }
   };
+  // Cuando el SIC no deja leer una parte, el Expediente lo dice en un aviso y sigue con el resto.
+  var avisos = function (x) { return Array.isArray(x.r.avisos) ? x.r.avisos.map(String) : []; };
+  var sinLeer = function (x) { return avisos(x).filter(function (t) { return /^No se pud/.test(t); }).length; };
+  var sinLasVentas = function (x) { return avisos(x).some(function (t) { return /No se pudo leer las ventas/.test(t); }); };
   // Primero quien NO ve montos: es lo que esta prueba cuida.
   var b = pedir(sinMontos);
   if (b.falla) { R.ok(false, 'Expediente: no contestó → ' + b.falla); return; }
@@ -784,11 +809,100 @@ function _autopruebaG_(R) {
   var a = pedir(conMontos);
   if (a.falla) { R.ok(false, 'Expediente: no contestó a quien ve montos → ' + a.falla); return; }
   var ta = (a.r.transaccional && typeof a.r.transaccional === 'object') ? a.r.transaccional : {}, va = Array.isArray(ta.ventas) ? ta.ventas : [];
-  R.dato('Expediente: ' + va.length + ' ventas con merma en 30 días · ' + a.ms + ' ms con montos');
+  R.dato('Expediente: ' + va.length + ' ventas con merma en 30 días · ' + a.ms + ' ms con montos' +
+         ((sinLeer(a) || sinLeer(b)) ? ' · partes que el SIC no dejó leer: ' + sinLeer(a) + ' con montos y ' + sinLeer(b) + ' sin ellos' : ''));
   R.ok(ta.sin_ventas !== true && tiene(ta.resumen, 'ventas_con_merma') && Number(ta.resumen.ventas_con_merma) === va.length,
        'Expediente: a quien ve montos le llegan la lista y su cuenta, y coinciden');
-  if (!va.length) R.nada('Expediente: ese producto no tuvo ventas con merma en 30 días: a quien no ve montos la lista le habría llegado vacía igual');
+  if (sinLasVentas(a)) R.nada('Expediente: el SIC no dejó leer las ventas de ese producto en esta corrida: no dice nada de la lista');
+  else if (!va.length) R.nada('Expediente: ese producto no tuvo ventas con merma en 30 días: a quien no ve montos la lista le habría llegado vacía igual');
   // Lo demás del cerco es lo mismo para los dos.
   var cuentas = function (t) { return ['traslados', 'devoluciones', 'packing', 'recepciones', 'rutas'].map(function (k) { return Array.isArray(t[k]) ? t[k].length : -1; }).join(','); };
   R.ok(cuentas(ta) === cuentas(tb), 'Expediente: el resto del cerco (traslados, devoluciones, packing, recepciones y rutas) llega igual a los dos');
+}
+
+// ── Prueba S: la sesión vuelve a la hoja de usuarios como mucho cada 30 segundos ─────────────────────────────────────
+
+/**
+ * Lo que antes se pegaba en la consola para la sesión (decisiones de la dirección del 30/11/2026): la sesión vuelve a la
+ * hoja de usuarios como mucho cada SESION_RELEER_S segundos por persona; si alguien guarda en «Usuarios y roles», todos
+ * releen en su llamada siguiente; y una sesión cerrada ya no pasa.
+ * Todo con la sesión de prueba de PRB1: no se toca la hoja de usuarios ni la sesión de nadie. La lectura de verdad renueva
+ * la sesión por 6 horas: aquí, después de cada lectura, se vuelve a guardar por minutos.
+ * Para saber si una lectura volvió a la hoja se le pone a la sesión guardada una pantalla de más (la marca) que la hoja no
+ * tiene: si la marca sigue, valió lo guardado; si desapareció, valió la hoja.
+ * No se prueba aquí (lo cubren las pruebas de esta PC): que un usuario inactivo pierde su sesión. Pediría desactivar a
+ * alguien en la hoja.
+ */
+function _autopruebaS_(R) {
+  var S = _autopruebaEntrar_('PRB1'), cache = CacheService.getScriptCache(), llave = 'wms_tok_' + S.token, MARCA = 'autoprueba-marca';
+  var sello = function () { var v = null; try { v = cache.get(SESION_LLAVE_CAMBIO); } catch (e) {} return String(v || ''); };
+  // Deja la sesión de prueba como la habría dejado una lectura de hace `haceMs`, con ese sello y con la marca.
+  var guardar = function (haceMs, conSello) {
+    var u = {};
+    for (var k in S.u) u[k] = S.u[k];
+    u.vistas = (S.u.vistas || []).concat([MARCA]);
+    cache.put(llave, _sesionGuardada_(u, _accesoAhora_() - haceMs, conSello), AUTOPRUEBA_SESION_S);
+  };
+  // Lee la sesión como lo hace toda puerta, y la deja otra vez por minutos.
+  var leer = function () {
+    var pasos = {}, t = Date.now(), s = null, falla = '';
+    try { s = _sesionLeer_(S.token, pasos); } catch (e) { falla = _autopruebaLimpio_(e); }
+    var ms = Date.now() - t;
+    try { var cruda = cache.get(llave); if (cruda) cache.put(llave, cruda, AUTOPRUEBA_SESION_S); } catch (e2) {}
+    return { s: s, ms: ms, falla: falla, pasos: pasos, releyo: Object.prototype.hasOwnProperty.call(pasos, 'leer') };
+  };
+  var conMarca = function (x) { return !!(x.s && (x.s.vistas || []).indexOf(MARCA) >= 0); };
+  var mediana = function (l) { var o = l.slice().sort(function (a, b) { return a - b; }); return o.length ? o[Math.floor(o.length / 2)] : 0; };
+
+  // 1. Recién leída: seis lecturas seguidas y ninguna vuelve a la hoja.
+  guardar(0, sello());
+  var seguidas = [];
+  for (var i = 0; i < 6; i++) seguidas.push(leer());
+  var rota = seguidas.filter(function (x) { return x.falla || !x.s; })[0];
+  if (rota) { R.ok(false, 'la sesión de prueba no se dejó leer' + (rota.falla ? ' → ' + rota.falla : '')); return; }
+  var sinVolver = seguidas.filter(function (x) { return !x.releyo; });
+  R.ok(sinVolver.length === 6, 'de 6 lecturas seguidas de la sesión, ' + sinVolver.length + ' no volvieron a la hoja de usuarios');
+  R.ok(seguidas.every(conMarca), 'mientras no vuelve a la hoja, vale lo que leyó la última vez');
+  R.ok(String(seguidas[0].s.id) === 'PRB1' && seguidas[0].s.moneda === false && seguidas[0].s.token === S.token, 'la sesión dice quién es (PRB1, que no ve montos)');
+
+  // 2. Casi en el plazo todavía no; pasado el plazo, vuelve a la hoja y vale lo que dice la hoja.
+  guardar((SESION_RELEER_S - 5) * 1000, sello());
+  var casi = leer();
+  R.ok(!casi.releyo && conMarca(casi), 'con lo leído hace ' + (SESION_RELEER_S - 5) + ' segundos todavía no vuelve a la hoja');
+  guardar((SESION_RELEER_S + 1) * 1000, sello());
+  var vieja = leer();
+  R.ok(vieja.releyo && !!vieja.s && !conMarca(vieja), 'con lo leído hace más de ' + SESION_RELEER_S + ' segundos vuelve a la hoja de usuarios, y vale lo que dice la hoja');
+  var siguiente = leer();
+  R.ok(!siguiente.releyo && !!siguiente.s && !conMarca(siguiente), 'y la lectura que sigue ya no vuelve a la hoja');
+
+  // 3. «Usuarios y roles» guarda algo: el sello se mueve y una sesión recién leída relee en su llamada siguiente.
+  var antes = sello();
+  guardar(0, antes);
+  _sesionInvalidar_();
+  var movido = sello();
+  R.ok(movido !== '' && movido !== antes, 'guardar en «Usuarios y roles» mueve el sello de las sesiones');
+  var trasSello = leer();
+  R.ok(trasSello.releyo && !!trasSello.s && !conMarca(trasSello), 'con el sello movido, una sesión recién leída vuelve a la hoja en su llamada siguiente');
+
+  // 4. Cuánto tarda cada camino, medido en esta misma corrida.
+  var msSin = mediana(sinVolver.map(function (x) { return x.ms; })), msCon = Math.min(vieja.ms, trasSello.ms);
+  var pasos = function (x) { return Object.keys(x.pasos).map(function (k) { return k + ' ' + x.pasos[k]; }).join(', '); };
+  R.dato('leer la sesión: sin volver a la hoja, mediana ' + msSin + ' ms · volviendo a la hoja, ' + vieja.ms + ' y ' + trasSello.ms + ' ms (' + pasos(vieja) + ')');
+  if (Math.max(msSin, msCon) >= 25) R.ok(msSin < msCon, 'leer la sesión sin volver a la hoja tarda menos que volviendo (' + msSin + ' ms contra ' + msCon + ' ms)');
+  else R.dato('los dos caminos tardan menos de 25 ms: no se comparan (es el ruido del reloj)');
+
+  // 5. Lo que no es una sesión no pasa, y una sesión cerrada tampoco.
+  var raros = ['', 'no-es-un-token', new Array(80).join('x'), Utilities.getUuid()];
+  R.ok(raros.every(function (t) { var r = 'x'; try { r = _sesionLeer_(t); } catch (e) { r = 'error'; } return r === null; }), 'sin token, con basura o con un token que nadie abrió, no hay sesión');
+  guardar(0, sello());
+  accesoCerrarSesion(S.token);
+  var cerrada = leer();
+  R.ok(cerrada.s === null && !cerrada.falla && !cerrada.releyo, 'con la sesión cerrada ya no hay sesión, y ni se vuelve a la hoja');
+  var puerta = '';
+  try { _sesion_(S.token); puerta = 'pasó'; } catch (e) { puerta = String(e && e.message || e); }
+  R.ok(puerta === SESION_VENCIDA, 'y la puerta dice que la sesión venció');
+  var pagina = null;
+  try { pagina = accesoVerificarSesion(S.token); } catch (e) { pagina = null; }
+  R.ok(!!pagina && pagina.success === false, 'y a la página, cuando pregunta, se le dice que no hay sesión');
+  R.dato('no se prueba aquí: que un usuario inactivo pierde su sesión (pediría desactivar a alguien en la hoja); lo cubren las pruebas de esta PC');
 }

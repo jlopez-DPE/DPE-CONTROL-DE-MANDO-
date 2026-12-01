@@ -4,7 +4,7 @@
 // contesta, todo por la carpeta de Drive que esta PC sincroniza (la misma de la copia de cada noche). Nada sale a internet.
 //
 //   node pruebas_wms/autoprueba.js sellar              escribe WMS_Sello.js: con ese sello, la subida se prueba sola
-//   node pruebas_wms/autoprueba.js pedir E F           deja un pedido (sin subir código): corre esas pruebas
+//   node pruebas_wms/autoprueba.js pedir S E F G       deja un pedido (sin subir código): corre esas pruebas
 //   node pruebas_wms/autoprueba.js esperar             espera los resultados del sello de WMS_Sello.js
 //   node pruebas_wms/autoprueba.js esperar --pedido X  espera los resultados de ese pedido
 //   node pruebas_wms/autoprueba.js ver                 los resultados más nuevos que haya
@@ -22,7 +22,7 @@ const SELLO = path.join(CLON, 'WMS_Sello.js');
 const SELLO_VIEJO = path.join(CLON, 'Autoprueba_Sello.js');      // hasta el 01/12/2026 el sello era solo de la autoprueba
 // La misma carpeta que lee el cierre (cierre_semanal/cargar.py): la variable WMS_INSTANTANEAS, o la de siempre.
 const CARPETA = path.join(process.env.WMS_INSTANTANEAS || 'G:\\Mi unidad\\WMS instantaneas', 'autoprueba');
-const PRUEBAS = ['E', 'F', 'G'];         // las que trae Autoprueba_Clon.js (_autopruebaPruebas_)
+const PRUEBAS = ['S', 'E', 'F', 'G'];    // las que trae Autoprueba_Clon.js (_autopruebaPruebas_), en su orden
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const p2 = (n) => String(n).padStart(2, '0');
 
