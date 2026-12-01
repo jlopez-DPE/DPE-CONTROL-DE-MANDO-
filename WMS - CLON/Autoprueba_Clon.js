@@ -627,7 +627,7 @@ function _autopruebaF_(R) {
     ['Exposición por clase', 'getReporteExposicionClase', { anio: Number(Utilities.formatDate(hoy, SCRIPT_TIMEZONE, 'yyyy')) }, ['06_PCT_FUGA', '10_ENE'], ['Top Clase']],
     ['Devoluciones retrofechadas', 'getReporteDevolucionesRetro', { fechaInicio: hace30, fechaFin: fin }, ['7_NETO_DOC'], []]
   ];
-  var sku = '';
+  var sku = '', sucDeLaVenta = '';
   REPORTES.forEach(function (rep) {
     var titulo = rep[0], columnas = rep[3], tarjetas = rep[4];
     if (!_autopruebaQuedaTiempo_(90000)) { R.nada(titulo + ': no dio tiempo en esta vuelta del reloj'); return; }
@@ -647,7 +647,8 @@ function _autopruebaF_(R) {
       R.ok(estan.every(function (k) { return ka[k] !== '🔒'; }) && estan.every(function (k) { return kb[k] === '🔒'; }),
            titulo + ': sus ' + estan.length + ' tarjetas de monto llevan candado solo para quien no ve montos');
     }
-    if (!sku && tiene(fa[0], '04_ARTICULO')) sku = String(fa[0]['04_ARTICULO']).trim();
+    // Para el Kárdex: el producto de una venta de verdad, con la sucursal de ESA venta (en otra no tendría movimientos).
+    if (!sku && tiene(fa[0], '04_ARTICULO')) { sku = String(fa[0]['04_ARTICULO']).trim(); sucDeLaVenta = String(fa[0]['02_SUC'] == null ? '' : fa[0]['02_SUC']).trim(); }
   });
 
   _autopruebaCalidad_(R, conMontos, sinMontos);
@@ -659,7 +660,7 @@ function _autopruebaF_(R) {
   }
   if (!sku) { R.nada('Kárdex: no hay un producto con el que probar'); return; }
   if (!_autopruebaQuedaTiempo_(60000)) { R.nada('Kárdex: no dio tiempo en esta vuelta del reloj'); return; }
-  var suc = String((sinMontos.u.almacenes || [])[0] || '101'), filtros = { sku: sku, suc: suc, ini: hace30, fin: fin };
+  var suc = sucDeLaVenta || String((sinMontos.u.almacenes || [])[0] || '101'), filtros = { sku: sku, suc: suc, ini: hace30, fin: fin };
   var ka = pedir(conMontos, 'getReporteKardex', filtros), kb = pedir(sinMontos, 'getReporteKardex', filtros);
   if (ka.falla || kb.falla) { R.ok(false, 'Kárdex: no contestó → ' + (ka.falla || kb.falla)); return; }
   var ma = Array.isArray(ka.r.movimientos) ? ka.r.movimientos : [], mb = Array.isArray(kb.r.movimientos) ? kb.r.movimientos : [];

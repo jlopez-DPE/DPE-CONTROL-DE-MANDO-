@@ -93,18 +93,19 @@ const lineas = (r) => '\n' + r.renglones.join('\n');
 function reportesDeMentira(w) {
   w.c.getReporteAuditoriaFacturacion_ = () => ({
     kpis: { 'Líneas': 2, 'Bajo Costo (crítico)': 1, 'Bajo Mínimo': 1, 'Documentos Afectados': 2, 'Sin Precio Lista': 0 },
-    data: [{ '01_FECHA': '2026-11-28', '04_ARTICULO': PRODUCTOS[0], '07_CANTIDAD': 2, '08_VENTA_NETA': 100, '15_MARGEN_BRUTO%': 12, '16_MARGEN_VS_MIN%': 3, '17_ESTADO': 'BAJO MÍNIMO' },
+    data: [{ '01_FECHA': '2026-11-28', '02_SUC': 202, '04_ARTICULO': PRODUCTOS[0], '07_CANTIDAD': 2, '08_VENTA_NETA': 100, '15_MARGEN_BRUTO%': 12, '16_MARGEN_VS_MIN%': 3, '17_ESTADO': 'BAJO MÍNIMO' },
            { '01_FECHA': '2026-11-29', '04_ARTICULO': PRODUCTOS[1], '07_CANTIDAD': 1, '08_VENTA_NETA': 40, '15_MARGEN_BRUTO%': -2, '16_MARGEN_VS_MIN%': -9, '17_ESTADO': 'BAJO COSTO' }],
     _monto: { columnas: ['08_VENTA_NETA', '15_MARGEN_BRUTO%', '16_MARGEN_VS_MIN%', '17_ESTADO'], tarjetas: ['Bajo Costo (crítico)', 'Bajo Mínimo', 'Documentos Afectados', 'Sin Precio Lista'], listas: [] } });
   w.c.getReporteExposicionClase_ = () => ({
     kpis: { 'Clases': 2, 'Top Clase': 'VASOS' }, data: [{ '01_CLASE': 'VASOS', '02_UNIDADES': 5, '06_PCT_FUGA': 1.5, '10_ENE': 3 }, { '01_CLASE': 'BANDEJAS', '02_UNIDADES': 2, '06_PCT_FUGA': 0.2, '10_ENE': 1 }],
     _monto: { columnas: ['06_PCT_FUGA', '10_ENE'], tarjetas: ['Top Clase'], listas: [] } });
   w.c.getReporteDevolucionesRetro_ = () => ({ kpis: { 'Devoluciones': 1 }, data: [{ '1_SUC': 101, '3_DOC': '55', '7_NETO_DOC': 900 }], _monto: { columnas: ['7_NETO_DOC'], tarjetas: [], listas: [] } });
-  w.c.getReporteKardex_ = () => ({ saldoInicial: 10, sku: PRODUCTOS[0], movimientos: [
+  w.kardexPedidos = [];
+  w.c.getReporteKardex_ = (f) => (w.kardexPedidos.push([f.sku, String(f.suc)]), { saldoInicial: 10, sku: PRODUCTOS[0], movimientos: [
     { id: 1, tipo: 'VENTA', salida: 2, saldo: 8, auditVentas: 'ALERTA_ROJO', margenPct: 187.5 },
     { id: 2, tipo: 'VENTA', salida: 1, saldo: 7, auditVentas: 'NORMAL', margenPct: 31.4 },
     { id: 3, tipo: 'COMPRA', entrada: 5, saldo: 12, auditVentas: 'N/A', margenPct: null }] });
-  w.c.getDashboardCalidad_ = () => ({ resumen: { A: 1, B: 1, C: 0, D: 0 }, trend: { '2026-11': -500 }, items: [
+  w.c.getDashboardCalidad_ =() => ({ resumen: { A: 1, B: 1, C: 0, D: 0 }, trend: { '2026-11': -500 }, items: [
     { articuloId: PRODUCTOS[1], descripcion: 'Producto inventado 1', clase_abc: 'A', impactoDinero: -500, impactoBultos: -5, impActual: 0, impM1: -5, impM2: 0, impM3: 0, estado: 'HISTORICO' },
     { articuloId: PRODUCTOS[0], descripcion: 'Producto inventado 0', clase_abc: 'B', impactoDinero: 120, impactoBultos: 2, impActual: 2, impM1: 0, impM2: 0, impM3: 0, estado: 'ACTIVO' }] });
 }
@@ -352,6 +353,9 @@ test('F · los tres reportes y el Kárdex, con quien ve montos y con quien no: t
   const res = w.resultados()[0], r = res.r;
   assert.deepStrictEqual([r.prueba, r.mal, r.sin_dato], ['F', 0, 0], lineas(r));
   assert.strictEqual(r.bien, 22, lineas(r));
+  // El Kárdex se pide con el producto de una venta de verdad y con la sucursal de ESA venta (la primera corrida en el clon
+  // lo pidió con la de PRB1 y salió sin movimientos).
+  assert.deepStrictEqual(w.kardexPedidos, [[PRODUCTOS[0], '202'], [PRODUCTOS[0], '202']]);
   assert.ok(!/VASOS|BANDEJAS|BAJO COSTO|187\.5|0010020100/.test(res.texto), 'el resultado trae datos de un reporte');
   assert.deepStrictEqual(w.sesiones(), []);
   assert.deepStrictEqual(w.mios(), [], 'la prueba F no crea conteos');
