@@ -660,7 +660,9 @@ function _autopruebaF_(R) {
            titulo + ': sus ' + estan.length + ' tarjetas de monto llevan candado solo para quien no ve montos');
     }
     fa.slice(0, 40).forEach(function (f) {
-      if (ventas.length < 3 && tiene(f, '04_ARTICULO') && !ventas.some(function (v) { return v.sku === String(f['04_ARTICULO']).trim(); })) {
+      // Solo ventas que el reporte trae con su margen: son las que el Kárdex puede enseñar con margen.
+      if (ventas.length < 3 && tiene(f, '04_ARTICULO') && f['15_MARGEN_BRUTO%'] !== null && f['15_MARGEN_BRUTO%'] !== undefined &&
+          !ventas.some(function (v) { return v.sku === String(f['04_ARTICULO']).trim(); })) {
         ventas.push({ sku: String(f['04_ARTICULO']).trim(), suc: String(f['02_SUC'] == null ? '' : f['02_SUC']).trim() });
       }
     });
@@ -674,16 +676,24 @@ function _autopruebaF_(R) {
   var conMargen = function (l) { return l.filter(function (m) { return m && m.margenPct !== null && m.margenPct !== undefined; }).length; };
   var conAlerta = function (l) { return l.filter(function (m) { return m && m.auditVentas && m.auditVentas !== 'N/A'; }).length; };
   var movimientos = function (x) { return (x && x.r && Array.isArray(x.r.movimientos)) ? x.r.movimientos : []; };
-  var ALMACENES = ['101', '102', '202', '203'], candidatos = [], vistos = {};
-  var agregar = function (codigo, primero) {
+  // El orden: primero los productos de las ventas, cada uno en la sucursal de SU venta; después los de los conteos en
+  // el almacén de PRB1; después, de cada uno, el almacén hermano (101 y 102); y al final los demás almacenes.
+  var ALMACENES = ['101', '102', '202', '203'], HERMANO = { '101': '102', '102': '101' }, productos = [], candidatos = [], vistos = {};
+  var agregar = function (codigo, suyo) {
     codigo = String(codigo == null ? '' : codigo).trim();
-    if (!codigo || vistos[codigo]) return;
-    vistos[codigo] = true;
-    var orden = ALMACENES.indexOf(String(primero)) >= 0 ? [String(primero)].concat(ALMACENES.filter(function (a) { return a !== String(primero); })) : ALMACENES;
-    orden.forEach(function (a) { candidatos.push({ sku: codigo, suc: a }); });
+    if (!codigo || productos.some(function (p) { return p.sku === codigo; })) return;
+    productos.push({ sku: codigo, suc: ALMACENES.indexOf(String(suyo)) >= 0 ? String(suyo) : '' });
   };
-  _autopruebaProductos_(getWmsSheet_().getSheetByName(SHEET_DETALLE), 2).forEach(function (p) { agregar(p.articuloId, (sinMontos.u.almacenes || [])[0]); });
+  var candidato = function (sku, suc) {
+    if (!suc || vistos[sku + '|' + suc]) return;
+    vistos[sku + '|' + suc] = true;
+    candidatos.push({ sku: sku, suc: suc });
+  };
   ventas.forEach(function (v) { agregar(v.sku, v.suc); });
+  _autopruebaProductos_(getWmsSheet_().getSheetByName(SHEET_DETALLE), 2).forEach(function (p) { agregar(p.articuloId, (sinMontos.u.almacenes || [])[0]); });
+  productos.forEach(function (p) { candidato(p.sku, p.suc); });
+  productos.forEach(function (p) { candidato(p.sku, HERMANO[p.suc]); });
+  productos.forEach(function (p) { ALMACENES.forEach(function (a) { candidato(p.sku, a); }); });
   if (!candidatos.length) { R.nada('Kárdex: no hay un producto con el que probar'); return; }
   var elegido = null, ka = null, intentos = 0;
   for (var c = 0; c < candidatos.length && intentos < 12; c++) {

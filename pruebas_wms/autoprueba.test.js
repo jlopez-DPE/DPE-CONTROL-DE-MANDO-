@@ -354,8 +354,9 @@ test('F · los tres reportes y el Kárdex, con quien ve montos y con quien no: t
   const res = w.resultados()[0], r = res.r;
   assert.deepStrictEqual([r.prueba, r.mal, r.sin_dato], ['F', 0, 0], lineas(r));
   assert.strictEqual(r.bien, 22, lineas(r));
-  // El primer producto que se prueba (el del último conteo, en el almacén de PRB1) ya tiene ventas: una vez con cada usuario.
-  assert.deepStrictEqual(w.kardexPedidos, [[PRODUCTOS[5], '101'], [PRODUCTOS[5], '101']]);
+  // El primer producto que se prueba es el de una venta que el reporte trae con margen, en la sucursal de ESA venta: ya
+  // tiene su Kárdex con margen. Una vez con cada usuario.
+  assert.deepStrictEqual(w.kardexPedidos, [[PRODUCTOS[0], '202'], [PRODUCTOS[0], '202']]);
   assert.ok(!/VASOS|BANDEJAS|BAJO COSTO|187\.5|0010020100/.test(res.texto), 'el resultado trae datos de un reporte');
   assert.deepStrictEqual(w.sesiones(), []);
   assert.deepStrictEqual(w.mios(), [], 'la prueba F no crea conteos');
@@ -407,10 +408,18 @@ test('F · el Kárdex busca un producto con ventas: prueba los de los conteos y 
   w.pedir('p', ['F']); w.vuelta();
   let r = w.resultados()[0].r;
   assert.deepStrictEqual([r.mal, r.sin_dato, r.bien], [0, 0, 22], lineas(r));
-  const cuatro = (p) => ['101', '102', '202', '203'].map((a) => [p, a]);
-  assert.deepStrictEqual(w.kardexPedidos, [].concat(cuatro(PRODUCTOS[5]), cuatro(PRODUCTOS[4]), [[PRODUCTOS[0], '202'], [PRODUCTOS[0], '101'], [PRODUCTOS[0], '102']], [[PRODUCTOS[0], '102']]),
-    'los dos de los conteos en los cuatro almacenes, después el de la venta empezando por su sucursal; y al final, el otro usuario con el que sirvió');
-  assert.ok(r.renglones.some((l) => /Kárdex: 3 movimientos en 30 días, 2 con margen · encontrado al intento 11/.test(l)), lineas(r));
+  // Cada producto en su sitio (el de la venta, en su sucursal; los de los conteos, en el almacén de PRB1), después los
+  // almacenes hermanos y después los demás. La segunda venta de mentira no trae sucursal: entra solo en la última pasada.
+  assert.deepStrictEqual(w.kardexPedidos, [[PRODUCTOS[0], '202'], [PRODUCTOS[5], '101'], [PRODUCTOS[4], '101'], [PRODUCTOS[5], '102'], [PRODUCTOS[4], '102'],
+    [PRODUCTOS[0], '101'], [PRODUCTOS[0], '102'], [PRODUCTOS[0], '102']], 'y al final, el otro usuario con el que sirvió');
+  assert.ok(r.renglones.some((l) => /Kárdex: 3 movimientos en 30 días, 2 con margen · encontrado al intento 7/.test(l)), lineas(r));
+  // Una venta que el reporte trae SIN margen (sin costo, por ejemplo) no se elige: su Kárdex tampoco lo tendría.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  const conMargen = w.c.getReporteAuditoriaFacturacion_;
+  w.c.getReporteAuditoriaFacturacion_ = () => { const x = conMargen(); x.data[0]['15_MARGEN_BRUTO%'] = null; return x; };
+  w.pedir('p', ['F']); w.vuelta();
+  assert.deepStrictEqual(w.kardexPedidos[0], [PRODUCTOS[5], '101'], 'la primera venta va sin margen y la segunda no trae sucursal: empieza por un producto de los conteos');
+  assert.strictEqual(w.kardexPedidos.some((k) => k[0] === PRODUCTOS[0]), false, 'el producto de la venta sin margen ni se prueba');
   // Si ninguno tiene movimientos, lo dice («sin dato») y no pasa de doce intentos.
   w = clon(); w.instalar(); reportesDeMentira(w);
   w.kardexCon = () => false;
