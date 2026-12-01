@@ -140,6 +140,29 @@ def medir(base, empresa, desde):
             int(r["Movs"] or 0), int(r["SinFactura"] or 0), int(r["DeNoCompletas"] or 0), seg))
 
 
+def indices(base, empresa):
+    """Para el paso 2 (el cruce nuevo): por que columnas tienen indice las tres tablas. Solo nombres de columnas."""
+    filas, seg = consultar("""
+        SELECT t.name AS Tabla, i.name AS Indice, i.is_unique AS Unico, c.name AS Columna, ic.key_ordinal AS Orden
+        FROM {b}.sys.indexes i
+        JOIN {b}.sys.tables t ON t.object_id = i.object_id
+        JOIN {b}.sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+        JOIN {b}.sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+        WHERE t.name IN ('TvenFacturasDetalle', 'TvenFacturas', 'TinvMovimientos') AND i.type > 0 AND ic.is_included_column = 0
+        ORDER BY t.name, i.name, ic.key_ordinal""".format(b=base), base)
+    if filas is None:
+        print("\n== %s · indices: %s" % (empresa, seg))
+        return
+    print("\n== %s · indices de las tres tablas (%.1f s)" % (empresa, seg))
+    por = {}
+    for r in filas:
+        por.setdefault((r["Tabla"], r["Indice"], bool(r["Unico"])), []).append(r["Columna"])
+    for (tabla, _indice, unico), cols in sorted(por.items()):
+        print("   %s: %s%s" % (tabla, " + ".join(cols), " (unico)" if unico else ""))
+    if not por:
+        print("   (la cuenta de solo lectura no deja ver los indices)")
+
+
 def main():
     dias = 90
     if "--dias" in sys.argv:
@@ -155,6 +178,7 @@ def main():
             print("\n== %s: no se cual es su base en src/sic.py" % empresa)
             continue
         medir(base, empresa, desde)
+    indices(sic.DPE, "DPE")
     return 0
 
 
