@@ -61,6 +61,7 @@ function servidor(texto, ahora, o) {
   gas.reloj = () => s.ahora;
   gas.ctx.__ahora = () => s.ahora;
   gas.correr('_accesoAhora_ = function () { return __ahora(); };');
+  gas.correr("WMS_SELLO = '2026-11-25 09:40:00 abc1234'");      // el sello de la subida (en el WMS de verdad lo trae WMS_Sello.js)
   const cache = gas.ctx.CacheService.getScriptCache();
   PERSONAS.forEach((p) => cache.put('wms_tok_t' + p.id, JSON.stringify({ id: p.id, verMoneda: true, verIA: false, almacenes: [] }), 21600));
   const raiz = new gas.drive.Carpeta('WMS instantaneas', null);
@@ -202,7 +203,7 @@ const MIRAR = `(function () {
       const desde = edge.consola.length, m = await abrir(p.clave, paginaDe(s, p), 1440, 900);
       prueba(p.clave + ': entra directo al Centro de mando, con su botón en «Análisis»', m.visible && m.boton && m.titulo && m.h1 === 'Centro de mando', JSON.stringify([m.visible, m.boton, m.titulo, m.h1]));
       prueba(p.clave + ': una sola llamada al servidor para abrir', m.pedidos === 1, m.pedidos);
-      prueba(p.clave + ': sin selector «Ver como», sin «Mantenimiento» y sin nada del cargador', m.vercomo.length === 0 && !/Mantenimiento|Cargar ahora|disparador|Admin · solo lectura/i.test(m.texto));
+      prueba(p.clave + ': sin selector «Ver como», sin «Mantenimiento» y sin nada del cargador', m.vercomo.length === 0 && !/Mantenimiento|Cargar ahora|disparador|Quitar el reloj|Señal del reloj|Versión que corre|Admin · solo lectura/i.test(m.texto));
       prueba(p.clave + ': en ningún sitio dice que los críticos vencidos cuentan el rezago', !/contando el rezago|con el rezago/.test(m.texto), (m.texto.match(/.{0,40}(contando el rezago|con el rezago).{0,20}/) || [''])[0]);
       prueba(p.clave + ': solo para mirar (ningún botón de acción, enlace ni campo)', SOLO_MIRAR(m, false), JSON.stringify([m.botones, m.enlaces, m.seleccion]));
       prueba(p.clave + ': dice en qué etapa llega lo que falta', /Todavía no: .*etapas? M2/.test(m.texto));
@@ -265,7 +266,7 @@ const MIRAR = `(function () {
     prueba('admin: Repartir no lleva montos', !DINERO.test(m.texto));
     let mant = await edge.evaluar(MANT);
     prueba('admin: «Mantenimiento» está al final y cerrada; en la portada no hay nada del cargador', !!mant && !mant.abierta && mant.ultima && mant.llamadas === '' && /Mantenimiento\s*Solo para el Admin/.test(m.texto) &&
-      !/Cargar ahora|Instalar el disparador|Quitar el disparador|Última revisión cargada|Señal del disparador|Esta portada abrió/.test(m.texto), JSON.stringify(mant));
+      !/Cargar ahora|Quitar el reloj|Última revisión cargada|Última vuelta del reloj|Versión que corre|Señal del reloj|Esta portada abrió/.test(m.texto), JSON.stringify(mant));
     prueba('admin: en Repartir, los únicos botones son los de «Ver como» (ninguno del cargador)', m.botones.length === 5 && m.botones.every((b) => b === 'ver') && m.enlaces === 0, JSON.stringify(m.botones));
     const dias = await edge.evaluar('(function () { var l = Array.prototype.map.call(document.querySelectorAll("#mando-cuerpo .md-dias small"), function (e) { var r = e.getBoundingClientRect(); return [r.left, r.right, e.textContent]; }); var enc = 0; for (var i = 1; i < l.length; i++) if (l[i][0] < l[i - 1][1] - 0.5) enc++; return { n: l.length, encima: enc, textos: l.map(function (x) { return x[2]; }).join(" ") }; })()');
     prueba('admin: las fechas del gráfico de Repartir no se enciman (' + dias.n + ' días: ' + dias.textos + ')', dias.n >= 5 && dias.encima === 0, dias.encima + ' encimadas');
@@ -276,10 +277,12 @@ const MIRAR = `(function () {
     prueba('admin: al abrir «Mantenimiento» pide el estado del cargador, una sola vez', mant.abierta && mant.llamadas === 'estado', JSON.stringify(mant));
     prueba('admin: «Mantenimiento» dice cuánto tardó en abrir la portada, la última revisión cargada y que la carpeta se puede leer', /Esta portada abrió en \d+\.\d s · el servidor tardó [\d,]+ ms · ya estaba armada\./.test(m.texto) &&
       /Última revisión cargada\s*\d{1,2}:\d{2} [ap]\. m\. · [\d,]+ casos/.test(m.texto) && /Carpeta del cierre\s*se puede leer/.test(m.texto), (m.texto.match(/Esta portada abrió[\s\S]{0,160}/) || [''])[0].replace(/\s+/g, ' '));
-    prueba('admin: y que el disparador está instalado, a qué hora corrió y que su señal llegó bien', /Disparador\s*instalado · corrió a las \d{1,2}:\d{2} [ap]\. m\./.test(m.texto) &&
-      /Señal del disparador\s*correcta/.test(m.texto), (m.texto.match(/Disparador[\s\S]{0,90}/) || [''])[0].replace(/\s+/g, ' '));
-    prueba('admin: los tres botones de «Mantenimiento» están ahí dentro, y son los únicos además de «Ver como»', m.botones.filter((b) => b === 'admin').length === 3 && /Cargar ahora/.test(m.texto) && /Quitar el disparador/.test(m.texto) &&
-      /Cifras para el cotejo/.test(m.texto) && SOLO_MIRAR(m, true), JSON.stringify(m.botones));
+    prueba('admin: y que el reloj está instalado, a qué hora dio su última vuelta y que su señal llegó bien', /Reloj\s*instalado/.test(m.texto) &&
+      /Última vuelta del reloj\s*a las \d{1,2}:\d{2} [ap]\. m\./.test(m.texto) && /Señal del reloj\s*correcta/.test(m.texto), (m.texto.match(/Reloj[\s\S]{0,220}/) || [''])[0].replace(/\s+/g, ' '));
+    prueba('admin: y qué versión corre el reloj: la misma de la página', /Versión que corre el reloj\s*la del 25\/11, 9:40 a\. m\. · la misma de esta página/.test(m.texto),
+      (m.texto.match(/Versión que corre[\s\S]{0,120}/) || [''])[0].replace(/\s+/g, ' '));
+    prueba('admin: los tres botones de «Mantenimiento» están ahí dentro, son los únicos además de «Ver como», y ninguno instala el reloj', m.botones.filter((b) => b === 'admin').length === 3 && /Cargar ahora/.test(m.texto) &&
+      /Quitar el reloj/.test(m.texto) && /Cifras para el cotejo/.test(m.texto) && !/Instalar/.test(m.texto) && SOLO_MIRAR(m, true), JSON.stringify(m.botones));
     await foto(FOTO.repartir + '_mantenimiento', 1440);
     for (const v of ['encargado', 'coordinador', 'sucursal', 'directiva']) {
       await clic('#mando-cuerpo [data-md="ver"][data-k="' + v + '"]');
@@ -296,19 +299,38 @@ const MIRAR = `(function () {
       }
     }
     mant = await edge.evaluar(MANT);
-    prueba('admin: «Mantenimiento» sigue abierta al cambiar de portada, sin volver a preguntarle al servidor', !!mant && mant.abierta && mant.ultima && mant.llamadas === 'estado' && /Señal del disparador\s*correcta/.test(m.texto), JSON.stringify(mant));
+    prueba('admin: «Mantenimiento» sigue abierta al cambiar de portada, sin volver a preguntarle al servidor', !!mant && mant.abierta && mant.ultima && mant.llamadas === 'estado' && /Señal del reloj\s*correcta/.test(m.texto), JSON.stringify(mant));
     await clic('#mando-cuerpo details.md-mant > summary');
     await espera(250);
     m = await edge.evaluar(MIRAR);
-    prueba('admin: y se cierra con un toque', !(await edge.evaluar(MANT)).abierta && !/Cargar ahora|Señal del disparador/.test(m.texto));
+    prueba('admin: y se cierra con un toque', !(await edge.evaluar(MANT)).abierta && !/Cargar ahora|Señal del reloj/.test(m.texto));
     prueba('admin: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
     {
-      // La señal del disparador, cuando llega distinta de la esperada: «Mantenimiento» enseña lo que llegó (en el original no cargaría).
+      // La señal del reloj, cuando llega distinta de la esperada: «Mantenimiento» enseña lo que llegó (en el original no cargaría).
       const antes = s.gas.props.get('MANDO_DISPARO');
       s.gas.props.set('MANDO_DISPARO', JSON.stringify({ ms: s.ahora - MIN, sobre: 'string:FULL', vale: false, lista: true }));
       await abrir('admin_senal', paginaDe(s, admin), 1440, 900);
       m = await abrirMant();
-      prueba('admin: si la señal del disparador llega distinta, «Mantenimiento» dice qué llegó', /Señal del disparador\s*distinta de la esperada \(string:FULL\)/.test(m.texto), (m.texto.match(/Señal del disparador[\s\S]{0,60}/) || [''])[0].replace(/\s+/g, ' '));
+      prueba('admin: si la señal del reloj llega distinta, «Mantenimiento» dice qué llegó', /Señal del reloj\s*distinta de la esperada \(string:FULL\)/.test(m.texto), (m.texto.match(/Señal del reloj[\s\S]{0,60}/) || [''])[0].replace(/\s+/g, ' '));
+      // Ese reloj, además, no anotó sello: es de una versión de antes de los sellos.
+      prueba('admin: si el reloj no dice qué versión corre, es una anterior: se reinstala desde el menú del libro', /Versión que corre el reloj\s*una anterior a la de esta página \(25\/11, 9:40 a\. m\.\) · se reinstala desde el menú del libro/.test(m.texto),
+        (m.texto.match(/Versión que corre[\s\S]{0,140}/) || [''])[0].replace(/\s+/g, ' '));
+      // Qué versión corre el reloj: una más vieja que la página (quedó amarrado: hay que reinstalarlo) o una más nueva (código subido sin publicar).
+      const con = (sello, hace) => s.gas.props.set('MANDO_DISPARO', JSON.stringify({ ms: s.ahora - (hace || 1) * MIN, sobre: 'object:FULL', vale: true, lista: true, sello }));
+      const ver = async (clave) => { await abrir(clave, paginaDe(s, admin), 1440, 900); return (await abrirMant()).texto; };
+      con('2026-11-20 08:15:00 aaa1111');
+      let t = await ver('admin_reloj_viejo');
+      prueba('admin: si el reloj corre una versión más vieja que la página, «Mantenimiento» lo dice y manda al menú del libro',
+        /Versión que corre el reloj\s*la del 20\/11, 8:15 a\. m\. · más vieja que esta página \(25\/11, 9:40 a\. m\.\): se reinstala desde el menú del libro/.test(t), (t.match(/Versión que corre[\s\S]{0,150}/) || [''])[0].replace(/\s+/g, ' '));
+      await foto(FOTO.repartir + '_reloj_viejo', 1440);
+      con('2026-11-25 10:05:00 bbb2222');
+      t = await ver('admin_reloj_nuevo');
+      prueba('admin: si corre una más nueva (código subido sin publicar), también lo dice',
+        /Versión que corre el reloj\s*la del 25\/11, 10:05 a\. m\. · más nueva que esta página \(25\/11, 9:40 a\. m\.\): hay código subido sin publicar/.test(t), (t.match(/Versión que corre[\s\S]{0,150}/) || [''])[0].replace(/\s+/g, ' '));
+      // Un reloj que lleva un día sin correr: dice de qué día fue su última vuelta y hace cuánto.
+      con('2026-11-25 09:40:00 abc1234', 26 * 60);
+      t = await ver('admin_reloj_parado');
+      prueba('admin: si el reloj lleva un día sin correr, dice el día, la hora y hace cuánto', /Última vuelta del reloj\s*el \d{1,2}\/\d{2}, a las \d{1,2}:\d{2} [ap]\. m\. \(hace 26 horas\)/.test(t), (t.match(/Última vuelta[\s\S]{0,90}/) || [''])[0].replace(/\s+/g, ' '));
       s.gas.props.set('MANDO_DISPARO', antes);
     }
     {
@@ -347,8 +369,9 @@ const MIRAR = `(function () {
       prueba('admin sin datos: la portada dice que no ha llegado nada y manda a «Mantenimiento»', /Todavía no ha llegado ninguna revisión del cierre\. Abre «Mantenimiento», aquí abajo, y pulsa «Cargar ahora»\./.test(m.texto) &&
         !/Casos por área y almacén/.test(m.texto) && m.botones.indexOf('admin') < 0, m.texto.substring(0, 160).replace(/\s+/g, ' '));
       m = await abrirMant();
-      prueba('admin sin datos: en «Mantenimiento» están «Cargar ahora» e «Instalar el disparador», y todavía no hay señal que enseñar', /Última revisión cargada\s*ninguna todavía/.test(m.texto) &&
-        /Disparador\s*sin instalar: los datos no se cargan solos · todavía no ha corrido/.test(m.texto) && /Cargar ahora/.test(m.texto) && /Instalar el disparador/.test(m.texto) && !/Señal del disparador/.test(m.texto),
+      prueba('admin sin datos: en «Mantenimiento» está «Cargar ahora», el reloj no se instala desde aquí (se instala desde el libro) y todavía no hay señal ni versión que enseñar', /Última revisión cargada\s*ninguna todavía/.test(m.texto) &&
+        /Reloj\s*sin instalar: los datos no se cargan solos\. Se instala desde el menú del libro/.test(m.texto) && /Última vuelta del reloj\s*todavía no ha corrido/.test(m.texto) && /Cargar ahora/.test(m.texto) &&
+        !/Instalar|Quitar el reloj|Señal del reloj|Versión que corre/.test(m.texto) && m.botones.filter((b) => b === 'admin').length === 2,
         (m.texto.match(/Última revisión cargada[\s\S]{0,200}/) || [''])[0].replace(/\s+/g, ' '));
       const n3 = PERSONAS.find((x) => x.clave === 'n3');
       m = await abrir('n3_vacio', paginaDe(vacio, n3), 1440, 900);

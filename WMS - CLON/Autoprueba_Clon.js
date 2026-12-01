@@ -8,7 +8,7 @@
  * CÓMO SE DISPARA
  *   - Un reloj cada 5 minutos, instalado UNA vez desde el menú del libro (así corre «Encabezado»: el código recién
  *     subido, antes de publicarlo). Lo instala autopruebaMenu().
- *   - Corre cuando ve código nuevo (AUTOPRUEBA_SELLO, que escribe la subida en Autoprueba_Sello.js) o cuando encuentra
+ *   - Corre cuando ve código nuevo (WMS_SELLO, que escribe la subida en WMS_Sello.js) o cuando encuentra
  *     un pedido en su carpeta de Drive (pedido.json: { id, pruebas: ['E', 'F'] }).
  *   - Si no hay sello nuevo ni pedido, termina enseguida: no gasta la cuota diaria de Google.
  *
@@ -33,13 +33,15 @@ var AUTOPRUEBA_SESION_S = 120;                       // lo que dura una sesión 
 var AUTOPRUEBA_TOPE_CONTEOS = 3;                     // cuántos conteos «AUTOPRUEBA» quedan en las hojas, como mucho
 var AUTOPRUEBA_RELOJ = 'autopruebaReloj_';
 var AUTOPRUEBA_CADA_MIN = 5;
-var AUTOPRUEBA_SEGUIR_MS = 90000;                    // tras una prueba, solo empieza otra en la misma vuelta si van menos de 90 s
+var AUTOPRUEBA_SEGUIR_MS = 20000;                    // tras una prueba, solo empieza otra en la misma vuelta si van menos de 20 s:
+                                                     // con 90 s, la F empezó detrás de una E de 73 s y no le dio tiempo (01/12, 4:20 p. m.)
 var AUTOPRUEBA_INTENTOS = 2;                         // una prueba que no termina (el tope de 6 minutos de Google) se intenta dos veces
 var AUTOPRUEBA_SUBCARPETA = 'autoprueba';            // dentro de la carpeta de la copia de cada noche
 var AUTOPRUEBA_PEDIDO = 'pedido.json';
 var AUTOPRUEBA_RESULTADOS = 30;                      // resultados que se conservan en Drive
 var AUTOPRUEBA_PROP_CARPETA = 'AUTOPRUEBA_CARPETA_ID';
 var AUTOPRUEBA_PROP_ESTADO = 'AUTOPRUEBA_ESTADO';
+var AUTOPRUEBA_CACHE_MERMA = 'autoprueba_merma';     // lo que la prueba F le deja a la G: productos vendidos con merma esta semana
 
 var AUTOPRUEBA_TOPE_MS = 300000;                     // una vuelta del reloj no empieza nada lento pasados 5 minutos (Google corta a los 6)
 
@@ -50,10 +52,13 @@ var _AUTOPRUEBA_HASTA_ = 0;                          // hasta cuándo puede segu
 function _autopruebaQuedaTiempo_(ms) { return !_AUTOPRUEBA_HASTA_ || Date.now() + (ms || 0) < _AUTOPRUEBA_HASTA_; }
 
 /** Las pruebas que hay. Cada una recibe el anotador y no devuelve nada. */
-function _autopruebaPruebas_() { return { E: _autopruebaE_, F: _autopruebaF_ }; }
+function _autopruebaPruebas_() { return { E: _autopruebaE_, F: _autopruebaF_, G: _autopruebaG_ }; }
 
-/** El sello de la subida (Autoprueba_Sello.js, que escribe quien sube). Vacío si esa subida no trajo sello. */
-function _autopruebaSello_() { return (typeof AUTOPRUEBA_SELLO === 'string') ? AUTOPRUEBA_SELLO : ''; }
+/**
+ * El sello de la subida (WMS_Sello.js, que escribe quien sube). Vacío si esa subida no trajo sello. Es el mismo sello
+ * que «Mantenimiento» enseña como la versión que corre el reloj del Centro de mando: ese archivo sí viaja al original.
+ */
+function _autopruebaSello_() { return (typeof WMS_SELLO === 'string') ? WMS_SELLO : ''; }
 
 function _autopruebaJson_(texto) { try { return texto ? JSON.parse(texto) : null; } catch (e) { return null; } }
 
@@ -640,6 +645,7 @@ function _autopruebaF_(R) {
     ['Devoluciones retrofechadas', 'getReporteDevolucionesRetro', { fechaInicio: hace30, fechaFin: fin }, ['7_NETO_DOC'], []]
   ];
   var ventas = [];            // productos de ventas de verdad, cada uno con la sucursal de su venta: para el Kárdex
+  var merma = [];             // productos vendidos bajo el costo o el mínimo, con su sucursal: para el Expediente (prueba G)
   REPORTES.forEach(function (rep) {
     var titulo = rep[0], columnas = rep[3], tarjetas = rep[4];
     if (!_autopruebaQuedaTiempo_(90000)) { R.nada(titulo + ': no dio tiempo en esta vuelta del reloj'); return; }
@@ -666,7 +672,15 @@ function _autopruebaF_(R) {
         ventas.push({ sku: String(f['04_ARTICULO']).trim(), suc: String(f['02_SUC'] == null ? '' : f['02_SUC']).trim() });
       }
     });
+    fa.forEach(function (f) {
+      if (merma.length < 3 && tiene(f, '04_ARTICULO') && /^BAJO /.test(String(f['17_ESTADO'] || '')) && f['02_SUC'] != null &&
+          !merma.some(function (v) { return v.sku === String(f['04_ARTICULO']).trim(); })) {
+        merma.push({ sku: String(f['04_ARTICULO']).trim(), suc: String(f['02_SUC']).trim() });
+      }
+    });
   });
+  // Se queda en la caché del servidor (6 horas): de ahí lo toma la prueba G. No va a Drive ni al resultado.
+  if (merma.length) { try { CacheService.getScriptCache().put(AUTOPRUEBA_CACHE_MERMA, JSON.stringify(merma), 21600); } catch (e) {} }
 
   _autopruebaCalidad_(R, conMontos, sinMontos);
 
@@ -675,6 +689,8 @@ function _autopruebaF_(R) {
   // que son principales, y los de las ventas) en los cuatro almacenes, hasta dar con uno que tenga ventas con margen.
   var conMargen = function (l) { return l.filter(function (m) { return m && m.margenPct !== null && m.margenPct !== undefined; }).length; };
   var conAlerta = function (l) { return l.filter(function (m) { return m && m.auditVentas && m.auditVentas !== 'N/A'; }).length; };
+  // Una venta a la que el Kárdex no le encontró su factura: la trae, pero «SIN_DATO» y sin margen.
+  var sinFactura = function (l) { return l.filter(function (m) { return m && m.auditVentas === 'SIN_DATO'; }).length; };
   var movimientos = function (x) { return (x && x.r && Array.isArray(x.r.movimientos)) ? x.r.movimientos : []; };
   // El orden: primero los productos de las ventas, cada uno en la sucursal de SU venta; después los de los conteos en
   // el almacén de PRB1; después, de cada uno, el almacén hermano (101 y 102); y al final los demás almacenes.
@@ -703,16 +719,76 @@ function _autopruebaF_(R) {
     if (x.falla) { R.ok(false, 'Kárdex: no contestó → ' + x.falla); return; }
     var mx = movimientos(x);
     if (mx.length && (!elegido || conMargen(mx) > conMargen(movimientos(ka)))) { elegido = candidatos[c]; ka = x; }
-    if (conMargen(mx) > 0) break;
+    // Con margen: ya está. Con ventas pero sin su factura: tampoco se sigue, que con otro producto pasaría lo mismo.
+    if (conMargen(mx) > 0 || sinFactura(mx) > 0) break;
   }
   if (!intentos) { R.nada('Kárdex: no dio tiempo en esta vuelta del reloj'); return; }
   if (!elegido) { R.nada('Kárdex: en ' + intentos + ' intentos (producto y almacén) ninguno tuvo movimientos en 30 días, no dice nada'); return; }
   var kb = pedir(sinMontos, 'getReporteKardex', { sku: elegido.sku, suc: elegido.suc, ini: hace30, fin: fin });
   if (kb.falla) { R.ok(false, 'Kárdex: no contestó → ' + kb.falla); return; }
   var ma = movimientos(ka), mb = movimientos(kb);
-  R.dato('Kárdex: ' + ma.length + ' movimientos en 30 días, ' + conMargen(ma) + ' con margen · encontrado al intento ' + intentos + ' · ' + ka.ms + ' ms con montos y ' + kb.ms + ' ms sin ellos');
+  R.dato('Kárdex: ' + ma.length + ' movimientos en 30 días, ' + conMargen(ma) + ' con margen' + (sinFactura(ma) ? ' y ' + sinFactura(ma) + ' ventas sin su factura' : '') +
+         ' · encontrado al intento ' + intentos + ' · ' + ka.ms + ' ms con montos y ' + kb.ms + ' ms sin ellos');
   R.ok(mb.length === ma.length, 'Kárdex: los mismos movimientos para los dos');
-  if (conMargen(ma) === 0) R.nada('Kárdex: ningún movimiento con margen (no hubo ventas), no dice nada de quien ve montos');
+  if (conMargen(ma) === 0) {
+    R.nada(sinFactura(ma) ? 'Kárdex: trae ' + sinFactura(ma) + ' ventas y a ninguna le sale el margen (no da con su factura): no dice nada de quien ve montos'
+                          : 'Kárdex: ningún movimiento con margen (no hubo ventas), no dice nada de quien ve montos');
+  }
   else R.ok(ka.r.sinMargen !== true, 'Kárdex: a quien ve montos le llega el % de margen (' + conMargen(ma) + ' movimientos)');
   R.ok(conMargen(mb) === 0 && conAlerta(mb) === 0 && kb.r.sinMargen === true, 'Kárdex: a quien no ve montos no le llega ni el margen ni la alerta de ventas');
+}
+
+// ── Prueba G: las ventas con merma del Expediente son información de margen ──────────────────────────────────────────
+
+/**
+ * Dirección, 01/12/2026 (punto 6c): «a quien no ve montos se le quitan la lista y también su cuenta. Decir cuántas ventas
+ * fueron por debajo del costo o del mínimo es información de margen.» Se pide UN Expediente de 30 días por la puerta de
+ * los reportes, con quien no ve montos (PRB1) y con quien sí (PRB2). El producto es uno que la prueba F vio vendido bajo el
+ * costo o el mínimo esta semana; si no hay ninguno anotado, uno de los conteos del clon. Solo se cuentan filas.
+ */
+function _autopruebaG_(R) {
+  var conMontos = _autopruebaEntrar_('PRB2'), sinMontos = _autopruebaEntrar_('PRB1');
+  var bien = R.ok(conMontos.u.verMoneda === true, 'PRB2 ve montos');
+  bien = R.ok(sinMontos.u.verMoneda !== true, 'PRB1 no ve montos') && bien;
+  if (!bien) return;
+  var tiene = function (o, k) { return !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k); };
+  var fecha = function (d) { return Utilities.formatDate(d, SCRIPT_TIMEZONE, 'yyyy-MM-dd'); };
+  var hoy = new Date(), fin = fecha(hoy), hace30 = fecha(new Date(hoy.getTime() - 30 * 86400000));
+  var anotados = null;
+  try { anotados = _autopruebaJson_(CacheService.getScriptCache().get(AUTOPRUEBA_CACHE_MERMA)); } catch (e) { anotados = null; }
+  var producto = (Array.isArray(anotados) && anotados[0] && anotados[0].sku) ? { sku: String(anotados[0].sku), suc: String(anotados[0].suc || '') } : null;
+  var deVenta = !!producto;
+  if (!producto) {
+    var deConteo = _autopruebaProductos_(getWmsSheet_().getSheetByName(SHEET_DETALLE), 1)[0];
+    if (deConteo) producto = { sku: String(deConteo.articuloId), suc: String((sinMontos.u.almacenes || [])[0] || '') };
+  }
+  if (!producto) { R.nada('Expediente: no hay un producto con el que probar'); return; }
+  var filtros = { articuloId: producto.sku, fechaInicio: hace30, fechaFin: fin, sucursal: producto.suc };
+  var pedir = function (S) {
+    var t = Date.now();
+    try { return { r: _autopruebaLlamar_(S, 'getReporteSeguro', ['getReporteExpediente', filtros], true) || {}, ms: Date.now() - t }; }
+    catch (e) { return { falla: _autopruebaLimpio_(e), ms: Date.now() - t }; }
+  };
+  // Primero quien NO ve montos: es lo que esta prueba cuida.
+  var b = pedir(sinMontos);
+  if (b.falla) { R.ok(false, 'Expediente: no contestó → ' + b.falla); return; }
+  var tb = b.r.transaccional;
+  if (!tb || typeof tb !== 'object') { R.nada('Expediente: ese producto no dio un expediente con cerco (' + (Array.isArray(b.r.avisos) ? b.r.avisos.length : 0) + ' avisos), no dice nada'); return; }
+  R.dato('Expediente de 30 días (' + (deVenta ? 'un producto vendido con merma esta semana' : 'un producto de los conteos') + '): ' + b.ms + ' ms sin montos');
+  R.ok(Array.isArray(tb.ventas) && tb.ventas.length === 0 && tb.sin_ventas === true,
+       'Expediente: a quien no ve montos no le llega la lista de ventas con merma (le llegan ' + (Array.isArray(tb.ventas) ? tb.ventas.length : '?') + '), y la respuesta lo dice');
+  R.ok(!tiene(tb.resumen, 'ventas_con_merma'), 'Expediente: a quien no ve montos tampoco le llega su cuenta');
+  var conRD = Object.keys(tb.resumen || {}).filter(function (k) { return /RD\$/.test(k); }).length;
+  R.ok(conRD === 0, 'Expediente: ni los RD$ del resumen del cerco (le llegan ' + conRD + ')');
+  if (!_autopruebaQuedaTiempo_(Math.max(60000, Math.round(b.ms * 1.5)))) { R.nada('Expediente: no dio tiempo de pedirlo con quien ve montos en esta vuelta del reloj'); return; }
+  var a = pedir(conMontos);
+  if (a.falla) { R.ok(false, 'Expediente: no contestó a quien ve montos → ' + a.falla); return; }
+  var ta = (a.r.transaccional && typeof a.r.transaccional === 'object') ? a.r.transaccional : {}, va = Array.isArray(ta.ventas) ? ta.ventas : [];
+  R.dato('Expediente: ' + va.length + ' ventas con merma en 30 días · ' + a.ms + ' ms con montos');
+  R.ok(ta.sin_ventas !== true && tiene(ta.resumen, 'ventas_con_merma') && Number(ta.resumen.ventas_con_merma) === va.length,
+       'Expediente: a quien ve montos le llegan la lista y su cuenta, y coinciden');
+  if (!va.length) R.nada('Expediente: ese producto no tuvo ventas con merma en 30 días: a quien no ve montos la lista le habría llegado vacía igual');
+  // Lo demás del cerco es lo mismo para los dos.
+  var cuentas = function (t) { return ['traslados', 'devoluciones', 'packing', 'recepciones', 'rutas'].map(function (k) { return Array.isArray(t[k]) ? t[k].length : -1; }).join(','); };
+  R.ok(cuentas(ta) === cuentas(tb), 'Expediente: el resto del cerco (traslados, devoluciones, packing, recepciones y rutas) llega igual a los dos');
 }

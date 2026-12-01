@@ -40,17 +40,20 @@ consola corre ahora dentro del clon, con las hojas de verdad y el SIC de verdad,
 - **Un reloj cada 5 minutos,** instalado una sola vez desde el menú del libro del clon: «WMS Admin V15» → «Entorno de
   pruebas» → «Autoprueba: instalar o quitar su reloj».
 - **Corre el código recién subido, antes de publicarlo.** Un reloj instalado desde el libro corre «Encabezado».
-- **Con código nuevo:** la subida escribe un sello (`Autoprueba_Sello.js`). Si el sello es distinto del último que
+- **Con código nuevo:** la subida escribe un sello (`WMS_Sello.js`; hasta el 01/12 por la tarde, `Autoprueba_Sello.js`).
+  Es el mismo sello que «Mantenimiento» enseña como la versión que corre el reloj. Si el sello es distinto del último que
   probó, corre todas las pruebas.
 - **A pedido:** un archivo `pedido.json` en su carpeta de Drive. Corre las pruebas que diga, sin subir nada.
-- **Una prueba por vuelta** si la anterior tardó más de 90 segundos. Una prueba que no termina se intenta dos veces.
+- **Una prueba por vuelta** si la anterior tardó más de 20 segundos (eran 90: el 01/12 a las 4:20 p. m. la F empezó
+  detrás de una E de 73 segundos y no le dio tiempo para dos reportes). Con tres pruebas, una subida tarda unos 15
+  minutos en quedar probada. Una prueba que no termina se intenta dos veces.
 
 ## Cómo queda una subida al clon
 
 1. `node pruebas_wms/antes_de_subir.js` → «LISTO PARA SUBIR». Sigue siendo obligatorio.
 2. `node pruebas_wms/autoprueba.js sellar`
 3. Subir el código **sin publicarlo.** Lo que se ve en el clon no cambia.
-4. `node pruebas_wms/autoprueba.js esperar` → «AUTOPRUEBA: todo OK». Unos 10 minutos.
+4. `node pruebas_wms/autoprueba.js esperar` → «AUTOPRUEBA: todo OK». Unos 15 minutos (tres pruebas, una por vuelta).
 5. Publicar en la V40.
 6. Quien prueba entra y mira un minuto.
 
@@ -82,3 +85,25 @@ consola corre ahora dentro del clon, con las hojas de verdad y el SIC de verdad,
 - **Lo que se ve en pantalla:** colores, avisos, el Excel que baja, la pantalla del reingreso.
 - **Dos personas guardando a la vez.** Una corrida no puede chocar consigo misma.
 - **Lo que solo hacen los usuarios 1 y 2** (cancelar un conteo, la pestaña de usuarios). Solo prueba que a PRB se le niega.
+
+**G · las ventas con merma del Expediente son información de margen** (7 comprobaciones; desde el 01/12/2026)
+
+- Decisión de la dirección (punto 6c): «a quien no ve montos se le quitan la lista y también su cuenta».
+- Pide UN Expediente de 30 días con PRB1 (no ve montos) y con PRB2 (ve montos). El producto: uno que la prueba F vio
+  vendido bajo el costo o el mínimo esta semana; si no hay, uno de los conteos del clon.
+- A PRB1: la lista llega vacía, la cuenta no llega, tampoco los RD$ del resumen, y la respuesta lo dice (`sin_ventas`).
+- A PRB2: la lista y su cuenta llegan y coinciden. El resto del cerco llega igual a los dos.
+
+## Lo que la autoprueba encontró el 01/12/2026: el Kárdex no da con la factura de ninguna venta
+
+- La prueba F nunca encontró una venta con margen en el Kárdex. Mirado en el SIC (solo lectura), no era la prueba:
+  **el Kárdex trae las ventas, pero a todas les pone «sin dato».**
+- En dos productos vendidos esa semana: 22 y 27 ventas en 30 días, **0 con margen.**
+- **La causa:** el Kárdex busca la factura comparando el número del movimiento (11 cifras: sucursal + número de
+  factura) con el «DocumentoID» de la factura (12 cifras). No coinciden nunca.
+- Con el número correcto (sucursal + número de factura, que es como lo liga el Expediente desde el 13/11) cruzan 22 de
+  22 en un producto y 8 de 27 en el otro.
+- Por el mismo motivo, el Kárdex tampoco está sacando las facturas anuladas (ese cruce también usa un número que no
+  coincide): falta medir cuánto pesa.
+- **No se tocó:** es un reporte que también está en el original. Va al informe, con la propuesta.
+- La prueba F ya lo dice como es: «trae N ventas y a ninguna le sale el margen (no da con su factura)».

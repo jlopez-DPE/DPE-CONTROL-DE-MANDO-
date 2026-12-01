@@ -282,20 +282,49 @@ const VistaMando = (function () {
       '<p class="md-pie">' + esc(d.nota_merma) + ' Todavía no se mide: citas de proveedores, conteo a ciegas y quién aprueba cada ajuste. La foto diaria de cada indicador ya se guarda: la tendencia se enseña desde la etapa M4.</p>';
   }
 
-  /** Lo que se ve del cargador dentro de «Mantenimiento»: cómo está y los tres botones que lo cuidan. No tocan ningún caso. */
+  /** «2026-12-01 16:04:29 ce12f27» → «1/12, 4:04 p. m.»: el sello de una subida dice cuándo se subió ese código. */
+  function selloCorto(s) { const f = fechaCorta(s), h = hora12(s); return f && h ? f + ', ' + h : 'sin fecha'; }
+  /** Hace cuánto, en pocas letras: minutos, horas o días. */
+  function haceCuanto(min) {
+    return min < 120 ? plural(min, 'minuto', 'minutos') : min < 2880 ? plural(Math.round(min / 60), 'hora', 'horas') : plural(Math.round(min / 1440), 'día', 'días');
+  }
+  /**
+   * Qué versión corre el reloj, contra la de esta página (dirección, 01/12/2026). Cada subida lleva un sello con su fecha y
+   * su hora, y el reloj anota el suyo en cada vuelta. Devuelve [texto, hayQueReinstalar], o null si todavía no ha corrido.
+   */
+  function versionReloj(c) {
+    if (!c.disparo) return null;
+    const r = String(c.reloj_sello || ''), p = String(c.pagina_sello || '');
+    if (!p) return [r ? 'la del ' + selloCorto(r) + ' · esta página se subió sin sello: no se pueden comparar' : 'no se sabe: esta subida no trajo sello', false];
+    if (!r) return ['una anterior a la de esta página (' + selloCorto(p) + ') · se reinstala desde el menú del libro', true];
+    if (r === p) return ['la del ' + selloCorto(r) + ' · la misma de esta página', false];
+    return r > p ? ['la del ' + selloCorto(r) + ' · más nueva que esta página (' + selloCorto(p) + '): hay código subido sin publicar', false]
+                 : ['la del ' + selloCorto(r) + ' · más vieja que esta página (' + selloCorto(p) + '): se reinstala desde el menú del libro', true];
+  }
+
+  /**
+   * Lo que se ve del cargador dentro de «Mantenimiento»: cómo está, cuándo corrió su reloj por última vez, qué versión corre
+   * y los botones que lo cuidan. No tocan ningún caso. El reloj no se instala desde aquí: se instala desde el menú del libro.
+   */
   function filasCargador(c) {
+    const tarde = !!c.disparo && c.hace_min > 2 * c.cada_min + 1;
     const lineas = [
       ['Última revisión cargada', c.hora ? hora12(c.hora) + ' · ' + entero(c.casos) + ' casos' : 'ninguna todavía'],
       ['Carpeta del cierre', c.carpeta === 'sí' ? 'se puede leer' : c.carpeta],
-      ['Disparador', (c.disparadores > 0 ? 'instalado' : c.disparadores === 0 ? 'sin instalar: los datos no se cargan solos' : 'no se puede mirar desde aquí') +
-        (c.disparo ? ' · corrió a las ' + hora12(c.disparo) + (c.hace_min > 2 * c.cada_min + 1 ? ' (hace ' + plural(c.hace_min, 'minuto', 'minutos') + ')' : '') : ' · todavía no ha corrido')]];
-    // La señal del disparador: lo que dijo, la última vez que corrió, la manera de reconocerlo que no necesita listar los
+      ['Reloj', c.disparadores > 0 ? 'instalado' : c.disparadores === 0 ? 'sin instalar: los datos no se cargan solos. Se instala desde el menú del libro' : 'no se puede mirar desde aquí', c.disparadores === 0],
+      ['Última vuelta del reloj', !c.disparo ? 'todavía no ha corrido'
+        : (c.hace_min >= 720 ? 'el ' + fechaCorta(c.disparo) + ', ' : '') + 'a las ' + hora12(c.disparo) + (tarde ? ' (hace ' + haceCuanto(c.hace_min) + ')' : ''), tarde]];
+    const version = versionReloj(c);
+    if (version) lineas.push(['Versión que corre el reloj', version[0], version[1]]);
+    // La señal del reloj: lo que dijo, la última vez que corrió, la manera de reconocerlo que no necesita listar los
     // disparadores del proyecto. Es la única que tendrá el WMS original: si aquí no sale «correcta», allá no cargaría nunca.
-    if (c.senal !== null && c.senal !== undefined) lineas.push(['Señal del disparador', c.senal ? 'correcta' : 'distinta de la esperada (' + (c.sobre || 'sin dato') + ')']);
-    return lineas.map((l) => '<div class="md-fila simple"><span style="font-size:14px">' + esc(l[0]) + '</span><span class="md-chico md-mut" style="text-align:right">' + esc(l[1]) + '</span></div>').join('') +
+    if (c.senal !== null && c.senal !== undefined) lineas.push(['Señal del reloj', c.senal ? 'correcta' : 'distinta de la esperada (' + (c.sobre || 'sin dato') + ')', !c.senal]);
+    // El tercer dato de cada línea: si hay que mirarla (va en ámbar).
+    return lineas.map((l) => '<div class="md-fila simple"><span style="font-size:14px">' + esc(l[0]) + '</span><span class="md-chico' + (l[2] ? '' : ' md-mut') + '" style="text-align:right' +
+        (l[2] ? ';color:var(--ambar);font-weight:600' : '') + '">' + esc(l[1]) + '</span></div>').join('') +
       (c.falla ? '<div class="md-fila"><span class="md-chico" style="color:var(--ambar);font-weight:600">' + esc(c.falla) + '</span></div>' : '') +
       '<div class="md-fila"><button type="button" class="md-btn" data-md="admin" data-k="cargar">Cargar ahora</button>' +
-      '<button type="button" class="md-btn" data-md="admin" data-k="' + (c.disparadores > 0 ? 'quitar' : 'instalar') + '">' + (c.disparadores > 0 ? 'Quitar el disparador' : 'Instalar el disparador') + '</button>' +
+      (c.disparadores > 0 ? '<button type="button" class="md-btn" data-md="admin" data-k="quitar">Quitar el reloj</button>' : '') +
       '<button type="button" class="md-btn" data-md="admin" data-k="cifras">Cifras para el cotejo</button></div>' +
       // Las cifras de las cinco portadas, como las tiene este WMS: para comparar con el cierre de la misma revisión.
       (mant.cifras ? '<div class="md-fila" style="display:block"><p class="md-chico md-mut" style="margin:0 0 8px">Las cifras de las cinco portadas, como las tiene este WMS ahora: cuentas y sumas, ' +
@@ -449,11 +478,11 @@ const VistaMando = (function () {
       mant.cifras = r && r.cifras ? JSON.stringify(Object.assign({
         portada: R && R.portada, abrio_ms: tiempos ? tiempos.total : null, servidor_ms: R ? (R.ms || 0) : null, aperturas: aperturas.slice(), eco: eco,
         cargador: k ? { hora: k.hora, casos: k.casos, carpeta_ok: k.carpeta === 'sí', disparadores: k.disparadores, disparo: k.disparo, hace_min: k.hace_min,
-          senal: k.senal, sobre: k.sobre, falla: k.falla } : null
+          senal: k.senal, sobre: k.sobre, reloj_sello: k.reloj_sello, pagina_sello: k.pagina_sello, falla: k.falla } : null
       }, r.cifras)) : '';
       return pintar();
     }
-    mant.cifras = '';   // después de cargar o de tocar el disparador, las cifras que hubiera ya son de antes
+    mant.cifras = '';   // después de cargar o de quitar el reloj, las cifras que hubiera ya son de antes
     return cargar();    // la portada, con lo que haya quedado cargado; «Mantenimiento» sigue abierta
   }
 

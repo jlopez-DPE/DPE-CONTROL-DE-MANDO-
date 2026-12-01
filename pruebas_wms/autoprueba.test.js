@@ -38,7 +38,7 @@ const VISTAS = 'dashboard,recepcion,ciclico,conteo,monitor,logistica';
 function clon(opc) {
   opc = opc || {};
   const gas = crearGas({ archivos: SERVIDOR, libroId: opc.libro || LIBRO });
-  gas.correr("AUTOPRUEBA_HUELLA_CLON = '" + HUELLA(LIBRO) + "'; AUTOPRUEBA_SELLO = undefined;");
+  gas.correr("AUTOPRUEBA_HUELLA_CLON = '" + HUELLA(LIBRO) + "'; WMS_SELLO = undefined;");
   // El reloj de la prueba: se puede adelantar (el número de un cíclico lleva el minuto, y la caché vence por tiempo).
   gas.correr('(function () { const D = Date; let corr = 0; globalThis.__adelantar = function (ms) { corr += ms; };' +
     'globalThis.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + corr); } static now() { return D.now() + corr; } }; })()');
@@ -106,6 +106,17 @@ function reportesDeMentira(w) {
     { id: 1, tipo: 'VENTA', salida: 2, saldo: 8, auditVentas: 'ALERTA_ROJO', margenPct: 187.5 },
     { id: 2, tipo: 'VENTA', salida: 1, saldo: 7, auditVentas: 'NORMAL', margenPct: 31.4 },
     { id: 3, tipo: 'COMPRA', entrada: 5, saldo: 12, auditVentas: 'N/A', margenPct: null }] });
+  // El Expediente (prueba G): un cerco con dos ventas con merma. w.sinVentasConMerma lo deja sin ninguna.
+  w.expedientePedidos = [];
+  w.c.getReporteExpediente_ = (f) => {
+    w.expedientePedidos.push([f.articuloId, String(f.sucursal), f.fechaInicio < f.fechaFin]);
+    const ventas = w.sinVentasConMerma ? [] : [
+      { fecha: '2026-11-28', doc: 'F1', sucursal: 202, codigo: f.articuloId, cantidad: 4, estado: 'BAJO COSTO', 'RD$ precio': 20, 'RD$ costo': 25, 'RD$ mínimo': 30, 'RD$ bajo costo': 20, 'RD$ bajo mínimo': 40 },
+      { fecha: '2026-11-29', doc: 'F2', sucursal: 202, codigo: f.articuloId, cantidad: 3, estado: 'BAJO MÍNIMO', 'RD$ precio': 27, 'RD$ costo': 25, 'RD$ mínimo': 30, 'RD$ bajo costo': 0, 'RD$ bajo mínimo': 9 }];
+    return { kpis: { 'Diferencia': '+1 caja', 'RD$ de la diferencia': 50 }, data: [], avisos: [], ficha: { codigo: f.articuloId, nombre: 'Producto inventado', 'RD$ costo': 25 },
+      transaccional: { traslados: [{ doc: 'T1', estado: 'CUADRA' }], devoluciones: [], packing: [], recepciones: [], rutas: [], ventas, existencia_al_conteo: 12,
+        resumen: { traslados_abiertos: 0, ventas_con_merma: ventas.length, 'RD$ bajo costo': 20, 'RD$ bajo mínimo': 49 } } };
+  };
   w.c.getDashboardCalidad_ =() => ({ resumen: { A: 1, B: 1, C: 0, D: 0 }, trend: { '2026-11': -500 }, items: [
     { articuloId: PRODUCTOS[1], descripcion: 'Producto inventado 1', clase_abc: 'A', impactoDinero: -500, impactoBultos: -5, impActual: 0, impM1: -5, impM2: 0, impM3: 0, estado: 'HISTORICO' },
     { articuloId: PRODUCTOS[0], descripcion: 'Producto inventado 0', clase_abc: 'B', impactoDinero: 120, impactoBultos: 2, impActual: 2, impM1: 0, impM2: 0, impM3: 0, estado: 'ACTIVO' }] });
@@ -124,7 +135,7 @@ test('en un libro que no es el del clon no corre nada: ni el menú, ni el reloj,
   assert.throws(() => w.c._autopruebaInstalar_(), /solo corre en el clon/);
   // Aunque alguien le instale el reloj a mano, su trabajo no hace nada.
   const t = w.c.ScriptApp.newTrigger('autopruebaReloj_').timeBased().everyMinutes(5).create();
-  w.gas.correr("AUTOPRUEBA_SELLO = 'sello-nuevo'");
+  w.gas.correr("WMS_SELLO = 'sello-nuevo'");
   w.gas.escrituras.length = 0;
   assert.strictEqual(w.c.autopruebaReloj_({ triggerUid: t.uid, authMode: w.c.ScriptApp.AuthMode.FULL }), 'La autoprueba solo corre en el clon.');
   assert.deepStrictEqual(w.gas.escrituras, []);
@@ -169,7 +180,7 @@ test('si falta un usuario de prueba, la instalación lo dice', () => {
 test('el trabajo del reloj no corre si no lo llama su reloj', () => {
   const w = clon();
   w.instalar();
-  w.gas.correr("AUTOPRUEBA_SELLO = 'sello-nuevo'");
+  w.gas.correr("WMS_SELLO = 'sello-nuevo'");
   w.gas.escrituras.length = 0;
   for (const e of [undefined, {}, { triggerUid: 'inventado', authMode: 'FULL' }, { triggerUid: 'inventado', authMode: { toString: () => 'FULL' } }]) {
     assert.strictEqual(w.c.autopruebaReloj_(e), 'Solo la corre su reloj.');
@@ -420,6 +431,20 @@ test('F · el Kárdex busca un producto con ventas: prueba los de los conteos y 
   w.pedir('p', ['F']); w.vuelta();
   assert.deepStrictEqual(w.kardexPedidos[0], [PRODUCTOS[5], '101'], 'la primera venta va sin margen y la segunda no trae sucursal: empieza por un producto de los conteos');
   assert.strictEqual(w.kardexPedidos.some((k) => k[0] === PRODUCTOS[0]), false, 'el producto de la venta sin margen ni se prueba');
+  // Si el Kárdex trae las ventas pero no les encuentra su factura (así está hoy contra el SIC de verdad), lo dice como es
+  // y no sigue buscando: con otro producto pasaría lo mismo.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  w.c.getReporteKardex_ = (f) => (w.kardexPedidos.push([f.sku, String(f.suc)]), { saldoInicial: 10, sku: f.sku, movimientos: [
+    { id: 1, tipo: 'OTRO', claseId: 6, salida: 2, saldo: 8, auditVentas: 'SIN_DATO', margenPct: null },
+    { id: 2, tipo: 'OTRO', claseId: 6, salida: 1, saldo: 7, auditVentas: 'SIN_DATO', margenPct: null },
+    { id: 3, tipo: 'COMPRA', claseId: 2, entrada: 5, saldo: 12, auditVentas: 'N/A', margenPct: null }] });
+  w.pedir('p', ['F']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.deepStrictEqual([r.mal, r.sin_dato, w.kardexPedidos.length], [0, 1, 2], lineas(r));
+  assert.ok(r.renglones.some((l) => /Kárdex: 3 movimientos en 30 días, 0 con margen y 2 ventas sin su factura · encontrado al intento 1/.test(l)), lineas(r));
+  assert.ok(r.renglones.some((l) => /^s\/d {2}Kárdex: trae 2 ventas y a ninguna le sale el margen \(no da con su factura\)/.test(l)), lineas(r));
+  // A quien no ve montos, ese «SIN_DATO» tampoco le llega: es una alerta de ventas como las otras.
+  assert.ok(r.renglones.some((l) => /^OK {3}Kárdex: a quien no ve montos no le llega ni el margen ni la alerta de ventas/.test(l)), lineas(r));
   // Si ninguno tiene movimientos, lo dice («sin dato») y no pasa de doce intentos.
   w = clon(); w.instalar(); reportesDeMentira(w);
   w.kardexCon = () => false;
@@ -429,45 +454,106 @@ test('F · el Kárdex busca un producto con ventas: prueba los de los conteos y 
   assert.ok(r.renglones.some((l) => /^s\/d {2}Kárdex: en 12 intentos \(producto y almacén\) ninguno tuvo movimientos/.test(l)), lineas(r));
 });
 
+// ── La prueba G ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('G · el Expediente, con quien no ve montos y con quien sí: sin la lista de ventas con merma ni su cuenta', () => {
+  // Sola, sin que la F haya anotado nada: toma un producto de los conteos, en el almacén de PRB1.
+  let w = clon(); w.instalar(); reportesDeMentira(w);
+  w.pedir('pedido-g', ['G']); w.vuelta();
+  let res = w.resultados()[0], r = res.r;
+  assert.deepStrictEqual([r.prueba, r.mal, r.sin_dato, r.bien], ['G', 0, 0, 7], lineas(r));
+  assert.deepStrictEqual(w.expedientePedidos, [[PRODUCTOS[5], '101', true], [PRODUCTOS[5], '101', true]], 'un Expediente de 30 días, primero con quien no ve montos');
+  assert.ok(r.renglones.some((l) => /Expediente de 30 días \(un producto de los conteos\)/.test(l)) && r.renglones.some((l) => /Expediente: 2 ventas con merma en 30 días/.test(l)), lineas(r));
+  assert.ok(!/BAJO COSTO|BAJO MÍNIMO|0010020100|"F1"/.test(res.texto), 'el resultado trae datos del reporte');
+  assert.deepStrictEqual([w.sesiones(), w.mios()], [[], []], 'ni sesiones vivas ni conteos creados');
+  // Después de la F: el producto que la F vio vendido bajo el mínimo, en la sucursal de esa venta.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  w.pedir('p', ['F', 'G']); w.vuelta();
+  res = w.resultados();
+  assert.deepStrictEqual(res.map((x) => [x.r.prueba, x.r.mal, x.r.sin_dato]), [['F', 0, 0], ['G', 0, 0]], res.map((x) => lineas(x.r)).join('\n'));
+  assert.deepStrictEqual(w.expedientePedidos.map((p) => [p[0], p[1]]), [[PRODUCTOS[0], '202'], [PRODUCTOS[0], '202']], 'la segunda venta de mentira no trae sucursal: no se anota');
+  assert.ok(res[1].r.renglones.some((l) => /un producto vendido con merma esta semana/.test(l)), lineas(res[1].r));
+  assert.ok(!res.some((x) => /autoprueba_merma|0010020100/.test(x.texto)), 'lo anotado no sale a Drive');
+});
+
+test('G · dice MAL si a quien no ve montos le llega la lista o la cuenta, y «sin dato» si el producto no tuvo ventas con merma', () => {
+  // El filtro de montos no filtra nada.
+  let w = clon(); w.instalar(); reportesDeMentira(w);
+  w.c._stripMoney_ = (res) => res;
+  w.pedir('p', ['G']); w.vuelta();
+  let r = w.resultados()[0].r;
+  assert.strictEqual(r.mal, 3, lineas(r));
+  assert.ok(r.renglones.some((l) => /^MAL {2}Expediente: a quien no ve montos no le llega la lista de ventas con merma \(le llegan 2\)/.test(l)), lineas(r));
+  assert.ok(r.renglones.some((l) => /^MAL {2}Expediente: a quien no ve montos tampoco le llega su cuenta/.test(l)), lineas(r));
+  assert.ok(r.renglones.some((l) => /^MAL {2}Expediente: ni los RD\$ del resumen del cerco \(le llegan 2\)/.test(l)), lineas(r));
+  // Un producto sin ventas con merma: lo que se puede comprobar se comprueba, y lo demás se dice.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  w.sinVentasConMerma = true;
+  w.pedir('p', ['G']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.deepStrictEqual([r.mal, r.sin_dato, r.bien], [0, 1, 7], lineas(r));
+  assert.ok(r.renglones.some((l) => /^s\/d {2}Expediente: ese producto no tuvo ventas con merma en 30 días/.test(l)), lineas(r));
+  // Un Expediente que falla lo dice sin copiar la dirección; uno sin cerco (el código no existe) no dice nada.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  w.c.getReporteExpediente_ = () => { throw new Error('Error Expediente: timeout en http://10.1.2.3:8080/x'); };
+  w.pedir('p', ['G']); w.vuelta();
+  let x = w.resultados()[0];
+  assert.ok(x.r.mal === 1 && x.r.renglones.some((l) => /^MAL {2}Expediente: no contestó → /.test(l)) && !/10\.1\.2\.3|http:/.test(x.texto), lineas(x.r));
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  w.c.getReporteExpediente_ = () => ({ kpis: {}, data: [], avisos: ['El artículo no existe en el catálogo del ERP.'] });
+  w.pedir('p', ['G']); w.vuelta();
+  x = w.resultados()[0];
+  assert.deepStrictEqual([x.r.mal, x.r.sin_dato], [0, 1], lineas(x.r));
+  // Sin tiempo para pedirlo dos veces: lo dice («sin dato»), no MAL.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  w.gas.correr('AUTOPRUEBA_TOPE_MS = 0');
+  w.pedir('p', ['G']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.deepStrictEqual([r.mal, r.sin_dato, w.expedientePedidos.length], [0, 1, 1], lineas(r));
+});
+
 // ── El reloj: código nuevo, pedidos y pruebas que no terminan ───────────────────────────────────────────────────────
 
 test('con código nuevo (un sello distinto) corre todas las pruebas una vez; con el mismo sello no repite', () => {
   const w = clon();
   w.instalar();
   reportesDeMentira(w);
-  w.gas.correr("AUTOPRUEBA_SELLO = 'subida-1'");
+  w.gas.correr("WMS_SELLO = 'subida-1'");
   assert.strictEqual(w.vuelta(), 'Probado.');
   let res = w.resultados();
-  assert.deepStrictEqual(res.map((x) => [x.r.prueba, x.r.sello, x.r.pedido, x.r.mal]), [['E', 'subida-1', '', 0], ['F', 'subida-1', '', 0]], res.map((x) => lineas(x.r)).join('\n'));
+  assert.deepStrictEqual(res.map((x) => [x.r.prueba, x.r.sello, x.r.pedido, x.r.mal]), [['E', 'subida-1', '', 0], ['F', 'subida-1', '', 0], ['G', 'subida-1', '', 0]], res.map((x) => lineas(x.r)).join('\n'));
   assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, 'subida-1');
   assert.strictEqual(w.vuelta(), 'Nada que probar.');
-  assert.strictEqual(w.resultados().length, 2);
+  assert.strictEqual(w.resultados().length, 3);
   // Un pedido, con el mismo código: corre lo pedido y no cambia el sello probado.
   w.gas.adelantar(2 * 60 * 1000);
   w.pedir('otra-vez', ['F', 'F', 'NO-EXISTE']);
   w.vuelta();
   res = w.resultados();
-  assert.deepStrictEqual(res.slice(2).map((x) => [x.r.prueba, x.r.pedido]), [['F', 'otra-vez']]);
+  assert.deepStrictEqual(res.slice(3).map((x) => [x.r.prueba, x.r.pedido]), [['F', 'otra-vez']]);
   // Otra subida: todas otra vez.
   w.gas.adelantar(2 * 60 * 1000);
-  w.gas.correr("AUTOPRUEBA_SELLO = 'subida-2'");
+  w.gas.correr("WMS_SELLO = 'subida-2'");
   w.vuelta();
-  assert.deepStrictEqual(w.resultados().slice(3).map((x) => [x.r.prueba, x.r.sello]), [['E', 'subida-2'], ['F', 'subida-2']]);
+  assert.deepStrictEqual(w.resultados().slice(4).map((x) => [x.r.prueba, x.r.sello]), [['E', 'subida-2'], ['F', 'subida-2'], ['G', 'subida-2']]);
 });
 
 test('una prueba larga deja la que sigue para la otra vuelta; y si otra vuelta sigue corriendo, esta no entra', () => {
   const w = clon();
   w.instalar();
   reportesDeMentira(w);
-  w.gas.correr("AUTOPRUEBA_SELLO = 'subida-1'; AUTOPRUEBA_SEGUIR_MS = -1;");      // toda prueba «tardó demasiado»
+  w.gas.correr("WMS_SELLO = 'subida-1'; AUTOPRUEBA_SEGUIR_MS = -1;");      // toda prueba «tardó demasiado»
   w.vuelta();
   assert.deepStrictEqual(w.resultados().map((x) => x.r.prueba), ['E']);
-  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).pendientes, ['F']);
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).pendientes, ['F', 'G']);
   w.gas.cache.set('autoprueba_corriendo', '1');
   assert.strictEqual(w.vuelta(), 'Otra vuelta sigue corriendo.');
   w.gas.cache.delete('autoprueba_corriendo');
   w.vuelta();
   assert.deepStrictEqual(w.resultados().map((x) => x.r.prueba), ['E', 'F']);
+  assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, '', 'falta una: este código todavía no quedó probado');
+  w.vuelta();
+  assert.deepStrictEqual(w.resultados().map((x) => x.r.prueba), ['E', 'F', 'G']);
   assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, 'subida-1');
 });
 
@@ -501,7 +587,7 @@ test('el guion de esta PC (autoprueba.js) conoce las mismas pruebas que trae el 
   const delClon = Object.keys(w.c._autopruebaPruebas_());
   const m = /const PRUEBAS = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(__dirname, 'autoprueba.js'), 'utf8'));
   assert.deepStrictEqual(m[1].split(',').map((x) => x.trim().replace(/'/g, '')), delClon);
-  assert.match(fs.readFileSync(path.resolve(__dirname, '..', '.gitignore'), 'utf8'), /^WMS - CLON\/Autoprueba_Sello\.js$/m);
+  assert.match(fs.readFileSync(path.resolve(__dirname, '..', '.gitignore'), 'utf8'), /^WMS - CLON\/WMS_Sello\.js$/m);
   // Sin sello (una subida que no lo trajo) el reloj solo atiende pedidos.
   assert.strictEqual(w.c._autopruebaSello_(), '');
 });
@@ -536,6 +622,6 @@ test('el menú del libro ofrece la autoprueba solo donde está su archivo', () =
     return puestos;
   };
   assert.ok(armar(SERVIDOR).includes('autopruebaMenu'));
-  const sin = armar(SERVIDOR.filter((a) => a !== 'Autoprueba_Clon.js' && a !== 'Autoprueba_Sello.js'));
+  const sin = armar(SERVIDOR.filter((a) => a !== 'Autoprueba_Clon.js'));          // el sello (WMS_Sello.js) sí viaja: lo lee «Mantenimiento»
   assert.ok(!sin.includes('autopruebaMenu') && sin.includes('menuRelojMando') && sin.includes('prepararClon'));
 });

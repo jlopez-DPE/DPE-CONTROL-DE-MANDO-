@@ -127,7 +127,8 @@ Si tú también las tocas, hay que subir en orden (sección F).
 - `View_Usuarios.html` y `JS_Usuarios.html`: el campo `usu-v-nivel`.
 
 No toqué `instalarTriggers` (`Controller_Automation.js:211`). El disparador del Centro de mando tiene su propio instalador
-(`_mandoInstalarDisparador_`, que el Admin llama desde «Mantenimiento», con `mandoAdmin`).
+(`_mandoInstalarDisparador_`). Desde el 01/12/2026 ya no se llama desde «Mantenimiento»: solo desde el menú del libro
+(punto 4 de la sección G).
 
 ## C. Archivos que tocamos los dos
 
@@ -156,7 +157,7 @@ y las clases de estilo `md-…`.
 | Función | Qué hace | Cómo se cuida |
 |---|---|---|
 | `mandoPortada(token, vista, edificio)` | Devuelve la portada del usuario de la sesión. Solo lee | Sin token válido no devuelve nada. Relee `WMS_Usuarios`: usuario activo, almacenes y nivel. `vista` solo se le respeta al Admin; `edificio`, solo si es de los suyos. A los niveles 1 a 3 no les manda montos ni topes |
-| `mandoAdmin(token, accion)` | Estado del cargador, «cargar ahora», instalar o quitar el disparador, las cifras para el cotejo y una llamada vacía para medir | Solo los usuarios 1 y 2 con rol ADMIN. A los demás no les devuelve nada |
+| `mandoAdmin(token, accion)` | Estado del cargador (con la última vuelta del reloj y la versión que corre), «cargar ahora», quitar el reloj, las cifras para el cotejo y una llamada vacía para medir. No instala el reloj | Solo los usuarios 1 y 2 con rol ADMIN. A los demás no les devuelve nada |
 | `mandoCargarPublicacion(e)` | La función del disparador: carga el archivo del cierre | Solo corre si la llama su propio disparador: lo reconoce por la lista de disparadores del proyecto (`e.triggerUid`) o, donde no se puede listar (el original), por el sobre del disparo. Llamada desde el navegador no hace nada |
 
 El día que exista `_sesion_`, las dos primeras cambian su primera línea para usarla. La tercera es la guardia de
@@ -285,10 +286,10 @@ dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al 
 2. Apuntar el cierre a esa carpeta (`MANDO_SALIDA` en el `.env`; admite dos carpetas separadas por `;`).
 3. Crear el disparador **en el editor de Apps Script**: Activadores, función `mandoCargarPublicacion`, según tiempo,
    temporizador de minutos, cada 5 minutos. El original no deja crearlo desde el WMS: declara sus permisos a mano y no
-   trae el de los disparadores (el botón «Instalar el disparador» lo dice y no hace nada). Después, entrar como Admin y
-   abrir «Mantenimiento» (abajo, cerrada) y mirar que diga «corrió a las…». Si a los diez minutos sigue en «todavía no ha corrido», el cargador
-   no reconoció a su disparador: se quita y se avisa. En el clon esa señal se comprueba antes («Señal del disparador:
-   correcta»).
+   trae el de los disparadores. Después, entrar como Admin y abrir «Mantenimiento» (abajo, cerrada) y mirar «Última
+   vuelta del reloj: a las…» y «Versión que corre el reloj: … la misma de esta página». Si a los diez minutos sigue en
+   «todavía no ha corrido», el cargador no reconoció a su disparador: se quita y se avisa. En el clon esa señal se
+   comprueba antes («Señal del reloj: correcta»).
 4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
 
 **3. Lo que NO viaja en el paquete del original:**
@@ -305,8 +306,12 @@ dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al 
 
 - **La autoprueba del clon** (decisión de la dirección del 01/12/2026; `planificacion/fase-0/autoprueba.md`): el clon
   se prueba solo, con un reloj propio. Es solo del clon.
-  - No viajan `Autoprueba_Clon.js` ni `Autoprueba_Sello.js` (este ni siquiera está en git).
-  - **Al armar el paquete del original, comprobar que no viaja nada suyo:** ni esos dos archivos, ni `autopruebaMenu`,
+  - No viaja `Autoprueba_Clon.js`.
+  - **El sello SÍ viaja** desde el 01/12/2026: `WMS_Sello.js` (`var WMS_SELLO`, la fecha y la hora de la subida; no
+    está en git, lo escribe `node pruebas_wms/autoprueba.js sellar`). Lo lee «Mantenimiento» para decir qué versión
+    corre el reloj. **Al subir al original hay que sellar antes;** si no, «Mantenimiento» dice «esta subida no trajo
+    sello» y no puede comparar.
+  - **Al armar el paquete del original, comprobar que no viaja nada suyo:** ni ese archivo, ni `autopruebaMenu`,
     ni un reloj `autopruebaReloj_`, ni las propiedades `AUTOPRUEBA_*`, ni los usuarios PRB1 a PRB3 con sus pantallas.
   - Aunque viajara, se niega a correr: compara la huella del libro con la del clon.
 
@@ -318,8 +323,16 @@ dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al 
     del clon decía «Versión 127».
   - En el clon, el menú del libro trae «Reinstalar el reloj del Centro de mando» (`menuRelojMando`, en `WMS_Setup.js`,
     que no viaja). El original no deja crear relojes por código: allí se crea a mano en el editor, en «Activadores».
-  - **Pendiente de decidir:** el botón «instalar» de «Mantenimiento» (`mandoAdmin`, acción `instalar`) crea el reloj
-    desde el web app, pegado a la versión. Con esta regla sobra o tiene que decir que se hace desde el libro.
+  - **Decidido el 01/12/2026** (respuesta al informe de las 3:50 p. m.): «El botón "instalar" de "Mantenimiento": se
+    quita. Los relojes se instalan desde el menú del libro. En su lugar, Mantenimiento enseña cuándo corrió el reloj
+    por última vez y qué versión corre.» Hecho en la versión 140 del clon:
+    - `mandoAdmin` ya no tiene la acción `instalar` y la página no trae ese botón. «Quitar el reloj» sigue, cuando hay
+      uno instalado (sirve para pararlo; volver a ponerlo es del menú del libro).
+    - Cada subida trae un sello (`WMS_Sello.js`). El reloj anota el suyo en cada vuelta (`MANDO_DISPARO.sello`) y
+      «Mantenimiento» lo compara con el de la página: «la misma de esta página», «más vieja: se reinstala desde el
+      menú del libro», «más nueva: hay código subido sin publicar» o «una anterior» (un reloj de antes de los sellos).
+    - **En el original** hace falta una entrada en el menú de SU libro que llame a `_mandoInstalarDisparador_`
+      (`menuRelojMando` está en `WMS_Setup.js`, que no viaja) o crearlo a mano en el editor.
 - **El código se sube y se publica en el mismo momento.** Un reloj en «Encabezado» corre lo subido aunque no esté
   publicado: entre subir y publicar, los relojes correrían código que las pantallas todavía no tienen.
   - En el clon ese rato existe a propósito: es cuando corre la autoprueba, antes de publicar.

@@ -72,6 +72,8 @@ function archivo(horaMs, mas) {
   }, (mas && mas.cabecera) || {});
 }
 
+const SELLO = '2026-11-25 09:40:00 abc1234';      // el sello de la subida de mentira: de cuándo es el código que corre
+
 function wms(o) {
   o = o || {};
   const gas = crearGas({ archivos: ['Config.js', 'Auth.js', 'Controller_Usuarios.js', 'Controller_Exportador.js', 'Controller_Mando.js'] });
@@ -89,6 +91,7 @@ function wms(o) {
   gas.reloj = () => w.ahora;
   gas.ctx.__ahora = () => w.ahora;
   gas.correr('_accesoAhora_ = function () { return __ahora(); };');
+  gas.correr("WMS_SELLO = '" + SELLO + "'");            // lo que en el WMS de verdad trae WMS_Sello.js
   const cache = gas.ctx.CacheService.getScriptCache();
   hoja.v.slice(1).forEach((f) => cache.put('wms_tok_t' + f[0], JSON.stringify({ id: String(f[0]), verMoneda: true, verIA: false, almacenes: [] }), 21600));
   const raiz = new gas.drive.Carpeta('WMS instantaneas', null);
@@ -222,7 +225,8 @@ test('la función del disparador solo carga si la llama su disparador', () => {
   const c = w.c('mandoAdmin', 't1', 'estado').cargador;
   assert.deepStrictEqual([c.disparadores, c.disparo, c.hace_min, c.sobre, c.senal, c.cada_min], [1, '2026-11-25 11:03:00', 17, 'object:FULL', true, 5],
     'queda anotado cuándo corrió, cómo venía su sobre y que la segunda manera de reconocerlo (la del original) también lo habría dejado pasar');
-  assert.deepStrictEqual(JSON.parse(w.gas.props.get('MANDO_DISPARO')), { ms: T0 + 3 * MIN, sobre: 'object:FULL', vale: true, lista: true }, 'las dos maneras, anotadas en cada disparo');
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('MANDO_DISPARO')), { ms: T0 + 3 * MIN, sobre: 'object:FULL', vale: true, lista: true, sello: SELLO }, 'las dos maneras y el sello del código, anotados en cada disparo');
+  assert.deepStrictEqual([c.reloj_sello, c.pagina_sello], [SELLO, SELLO], 'el reloj corre el mismo código que la página');
   // Un disparador de verdad cuyo sobre llegara distinto: aquí pasa por la lista, pero la señal avisa que en el original no pasaría.
   w.ahora = T0 + 25 * MIN;
   w.gas.ctx.mandoCargarPublicacion({ triggerUid: w.gas.disparadores[0].uid, authMode: 'FULL' });
@@ -245,13 +249,44 @@ test('en un proyecto sin permiso de disparadores (el original), el cargador corr
   assert.strictEqual(w.gas.props.get('MANDO_DISPARO'), undefined, 'ni dejó nada anotado');
   assert.match(w.gas.ctx.mandoCargarPublicacion({ triggerUid: 'el-que-sea', authMode: FULL, 'day-of-month': 25 }), /Cargada la revisión/, 'con el sobre de un disparador de verdad, sí');
   assert.strictEqual(w.filas('WMS_Alertas').length, 12);
-  const r = w.c('mandoAdmin', 't1', 'instalar');
-  assert.deepStrictEqual([r.ok, r.cargador.disparadores, r.cargador.disparo !== '', r.cargador.senal], [false, -1, true, true], 'no puede instalarlo ni contarlo, pero sí decir que ya corrió y que su señal llegó bien');
+  const r = w.c('mandoAdmin', 't1', 'quitar');
+  assert.deepStrictEqual([r.ok, r.cargador.disparadores, r.cargador.disparo !== '', r.cargador.senal, r.cargador.reloj_sello], [false, -1, true, true, SELLO],
+    'no puede quitarlo ni contarlo, pero sí decir que ya corrió, con qué código y que su señal llegó bien');
   assert.deepStrictEqual(JSON.parse(w.gas.props.get('MANDO_DISPARO')).lista, null, 'aquí la lista no se pudo mirar: pasó por el sobre');
-  assert.match(r.texto, /no deja crear ni quitar disparadores desde el WMS\. Se hace en el editor: Activadores, función mandoCargarPublicacion, según tiempo, temporizador de minutos, cada 5 minutos/);
-  assert.match(w.c('mandoAdmin', 't1', 'quitar').texto, /Se hace en el editor/);
+  assert.match(r.texto, /no deja quitar relojes desde el WMS\. Se hace en el editor: Activadores, función mandoCargarPublicacion/);
   assert.strictEqual(w.c('mandoAdmin', 't1', 'cargar').ok, true, '«Cargar ahora» sigue sirviendo');
   assert.strictEqual(w.portada('t30').ok, true, 'y las portadas, también');
+});
+
+test('«Mantenimiento» no instala el reloj, y dice qué versión corre: la de la página, una más vieja o una sin sello', () => {
+  const w = wms({ cargado: false });
+  w.dejar(archivo(T0 - 10 * MIN));
+  // Dirección, 01/12/2026: «El botón "instalar" de "Mantenimiento": se quita. Los relojes se instalan desde el menú del libro.»
+  const no = w.c('mandoAdmin', 't1', 'instalar');
+  assert.deepStrictEqual([no.ok, no.texto, w.gas.disparadores.length], [false, 'No conozco esa acción.', 0], 'desde el navegador ya no se crea ningún reloj');
+  let c = w.c('mandoAdmin', 't1', 'estado').cargador;
+  assert.deepStrictEqual([c.disparo, c.reloj_sello, c.pagina_sello], ['', '', SELLO], 'sin haber corrido todavía, solo se sabe el sello de la página');
+  // El reloj instalado desde el libro corre el código del editor: recién publicado, el mismo de la página.
+  w.gas.ctx._mandoInstalarDisparador_();
+  const sobre = () => ({ triggerUid: w.gas.disparadores[0].uid, authMode: w.gas.ctx.ScriptApp.AuthMode.FULL });
+  w.gas.ctx.mandoCargarPublicacion(sobre());
+  c = w.c('mandoAdmin', 't1', 'estado').cargador;
+  assert.deepStrictEqual([c.reloj_sello, c.pagina_sello], [SELLO, SELLO]);
+  // Se publica una versión nueva y el reloj sigue amarrado a la de antes: los sellos ya no coinciden.
+  w.gas.correr("WMS_SELLO = '2026-11-26 08:00:00 def5678'");
+  c = w.c('mandoAdmin', 't1', 'estado').cargador;
+  assert.deepStrictEqual([c.reloj_sello, c.pagina_sello], [SELLO, '2026-11-26 08:00:00 def5678']);
+  // Un reloj de una versión de antes de los sellos no anota ninguno.
+  w.gas.props.set('MANDO_DISPARO', JSON.stringify({ ms: T0, sobre: 'object:FULL', vale: true, lista: true }));
+  assert.strictEqual(w.c('mandoAdmin', 't1', 'estado').cargador.reloj_sello, '');
+  // Y una subida que no trajo sello no inventa uno.
+  w.gas.correr('WMS_SELLO = undefined');
+  w.gas.ctx.mandoCargarPublicacion(sobre());
+  c = w.c('mandoAdmin', 't1', 'estado').cargador;
+  assert.deepStrictEqual([c.reloj_sello, c.pagina_sello, JSON.parse(w.gas.props.get('MANDO_DISPARO')).sello], ['', '', '']);
+  // Quitarlo sigue pudiéndose (para pararlo); volver a ponerlo es cosa del menú del libro.
+  assert.match(w.c('mandoAdmin', 't1', 'quitar').texto, /retirados: 1\. Para volver a ponerlo: el menú del libro\./);
+  assert.strictEqual(w.gas.disparadores.length, 0);
 });
 
 test('WMS_KPI_Diario: la foto de hoy se reescribe; los indicadores por edificio de los días anteriores quedan de historia', () => {
@@ -542,11 +577,13 @@ test('las cifras para el cotejo: las cuentas de las cinco portadas, sin casos ni
   for (const tok of ['t30', 't60', 't5', undefined]) assert.strictEqual(v.c('mandoAdmin', tok, 'eco'), null, 'y sin sesión de Admin no contesta');
 });
 
-test('el Admin cuida el cargador desde «Mantenimiento»: cargar ahora, instalar y quitar el disparador', () => {
+test('el Admin cuida el cargador desde «Mantenimiento»: cargar ahora y quitar el reloj; instalarlo, no (es del menú del libro)', () => {
   const w = wms({ cargado: false });
   w.dejar(archivo(T0 - 10 * MIN));
   assert.match(w.c('mandoAdmin', 't1', 'cargar').texto, /Cargada la revisión/);
-  assert.strictEqual(w.c('mandoAdmin', 't1', 'instalar').cargador.disparadores, 1);
+  assert.deepStrictEqual([w.c('mandoAdmin', 't1', 'instalar').ok, w.gas.disparadores.length], [false, 0], 'desde «Mantenimiento» ya no se instala');
+  w.gas.ctx._mandoInstalarDisparador_();                                   // lo que hace el menú del libro
+  assert.strictEqual(w.c('mandoAdmin', 't1', 'estado').cargador.disparadores, 1);
   assert.strictEqual(w.c('mandoAdmin', 't1', 'quitar').cargador.disparadores, 0);
   assert.deepStrictEqual(w.c('mandoAdmin', 't1', 'borrar-todo').ok, false);
 });

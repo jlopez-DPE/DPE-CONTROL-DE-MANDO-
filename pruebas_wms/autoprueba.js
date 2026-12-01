@@ -3,9 +3,9 @@
 // La autoprueba corre DENTRO del clon, con su reloj. Desde aquí solo se le deja un sello o un pedido y se lee lo que
 // contesta, todo por la carpeta de Drive que esta PC sincroniza (la misma de la copia de cada noche). Nada sale a internet.
 //
-//   node pruebas_wms/autoprueba.js sellar              escribe Autoprueba_Sello.js: con ese sello, la subida se prueba sola
+//   node pruebas_wms/autoprueba.js sellar              escribe WMS_Sello.js: con ese sello, la subida se prueba sola
 //   node pruebas_wms/autoprueba.js pedir E F           deja un pedido (sin subir código): corre esas pruebas
-//   node pruebas_wms/autoprueba.js esperar             espera los resultados del sello de Autoprueba_Sello.js
+//   node pruebas_wms/autoprueba.js esperar             espera los resultados del sello de WMS_Sello.js
 //   node pruebas_wms/autoprueba.js esperar --pedido X  espera los resultados de ese pedido
 //   node pruebas_wms/autoprueba.js ver                 los resultados más nuevos que haya
 //
@@ -18,10 +18,11 @@ const { execFileSync } = require('node:child_process');
 
 const RAIZ = path.resolve(__dirname, '..');
 const CLON = path.join(RAIZ, 'WMS - CLON');
-const SELLO = path.join(CLON, 'Autoprueba_Sello.js');
+const SELLO = path.join(CLON, 'WMS_Sello.js');
+const SELLO_VIEJO = path.join(CLON, 'Autoprueba_Sello.js');      // hasta el 01/12/2026 el sello era solo de la autoprueba
 // La misma carpeta que lee el cierre (cierre_semanal/cargar.py): la variable WMS_INSTANTANEAS, o la de siempre.
 const CARPETA = path.join(process.env.WMS_INSTANTANEAS || 'G:\\Mi unidad\\WMS instantaneas', 'autoprueba');
-const PRUEBAS = ['E', 'F'];              // las que trae Autoprueba_Clon.js (_autopruebaPruebas_)
+const PRUEBAS = ['E', 'F', 'G'];         // las que trae Autoprueba_Clon.js (_autopruebaPruebas_)
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const p2 = (n) => String(n).padStart(2, '0');
 
@@ -32,7 +33,7 @@ function ahora() {
 
 function selloEscrito() {
   if (!fs.existsSync(SELLO)) return '';
-  const m = /AUTOPRUEBA_SELLO\s*=\s*'([^']*)'/.exec(fs.readFileSync(SELLO, 'utf8'));
+  const m = /WMS_SELLO\s*=\s*'([^']*)'/.exec(fs.readFileSync(SELLO, 'utf8'));
   return m ? m[1] : '';
 }
 
@@ -44,9 +45,11 @@ function sellar() {
     if (execFileSync('git', ['status', '--porcelain', '--', 'WMS - CLON'], { cwd: RAIZ, encoding: 'utf8' }).trim()) version += '+';
   } catch (e) { /* sin git, el sello lleva solo la hora */ }
   const sello = ahora() + ' ' + version;
-  fs.writeFileSync(SELLO, '// Lo escribe pruebas_wms/autoprueba.js antes de cada subida al clon. No va en git: cambia en cada subida.\n' +
-    '// Con un sello distinto del último que probó, la autoprueba del clon corre todas sus pruebas sobre este código.\n' +
-    "var AUTOPRUEBA_SELLO = '" + sello + "';\n");
+  fs.writeFileSync(SELLO, '// Lo escribe pruebas_wms/autoprueba.js antes de cada subida. No va en git: cambia en cada subida.\n' +
+    '// Dice de cuándo es este código: «Mantenimiento» (Centro de mando) lo enseña como la versión que corre su reloj, y con un\n' +
+    '// sello distinto del último que probó, la autoprueba del clon corre todas sus pruebas sobre este código.\n' +
+    "var WMS_SELLO = '" + sello + "';\n");
+  if (fs.existsSync(SELLO_VIEJO)) fs.unlinkSync(SELLO_VIEJO);     // el de antes: si se quedara, subiría al clon un archivo que ya nadie lee
   console.log('sello: ' + sello);
   return sello;
 }
@@ -81,7 +84,7 @@ async function esperar(args) {
   const i = args.indexOf('--pedido'), j = args.indexOf('--minutos');
   const pedido = i >= 0 ? String(args[i + 1] || '') : '', minutos = j >= 0 ? Number(args[j + 1]) || 25 : 25;
   const sello = pedido ? '' : selloEscrito();
-  if (!pedido && !sello) { console.error('No hay sello (Autoprueba_Sello.js) ni --pedido: no sé qué esperar.'); process.exit(1); }
+  if (!pedido && !sello) { console.error('No hay sello (WMS_Sello.js) ni --pedido: no sé qué esperar.'); process.exit(1); }
   const k = args.indexOf('--pruebas');
   const quiero = k >= 0 ? String(args[k + 1] || '').split(',').filter(Boolean) : PRUEBAS.slice();
   console.log('espero ' + (pedido ? 'el pedido ' + pedido : 'el sello «' + sello + '»') + ' · pruebas: ' + quiero.join(', ') + ' · hasta ' + minutos + ' minutos · ' + ahora());

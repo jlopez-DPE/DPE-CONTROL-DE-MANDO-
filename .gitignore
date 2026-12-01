@@ -86,5 +86,7 @@ Handoff_CentroMando_WMS/
 # guiones con que se generaron. Se queda en la PC.
 entregas/
 
-# El sello de cada subida al clon, para la autoprueba (lo escribe quien sube; cambia en cada subida).
+# El sello de cada subida (lo escribe quien sube; cambia en cada subida). Dice de cuándo es el código: lo leen la
+# autoprueba del clon y «Mantenimiento» del Centro de mando. Hasta el 01/12/2026 se llamaba Autoprueba_Sello.js.
+WMS - CLON/WMS_Sello.js
 WMS - CLON/Autoprueba_Sello.js

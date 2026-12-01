@@ -43,8 +43,11 @@
  *
  * EL CUIDADO DEL CARGADOR
  *
- *   mandoAdmin (solo el Admin): el estado, cargar ahora e instalar o quitar el disparador. En la pantalla va abajo, en la
+ *   mandoAdmin (solo el Admin): el estado, cargar ahora y quitar el reloj (el disparador). En la pantalla va abajo, en la
  *   sección «Mantenimiento», cerrada; la portada no lo pide: se consulta al abrir esa sección.
+ *   El reloj NO se instala desde la pantalla (dirección, 01/12/2026): uno creado desde el web app queda amarrado a la
+ *   versión publicada ese día. Se instala desde el menú del libro. «Mantenimiento» enseña cuándo corrió por última vez
+ *   y qué versión corre: cada subida trae un sello (WMS_Sello.js) y el reloj anota el suyo en cada vuelta.
  *
  * LAS FUNCIONES QUE TERMINAN EN «_» NO SE PUEDEN LLAMAR DESDE EL NAVEGADOR.
  * ============================================================================
@@ -55,7 +58,7 @@ var MANDO_ARCHIVO = 'centro_mando.json';
 var MANDO_SUBCARPETA = 'centro_mando';
 var MANDO_PROP_CARPETA = 'MANDO_FOLDER_ID';
 var MANDO_PROP_ESTADO = 'MANDO_ESTADO';
-var MANDO_PROP_DISPARO = 'MANDO_DISPARO';   // cuándo corrió el disparador por última vez (aparte del estado: lo escribe otra ejecución)
+var MANDO_PROP_DISPARO = 'MANDO_DISPARO';   // cuándo corrió el disparador por última vez y con qué código (aparte del estado: lo escribe otra ejecución)
 var MANDO_HOJA_CASOS = 'WMS_Alertas';
 var MANDO_HOJA_KPI = 'WMS_KPI_Diario';
 var MANDO_VIEJO_MIN = 60;          // con el dato más viejo que esto, la portada avisa
@@ -362,10 +365,17 @@ function mandoCargarPublicacion(e) {
   if (!g.pasa) return null;
   try {
     PropertiesService.getScriptProperties().setProperty(MANDO_PROP_DISPARO,
-      JSON.stringify({ ms: _accesoAhora_(), sobre: _mandoSobre_(e), vale: g.sobre, lista: g.lista }));
+      JSON.stringify({ ms: _accesoAhora_(), sobre: _mandoSobre_(e), vale: g.sobre, lista: g.lista, sello: _mandoSello_() }));
   } catch (err) { /* anotar el disparo no es motivo para no cargar */ }
   return _mandoCargar_().texto;
 }
+
+/**
+ * El sello del código que está corriendo: «AAAA-MM-DD HH:MM:SS versión», el momento de la subida. Lo escribe quien sube,
+ * en WMS_Sello.js. Vacío si esa subida no lo trajo. El reloj corre el código con que se instaló (el del editor, si se
+ * instaló desde el libro; una versión publicada, si se creó desde el web app): por eso su sello puede no ser el de la página.
+ */
+function _mandoSello_() { return (typeof WMS_SELLO === 'string') ? WMS_SELLO.substring(0, 40) : ''; }
 
 function _mandoDisparadores_() {
   return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === MANDO_DISPARADOR; });
@@ -381,7 +391,7 @@ function _mandoInstalarDisparador_() {
 function _mandoQuitarDisparador_() {
   var l = _mandoDisparadores_();
   l.forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  return 'Disparadores del Centro de mando retirados: ' + l.length + '.';
+  return 'Relojes del Centro de mando retirados: ' + l.length + '. Para volver a ponerlo: el menú del libro.';
 }
 
 /** Cómo está el cargador, sin direcciones ni números de carpeta. */
@@ -394,6 +404,9 @@ function _mandoDiagnostico_() {
   return { carpeta: carpeta, disparadores: disparadores, cargado_ms: e.cargado_ms || 0, hora: e.hora || '', casos: e.casos || 0, falla: e.falla || '', falla_ms: e.falla_ms || 0,
     disparo_ms: ms, disparo: ms ? Utilities.formatDate(new Date(ms), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : '', hace_min: ms ? Math.round((_accesoAhora_() - ms) / 60000) : null,
     sobre: d && d.sobre ? String(d.sobre).substring(0, 40) : '',
+    // Qué código corrió el reloj en su última vuelta y cuál corre esta página (dirección, 01/12/2026: «Mantenimiento enseña
+    // cuándo corrió el reloj por última vez y qué versión corre»). Un reloj de antes de esta función no anota sello.
+    reloj_sello: ms && d.sello ? String(d.sello).substring(0, 40) : '', pagina_sello: _mandoSello_(),
     // La señal del disparador: qué dijo la segunda manera de la guardia la última vez que corrió (null si todavía no ha corrido).
     senal: !ms ? null : (d.vale === true || (d.vale === undefined && d.sobre === 'object:FULL')),
     cada_min: MANDO_CADA_MIN };
@@ -741,7 +754,8 @@ function _mandoCifras_() {
 }
 
 /**
- * El cuidado del cargador, solo para el Admin: 'estado', 'cargar' (ahora mismo), 'instalar' o 'quitar' (el disparador),
+ * El cuidado del cargador, solo para el Admin: 'estado', 'cargar' (ahora mismo), 'quitar' (el reloj; instalarlo es cosa del
+ * menú del libro: dirección, 01/12/2026),
  * 'cifras' (las cuentas de las portadas, para el cotejo con el cierre) y 'eco' (una llamada vacía, para medir). Devuelve
  * {ok, texto, cargador} o null sin sesión de Admin.
  */
@@ -761,15 +775,13 @@ function mandoAdmin(token, accion) {
   }
   try {
     if (accion === 'cargar') texto = _mandoCargar_().texto;
-    else if (accion === 'instalar') texto = _mandoInstalarDisparador_();
     else if (accion === 'quitar') texto = _mandoQuitarDisparador_();
     else if (accion !== 'estado') return { ok: false, texto: 'No conozco esa acción.' };
   } catch (err) {
     var m = String(err && err.message || err);
-    // El WMS original declara sus permisos a mano y no trae el de crear disparadores: ahí se crea desde el menú del editor.
-    if ((accion === 'instalar' || accion === 'quitar') && /permi|authoriz|autoriz/i.test(m)) {
-      m = 'este proyecto no deja crear ni quitar disparadores desde el WMS. Se hace en el editor: Activadores, función ' + MANDO_DISPARADOR +
-        ', según tiempo, temporizador de minutos, cada ' + MANDO_CADA_MIN + ' minutos';
+    // El WMS original declara sus permisos a mano y no trae el de tocar disparadores: ahí el reloj se quita en el editor.
+    if (accion === 'quitar' && /permi|authoriz|autoriz/i.test(m)) {
+      m = 'este proyecto no deja quitar relojes desde el WMS. Se hace en el editor: Activadores, función ' + MANDO_DISPARADOR;
     }
     return { ok: false, texto: 'No se pudo: ' + m.substring(0, 260), cargador: _mandoDiagnostico_() };
   }
