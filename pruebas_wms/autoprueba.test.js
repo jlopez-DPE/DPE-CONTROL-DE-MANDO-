@@ -100,8 +100,9 @@ function reportesDeMentira(w) {
     kpis: { 'Clases': 2, 'Top Clase': 'VASOS' }, data: [{ '01_CLASE': 'VASOS', '02_UNIDADES': 5, '06_PCT_FUGA': 1.5, '10_ENE': 3 }, { '01_CLASE': 'BANDEJAS', '02_UNIDADES': 2, '06_PCT_FUGA': 0.2, '10_ENE': 1 }],
     _monto: { columnas: ['06_PCT_FUGA', '10_ENE'], tarjetas: ['Top Clase'], listas: [] } });
   w.c.getReporteDevolucionesRetro_ = () => ({ kpis: { 'Devoluciones': 1 }, data: [{ '1_SUC': 101, '3_DOC': '55', '7_NETO_DOC': 900 }], _monto: { columnas: ['7_NETO_DOC'], tarjetas: [], listas: [] } });
+  // w.kardexCon: si la prueba lo pone, solo ese producto en ese almacén tiene movimientos; los demás, ninguno.
   w.kardexPedidos = [];
-  w.c.getReporteKardex_ = (f) => (w.kardexPedidos.push([f.sku, String(f.suc)]), { saldoInicial: 10, sku: PRODUCTOS[0], movimientos: [
+  w.c.getReporteKardex_ = (f) => (w.kardexPedidos.push([f.sku, String(f.suc)]), (w.kardexCon && !w.kardexCon(f)) ? { saldoInicial: 0, sku: f.sku, movimientos: [] } : { saldoInicial: 10, sku: PRODUCTOS[0], movimientos: [
     { id: 1, tipo: 'VENTA', salida: 2, saldo: 8, auditVentas: 'ALERTA_ROJO', margenPct: 187.5 },
     { id: 2, tipo: 'VENTA', salida: 1, saldo: 7, auditVentas: 'NORMAL', margenPct: 31.4 },
     { id: 3, tipo: 'COMPRA', entrada: 5, saldo: 12, auditVentas: 'N/A', margenPct: null }] });
@@ -353,9 +354,8 @@ test('F · los tres reportes y el Kárdex, con quien ve montos y con quien no: t
   const res = w.resultados()[0], r = res.r;
   assert.deepStrictEqual([r.prueba, r.mal, r.sin_dato], ['F', 0, 0], lineas(r));
   assert.strictEqual(r.bien, 22, lineas(r));
-  // El Kárdex se pide con el producto de una venta de verdad y con la sucursal de ESA venta (la primera corrida en el clon
-  // lo pidió con la de PRB1 y salió sin movimientos).
-  assert.deepStrictEqual(w.kardexPedidos, [[PRODUCTOS[0], '202'], [PRODUCTOS[0], '202']]);
+  // El primer producto que se prueba (el del último conteo, en el almacén de PRB1) ya tiene ventas: una vez con cada usuario.
+  assert.deepStrictEqual(w.kardexPedidos, [[PRODUCTOS[5], '101'], [PRODUCTOS[5], '101']]);
   assert.ok(!/VASOS|BANDEJAS|BAJO COSTO|187\.5|0010020100/.test(res.texto), 'el resultado trae datos de un reporte');
   assert.deepStrictEqual(w.sesiones(), []);
   assert.deepStrictEqual(w.mios(), [], 'la prueba F no crea conteos');
@@ -398,6 +398,26 @@ test('F · si a la vuelta del reloj ya no le queda tiempo, no empieza un reporte
   const r = w.resultados()[0].r;
   assert.deepStrictEqual([r.mal, r.sin_dato, pedidos], [0, 5, 0], lineas(r));
   assert.ok(r.renglones.filter((l) => /^s\/d {2}.*no dio tiempo en esta vuelta del reloj/.test(l)).length === 5, lineas(r));
+});
+
+test('F · el Kárdex busca un producto con ventas: prueba los de los conteos y los de las ventas, en los cuatro almacenes', () => {
+  // En el clon de verdad, tres corridas seguidas dieron con un producto sin movimientos en ese almacén («sin dato»).
+  let w = clon(); w.instalar(); reportesDeMentira(w);
+  w.kardexCon = (f) => f.sku === PRODUCTOS[0] && String(f.suc) === '102';      // la venta fue en el 202, pero se movió en el libro del 102
+  w.pedir('p', ['F']); w.vuelta();
+  let r = w.resultados()[0].r;
+  assert.deepStrictEqual([r.mal, r.sin_dato, r.bien], [0, 0, 22], lineas(r));
+  const cuatro = (p) => ['101', '102', '202', '203'].map((a) => [p, a]);
+  assert.deepStrictEqual(w.kardexPedidos, [].concat(cuatro(PRODUCTOS[5]), cuatro(PRODUCTOS[4]), [[PRODUCTOS[0], '202'], [PRODUCTOS[0], '101'], [PRODUCTOS[0], '102']], [[PRODUCTOS[0], '102']]),
+    'los dos de los conteos en los cuatro almacenes, después el de la venta empezando por su sucursal; y al final, el otro usuario con el que sirvió');
+  assert.ok(r.renglones.some((l) => /Kárdex: 3 movimientos en 30 días, 2 con margen · encontrado al intento 11/.test(l)), lineas(r));
+  // Si ninguno tiene movimientos, lo dice («sin dato») y no pasa de doce intentos.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  w.kardexCon = () => false;
+  w.pedir('p', ['F']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.deepStrictEqual([r.mal, r.sin_dato, w.kardexPedidos.length], [0, 1, 12], lineas(r));
+  assert.ok(r.renglones.some((l) => /^s\/d {2}Kárdex: en 12 intentos \(producto y almacén\) ninguno tuvo movimientos/.test(l)), lineas(r));
 });
 
 // ── El reloj: código nuevo, pedidos y pruebas que no terminan ───────────────────────────────────────────────────────

@@ -639,7 +639,7 @@ function _autopruebaF_(R) {
     ['Exposición por clase', 'getReporteExposicionClase', { anio: Number(Utilities.formatDate(hoy, SCRIPT_TIMEZONE, 'yyyy')) }, ['06_PCT_FUGA', '10_ENE'], ['Top Clase']],
     ['Devoluciones retrofechadas', 'getReporteDevolucionesRetro', { fechaInicio: hace30, fechaFin: fin }, ['7_NETO_DOC'], []]
   ];
-  var sku = '', sucDeLaVenta = '';
+  var ventas = [];            // productos de ventas de verdad, cada uno con la sucursal de su venta: para el Kárdex
   REPORTES.forEach(function (rep) {
     var titulo = rep[0], columnas = rep[3], tarjetas = rep[4];
     if (!_autopruebaQuedaTiempo_(90000)) { R.nada(titulo + ': no dio tiempo en esta vuelta del reloj'); return; }
@@ -659,27 +659,48 @@ function _autopruebaF_(R) {
       R.ok(estan.every(function (k) { return ka[k] !== '🔒'; }) && estan.every(function (k) { return kb[k] === '🔒'; }),
            titulo + ': sus ' + estan.length + ' tarjetas de monto llevan candado solo para quien no ve montos');
     }
-    // Para el Kárdex: el producto de una venta de verdad, con la sucursal de ESA venta (en otra no tendría movimientos).
-    if (!sku && tiene(fa[0], '04_ARTICULO')) { sku = String(fa[0]['04_ARTICULO']).trim(); sucDeLaVenta = String(fa[0]['02_SUC'] == null ? '' : fa[0]['02_SUC']).trim(); }
+    fa.slice(0, 40).forEach(function (f) {
+      if (ventas.length < 3 && tiene(f, '04_ARTICULO') && !ventas.some(function (v) { return v.sku === String(f['04_ARTICULO']).trim(); })) {
+        ventas.push({ sku: String(f['04_ARTICULO']).trim(), suc: String(f['02_SUC'] == null ? '' : f['02_SUC']).trim() });
+      }
+    });
   });
 
   _autopruebaCalidad_(R, conMontos, sinMontos);
 
-  // El Kárdex de un producto con ventas (el primero del reporte de facturación; si no hubo, uno de los conteos).
-  if (!sku) {
-    var p = _autopruebaProductos_(getWmsSheet_().getSheetByName(SHEET_DETALLE), 1);
-    sku = p.length ? p[0].articuloId : '';
-  }
-  if (!sku) { R.nada('Kárdex: no hay un producto con el que probar'); return; }
-  if (!_autopruebaQuedaTiempo_(60000)) { R.nada('Kárdex: no dio tiempo en esta vuelta del reloj'); return; }
-  var suc = sucDeLaVenta || String((sinMontos.u.almacenes || [])[0] || '101'), filtros = { sku: sku, suc: suc, ini: hace30, fin: fin };
-  var ka = pedir(conMontos, 'getReporteKardex', filtros), kb = pedir(sinMontos, 'getReporteKardex', filtros);
-  if (ka.falla || kb.falla) { R.ok(false, 'Kárdex: no contestó → ' + (ka.falla || kb.falla)); return; }
-  var ma = Array.isArray(ka.r.movimientos) ? ka.r.movimientos : [], mb = Array.isArray(kb.r.movimientos) ? kb.r.movimientos : [];
+  // El Kárdex mira UN producto en UN almacén. Lo que se vendió con un código puede moverse en otro almacén (el 101 y el
+  // 102 son el mismo edificio) o bajo el código del producto principal: se prueban varios productos (los de los conteos,
+  // que son principales, y los de las ventas) en los cuatro almacenes, hasta dar con uno que tenga ventas con margen.
   var conMargen = function (l) { return l.filter(function (m) { return m && m.margenPct !== null && m.margenPct !== undefined; }).length; };
   var conAlerta = function (l) { return l.filter(function (m) { return m && m.auditVentas && m.auditVentas !== 'N/A'; }).length; };
-  R.dato('Kárdex: ' + ma.length + ' movimientos en 30 días · ' + ka.ms + ' ms con montos y ' + kb.ms + ' ms sin ellos');
-  if (!ma.length) { R.nada('Kárdex: el producto no tuvo movimientos, no dice nada'); return; }
+  var movimientos = function (x) { return (x && x.r && Array.isArray(x.r.movimientos)) ? x.r.movimientos : []; };
+  var ALMACENES = ['101', '102', '202', '203'], candidatos = [], vistos = {};
+  var agregar = function (codigo, primero) {
+    codigo = String(codigo == null ? '' : codigo).trim();
+    if (!codigo || vistos[codigo]) return;
+    vistos[codigo] = true;
+    var orden = ALMACENES.indexOf(String(primero)) >= 0 ? [String(primero)].concat(ALMACENES.filter(function (a) { return a !== String(primero); })) : ALMACENES;
+    orden.forEach(function (a) { candidatos.push({ sku: codigo, suc: a }); });
+  };
+  _autopruebaProductos_(getWmsSheet_().getSheetByName(SHEET_DETALLE), 2).forEach(function (p) { agregar(p.articuloId, (sinMontos.u.almacenes || [])[0]); });
+  ventas.forEach(function (v) { agregar(v.sku, v.suc); });
+  if (!candidatos.length) { R.nada('Kárdex: no hay un producto con el que probar'); return; }
+  var elegido = null, ka = null, intentos = 0;
+  for (var c = 0; c < candidatos.length && intentos < 12; c++) {
+    if (!_autopruebaQuedaTiempo_(60000)) break;
+    intentos++;
+    var x = pedir(conMontos, 'getReporteKardex', { sku: candidatos[c].sku, suc: candidatos[c].suc, ini: hace30, fin: fin });
+    if (x.falla) { R.ok(false, 'Kárdex: no contestó → ' + x.falla); return; }
+    var mx = movimientos(x);
+    if (mx.length && (!elegido || conMargen(mx) > conMargen(movimientos(ka)))) { elegido = candidatos[c]; ka = x; }
+    if (conMargen(mx) > 0) break;
+  }
+  if (!intentos) { R.nada('Kárdex: no dio tiempo en esta vuelta del reloj'); return; }
+  if (!elegido) { R.nada('Kárdex: en ' + intentos + ' intentos (producto y almacén) ninguno tuvo movimientos en 30 días, no dice nada'); return; }
+  var kb = pedir(sinMontos, 'getReporteKardex', { sku: elegido.sku, suc: elegido.suc, ini: hace30, fin: fin });
+  if (kb.falla) { R.ok(false, 'Kárdex: no contestó → ' + kb.falla); return; }
+  var ma = movimientos(ka), mb = movimientos(kb);
+  R.dato('Kárdex: ' + ma.length + ' movimientos en 30 días, ' + conMargen(ma) + ' con margen · encontrado al intento ' + intentos + ' · ' + ka.ms + ' ms con montos y ' + kb.ms + ' ms sin ellos');
   R.ok(mb.length === ma.length, 'Kárdex: los mismos movimientos para los dos');
   if (conMargen(ma) === 0) R.nada('Kárdex: ningún movimiento con margen (no hubo ventas), no dice nada de quien ve montos');
   else R.ok(ka.r.sinMargen !== true, 'Kárdex: a quien ve montos le llega el % de margen (' + conMargen(ma) + ' movimientos)');
