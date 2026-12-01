@@ -36,6 +36,29 @@ function _aligerarMs_() {
   return _ALIGERAR_MS_;
 }
 
+// ══════════════════════════ MÓDULOS QUE SE CARGAN AL ABRIRLOS ══════════════════════════
+// Decisión de la dirección del 30/11/2026: el Monitor (media página) no viaja con la página principal: se pide al
+// servidor la primera vez que alguien lo abre. M2, M3 y M4 nacen igual. La función que los entrega pide sesión y solo
+// sirve los archivos de esta lista FIJA: lo que la página mande como nombre nunca se usa para buscar un archivo.
+//   módulo → los archivos que lo forman (cada uno puede incluir a otros con include()).
+var MODULOS = { monitor: ['View_Monitor'] };
+
+/** PUERTA. El marcado y los guiones de un módulo, para quien tiene sesión. */
+function cargarModulo(token, nombre) {
+  _sesion_(token);
+  return cargarModulo_(nombre);
+}
+
+/** TRABAJO. {nombre, html} de un módulo de la lista; uno que no está en la lista se rechaza sin tocar ningún archivo. */
+function cargarModulo_(nombre) {
+  nombre = String(nombre == null ? '' : nombre);
+  if (!Object.prototype.hasOwnProperty.call(MODULOS, nombre)) throw new Error('Ese módulo no existe.');
+  var html = MODULOS[nombre].map(function (archivo) {
+    return HtmlService.createTemplateFromFile(archivo).evaluate().getContent();
+  }).join('\n');
+  return { nombre: nombre, html: html };
+}
+
 /**
  * El mismo HTML con menos bytes y sin cambiar lo que hace ni lo que se ve.
  *

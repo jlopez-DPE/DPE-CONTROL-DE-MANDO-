@@ -276,6 +276,62 @@ const pausa = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + 
       prueba('sin un conteo abierto no guarda nada y lo dice', /^AQUÍ NO\. Abre primero un conteo/.test(s.salida) && s.guardados.length === 0, s.salida.slice(0, 120));
       prueba('y la consola quedó sin errores', consola(desde).length === 0, corto(consola(desde)));
     }
+
+    // El Monitor ya no viaja con la página (01/12/2026): se pide al servidor la primera vez que alguien lo abre.
+    console.log('== El Monitor se carga al abrirlo');
+    {
+      const desde = edge.consola.length;
+      const FILTROS = [{ linea: 'LINEA DE PRUEBA A', clase: 'CLASE 1' }, { linea: 'LINEA DE PRUEBA B', clase: 'CLASE 2' }];
+      const monitor = "document.getElementById('view-monitor')";
+      const aLaVista = "!" + monitor + ".classList.contains('hidden-view')";
+      await abrir('monitor_al_abrirlo', pagina({ usuario: Object.assign({}, T.usuario, { vistas: ['conteo', 'monitor'] }), respuestas: { obtenerMisConteos: TAREAS, getFiltrosDisponibles: FILTROS }, reposo: 300,
+        arranque: "window.__m0 = { pedidos: window.__modulosPedidos.slice(), vacio: " + monitor + ".children.length === 0, sitio: " + monitor + ".getAttribute('data-modulo'), codigo: typeof switchTab, escondido: !(" + aLaVista + ") };" +
+          " document.getElementById('filtroLinea').value = 'LINEA DE PRUEBA B';" +      // alguien ya eligió una línea en «Cíclico»
+          " const p1 = nav('monitor'), p2 = nav('monitor');" +
+          " window.__m1 = { promesa: !!(p1 && typeof p1.then === 'function'), cargando: /Cargando/.test(" + monitor + ".textContent), aLaVista: " + aLaVista + " };" +
+          " await p1; await p2;" +
+          " window.__m2 = { pedidos: window.__modulosPedidos.slice(), codigo: typeof switchTab, arranque: typeof monitorAlCargar, aLaVista: " + aLaVista + ", sitio: " + monitor + ".hasAttribute('data-modulo')," +
+          "   pestanas: document.querySelectorAll('#view-monitor .tab-btn').length, aviso: ((document.getElementById('monitor-list-container') || {}).textContent || '').trim().slice(0, 40)," +
+          "   anios: document.querySelectorAll('#filtro-anio option').length, lineasDeCiclico: document.querySelectorAll('#filtroLinea option').length, lineaElegida: document.getElementById('filtroLinea').value," +
+          "   secciones: document.querySelectorAll('#view-monitor').length };" +
+          " nav('conteo'); window.__m3a = { escondido: !(" + aLaVista + ") }; await nav('monitor');" +
+          " window.__m3 = { pedidos: window.__modulosPedidos.slice(), aLaVista: " + aLaVista + " };" +
+          " try { switchTab('kardex'); window.__m4 = { ok: true }; } catch (e) { window.__m4 = { ok: false, error: String(e.message) }; }" }));
+      const r = await edge.evaluar('({ m0: window.__m0, m1: window.__m1, m2: window.__m2, m3a: window.__m3a, m3: window.__m3, m4: window.__m4, sinSesion: window.__sinSesion.slice() })');
+      const c = consola(desde);
+      prueba('recién entrado, el Monitor no se ha pedido: solo está su sitio, vacío y escondido', !!r.m0 && r.m0.pedidos.length === 0 && r.m0.vacio && r.m0.sitio === 'monitor' && r.m0.codigo === 'undefined' && r.m0.escondido, JSON.stringify(r.m0));
+      prueba('al abrirlo, la pantalla sale al momento con «Cargando…» y nav() devuelve una promesa', !!r.m1 && r.m1.promesa && r.m1.cargando && r.m1.aLaVista, JSON.stringify(r.m1));
+      prueba('dos llamadas seguidas lo piden una sola vez', !!r.m2 && r.m2.pedidos.length === 1 && r.m2.pedidos[0] === 'monitor', JSON.stringify(r.m2 && r.m2.pedidos));
+      prueba('llega entero: su pantalla (una sola), sus pestañas y su código', !!r.m2 && r.m2.secciones === 1 && r.m2.pestanas >= 3 && r.m2.codigo === 'function' && !r.m2.sitio && r.m2.aLaVista, JSON.stringify(r.m2));
+      prueba('su arranque corrió aunque la página ya estaba cargada', !!r.m2 && r.m2.arranque === 'function' && /^Seleccione los filtros/.test(r.m2.aviso), JSON.stringify(r.m2 && [r.m2.arranque, r.m2.aviso]));
+      prueba('su arranque llenó sus filtros (los años)', !!r.m2 && r.m2.anios >= 2, JSON.stringify(r.m2 && r.m2.anios));
+      prueba('cargarlo no toca «Cíclico»: la línea que alguien había elegido ahí sigue elegida', !!r.m2 && r.m2.lineasDeCiclico === FILTROS.length + 1 && r.m2.lineaElegida === 'LINEA DE PRUEBA B', JSON.stringify(r.m2 && [r.m2.lineasDeCiclico, r.m2.lineaElegida]));
+      prueba('ir a otra pantalla y volver no lo pide otra vez', !!r.m3 && !!r.m3a && r.m3a.escondido && r.m3.pedidos.length === 1 && r.m3.aLaVista, JSON.stringify([r.m3a, r.m3]));
+      prueba('sus pestañas funcionan', !!r.m4 && r.m4.ok, JSON.stringify(r.m4));
+      prueba('se pidió con sesión, y la consola quedó sin errores', r.sinSesion.length === 0 && c.length === 0, r.sinSesion.join(', ') + ' ' + corto(c));
+
+      // Si el servidor falla, la pantalla lo dice y deja reintentar; al segundo intento carga.
+      const desde2 = edge.consola.length;
+      await abrir('monitor_falla', pagina({ usuario: Object.assign({}, T.usuario, { vistas: ['conteo', 'monitor'] }), respuestas: { obtenerMisConteos: TAREAS, getFiltrosDisponibles: FILTROS }, reposo: 300,
+        arranque: "const fallo = await nav('monitor');" +
+          " window.__f1 = { fallo: fallo, texto: " + monitor + ".textContent.trim().slice(0, 60), boton: !!" + monitor + ".querySelector('[data-reintentar]'), sitio: " + monitor + ".getAttribute('data-modulo'), codigo: typeof switchTab };" +
+          " " + monitor + ".querySelector('[data-reintentar]').click();" + pausa(400) +
+          " window.__f2 = { pedidos: window.__modulosPedidos.slice(), codigo: typeof switchTab, pestanas: document.querySelectorAll('#view-monitor .tab-btn').length };" },
+        { extra: "var __veces = 0, __deVerdad = RESPUESTAS.cargarModulo; RESPUESTAS.cargarModulo = function (t, n) { if (!__veces++) { window.__modulosPedidos.push(String(n)); throw new Error('falla de prueba'); } return __deVerdad(t, n); };" }));
+      const f = await edge.evaluar('({ f1: window.__f1, f2: window.__f2 })');
+      prueba('si el servidor falla, la pantalla lo dice y ofrece intentar de nuevo', !!f.f1 && f.f1.fallo === false && /^No se pudo cargar esta pantalla/.test(f.f1.texto) && f.f1.boton && f.f1.sitio === 'monitor' && f.f1.codigo === 'undefined', JSON.stringify(f.f1));
+      prueba('al intentar de nuevo, carga', !!f.f2 && f.f2.pedidos.length === 2 && f.f2.codigo === 'function' && f.f2.pestanas >= 3, JSON.stringify(f.f2));
+      const c2 = consola(desde2);
+      prueba('y la consola no trae errores de la página', c2.filter((x) => x.indexOf('falla de prueba') < 0).length === 0, corto(c2));
+
+      // Si el módulo llega pero su código no arranca (un guion que el navegador no puede leer), también lo dice.
+      await abrir('monitor_no_arranca', pagina({ usuario: Object.assign({}, T.usuario, { vistas: ['conteo', 'monitor'] }), respuestas: { obtenerMisConteos: TAREAS }, reposo: 300,
+        arranque: "const fallo = await nav('monitor');" +
+          " window.__g1 = { fallo: fallo, texto: " + monitor + ".textContent.trim().slice(0, 60), boton: !!" + monitor + ".querySelector('[data-reintentar]'), sitio: " + monitor + ".getAttribute('data-modulo'), secciones: document.querySelectorAll('#view-monitor').length };" },
+        { extra: "RESPUESTAS.cargarModulo = function (t, n) { return { nombre: n, html: '\\u003csection id=\"view-monitor\" class=\"view-section hidden-view\">a medias\\u003c/section>\\u003cscript>function ( {\\u003c/script>' }; };" }));
+      const g = await edge.evaluar('({ g1: window.__g1 })');
+      prueba('si el código del módulo no arranca, la pantalla lo dice y su sitio queda para reintentar', !!g.g1 && g.g1.fallo === false && /^No se pudo cargar esta pantalla/.test(g.g1.texto) && g.g1.boton && g.g1.sitio === 'monitor' && g.g1.secciones === 1, JSON.stringify(g.g1));
+    }
   } finally {
     const desconocidas = [...new Set(edge.consola.filter((x) => x.indexOf('servidor de mentira: no conozco') >= 0).map((x) => x.split('no conozco ')[1]))];
     if (desconocidas.length) console.log('(el servidor de mentira contestó vacío a: ' + desconocidas.join(', ') + ')');

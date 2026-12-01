@@ -78,7 +78,9 @@ test('toda función pública está clasificada: si aparece una nueva, esta prueb
   const sobran = clasificadas.filter((n) => PUBLICAS.indexOf(n) < 0 && !(n === 'verificarConexionSIC' && SERVIDOR.indexOf('Setup_Conexion.js') < 0));
   assert.deepStrictEqual(sobran, [], 'clasificada pero ya no existe como pública: quítala de la clase');
   assert.strictEqual(PUBLICAS.indexOf('doPost'), -1, 'no hay doPost: la única entrada es doGet');
-  assert.ok(PUBLICAS.length <= 120, 'el número de públicas no crece: son ' + PUBLICAS.length);
+  // 121 desde el 01/12/2026: cargarModulo, la que entrega los módulos que se cargan al abrirlos (decisión de la dirección
+  // del 30/11: pide sesión y solo sirve una lista fija). Va en la lista del envoltorio, como toda puerta.
+  assert.ok(PUBLICAS.length <= 121, 'el número de públicas no crece: son ' + PUBLICAS.length);
 });
 
 test('la lista del envoltorio, cruzada con el servidor: toda puerta con _sesion_ está en la lista', () => {

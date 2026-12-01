@@ -25,7 +25,9 @@
     let chartABC = null;
 
     // --- 1. INICIALIZACIÓN Y NAVEGACIÓN ---
-    document.addEventListener('DOMContentLoaded', () => {
+    // Desde que el Monitor se carga al abrirlo (30/11/2026) este guion llega cuando la página ya terminó de cargar: el
+    // arranque es una función con nombre, que corre en el momento si la página ya está lista (abajo, al final de ella).
+    function monitorAlCargar() {
         // Inicializar módulos
         inicializarFiltrosGenerales(); 
         inicializarFiltrosABC();       
@@ -44,7 +46,11 @@
         if(container) {
             container.innerHTML = '<div class="p-10 text-center text-slate-400 italic">Seleccione los filtros deseados y presione "Filtrar" para cargar las operaciones.</div>';
         }
-    });
+    }
+    // Nunca en el momento: el arranque usa cosas que este guion declara más abajo. Con la página cargando, espera a que
+    // termine; ya cargada (lo normal: el módulo llegó después), corre en cuanto este guion acaba de leerse.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', monitorAlCargar);
+    else setTimeout(monitorAlCargar, 0);
 
     function switchTab(tabId) {
         currentTab = tabId;

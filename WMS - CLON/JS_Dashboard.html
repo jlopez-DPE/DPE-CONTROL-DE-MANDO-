@@ -647,13 +647,17 @@ function _biRenderAuditoria(a) {
 
 // Navega a Monitor y pre-selecciona el tipo de reporte en el selector
 function irAReporteAuditoria(tipo) {
-    if (typeof nav === 'function') nav('monitor');
-    setTimeout(function() {
-        var sel = document.getElementById('report-type-select');
-        if (sel) {
-            sel.value = tipo;
-            sel.dispatchEvent(new Event('change'));
-        }
-    }, 450);
+    // El Monitor se carga al abrirlo (30/11/2026): nav() avisa cuando la pantalla ya está completa, y entonces se elige
+    // el reporte. Antes se esperaba un tiempo fijo, que con el Monitor todavía en camino no alcanzaba.
+    var listo = (typeof nav === 'function') ? nav('monitor') : null;
+    Promise.resolve(listo).then(function () {
+        setTimeout(function() {
+            var sel = document.getElementById('report-type-select');
+            if (sel) {
+                sel.value = tipo;
+                sel.dispatchEvent(new Event('change'));
+            }
+        }, 450);
+    });
 }
 </script>

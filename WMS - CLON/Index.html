@@ -94,8 +94,9 @@
             <script>console.log('Cargando Ejecucion...');</script>
             <?!= include('View_Ejecucion'); ?>
             
-            <script>console.log('Cargando Monitor...');</script>
-            <?!= include('View_Monitor'); ?>
+            <!-- El Monitor se carga al abrirlo (30/11/2026): aquí va solo su sitio. nav('monitor') pide el módulo al
+                 servidor la primera vez (cargarModulo, con sesión) y lo pone en lugar de esta sección. -->
+            <section id="view-monitor" class="view-section hidden-view bg-slate-50 h-full flex flex-col" data-modulo="monitor"></section>
             
             <script>console.log('Cargando Logistica...');</script>
             <?!= include('View_Logistica'); ?>

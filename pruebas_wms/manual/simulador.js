@@ -63,6 +63,20 @@ function conPuerta(origen) {
   return m ? Array.from(m[1].replace(/\/\/[^\n]*/g, '').matchAll(/([A-Za-z_$][\w$]*)\s*:/g), (x) => x[1]) : [];
 }
 
+/** La lista fija de módulos que se cargan al abrirlos, leída de Main.js: {módulo: [archivos]}. Sin lista, {}. */
+function listaDeModulos(origen) {
+  const ruta = path.join(origen, 'Main.js');
+  const m = fs.existsSync(ruta) ? /var MODULOS = (\{[^;]*\});/.exec(fs.readFileSync(ruta, 'utf8')) : null;
+  return m ? vm.runInNewContext('(' + m[1] + ')') : {};
+}
+
+/** El contenido de cada módulo, como lo entrega cargarModulo_: {módulo: html}. */
+function modulos(origen) {
+  const lista = listaDeModulos(origen), out = {};
+  Object.keys(lista).forEach((nombre) => { out[nombre] = lista[nombre].map((archivo) => incluir(archivo, origen)).join('\n'); });
+  return out;
+}
+
 // Lo que el WMS pide al entrar, sea cual sea la pantalla.
 const DE_SIEMPRE = { getProveedoresCache: [], getFiltrosDisponibles: [], getSucursalesVirtuales: [], guardarAvanceConteo: true, accesoCerrarSesion: { success: true },
                      accesoVerificarSesion: { success: false } };
@@ -91,6 +105,16 @@ function pagina(p, opciones) {
   const PUERTAS = ${JSON.stringify(conPuerta(origen))};
   window.__sesionViva = ${JSON.stringify(usuario.token)};
   window.__sinSesion = [];
+  // Los módulos que se cargan al abrirlos (30/11/2026): el servidor de mentira los entrega como el de verdad, de la lista
+  // fija de Main.js. window.__modulosPedidos anota cuáles se pidieron, para que una prueba lo pueda mirar.
+  // (Cada «menor que» del módulo va escapado: trae etiquetas de cierre de guion, que cortarían este.)
+  const MODULOS = ${JSON.stringify(modulos(origen)).replace(/</g, '\\u003c')};
+  window.__modulosPedidos = [];
+  RESPUESTAS.cargarModulo = (token, nombre) => {
+    window.__modulosPedidos.push(String(nombre));
+    if (!Object.prototype.hasOwnProperty.call(MODULOS, nombre)) throw new Error('Ese módulo no existe.');
+    return { nombre: nombre, html: MODULOS[nombre] };
+  };
   ${opciones.extra || ''}
   const cadena = () => {
     const c = { ok: null, mal: null };
@@ -133,4 +157,4 @@ window.addEventListener('load', function () {
   return html.replace('</body>', () => arranque + '</body>');
 }
 
-module.exports = { pagina, incluir, aligerador, conPuerta, WMS };
+module.exports = { pagina, incluir, aligerador, conPuerta, listaDeModulos, modulos, WMS };

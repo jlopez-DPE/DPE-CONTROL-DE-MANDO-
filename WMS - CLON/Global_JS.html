@@ -219,9 +219,82 @@
             document.getElementById('sidebar').classList.remove('flex');
         }
         if (viewId === 'dashboard' && typeof cargarDashboard === 'function') cargarDashboard();
+        // Si la pantalla es de un módulo que se carga al abrirlo, se pide ahora (la primera vez). Devuelve una promesa
+        // que termina cuando la pantalla ya está completa: quien necesite tocarla después de navegar, la espera.
+        return cargarModuloDeVista(viewId).catch(() => false);
+    }
+
+    // ── Módulos que se cargan al abrirlos (decisión de la dirección del 30/11/2026) ────────────────────────────────
+    // La página principal trae solo el SITIO de esas pantallas: una sección vacía con data-modulo. La primera vez que
+    // alguien la abre, el módulo se pide al servidor (cargarModulo: pide sesión y solo sirve una lista fija), su marcado
+    // ocupa ese sitio y sus guiones corren. Se pide una sola vez; dos llamadas a la vez esperan la misma carga.
+    const modulosCargados = {};            // nombre del módulo → la promesa de su carga
+    function cargarModuloDeVista(viewId) {
+        const sitio = document.getElementById('view-' + viewId);
+        const nombre = sitio && sitio.dataset ? (sitio.dataset.modulo || '') : '';
+        if (!nombre) return Promise.resolve(false);              // esa pantalla viaja con la página (o ya se cargó)
+        if (modulosCargados[nombre]) return modulosCargados[nombre];
+        sitio.innerHTML = '<div class="p-10 text-center text-slate-400 italic">Cargando…</div>';
+        const carga = runGoogleScript('cargarModulo', nombre).then(r => {
+            if (!r || typeof r.html !== 'string' || !r.html) throw new Error('El módulo llegó vacío.');
+            const caja = document.createElement('div');
+            caja.innerHTML = r.html;
+            // Los guiones que llegan dentro de un texto no corren solos: se apartan y se ponen de nuevo, uno por uno.
+            const guiones = Array.from(caja.querySelectorAll('script'));
+            guiones.forEach(g => g.remove());
+            const pantalla = caja.querySelector('#view-' + viewId);
+            if (!pantalla) throw new Error('El módulo no trae su pantalla.');
+            // La pantalla nueva queda como estaba su sitio: a la vista, o escondida si la persona ya se fue a otra.
+            ['hidden-view', 'active-view'].forEach(c => pantalla.classList.toggle(c, sitio.classList.contains(c)));
+            sitio.replaceWith(pantalla);
+            Array.from(caja.children).forEach(el => document.body.appendChild(el));      // lo demás del módulo (ventanas)
+            // Cada guion deja una marca al terminar de correr. Si alguno no la deja (no se pudo leer, o el navegador no lo
+            // dejó correr), el módulo no sirve: su sitio vuelve a quedar por llenar y la pantalla lo dice.
+            const antes = window.__guionesDeModulo || 0;
+            guiones.forEach(g => {
+                const s = document.createElement('script');
+                s.text = g.text + '\n;window.__guionesDeModulo = (window.__guionesDeModulo || 0) + 1;';
+                document.body.appendChild(s);
+            });
+            if ((window.__guionesDeModulo || 0) - antes < guiones.length) {
+                pantalla.setAttribute('data-modulo', nombre);
+                throw new Error('El módulo llegó, pero su código no arrancó.');
+            }
+            // Un momento, para que corra el arranque que el módulo dejó para «cuando termine de leerse».
+            return new Promise(listo => setTimeout(() => listo(true), 0));
+        }).then(listo => {
+            // Lo que la página hizo al entrar y el módulo, que no existía, no pudo recibir. (Los filtros de línea y clase
+            // del Monitor no hacen falta aquí: él mismo los toma de mapFiltros cuando los necesita.)
+            if (typeof actualizarBotonIA === 'function') actualizarBotonIA();
+            return listo;
+        }).catch(e => {
+            delete modulosCargados[nombre];                      // la próxima vez se vuelve a pedir
+            const s = document.getElementById('view-' + viewId);
+            if (s && s.dataset && s.dataset.modulo) {
+                s.innerHTML = '<div class="p-10 text-center text-slate-500">No se pudo cargar esta pantalla. ' +
+                    '<button type="button" class="font-bold text-blue-700 underline" data-reintentar="' + viewId + '">Intentar de nuevo</button></div>';
+                const boton = s.querySelector('[data-reintentar]');
+                if (boton) boton.onclick = () => nav(viewId);
+            }
+            throw e;
+        });
+        modulosCargados[nombre] = carga;
+        return carga;
     }
 
     let mapFiltros = [];
+    // Los filtros de línea y clase de «Cíclico», con lo que el servidor contestó al entrar.
+    function llenarFiltrosComunes() {
+        const lineasUnicas = [...new Set(mapFiltros.map(x => x.linea))].filter(Boolean).sort();
+        const selLinea = document.getElementById('filtroLinea');
+        if(selLinea) {
+            selLinea.innerHTML = '<option value="">Todas las Líneas</option>';
+            lineasUnicas.forEach(x => selLinea.innerHTML += `<option value="${x}">${x}</option>`);
+            selLinea.onchange = actualizarComboClases;
+        }
+        actualizarComboClases();
+    }
+
     function initData() {
         // Lo que las pantallas piden una vez y necesita sesión se pide aquí, ya con la persona dentro (30/11/2026).
         if (typeof initRecepcion === 'function') initRecepcion();      // las sucursales de «Recepción»
@@ -229,14 +302,7 @@
         runGoogleScript('getProveedoresCache').then(l => { cacheProveedores = l; }).catch(() => {});
         runGoogleScript('getFiltrosDisponibles').then(pares => {
             mapFiltros = pares;
-            const lineasUnicas = [...new Set(pares.map(x => x.linea))].filter(Boolean).sort();
-            const selLinea = document.getElementById('filtroLinea');
-            if(selLinea) {
-                selLinea.innerHTML = '<option value="">Todas las Líneas</option>';
-                lineasUnicas.forEach(x => selLinea.innerHTML += `<option value="${x}">${x}</option>`);
-                selLinea.onchange = actualizarComboClases;
-            }
-            actualizarComboClases();
+            llenarFiltrosComunes();
         }).catch(() => {});
     }
     
@@ -503,6 +569,7 @@
         exportarExcelDevolucionesRetro: 1, exportarExcelMovRetro: 1, exportarExcelNotasRetro: 1,
         crearCiclicoDesdeConteosCierre: 1,
         getFiltrosDisponibles: 1, getProveedoresCache: 1,                              // C8 · lo común (al entrar)
+        cargarModulo: 1,                                                               // los módulos que se cargan al abrirlos
     };
     const WMS_SESION_VENCIDA = 'Tu sesión venció. Vuelve a entrar.';
     // Mientras se pide la clave otra vez, y mientras se repite lo que quedó a medias: {usuario, cola, repitiendo}.

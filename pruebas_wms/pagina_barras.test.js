@@ -14,18 +14,26 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { WMS } = require('./manual/simulador');
+const { listaDeModulos, WMS } = require('./manual/simulador');
 
 const INCLUSION = /<\?!=\s*include\('([^']+)'\);?\s*\?>/g;
 
-/** Los archivos que entran en la página: Index y todo lo que incluye. */
+/**
+ * Los archivos que el navegador recibe: Index, todo lo que incluye y los módulos que se cargan al abrirlos (la lista fija
+ * de Main.js). Un módulo también pasa por el servidor al entregarse: la regla de las dos barras vale igual para él.
+ */
 function archivosDeLaPagina() {
   const vistos = ['Index'];
-  (function recorrer(nombre) {
+  const recorrer = (nombre) => {
     for (const m of fs.readFileSync(path.join(WMS, nombre + '.html'), 'utf8').matchAll(INCLUSION)) {
       if (vistos.indexOf(m[1]) < 0) { vistos.push(m[1]); recorrer(m[1]); }
     }
-  })('Index');
+  };
+  recorrer('Index');
+  const lista = listaDeModulos(WMS);
+  Object.keys(lista).forEach((modulo) => lista[modulo].forEach((archivo) => {
+    if (vistos.indexOf(archivo) < 0) { vistos.push(archivo); recorrer(archivo); }
+  }));
   return vistos;
 }
 

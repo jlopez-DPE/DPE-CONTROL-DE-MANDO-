@@ -15,7 +15,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { incluir, aligerador, WMS } = require('./manual/simulador');
+const { incluir, aligerador, listaDeModulos, WMS } = require('./manual/simulador');
 
 const MEBIBYTE = 1048576;          // donde la página dejó de arrancar (a 34 bytes)
 const MARGEN = 8 * 1024;           // la prueba falla antes: quedan 8 KB para arreglarlo con calma
@@ -29,14 +29,22 @@ const protegidos = (html) => html.match(PROTEGIDO) || [];
 const marcadoDe = (html) => html.replace(PROTEGIDO, '\u0000');
 const sinComentarios = (html) => html.replace(/<!--(?!\[)[\s\S]*?-->/g, '');
 
-/** Los archivos que entran en la página, en el orden en que Index los va incluyendo. */
+/**
+ * Los archivos que el navegador recibe: los que Index va incluyendo y, desde el 01/12/2026, los de los módulos que se
+ * cargan al abrirlos (la lista fija de Main.js). Los de un módulo no pesan en la página principal, pero se sirven igual.
+ */
 function archivosDeLaPagina() {
   const vistos = [];
-  (function recorrer(nombre) {
+  const recorrer = (nombre) => {
     for (const m of fs.readFileSync(path.join(WMS, nombre + '.html'), 'utf8').matchAll(INCLUSION)) {
       if (vistos.indexOf(m[1]) < 0) { vistos.push(m[1]); recorrer(m[1]); }
     }
-  })('Index');
+  };
+  recorrer('Index');
+  const lista = listaDeModulos(WMS);
+  Object.keys(lista).forEach((modulo) => lista[modulo].forEach((archivo) => {
+    if (vistos.indexOf(archivo) < 0) { vistos.push(archivo); recorrer(archivo); }
+  }));
   return vistos;
 }
 /** Lo propio de un archivo: sin lo que incluye y con sus guiones de plantilla contestados (como en el simulador). */
