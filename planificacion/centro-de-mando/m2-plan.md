@@ -341,3 +341,85 @@ conteo. Son 210 renglones.
 12. ¿Se apaga el escalamiento por horas que el cierre tiene de antes?
 13. ¿Cuándo arranca la tanda del rezago? Sin fecha de arranque no hay tanda.
 14. ¿Quiénes son el Coordinador de Operaciones, el nivel 5 y el responsable de Facturación de cada sucursal?
+
+## Decidido por la dirección el 01/12/2026 (respuestas a este plan)
+
+**Visto bueno al plan y a sus cuatro bloques,** con esto. Manda sobre lo de arriba donde no coincida.
+
+**Decisiones:**
+
+| # | Decisión |
+|---|---|
+| 1 | **Buzón:** `WMS_Mando_Buzon`. El archivo a Drive no sale con cada acción: lo saca cada 5 minutos el disparador que ya carga lo publicado, si hay filas nuevas. Misma carpeta y mismo acceso que `centro_mando.json` |
+| 2 | **Lo hecho en el clon se guarda como prueba,** en su propia capa. Los reportes de gerencia no la leen hasta el día del original. El origen (clon u original) lo pone el servidor, no la página |
+| 3 | **«Saldos» = R08, R09 y R14.** R13 se queda en Sistemas |
+| 4 | **El valor del caso se congela con la última firma que necesita:** el visto bueno si basta con él; si no, la segunda firma |
+| 5 | **Las 16 compras del 202:** una sola decisión, fuera de los botones. El Admin la registra como un evento |
+| 6 | **El escalamiento por horas del cierre sigue igual** hasta el día del original. Ese día se cambia por la escalera nueva |
+| 7 | **La tanda del rezago arranca el día del original.** En el clon, con una fecha de prueba dentro de la capa de prueba |
+| 8 | **«Ajustado en el SIC» lo registra quien crea el documento en el SIC** (configurable por almacén), nunca quien contó esa línea |
+| 9 | **La segunda firma tiene titular y alterno por almacén.** Si el titular contó la línea, firma el alterno |
+| 10 | **En el 202 se mantiene:** si el Encargado contó, va a la segunda firma |
+
+**Respuestas a las preguntas:**
+
+- **Segunda firma y nivel 5:** el gerente de cada sucursal. En el 101 hay dos (usuarios 5 y 10) y en Optimar figuran el
+  1 y el A2. Hay que proponer el titular y el alterno de cada almacén, junto con la lista de nombres. **El alterno nunca
+  es el usuario 2.**
+- **Coordinador de Operaciones: el usuario 2.** Audita y sigue creando los ajustes en el SIC. Renglón por renglón:
+  - Lo que él contó no lo registra en el SIC (lo registra el usuario 32), no lo audita y no aprueba su justificación
+    (va al usuario 1).
+  - Nunca firma ajustes.
+  - Solo registra en el SIC lo que ya tiene sus firmas, y el cierre comprueba producto, almacén y cantidad.
+- **Regla nueva del cierre:** todo documento de ajuste manual del SIC que no corresponda a un caso con sus firmas
+  completas abre un caso. Va al usuario 1, y la Directiva lo recibe como información. En el clon se prueba en la capa de
+  prueba; con datos reales se enciende el día del original.
+- **Cada cambio a la tabla de responsables o a la configuración queda guardado** para el resumen semanal de la Directiva
+  (lo envía M3; M2 lo deja listo).
+- **Edificio del 101: un dueño por empresa.** Usuario 6, lo del 101 (DPE); usuario 7, lo del 102 (Optimar). En pantalla
+  siguen juntos.
+- **Facturación de cada sucursal:** proponer los nombres con la lista (la ficha del SIC ayuda). Los confirma la dirección.
+
+**Orden:** los bloques 1 a 3, cuando pasen las pruebas de E y F; el bloque 4, cuando el Monitor se cargue al abrirlo.
+D, G, H, C9 y C11 de la Fase 0 van entre bloques.
+
+### Lo que cambia en los bloques
+
+- **Bloque 1:** la configuración por almacén gana tres cosas: el alterno de la segunda firma, quién registra «Ajustado
+  en el SIC» y quién lo registra cuando contó el primero. El edificio del 101 lleva un dueño por empresa (el caso trae
+  su empresa). Cada cambio de las dos tablas queda guardado para el resumen semanal.
+- **Bloque 2:** el archivo del buzón lo saca el disparador de cada 5 minutos, no cada acción. Una acción tarda entonces
+  entre 5 y 45 minutos en confirmarse. El origen de cada acción lo pone el servidor. Va la capa de prueba. El evento de
+  «la decisión de las 16 compras» lo registra el Admin. La regla nueva del ajuste sin firmas.
+- **Bloque 3:** la escalera nueva vive en la capa de prueba; el escalamiento por horas no se toca. El valor se congela
+  con la última firma que el caso necesita. La tanda del rezago, con fecha de prueba.
+
+### La propuesta de responsables, por número (01/12/2026)
+
+La lista con nombres se entregó aparte a la dirección. Espera su confirmación.
+
+| Área | 101 (DPE) | 102 (Optimar) | 202 | 203 | Seguimiento |
+|---|---|---|---|---|---|
+| Inventario, Almacén y Despacho | 6 | 7 | 2021 | 2031 | — |
+| Saldos | 2 | 2 | 2 | 2 | — |
+| Logística | A6 | A6 | 2023 | 60 | 2 |
+| Sistemas | 2 | 2 | 2 | 2 | — |
+| Facturación | Sin usuario del WMS | Sin proponer | Sin usuario del WMS | Sin usuario del WMS | 2 |
+
+| Configuración | 101 (DPE) | 102 (Optimar) | 202 | 203 |
+|---|---|---|---|---|
+| Nivel 4 | 2 | 2 | 2 | 2 |
+| Nivel 5 | 10 | A2 | A11 | 2034 |
+| Segunda firma, titular | 10 | A2 | A11 | 2034 |
+| Segunda firma, alterno | 5 | 1 | 10 | 10 |
+| Desde | RD$ 5,000 | RD$ 5,000 | RD$ 5,000 | RD$ 5,000 |
+| Registra «Ajustado en el SIC» | 2 | 2 | 2 | 2 |
+| Registra lo que contó el usuario 2 | 32 | 32 | 32 | 32 |
+
+- **Facturación:** quien hace las facturas de cada sucursal sale del SIC (del 01/09 al 30/11/2026: 1,567 en el 101,
+  2,049 en el 202, 4,756 en el 203 y 39 en el 102). Tres de los cuatro propuestos no tienen usuario del WMS.
+- **El usuario 2 queda dos veces en la escalera** de Sistemas y de Saldos: es el dueño y es el nivel 4. Propuesto: cuando
+  el dueño es el nivel 4, el caso sube directo al nivel 5.
+- **En el 101,** de titular va el gerente general y de alterno el gerente administrativo, porque este crea órdenes de
+  compra y recepciones en el SIC.
+- **Nadie tiene nivel en el original.** Los niveles los pone la dirección.
