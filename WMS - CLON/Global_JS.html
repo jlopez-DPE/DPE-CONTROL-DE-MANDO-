@@ -328,6 +328,10 @@
         const esPrimerConteo = datosRespuesta.esPrimerConteo || false;
         const numReenvios    = parseInt(datosRespuesta.numReenvios) || 0;   // ← nuevo
         const MAX_REENVIOS   = 3;
+        // A quien no ve montos el servidor no le manda el costo ni el impacto (decisión de la dirección del 01/12/2026):
+        // la tabla va sin esas dos columnas y sin el total.
+        const sinMontos = datosRespuesta.sinMontos === true;
+        document.querySelectorAll('#table-diff-report th.col-monto').forEach(th => th.classList.toggle('hidden', sinMontos));
 
         currentDiffItems = items;
         const tb = document.getElementById('bodyDiff');
@@ -343,13 +347,17 @@
 
         // BUCLE PRINCIPAL
         items.forEach((i, idx) => {
-            totalImpacto += i.impactoFinanciero;
-            if(Math.abs(i.impactoFinanciero) > maxImpactoIndividual) maxImpactoIndividual = Math.abs(i.impactoFinanciero);
+            const impacto = sinMontos ? 0 : (Number(i.impactoFinanciero) || 0);
+            totalImpacto += impacto;
+            if(Math.abs(impacto) > maxImpactoIndividual) maxImpactoIndividual = Math.abs(impacto);
 
             const tieneDiff = i.tieneDiferencia;
             const rowClass = tieneDiff ? "hover:bg-slate-50" : "bg-slate-50 text-slate-400 row-no-diff";
             const checkDisabled = !tieneDiff ? "disabled opacity-0" : "";
-            const colorImpacto = i.impactoFinanciero < 0 ? 'text-red-600' : (i.impactoFinanciero > 0 ? 'text-green-600' : 'text-slate-300');
+            const colorImpacto = impacto < 0 ? 'text-red-600' : (impacto > 0 ? 'text-green-600' : 'text-slate-300');
+            const celdasDeMonto = sinMontos ? '' : `
+                    <td class="p-3 text-right font-mono text-xs opacity-70">${formatNumber(i.costoUnitario)}</td>
+                    <td class="p-3 text-right font-mono text-xs font-bold ${colorImpacto}">${formatNumber(i.impactoFinanciero)}</td>`;
             
             let prevHtml = '-';
             if (i.diferenciaAnterior !== null && i.diferenciaAnterior !== undefined) {
@@ -373,20 +381,18 @@
                     <td class="p-3 text-right text-xs font-mono border-l">${prevHtml}</td>
                     <td class="p-3 text-right font-mono text-xs">${formatNumber(i.teorico)}</td>
                     <td class="p-3 text-right font-mono text-xs font-bold">${formatNumber(i.fisico)}</td>
-                    <td class="p-3 text-right font-mono text-xs font-bold ${i.diferencia !== 0 ? 'bg-red-50 text-red-600' : 'text-slate-300'}">${formatNumber(i.diferencia)}</td>
-                    <td class="p-3 text-right font-mono text-xs opacity-70">${formatNumber(i.costoUnitario)}</td>
-                    <td class="p-3 text-right font-mono text-xs font-bold ${colorImpacto}">${formatNumber(i.impactoFinanciero)}</td>
+                    <td class="p-3 text-right font-mono text-xs font-bold ${i.diferencia !== 0 ? 'bg-red-50 text-red-600' : 'text-slate-300'}">${formatNumber(i.diferencia)}</td>${celdasDeMonto}
                 </tr>
             `;
         });
 
-        // Actualizar Total
+        // Actualizar Total (a quien no ve montos no se le enseña, tampoco al imprimir)
         const totalFormatted = totalImpacto.toLocaleString('en-US', {style:'currency', currency:'USD'});
         const elTotal = document.getElementById('diff-value');
-        if(elTotal) elTotal.innerText = totalFormatted;
-        
+        if(elTotal) elTotal.innerText = sinMontos ? '' : totalFormatted;
+
         const containerTotal = document.getElementById('diff-total-container');
-        if(containerTotal) containerTotal.classList.remove('hidden');
+        if(containerTotal) { containerTotal.classList.toggle('hidden', sinMontos); containerTotal.classList.toggle('print-show', !sinMontos); }
 
         // ── Botones y badges ────────────────────────────────────────────────
         const btnRecuento    = document.getElementById('btn-recuento');

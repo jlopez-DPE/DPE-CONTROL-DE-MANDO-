@@ -549,9 +549,13 @@ function _autopruebaE_(R) {
   var itemsDif = (r && Array.isArray(r.items)) ? r.items : [];
   R.ok(!!r && r.success === true && r.status === 'DIFERENCIA', 'finalizar con un renglón distinto → avisa de la diferencia');
   R.ok(itemsDif.filter(function (x) { return x && x.tieneDiferencia; }).length === 1, 'la diferencia es de un solo renglón');
-  var conCosto = itemsDif.filter(function (x) { return x && (Object.prototype.hasOwnProperty.call(x, 'costoUnitario') || Object.prototype.hasOwnProperty.call(x, 'impactoFinanciero')); }).length;
-  R.dato('renglones de la diferencia que le llegan con costo a quien no ve montos: ' + conCosto + ' de ' + itemsDif.length +
-         ' (decisión del 01/12/2026: en la versión que sigue deben ser 0)');
+  // Decisión de la dirección del 01/12/2026: el costo y el impacto de la diferencia son montos.
+  var conCosto = function (l) { return l.filter(function (x) { return x && (Object.prototype.hasOwnProperty.call(x, 'costoUnitario') || Object.prototype.hasOwnProperty.call(x, 'impactoFinanciero')); }).length; };
+  R.ok(itemsDif.length === 4 && conCosto(itemsDif) === 0 && r.sinMontos === true,
+       'a quien no ve montos (PRB1) la diferencia le llega sin el costo ni el impacto (le llegan ' + conCosto(itemsDif) + ' de ' + itemsDif.length + ' renglones con ellos)');
+  var S2 = _autopruebaEntrar_('PRB2'), r2 = _autopruebaLlamar_(S2, 'calcularDiferencias', [id]), items2 = (r2 && Array.isArray(r2.items)) ? r2.items : [];
+  _autopruebaSalir_(S2);
+  R.ok(items2.length === 4 && conCosto(items2) === 4 && r2.sinMontos !== true, 'a quien ve montos (PRB2) le llega con su costo y su impacto');
   r = llamar('cerrarConAjuste', [id, AUTOPRUEBA_MARCA + ': cierre de la prueba', '1']);
   enc = _conteoEncabezado_(shH, id);
   R.ok(!!r && r.success === true && !!enc && enc.estado === 'Cerrado con Ajuste', 'cerrar con ajuste → queda «Cerrado con Ajuste»');

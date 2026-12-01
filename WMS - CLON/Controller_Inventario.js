@@ -292,13 +292,25 @@ function agregarProductoExtraConteo(token, conteoId, prod) {
 }
 
 function calcularDiferencias(token, conteoId) {
-  _sesion_(token);
-  return calcularDiferencias_(conteoId);
+  const s = _sesion_(token);
+  return _diferenciasSinMontos_(calcularDiferencias_(conteoId), s);
 }
 
 function guardarYFinalizar(token, conteoId, updates, cierreData, usuarioIgnorado) {
   const s = _sesion_(token);
-  return guardarYFinalizar_(conteoId, updates, cierreData, s.id);
+  return _diferenciasSinMontos_(guardarYFinalizar_(conteoId, updates, cierreData, s.id), s);
+}
+
+/**
+ * Decisión de la dirección del 01/12/2026: el costo y el impacto de las diferencias de un conteo son montos. A quien no
+ * ve montos no le llegan, y la respuesta lo dice (sinMontos) para que la pantalla no ponga esas dos columnas ni el total.
+ * El servidor los sigue usando para decidir (el orden de la lista sale del impacto); solo no los manda.
+ */
+function _diferenciasSinMontos_(res, sesion) {
+  if (!res || typeof res !== 'object' || !Array.isArray(res.items) || (sesion && sesion.moneda === true)) return res;
+  res.items.forEach(function (i) { if (i && typeof i === 'object') { delete i.costoUnitario; delete i.impactoFinanciero; } });
+  res.sinMontos = true;
+  return res;
 }
 
 function cerrarConRecuento(token, conteoId, motivo, usuarioIgnorado, itemsParaRecuento) {

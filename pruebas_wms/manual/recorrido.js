@@ -277,6 +277,31 @@ const pausa = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + 
       prueba('y la consola quedó sin errores', consola(desde).length === 0, corto(consola(desde)));
     }
 
+    // Las diferencias de un conteo (decisión de la dirección del 01/12/2026): a quien no ve montos el servidor no le manda
+    // el costo ni el impacto, y la tabla va sin esas dos columnas y sin el total. A quien sí, como siempre.
+    console.log('== Las diferencias de un conteo, con y sin montos');
+    {
+      const desde = edge.consola.length;
+      const C = PANTALLAS.find((p) => p.id === 'conteo');
+      const DIF = [{ articuloId: 'A2', descripcion: 'PRODUCTO DOS', umb: 'CAJAS', teorico: 4, fisico: 5, diferencia: 1, tieneDiferencia: true, costoUnitario: 300, impactoFinanciero: 300 },
+        { articuloId: 'A1', descripcion: 'PRODUCTO UNO', umb: 'CAJAS', teorico: 10, fisico: 8, diferencia: -2, tieneDiferencia: true, costoUnitario: 25, impactoFinanciero: -50 }];
+      const SIN = DIF.map((i) => { const x = Object.assign({}, i); delete x.costoUnitario; delete x.impactoFinanciero; return x; });
+      const mirar = "(function () { var t = document.getElementById('table-diff-report'), total = document.getElementById('diff-total-container');" +
+        " var ve = function (e) { return !e.classList.contains('hidden'); };" +
+        " return { titulos: Array.prototype.filter.call(t.querySelectorAll('thead th'), ve).length, celdas: Array.prototype.map.call(t.querySelectorAll('tbody tr'), function (f) { return f.children.length; })," +
+        "   texto: t.querySelector('tbody').innerText, total: ve(total), alImprimir: total.classList.contains('print-show'), valor: document.getElementById('diff-value').innerText }; })()";
+      await abrir('diferencias_montos', pagina({ usuario: C.usuario, respuestas: C.respuestas, arranque: C.arranque, reposo: 400 }));
+      await edge.evaluar('mostrarModalDiferenciasAvanzado(' + JSON.stringify({ items: SIN, esPrimerConteo: true, numReenvios: 0, sinMontos: true }) + '); true');
+      const s = await edge.evaluar(mirar);
+      prueba('sin montos: la tabla va sin «Costo U.» ni «Impacto $» (siete títulos y siete celdas por renglón)', s.titulos === 7 && s.celdas.join(',') === '7,7', JSON.stringify([s.titulos, s.celdas]));
+      prueba('sin montos: sin el total, tampoco al imprimir, y sin un solo «NaN» ni «undefined»', !s.total && !s.alImprimir && s.valor === '' && !/NaN|undefined/.test(s.texto), JSON.stringify([s.total, s.alImprimir, s.valor, s.texto.slice(0, 80)]));
+      await edge.evaluar('mostrarModalDiferenciasAvanzado(' + JSON.stringify({ items: DIF, esPrimerConteo: true, numReenvios: 0 }) + '); true');
+      const c = await edge.evaluar(mirar);
+      prueba('con montos: las nueve columnas, el costo y el impacto de cada renglón, y el total', c.titulos === 9 && c.celdas.join(',') === '9,9' && /300/.test(c.texto) && /-50/.test(c.texto) && c.total && c.alImprimir && /250/.test(c.valor),
+        JSON.stringify([c.titulos, c.celdas, c.total, c.alImprimir, c.valor]));
+      prueba('y la consola quedó sin errores', consola(desde).length === 0, corto(consola(desde)));
+    }
+
     // El Monitor ya no viaja con la página (01/12/2026): se pide al servidor la primera vez que alguien lo abre.
     console.log('== El Monitor se carga al abrirlo');
     {

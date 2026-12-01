@@ -239,7 +239,7 @@ test('E · un pedido la corre entera: todo OK, sin un solo correo, con la sesió
   assert.strictEqual(res.length, 1);
   const r = res[0].r;
   assert.deepStrictEqual([r.prueba, r.pedido, r.mal, r.sin_dato, r.intento], ['E', 'pedido-1', 0, 0, 1], lineas(r));
-  assert.strictEqual(r.bien, 32, lineas(r));
+  assert.strictEqual(r.bien, 34, lineas(r));
   assert.ok(r.renglones.some((l) => /correos que habrían salido y no salieron: [3-9]/.test(l)), lineas(r));
   assert.deepStrictEqual(w.gas.correos, [], 'no salió ningún correo');
   // El conteo de prueba quedó cerrado, a nombre de PRB1, con cuatro renglones.
@@ -274,6 +274,12 @@ test('E · dice MAL cuando el código que prueba está roto: sin auditoría, gua
   w.pedir('p', ['E']); w.vuelta();
   r = w.resultados()[0].r;
   assert.ok(r.renglones.some((l) => /^MAL {2}un renglón de otro conteo → LO GUARDÓ/.test(l)), lineas(r));
+  // Las diferencias le llegan con su costo a quien no ve montos (decisión del 01/12/2026: no deben).
+  w = clon(); w.instalar();
+  w.c._diferenciasSinMontos_ = (res) => res;
+  w.pedir('p', ['E']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.ok(r.mal === 1 && r.renglones.some((l) => /^MAL {2}a quien no ve montos \(PRB1\) la diferencia le llega sin el costo ni el impacto \(le llegan 4 de 4/.test(l)), lineas(r));
   // El SIC no contesta: no se imprime, y la prueba lo dice sin copiar la dirección del SIC.
   w = clon(); w.instalar();
   w.gas.sql = (sql) => { if (/Stock101_102/.test(sql)) throw new Error('Address unavailable: http://10.1.2.3:8080/servicio'); return []; };
