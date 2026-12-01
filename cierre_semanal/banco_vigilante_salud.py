@@ -20,6 +20,7 @@ banco_vigilante_salud.py - F5: el latido, el juicio (en Python y en el flujo de 
 """
 import contextlib
 import copy
+import argparse
 import datetime as dt
 import http.server
 import io
@@ -437,6 +438,53 @@ def pasa(s):
 
 
 debe(C.puede_arrancar(False, candado, espera=180, reloj=lambda: reloj[0], dormir=pasa)[0] is False, "pero no la espera más de tres minutos")
+# La vuelta del cierre espera al pulso (decision de la direccion del 01/12/2026): hasta 20 minutos.
+candado.write_text("2026-11-27 18:00:00 pulso", encoding="utf-8")
+siestas = []
+
+
+def siesta(s):
+    siestas.append(s)
+    if len(siestas) == 3:
+        candado.unlink()
+
+
+debe(C.puede_arrancar(False, candado, dia=True, dormir=siesta) == (True, None) and len(siestas) == 3,
+     "la vuelta del cierre espera al pulso que tiene el candado y arranca cuando termina")
+candado.write_text("2026-11-27 18:00:00 pulso", encoding="utf-8")
+reloj = [time.time()]
+veces = []
+
+
+def cinco_minutos(s):
+    veces.append(s)
+    reloj[0] += 300
+
+
+debe(C.puede_arrancar(False, candado, dia=True, reloj=lambda: reloj[0], dormir=cinco_minutos) == (False, "2026-11-27 18:00:00 pulso") and len(veces) == 4
+     and C.ESPERA_AL_PULSO == 1200, "pero no lo espera mas de 20 minutos")
+candado.write_text("2026-11-27 18:05:00 corta", encoding="utf-8")
+siestas[:] = []
+debe(C.puede_arrancar(False, candado, dia=True, dormir=siesta) == (True, None), "a una corta tambien la espera")
+candado.write_text("2026-11-27 18:00:00 pulso", encoding="utf-8")
+nadie = []
+debe(C.puede_arrancar(False, candado, dormir=nadie.append) == (False, "2026-11-27 18:00:00 pulso") and not nadie,
+     "un pulso NO espera a otro pulso: no arranca, al momento")
+candado.write_text("2026-11-27 18:10:00 dia", encoding="utf-8")
+debe(C.puede_arrancar(False, candado, dia=True, dormir=nadie.append) == (False, "2026-11-27 18:10:00 dia") and not nadie,
+     "y la vuelta del cierre no espera a otra vuelta del cierre")
+# Toda vuelta que no arranca deja su renglon en el registro del dia (tambien un pulso).
+cuando = dt.datetime(2026, 11, 27, 18, 30, 5)
+for corta, dia, titulo in ((False, True, "reporte del dia"), (False, False, "pulso"), (True, False, "vuelta corta")):
+    C.no_arranco(argparse.Namespace(corta=corta, dia=dia), "2026-11-27 18:00:00 pulso", 1200 if dia else 0, ahora=cuando, carpeta=carpeta)
+registro = (carpeta / "ciclo_2026-11-27.log").read_text(encoding="utf-8")
+debe(registro.count("NO ARRANCO: otra vuelta sigue corriendo (2026-11-27 18:00:00 pulso)") == 3
+     and "===== 2026-11-27 18:30:05 · reporte del dia NO ARRANCO: otra vuelta sigue corriendo (2026-11-27 18:00:00 pulso) · la espero 20 min 00 s =====" in registro
+     and "· pulso NO ARRANCO" in registro and "· vuelta corta NO ARRANCO" in registro,
+     "una vuelta que no arranca deja su renglon en el registro del dia: la del cierre (con lo que espero), un pulso y una corta")
+debe(C.no_arranco(argparse.Namespace(corta=False, dia=True), "x", 0, ahora=cuando, carpeta=carpeta / "no-existe") .endswith("(x)"),
+     "y si el registro no se puede escribir, la vuelta termina igual")
+candado.write_text("2026-11-11 10:05:00 corta", encoding="utf-8")
 viejo = time.time() - (C.CANDADO_MIN + 1) * 60
 os.utime(candado, (viejo, viejo))
 debe(C.puede_arrancar(True, candado) == (True, None), "un candado de más de %d minutos es de una vuelta que murió: no cuenta" % C.CANDADO_MIN)

@@ -34,6 +34,14 @@ UNA VUELTA A LA VEZ
     La corta nunca espera. La completa espera hasta tres minutos a una corta
     que este corriendo (dura menos de uno): no se pierde media hora por ella.
 
+LA VUELTA DEL CIERRE ESPERA AL PULSO, Y LA QUE NO ARRANCA LO DEJA DICHO (01/12/2026)
+
+    El 27/11 la vuelta de las 18:10 se perdio sin dejar rastro: un pulso tenia
+    el candado, y la que no arranca salia en 0 sin escribir nada. Decision de
+    la direccion: la vuelta del cierre (--dia) espera hasta 20 minutos a que
+    termine el pulso (o una corta), y toda vuelta que no arranque, tambien un
+    pulso, deja su renglon en logs/ciclo_AAAA-MM-DD.log.
+
 UNA VUELTA QUE EMPEZO OTRO DIA NO MANDA NADA (11/11/2026)
 
     El 10/11 la PC se durmio a media vuelta del cierre (la de las 18:10, que
@@ -102,6 +110,7 @@ CANDADO = LOGS / "ciclo.lock"
 CANDADO_MIN = 25
 VUELTAS = LOGS / "vueltas.json"
 ESPERA_A_LA_CORTA = 180      # segundos que la vuelta completa espera a una corta que esta corriendo
+ESPERA_AL_PULSO = 20 * 60    # segundos que la vuelta del cierre (--dia) espera a un pulso o a una corta que esten corriendo
 ESPERA = {"carga": 15 * 60, "salud": 2 * 60, "reglas": 20 * 60, "mando": 2 * 60, "mensaje": 3 * 60, "bot": 5 * 60, "pdf": 10 * 60}   # hasta cuatro PDF (dia, operativo, semana, mes), cada uno con hasta 90 s de n8n
 ESPERA_CORTA = {"carga": 5 * 60, "salud": 2 * 60, "reglas": 5 * 60, "bot": 3 * 60}
 # El Programador de tareas lanza esto con pythonw.exe, que no abre ventana. Los
@@ -174,14 +183,16 @@ def avisos(carga, reglas, salud=None):
     return ". ".join(partes)[:300] if partes else None
 
 
-def puede_arrancar(corta, candado=None, espera=ESPERA_A_LA_CORTA, pausa=5, reloj=time.time, dormir=time.sleep):
+def puede_arrancar(corta, candado=None, espera=ESPERA_A_LA_CORTA, pausa=5, reloj=time.time, dormir=time.sleep, dia=False,
+                   espera_dia=ESPERA_AL_PULSO):
     """
     (True, None) si no hay otra vuelta corriendo; (False, lo que dice el candado) si la hay y esta no arranca. La corta nunca
-    espera. La completa espera hasta `espera` segundos a que termine una corta. Un candado de mas de CANDADO_MIN minutos es
-    de una vuelta que murio: no cuenta.
+    espera. La completa espera hasta `espera` segundos a que termine una corta. La del cierre (`dia`) espera hasta
+    `espera_dia` segundos a que termine un pulso o una corta (decision de la direccion del 01/12/2026); a otra vuelta del
+    cierre no la espera. Un candado de mas de CANDADO_MIN minutos es de una vuelta que murio: no cuenta.
     """
     candado = candado or CANDADO
-    limite = reloj() + espera
+    empezo = reloj()
     while True:
         try:
             vivo = reloj() - candado.stat().st_mtime < CANDADO_MIN * 60
@@ -190,9 +201,36 @@ def puede_arrancar(corta, candado=None, espera=ESPERA_A_LA_CORTA, pausa=5, reloj
             return True, None       # no hay candado (o se fue mientras se miraba)
         if not vivo:
             return True, None
-        if corta or not texto.endswith(" corta") or reloj() >= limite:
+        if corta:
+            return False, texto
+        de_corta = texto.endswith(" corta")
+        if dia and (de_corta or texto.endswith(" pulso")):
+            tope = espera_dia
+        elif de_corta:
+            tope = espera
+        else:
+            return False, texto
+        if reloj() - empezo >= tope:
             return False, texto
         dormir(pausa)
+
+
+def no_arranco(a, quien, espero=0, ahora=None, carpeta=None):
+    """
+    Una vuelta que no arranca porque otra sigue corriendo deja su renglon en el registro del dia (decision de la direccion del
+    01/12/2026: «toda vuelta que no arranque deje su renglon en el registro (tambien un pulso)»). El 27/11 la vuelta de las
+    18:10 se perdio asi, sin dejar nada. Devuelve el renglon. Si el registro no se puede escribir, la vuelta termina igual.
+    """
+    ahora = ahora or dt.datetime.now().replace(microsecond=0)
+    titulo = "vuelta corta" if a.corta else ("reporte del dia" if a.dia else "pulso")
+    texto = "%s · %s NO ARRANCO: otra vuelta sigue corriendo (%s)%s" % (
+        ahora.isoformat(sep=" "), titulo, quien, (" · la espero %d min %02d s" % divmod(int(espero), 60)) if espero >= 1 else "")
+    try:
+        with open((carpeta or LOGS) / ("ciclo_%s.log" % ahora.date().isoformat()), "a", encoding="utf-8") as log:
+            log.write("\n===== %s =====\n" % texto)
+    except OSError:
+        pass
+    return texto
 
 
 class Vencida(Exception):
@@ -451,9 +489,11 @@ def main():
     falta = sin_configuracion(a)
     if falta is not None:
         return falta
-    libre, quien = puede_arrancar(a.corta)
+    llego = time.time()
+    libre, quien = puede_arrancar(a.corta, dia=a.dia)
+    espero = time.time() - llego
     if not libre:
-        print("otra vuelta sigue corriendo (%s): esta no arranca" % quien)
+        print(no_arranco(a, quien, espero))
         return 0
     ahora = dt.datetime.now().replace(microsecond=0)
     desde = hora_del_cierre() if a.dia else dt.time(0, 0)
@@ -465,6 +505,8 @@ def main():
         with open(LOGS / ("ciclo_%s.log" % ahora.date().isoformat()), "a", encoding="utf-8") as log:
             titulo = {"corta": "vuelta corta", "dia": "reporte del dia", "pulso": "pulso"}[tipo]
             log.write("\n===== %s · %s =====\n" % (ahora.isoformat(sep=" "), titulo))
+            if espero >= 5:
+                log.write("--- espero %d min %02d s a que terminara la vuelta anterior ---\n" % divmod(int(espero), 60))
             print("%s · %s" % (ahora.strftime("%H:%M"), {"corta": "vuelta corta", "dia": "reporte del día", "pulso": "pulso"}[tipo]))
             if fuera_de_hora:
                 nota = ("la vuelta del cierre arrancó a las %s, antes de las %s: corre como una vuelta normal y los reportes del día salen a su hora "
