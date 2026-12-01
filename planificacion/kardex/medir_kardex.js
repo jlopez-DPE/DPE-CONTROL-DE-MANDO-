@@ -37,7 +37,10 @@ function puente(argumentos, entrada) {
 }
 
 const bases = puente(['--bases']);
-const gas = crearGas({ archivos: fs.readdirSync(path.join(RAIZ, 'WMS - CLON')).filter((f) => f.endsWith('.js')).sort() });
+// WMS_DIR: para medir una copia de ensayo antes de tocar la carpeta de trabajo (el «después» de un cambio).
+const WMS = process.env.WMS_DIR ? path.resolve(process.env.WMS_DIR) : path.join(RAIZ, 'WMS - CLON');
+if (process.env.WMS_DIR) { process.env.WMS_DIR = WMS; console.log('(midiendo la copia de ensayo, no la carpeta de trabajo)'); }
+const gas = crearGas({ archivos: fs.readdirSync(WMS).filter((f) => f.endsWith('.js')).sort() });
 gas.props.set('WS_URL_DPE', 'http://sic-por-el-puente'); gas.props.set('WS_URL_SIC', 'http://sic-por-el-puente');
 gas.props.set('DB_NAME_DPE', bases.dpe); gas.props.set('DB_NAME_SIC', bases.opt);
 let medida = { s: 0, n: 0 };
