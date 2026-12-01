@@ -76,7 +76,7 @@ const SELLO = '2026-11-25 09:40:00 abc1234';      // el sello de la subida de me
 
 function wms(o) {
   o = o || {};
-  const gas = crearGas({ archivos: ['Config.js', 'Auth.js', 'Controller_Usuarios.js', 'Controller_Exportador.js', 'Controller_Mando.js'] });
+  const gas = crearGas({ archivos: ['Config.js', 'Auth.js', 'Auditoria.js', 'Controller_Usuarios.js', 'Controller_Exportador.js', 'Controller_Mando.js'] });
   const u = (id, nombre, almacenes, rol, nivel, activo) => [id, nombre, 'clave-de-prueba-' + id, almacenes, rol, activo !== false, 'conteo', '', '', '', nivel];
   const hoja = gas.hoja('WMS_Usuarios', [CABECERA,
     u('1', 'Admin Uno', '101,102,202,203', 'ADMIN', ''), u('2', 'Admin Dos', '101,102,202,203', 'ADMIN', 6), u('5', 'Otro Admin', '101', 'ADMIN', ''),
@@ -249,7 +249,7 @@ test('en un proyecto sin permiso de disparadores (el original), el cargador corr
   assert.strictEqual(w.gas.props.get('MANDO_DISPARO'), undefined, 'ni dejó nada anotado');
   assert.match(w.gas.ctx.mandoCargarPublicacion({ triggerUid: 'el-que-sea', authMode: FULL, 'day-of-month': 25 }), /Cargada la revisión/, 'con el sobre de un disparador de verdad, sí');
   assert.strictEqual(w.filas('WMS_Alertas').length, 12);
-  const r = w.c('mandoAdmin', 't1', 'quitar');
+  const r = w.c('mandoAdmin', 't1', 'quitar', 'QUITAR');
   assert.deepStrictEqual([r.ok, r.cargador.disparadores, r.cargador.disparo !== '', r.cargador.senal, r.cargador.reloj_sello], [false, -1, true, true, SELLO],
     'no puede quitarlo ni contarlo, pero sí decir que ya corrió, con qué código y que su señal llegó bien');
   assert.deepStrictEqual(JSON.parse(w.gas.props.get('MANDO_DISPARO')).lista, null, 'aquí la lista no se pudo mirar: pasó por el sobre');
@@ -285,8 +285,34 @@ test('«Mantenimiento» no instala el reloj, y dice qué versión corre: la de l
   c = w.c('mandoAdmin', 't1', 'estado').cargador;
   assert.deepStrictEqual([c.reloj_sello, c.pagina_sello, JSON.parse(w.gas.props.get('MANDO_DISPARO')).sello], ['', '', '']);
   // Quitarlo sigue pudiéndose (para pararlo); volver a ponerlo es cosa del menú del libro.
-  assert.match(w.c('mandoAdmin', 't1', 'quitar').texto, /retirados: 1\. Para volver a ponerlo: el menú del libro\./);
+  assert.match(w.c('mandoAdmin', 't1', 'quitar', 'QUITAR').texto, /retirados: 1\. Para volver a ponerlo: el menú del libro\.$/);
   assert.strictEqual(w.gas.disparadores.length, 0);
+});
+
+test('«Quitar el reloj»: solo el Admin, con confirmación, y deja su fila en WMS_Auditoria', () => {
+  const w = wms({ cargado: false });
+  w.dejar(archivo(T0 - 10 * MIN));
+  w.gas.ctx._mandoInstalarDisparador_();
+  const auditoria = () => { const h = w.gas.hojas.get('WMS_Auditoria'); return h ? h.v.slice(1).map((f) => Array.from(f)) : []; };
+  // Sin la confirmación no lo quita, llegue lo que llegue en su lugar.
+  for (const c of [undefined, null, '', 'quitar', 'SI', true, 1]) {
+    const r = w.c('mandoAdmin', 't1', 'quitar', c);
+    assert.deepStrictEqual([r.ok, r.cargador.disparadores], [false, 1], 'con ' + JSON.stringify(c));
+    assert.match(r.texto, /Falta confirmar/);
+  }
+  assert.deepStrictEqual(auditoria(), [], 'y no anota nada');
+  // Quien no es Admin no recibe nada, ni con la confirmación: los usuarios 1 y 2 con rol ADMIN, nadie más.
+  for (const t of ['t5', 't30', 't40', 't60', 'inventado']) assert.strictEqual(w.c('mandoAdmin', t, 'quitar', 'QUITAR'), null, t);
+  assert.strictEqual(w.gas.disparadores.length, 1);
+  // Con la confirmación: lo quita y deja la fila a nombre de quien lo quitó.
+  const r = w.c('mandoAdmin', 't2', 'quitar', 'QUITAR');
+  assert.deepStrictEqual([r.ok, r.cargador.disparadores, w.gas.disparadores.length], [true, 0, 0]);
+  assert.deepStrictEqual(auditoria().map((f) => [String(f[1]), f[2], f[5], f[6], f[7]]), [['2', 'mando_quitar_reloj', 'Reloj del Centro de mando', '1 instalado(s)', 'ninguno']]);
+  assert.match(String(auditoria()[0][8]), /Se reinstala desde el menú del libro/);
+  // Si la fila no se puede anotar, lo dice.
+  w.gas.ctx._mandoInstalarDisparador_();
+  w.gas.ctx._auditar_ = () => { throw new Error('la hoja no se deja'); };
+  assert.match(w.c('mandoAdmin', 't1', 'quitar', 'QUITAR').texto, /retirados: 1\..*OJO: no se pudo anotar en WMS_Auditoria\./);
 });
 
 test('WMS_KPI_Diario: la foto de hoy se reescribe; los indicadores por edificio de los días anteriores quedan de historia', () => {
@@ -584,7 +610,7 @@ test('el Admin cuida el cargador desde «Mantenimiento»: cargar ahora y quitar 
   assert.deepStrictEqual([w.c('mandoAdmin', 't1', 'instalar').ok, w.gas.disparadores.length], [false, 0], 'desde «Mantenimiento» ya no se instala');
   w.gas.ctx._mandoInstalarDisparador_();                                   // lo que hace el menú del libro
   assert.strictEqual(w.c('mandoAdmin', 't1', 'estado').cargador.disparadores, 1);
-  assert.strictEqual(w.c('mandoAdmin', 't1', 'quitar').cargador.disparadores, 0);
+  assert.strictEqual(w.c('mandoAdmin', 't1', 'quitar', 'QUITAR').cargador.disparadores, 0);
   assert.deepStrictEqual(w.c('mandoAdmin', 't1', 'borrar-todo').ok, false);
 });
 

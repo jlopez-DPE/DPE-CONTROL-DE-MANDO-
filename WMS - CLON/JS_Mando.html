@@ -467,7 +467,7 @@ const VistaMando = (function () {
       try { const e = await runGoogleScript('mandoAdmin', token(), 'eco'); eco = e ? { ida_y_vuelta_ms: Date.now() - e0, servidor_ms: e.ms || 0, pasos: e.pasos || null } : null; } catch (err) { eco = null; }
     }
     try {
-      r = await runGoogleScript('mandoAdmin', token(), accion);
+      r = accion === 'quitar' ? await runGoogleScript('mandoAdmin', token(), accion, 'QUITAR') : await runGoogleScript('mandoAdmin', token(), accion);
       if (r && r.cargador) { mant.cargador = r.cargador; mant.falla = false; }
       if (r && r.texto && typeof alert === 'function') alert(r.texto);
     } catch (err) { /* se vuelve a pintar con lo que haya */ }
@@ -503,7 +503,11 @@ const VistaMando = (function () {
       const a = el.getAttribute('data-md'), k = el.getAttribute('data-k');
       if (a === 'abrir') { abierto[k] = !abierto[k]; pintar(); }
       else if (a === 'ver') { abierto = {}; cargar(k, ''); }
-      else if (a === 'admin') { el.disabled = true; admin(k); }
+      else if (a === 'admin') {
+        // Quitar el reloj pide confirmación (dirección, 01/12/2026): sin reloj, los datos dejan de cargarse solos.
+        if (k === 'quitar' && !(typeof confirm === 'function' && confirm('¿Quitar el reloj del Centro de mando?\n\nLos datos dejarán de cargarse solos. Para volver a ponerlo hay que ir al menú del libro.'))) return;
+        el.disabled = true; admin(k);
+      }
       else if (a === 'copiar') {
         const t = c.querySelector('textarea[data-md-cifras]'), aviso = c.querySelector('[data-md-copiado]');
         if (!t) return;

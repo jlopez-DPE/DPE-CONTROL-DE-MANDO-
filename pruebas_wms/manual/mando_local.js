@@ -53,7 +53,7 @@ const FOTO = { encargado: 'm1_3_encargado_almacen', coordinador: 'm1_4_coordinad
 /** El WMS de verdad en Node, con el archivo del cierre ya cargado. `ahora` es la hora que cree el servidor. */
 function servidor(texto, ahora, o) {
   o = o || {};      // sinCargar: el WMS recién subido, antes de la primera carga (sin datos y sin disparador)
-  const gas = crearGas({ archivos: ['Config.js', 'Auth.js', 'Controller_Usuarios.js', 'Controller_Exportador.js', 'Controller_Mando.js'] });
+  const gas = crearGas({ archivos: ['Config.js', 'Auth.js', 'Auditoria.js', 'Controller_Usuarios.js', 'Controller_Exportador.js', 'Controller_Mando.js'] });
   const hoja = gas.hoja('WMS_Usuarios', [CABECERA].concat(PERSONAS.map((p) => [p.id, p.nombre, 'clave-de-prueba', p.almacenes, p.rol, true, p.vistas, '', '', '', p.nivel])));
   gas.props.set('WS_URL_DPE', 'ws-dpe');
   gas.props.set('WS_URL_SIC', 'ws-opt');
@@ -96,7 +96,7 @@ function paginaDe(s, p, o) {
     // «Mantenimiento» pide el estado del cargador al abrirse: se contesta con lo que dice el servidor de verdad (null si no es Admin).
     'const ESTADO = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'estado') : null) + ';\n' +
     'const CIFRAS = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'cifras') : null) + ';\n' +
-    'RESPUESTAS.mandoAdmin = function (tok, accion) { window.__admin = (window.__admin || []).concat([String(accion)]); if (accion === "estado") return ESTADO; if (accion === "cifras") return CIFRAS; if (accion === "eco") return ESTADO ? { ok: true, texto: "", ms: 4, pasos: { cache: 1, leer: 2 } } : null; ' +
+    'RESPUESTAS.mandoAdmin = function (tok, accion, confirma) { window.__admin = (window.__admin || []).concat([String(accion) + (confirma ? ":" + confirma : "")]); if (accion === "estado") return ESTADO; if (accion === "cifras") return CIFRAS; if (accion === "eco") return ESTADO ? { ok: true, texto: "", ms: 4, pasos: { cache: 1, leer: 2 } } : null; ' +
     'return { ok: true, texto: "En la página local no hay cargador.", cargador: ESTADO && ESTADO.cargador }; };';
   // El Admin no cae en el Centro de mando al entrar: lo abre con su botón (que aparece cuando el servidor contesta que es Admin).
   const arranque = o.arranque || (admin ? 'await new Promise(function (r) { setTimeout(r, 350); }); document.getElementById("nav-mando").click();' : '');
@@ -284,6 +284,24 @@ const MIRAR = `(function () {
     prueba('admin: los tres botones de «Mantenimiento» están ahí dentro, son los únicos además de «Ver como», y ninguno instala el reloj', m.botones.filter((b) => b === 'admin').length === 3 && /Cargar ahora/.test(m.texto) &&
       /Quitar el reloj/.test(m.texto) && /Cifras para el cotejo/.test(m.texto) && !/Instalar/.test(m.texto) && SOLO_MIRAR(m, true), JSON.stringify(m.botones));
     await foto(FOTO.repartir + '_mantenimiento', 1440);
+    {
+      // «Quitar el reloj» pregunta antes (dirección, 01/12/2026). Si se dice que no, no le pide nada al servidor.
+      await edge.evaluar('(function () { window.__preguntas = []; window.confirm = function (t) { window.__preguntas.push(String(t)); return false; }; return true; })()');
+      await clic('#mando-cuerpo [data-md="admin"][data-k="quitar"]');
+      await espera(300);
+      let q = await edge.evaluar('({ preguntas: window.__preguntas, llamadas: (window.__admin || []).join(","), apagado: document.querySelector("#mando-cuerpo [data-md=admin][data-k=quitar]").disabled })');
+      prueba('admin: «Quitar el reloj» pregunta antes; con «no», no le pide nada al servidor y el botón sigue ahí', q.preguntas.length === 1 && /¿Quitar el reloj del Centro de mando\?/.test(q.preguntas[0]) &&
+        /menú del libro/.test(q.preguntas[0]) && q.llamadas === 'estado' && q.apagado === false, JSON.stringify(q));
+      // Si se dice que sí, lo pide con su confirmación.
+      await edge.evaluar('(function () { window.confirm = function () { return true; }; window.alert = function () {}; return true; })()');
+      await clic('#mando-cuerpo [data-md="admin"][data-k="quitar"]');
+      await espera(600);
+      q = await edge.evaluar('({ llamadas: (window.__admin || []).join(",") })');
+      prueba('admin: con «sí», pide quitarlo con su confirmación', q.llamadas === 'estado,quitar:QUITAR', q.llamadas);
+      // Se vuelve a abrir la página: lo que sigue se prueba como antes de tocar ese botón.
+      m = await abrir('admin', paginaDe(s, admin), 1440, 900);
+      m = await abrirMant();
+    }
     for (const v of ['encargado', 'coordinador', 'sucursal', 'directiva']) {
       await clic('#mando-cuerpo [data-md="ver"][data-k="' + v + '"]');
       await espera(400);

@@ -58,6 +58,7 @@ var MANDO_ARCHIVO = 'centro_mando.json';
 var MANDO_SUBCARPETA = 'centro_mando';
 var MANDO_PROP_CARPETA = 'MANDO_FOLDER_ID';
 var MANDO_PROP_ESTADO = 'MANDO_ESTADO';
+var MANDO_CONFIRMA_QUITAR = 'QUITAR';       // lo que la página manda cuando el Admin confirmó que quiere quitar el reloj
 var MANDO_PROP_DISPARO = 'MANDO_DISPARO';   // cuándo corrió el disparador por última vez y con qué código (aparte del estado: lo escribe otra ejecución)
 var MANDO_HOJA_CASOS = 'WMS_Alertas';
 var MANDO_HOJA_KPI = 'WMS_KPI_Diario';
@@ -388,10 +389,19 @@ function _mandoInstalarDisparador_() {
   return 'Disparador del Centro de mando instalado: mira si hay archivo nuevo cada ' + MANDO_CADA_MIN + ' minutos.';
 }
 
-function _mandoQuitarDisparador_() {
-  var l = _mandoDisparadores_();
+/** Quita el reloj y lo deja anotado en WMS_Auditoria, a nombre de quien lo quitó (dirección, 01/12/2026). */
+function _mandoQuitarDisparador_(usuarioId) {
+  var l = _mandoDisparadores_(), anotado = true;
   l.forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  return 'Relojes del Centro de mando retirados: ' + l.length + '. Para volver a ponerlo: el menú del libro.';
+  try {
+    _conCandado_(function () {
+      _auditar_(usuarioId || 'ADMIN', 'mando_quitar_reloj', { campo: 'Reloj del Centro de mando', antes: l.length + ' instalado(s)', despues: 'ninguno',
+                                                              motivo: 'Quitado desde «Mantenimiento». Se reinstala desde el menú del libro.' });
+      return { success: true };
+    });
+  } catch (e) { anotado = false; }
+  return 'Relojes del Centro de mando retirados: ' + l.length + '. Para volver a ponerlo: el menú del libro.' +
+    (anotado ? '' : ' OJO: no se pudo anotar en WMS_Auditoria.');
 }
 
 /** Cómo está el cargador, sin direcciones ni números de carpeta. */
@@ -754,12 +764,12 @@ function _mandoCifras_() {
 }
 
 /**
- * El cuidado del cargador, solo para el Admin: 'estado', 'cargar' (ahora mismo), 'quitar' (el reloj; instalarlo es cosa del
- * menú del libro: dirección, 01/12/2026),
+ * El cuidado del cargador, solo para el Admin: 'estado', 'cargar' (ahora mismo), 'quitar' (el reloj: pide `confirma` y
+ * deja su fila en WMS_Auditoria; instalarlo es cosa del menú del libro: dirección, 01/12/2026),
  * 'cifras' (las cuentas de las portadas, para el cotejo con el cierre) y 'eco' (una llamada vacía, para medir). Devuelve
  * {ok, texto, cargador} o null sin sesión de Admin.
  */
-function mandoAdmin(token, accion) {
+function mandoAdmin(token, accion, confirma) {
   var t0 = Date.now(), pasos = {}, s = _mandoSesion_(token, pasos);
   if (!s || !s.admin) return null;
   accion = String(accion || 'estado');
@@ -775,7 +785,13 @@ function mandoAdmin(token, accion) {
   }
   try {
     if (accion === 'cargar') texto = _mandoCargar_().texto;
-    else if (accion === 'quitar') texto = _mandoQuitarDisparador_();
+    else if (accion === 'quitar') {
+      // Dirección, 01/12/2026: «"Quitar el reloj": se queda. Solo Admin, con confirmación y su fila en WMS_Auditoria.»
+      if (String(confirma == null ? '' : confirma) !== MANDO_CONFIRMA_QUITAR) {
+        return { ok: false, texto: 'Falta confirmar. Sin reloj, el Centro de mando deja de cargarse solo.', cargador: _mandoDiagnostico_() };
+      }
+      texto = _mandoQuitarDisparador_(s.id);
+    }
     else if (accion !== 'estado') return { ok: false, texto: 'No conozco esa acción.' };
   } catch (err) {
     var m = String(err && err.message || err);
