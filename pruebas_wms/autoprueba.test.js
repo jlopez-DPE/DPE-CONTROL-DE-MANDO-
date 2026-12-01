@@ -104,6 +104,9 @@ function reportesDeMentira(w) {
     { id: 1, tipo: 'VENTA', salida: 2, saldo: 8, auditVentas: 'ALERTA_ROJO', margenPct: 187.5 },
     { id: 2, tipo: 'VENTA', salida: 1, saldo: 7, auditVentas: 'NORMAL', margenPct: 31.4 },
     { id: 3, tipo: 'COMPRA', entrada: 5, saldo: 12, auditVentas: 'N/A', margenPct: null }] });
+  w.c.getDashboardCalidad_ = () => ({ resumen: { A: 1, B: 1, C: 0, D: 0 }, trend: { '2026-11': -500 }, items: [
+    { articuloId: PRODUCTOS[1], descripcion: 'Producto inventado 1', clase_abc: 'A', impactoDinero: -500, impactoBultos: -5, impActual: 0, impM1: -5, impM2: 0, impM3: 0, estado: 'HISTORICO' },
+    { articuloId: PRODUCTOS[0], descripcion: 'Producto inventado 0', clase_abc: 'B', impactoDinero: 120, impactoBultos: 2, impActual: 2, impM1: 0, impM2: 0, impM3: 0, estado: 'ACTIVO' }] });
 }
 
 // ── Solo en el clon, solo su reloj, solo el menú ────────────────────────────────────────────────────────────────────
@@ -348,7 +351,7 @@ test('F · los tres reportes y el Kárdex, con quien ve montos y con quien no: t
   w.vuelta();
   const res = w.resultados()[0], r = res.r;
   assert.deepStrictEqual([r.prueba, r.mal, r.sin_dato], ['F', 0, 0], lineas(r));
-  assert.strictEqual(r.bien, 19, lineas(r));
+  assert.strictEqual(r.bien, 22, lineas(r));
   assert.ok(!/VASOS|BANDEJAS|BAJO COSTO|187\.5|0010020100/.test(res.texto), 'el resultado trae datos de un reporte');
   assert.deepStrictEqual(w.sesiones(), []);
   assert.deepStrictEqual(w.mios(), [], 'la prueba F no crea conteos');
@@ -363,6 +366,12 @@ test('F · dice MAL si a quien no ve montos le llega algo, y «sin dato» si un 
   assert.ok(r.mal >= 4, lineas(r));
   assert.ok(r.renglones.some((l) => /^MAL {2}Auditoría de Facturación: a quien no ve montos no le llega ninguna \(llegan 4\)/.test(l)), lineas(r));
   assert.ok(r.renglones.some((l) => /^MAL {2}Kárdex: a quien no ve montos no le llega ni el margen ni la alerta de ventas/.test(l)), lineas(r));
+  // El tablero «Calidad» manda el dinero a todos.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  w.c._calidadSinMontos_ = (res) => res;
+  w.pedir('p', ['F']); w.vuelta();
+  r = w.resultados()[0].r;
+  assert.ok(r.mal === 1 && r.renglones.some((l) => /^MAL {2}Calidad: a quien no ve montos no le llega el dinero de cada producto ni los RD\$ por mes \(le llegan 2 con dinero\)/.test(l)), lineas(r));
   // Un reporte sin filas no dice nada; uno que falla, sí, y sin copiar la dirección.
   w = clon(); w.instalar(); reportesDeMentira(w);
   w.c.getReporteExposicionClase_ = () => ({ kpis: {}, data: [] });
@@ -383,8 +392,8 @@ test('F · si a la vuelta del reloj ya no le queda tiempo, no empieza un reporte
   w.gas.correr('AUTOPRUEBA_TOPE_MS = 0');                    // la vuelta empieza ya sin tiempo
   w.pedir('p', ['F']); w.vuelta();
   const r = w.resultados()[0].r;
-  assert.deepStrictEqual([r.mal, r.sin_dato, pedidos], [0, 4, 0], lineas(r));
-  assert.ok(r.renglones.filter((l) => /^s\/d {2}.*no dio tiempo en esta vuelta del reloj/.test(l)).length === 4, lineas(r));
+  assert.deepStrictEqual([r.mal, r.sin_dato, pedidos], [0, 5, 0], lineas(r));
+  assert.ok(r.renglones.filter((l) => /^s\/d {2}.*no dio tiempo en esta vuelta del reloj/.test(l)).length === 5, lineas(r));
 });
 
 // ── El reloj: código nuevo, pedidos y pruebas que no terminan ───────────────────────────────────────────────────────

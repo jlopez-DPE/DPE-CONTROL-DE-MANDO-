@@ -722,8 +722,22 @@ function _kardexSinMargen_(kardex) {
 }
 
 function getDashboardCalidad(token, filtros) {
-  _sesion_(token);
-  return getDashboardCalidad_(filtros);
+  const s = _sesion_(token);
+  return _calidadSinMontos_(getDashboardCalidad_(filtros), s);
+}
+
+/**
+ * Decisión de la dirección del 01/12/2026: el dinero del tablero «Calidad» no viaja a quien no ve montos: ni el impacto en
+ * RD$ de cada producto ni los RD$ por mes de la gráfica. La respuesta lo dice (sinMontos) para que la pantalla no ponga la
+ * gráfica ni el resumen en RD$. Las unidades llegan igual, y la letra ABC también: es una clase, de ella no sale el monto.
+ * La lista viaja en el orden que el servidor le dio con el dinero.
+ */
+function _calidadSinMontos_(res, sesion) {
+  if (!res || typeof res !== 'object' || (sesion && sesion.moneda === true)) return res;
+  if (Array.isArray(res.items)) res.items.forEach(function (i) { if (i && typeof i === 'object') delete i.impactoDinero; });
+  res.trend = {};
+  res.sinMontos = true;
+  return res;
 }
 
 function buscarProductosSQL(token, texto) {

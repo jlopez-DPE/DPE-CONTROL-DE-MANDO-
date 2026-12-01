@@ -571,6 +571,33 @@ function _autopruebaE_(R) {
   R.ok(e3 === SESION_VENCIDA, 'con la sesión de prueba cerrada, la puerta dice que la sesión venció');
 }
 
+/**
+ * El tablero «Calidad» del Monitor (decisión de la dirección del 01/12/2026): el dinero no viaja a quien no ve montos. Se
+ * pide el mes pasado, con un usuario que ve montos y con uno que no. La letra ABC sí llega a los dos.
+ */
+function _autopruebaCalidad_(R, conMontos, sinMontos) {
+  if (!_autopruebaQuedaTiempo_(90000)) { R.nada('Calidad: no dio tiempo en esta vuelta del reloj'); return; }
+  var tiene = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
+  var antes = new Date(Date.now() - 20 * 86400000);
+  var filtros = { sucursal: '', anio: Utilities.formatDate(antes, SCRIPT_TIMEZONE, 'yyyy'), mes: String(Number(Utilities.formatDate(antes, SCRIPT_TIMEZONE, 'M')) - 1), linea: '', clase: '' };
+  var pedir = function (S) {
+    var t = Date.now();
+    try { return { r: _autopruebaLlamar_(S, 'getDashboardCalidad', [filtros]) || {}, ms: Date.now() - t }; }
+    catch (e) { return { falla: _autopruebaLimpio_(e), ms: Date.now() - t }; }
+  };
+  var a = pedir(conMontos), b = pedir(sinMontos);
+  if (a.falla || b.falla) { R.ok(false, 'Calidad: no contestó → ' + (a.falla || b.falla)); return; }
+  var ia = Array.isArray(a.r.items) ? a.r.items : [], ib = Array.isArray(b.r.items) ? b.r.items : [];
+  R.dato('Calidad: ' + ia.length + ' productos · ' + a.ms + ' ms con montos y ' + b.ms + ' ms sin ellos');
+  if (!ia.length) { R.nada('Calidad: sin productos en ese mes, no dice nada'); return; }
+  var conDinero = function (l) { return l.filter(function (i) { return tiene(i, 'impactoDinero'); }).length; };
+  R.ok(ib.length === ia.length && ib.every(function (i, k) { return !!i && i.articuloId === ia[k].articuloId && i.clase_abc === ia[k].clase_abc; }),
+       'Calidad: los mismos productos, en el mismo orden y con su letra ABC, para los dos');
+  R.ok(conDinero(ia) === ia.length && a.r.sinMontos !== true, 'Calidad: a quien ve montos le llega el dinero de cada producto');
+  R.ok(conDinero(ib) === 0 && Object.keys(b.r.trend || {}).length === 0 && b.r.sinMontos === true,
+       'Calidad: a quien no ve montos no le llega el dinero de cada producto ni los RD$ por mes (le llegan ' + conDinero(ib) + ' con dinero)');
+}
+
 // ── Prueba F: lo que sale del costo o del precio es monto ────────────────────────────────────────────────────────────
 
 /**
@@ -618,6 +645,8 @@ function _autopruebaF_(R) {
     }
     if (!sku && tiene(fa[0], '04_ARTICULO')) sku = String(fa[0]['04_ARTICULO']).trim();
   });
+
+  _autopruebaCalidad_(R, conMontos, sinMontos);
 
   // El Kárdex de un producto con ventas (el primero del reporte de facturación; si no hubo, uno de los conteos).
   if (!sku) {

@@ -1,6 +1,8 @@
 // montos_diferencias.test.js — El costo y el impacto de las diferencias de un conteo son montos (decisión de la dirección
 // del 01/12/2026): «se quitan costoUnitario e impactoFinanciero a quien no ve montos. El servidor puede seguir usándolos
 // para decidir; solo no los manda.»
+// Y el dinero del tablero «Calidad» del Monitor (la misma decisión, punto 6b): «que el servidor no mande el dinero a quien
+// no ve montos». La letra ABC se queda: de una clase no sale el monto.
 // Los usuarios, el conteo y los productos son INVENTADOS aquí.
 'use strict';
 const test = require('node:test');
@@ -95,4 +97,31 @@ test('el servidor sigue teniendo el costo para lo suyo (el correo del cierre), y
   assert.deepStrictEqual(plano(w.c._diferenciasSinMontos_({ items: [{ costoUnitario: 2 }] }, { moneda: true })), { items: [{ costoUnitario: 2 }] });
   // Sin sesión, por si alguien la llama mal: se trata como quien no ve montos.
   assert.deepStrictEqual(plano(w.c._diferenciasSinMontos_({ items: [{ costoUnitario: 2 }] }, undefined)), { items: [{}], sinMontos: true });
+});
+
+/** El tablero «Calidad» ya armado (el SIC no entra en esta prueba): dos productos con su dinero y los RD$ de un mes. */
+const CALIDAD = () => ({
+  items: [{ articuloId: 'A2', descripcion: 'Producto dos', linea: 'LINEA', clase_prod: 'CLASE', clase_abc: 'A', impactoDinero: -500, impactoBultos: -5, impActual: 0, impM1: -5, impM2: 0, impM3: 0, estado: 'HISTORICO' },
+          { articuloId: 'A1', descripcion: 'Producto uno', linea: 'LINEA', clase_prod: 'CLASE', clase_abc: 'B', impactoDinero: 120, impactoBultos: 2, impActual: 2, impM1: 0, impM2: 0, impM3: 0, estado: 'ACTIVO' }],
+  resumen: { A: 1, B: 1, C: 0, D: 0 }, trend: { '2026-11': -500, '2026-12': 120 } });
+
+test('el tablero «Calidad» del Monitor, a quien no ve montos: sin el dinero de cada producto y sin los RD$ por mes', () => {
+  const w = wms();
+  w.c.getDashboardCalidad_ = () => CALIDAD();
+  const admin = plano(w.c.getDashboardCalidad(w.entrar('1'), { anio: '2026' }));
+  assert.deepStrictEqual(admin, CALIDAD(), 'a quien ve montos le llega entero');
+  const almacen = plano(w.c.getDashboardCalidad(w.entrar('7'), { anio: '2026' }));
+  assert.deepStrictEqual([almacen.sinMontos, almacen.trend], [true, {}]);
+  // Los mismos productos, en el mismo orden, con sus unidades y su letra ABC (de la letra no sale el monto).
+  assert.deepStrictEqual(almacen.items.map((i) => [i.articuloId, i.clase_abc, i.impactoBultos, i.impM1, i.estado]), [['A2', 'A', -5, -5, 'HISTORICO'], ['A1', 'B', 2, 0, 'ACTIVO']]);
+  almacen.items.forEach((i) => assert.ok(!TIENE(i, 'impactoDinero'), 'le llegó el dinero de ' + i.articuloId));
+  assert.deepStrictEqual(almacen.resumen, { A: 1, B: 1, C: 0, D: 0 });
+  assert.ok(!/500|120|dinero/i.test(JSON.stringify(almacen)), 'ni una cifra de dinero en lo que viaja');
+  // Compras ve montos por su rol.
+  assert.deepStrictEqual(plano(w.c.getDashboardCalidad(w.entrar('20'), {})), CALIDAD());
+  // El filtro es privado y no rompe con una respuesta rara.
+  assert.match('_calidadSinMontos_', /_$/);
+  assert.strictEqual(w.c._calidadSinMontos_(null, { moneda: false }), null);
+  assert.deepStrictEqual(plano(w.c._calidadSinMontos_({ items: [null, { a: 1, impactoDinero: 3 }] }, { moneda: false })), { items: [null, { a: 1 }], trend: {}, sinMontos: true });
+  assert.deepStrictEqual(plano(w.c._calidadSinMontos_({ error: 'x' }, undefined)), { error: 'x', trend: {}, sinMontos: true });
 });

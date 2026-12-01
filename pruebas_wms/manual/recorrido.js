@@ -302,6 +302,35 @@ const pausa = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + 
       prueba('y la consola quedó sin errores', consola(desde).length === 0, corto(consola(desde)));
     }
 
+    // El tablero «Calidad» del Monitor (decisión de la dirección del 01/12/2026): a quien no ve montos el servidor no le
+    // manda el dinero. La pantalla va sin la gráfica de RD$ por mes y sin el resumen en RD$; las unidades, igual.
+    console.log('== El tablero «Calidad», con y sin montos');
+    {
+      const desde = edge.consola.length;
+      const PRODS = [{ articuloId: 'A2', descripcion: 'PRODUCTO DOS', linea: 'LINEA DE PRUEBA A', clase_prod: 'CLASE 1', clase_abc: 'A', impactoDinero: -500, impactoBultos: -5, impActual: 0, impM1: -5, impM2: 0, impM3: 0, estado: 'HISTORICO' },
+        { articuloId: 'A1', descripcion: 'PRODUCTO UNO', linea: 'LINEA DE PRUEBA A', clase_prod: 'CLASE 1', clase_abc: 'B', impactoDinero: 120, impactoBultos: 2, impActual: 2, impM1: 0, impM2: 0, impM3: 0, estado: 'ACTIVO' }];
+      const CON = { items: PRODS, resumen: { A: 1, B: 1, C: 0, D: 0 }, trend: { '2026-11': -500, '2026-12': 120 } };
+      const SIN = { items: PRODS.map((i) => { const x = Object.assign({}, i); delete x.impactoDinero; return x; }), resumen: CON.resumen, trend: {}, sinMontos: true };
+      const mirar = "(function () { var g = document.getElementById('chartTendenciaABC').parentElement, d = document.getElementById('tbody-abc-detalle');" +
+        " return { grafica: !g.classList.contains('hidden'), dibujada: window.__grafica || 0, resumen: document.getElementById('tbody-abc-resumen').innerText, detalle: d.innerText, filas: d.querySelectorAll('tr').length," +
+        "   letras: Array.prototype.map.call(d.querySelectorAll('span.rounded'), function (e) { return e.innerText.trim(); }).filter(function (t) { return t.length === 1; }).join('') }; })()";
+      await abrir('calidad_montos', pagina({ usuario: Object.assign({}, T.usuario, { vistas: ['conteo', 'monitor'] }), respuestas: { obtenerMisConteos: TAREAS, getFiltrosDisponibles: [{ linea: 'LINEA DE PRUEBA A', clase: 'CLASE 1' }] }, reposo: 300,
+        arranque: "await nav('monitor'); renderChartTendencia = function () { window.__grafica = (window.__grafica || 0) + 1; };" },
+        { extra: 'RESPUESTAS.getDashboardCalidad = function () { return window.__calidad; };' }));
+      await edge.evaluar('window.__calidad = ' + JSON.stringify(SIN) + '; cargarAnalisisABC(); true');
+      await espera(500);
+      const s = await edge.evaluar(mirar);
+      prueba('sin montos: sin la gráfica de RD$ por mes, y el resumen dice que va en RD$', !s.grafica && s.dibujada === 0 && /no ve montos/.test(s.resumen) && !/\$\d|NaN/.test(s.resumen), JSON.stringify([s.grafica, s.dibujada, s.resumen.slice(0, 60)]));
+      prueba('sin montos: el detalle sale con sus productos, sus unidades y su letra ABC, sin un «$», un «NaN» ni un «undefined»',
+        s.filas === 4 && /PRODUCTO DOS/.test(s.detalle) && /PRODUCTO UNO/.test(s.detalle) && s.letras === 'AB' && !/\$|NaN|undefined/.test(s.detalle), JSON.stringify([s.filas, s.letras, s.detalle.slice(0, 120)]));
+      await edge.evaluar('window.__calidad = ' + JSON.stringify(CON) + '; cargarAnalisisABC(); true');
+      await espera(500);
+      const c = await edge.evaluar(mirar);
+      prueba('con montos: la gráfica, el resumen en RD$ y el dinero en los encabezados del detalle', c.grafica && c.dibujada === 1 && /\$380/.test(c.resumen.replace(/[-,]/g, '')) && /\$/.test(c.detalle) && c.filas === 4,
+        JSON.stringify([c.grafica, c.dibujada, c.resumen.slice(0, 60), c.detalle.slice(0, 80)]));
+      prueba('y la consola quedó sin errores', consola(desde).length === 0, corto(consola(desde)));
+    }
+
     // El Monitor ya no viaja con la página (01/12/2026): se pide al servidor la primera vez que alguien lo abre.
     console.log('== El Monitor se carga al abrirlo');
     {

@@ -23,6 +23,7 @@
     
     // Estado ABC
     let chartABC = null;
+    let abcSinMontos = false;      // el servidor no le mandó el dinero del tablero «Calidad» a este usuario (no ve montos)
 
     // --- 1. INICIALIZACIÓN Y NAVEGACIÓN ---
     // Desde que el Monitor se carga al abrirlo (30/11/2026) este guion llega cuando la página ya terminó de cargar: el
@@ -347,14 +348,19 @@
             document.getElementById('stat-abc-b').innerText = data.resumen.B || 0;
             document.getElementById('stat-abc-total').innerText = (data.items || []).length;
 
-            renderChartTendencia(data.trend);
+            // A quien no ve montos el servidor no le manda el dinero (decisión de la dirección del 01/12/2026): la pantalla va
+            // sin la gráfica de RD$ por mes y sin el resumen en RD$. Las unidades y la letra ABC llegan igual.
+            abcSinMontos = data.sinMontos === true;
+            document.getElementById('chartTendenciaABC').parentElement.classList.toggle('hidden', abcSinMontos);
+            if (!abcSinMontos) renderChartTendencia(data.trend);
 
             if (data.items.length === 0) {
                 document.getElementById('tbody-abc-detalle').innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400">No hay discrepancias registradas.</td></tr>';
                 document.getElementById('tbody-abc-resumen').innerHTML = '';
             } else {
                 renderTablaDetalle(data.items);
-                renderTablaResumen(data.items);
+                if (abcSinMontos) document.getElementById('tbody-abc-resumen').innerHTML = '<tr><td class="p-6 text-center text-slate-400 text-xs">Este resumen va en RD$ y tu usuario no ve montos.</td></tr>';
+                else renderTablaResumen(data.items);
             }
         } catch (e) {
             console.error(e);
@@ -385,8 +391,8 @@
             }
             const g = grupos[lin], c = grupos[lin].clases[cls];
             g.items.push(i);  c.items.push(i);
-            g.b12 += i.impactoBultos; g.m3 += i.impM3; g.m2 += i.impM2; g.m1 += i.impM1; g.ma += i.impActual; g.dinero += i.impactoDinero;
-            c.b12 += i.impactoBultos; c.m3 += i.impM3; c.m2 += i.impM2; c.m1 += i.impM1; c.ma += i.impActual; c.dinero += i.impactoDinero;
+            g.b12 += i.impactoBultos; g.m3 += i.impM3; g.m2 += i.impM2; g.m1 += i.impM1; g.ma += i.impActual; g.dinero += (Number(i.impactoDinero) || 0);
+            c.b12 += i.impactoBultos; c.m3 += i.impM3; c.m2 += i.impM2; c.m1 += i.impM1; c.ma += i.impActual; c.dinero += (Number(i.impactoDinero) || 0);
         });
 
         // Ordenar líneas por abs(impacto dinero) desc — igual que Resumen por Línea/Clase
@@ -407,7 +413,7 @@
                 </td>
                 <td class="p-2 font-black text-[11px] text-indigo-800 uppercase tracking-wide" colspan="1">
                     <i class="fa-solid fa-layer-group text-indigo-300 mr-1.5 text-[9px]"></i>${linea}
-                    <span class="ml-2 text-[9px] font-normal text-indigo-400">${ld.items.length} productos · ${formatMoney(ld.dinero)}</span>
+                    <span class="ml-2 text-[9px] font-normal text-indigo-400">${ld.items.length} productos${abcSinMontos ? '' : ' · ' + formatMoney(ld.dinero)}</span>
                 </td>
                 <td class="p-2 text-right text-[10px] font-bold font-mono ${cn(ld.m3)}">${fmt(ld.m3)}</td>
                 <td class="p-2 text-right text-[10px] font-bold font-mono ${cn(ld.m2)}">${fmt(ld.m2)}</td>
@@ -442,7 +448,7 @@
                     </td>
                     <td class="p-1.5 pl-7 font-bold text-[10px] text-slate-600 uppercase tracking-wide">
                         <i class="fa-solid fa-tag text-slate-300 mr-1 text-[8px]"></i>${clase}
-                        <span class="ml-1.5 text-[9px] font-normal text-slate-400">${cd.items.length} items · ${formatMoney(cd.dinero)}</span>
+                        <span class="ml-1.5 text-[9px] font-normal text-slate-400">${cd.items.length} items${abcSinMontos ? '' : ' · ' + formatMoney(cd.dinero)}</span>
                     </td>
                     <td class="p-1.5 text-right text-[10px] font-semibold font-mono ${cn(cd.m3)}">${fmt(cd.m3)}</td>
                     <td class="p-1.5 text-right text-[10px] font-semibold font-mono ${cn(cd.m2)}">${fmt(cd.m2)}</td>
@@ -461,7 +467,7 @@
                 tbody.appendChild(tc);
 
                 // Ordenar productos por abs(impacto dinero) desc — igual que Resumen por Línea/Clase
-                const prods = [...cd.items].sort((a, b) => Math.abs(b.impactoDinero) - Math.abs(a.impactoDinero));
+                const prods = [...cd.items].sort((a, b) => Math.abs(Number(b.impactoDinero) || 0) - Math.abs(Number(a.impactoDinero) || 0));
 
                 prods.forEach(i => {
                     let badgeClass = 'bg-slate-100 text-slate-500';
