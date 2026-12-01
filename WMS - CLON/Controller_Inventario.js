@@ -749,6 +749,80 @@ function _conteoBloqueoREC_(conteoId, enc) {
 }
 
 /**
+ * Lo que se recuerda de dónde está cada conteo y cada renglón (01/12/2026). Medido dentro del clon: de los 1,941 ms que
+ * tardaba guardar un renglón, 454 se iban en ubicar el conteo (leer entera su columna de números) y 679 en ubicar el
+ * renglón (leer dos columnas enteras de la hoja de renglones). La fila recordada NUNCA se usa a ciegas: se lee y se
+ * comprueba que sigue siendo de ese conteo o de ese renglón. Si alguien borró filas más arriba y ya no cuadra, se busca
+ * como siempre y se recuerda la nueva.
+ */
+const CONTEO_FILA_RECORDADA_S = 21600;      // 6 horas: lo más que deja la caché
+const CONTEO_FILAS_RECORDADAS_MAX = 50;     // un guardado de más renglones (finalizar) los ubica como siempre, de una leída
+const CONTEO_RENGLONES_RECORDADOS_MAX = 1000;   // de un conteo se recuerdan, como mucho, sus primeros mil renglones
+
+/** El encabezado de un conteo, empezando por la fila donde estaba la última vez. null si no existe. */
+function _conteoEncabezadoRapido_(shH, conteoId) {
+  const clave = cleanID_(conteoId);
+  if (!clave || clave.length > 100) return _conteoEncabezado_(shH, conteoId);
+  const cache = CacheService.getScriptCache(), llave = 'wms_fh_' + clave;
+  let fila = 0;
+  try { fila = Number(cache.get(llave)) || 0; } catch (e) { fila = 0; }
+  if (fila >= 2) {
+    try { const recordado = _conteoFila_(shH, fila); if (recordado.clave === clave) return recordado; } catch (e) { /* esa fila ya no existe */ }
+  }
+  const enc = _conteoEncabezado_(shH, conteoId);
+  if (enc) { try { cache.put(llave, String(enc.fila), CONTEO_FILA_RECORDADA_S); } catch (e) {} }
+  return enc;
+}
+
+/**
+ * En qué fila está cada renglón que se quiere guardar. Primero lo recordado, comprobado leyendo esas filas (su DetalleID y
+ * su ConteoID); si algo no se recordaba o ya no cuadra, como siempre: las dos columnas de todos los renglones (y si un
+ * identificador se repitiera, vale el último, como antes). Devuelve { lineas } o { error }.
+ */
+function _conteoUbicarRenglones_(shD, pedido, ids, claveConteo) {
+  const cache = CacheService.getScriptCache();
+  const recordable = ids.length <= CONTEO_FILAS_RECORDADAS_MAX && ids.every(id => id.length <= 100);
+  const llaves = ids.map(id => 'wms_fd_' + id);
+  if (recordable) {
+    let recordado = {};
+    try { recordado = cache.getAll(llaves) || {}; } catch (e) { recordado = {}; }
+    const filas = ids.map((id, k) => Number(recordado[llaves[k]]) || 0);
+    if (filas.every(f => f >= 2)) {
+      let ahora = null;
+      try { ahora = _renglonesAhora_(shD, filas, 2); } catch (e) { ahora = null; }
+      if (ahora && ids.every((id, k) => { const v = ahora[filas[k]]; return !!v && String(v[0]).trim() === id && cleanID_(v[1]) === claveConteo; })) {
+        return { lineas: ids.map((id, k) => { pedido[id].fila = filas[k]; return pedido[id]; }) };
+      }
+    }
+  }
+  const nD = shD.getLastRow();
+  const ab = nD > 1 ? shD.getRange(2, 1, nD - 1, 2).getValues() : [];
+  const filaDe = {};
+  for (let i = 0; i < ab.length; i++) filaDe[String(ab[i][0]).trim()] = i + 2;
+  const lineas = [];
+  for (let k = 0; k < ids.length; k++) {
+    const l = pedido[ids[k]];
+    l.fila = filaDe[l.id];
+    if (!l.fila) return { error: 'Un renglón ya no está en este conteo. Vuelve a abrir el conteo.' };
+    if (cleanID_(ab[l.fila - 2][1]) !== claveConteo) return { error: 'Ese renglón no es de este conteo. Vuelve a abrir el conteo.' };
+    lineas.push(l);
+  }
+  // Ya que se leyeron las dos columnas, se recuerdan de una vez todos los renglones de ESTE conteo: quien cuenta guarda
+  // cada renglón una vez, y así solo el primer guardado del conteo paga esta lectura.
+  if (recordable) {
+    const recordar = {};
+    let n = 0;
+    for (let i = 0; i < ab.length && n < CONTEO_RENGLONES_RECORDADOS_MAX; i++) {
+      if (cleanID_(ab[i][1]) !== claveConteo) continue;
+      const id = String(ab[i][0]).trim();
+      if (id && id.length <= 100) { recordar['wms_fd_' + id] = String(i + 2); n++; }
+    }
+    try { cache.putAll(recordar, CONTEO_FILA_RECORDADA_S); } catch (e) {}
+  }
+  return { lineas: lineas };
+}
+
+/**
  * Guardar renglones de un conteo (lo que más se llama en todo el WMS). Bloque E de la Fase 0, 30/11/2026:
  *
  * - Lee solo lo necesario: del encabezado, la columna de los números y la fila del conteo; de los renglones, las dos
@@ -765,8 +839,8 @@ function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
   const marca = (n) => { if (pasos) { const t = Date.now(); pasos[n] = t - t0; t0 = t; } };
   const ss = getWmsSheet_();
   const shH = ss.getSheetByName(SHEET_HEADER);
-  const enc = _conteoEncabezado_(shH, conteoId);
-  marca('encabezado');                               // ubicar el conteo y leer su fila
+  const enc = _conteoEncabezadoRapido_(shH, conteoId);
+  marca('encabezado');                               // ubicar el conteo (por la fila recordada, comprobada) y leer su fila
   if (!enc) return { success: false, msg: 'Ese conteo no existe. Vuelve a Mis Tareas y ábrelo de nuevo.' };
   if (_conteoCerrado_(enc.estado)) return { success: false, cerrado: true, msg: "Tarea cerrada. No se pueden guardar cambios." };
   const bloqueoSrv = _conteoBloqueoREC_(conteoId, enc); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
@@ -791,21 +865,12 @@ function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
   const ids = Object.keys(pedido);
   if (!ids.length) return { success: true, cambios: 0 };
 
-  // Ubicar los renglones: DetalleID y ConteoID de todos, dos columnas. (Si un identificador se repitiera, vale el último, como antes.)
+  // Ubicar los renglones: por la fila recordada de cada uno (comprobada) o, si no, por las dos columnas de todos.
   const shD = ss.getSheetByName(SHEET_DETALLE);
-  const nD = shD.getLastRow();
-  const ab = nD > 1 ? shD.getRange(2, 1, nD - 1, 2).getValues() : [];
-  const filaDe = {};
-  for (let i = 0; i < ab.length; i++) filaDe[String(ab[i][0]).trim()] = i + 2;
-  const lineas = [];
-  for (let k = 0; k < ids.length; k++) {
-    const l = pedido[ids[k]];
-    l.fila = filaDe[l.id];
-    if (!l.fila) return { success: false, msg: 'Un renglón ya no está en este conteo. Vuelve a abrir el conteo.' };
-    if (cleanID_(ab[l.fila - 2][1]) !== enc.clave) return { success: false, msg: 'Ese renglón no es de este conteo. Vuelve a abrir el conteo.' };
-    lineas.push(l);
-  }
-  marca('ubicar');                                   // leer las dos columnas que ubican los renglones
+  const ubicados = _conteoUbicarRenglones_(shD, pedido, ids, enc.clave);
+  if (ubicados.error) return { success: false, msg: ubicados.error };
+  const lineas = ubicados.lineas;
+  marca('ubicar');                                   // saber en qué fila está cada renglón
 
   const esperado = Date.now();
   const r = _conCandado_(function () {
@@ -836,10 +901,10 @@ function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
       else if (cambiaCantidad) cambios.push({ conteoId: enc.valores[0], detalleId: l.id, campo: 'Conteo_Unidades', antes: l.antesCantidad, despues: l.cantidad });
     });
     if (cambios.length) _auditar_(usuarioId, 'cantidad', cambios);
-    SpreadsheetApp.flush();
-    marca('escribir');                               // las celdas que cambiaron y su fila de auditoría, ya asentadas
+    marca('escribir');                               // las celdas que cambiaron y su fila de auditoría
     return { success: true, cambios: cambios.length };
   });
+  marca('asentar');                                  // el candado asienta lo escrito (una sola vez) y se suelta
   return r;
 }
 

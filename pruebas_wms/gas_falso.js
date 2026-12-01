@@ -242,6 +242,8 @@ function crearGas(opciones) {
         gas.cache.set(k, String(v));
         if (segundos) gas.cacheVence.set(k, gas.reloj() + segundos * 1000); else gas.cacheVence.delete(k);
       },
+      // Como el de verdad: varias llaves de una vez, todas con los mismos segundos.
+      putAll: (o, segundos) => { Object.keys(o || {}).forEach((k) => { gas.cache.set(k, String(o[k])); if (segundos) gas.cacheVence.set(k, gas.reloj() + segundos * 1000); else gas.cacheVence.delete(k); }); },
       remove: (k) => { gas.cache.delete(k); gas.cacheVence.delete(k); } }) },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: (k) => (gas.props.has(k) ? gas.props.get(k) : null), setProperty: (k, v) => gas.props.set(k, String(v)),

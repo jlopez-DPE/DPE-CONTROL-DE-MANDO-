@@ -270,7 +270,7 @@ test('E · dice MAL cuando el código que prueba está roto: sin auditoría, gua
   w.c._auditar_ = () => 0;
   w.pedir('p', ['E']); w.vuelta();
   let r = w.resultados()[0].r;
-  assert.ok(r.mal >= 3 && r.renglones.some((l) => /^MAL {2}WMS_Auditoria: 1 fila de agregar, 1 de imprimir y 6 de cantidad \(hay 0, 0 y 0\)/.test(l)), lineas(r));
+  assert.ok(r.mal >= 3 && r.renglones.some((l) => /^MAL {2}WMS_Auditoria: 1 fila de agregar, 1 de imprimir y 9 de cantidad \(hay 0, 0 y 0\)/.test(l)), lineas(r));
   // Un guardado que acepta un renglón de otro conteo.
   w = clon(); w.instalar();
   const real = w.c.guardarAvanceConteo_;

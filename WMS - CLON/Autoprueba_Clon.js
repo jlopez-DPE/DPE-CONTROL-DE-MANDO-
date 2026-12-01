@@ -40,7 +40,6 @@ var AUTOPRUEBA_PEDIDO = 'pedido.json';
 var AUTOPRUEBA_RESULTADOS = 30;                      // resultados que se conservan en Drive
 var AUTOPRUEBA_PROP_CARPETA = 'AUTOPRUEBA_CARPETA_ID';
 var AUTOPRUEBA_PROP_ESTADO = 'AUTOPRUEBA_ESTADO';
-var AUTOPRUEBA_GUARDAR_MAX_MS = 2200;                // guardar un renglón, en el servidor: antes del bloque E eran unos 3300 ms
 
 var AUTOPRUEBA_TOPE_MS = 300000;                     // una vuelta del reloj no empieza nada lento pasados 5 minutos (Google corta a los 6)
 
@@ -488,29 +487,41 @@ function _autopruebaE_(R) {
   r = llamar('registrarImpresionConteo', [id, AUTOPRUEBA_MARCA, '1']);
   R.ok(!!r && r.success === false, 'imprimirlo otra vez → no deja');
 
-  // Guardar un renglón: seis veces, alternando el valor; y una séptima con el mismo valor.
-  var d1 = filas[0].detalleId, trabajo = [], sesion = [], guardados = 0, conFila = 0, porPaso = {};
-  for (var i = 1; i <= 6; i++) {
-    var val = i % 2;                                       // 1, 0, 1, 0, 1, 0
-    r = llamar('guardarAvanceConteo', [id, [{ detalleId: d1, cantidad: val, total: val }]]);
-    if (r && r.success === true) {
-      guardados++;
-      if (r.cambios === 1) conFila++;
-      if (r.ms) {
-        trabajo.push(r.ms.trabajo); sesion.push(r.ms.sesion);
-        Object.keys(r.ms.pasos || {}).forEach(function (k) { (porPaso[k] = porPaso[k] || []).push(r.ms.pasos[k]); });
-      }
-    }
-  }
-  R.ok(guardados === 6, 'guardar un renglón seis veces');
-  R.ok(conFila === 6, 'cada guardado que cambia el valor dice que dejó una fila de auditoría');
+  // Guardar, como se usa de verdad: el primer guardado del conteo (el que ubica sus renglones), después los otros tres
+  // renglones una vez cada uno, y el primero cinco veces más alternando el valor. Y uno más con el mismo valor.
+  var d1 = filas[0].detalleId, trabajo = [], sesion = [], guardados = 0, conFila = 0, porPaso = {}, primero = null;
+  var guardar = function (detalleId, val) {
+    var x = llamar('guardarAvanceConteo', [id, [{ detalleId: detalleId, cantidad: val, total: val }]]);
+    if (!(x && x.success === true)) return;
+    guardados++;
+    if (x.cambios === 1) conFila++;
+    if (!x.ms) return;
+    if (primero === null) { primero = x.ms.trabajo; return; }
+    trabajo.push(x.ms.trabajo); sesion.push(x.ms.sesion);
+    Object.keys(x.ms.pasos || {}).forEach(function (k) { (porPaso[k] = porPaso[k] || []).push(x.ms.pasos[k]); });
+  };
+  guardar(d1, 1);
+  filas.slice(1).forEach(function (f) { guardar(f.detalleId, 1); });
+  for (var i = 0; i < 5; i++) guardar(d1, i % 2);          // 0, 1, 0, 1, 0
+  R.ok(guardados === 9, 'guardar nueve veces: los cuatro renglones, y el primero cinco veces más');
+  R.ok(conFila === 9, 'cada guardado que cambia el valor dice que dejó una fila de auditoría');
   r = llamar('guardarAvanceConteo', [id, [{ detalleId: d1, cantidad: 0, total: 0 }]]);
   R.ok(!!r && r.success === true && r.cambios === 0, 'guardar el mismo valor → no deja fila');
   var mediana = function (l) { var o = l.slice().sort(function (a, b) { return a - b; }); return o.length ? o[Math.floor(o.length / 2)] : null; };
   var mt = mediana(trabajo), msn = mediana(sesion);
-  R.dato('guardar, en el servidor: mediana ' + mt + ' ms (antes del bloque E: unos 3300 ms) · comprobar la sesión: mediana ' + msn + ' ms');
-  R.dato('guardar, paso por paso (mediana en ms): ' + Object.keys(porPaso).map(function (k) { return k + ' ' + mediana(porPaso[k]); }).join(' · '));
-  R.ok(mt !== null && mt < AUTOPRUEBA_GUARDAR_MAX_MS, 'guardar tarda menos de ' + AUTOPRUEBA_GUARDAR_MAX_MS + ' ms en el servidor');
+  R.dato('guardar, en el servidor: el primero del conteo ' + primero + ' ms · los demás, mediana ' + mt + ' ms · comprobar la sesión: mediana ' + msn + ' ms');
+  R.dato('guardar, paso por paso (mediana en ms, sin el primero): ' + Object.keys(porPaso).map(function (k) { return k + ' ' + mediana(porPaso[k]); }).join(' · '));
+  // Lo que guardar hacía antes del bloque E, medido ahora mismo en estas mismas hojas: leer entera la de conteos (dos
+  // veces) y la de renglones. Un tope fijo de milisegundos no sirve: las hojas de Google no tardan lo mismo cada día.
+  var antesDelE = [];
+  for (var v = 0; v < 3; v++) {
+    var tv = Date.now();
+    shH.getDataRange().getValues(); shH.getDataRange().getValues(); shD.getDataRange().getValues();
+    antesDelE.push(Date.now() - tv);
+  }
+  var ma = mediana(antesDelE);
+  R.dato('leer las hojas enteras, que es lo que guardar hacía antes del bloque E: mediana ' + ma + ' ms');
+  R.ok(mt !== null && mt <= ma, 'guardar tarda menos que solo leer lo que antes leía (' + mt + ' ms contra ' + ma + ' ms)');
 
   // Lo que se rechaza, sin escribir nada.
   var rechaza = function (texto, args, patron) {
@@ -535,8 +546,8 @@ function _autopruebaE_(R) {
     return { c: c, lista: lista };
   };
   var aud = cuenta();
-  R.ok(aud.c.agregar_producto === 1 && aud.c.imprimir === 1 && aud.c.cantidad === 6,
-       'WMS_Auditoria: 1 fila de agregar, 1 de imprimir y 6 de cantidad (hay ' + (aud.c.agregar_producto || 0) + ', ' + (aud.c.imprimir || 0) + ' y ' + (aud.c.cantidad || 0) + ')');
+  R.ok(aud.c.agregar_producto === 1 && aud.c.imprimir === 1 && aud.c.cantidad === 9,
+       'WMS_Auditoria: 1 fila de agregar, 1 de imprimir y 9 de cantidad (hay ' + (aud.c.agregar_producto || 0) + ', ' + (aud.c.imprimir || 0) + ' y ' + (aud.c.cantidad || 0) + ')');
   R.ok(aud.lista.length > 0 && aud.lista.every(function (a) { return a.usuario === 'PRB1'; }), 'todas a nombre de PRB1');
   var ultima = aud.lista.filter(function (a) { return a.accion === 'cantidad'; }).pop();
   R.ok(!!ultima && Number(ultima.antes) === 1 && Number(ultima.despues) === 0, 'la última de cantidad trae el antes (1) y el después (0)');

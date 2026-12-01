@@ -103,7 +103,7 @@ test('E · guardar un renglón lee solo lo necesario: no las hojas enteras', () 
   // Un conteo cíclico nunca está en la cola de llegadas: para ese no se lee.
   assert.strictEqual(cola.lecturas || 0, 0, 'no leyó la cola de llegadas');
   // Lo que tardó cada parte, en su orden.
-  assert.deepStrictEqual(Object.keys(r.ms.pasos).slice(-6), ['encabezado', 'bloqueo', 'ubicar', 'candado', 'renglon', 'escribir']);
+  assert.deepStrictEqual(Object.keys(r.ms.pasos).slice(-7), ['encabezado', 'bloqueo', 'ubicar', 'candado', 'renglon', 'escribir', 'asentar']);
 });
 
 test('E · una recepción que lleva la mini app sigue siendo de solo lectura aquí; la que se atiende aquí, se guarda', () => {
@@ -339,7 +339,7 @@ test('E · el texto de la consola de la hoja de prueba: todo OK contra este serv
   assert.strictEqual(lineas.filter((l) => /^OK   .* → no existe para el navegador$/.test(l)).length, 5);
   const guardar = lineas.filter((l) => /^ {5}guardar \d: /.test(l));
   assert.strictEqual(guardar.length, 5);
-  guardar.forEach((l, i) => assert.match(l, new RegExp('^     guardar ' + (i + 1) + ': guardó · ida y vuelta \\d+ ms · en el servidor: sesión \\d+ ms \\+ guardar \\d+ ms · pasos: .*encabezado \\d+, bloqueo \\d+, ubicar \\d+, candado \\d+, renglon \\d+, escribir \\d+ · filas de auditoría: 1$'), l));
+  guardar.forEach((l, i) => assert.match(l, new RegExp('^     guardar ' + (i + 1) + ': guardó · ida y vuelta \\d+ ms · en el servidor: sesión \\d+ ms \\+ guardar \\d+ ms · pasos: .*encabezado \\d+, bloqueo \\d+, ubicar \\d+, candado \\d+, renglon \\d+, escribir \\d+, asentar \\d+ · filas de auditoría: 1$'), l));
   assert.ok(lineas.some((l) => /^OK   los cinco guardados pasaron y el renglón quedó como está en pantalla$/.test(l)));
   assert.ok(lineas.some((l) => /guardar, en el servidor: mediana \d+ ms \(antes de este cambio: unos 3300 ms\)$/.test(l)));
   assert.strictEqual(lineas.filter((l) => /^OK   .* → lo rechazó$/.test(l)).length, 3);
@@ -737,4 +737,105 @@ test('E · el cierre de Compras: las dos celdas y su fila de auditoría, con el 
     'el estado de logística cambia; el del conteo no');
   assert.deepStrictEqual(ultima(w), [20, 'cierre_compras', 'REC-PRUEBA-101', '', 'Estado_Logistica', '', 'Exportado ERP', 'F-001 → 12345; F-002 → 12346', '']);
   assert.deepStrictEqual(escrito(w, HOJAS), { cuantas: 3, conCandado: true, hojas: ['WMS_Auditoria', 'WMS_Conteos_Header'] });
+});
+
+// ── La fila recordada (01/12/2026) ───────────────────────────────────────────────────────────────────────────────────
+// Medido dentro del clon por la autoprueba: de 1,941 ms que tardaba guardar un renglón, 454 se iban en ubicar el conteo
+// y 679 en ubicar el renglón, leyendo columnas enteras. Ahora se recuerda en qué fila está cada uno, y esa fila se
+// comprueba siempre antes de usarla.
+
+test('E · la segunda vez que se guarda un renglón no se lee ninguna columna entera: se va a la fila recordada y se comprueba', () => {
+  const w = wms();
+  const t7 = w.entrar('7');
+  const enc = w.gas.hojas.get('WMS_Conteos_Header'), det = w.gas.hojas.get('WMS_Conteos_Detalle');
+  assert.strictEqual(plano(w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd2', cantidad: 3, total: 3 }])).success, true);
+  w.limpiar();
+  const r = plano(w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd2', cantidad: 4, total: 4 }]));
+  assert.deepStrictEqual([r.success, r.cambios, w.renglon('d2')[9], w.renglon('d2')[12]], [true, 1, 4, 4]);
+  // Del encabezado: la fila del conteo, dos veces (al ubicarlo y dentro del candado). De los renglones: las dos celdas
+  // que dicen cuál es y de qué conteo, y el renglón que se escribe. Antes: una columna de 60 filas y dos de 400.
+  assert.deepStrictEqual([enc.lecturas, enc.celdasLeidas, det.lecturas, det.celdasLeidas], [2, 30, 2, 15]);
+  // Otro renglón del mismo conteo, que nadie había guardado: el primer guardado del conteo ya recordó TODOS sus renglones
+  // (quien cuenta guarda cada renglón una vez: sin esto, cada uno volvería a leer las dos columnas enteras).
+  assert.deepStrictEqual([...w.gas.cache.keys()].filter((k) => k.startsWith('wms_fd_')).sort(), ['wms_fd_d1', 'wms_fd_d2', 'wms_fd_d3'], 'los de este conteo, y solo esos');
+  w.limpiar();
+  assert.strictEqual(plano(w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd3', cantidad: 1, total: 1 }])).success, true);
+  assert.deepStrictEqual([enc.lecturas, enc.celdasLeidas, det.lecturas, det.celdasLeidas], [2, 30, 2, 15]);
+  // El primer guardado de OTRO conteo sí lee las dos columnas, una vez.
+  w.limpiar();
+  assert.strictEqual(plano(w.c.guardarAvanceConteo(w.entrar('1'), 'CIC-PRUEBA-202', [{ detalleId: 'e2', cantidad: 1, total: 1 }])).success, true);
+  assert.ok(det.celdasLeidas > 2 * RELLENO, 'el primer guardado de un conteo lo ubica leyendo las dos columnas');
+  w.limpiar();
+  assert.strictEqual(plano(w.c.guardarAvanceConteo(w.entrar('1'), 'CIC-PRUEBA-202', [{ detalleId: 'e3', cantidad: 1, total: 1 }])).success, true);
+  assert.strictEqual(det.celdasLeidas, 15, 'y el segundo, de otro renglón, ya no');
+});
+
+test('E · si alguien borra filas más arriba, la fila recordada ya no cuadra: se busca como siempre y se escribe en el renglón que es', () => {
+  const w = wms();
+  const t7 = w.entrar('7');
+  const enc = w.gas.hojas.get('WMS_Conteos_Header'), det = w.gas.hojas.get('WMS_Conteos_Detalle');
+  w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 1, total: 1 }]);
+  w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd2', cantidad: 2, total: 2 }]);
+  // Se borra un renglón viejo y un conteo viejo, los dos más arriba: todo lo de abajo sube una fila. Donde estaba d2
+  // ahora está d3, y donde estaba el conteo del 101 ahora está el del 202.
+  det.deleteRow(10);
+  enc.deleteRow(5);
+  const filaVieja = Number(w.gas.cache.get('wms_fd_d2'));
+  assert.strictEqual(det.v[filaVieja - 1][0], 'd3', 'la fila recordada de d2 ahora es la de d3');
+  const antes = JSON.stringify([w.renglon('d1'), w.renglon('d3'), w.encabezado('CIC-PRUEBA-202')]);
+  const r = plano(w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd2', cantidad: 7, total: 7.5 }]));
+  assert.deepStrictEqual([r.success, r.cambios], [true, 1], JSON.stringify(r));
+  assert.deepStrictEqual([w.renglon('d2')[9], w.renglon('d2')[12]], [7, 7.5], 'se escribió en d2');
+  assert.strictEqual(JSON.stringify([w.renglon('d1'), w.renglon('d3'), w.encabezado('CIC-PRUEBA-202')]), antes, 'los vecinos quedaron como estaban');
+  const fila = w.auditoria().pop();
+  assert.deepStrictEqual([fila[3], fila[4], fila[6], fila[7]], ['CIC-PRUEBA-101', 'd2', 2, 7.5], 'la fila de auditoría es la de d2, con su antes');
+  // Y ya quedó recordada la fila nueva: el guardado siguiente vuelve a ser corto.
+  assert.strictEqual(Number(w.gas.cache.get('wms_fd_d2')), filaVieja - 1);
+  w.limpiar();
+  assert.strictEqual(plano(w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', [{ detalleId: 'd2', cantidad: 8, total: 8 }])).success, true);
+  assert.deepStrictEqual([enc.celdasLeidas, det.celdasLeidas], [30, 15]);
+});
+
+test('E · la fila recordada no abre ninguna puerta: un renglón de otro conteo, uno que ya no existe y un nombre absurdo se rechazan igual', () => {
+  const w = wms();
+  const t1 = w.entrar('1');
+  // Los dos renglones quedan recordados, cada uno guardado en SU conteo.
+  assert.strictEqual(plano(w.c.guardarAvanceConteo(t1, 'CIC-PRUEBA-202', [{ detalleId: 'e1', cantidad: 5, total: 5 }])).success, true);
+  assert.strictEqual(plano(w.c.guardarAvanceConteo(t1, 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 1, total: 1 }])).success, true);
+  const antes = w.foto();
+  let r = plano(w.c.guardarAvanceConteo(t1, 'CIC-PRUEBA-101', [{ detalleId: 'e1', cantidad: 9, total: 9 }]));
+  assert.deepStrictEqual([r.success, r.msg], [false, 'Ese renglón no es de este conteo. Vuelve a abrir el conteo.']);
+  // Uno recordado y bueno junto a uno ajeno: no se guarda ninguno de los dos.
+  r = plano(w.c.guardarAvanceConteo(t1, 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 9, total: 9 }, { detalleId: 'e1', cantidad: 9, total: 9 }]));
+  assert.deepStrictEqual([r.success, r.msg], [false, 'Ese renglón no es de este conteo. Vuelve a abrir el conteo.']);
+  // El renglón recordado desaparece de la hoja.
+  const det = w.gas.hojas.get('WMS_Conteos_Detalle');
+  const guardado = det.v.splice(det.v.findIndex((f) => f[0] === 'd1'), 1)[0];
+  r = plano(w.c.guardarAvanceConteo(t1, 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 9, total: 9 }]));
+  assert.deepStrictEqual([r.success, r.msg], [false, 'Un renglón ya no está en este conteo. Vuelve a abrir el conteo.']);
+  det.v.splice(RELLENO + 1, 0, guardado);
+  // Un identificador larguísimo no llega a la caché ni rompe nada.
+  r = plano(w.c.guardarAvanceConteo(t1, 'CIC-PRUEBA-101', [{ detalleId: 'x'.repeat(400), cantidad: 1, total: 1 }]));
+  assert.deepStrictEqual([r.success, r.msg], [false, 'Un renglón ya no está en este conteo. Vuelve a abrir el conteo.']);
+  assert.strictEqual([...w.gas.cache.keys()].filter((k) => k.length > 150).length, 0);
+  assert.strictEqual(w.foto(), antes, 'en todo eso no se escribió nada');
+  // Un conteo que no existe sigue sin existir, y uno cerrado sigue cerrado aunque su fila esté recordada.
+  assert.deepStrictEqual(plano(w.c.guardarAvanceConteo(t1, 'CIC-NO-EXISTE', [{ detalleId: 'd1', cantidad: 1, total: 1 }])).success, false);
+  w.encabezado('CIC-PRUEBA-101')[5] = 'Finalizado';
+  r = plano(w.c.guardarAvanceConteo(t1, 'CIC-PRUEBA-101', [{ detalleId: 'd1', cantidad: 3, total: 3 }]));
+  assert.deepStrictEqual([r.success, r.cerrado], [false, true]);
+});
+
+test('E · un guardado de muchos renglones (finalizar) los ubica de una sola leída, como siempre, y no llena la caché', () => {
+  const w = wms();
+  const t7 = w.entrar('7');
+  const det = w.gas.hojas.get('WMS_Conteos_Detalle');
+  for (let i = 0; i < 60; i++) det.appendRow(['m' + i, 'CIC-PRUEBA-101', "'M" + i, 'Producto de más', 'CAJAS', 0, 1, 1, '', '', 0, '', '', 1, 0, '[]', '']);
+  w.limpiar();
+  const muchos = [];
+  for (let i = 0; i < 60; i++) muchos.push({ detalleId: 'm' + i, cantidad: 1, total: 1 });
+  const r = plano(w.c.guardarAvanceConteo(t7, 'CIC-PRUEBA-101', muchos));
+  assert.deepStrictEqual([r.success, r.cambios], [true, 60]);
+  assert.strictEqual([...w.gas.cache.keys()].filter((k) => k.startsWith('wms_fd_')).length, 0, 'más de 50 renglones no se recuerdan');
+  assert.ok(det.lecturas <= 2, 'los ubicó con ' + det.lecturas + ' lecturas');
 });
