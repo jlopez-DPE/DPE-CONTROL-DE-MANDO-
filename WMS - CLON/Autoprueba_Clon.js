@@ -489,14 +489,17 @@ function _autopruebaE_(R) {
   R.ok(!!r && r.success === false, 'imprimirlo otra vez → no deja');
 
   // Guardar un renglón: seis veces, alternando el valor; y una séptima con el mismo valor.
-  var d1 = filas[0].detalleId, trabajo = [], sesion = [], guardados = 0, conFila = 0;
+  var d1 = filas[0].detalleId, trabajo = [], sesion = [], guardados = 0, conFila = 0, porPaso = {};
   for (var i = 1; i <= 6; i++) {
     var val = i % 2;                                       // 1, 0, 1, 0, 1, 0
     r = llamar('guardarAvanceConteo', [id, [{ detalleId: d1, cantidad: val, total: val }]]);
     if (r && r.success === true) {
       guardados++;
       if (r.cambios === 1) conFila++;
-      if (r.ms) { trabajo.push(r.ms.trabajo); sesion.push(r.ms.sesion); }
+      if (r.ms) {
+        trabajo.push(r.ms.trabajo); sesion.push(r.ms.sesion);
+        Object.keys(r.ms.pasos || {}).forEach(function (k) { (porPaso[k] = porPaso[k] || []).push(r.ms.pasos[k]); });
+      }
     }
   }
   R.ok(guardados === 6, 'guardar un renglón seis veces');
@@ -506,6 +509,7 @@ function _autopruebaE_(R) {
   var mediana = function (l) { var o = l.slice().sort(function (a, b) { return a - b; }); return o.length ? o[Math.floor(o.length / 2)] : null; };
   var mt = mediana(trabajo), msn = mediana(sesion);
   R.dato('guardar, en el servidor: mediana ' + mt + ' ms (antes del bloque E: unos 3300 ms) · comprobar la sesión: mediana ' + msn + ' ms');
+  R.dato('guardar, paso por paso (mediana en ms): ' + Object.keys(porPaso).map(function (k) { return k + ' ' + mediana(porPaso[k]); }).join(' · '));
   R.ok(mt !== null && mt < AUTOPRUEBA_GUARDAR_MAX_MS, 'guardar tarda menos de ' + AUTOPRUEBA_GUARDAR_MAX_MS + ' ms en el servidor');
 
   // Lo que se rechaza, sin escribir nada.
