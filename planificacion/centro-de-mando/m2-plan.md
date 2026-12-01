@@ -1,0 +1,343 @@
+# Centro de Mando · M2 «Actuar» — plan corto
+
+**Fecha:** 01/12/2026. **Contesta:** el encargo de la dirección de ese día (`prompt-centro-mando-m2.md`).
+
+**Sin programar.** Todo lo de aquí salió de leer el código, la base del cierre y el SIC. Las personas van por su función
+o su número de usuario. Programo cuando tenga visto bueno.
+
+## Resumen
+
+- **Cuatro bloques,** en el orden propuesto por la dirección. Los tres primeros son de servidor y de cierre: pueden
+  empezar cuando quien prueba termine las pruebas de E y F. El cuarto, las pantallas, espera a que el Monitor cargue al
+  abrirlo.
+- **El ajuste en dos pasos ya existe en el WMS:** «Cerrar con ajuste» y, después, la referencia del SIC. M2 mete las
+  firmas en medio. No se duplica nada (punto 3).
+- **El buzón del bot no sirve como está:** hoy es una lista dentro de n8n, solo lleva el toque «Revisado» y está
+  apagado. Propongo que el buzón sea una hoja del WMS (punto 4).
+- **La medición cambia la pregunta de la segunda firma** (punto 6):
+  - Los gerentes de sucursal no crean ni aprueban nada de inventario en el SIC. Tres de cuatro no dejan ningún rastro.
+  - **70 de los 72 ajustes de tres meses los creó una sola persona:** el auditor de inventario (usuario 2).
+  - En el 202, **59 de 72 renglones ajustados vienen de conteos del propio Encargado de Almacén.**
+
+## 1. Los bloques, en orden
+
+### Bloque 1 · La tabla y la configuración
+
+**Qué nace:**
+
+- `WMS_Mando_Areas`: una fila por área y almacén, con el dueño y el seguimiento, por número de usuario.
+- `WMS_Mando_Config`: una fila por almacén: nivel 4, nivel 5 (puede ir vacío), quién pone la segunda firma y desde qué
+  monto.
+- En «Repartir» (solo los usuarios 1 y 2): ver y cambiar las dos tablas.
+
+**Qué toca de lo que existe:**
+
+| Dónde | Qué |
+|---|---|
+| `Controller_Mando.js` | Funciones nuevas del Admin: leer las tablas y guardar una celda. Cada una con `_sesion_`, candado corto y su fila en `WMS_Auditoria` |
+| `Controller_Mando.js` | Los tres avisos que no bloquean: dueño de nivel 1 o 2, alguien dos veces en una escalera, segunda firma igual al Encargado |
+| `extraer_wms.py` (cierre) | Las dos hojas se declaran en el mismo cambio en que nacen: el cierre las necesita para poner dueño |
+| `aud.regla` (cierre) | El área nueva «Saldos» (abajo) |
+| `mando.py` (cierre) | Cada caso sale con su dueño, su seguimiento y su nivel. Hoy todos salen «nivel 3» fijo |
+| `publicas.test.js` | Las funciones nuevas, clasificadas |
+
+**Qué reglas del cierre son «Saldos»:** propongo tres, hoy en Inventario.
+
+| Regla | Qué mira | Abiertos hoy |
+|---|---|---|
+| R08 | Saldo negativo al corte | 9 |
+| R09 | Fracción imposible | 5 |
+| R14 | Decimales residuales | 0 |
+
+- **R13 («Saldo guardado descuadrado», 67 abiertos) no entra:** hoy es de Sistemas, y habla de que la existencia
+  guardada no cuadra con el kárdex. Va como pregunta.
+- Lo demás de Inventario se queda con el Encargado de Almacén: R01, R03, R10, R11, R12 y R15.
+
+**El contenido inicial:** sale de la lista que confirme la dirección. La medición trae una ayuda: la ficha de empleado
+del SIC dice el puesto (punto 6).
+
+**Prueba de 5 minutos:** como Admin, poner un dueño y una segunda firma; ver los tres avisos con datos hechos para eso;
+ver las filas en `WMS_Auditoria`; como alguien que no es Admin, la consola dice que lo rechazó.
+
+### Bloque 2 · El buzón y los eventos en el cierre
+
+**Qué nace:**
+
+- `WMS_Mando_Buzon`: cada acción es una fila que solo se agrega. Lleva su número, quién, cuándo, el caso, la acción y
+  sus datos.
+- Las funciones que reciben cada acción: recontar, justificar, ajustar, visto bueno, firmar, devolver, ajustado en el
+  SIC, tomar, investigar y sus dos finales.
+- En el cierre: leer el buzón, comprobar cada acción, escribir el evento en la historia del caso y publicar la respuesta.
+
+**Qué toca de lo que existe:**
+
+| Dónde | Qué |
+|---|---|
+| `Controller_Mando.js` | Una función pública por acción. El servidor rechaza de entrada lo que no puede ser: quien contó no recuenta ni firma, el Coordinador no firma |
+| `Controller_Inventario.js` | «Recontar» usa la tarea de recuento de hoy. «Ajustado en el SIC» usa la referencia del SIC del conteo (punto 3) |
+| `Controller_Exportador.js` | Un archivo chico, solo con las hojas del Centro de mando, que sale a Drive en cuanto hay una acción |
+| `extraer_wms.py` y `cargar.py` | Leer ese archivo en cada vuelta |
+| `reglas.py` | Los eventos nuevos en `aud.hallazgo_evento`: visto bueno, firma, recontar, justificar, devolver, subió. La firma ya la respeta la revaloración |
+| `mando.py` | Publicar, por acción, si entró o por qué se rechazó |
+
+**Lo que propongo y no estaba pedido:** que lo hecho en el clon quede marcado como prueba (punto 5).
+
+**Prueba de 5 minutos:** en un caso, pedir un recuento a quien contó (debe rechazarlo) y a otra persona (debe decir
+«Enviado»); esperar la revisión; ver la fila confirmada, la fila en `WMS_Auditoria` y el evento en la historia del caso.
+
+### Bloque 3 · La escalera y los plazos
+
+**Qué nace:** el cierre mueve solo los casos vencidos. Dueño (7 días hábiles) → nivel 4 (3) → nivel 5, si hay (3) →
+se queda marcado y la Directiva se entera. Cada firma, 2. La tanda del rezago, 20.
+
+**Qué toca de lo que existe:**
+
+| Dónde | Qué |
+|---|---|
+| `mando.py` | Ya calcula el plazo, lo vencido y el rezago en días hábiles. Falta el nivel de cada caso, que hoy es fijo |
+| `reglas.py` | El evento «subió» y las acciones del Coordinador y del nivel 5: devolver con plazo nuevo, tomarlo, investigar |
+| `ctl.parametro` | Los plazos, como parámetros. `mando.fecha_arranque` está vacía: sin ella no hay tanda del rezago |
+| El escalamiento de antes | El cierre tiene otro, por horas (24, 48 y 72), con 1,614 eventos «escala». Hay que decir si se apaga |
+
+**Prueba de 5 minutos:** con un caso preparado para vencer, ver que sube al nivel 4, que «Devolver con plazo nuevo» lo
+regresa al dueño con 3 días, y que un almacén sin nivel 5 se lo salta.
+
+### Bloque 4 · Las pantallas
+
+**Qué nace:** las secciones de M2 en las portadas de M1, según el punto 4 del encargo.
+
+**Qué toca de lo que existe:**
+
+| Dónde | Qué |
+|---|---|
+| `Index.html` y `Main.js` | Solo el cargador: pide sesión y sirve una lista fija de archivos. Es el mismo del Monitor |
+| `JS_Mando.html` y `View_Mando.html` | Pasan a cargarse al abrirlos. Ganan «Esperan tu visto bueno», «Esperan tu firma», los botones y «Repartir» completo |
+| `pagina.test.js` | La página principal solo puede crecer lo que pesa el cargador |
+| `recorrido.js` y `mando_local.js` | Recorren las portadas nuevas, también a 390 px |
+
+**Lo que cambia de M1:** el cuadro «Quién firma qué», la portada de la Directiva sin «Esperan tu decisión», y los
+«esperan a la Directiva».
+
+**Prueba de 5 minutos:** el caso de punta a punta del punto 9 del encargo, en el clon.
+
+**Entre bloques,** como está decidido: D, G, H, C9 y C11 de la Fase 0.
+
+## 2. Las dos propuestas de la dirección
+
+| Propuesta | Mi respuesta |
+|---|---|
+| La justificación la aprueba el Coordinador de Operaciones; si justifica él, el Admin | **De acuerdo.** Un cuidado: el usuario 2 es Admin, dueño de Sistemas y quien hoy hace los ajustes en el SIC. Si además fuera el Coordinador, aprobaría sus propias justificaciones. Depende de la lista de nombres |
+| El ajuste va en dos pasos; si el WMS ya tiene uno así, usarlo | **De acuerdo, y ya existe** (punto 3) |
+
+## 3. Cómo encaja el ajuste con lo que el WMS ya hace
+
+**Hoy, al finalizar un conteo con diferencias, el WMS da dos salidas:**
+
+1. **«Cerrar con recuento»:** crea una tarea de recuento con los renglones que no cuadraron.
+2. **«Cerrar con ajuste»:** el conteo queda «Cerrado con Ajuste», con su motivo. Después alguien escribe la
+   **referencia del SIC** (el número del documento) en ese conteo.
+
+Las dos quedan anotadas en `WMS_Auditoria` desde el bloque E. Nadie firma nada en medio.
+
+**El cierre ya mira eso:** la regla R12 abre un caso cuando un conteo «Cerrado con Ajuste» tiene una diferencia que no
+se ve en el SIC.
+
+**Con M2:**
+
+| Paso de M2 | En el WMS es… | Qué cambia |
+|---|---|---|
+| «Recontar» | La tarea de recuento de hoy | El dueño elige a quién. El servidor rechaza a quien contó |
+| «Ajustar» | «Cerrar con ajuste» de hoy | Deja de ser el final: pide el visto bueno y, si toca, la segunda firma |
+| Visto bueno y segunda firma | No existen | Nuevos. Son eventos del caso |
+| «Ajustado en el SIC» | La referencia del SIC del conteo | Solo se puede escribir con las firmas completas. El número vive en un solo sitio: el conteo |
+
+- **No se duplica el número del documento:** el caso lo lee del conteo y el buzón se lo lleva al cierre para comprobarlo.
+- **La pantalla del conteo queda con el mismo candado:** sin firmas, tampoco ahí se escribe la referencia.
+- **Un caso que no viene de un conteo** (saldos, un ajuste que no se puede auditar) no tiene conteo donde guardar el
+  número: va en la fila del buzón.
+
+## 4. El buzón
+
+**Qué es hoy:**
+
+- Una lista guardada dentro del flujo de n8n del bot de auditoría.
+- Solo lleva una cosa: el toque del botón «Revisado» de un mensaje de Telegram.
+- La PC la recoge en cada vuelta del cierre y la vacía.
+- **Está apagado:** el bot no está encendido y en la base no hay ni un mensaje ni un «revisado».
+
+**Por qué no lo usaría para el WMS:** haría depender cada acción de n8n, que hoy no está instalado para esto, y el WMS
+tendría que guardar otra clave.
+
+**Lo que propongo:** el buzón es una hoja del WMS, `WMS_Mando_Buzon`.
+
+- La acción se escribe ahí con `_sesion_`, candado y su fila en `WMS_Auditoria`.
+- En ese momento sale a Drive un archivo chico con las hojas del Centro de mando.
+- El cierre lo lee en su vuelta, igual que lee hoy la copia del WMS.
+- La respuesta vuelve por el archivo que el cierre ya publica.
+
+**Cuánto tarda una acción en confirmarse:**
+
+| Tramo | Cuánto |
+|---|---|
+| De la acción al archivo en Drive | Segundos |
+| Hasta la vuelta siguiente del cierre | De 0 a 30 minutos. Corre cada media hora |
+| La vuelta | Unos 2 minutos |
+| Hasta que el WMS ve lo publicado | De 0 a 5 minutos. Lo mira cada 5 |
+
+- **En total: de 5 a 40 minutos** con la PC del cierre encendida.
+- Con la PC apagada, la acción espera en la hoja. La fila sigue diciendo «Enviado» y M1 ya avisa que el dato es viejo.
+- La primera vuelta de la mañana puede no ver Drive todavía: hoy pasó a las 10:00 a. m. y se arregló sola a las 10:30.
+
+**Si el cierre la rechaza:**
+
+- La fila dice por qué: no le tocaba a esa persona, el caso ya no estaba en ese estado, quien contó quiso firmar, el
+  documento del SIC no es de ese producto, de ese almacén o de esa cantidad.
+- El caso se queda como estaba.
+- La acción rechazada no se borra: queda en el buzón y en la historia.
+
+**Una acción no entra dos veces:** cada una lleva su número, y el cierre anota cuáles ya tomó.
+
+## 5. Lo hecho en el clon, ¿es de verdad?
+
+**El problema:** los casos que enseña el clon son los de verdad, porque el cierre los calcula con el WMS original y el
+SIC. Si una prueba en el clon «justifica» un caso, ese caso saldría de los reportes de gerencia.
+
+**Lo que propongo:**
+
+- Todo lo que llega del clon se guarda marcado como prueba.
+- El dueño, las firmas y los estados de M2 viven en su propia capa, aparte del estado del caso que usan los reportes.
+- Los reportes de gerencia no leen esa capa hasta que la dirección lo encienda, el día del original.
+- La prueba de punta a punta se puede hacer igual: «Ajustado en el SIC» se comprueba contra un documento que ya existe.
+
+## 6. La medición para la segunda firma
+
+Tres meses: del 01/09 al 30/11/2026. Solo lectura. El 101 va junto con el 102.
+
+**Cómo se hizo:**
+
+- El puesto de cada quien sale de su ficha de empleado del SIC. De la ficha solo se leyó número, sucursal, nombre,
+  puesto y si está activa.
+- Lo que cada quien hace en el SIC sale del rastro del SIC, que anota quién crea y quién modifica cada documento.
+- **El cruce entre una persona y su usuario del SIC es por nombre, y puede fallar.** En el SIC el enlace entre usuario y
+  ficha casi no se mantiene.
+- **El rastro no tiene «aprobar»:** solo crear y modificar.
+- **El WMS original no guarda qué pantalla abre cada quien.** Se ven los conteos a su nombre y las recepciones que
+  registró.
+
+### 6.1 Qué hace cada gerente de sucursal
+
+En el SIC no existe el puesto «Encargado de Sucursal». Los que hay son gerentes.
+
+| Quién, por su ficha | Usuario del WMS | En el SIC, tres meses | En el WMS, tres meses |
+|---|---|---|---|
+| Gerente administrativo del 202 | A11 (todas las pantallas) | Nada: su usuario no deja rastro | Nada: ni conteos ni recepciones |
+| Gerente general del 203 | 2034 (todas las pantallas) | No se le reconoce usuario | 6 conteos a su nombre (5 cerrados con ajuste) y 1 recepción |
+| Gerente administrativo del 101 | 5 (rol Compras: Dashboard, Monitor y Logística) | 192 renglones de rastro, todos de compras, recepciones y pedidos (abajo) | Nada |
+| Gerente general del 101 | 10 (solo Dashboard y Monitor) | Nada: tres usuarios posibles, ninguno con rastro | Nada |
+
+**Lo que crea o modifica el gerente administrativo del 101:**
+
+| Documento | Septiembre | Octubre | Noviembre |
+|---|---|---|---|
+| Órdenes de compra, creadas | 18 | 22 | 11 |
+| Órdenes de compra, modificadas | 3 | 0 | 7 |
+| Recepciones de mercancía, creadas | 21 | 1 | 0 |
+| Recepciones de mercancía, modificadas | 21 | 1 | 0 |
+| Movimientos de inventario, creados | 22 | 1 | 0 |
+| Pre-empaques de pedidos, creados | 4 | 16 | 11 |
+| Pedidos, creados | 4 | 0 | 1 |
+| Pedidos, modificados | 0 | 16 | 10 |
+| Devolución a proveedor | 1 | 0 | 0 |
+
+- Lo que más abre: pedidos, el panel de pedidos, reportes de ventas y la orden de compra.
+- **Ninguno de los cuatro crea ajustes, anulaciones ni notas de crédito con su usuario.**
+
+**Quién crea hoy los ajustes en el SIC** (los 72 documentos de ajuste manual de esos tres meses):
+
+| Almacén | El auditor de inventario (usuario 2) | Un contador auxiliar (usuario 32) |
+|---|---|---|
+| 101 | 36 | 0 |
+| 202 | 14 | 0 |
+| 203 | 20 | 2 |
+
+**Los Encargados de Almacén tampoco:** el del 101 y el del 203 no dejan rastro en el SIC; el del 202 solo hace
+requisiciones; el del 102 confirma la carga de los pedidos.
+
+### 6.2 Cuántos ajustes pasan de RD$ 5,000 y de RD$ 25,000
+
+Por documento de ajuste manual del SIC. El monto, como lo lleva el cierre.
+
+| Almacén | Mes | Ajustes | Más de RD$ 5,000 | Más de RD$ 25,000 |
+|---|---|---|---|---|
+| 101 | Septiembre | 18 | 10 | 5 |
+| 101 | Octubre | 9 | 0 | 0 |
+| 101 | Noviembre | 9 | 0 | 0 |
+| 202 | Septiembre | 4 | 3 | 0 |
+| 202 | Octubre | 2 | 2 | 1 |
+| 202 | Noviembre | 8 | 1 | 0 |
+| 203 | Septiembre | 15 | 4 | 0 |
+| 203 | Octubre | 5 | 1 | 0 |
+| 203 | Noviembre | 2 | 0 | 0 |
+
+Al mes, en promedio: con RD$ 5,000 → 101: 3.3, 202: 2.0, 203: 1.7. Con RD$ 25,000 → 1.7, 0.3 y 0.
+
+### 6.3 Cuántos vienen de un conteo del propio Encargado de Almacén
+
+Renglones con diferencia de conteos «Cerrado con Ajuste», por quién tenía el conteo. Valorados al costo guardado en el
+conteo. Son 210 renglones.
+
+| Almacén | Quién tenía el conteo | Renglones | Más de RD$ 5,000 | Más de RD$ 25,000 |
+|---|---|---|---|---|
+| 101 | El encargado de almacén del 102 (usuario 7) | 21 | 3 | 1 |
+| 101 | El auditor de inventario (usuario 2) | 16 | 1 | 0 |
+| 101 | El encargado de almacén del 101 (usuario 6) | 0 | 0 | 0 |
+| 202 | **El encargado de almacén (usuario 2021)** | **59** | 15 | 8 |
+| 202 | El auditor de inventario (usuario 2) | 13 | 8 | 3 |
+| 203 | El auditor de inventario (usuario 2) | 72 | 3 | 0 |
+| 203 | Un contador auxiliar (usuario 32) | 23 | 0 | 0 |
+| 203 | El gerente general (usuario 2034) | 6 | 0 | 0 |
+| 203 | El encargado de almacén (usuario 2031) | 0 | 0 | 0 |
+
+**Lo que le llegaría a la segunda firma con las dos reglas juntas** (pasa de RD$ 5,000, o el Encargado contó):
+
+| Almacén | Renglones en tres meses | Al mes |
+|---|---|---|
+| 101 | 22 de 37 | 7 |
+| 202 | 67 de 72 | 22 |
+| 203 | 3 de 101 | 1 |
+
+- **En el 202 casi todo iría a la segunda firma,** porque el Encargado es quien cuenta.
+- En el 101 la cuenta supone que el usuario 7 es «el Encargado» del edificio.
+- **El auditor de inventario contó 101 de los 210 renglones** y además crea los ajustes en el SIC.
+
+### 6.4 Lo que la ficha dice de la lista de responsables
+
+| Función | 101 (con el 102) | 202 | 203 |
+|---|---|---|---|
+| Encargado de Almacén (puesto en la ficha) | Usuario 6 (DPE, 101) y usuario 7 (Optimar, 102) | Usuario 2021 | Usuario 2031 |
+| Compras (rol en el WMS) | Usuario A6: su ficha dice vendedor | Usuario 2023: su ficha dice caja y facturación | Usuario 60: su ficha dice analista contable |
+| Gerente de la sucursal | Usuarios 5 y 10 | Usuario A11 | Usuario 2034 |
+
+- **El edificio del 101 tiene dos encargados de almacén,** uno por empresa. El que cuenta y recibe es el usuario 7.
+- En el 202 y en el 203 hay puestos de «caja y facturación». Solo a uno se le reconoce usuario del WMS, y es el de
+  Compras del 202.
+- En Optimar (102) figuran como gerente general los usuarios 1 y A2.
+- Los usuarios 2022 y 2032 (rol Almacén) no aparecen en las fichas por su nombre. Tampoco los usuarios 9, 256 y A15.
+- No hay ningún puesto que diga Coordinador.
+
+## 7. Preguntas abiertas
+
+1. ¿Quién registra «Ajustado en el SIC»? Hoy los ajustes los crea el auditor de inventario, no los Encargados de Almacén.
+2. ¿Quién pone la segunda firma, si los gerentes de sucursal no usan el SIC y casi no usan el WMS?
+3. Si quien pone la segunda firma contó la línea (pasa en el 203), ¿quién firma por él?
+4. ¿Se mantiene «si el Encargado contó, va a segunda firma» en el 202, donde serían unos 22 renglones al mes?
+5. En el edificio del 101, ¿quién es el dueño: el usuario 6, el usuario 7 o los dos?
+6. ¿El auditor de inventario puede seguir contando y haciendo él mismo el ajuste en el SIC de lo que contó?
+7. ¿El buzón es una hoja del WMS, como propongo, o el de n8n del bot?
+8. ¿Lo hecho en el clon se guarda como prueba, fuera de los reportes de gerencia?
+9. ¿«Saldos» son R08, R09 y R14? ¿Y R13, que hoy es de Sistemas?
+10. ¿El visto bueno también congela el valor del caso, o solo la segunda firma?
+11. Los casos que esperan una decisión de política (las 16 compras del 202): ¿quién decide ahora?
+12. ¿Se apaga el escalamiento por horas que el cierre tiene de antes?
+13. ¿Cuándo arranca la tanda del rezago? Sin fecha de arranque no hay tanda.
+14. ¿Quiénes son el Coordinador de Operaciones, el nivel 5 y el responsable de Facturación de cada sucursal?
