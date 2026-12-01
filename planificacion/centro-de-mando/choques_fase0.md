@@ -306,7 +306,10 @@ dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al 
 
 - **La autoprueba del clon** (decisión de la dirección del 01/12/2026; `planificacion/fase-0/autoprueba.md`): el clon
   se prueba solo, con un reloj propio. Es solo del clon.
-  - No viaja `Autoprueba_Clon.js`.
+  - No viaja `Autoprueba_Clon.js`. Desde el 01/12/2026 por la noche ese archivo trae además dos cosas que son solo
+    del clon: **la puerta del correo** (en el clon ningún aviso sale: se anota en `WMS_Auditoria`) y la entrada de
+    menú del **reingreso** (`autopruebaVencerPRB3`, que desactiva a PRB3 un minuto). En el original el correo sale
+    como siempre; y si el archivo viajara por error, también: la puerta comprueba que el libro es el del clon.
   - **El sello SÍ viaja** desde el 01/12/2026: `WMS_Sello.js` (`var WMS_SELLO`, la fecha y la hora de la subida; no
     está en git, lo escribe `node pruebas_wms/autoprueba.js sellar`). Lo lee «Mantenimiento» para decir qué versión
     corre el reloj. **Al subir al original hay que sellar antes;** si no, «Mantenimiento» dice «esta subida no trajo
@@ -328,6 +331,10 @@ dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al 
     por última vez y qué versión corre.» Hecho en la versión 140 del clon:
     - `mandoAdmin` ya no tiene la acción `instalar` y la página no trae ese botón. «Quitar el reloj» sigue, cuando hay
       uno instalado (sirve para pararlo; volver a ponerlo es del menú del libro).
+    - **«Quitar el reloj», decidido el 01/12/2026 por la noche:** «se queda. Solo Admin, con confirmación y su fila en
+      WMS_Auditoria. Reinstalarlo, siempre desde el libro.» La página pregunta antes; el servidor solo lo quita si
+      llega la confirmación (`mandoAdmin(token, 'quitar', 'QUITAR')`) y deja la fila `mando_quitar_reloj` a nombre
+      de quien lo quitó. `Controller_Mando.js` usa ahora `Auditoria.js` (viaja junto, es del bloque E).
     - Cada subida trae un sello (`WMS_Sello.js`). El reloj anota el suyo en cada vuelta (`MANDO_DISPARO.sello`) y
       «Mantenimiento» lo compara con el de la página: «la misma de esta página», «más vieja: se reinstala desde el
       menú del libro», «más nueva: hay código subido sin publicar» o «una anterior» (un reloj de antes de los sellos).

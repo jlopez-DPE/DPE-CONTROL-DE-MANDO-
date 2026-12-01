@@ -36,6 +36,7 @@ function onOpen() {
   clon.addItem('Olvidar el origen guardado', 'olvidarOrigenDelClon');
   // La autoprueba (Autoprueba_Clon.js) es un archivo solo del clon: donde no viaja, su renglón del menú no aparece.
   if (typeof autopruebaMenu === 'function') clon.addItem('Autoprueba: instalar o quitar su reloj', 'autopruebaMenu');
+  if (typeof autopruebaVencerPRB3 === 'function') clon.addItem('Reingreso: vencer la sesión de PRB3 un minuto', 'autopruebaVencerPRB3');
   menu.addSubMenu(clon);
 
   menu.addSeparator();

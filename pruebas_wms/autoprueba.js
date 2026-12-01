@@ -5,9 +5,13 @@
 //
 //   node pruebas_wms/autoprueba.js sellar              escribe WMS_Sello.js: con ese sello, la subida se prueba sola
 //   node pruebas_wms/autoprueba.js pedir S E F G       deja un pedido (sin subir código): corre esas pruebas
+//   node pruebas_wms/autoprueba.js pedir F G --ahora   lo pesado, en horas de trabajo: SOLO con orden de la dirección
 //   node pruebas_wms/autoprueba.js esperar             espera los resultados del sello de WMS_Sello.js
 //   node pruebas_wms/autoprueba.js esperar --pedido X  espera los resultados de ese pedido
 //   node pruebas_wms/autoprueba.js ver                 los resultados más nuevos que haya
+//
+// Dirección, 01/12/2026: las pruebas que le piden reportes pesados al SIC (F y G) corren antes de las 7 a. m. o después de
+// las 7 p. m. De día, `esperar` espera solo las ligeras y lo dice; las pesadas quedan en la cola del clon y corren solas.
 //
 // `esperar` termina en 0 si llegaron todas las pruebas y ninguna trae un MAL; en 1 si alguna lo trae; en 2 si no llegaron
 // a tiempo (--minutos N; por omisión 25: el reloj corre cada 5 minutos y Drive tarda en sincronizar).
@@ -23,6 +27,8 @@ const SELLO_VIEJO = path.join(CLON, 'Autoprueba_Sello.js');      // hasta el 01/
 // La misma carpeta que lee el cierre (cierre_semanal/cargar.py): la variable WMS_INSTANTANEAS, o la de siempre.
 const CARPETA = path.join(process.env.WMS_INSTANTANEAS || 'G:\\Mi unidad\\WMS instantaneas', 'autoprueba');
 const PRUEBAS = ['S', 'E', 'F', 'G'];    // las que trae Autoprueba_Clon.js (_autopruebaPruebas_), en su orden
+const PESADAS = ['F', 'G'];              // las que le piden reportes pesados al SIC (AUTOPRUEBA_PESADAS)
+const deDia = () => { const h = new Date().getHours(); return h >= 7 && h < 19; };     // las horas de trabajo que dijo la dirección
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const p2 = (n) => String(n).padStart(2, '0');
 
@@ -69,14 +75,18 @@ function mostrar(r) {
   (r.renglones || []).forEach((l) => console.log('   ' + l));
 }
 
-function pedir(pruebas) {
+function pedir(argumentos) {
+  const ahora_ = argumentos.indexOf('--ahora') >= 0, pruebas = argumentos.filter((a) => a !== '--ahora');
   const lista = pruebas.length ? pruebas : PRUEBAS.slice();
   const malas = lista.filter((n) => PRUEBAS.indexOf(n) < 0);
   if (malas.length) { console.error('No existe la prueba ' + malas.join(', ') + '. Las que hay: ' + PRUEBAS.join(', ') + '.'); process.exit(1); }
   if (!fs.existsSync(CARPETA)) { console.error('No está la carpeta de la autoprueba en Drive (' + CARPETA + '). Se crea al instalar su reloj desde el menú del libro del clon.'); process.exit(1); }
   const id = 'p' + ahora().replace(/[- :]/g, '');
-  fs.writeFileSync(path.join(CARPETA, 'pedido.json'), JSON.stringify({ id, pruebas: lista }));
+  fs.writeFileSync(path.join(CARPETA, 'pedido.json'), JSON.stringify(ahora_ ? { id, pruebas: lista, ahora: true } : { id, pruebas: lista }));
   console.log('pedido: ' + id + ' · pruebas: ' + lista.join(', '));
+  const pesadas = lista.filter((n) => PESADAS.indexOf(n) >= 0);
+  if (pesadas.length && ahora_) console.log('OJO: ' + pesadas.join(' y ') + ' le piden reportes pesados al SIC y van a correr AHORA. Eso solo se hace con orden de la dirección.');
+  else if (pesadas.length && deDia()) console.log(pesadas.join(' y ') + ' le piden reportes pesados al SIC: esperan en el clon hasta las 7 p. m. y corren solas.');
   return id;
 }
 
@@ -86,7 +96,10 @@ async function esperar(args) {
   const sello = pedido ? '' : selloEscrito();
   if (!pedido && !sello) { console.error('No hay sello (WMS_Sello.js) ni --pedido: no sé qué esperar.'); process.exit(1); }
   const k = args.indexOf('--pruebas');
-  const quiero = k >= 0 ? String(args[k + 1] || '').split(',').filter(Boolean) : PRUEBAS.slice();
+  // De día, sin que se diga otra cosa, solo se esperan las ligeras: las pesadas no van a correr hasta las 7 p. m.
+  const quiero = k >= 0 ? String(args[k + 1] || '').split(',').filter(Boolean) : PRUEBAS.filter((n) => !(deDia() && PESADAS.indexOf(n) >= 0));
+  const despues = k >= 0 ? [] : PRUEBAS.filter((n) => quiero.indexOf(n) < 0);
+  if (despues.length) console.log(despues.join(' y ') + ' corren después de las 7 p. m. (regla de la dirección). Para leerlas: node pruebas_wms/autoprueba.js esperar --pruebas ' + despues.join(','));
   console.log('espero ' + (pedido ? 'el pedido ' + pedido : 'el sello «' + sello + '»') + ' · pruebas: ' + quiero.join(', ') + ' · hasta ' + minutos + ' minutos · ' + ahora());
   const fin = Date.now() + minutos * 60000, vistos = {};
   while (Date.now() < fin) {
@@ -95,7 +108,11 @@ async function esperar(args) {
     });
     if (quiero.every((n) => vistos[n])) {
       const mal = quiero.reduce((s, n) => s + vistos[n].mal, 0);
+      const sinDato = quiero.reduce((s, n) => s + (vistos[n].sin_dato || 0), 0);
       console.log('\n' + (mal ? 'AUTOPRUEBA: ' + mal + ' MAL. NO PUBLICAR.' : 'AUTOPRUEBA: todo OK (' + quiero.map((n) => n + ' ' + vistos[n].bien).join(', ') + '). ' + ahora()));
+      // La regla de la dirección (01/12/2026): si falta un dato en algo cuyo código cambió en esa subida, no se publica.
+      if (!mal && sinDato) console.log('OJO: ' + sinDato + ' «sin dato». Si alguno es de algo cuyo código cambió en esta subida, NO PUBLICAR.');
+      if (!mal && despues.length) console.log('OJO: faltan ' + despues.join(' y ') + '. Si esta subida cambió algo que ellas prueban, NO PUBLICAR hasta leerlas.');
       process.exit(mal ? 1 : 0);
     }
     await espera(15000);
@@ -114,6 +131,6 @@ else if (orden === 'ver') {
   const ultima = r.length ? r[r.length - 1].corrida : '';
   r.filter((x) => x.corrida === ultima).forEach(mostrar);
 } else {
-  console.log('Uso: node pruebas_wms/autoprueba.js sellar | pedir [E F] | esperar [--pedido X] [--pruebas E,F] [--minutos N] | ver');
+  console.log('Uso: node pruebas_wms/autoprueba.js sellar | pedir [S E F G] [--ahora] | esperar [--pedido X] [--pruebas E,F] [--minutos N] | ver');
   process.exit(orden ? 1 : 0);
 }

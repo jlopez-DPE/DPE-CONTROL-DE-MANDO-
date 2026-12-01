@@ -48,12 +48,56 @@ consola corre ahora dentro del clon, con las hojas de verdad y el SIC de verdad,
   detrás de una E de 73 segundos y no le dio tiempo para dos reportes). Con tres pruebas, una subida tarda unos 15
   minutos en quedar probada. Una prueba que no termina se intenta dos veces.
 
+## Las reglas de la dirección del 01/12/2026 por la noche
+
+**El horario de lo pesado,** con sus palabras: «F, G y toda prueba que pida reportes pesados al SIC corren fuera de
+horas de trabajo (antes de las 7 a. m. o después de las 7 p. m.), salvo que yo pida otra cosa. Es el mismo servicio
+del WMS original.»
+
+- De 7:00 a. m. a 6:59 p. m. el reloj corre solo la S y la E. La F y la G se quedan en la cola del clon y corren solas
+  cuando pasan las 7 p. m. No hace falta que esta PC esté encendida.
+- Una subida nueva mientras esperaban: se prueba el código nuevo y lo que esperaba del anterior se deja.
+- `pedir F G` de día también espera. `pedir F G --ahora` las corre de día: **solo con orden de la dirección.**
+- De día, `esperar` espera solo la S y la E, y lo dice.
+
+**El freno:** «si la primera llamada va lenta, no piden nada más».
+
+- Un reporte que pasa de 2 minutos (lo normal son 40 segundos), un Expediente que pasa de 3, o el servicio del SIC
+  que no contesta: la prueba no pide nada más y deja el freno puesto 15 minutos. La que sigue no le pide nada al SIC.
+- Antes de cada llamada deja dicho que hay una en curso. Si la vuelta muere ahí, la siguiente lo sabe y no repite.
+- Que el servicio no conteste es «sin dato», no MAL. Un error de SQL sí es MAL: ese es del WMS.
+
+**La regla para publicar:** «si falta un dato en algo cuyo código cambió en esa subida, no se publica. En algo que no
+cambió, se publica con la nota, como hiciste con la 140.»
+
+- Con un MAL, nunca. `esperar` lo recuerda al final cuando hay «sin dato» o cuando faltan la F y la G.
+- Una subida de día que cambia algo que prueban la F o la G no se publica hasta leerlas, después de las 7 p. m.
+
+**El correo del clon:** «no se mandan a nadie. Se anotan (para quién y asunto) donde la autoprueba los pueda
+comprobar. Nadie tiene que vaciar nada.»
+
+- Al cargarse `Autoprueba_Clon.js`, el envío de correo queda detrás de una puerta. En el clon, un aviso no sale.
+- Se anota en `WMS_Auditoria`, acción `correo_no_enviado`: el asunto, y para quién **por número de usuario**. Una
+  dirección que no es de un usuario va tapada («je…@dominio»).
+- El código que una persona pide para entrar no es un aviso: ese sí sale.
+- Fuera del clon (si el archivo viajara por error) el correo sale como siempre.
+- Cada prueba comprueba que sus correos no salieron y quedaron anotados.
+
+**El reingreso:** «sí a la entrada en el menú del libro del clon que desactiva a PRB3 un minuto. Si por algo no se
+reactiva, que la autoprueba lo reactive en su vuelta siguiente.»
+
+- Menú del libro del clon → «Entorno de pruebas» → «Reingreso: vencer la sesión de PRB3 un minuto».
+- Toca una sola celda: «Activo» de PRB3. Deja dos filas en `WMS_Auditoria`.
+- El reloj de la autoprueba mira en cada vuelta si PRB3 quedó desactivado más de minuto y medio, y lo reactiva.
+- La hoja para quien prueba: `reingreso-mirar-en-el-clon.md`.
+
 ## Cómo queda una subida al clon
 
 1. `node pruebas_wms/antes_de_subir.js` → «LISTO PARA SUBIR». Sigue siendo obligatorio.
 2. `node pruebas_wms/autoprueba.js sellar`
 3. Subir el código **sin publicarlo.** Lo que se ve en el clon no cambia.
-4. `node pruebas_wms/autoprueba.js esperar` → «AUTOPRUEBA: todo OK». Unos 15 minutos (tres pruebas, una por vuelta).
+4. `node pruebas_wms/autoprueba.js esperar` → «AUTOPRUEBA: todo OK». De noche, unos 15 minutos (una prueba por vuelta).
+   De día llegan la S y la E en unos 5 minutos; la F y la G, después de las 7 p. m.
 5. Publicar en la V40.
 6. Quien prueba entra y mira un minuto.
 

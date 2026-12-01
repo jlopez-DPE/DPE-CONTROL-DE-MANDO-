@@ -66,7 +66,9 @@ function clon(opc) {
   gas.props.set('EXPORT_FOLDER_ID', raiz.getId());
   gas.sql = (sql) => (/Stock101_102/.test(sql) ? PRODUCTOS.map((p, i) => ({ MasterArticuloID: p, Stock101_102: 10 + i, Stock202: 0, Stock203: 0, CostoConsolidado: 25 + i })) : []);
   // El menú del libro: una interfaz de mentira que contesta lo que la prueba le diga.
-  const w = { gas, c: gas.ctx, raiz, avisos: [], contesta: 'YES' };
+  const w = { gas, c: gas.ctx, raiz, avisos: [], contesta: 'YES', deDia: false };
+  // La hora de trabajo la pone cada prueba (w.deDia): de día, lo pesado contra el SIC espera. Por omisión, de noche.
+  gas.ctx._autopruebaHoraDeTrabajo_ = () => w.deDia === true;
   w.ui = { Button: { YES: 'YES', NO: 'NO', CANCEL: 'CANCEL', OK: 'OK' }, ButtonSet: { YES_NO: 1, YES_NO_CANCEL: 2, OK: 3, OK_CANCEL: 4 },
            alert: (...a) => { w.avisos.push(a.filter((x) => typeof x === 'string').join(' · ')); return w.contesta; } };
   w.conMenu = (hacer) => { gas.ctx.SpreadsheetApp.getUi = () => w.ui; try { return hacer(); } finally { delete gas.ctx.SpreadsheetApp.getUi; } };
@@ -189,7 +191,7 @@ test('el trabajo del reloj no corre si no lo llama su reloj', () => {
   assert.deepStrictEqual(w.resultados(), []);
   // Es privada, y de todo el archivo solo el menú es público.
   const texto = fs.readFileSync(path.join(WMS, 'Autoprueba_Clon.js'), 'utf8');
-  assert.deepStrictEqual(Array.from(texto.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm), (m) => m[1]).filter((n) => !/_$/.test(n)), ['autopruebaMenu']);
+  assert.deepStrictEqual(Array.from(texto.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm), (m) => m[1]).filter((n) => !/_$/.test(n)), ['autopruebaMenu', 'autopruebaVencerPRB3'], 'las dos, con su guardia de menú');
 });
 
 test('el reloj en vacío (sin sello nuevo ni pedido) no lee ninguna hoja, no escribe nada y no deja sesiones', () => {
@@ -255,9 +257,21 @@ test('E · un pedido la corre entera: todo OK, sin un solo correo, con la sesió
   assert.strictEqual(res.length, 1);
   const r = res[0].r;
   assert.deepStrictEqual([r.prueba, r.pedido, r.mal, r.sin_dato, r.intento], ['E', 'pedido-1', 0, 0, 1], lineas(r));
-  assert.strictEqual(r.bien, 34, lineas(r));
+  assert.strictEqual(r.bien, 35, lineas(r));
   assert.ok(r.renglones.some((l) => /correos que habrían salido y no salieron: [3-9]/.test(l)), lineas(r));
   assert.deepStrictEqual(w.gas.correos, [], 'no salió ningún correo');
+  // Dirección, 01/12/2026: no se mandan a nadie y se anotan (para quién y asunto) donde la autoprueba los pueda comprobar.
+  const cuantos = Number(/no salieron: (\d+)/.exec(r.renglones.join('\n'))[1]);
+  assert.ok(r.renglones.some((l) => new RegExp('^OK {3}los ' + cuantos + ' correos de esta prueba no salieron y quedaron anotados en WMS_Auditoria').test(l)), lineas(r));
+  const anotados = w.auditoria().filter((f) => f[2] === 'correo_no_enviado');
+  assert.strictEqual(anotados.length, cuantos);
+  anotados.forEach((f) => {
+    assert.deepStrictEqual([f[1], f[3], f[4]], ['CLON', '', ''], 'la fila no va a nombre de una persona ni cuelga de un conteo');
+    assert.ok(String(f[7]).length > 5, 'trae el asunto');
+    assert.ok(/^(u\w+|\w{0,2}…@[\w.-]+)(, (u\w+|\w{0,2}…@[\w.-]+))*$/.test(String(f[8])), 'para quién: por número de usuario, o la dirección tapada → ' + f[8]);
+    assert.ok(!/@prueba\.test/.test(String(f[8]).replace(/…@prueba\.test/g, '')), 'ninguna dirección entera');
+  });
+  assert.ok(anotados.some((f) => /\bu1\b/.test(String(f[8]))) && anotados.some((f) => /je…@prueba\.test/.test(String(f[8]))), 'el Admin por su número y el correo general, tapado → ' + anotados.map((f) => f[8]).join(' | '));
   // El conteo de prueba quedó cerrado, a nombre de PRB1, con cuatro renglones.
   const mios = w.mios();
   assert.strictEqual(mios.length, 1);
@@ -391,13 +405,14 @@ test('F · dice MAL si a quien no ve montos le llega algo, y «sin dato» si un 
   // Un reporte sin filas no dice nada; uno que falla, sí, y sin copiar la dirección.
   w = clon(); w.instalar(); reportesDeMentira(w);
   w.c.getReporteExposicionClase_ = () => ({ kpis: {}, data: [] });
-  w.c.getReporteDevolucionesRetro_ = () => { throw new Error('Error Devoluciones: timeout en http://10.1.2.3:8080/x'); };
+  w.c.getReporteDevolucionesRetro_ = () => { throw new Error('Error Devoluciones: [WS-HTTP-500] Invalid column name NETO en http://10.1.2.3:8080/x'); };
   w.pedir('p', ['F']); w.vuelta();
   r = w.resultados()[0];
   assert.ok(r.r.renglones.some((l) => /^s\/d {2}Exposición por clase: sin filas/.test(l)), lineas(r.r));
   assert.ok(r.r.renglones.some((l) => /^MAL {2}Devoluciones retrofechadas: no contestó → /.test(l)), lineas(r.r));
   assert.ok(!/10\.1\.2\.3|http:/.test(r.texto));
   assert.strictEqual(r.r.sin_dato, 1);
+  assert.strictEqual(w.c._autopruebaFrenoPuesto_(), '', 'un error del WMS no pone el freno');
 });
 
 test('F · los reportes se piden dos veces sobre datos vivos: una venta que entra en medio no es un MAL; perder filas, sí', () => {
@@ -429,9 +444,9 @@ test('F · los reportes se piden dos veces sobre datos vivos: una venta que entr
   w.pedir('p', ['F']); w.vuelta();
   r = w.resultados()[0].r;
   assert.strictEqual(pedidas, 1, 'la Auditoría de Facturación se pidió una sola vez');
-  assert.ok(r.mal === 0 && r.renglones.some((l) => /^s\/d {2}Auditoría de Facturación: con montos tardó 256 s y no dio tiempo de pedirlo sin montos en esta vuelta del reloj/.test(l)), lineas(r));
-  // Aun así dejó anotado, para el Kárdex y para la prueba G, el producto que vio vendido.
-  assert.ok(String(w.c.CacheService.getScriptCache().get('autoprueba_merma') || '').indexOf(PRODUCTOS[0]) >= 0);
+  assert.ok(r.mal === 0 && r.renglones.some((l) => /^s\/d {2}Auditoría de Facturación: una llamada al SIC tardó 256 s: no se le pide nada más al SIC en esta corrida/.test(l)), lineas(r));
+  // Y deja el freno puesto: la prueba que siga no le pide nada al SIC.
+  assert.strictEqual(w.c._autopruebaFrenoPuesto_(), 'una llamada al SIC tardó 256 s');
 });
 
 test('F · si a la vuelta del reloj ya no le queda tiempo, no empieza un reporte lento: lo deja «sin dato», no MAL', () => {
@@ -595,7 +610,7 @@ test('G · dice MAL si a quien no ve montos le llega la lista o la cuenta, y «s
   assert.ok(lento.r.renglones.some((l) => /partes que el SIC no dejó leer: 2 con montos y 2 sin ellos/.test(l)) && !/10\.1\.2\.3|http:/.test(lento.texto), lineas(lento.r));
   // Un Expediente que falla lo dice sin copiar la dirección; uno sin cerco (el código no existe) no dice nada.
   w = clon(); w.instalar(); reportesDeMentira(w);
-  w.c.getReporteExpediente_ = () => { throw new Error('Error Expediente: timeout en http://10.1.2.3:8080/x'); };
+  w.c.getReporteExpediente_ = () => { throw new Error('Error Expediente: [WS-HTTP-500] Invalid column name en http://10.1.2.3:8080/x'); };
   w.pedir('p', ['G']); w.vuelta();
   let x = w.resultados()[0];
   assert.ok(x.r.mal === 1 && x.r.renglones.some((l) => /^MAL {2}Expediente: no contestó → /.test(l)) && !/10\.1\.2\.3|http:/.test(x.texto), lineas(x.r));
@@ -647,7 +662,7 @@ test('una prueba larga deja la que sigue para la otra vuelta; y si otra vuelta s
   const hechas = () => w.resultados().map((x) => x.r.prueba).sort().join('');
   w.vuelta();
   assert.strictEqual(hechas(), 'S');
-  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).pendientes, ['E', 'F', 'G']);
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).cola.map((c) => c.pendientes), [['E', 'F', 'G']]);
   w.gas.cache.set('autoprueba_corriendo', '1');
   assert.strictEqual(w.vuelta(), 'Otra vuelta sigue corriendo.');
   w.gas.cache.delete('autoprueba_corriendo');
@@ -670,7 +685,7 @@ test('una prueba que no termina (el tope de tiempo de Google) se intenta dos vec
   const r = w.resultados()[0].r;
   assert.deepStrictEqual([r.prueba, r.bien, r.mal, r.intento], ['E', 0, 1, 3]);
   assert.match(r.renglones[0], /^MAL {2}la prueba no terminó en 2 intentos/);
-  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).pendientes, []);
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).cola, [], 'el estado de antes (una corrida, sin cola) se entiende y se termina');
   assert.deepStrictEqual(w.mios(), [], 'y no volvió a crear nada');
 });
 
@@ -692,8 +707,214 @@ test('el guion de esta PC (autoprueba.js) conoce las mismas pruebas que trae el 
   const m = /const PRUEBAS = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(__dirname, 'autoprueba.js'), 'utf8'));
   assert.deepStrictEqual(m[1].split(',').map((x) => x.trim().replace(/'/g, '')), delClon);
   assert.match(fs.readFileSync(path.resolve(__dirname, '..', '.gitignore'), 'utf8'), /^WMS - CLON\/WMS_Sello\.js$/m);
+  const pesadas = /const PESADAS = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(__dirname, 'autoprueba.js'), 'utf8'));
+  assert.deepStrictEqual(pesadas[1].split(',').map((x) => x.trim().replace(/'/g, '')), Array.from(w.c.AUTOPRUEBA_PESADAS), 'y cuáles son las pesadas');
+  assert.deepStrictEqual([w.c.AUTOPRUEBA_TRABAJO_DESDE, w.c.AUTOPRUEBA_TRABAJO_HASTA], [7, 19], 'las horas de trabajo que dijo la dirección');
   // Sin sello (una subida que no lo trajo) el reloj solo atiende pedidos.
   assert.strictEqual(w.c._autopruebaSello_(), '');
+});
+
+// ── Lo pesado contra el SIC, fuera de horas de trabajo; y el freno ──────────────────────────────────────────────────
+
+test('en horas de trabajo, lo pesado contra el SIC espera: una subida prueba S y E, y F y G corren cuando pasan las 7 p. m.', () => {
+  const w = clon(); w.instalar(); reportesDeMentira(w);
+  let alSic = 0;
+  const real = w.c.getReporteSeguro;
+  w.c.getReporteSeguro = (...a) => { alSic++; return real(...a); };
+  const hechas = () => w.resultados().map((x) => x.r.prueba).sort().join('');
+  w.deDia = true;
+  w.gas.correr("WMS_SELLO = 'subida-de-dia'");
+  assert.strictEqual(w.vuelta(), 'Probado.');
+  assert.strictEqual(hechas(), 'ES', 'las dos que no piden reportes pesados');
+  assert.strictEqual(alSic, 0, 'ni un reporte pedido al SIC');
+  let e = JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO'));
+  assert.deepStrictEqual([e.ultimo, e.visto, e.cola.map((c) => c.pendientes)], ['', 'subida-de-dia', [['F', 'G']]], 'ese código todavía no quedó probado entero');
+  // Las vueltas siguientes, de día: nada que correr, y no vuelven a empezar la corrida.
+  w.gas.escrituras.length = 0;
+  for (let i = 0; i < 3; i++) assert.strictEqual(w.vuelta(), 'Lo pesado espera a que pasen las horas de trabajo.');
+  assert.deepStrictEqual([hechas(), alSic, w.gas.escrituras.length], ['ES', 0, 0]);
+  // Pasan las 7 p. m.
+  w.deDia = false;
+  assert.strictEqual(w.vuelta(), 'Probado.');
+  assert.strictEqual(hechas(), 'EFGS');
+  e = JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO'));
+  assert.deepStrictEqual([e.ultimo, e.cola], ['subida-de-dia', []]);
+  assert.ok(alSic > 0);
+  assert.deepStrictEqual(w.resultados().map((x) => x.r.mal), [0, 0, 0, 0]);
+});
+
+test('una subida nueva mientras lo pesado esperaba: se prueba el código nuevo y lo que esperaba del anterior se deja', () => {
+  const w = clon(); w.instalar(); reportesDeMentira(w);
+  w.deDia = true;
+  w.gas.correr("WMS_SELLO = 'subida-1'");
+  w.vuelta();
+  w.gas.adelantar(2 * 60 * 1000);
+  w.gas.correr("WMS_SELLO = 'subida-2'");
+  w.vuelta();
+  const e = JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO'));
+  assert.deepStrictEqual([e.visto, e.cola.map((c) => [c.sello, c.pendientes])], ['subida-2', [['subida-2', ['F', 'G']]]]);
+  assert.deepStrictEqual(w.resultados().map((x) => [x.r.prueba, x.r.sello]).sort(), [['E', 'subida-1'], ['E', 'subida-2'], ['S', 'subida-1'], ['S', 'subida-2']]);
+  w.deDia = false;
+  w.gas.adelantar(2 * 60 * 1000);
+  w.vuelta();
+  assert.deepStrictEqual(w.resultados().filter((x) => /F|G/.test(x.r.prueba)).map((x) => x.r.sello), ['subida-2', 'subida-2'], 'la F y la G corren una vez, sobre el código nuevo');
+  assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, 'subida-2');
+});
+
+test('un pedido de día: lo ligero corre, lo pesado espera; con «ahora» (orden de la dirección) corre', () => {
+  const w = clon(); w.instalar(); reportesDeMentira(w);
+  w.deDia = true;
+  w.pedir('de-dia', ['S', 'F']);
+  assert.strictEqual(w.vuelta(), 'Probado.');
+  assert.deepStrictEqual(w.resultados().map((x) => x.r.prueba), ['S']);
+  assert.strictEqual(w.vuelta(), 'Lo pesado espera a que pasen las horas de trabajo.');
+  // Otro pedido mientras la F espera: se atiende (la S), y la F sigue esperando.
+  w.gas.adelantar(2 * 60 * 1000);
+  w.pedir('otro', ['S']);
+  assert.strictEqual(w.vuelta(), 'Probado.');
+  assert.deepStrictEqual(w.resultados().map((x) => [x.r.prueba, x.r.pedido]), [['S', 'de-dia'], ['S', 'otro']]);
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).cola.map((c) => [c.pedido, c.pendientes]), [['de-dia', ['F']]]);
+  // La orden expresa: «ahora».
+  w.gas.adelantar(2 * 60 * 1000);
+  w.carpeta().createFile('pedido.json', JSON.stringify({ id: 'con-orden', pruebas: ['G'], ahora: true }), 'application/json');
+  assert.strictEqual(w.vuelta(), 'Probado.');
+  assert.deepStrictEqual(w.resultados().map((x) => [x.r.prueba, x.r.pedido]).sort(), [['G', 'con-orden'], ['S', 'de-dia'], ['S', 'otro']], 'la G del pedido con orden corrió de día; la F del otro sigue esperando');
+  // «ahora» tiene que ser un sí de verdad, no un texto.
+  w.gas.adelantar(2 * 60 * 1000);
+  w.carpeta().createFile('pedido.json', JSON.stringify({ id: 'sin-orden', pruebas: ['G'], ahora: 'true' }), 'application/json');
+  assert.strictEqual(w.vuelta(), 'Lo pesado espera a que pasen las horas de trabajo.');
+  w.deDia = false;
+  w.vuelta();
+  assert.deepStrictEqual(w.resultados().map((x) => x.r.pedido).sort(), ['con-orden', 'de-dia', 'de-dia', 'otro', 'sin-orden']);
+});
+
+test('el freno: si la primera llamada va lenta, la F no pide nada más, la G no pide nada, y a los 15 minutos se quita', () => {
+  const w = clon(); w.instalar(); reportesDeMentira(w);
+  let alSic = 0;
+  const real = w.c.getReporteSeguro;
+  w.c.getReporteSeguro = (...a) => { alSic++; return real(...a); };
+  const rapido = w.c.getReporteAuditoriaFacturacion_;
+  w.c.getReporteAuditoriaFacturacion_ = () => { w.gas.adelantar(130000); return rapido(); };       // 130 s: lo normal son 40
+  w.gas.correr('AUTOPRUEBA_TOPE_MS = 3600000; AUTOPRUEBA_SEGUIR_MS = 3600000;');                       // el tiempo de la vuelta no es lo que se prueba aquí
+  w.pedir('p', ['F', 'G']); w.vuelta();
+  const [f, g] = w.resultados().map((x) => x.r);
+  assert.deepStrictEqual([f.prueba, f.mal, g.prueba, g.mal, alSic], ['F', 0, 'G', 0, 1], lineas(f) + lineas(g));
+  assert.ok(f.renglones.some((l) => /^s\/d {2}Auditoría de Facturación: una llamada al SIC tardó 130 s: no se le pide nada más al SIC en esta corrida/.test(l)), lineas(f));
+  assert.strictEqual(f.renglones.filter((l) => /^s\/d {2}.*no se pidió \(el freno\)/.test(l)).length, 4, 'los otros dos reportes, Calidad y el Kárdex' + lineas(f));
+  assert.ok(g.renglones.some((l) => /^s\/d {2}Expediente: no se le pide nada al SIC en esta corrida: hace menos de 15 minutos, una llamada al SIC tardó 130 s/.test(l)), lineas(g));
+  assert.deepStrictEqual(w.expedientePedidos, []);
+  // A los 15 minutos el freno ya no está.
+  w.gas.adelantar(16 * 60 * 1000);
+  assert.strictEqual(w.c._autopruebaFrenoPuesto_(), '');
+  w.c.getReporteAuditoriaFacturacion_ = rapido;
+  w.pedir('q', ['G']); w.vuelta();
+  assert.deepStrictEqual(w.resultados().filter((x) => x.r.pedido === 'q').map((x) => [x.r.mal, x.r.sin_dato]), [[0, 0]]);
+});
+
+test('el freno: si el servicio del SIC no contesta es «sin dato» y freno, no MAL; y una llamada que no terminó deja el freno puesto', () => {
+  let w = clon(); w.instalar(); reportesDeMentira(w);
+  w.c.getReporteAuditoriaFacturacion_ = () => { throw new Error('Error Auditoría Facturación: [WS-HTTP-524] A timeout occurred en http://10.1.2.3:8080/x'); };
+  w.pedir('p', ['F']); w.vuelta();
+  let x = w.resultados()[0];
+  assert.deepStrictEqual([x.r.mal, x.r.bien], [0, 2], lineas(x.r));
+  assert.ok(x.r.renglones.some((l) => /^s\/d {2}Auditoría de Facturación: el servicio del SIC no contestó: no se le pide nada más al SIC en esta corrida/.test(l)), lineas(x.r));
+  assert.ok(!/10\.1\.2\.3|http:/.test(x.texto));
+  assert.strictEqual(w.c._autopruebaFrenoPuesto_(), 'el servicio del SIC no contestó');
+  // Qué es del servicio y qué es del WMS.
+  const del = (m) => w.c._autopruebaEsDelServicio_(m);
+  assert.deepStrictEqual(['[WS-HTTP-502] Bad Gateway', '[WS-HTTP-524] x', 'Exception: Timeout: https://x', 'Address unavailable: x', 'DNS error: x'].map(del), [true, true, true, true, true]);
+  assert.deepStrictEqual(['[WS-HTTP-500] Invalid column name', 'TypeError: x is not a function', 'Reporte no permitido: x', 'Tu sesión venció. Vuelve a entrar.', ''].map(del), [false, false, false, false, false]);
+  // Una vuelta que muere en mitad de una llamada (el tope de Google): la siguiente encuentra el freno y no vuelve a pedir.
+  w = clon(); w.instalar(); reportesDeMentira(w);
+  let pedidas = 0;
+  w.c.getReporteExpediente_ = () => { pedidas++; assert.strictEqual(w.c._autopruebaFrenoPuesto_(), 'una llamada al SIC no terminó', 'mientras llama, lo deja dicho'); return { kpis: {}, data: [], avisos: [] }; };
+  w.pedir('p', ['G']); w.vuelta();
+  assert.strictEqual(pedidas, 1);
+  assert.strictEqual(w.c._autopruebaFrenoPuesto_(), '', 'si la llamada termina a tiempo, el freno se quita');
+  w.c._autopruebaFrenar_('una llamada al SIC no terminó');                                            // como lo dejaría una vuelta muerta
+  w.gas.adelantar(2 * 60 * 1000);
+  w.pedir('q', ['G']); w.vuelta();
+  assert.strictEqual(pedidas, 1, 'no volvió a pedir');
+  assert.ok(w.resultados().some((y) => y.r.pedido === 'q' && y.r.mal === 0 && y.r.sin_dato === 1), 'y lo dice como «sin dato»');
+});
+
+// ── El correo del clon no sale ───────────────────────────────────────────────────────────────────────────────────────
+
+test('el correo del clon: un aviso no sale y queda anotado; fuera del clon sale como siempre; el código de acceso sale', () => {
+  const w = clon();
+  assert.strictEqual(w.c._CORREO_CLON_.puesto, true, 'la puerta se pone al cargar el archivo');
+  // Las dos formas de llamar a MailApp.sendEmail.
+  w.gas.correr("MailApp.sendEmail({ to: 'admin@prueba.test, Almacen101@prueba.test', cc: 'jefe@prueba.test; otro@fuera.test', subject: '[WMS] Conteo CIC-1 finalizado', htmlBody: '<b>x</b>' })");
+  w.gas.correr("MailApp.sendEmail('admin@prueba.test', '[WMS] Otro aviso', 'cuerpo', { bcc: 'almacen101@prueba.test' })");
+  assert.deepStrictEqual(w.gas.correos, [], 'ninguno salió');
+  const filas = w.auditoria().filter((f) => f[2] === 'correo_no_enviado');
+  assert.deepStrictEqual(filas.map((f) => [f[1], f[5], f[7], f[8]]), [
+    ['CLON', 'para 4', '[WMS] Conteo CIC-1 finalizado', 'u1, u7, je…@prueba.test, ot…@fuera.test'],
+    ['CLON', 'para 2', '[WMS] Otro aviso', 'u1, u7']]);
+  assert.ok(!/admin@|almacen101@|jefe@|otro@/i.test(JSON.stringify(filas)), 'ninguna dirección entera en la hoja');
+  // Si no se puede anotar (la hoja ocupada), tampoco sale.
+  w.c._conCandado_ = () => { throw new Error('Otra persona está guardando. Intenta de nuevo.'); };
+  w.gas.correr("MailApp.sendEmail({ to: 'admin@prueba.test', subject: 'x' })");
+  assert.deepStrictEqual(w.gas.correos, []);
+  // El código para entrar no es un aviso: se reconoce porque lo manda el acceso (el archivo Auth).
+  assert.deepStrictEqual(['Error\n    at accesoPedirCodigo (Auth:776:13)\n    at x (Code:1:1)', 'Error\n    at Object.accesoPedirCodigo (Auth.js:776:13)'].map((p) => w.c._correoClonEsDelAcceso_(p)), [true, true]);
+  assert.deepStrictEqual(['Error\n    at _notificar_ (Controller_Notificaciones:46:5)', 'Error\n    at x (Authorizer.js:3:1)', ''].map((p) => w.c._correoClonEsDelAcceso_(p)), [false, false, false]);
+  // En un libro que no es el del clon (si el archivo viajara por error al original), el correo sale como siempre.
+  const o = clon({ libro: 'el-libro-del-wms-original' });
+  o.gas.correr("MailApp.sendEmail({ to: 'admin@prueba.test', subject: '[WMS] Aviso de verdad' })");
+  assert.deepStrictEqual(o.gas.correos.map((c) => c.subject), ['[WMS] Aviso de verdad']);
+  assert.deepStrictEqual(o.auditoria().filter((f) => f[2] === 'correo_no_enviado'), []);
+});
+
+// ── El reingreso: PRB3 desactivado un minuto ─────────────────────────────────────────────────────────────────────────
+
+test('el reingreso: el menú desactiva a PRB3 un minuto y lo reactiva; solo desde el libro del clon; y si no lo reactiva, lo hace el reloj', () => {
+  const w = clon(); w.instalar();
+  const usuarios = () => w.gas.hojas.get('WMS_Usuarios').v;
+  const activo = (id) => usuarios().find((f) => String(f[0]) === id)[5];
+  const sinPRB3 = () => JSON.stringify(usuarios().filter((f) => String(f[0]) !== 'PRB3'));
+  const antes = sinPRB3();
+  assert.throws(() => w.c.autopruebaVencerPRB3(), { message: 'Solo desde el menú del libro.' });
+  // Con «No» no pasa nada.
+  w.conMenu(() => { w.contesta = 'NO'; w.c.autopruebaVencerPRB3(); });
+  assert.strictEqual(activo('PRB3'), true);
+  // Con «Sí»: desactivado durante la espera, activo al volver; todas las sesiones releen las dos veces.
+  let durante = null, sellos = [];
+  w.c.Utilities.sleep = (ms) => { durante = [ms, activo('PRB3'), w.gas.props.has('AUTOPRUEBA_PRB3_INACTIVO')]; sellos.push(w.gas.cache.get('wms_usr_cambio')); };
+  w.conMenu(() => { w.contesta = 'YES'; w.c.autopruebaVencerPRB3(); });
+  assert.deepStrictEqual(durante, [60000, false, true]);
+  assert.deepStrictEqual([activo('PRB3'), w.gas.props.has('AUTOPRUEBA_PRB3_INACTIVO')], [true, false]);
+  assert.ok(sellos[0] && w.gas.cache.get('wms_usr_cambio') !== sellos[0], 'el sello de las sesiones se movió al desactivar y otra vez al reactivar');
+  assert.match(w.avisos[w.avisos.length - 1], /PRB3 volvió a estar activo/);
+  assert.strictEqual(sinPRB3(), antes, 'no tocó a ningún otro usuario');
+  assert.deepStrictEqual(w.auditoria().filter((f) => f[2] === 'autoprueba_reingreso').map((f) => [f[1], f[4], f[5], f[6], f[7]]),
+    [['AUTOPRUEBA', 'PRB3', 'Activo', 'true', 'false'], ['AUTOPRUEBA', 'PRB3', 'Activo', 'false', 'true']]);
+  // Con PRB3 desactivado, su sesión se pierde en la llamada siguiente: eso es lo que deja ver el reingreso.
+  const token = w.c.Utilities.getUuid();
+  const L = w.c._sesionLibro_(), fila = L.data.findIndex((f, i) => i > 0 && String(f[0]) === 'PRB3');
+  w.c.CacheService.getScriptCache().put('wms_tok_' + token, w.c._sesionGuardada_(w.c._accesoUsuario_(L, fila, token), Date.now(), String(w.gas.cache.get('wms_usr_cambio') || '')), 21600);
+  assert.ok(w.c._sesionLeer_(token), 'con PRB3 activo, su sesión vale');
+  w.c._autopruebaReingresoPoner_(false, 'prueba');
+  assert.strictEqual(w.c._sesionLeer_(token), null, 'desactivado: la sesión se pierde');
+  // El menú se cayó a mitad (no lo reactivó): el reloj lo reactiva en su vuelta siguiente, pasado el minuto y medio.
+  w.gas.adelantar(60 * 1000);
+  assert.strictEqual(w.vuelta(), 'Nada que probar.');
+  assert.strictEqual(activo('PRB3'), false, 'todavía dentro de su minuto: no se toca');
+  w.gas.adelantar(60 * 1000);
+  w.vuelta();
+  assert.deepStrictEqual([activo('PRB3'), w.gas.props.has('AUTOPRUEBA_PRB3_INACTIVO')], [true, false]);
+  assert.match(String(w.auditoria().filter((f) => f[2] === 'autoprueba_reingreso').pop()[8]), /la vuelta de la autoprueba: el menú no lo reactivó/);
+  // Si la espera falla, igual lo reactiva y lo dice.
+  w.c.Utilities.sleep = () => { throw new Error('se cortó'); };
+  w.conMenu(() => { w.contesta = 'YES'; w.c.autopruebaVencerPRB3(); });
+  assert.strictEqual(activo('PRB3'), true);
+  assert.match(w.avisos[w.avisos.length - 1], /No se pudo: se cortó/);
+  // Fuera del clon no hace nada.
+  const o = clon({ libro: 'el-libro-del-wms-original' });
+  o.conMenu(() => { o.contesta = 'YES'; o.c.autopruebaVencerPRB3(); });
+  assert.deepStrictEqual(o.avisos, ['La autoprueba solo corre en el clon.']);
+  assert.throws(() => o.c._autopruebaReingresoPoner_(false, 'x'), /solo corre en el clon/);
+  assert.strictEqual(o.gas.hojas.get('WMS_Usuarios').v.find((f) => String(f[0]) === 'PRB3')[5], true);
 });
 
 // ── El menú del libro ───────────────────────────────────────────────────────────────────────────────────────────────

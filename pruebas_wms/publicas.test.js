@@ -57,7 +57,7 @@ const DISPARADORES = ['exportarInstantaneaADrive', 'mandoCargarPublicacion', 'tr
 // Las del menú del libro (bloque D: guardia _esMenuDelLibro_). Cuatro son solo del clon (la cuarta, autopruebaMenu, desde el
 // 01/12/2026). menuRelojMando: la regla de la dirección del 01/12, los relojes se instalan desde el libro.
 const MENU = ['onOpen', 'ejecutarSetupDesdeMenu', 'menuConfigurarConexionSIC', 'mostrarVersionWms', 'wrapperSincronizacionSQL', 'prepararClon', 'anonimizarUsuarios', 'olvidarOrigenDelClon',
-  'autopruebaMenu', 'menuRelojMando'];
+  'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3'];
 // Las que alguien corre a mano desde el editor (bloque D). verificarConexionSIC vive en Setup_Conexion.js, que no está en git.
 const A_MANO = ['iaConfigurarKey_DESDE_EDITOR', 'instalarDisparadorExportacion', 'instalarTriggers', 'probarNuevoWebService', 'quitarDisparadorExportacion', 'turnosLimpiarPruebasBorrar',
   'turnosLimpiarPruebasVer', 'turnosProbarProveedores', 'turnosProbarRecogida', 'turnosSincronizarDisparador', 'verificarConexionSIC', 'verificarConteosCierre', 'verificarExportador'];
@@ -84,7 +84,9 @@ test('toda función pública está clasificada: si aparece una nueva, esta prueb
   // del 30/11: pide sesión y solo sirve una lista fija). Va en la lista del envoltorio, como toda puerta.
   // 123 desde el 01/12/2026 por la tarde: dos del menú del libro, las dos con su guardia (autopruebaMenu, solo del clon, y
   // menuRelojMando). El reloj de la autoprueba y todo lo demás suyo es privado.
-  assert.ok(PUBLICAS.length <= 123, 'el número de públicas no crece: son ' + PUBLICAS.length);
+  // 124 desde el 01/12/2026 por la noche: autopruebaVencerPRB3, solo del clon y solo desde el menú del libro (la entrada
+  // que desactiva a PRB3 un minuto para ver el reingreso; decisión de la dirección).
+  assert.ok(PUBLICAS.length <= 124, 'el número de públicas no crece: son ' + PUBLICAS.length);
 });
 
 test('la lista del envoltorio, cruzada con el servidor: toda puerta con _sesion_ está en la lista', () => {
@@ -136,5 +138,5 @@ test('disparadores, menú y lo que se corre a mano: cuántas llevan ya su guardi
   const conGuardia = [].concat(DISPARADORES, MENU, A_MANO).filter((n) => FUNCIONES[n] && /_esDisparoReal_\(|_esMenuDelLibro_\(/.test(FUNCIONES[n].cuerpo));
   // Desde la tanda 1 la llevan la copia a Drive y lo del menú que toca al SIC. El bloque D se la pone a las demás: cuando
   // se haga, aquí se exige a todas.
-  ['exportarInstantaneaADrive', 'wrapperSincronizacionSQL', 'menuConfigurarConexionSIC', 'autopruebaMenu', 'menuRelojMando'].forEach((n) => assert.ok(conGuardia.indexOf(n) >= 0, n + ' perdió su guardia'));
+  ['exportarInstantaneaADrive', 'wrapperSincronizacionSQL', 'menuConfigurarConexionSIC', 'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3'].forEach((n) => assert.ok(conGuardia.indexOf(n) >= 0, n + ' perdió su guardia'));
 });

@@ -18,7 +18,9 @@
  *   - La sesión de prueba dura minutos (AUTOPRUEBA_SESION_S), no 6 horas, por si falla el borrado. Se borra al terminar
  *     cada prueba y, por si una vuelta muere, al empezar la vuelta siguiente del reloj.
  *   - El token nunca sale del servidor: ni a Drive ni al resultado (del resultado se quita todo lo que parezca uno).
- *   - No sale ningún correo: antes de crear nada se apaga el correo de ESTA ejecución; si no se puede apagar, no corre.
+ *   - No sale ningún correo: el correo del clon no sale nunca (su puerta, al final de este archivo); si la puerta no está
+ *     puesta en esa ejecución, la prueba no corre.
+ *   - Lo pesado contra el SIC (las pruebas F y G) corre antes de las 7 a. m. o después de las 7 p. m., y con freno.
  *   - Los conteos «AUTOPRUEBA» no crecen sin fin: quedan como mucho AUTOPRUEBA_TOPE_CONTEOS; el más viejo se borra.
  *   - Todo es privado (termina en «_») menos autopruebaMenu, que solo corre desde el menú del libro.
  *   - Cada corrida deja su fila en WMS_Auditoria.
@@ -42,6 +44,22 @@ var AUTOPRUEBA_RESULTADOS = 30;                      // resultados que se conser
 var AUTOPRUEBA_PROP_CARPETA = 'AUTOPRUEBA_CARPETA_ID';
 var AUTOPRUEBA_PROP_ESTADO = 'AUTOPRUEBA_ESTADO';
 var AUTOPRUEBA_CACHE_MERMA = 'autoprueba_merma';     // lo que la prueba F le deja a la G: productos vendidos con merma esta semana
+
+// Dirección, 01/12/2026: «F, G y toda prueba que pida reportes pesados al SIC corren fuera de horas de trabajo (antes de
+// las 7 a. m. o después de las 7 p. m.), salvo que yo pida otra cosa. Es el mismo servicio del WMS original.» Y el freno:
+// «si la primera llamada va lenta, no piden nada más».
+var AUTOPRUEBA_PESADAS = ['F', 'G'];                 // las que le piden reportes pesados al SIC
+var AUTOPRUEBA_TRABAJO_DESDE = 7;                    // las horas de trabajo: de las 7:00 a las 18:59, todos los días
+var AUTOPRUEBA_TRABAJO_HASTA = 19;
+var AUTOPRUEBA_LENTO_MS = 120000;                    // el freno: un reporte que pasa de 2 minutos (lo normal son 40 segundos)
+var AUTOPRUEBA_LENTO_EXPEDIENTE_MS = 180000;         // y un Expediente que pasa de 3 (son unas 16 consultas)
+var AUTOPRUEBA_CACHE_FRENO = 'autoprueba_sic_lento'; // el freno puesto: por 15 minutos nadie le pide nada pesado al SIC
+var AUTOPRUEBA_FRENO_S = 900;
+
+// Dirección, 01/12/2026: la entrada del menú del libro que desactiva a PRB3 un minuto, para ver el reingreso sin consola.
+var AUTOPRUEBA_REINGRESO = 'PRB3';
+var AUTOPRUEBA_REINGRESO_MS = 60000;
+var AUTOPRUEBA_PROP_REINGRESO = 'AUTOPRUEBA_PRB3_INACTIVO';
 
 var AUTOPRUEBA_TOPE_MS = 300000;                     // una vuelta del reloj no empieza nada lento pasados 5 minutos (Google corta a los 6)
 
@@ -180,45 +198,89 @@ function _autopruebaCarpeta_(crear) {
  * Lo que corre cada 5 minutos. Privada: su reloj se crea por código (_autopruebaInstalar_) y el navegador no la ve.
  * Sin sello nuevo ni pedido termina enseguida: lee una propiedad y mira si hay un archivo de pedido.
  */
+/** ¿Es hora de trabajo? Entonces lo pesado contra el SIC espera. */
+function _autopruebaHoraDeTrabajo_() {
+  var h = Number(Utilities.formatDate(new Date(), SCRIPT_TIMEZONE, 'HH'));
+  return h >= AUTOPRUEBA_TRABAJO_DESDE && h < AUTOPRUEBA_TRABAJO_HASTA;
+}
+
+/**
+ * Lo que la autoprueba tiene por hacer: una cola de corridas. Cada corrida es de una subida (un sello) o de un pedido, y
+ * lleva sus pruebas pendientes. `visto` es el último sello que entró a la cola; `ultimo`, el último que quedó probado entero.
+ */
+function _autopruebaEstado_(props) {
+  var e = _autopruebaJson_(props.getProperty(AUTOPRUEBA_PROP_ESTADO)) || {};
+  if (!Array.isArray(e.cola)) {
+    // El estado de antes del 01/12/2026 por la noche: una sola corrida, sin cola.
+    var una = (Array.isArray(e.pendientes) && e.pendientes.length)
+      ? [{ sello: String(e.sello || ''), pedido: String(e.pedido || ''), corrida: String(e.corrida || _autopruebaAhora_()), pendientes: e.pendientes.map(String), intentos: e.intentos || {}, ahora: false }] : [];
+    e = { ultimo: String(e.ultimo || ''), visto: String(e.sello || e.ultimo || ''), cola: una };
+  }
+  e.cola = e.cola.filter(function (c) { return c && Array.isArray(c.pendientes) && c.pendientes.length; });
+  return e;
+}
+
 function autopruebaReloj_(e) {
   var t0 = Date.now();
   if (!_esDisparoReal_(e, AUTOPRUEBA_RELOJ)) return 'Solo la corre su reloj.';
   if (!_autopruebaEsElClon_()) return AUTOPRUEBA_NO_ES_EL_CLON;
   var cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties();
   _autopruebaBarrer_();                                         // sesiones de prueba de una vuelta que murió
+  _autopruebaReingresoVigilar_(props);                          // si el menú del reingreso dejó a PRB3 desactivado, lo reactiva
   if (cache.get('autoprueba_corriendo')) return 'Otra vuelta sigue corriendo.';
-  var estado = _autopruebaJson_(props.getProperty(AUTOPRUEBA_PROP_ESTADO)) || {};
-  var pendientes = Array.isArray(estado.pendientes) ? estado.pendientes : [];
-  var sello = _autopruebaSello_(), nombres = Object.keys(_autopruebaPruebas_());
-  if (!pendientes.length) {
-    if (sello && estado.ultimo !== sello) {                     // código nuevo: todas las pruebas
-      estado = { ultimo: estado.ultimo || '', sello: sello, pedido: '', corrida: _autopruebaAhora_(), pendientes: nombres.slice(), intentos: {} };
-    } else {
-      var pedido = _autopruebaPedido_(nombres);
-      if (!pedido) {
-        try { cache.put('autoprueba_vacio_ms', String(Date.now() - t0), 21600); } catch (err) {}
-        return 'Nada que probar.';
+  var estado = _autopruebaEstado_(props), sello = _autopruebaSello_(), nombres = Object.keys(_autopruebaPruebas_()), cambio = false;
+  // Código nuevo: todas las pruebas. Lo que esperaba de una subida anterior ya no vale: se prueba este código.
+  if (sello && sello !== estado.visto && sello !== estado.ultimo) {
+    estado.cola = estado.cola.filter(function (c) { return !!c.pedido; });
+    estado.cola.push({ sello: sello, pedido: '', corrida: _autopruebaAhora_(), pendientes: nombres.slice(), intentos: {}, ahora: false });
+    estado.visto = sello;
+    cambio = true;
+  }
+  // En horas de trabajo lo pesado espera, salvo en un pedido que diga «ahora» (eso lo decide la dirección).
+  var deDia = _autopruebaHoraDeTrabajo_();
+  var siguiente = function () {
+    for (var i = 0; i < estado.cola.length; i++) {
+      var c = estado.cola[i];
+      for (var j = 0; j < c.pendientes.length; j++) {
+        if (!(deDia && !c.ahora && AUTOPRUEBA_PESADAS.indexOf(c.pendientes[j]) >= 0)) return { c: c, nombre: c.pendientes[j] };
       }
-      estado = { ultimo: estado.ultimo || '', sello: sello, pedido: pedido.id, corrida: _autopruebaAhora_(), pendientes: pedido.pruebas, intentos: {} };
     }
+    return null;
+  };
+  if (!siguiente()) {
+    var pedido = _autopruebaPedido_(nombres);                   // un pedido: se mira cuando no hay nada que correr ya
+    if (pedido) {
+      estado.cola.push({ sello: sello, pedido: pedido.id, corrida: _autopruebaAhora_(), pendientes: pedido.pruebas, intentos: {}, ahora: pedido.ahora === true });
+      cambio = true;
+    }
+  }
+  var sig = siguiente();
+  if (!sig) {
+    if (cambio) props.setProperty(AUTOPRUEBA_PROP_ESTADO, JSON.stringify(estado));
+    try { cache.put('autoprueba_vacio_ms', String(Date.now() - t0), 21600); } catch (err) {}
+    return estado.cola.length ? 'Lo pesado espera a que pasen las horas de trabajo.' : 'Nada que probar.';
   }
   cache.put('autoprueba_corriendo', '1', 360);
   _AUTOPRUEBA_HASTA_ = t0 + AUTOPRUEBA_TOPE_MS;
   try {
-    while (estado.pendientes.length) {
-      var nombre = estado.pendientes[0];
-      estado.intentos = estado.intentos || {};
-      estado.intentos[nombre] = (estado.intentos[nombre] || 0) + 1;
+    while (sig) {
+      var c = sig.c, nombre = sig.nombre;
+      c.intentos = c.intentos || {};
+      c.intentos[nombre] = (c.intentos[nombre] || 0) + 1;
       props.setProperty(AUTOPRUEBA_PROP_ESTADO, JSON.stringify(estado));       // si esta vuelta muere, la que sigue lo sabe
-      var res = estado.intentos[nombre] > AUTOPRUEBA_INTENTOS
+      var res = c.intentos[nombre] > AUTOPRUEBA_INTENTOS
         ? { prueba: nombre, bien: 0, mal: 1, sin_dato: 0, ms: 0,
             renglones: ['MAL  la prueba no terminó en ' + AUTOPRUEBA_INTENTOS + ' intentos (el tope de tiempo de Google): no se intenta más'] }
         : _autopruebaCorrer_(nombre);
-      _autopruebaEscribir_(estado, res);
-      estado.pendientes.shift();
-      if (!estado.pendientes.length && !estado.pedido) estado.ultimo = estado.sello;     // este código ya quedó probado
+      _autopruebaEscribir_(c, res);
+      c.pendientes.splice(c.pendientes.indexOf(nombre), 1);
+      if (!c.pendientes.length) {
+        if (!c.pedido) estado.ultimo = c.sello;                                // este código ya quedó probado entero
+        estado.cola.splice(estado.cola.indexOf(c), 1);
+      }
       props.setProperty(AUTOPRUEBA_PROP_ESTADO, JSON.stringify(estado));
       if (Date.now() - t0 > AUTOPRUEBA_SEGUIR_MS) break;                      // lo que falta, en la vuelta siguiente
+      sig = siguiente();
     }
   } finally {
     _autopruebaBarrer_();
@@ -238,7 +300,8 @@ function _autopruebaPedido_(nombres) {
   if (!p || typeof p !== 'object') return null;
   var pruebas = (Array.isArray(p.pruebas) ? p.pruebas : []).map(String).filter(function (n, i, l) { return nombres.indexOf(n) >= 0 && l.indexOf(n) === i; });
   if (!pruebas.length) return null;
-  return { id: String(p.id == null ? '' : p.id).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40) || 'pedido', pruebas: pruebas };
+  // ahora: true es la orden expresa de la dirección de correr lo pesado en horas de trabajo. Sin ella, lo pesado espera.
+  return { id: String(p.id == null ? '' : p.id).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40) || 'pedido', pruebas: pruebas, ahora: p.ahora === true };
 }
 
 /** Quien anota: OK o MAL por renglón, un dato suelto, o «sin dato» cuando la prueba no pudo decir nada. */
@@ -250,16 +313,24 @@ function _autopruebaAnotador_() {
   return R;
 }
 
-/** Corre una prueba, con el correo apagado y sus sesiones borradas al terminar, y deja su fila en WMS_Auditoria. */
+/** Corre una prueba, con el correo del clon sin salir y sus sesiones borradas al terminar, y deja su fila en WMS_Auditoria. */
 function _autopruebaCorrer_(nombre) {
   var t0 = Date.now(), R = _autopruebaAnotador_(), correo = _autopruebaApagarCorreo_();
   if (!correo.apagado) {
     R.ok(false, 'no se pudo apagar el correo de esta ejecución: la prueba no corrió y no se creó nada');
   } else {
+    var filaAntes = _autopruebaAuditoriaFilas_();
     try { _autopruebaPruebas_()[nombre](R); }
     catch (e) { R.ok(false, 'la prueba se detuvo: ' + _autopruebaLimpio_(e)); }
     finally { _autopruebaBarrer_(); }
-    R.dato('correos que habrían salido y no salieron: ' + correo.n);
+    var n = correo.cuenta();
+    R.dato('correos que habrían salido y no salieron: ' + n);
+    if (n > 0 && correo.porLaPuerta) {
+      // Dirección, 01/12/2026: «Se anotan (para quién y asunto) donde la autoprueba los pueda comprobar.»
+      var anotados = _autopruebaCorreosAnotados_(filaAntes + 1);
+      R.ok(anotados.length >= n && anotados.every(function (a) { return a.asunto !== '' && a.para !== ''; }),
+           'los ' + n + ' correos de esta prueba no salieron y quedaron anotados en WMS_Auditoria, con para quién y asunto (hay ' + anotados.length + ')');
+    }
   }
   try {
     _conCandado_(function () {
@@ -270,12 +341,32 @@ function _autopruebaCorrer_(nombre) {
   return { prueba: nombre, bien: R.bien, mal: R.mal, sin_dato: R.sinDato, ms: Date.now() - t0, renglones: R.lineas };
 }
 
+/** Cuántas filas tiene WMS_Auditoria ahora (0 si todavía no existe). */
+function _autopruebaAuditoriaFilas_() {
+  try { var sh = getWmsSheet_().getSheetByName(AUDITORIA_HOJA); return sh ? sh.getLastRow() : 0; } catch (e) { return 0; }
+}
+
+/** Los correos anotados en WMS_Auditoria desde esa fila: [{ para, asunto }]. */
+function _autopruebaCorreosAnotados_(desdeFila) {
+  var sh = getWmsSheet_().getSheetByName(AUDITORIA_HOJA), ultima = sh ? sh.getLastRow() : 0;
+  if (!sh || ultima < desdeFila || desdeFila < 2) desdeFila = Math.max(2, desdeFila);
+  if (!sh || ultima < desdeFila) return [];
+  return sh.getRange(desdeFila, 1, ultima - desdeFila + 1, AUDITORIA_COLUMNAS.length).getValues()
+    .filter(function (f) { return String(f[2]) === CORREO_CLON_ACCION; })
+    .map(function (f) { return { para: String(f[8] == null ? '' : f[8]).trim(), asunto: String(f[7] == null ? '' : f[7]).trim() }; });
+}
+
 /**
- * Apaga el correo de ESTA ejecución (cada ejecución de Apps Script tiene los suyos: a nadie más le cambia nada) y cuenta
- * lo que habría salido. Si no se puede apagar, lo dice: la prueba no corre.
+ * El correo del clon ya no sale nunca: lo para su puerta (más abajo, «El correo del clon no sale»). Aquí se comprueba que
+ * esa puerta está puesta en ESTA ejecución. Si no lo está, se intenta apagar el correo a la manera de antes; y si tampoco
+ * se puede, la prueba no corre. Devuelve { apagado, porLaPuerta, cuenta() }.
  */
 function _autopruebaApagarCorreo_() {
-  var c = { n: 0, apagado: false };
+  var c = { apagado: false, porLaPuerta: false, n: 0 }, desde = _CORREO_CLON_.anotados.length;
+  try { c.porLaPuerta = _CORREO_CLON_.puesto === true && MailApp.sendEmail === _CORREO_CLON_.puerta && _autopruebaEsElClon_(); } catch (e0) { c.porLaPuerta = false; }
+  c.apagado = c.porLaPuerta;
+  c.cuenta = function () { return c.porLaPuerta ? _CORREO_CLON_.anotados.length - desde : c.n; };
+  if (c.apagado) return c;
   var mudo = function () { c.n++; };
   try { MailApp.sendEmail = mudo; c.apagado = (MailApp.sendEmail === mudo); } catch (e) { c.apagado = false; }
   if (!c.apagado) {
@@ -633,10 +724,14 @@ function _autopruebaF_(R) {
   var tiene = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
   var fecha = function (d) { return Utilities.formatDate(d, SCRIPT_TIMEZONE, 'yyyy-MM-dd'); };
   var hoy = new Date(), fin = fecha(hoy), hace7 = fecha(new Date(hoy.getTime() - 7 * 86400000)), hace30 = fecha(new Date(hoy.getTime() - 30 * 86400000));
+  // El freno: si hace poco el SIC iba lento, o una llamada no terminó, esta corrida no le pide nada.
+  var puesto = _autopruebaFrenoPuesto_();
+  if (puesto) { R.nada('no se le pide nada al SIC en esta corrida: hace menos de 15 minutos, ' + puesto); return; }
+  var frenado = '';
   var pedir = function (S, nombre, filtros) {
-    var t = Date.now();
-    try { return { r: _autopruebaLlamar_(S, 'getReporteSeguro', [nombre, filtros], true) || {}, ms: Date.now() - t }; }
-    catch (e) { return { falla: _autopruebaLimpio_(e), ms: Date.now() - t }; }
+    var x = _autopruebaPesada_(function () { return _autopruebaLlamar_(S, 'getReporteSeguro', [nombre, filtros], true); }, AUTOPRUEBA_LENTO_MS);
+    if (x.freno) frenado = x.freno;
+    return x;
   };
   var REPORTES = [
     ['Auditoría de Facturación', 'getReporteAuditoriaFacturacion', { fechaInicio: hace7, fechaFin: fin },
@@ -648,8 +743,10 @@ function _autopruebaF_(R) {
   var merma = [];             // productos vendidos bajo el costo o el mínimo, con su sucursal: para el Expediente (prueba G)
   REPORTES.forEach(function (rep) {
     var titulo = rep[0], columnas = rep[3], tarjetas = rep[4];
+    if (frenado) { R.nada(titulo + ': no se pidió (el freno)'); return; }
     if (!_autopruebaQuedaTiempo_(90000)) { R.nada(titulo + ': no dio tiempo en esta vuelta del reloj'); return; }
     var a = pedir(conMontos, rep[1], rep[2]);
+    if (frenado) { R.nada(titulo + ': ' + frenado + ': no se le pide nada más al SIC en esta corrida'); return; }
     if (a.falla) { R.ok(false, titulo + ': no contestó → ' + a.falla); return; }
     var fa = Array.isArray(a.r.data) ? a.r.data : [];
     fa.slice(0, 40).forEach(function (f) {
@@ -672,6 +769,7 @@ function _autopruebaF_(R) {
       return;
     }
     var b = pedir(sinMontos, rep[1], rep[2]);
+    if (b.falla && frenado) { R.nada(titulo + ': ' + frenado + ': no se le pide nada más al SIC en esta corrida'); return; }
     if (b.falla) { R.ok(false, titulo + ': no contestó → ' + b.falla); return; }
     var fb = Array.isArray(b.r.data) ? b.r.data : [];
     R.dato(titulo + ': ' + fa.length + ' filas · ' + a.ms + ' ms con montos y ' + b.ms + ' ms sin ellos');
@@ -703,6 +801,7 @@ function _autopruebaF_(R) {
   // Se queda en la caché del servidor (6 horas): de ahí lo toma la prueba G. No va a Drive ni al resultado.
   if (merma.length) { try { CacheService.getScriptCache().put(AUTOPRUEBA_CACHE_MERMA, JSON.stringify(merma), 21600); } catch (e) {} }
 
+  if (frenado) { R.nada('Calidad: no se pidió (el freno)'); R.nada('Kárdex: no se pidió (el freno)'); return; }
   _autopruebaCalidad_(R, conMontos, sinMontos);
 
   // El Kárdex mira UN producto en UN almacén. Lo que se vendió con un código puede moverse en otro almacén (el 101 y el
@@ -737,6 +836,7 @@ function _autopruebaF_(R) {
     if (!_autopruebaQuedaTiempo_(60000)) break;
     intentos++;
     var x = pedir(conMontos, 'getReporteKardex', { sku: candidatos[c].sku, suc: candidatos[c].suc, ini: hace30, fin: fin });
+    if (frenado) { R.nada('Kárdex: ' + frenado + ': no se le pide nada más al SIC en esta corrida'); return; }
     if (x.falla) { R.ok(false, 'Kárdex: no contestó → ' + x.falla); return; }
     var mx = movimientos(x);
     if (mx.length && (!elegido || conMargen(mx) > conMargen(movimientos(ka)))) { elegido = candidatos[c]; ka = x; }
@@ -746,6 +846,7 @@ function _autopruebaF_(R) {
   if (!intentos) { R.nada('Kárdex: no dio tiempo en esta vuelta del reloj'); return; }
   if (!elegido) { R.nada('Kárdex: en ' + intentos + ' intentos (producto y almacén) ninguno tuvo movimientos en 30 días, no dice nada'); return; }
   var kb = pedir(sinMontos, 'getReporteKardex', { sku: elegido.sku, suc: elegido.suc, ini: hace30, fin: fin });
+  if (kb.falla && frenado) { R.nada('Kárdex: ' + frenado + ': no se le pide nada más al SIC en esta corrida'); return; }
   if (kb.falla) { R.ok(false, 'Kárdex: no contestó → ' + kb.falla); return; }
   var ma = movimientos(ka), mb = movimientos(kb);
   R.dato('Kárdex: ' + ma.length + ' movimientos en 30 días, ' + conMargen(ma) + ' con margen' + (sinFactura(ma) ? ' y ' + sinFactura(ma) + ' ventas sin su factura' : '') +
@@ -785,10 +886,14 @@ function _autopruebaG_(R) {
   }
   if (!producto) { R.nada('Expediente: no hay un producto con el que probar'); return; }
   var filtros = { articuloId: producto.sku, fechaInicio: hace30, fechaFin: fin, sucursal: producto.suc };
+  // El freno: si hace poco el SIC iba lento (lo deja dicho la prueba F, o una llamada que no terminó), no se le pide nada.
+  var puesto = _autopruebaFrenoPuesto_();
+  if (puesto) { R.nada('Expediente: no se le pide nada al SIC en esta corrida: hace menos de 15 minutos, ' + puesto); return; }
+  var frenado = '';
   var pedir = function (S) {
-    var t = Date.now();
-    try { return { r: _autopruebaLlamar_(S, 'getReporteSeguro', ['getReporteExpediente', filtros], true) || {}, ms: Date.now() - t }; }
-    catch (e) { return { falla: _autopruebaLimpio_(e), ms: Date.now() - t }; }
+    var x = _autopruebaPesada_(function () { return _autopruebaLlamar_(S, 'getReporteSeguro', ['getReporteExpediente', filtros], true); }, AUTOPRUEBA_LENTO_EXPEDIENTE_MS);
+    if (x.freno) frenado = x.freno;
+    return x;
   };
   // Cuando el SIC no deja leer una parte, el Expediente lo dice en un aviso y sigue con el resto.
   var avisos = function (x) { return Array.isArray(x.r.avisos) ? x.r.avisos.map(String) : []; };
@@ -796,6 +901,7 @@ function _autopruebaG_(R) {
   var sinLasVentas = function (x) { return avisos(x).some(function (t) { return /No se pudo leer las ventas/.test(t); }); };
   // Primero quien NO ve montos: es lo que esta prueba cuida.
   var b = pedir(sinMontos);
+  if (b.falla && frenado) { R.nada('Expediente: ' + frenado + ': no se le pide nada más al SIC en esta corrida'); return; }
   if (b.falla) { R.ok(false, 'Expediente: no contestó → ' + b.falla); return; }
   var tb = b.r.transaccional;
   if (!tb || typeof tb !== 'object') { R.nada('Expediente: ese producto no dio un expediente con cerco (' + (Array.isArray(b.r.avisos) ? b.r.avisos.length : 0) + ' avisos), no dice nada'); return; }
@@ -805,8 +911,10 @@ function _autopruebaG_(R) {
   R.ok(!tiene(tb.resumen, 'ventas_con_merma'), 'Expediente: a quien no ve montos tampoco le llega su cuenta');
   var conRD = Object.keys(tb.resumen || {}).filter(function (k) { return /RD\$/.test(k); }).length;
   R.ok(conRD === 0, 'Expediente: ni los RD$ del resumen del cerco (le llegan ' + conRD + ')');
+  if (frenado) { R.nada('Expediente: ' + frenado + ': no se pide con quien ve montos en esta corrida'); return; }
   if (!_autopruebaQuedaTiempo_(Math.max(60000, Math.round(b.ms * 1.5)))) { R.nada('Expediente: no dio tiempo de pedirlo con quien ve montos en esta vuelta del reloj'); return; }
   var a = pedir(conMontos);
+  if (a.falla && frenado) { R.nada('Expediente: ' + frenado + ': no contestó a quien ve montos'); return; }
   if (a.falla) { R.ok(false, 'Expediente: no contestó a quien ve montos → ' + a.falla); return; }
   var ta = (a.r.transaccional && typeof a.r.transaccional === 'object') ? a.r.transaccional : {}, va = Array.isArray(ta.ventas) ? ta.ventas : [];
   R.dato('Expediente: ' + va.length + ' ventas con merma en 30 días · ' + a.ms + ' ms con montos' +
@@ -905,4 +1013,185 @@ function _autopruebaS_(R) {
   try { pagina = accesoVerificarSesion(S.token); } catch (e) { pagina = null; }
   R.ok(!!pagina && pagina.success === false, 'y a la página, cuando pregunta, se le dice que no hay sesión');
   R.dato('no se prueba aquí: que un usuario inactivo pierde su sesión (pediría desactivar a alguien en la hoja); lo cubren las pruebas de esta PC');
+}
+
+// ── El freno de lo pesado contra el SIC ──────────────────────────────────────────────────────────────────────────────
+
+/** El freno que haya puesto (un texto que dice por qué), o ''. */
+function _autopruebaFrenoPuesto_() {
+  var v = null;
+  try { v = CacheService.getScriptCache().get(AUTOPRUEBA_CACHE_FRENO); } catch (e) { v = null; }
+  return v ? String(v) : '';
+}
+
+/** Pone el freno por 15 minutos (con su porqué) o lo quita (sin texto). */
+function _autopruebaFrenar_(texto) {
+  try {
+    var c = CacheService.getScriptCache();
+    if (texto) c.put(AUTOPRUEBA_CACHE_FRENO, String(texto), AUTOPRUEBA_FRENO_S); else c.remove(AUTOPRUEBA_CACHE_FRENO);
+  } catch (e) { /* sin caché no hay freno: la prueba sigue con su tope de tiempo */ }
+}
+
+/** ¿Ese error es del servicio del SIC (no contesta, se cae, tarda de más) y no del WMS? Un error de SQL es del WMS. */
+function _autopruebaEsDelServicio_(mensaje) {
+  return /\[WS-HTTP-(502|503|504|52\d)\]|\bTimeout\b|timed out|tiempo de espera|Address unavailable|DNS error/i.test(String(mensaje || ''));
+}
+
+/**
+ * Una llamada pesada al SIC, con el freno. Antes de llamar deja dicho que hay una llamada en curso: si la vuelta muere
+ * ahí, la siguiente lo sabe y no vuelve a pedir. Si la llamada pasa de `tope` milisegundos, o el servicio del SIC no
+ * contesta, deja el freno puesto. Devuelve { r, ms } o { falla, ms }, y `freno` (el porqué) si quedó puesto.
+ */
+function _autopruebaPesada_(hacer, tope) {
+  var t = Date.now(), out = {}, cruda = '';
+  _autopruebaFrenar_('una llamada al SIC no terminó');
+  try { out.r = hacer() || {}; } catch (e) { out.falla = _autopruebaLimpio_(e); cruda = String((e && e.message) || e); }
+  out.ms = Date.now() - t;
+  if (out.ms > tope) out.freno = 'una llamada al SIC tardó ' + Math.round(out.ms / 1000) + ' s';
+  else if (out.falla && _autopruebaEsDelServicio_(cruda)) out.freno = 'el servicio del SIC no contestó';
+  _autopruebaFrenar_(out.freno || '');
+  return out;
+}
+
+// ── El reingreso: PRB3 desactivado un minuto ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Activa o desactiva a PRB3 en WMS_Usuarios (solo su celda «Activo»), lo anota en WMS_Auditoria y hace que todas las
+ * sesiones relean. Al desactivar deja dicho cuándo fue y qué valor tenía, para poder reactivarlo si algo se cae.
+ */
+function _autopruebaReingresoPoner_(activo, motivo) {
+  if (!_autopruebaEsElClon_()) throw new Error(AUTOPRUEBA_NO_ES_EL_CLON);
+  var id = AUTOPRUEBA_REINGRESO, props = PropertiesService.getScriptProperties();
+  var sh = getWmsSheet_().getSheetByName(SHEET_USUARIOS);
+  if (!sh || sh.getLastRow() < 2) throw new Error('No está la hoja de usuarios.');
+  var cab = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).toUpperCase().trim(); });
+  var col = cab.indexOf('ACTIVO') + 1;
+  if (col < 1) throw new Error('WMS_Usuarios no tiene la columna Activo.');
+  var ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues(), fila = 0;
+  for (var i = 0; i < ids.length; i++) { if (String(ids[i][0]).toUpperCase().trim() === id) { fila = i + 2; break; } }
+  if (!fila) throw new Error('Falta el usuario de prueba ' + id + ' en WMS_Usuarios del clon.');
+  var guardado = _autopruebaJson_(props.getProperty(AUTOPRUEBA_PROP_REINGRESO));
+  _conCandado_(function () {
+    if (String(sh.getRange(fila, 1).getValue()).toUpperCase().trim() !== id) throw new Error('La fila de ' + id + ' se movió: no se toca.');
+    var celda = sh.getRange(fila, col), antes = celda.getValue();
+    if (!activo) {
+      if (!_accesoActivo_(antes)) return { success: true };                  // ya estaba desactivado: no se pisa lo guardado
+      props.setProperty(AUTOPRUEBA_PROP_REINGRESO, JSON.stringify({ ms: Date.now(), antes: antes === true ? true : String(antes) }));
+      celda.setValue(false);
+    } else {
+      celda.setValue(guardado && guardado.antes !== undefined && _accesoActivo_(guardado.antes) ? guardado.antes : true);
+      props.deleteProperty(AUTOPRUEBA_PROP_REINGRESO);
+    }
+    _auditar_(AUTOPRUEBA_MARCA, 'autoprueba_reingreso', { detalleId: id, campo: 'Activo', antes: String(antes), despues: String(celda.getValue()), motivo: String(motivo || '') });
+    return { success: true };
+  });
+  _sesionInvalidar_();
+}
+
+/** En cada vuelta del reloj: si PRB3 quedó desactivado más tiempo del que debía, se reactiva. En vacío no abre ninguna hoja. */
+function _autopruebaReingresoVigilar_(props) {
+  var g = null;
+  try { g = _autopruebaJson_(props.getProperty(AUTOPRUEBA_PROP_REINGRESO)); } catch (e) { g = null; }
+  if (!g || !Number(g.ms) || Date.now() - Number(g.ms) < AUTOPRUEBA_REINGRESO_MS + 30000) return false;
+  try { _autopruebaReingresoPoner_(true, 'la vuelta de la autoprueba: el menú no lo reactivó'); return true; } catch (e2) { return false; }
+}
+
+/**
+ * Menú del libro del clon → «Reingreso: vencer la sesión de PRB3 un minuto» (dirección, 01/12/2026). Desactiva a PRB3,
+ * espera un minuto y lo vuelve a activar. En ese minuto, la pantalla de PRB3 pierde su sesión en la llamada siguiente y
+ * se ve el reingreso: «Tu sesión venció», el usuario fijo, lo pendiente en orden y «No soy esa persona».
+ */
+function autopruebaVencerPRB3() {
+  if (!_esMenuDelLibro_()) throw new Error('Solo desde el menú del libro.');
+  var ui = SpreadsheetApp.getUi();
+  if (!_autopruebaEsElClon_()) { ui.alert(AUTOPRUEBA_NO_ES_EL_CLON); return; }
+  var r = ui.alert('Probar el reingreso',
+    AUTOPRUEBA_REINGRESO + ' se desactiva un minuto, para que su sesión venza, y después se vuelve a activar solo.\n\n' +
+    '1. Antes de empezar: entra al WMS del clon como ' + AUTOPRUEBA_REINGRESO + ', en otra pestaña.\n' +
+    '2. En ese minuto: pulsa «Mis Tareas» en el WMS. Debe salir «Tu sesión venció».\n' +
+    '3. Espera a que aquí diga que volvió a estar activo, y entonces escribe su clave en el WMS.\n\n¿Empezar?', ui.ButtonSet.YES_NO);
+  if (r !== ui.Button.YES) return;
+  var texto;
+  try {
+    _autopruebaReingresoPoner_(false, 'menú del reingreso');
+    try { Utilities.sleep(AUTOPRUEBA_REINGRESO_MS); } finally { _autopruebaReingresoPoner_(true, 'menú del reingreso'); }
+    texto = AUTOPRUEBA_REINGRESO + ' volvió a estar activo. Ya puedes escribir su clave en el WMS.';
+  } catch (e) {
+    texto = 'No se pudo: ' + e.message + '\n\nSi ' + AUTOPRUEBA_REINGRESO + ' quedó desactivado, la autoprueba lo vuelve a activar en su vuelta siguiente (5 minutos).';
+  }
+  ui.alert('Probar el reingreso', texto, ui.ButtonSet.OK);
+}
+
+// ── El correo del clon no sale ───────────────────────────────────────────────────────────────────────────────────────
+//
+// Dirección, 01/12/2026: «Correos de aviso en el clon: no se mandan a nadie. Se anotan (para quién y asunto) donde la
+// autoprueba los pueda comprobar. Nadie tiene que vaciar nada.» Cada conteo que se creaba, se imprimía o se cerraba en el
+// clon mandaba correo a las direcciones de aviso copiadas del original (16 para un almacén).
+//
+// Al cargarse este archivo (en cada ejecución) el envío de correo queda detrás de una puerta:
+//   - en el clon, un aviso no sale: se anota en WMS_Auditoria (acción «correo_no_enviado»): el asunto, y para quién, con
+//     el número de usuario de cada dirección (las personas van por su número) o la dirección tapada si no es de un usuario;
+//   - el código de acceso que una persona pide para entrar no es un aviso: ese sí sale;
+//   - fuera del clon (si este archivo viajara por error al original), el correo sale como siempre.
+
+var CORREO_CLON_ACCION = 'correo_no_enviado';
+var _CORREO_CLON_ = { puesto: false, puerta: null, real: null, anotados: [] };
+
+(function () {
+  try {
+    if (typeof MailApp === 'undefined' || !MailApp || typeof MailApp.sendEmail !== 'function') return;
+    var real = MailApp.sendEmail;
+    var puerta = function () { return _correoClonPuerta_(real, arguments); };
+    MailApp.sendEmail = puerta;
+    _CORREO_CLON_.real = real;
+    _CORREO_CLON_.puerta = puerta;
+    _CORREO_CLON_.puesto = (MailApp.sendEmail === puerta);
+  } catch (e) { _CORREO_CLON_.puesto = false; }
+})();
+
+/** ¿Esa llamada viene del acceso (el código para entrar)? Se mira en la pila: el archivo Auth. */
+function _correoClonEsDelAcceso_(pila) {
+  return /\bAuth(\.js)?:\d+/.test(String(pila || ''));
+}
+
+/** De los argumentos de MailApp.sendEmail (las dos formas de llamarla): { para: [direcciones], asunto }. */
+function _correoClonLeer_(args) {
+  var a = args[0], o = (a && typeof a === 'object') ? a : { to: a, subject: args[1], cc: (args[3] || {}).cc, bcc: (args[3] || {}).bcc };
+  var lista = function (v) { return String(v == null ? '' : v).split(/[,;]/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean); };
+  var para = lista(o.to).concat(lista(o.cc)).concat(lista(o.bcc)).filter(function (d, i, l) { return l.indexOf(d) === i; });
+  return { para: para, asunto: String(o.subject == null ? '' : o.subject) };
+}
+
+function _correoClonPuerta_(real, args) {
+  var esClon = false, pila = '';
+  try { esClon = _autopruebaEsElClon_(); } catch (e) { esClon = false; }
+  try { pila = String(new Error().stack || ''); } catch (e1) { pila = ''; }
+  if (!esClon || _correoClonEsDelAcceso_(pila)) return real.apply(MailApp, args);
+  var m = _correoClonLeer_(args);
+  _CORREO_CLON_.anotados.push({ para: m.para.length, asunto: m.asunto });
+  try { _correoClonAnotar_(m); } catch (e2) { /* que no se pueda anotar no es motivo para mandarlo */ }
+  return undefined;
+}
+
+/** Deja el correo que no salió en WMS_Auditoria: el asunto, y para quién, por número de usuario. */
+function _correoClonAnotar_(m) {
+  var porCorreo = {};
+  try {
+    var L = _sesionLibro_(), col = L ? L.col('EmailNotificacion') : -1;
+    if (L && col >= 0) {
+      for (var i = 1; i < L.data.length; i++) {
+        String(L.data[i][col] == null ? '' : L.data[i][col]).split(/[,;]/).forEach(function (d) {
+          d = d.trim().toLowerCase();
+          if (d && !porCorreo[d]) porCorreo[d] = String(L.data[i][0]).trim();
+        });
+      }
+    }
+  } catch (e) { porCorreo = {}; }
+  var quien = m.para.map(function (d) { return porCorreo[d] ? 'u' + porCorreo[d] : d.replace(/^(.{0,2})[^@]*(@.*)?$/, '$1…$2'); });
+  quien = quien.filter(function (q, i, l) { return l.indexOf(q) === i; });
+  _conCandado_(function () {
+    _auditar_('CLON', CORREO_CLON_ACCION, { campo: 'para ' + m.para.length, antes: '', despues: m.asunto.substring(0, 200),
+                                            motivo: (quien.join(', ') || 'nadie').substring(0, 400) });
+    return { success: true };
+  });
 }
