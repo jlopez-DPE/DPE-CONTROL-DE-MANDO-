@@ -291,6 +291,18 @@ dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al 
    correcta»).
 4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
 
+**3. Lo que NO viaja en el paquete del original:**
+
+- `Setup_Clon.js`, `WMS_Setup.js` (el menú de pruebas) y `appsscript.json`: como siempre.
+- **La función solo del clon de M2** (decisión de la dirección del 01/12/2026): pone los niveles de la tabla de
+  responsables, crea los usuarios de prueba de Facturación y llena `WMS_Mando_Areas` y la configuración por almacén.
+  - Va en `Setup_Clon.js`, y su entrada de menú en `WMS_Setup.js`. Así queda fuera del paquete sin hacer nada más.
+  - Lleva la guardia de menú, comprueba que el libro es el clon y se niega a correr si no, y deja su fila en
+    `WMS_Auditoria`.
+  - **Al armar el paquete del original, comprobar que no viaja:** ni la función ni su entrada de menú, ni los usuarios de
+    prueba. En el original, los niveles y los usuarios nuevos los pone la dirección a mano (la lista está en
+    `m2-plan.md`).
+
 El cierre no espera nada de esto: desde el 25/11 ya ignora las hojas nuevas (las dos de M1 y las dos del módulo de
 turnos) y acepta la columna «Nivel», así que ninguna subida de M1 puede dejarlo sin datos del WMS.
 

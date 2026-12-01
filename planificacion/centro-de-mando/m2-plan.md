@@ -519,3 +519,47 @@ sus almacenes.
   el menú del libro. Pone los niveles, crea los tres usuarios de prueba de Facturación y, cuando existan, llena las dos
   tablas con lo de arriba.
 - Va con el bloque 1, que es el que crea esas tablas. Hasta entonces el clon no necesita los niveles nuevos.
+
+## Decidido por la dirección el 01/12/2026 (respuestas a la versión de las 11:57)
+
+| # | Decisión |
+|---|---|
+| 1 | **Reparto de Logística del 101 y del 102: visto bueno a la regla.** Caso con una recepción del WMS → usuario A6. Compra que entró al SIC sin recepción, o antes de ella → usuario 5. **Con un cambio: el caso nunca es de quien registró la entrada en el SIC.** Si la registró el usuario 5, el caso pasa al A6, y al revés |
+| 2 | **La función solo del clon** (niveles, usuarios de prueba de Facturación y llenar las dos tablas): visto bueno, con el bloque 1. Con la guardia de menú. Comprueba que está en el clon y se niega a correr si no. No viaja en el paquete del original (anotado en `choques_fase0.md`). Deja su fila en `WMS_Auditoria` |
+| 3 | **La Directiva sigue pendiente.** No frena los bloques 1 a 3 |
+
+**Cómo queda el reparto con el cambio** (los 86 casos abiertos hoy en el 101):
+
+| Tipo de caso | Casos | La regla | Quién registró la entrada | Queda con |
+|---|---|---|---|---|
+| Compra sin recepción en el WMS | 44 | Usuario 5 | El A6, 40; el usuario 2, 3; el usuario 5, 1 | Usuario 5: 43. **Usuario A6: 1** (la que registró el 5) |
+| Compra registrada antes de llegar | 3 | Usuario 5 | No se sabe: el caso no trae la entrada | Usuario 5 |
+| Recepción cancelada con entrada en el SIC | 4 | Usuario A6 | El A6, las 4 | **Usuario 5: 4** |
+| Recepción que Logística no confirmó | 29 | Usuario A6 | Nadie: todavía no hay entrada | Usuario A6 |
+| Recepción que no cuadra con la entrada del SIC | 2 | Usuario A6 | No se sabe: el caso no trae la entrada | Usuario A6, hasta saberlo |
+| Recepción sin entrada en el SIC | 2 | Usuario A6 | Nadie | Usuario A6 |
+| Recepción sin la entrada que teclea Compras | 1 | Usuario A6 | Nadie | Usuario A6 |
+| Recepción confirmada en cero | 1 | Usuario A6 | Nadie | Usuario A6 |
+
+- **Hoy quedarían 50 casos para el usuario 5 y 36 para el usuario A6.**
+- **Lo que esto le pide al bloque 1:**
+  - El cierre tiene que saber quién registró la entrada de cada caso. Sale del rastro del SIC, solo lectura.
+  - Hace falta saber qué usuario del SIC es cada dueño. Hoy lo sé por nombre, y puede fallar: va una columna con el
+    número del usuario del SIC de cada persona, por empresa, y la confirma la dirección.
+  - Lo que propongo para esa columna, por el cruce de nombres: usuario 5 → el 20 de DPE; usuario A6 → el 10 de DPE y el
+    10 de Optimar; usuario 2 → el 47 de DPE y el 22 de Optimar; usuario 32 → el 32 de DPE y el 23 de Optimar.
+  - Un usuario de Optimar, el 27, no queda claro: su nombre de usuario parece del usuario 5 y su ficha es la del A6.
+  - Si no se puede saber quién registró la entrada, el caso se queda con el de la regla.
+- **La misma columna sirve para dos cosas más ya decididas:** que «Ajustado en el SIC» no lo registre quien contó, y la
+  regla nueva del ajuste sin firmas.
+
+**La función solo del clon, cómo queda:**
+
+- Vive en `Setup_Clon.js` y su entrada de menú en `WMS_Setup.js`: los dos archivos existen solo en el clon y nunca
+  viajan al original.
+- Se corre una vez, desde el menú del libro. Si no viene del menú, no hace nada.
+- Antes de tocar nada comprueba que el libro es el clon. Si no lo es, se niega y lo dice.
+- Pone los niveles de la tabla confirmada, crea los tres usuarios de prueba de Facturación y llena `WMS_Mando_Areas` y
+  la configuración por almacén.
+- Deja una fila en `WMS_Auditoria` por cada cosa que cambia.
+- Correrla dos veces no duplica nada.
