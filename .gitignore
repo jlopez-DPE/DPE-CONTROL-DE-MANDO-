@@ -81,3 +81,7 @@ planificacion/**/*.gif
 # El paquete de entrega del Centro de Mando (24/11/2026): trae identificadores del proyecto y del libro, la conexion del SIC
 # (Setup_Conexion.js) y una copia de las hojas con costos. Se queda en la PC.
 Handoff_CentroMando_WMS/
+
+# Lo que se entrega a otras personas (01/12/2026): reportes con cifras y tablas de productos sacadas del SIC, y los
+# guiones con que se generaron. Se queda en la PC.
+entregas/
