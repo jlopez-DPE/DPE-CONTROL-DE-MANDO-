@@ -204,6 +204,28 @@ def revalorar_abiertos(cur, ahora=None):
     return out
 
 
+def _evento_si_cambia_el_valor(cur, hallazgo_id, ahora, estado, antes, costo_antes, despues, costo_despues):
+    """
+    Decision de la direccion del 01/12/2026: «La revision que vuelve a ver un caso sin firma: si, un evento cada vez que le
+    cambia el valor». Deja un evento «revalora», con el antes y el despues, cuando el monto guardado cambia (mas de la
+    tolerancia, o pasa de no tener valor a tenerlo, o al reves). Si no cambia, nada. Devuelve si lo dejo.
+    """
+    if antes is None and despues is None:
+        return False
+    if antes is not None and despues is not None and abs(float(despues) - float(antes)) <= TOLERANCIA_RD:
+        return False
+
+    def lado(rd, costo):
+        if rd is None:
+            return "sin valor"
+        return "RD$ %.2f" % float(rd) + ((" (costo %.4f)" % float(costo)) if costo is not None else "")
+
+    detalle = "de %s a %s: la regla lo volvio a ver con otro valor" % (lado(antes, costo_antes), lado(despues, costo_despues))
+    cur.execute("""INSERT INTO aud.hallazgo_evento (hallazgo_id, ts, usuario, accion, estado_antes, estado_despues, detalle)
+                   VALUES (?, ?, 'motor', 'revalora', ?, ?, ?)""", hallazgo_id, ahora, estado, estado, detalle[:400])
+    return True
+
+
 def registrar(cur, ejecucion_id, h):
     """
     Un hallazgo: nace, se actualiza o se reabre, y siempre deja su evento.
@@ -255,6 +277,8 @@ def registrar(cur, ejecucion_id, h):
             return "reabierto"
         cur.execute("""UPDATE aud.hallazgo SET visto_ultima_vez_ts = ?, severidad_actual = ?, diferencia = ?, rd_impacto = ?,
                               costo_unitario = ?, tipo = ?, tercero = ?, clase_abc = ? WHERE hallazgo_id = ?""", ahora, *datos, prev[0])
+        # Si al volver a verlo le cambio el valor, queda en su historia (un caso con firma no cambia: no deja nada).
+        _evento_si_cambia_el_valor(cur, prev[0], ahora, estado_antes, prev[3], prev[4], datos[2], datos[3])
         if _txt(prev[2]) and _txt(prev[2]) != h["severidad"]:
             # Que un critico pase a observacion (o al reves) se ve en su historia.
             cur.execute("""INSERT INTO aud.hallazgo_evento (hallazgo_id, ts, usuario, accion, estado_antes, estado_despues, detalle)

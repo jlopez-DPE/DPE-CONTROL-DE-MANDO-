@@ -192,6 +192,20 @@ with B.conexion(autocommit=False) as con:
     b2 = cur.execute("SELECT rd_impacto, costo_unitario, hallazgo_id, estado FROM aud.hallazgo WHERE hallazgo_id = ?", b[2]).fetchone()
     debe(abs(float(a2[0]) - round(3 * leidos[art_c], 2)) < 0.01 and a2[3] == "Abierta", "el abierto, al volver a verlo, toma el costo nuevo: %s" % a2[0])
     debe(float(b2[0]) == float(b[0]) and float(b2[1]) == float(b[1]) and b2[3] == "Cerrada", "el cerrado guarda el monto con que se cerro: %s" % b2[0])
+    # 01/12/2026 (direccion): «La revision que vuelve a ver un caso sin firma: si, un evento cada vez que le cambia el valor.»
+    eventos = lambda hid: cur.execute("""SELECT detalle, usuario, estado_antes, estado_despues FROM aud.hallazgo_evento
+                                         WHERE hallazgo_id = ? AND accion = 'revalora' ORDER BY evento_id""", hid).fetchall()
+    ea = eventos(a[2])
+    debe(len(ea) == 1 and ea[0][1] == "motor" and ea[0][2] == ea[0][3] == "Abierta" and ("de RD$ %.2f" % float(a[0])) in ea[0][0]
+         and ("a RD$ %.2f" % float(a2[0])) in ea[0][0],
+         "al volver a verlo con otro valor deja UN evento «revalora», con el antes y el despues: %s" % (ea[0][0] if ea else "(ninguno)"))
+    a3 = nace("BANCO-VALORAC-A", diferencia=-3.0)                    # otra vez, con el mismo costo
+    debe(float(a3[0]) == float(a2[0]) and len(eventos(a[2])) == 1, "si lo vuelve a ver con el mismo valor, no deja otro evento")
+    a4 = nace("BANCO-VALORAC-A", diferencia=-5.0)                    # cambia la diferencia: cambia el valor
+    ea = eventos(a[2])
+    debe(abs(float(a4[0]) - round(5 * leidos[art_c], 2)) < 0.01 and len(ea) == 2 and ("a RD$ %.2f" % float(a4[0])) in ea[1][0],
+         "si cambia la diferencia, cambia el valor y deja su evento: %s" % (ea[1][0] if len(ea) > 1 else "(ninguno)"))
+    debe(len(eventos(b[2])) == 0, "el cerrado, que nadie revalora, no deja ninguno")
     # 30/11/2026 (direccion): «la vuelta de las 6:10 p. m. revalora todo lo abierto. Un evento solo cuando el valor cambia.
     # Un caso que ya tiene firma no cambia de valor». Todo esto va dentro de un punto de guardado que se deshace: revalorar
     # mira la base entera, y lo que sigue del banco la mide como estaba.
@@ -225,7 +239,7 @@ with B.conexion(autocommit=False) as con:
     r2 = R.revalorar_abiertos(cur)
     debe(r2["revalorados"] == 0 and revaloras(c_[2]) == 1, "otra vez, sin que cambie ningun costo: nada se revalora y no hay evento nuevo")
     d3 = nace("BANCO-VALORAC-D", diferencia=-2.0)                    # la regla vuelve a ver el caso firmado
-    debe(float(d3[0]) == float(d_[0]) and float(d3[1]) == float(d_[1]) and d3[3] == "Abierta",
+    debe(float(d3[0]) == float(d_[0]) and float(d3[1]) == float(d_[1]) and d3[3] == "Abierta" and revaloras(d_[2]) == 0,
          "la regla que vuelve a ver un caso con firma tampoco le cambia el monto: %s" % d3[0])
     c3 = nace("BANCO-VALORAC-C", diferencia=-3.0)                    # y al que no tiene firma lo deja al costo de hoy, como siempre
     debe(abs(float(c3[0]) - round(3 * leidos[art_c], 2)) < 0.01, "y al que no tiene firma lo deja al costo de hoy")
