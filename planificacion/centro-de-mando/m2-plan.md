@@ -563,3 +563,43 @@ sus almacenes.
   la configuración por almacén.
 - Deja una fila en `WMS_Auditoria` por cada cosa que cambia.
 - Correrla dos veces no duplica nada.
+
+## Decidido por la dirección el 01/12/2026 (respuestas a la versión de las 12:51)
+
+| # | Decisión |
+|---|---|
+| 1 | **Reparto de Logística del 101 y del 102, con el cambio:** visto bueno, como quedó (hoy: 50 casos para el usuario 5 y 36 para el A6) |
+| 2 | **Cruce WMS → SIC confirmado:** usuario 5 → el 20 de DPE. Usuario A6 → el 10 de DPE y el 10 de Optimar. Usuario 2 → el 47 de DPE y el 22 de Optimar. Usuario 32 → el 32 de DPE y el 23 de Optimar |
+| 3 | **El usuario 27 del SIC de Optimar lo comparten los usuarios 5 y A6.** Mientras siga así: en la columna se marca como compartido por los dos; un caso cuya entrada la registró el 27 no puede ser de ninguno de los dos y va al usuario 2; si «Ajustado en el SIC» o un ajuste sin firmas viene del 27, el cierre lo trata como hecho por los dos. Cuando les den usuario propio, se actualiza la columna y el 27 queda como histórico |
+| 4 | **«Repartir» avisa, sin bloquear,** cuando un usuario del SIC queda cruzado con más de una persona |
+| 5 | **La lista de usuarios del SIC cuyo nombre de usuario no cuadra con su ficha,** de las dos empresas. Solo lectura. Fuera del repositorio |
+| 6 | **La función solo del clon,** como quedó descrita: visto bueno |
+
+**Lo que esto le pide al bloque 1:**
+
+- La columna del usuario del SIC va por persona y por empresa, y **un usuario del SIC puede estar en más de una persona**
+  (compartido). El día que deje de estarlo, la fila vieja queda con su fecha de fin: lo que registró antes se sigue
+  leyendo como compartido.
+- **Tres reglas del usuario compartido:**
+  1. Un caso cuya entrada la registró un usuario compartido no es de ninguno de los que lo comparten: va al usuario 2.
+  2. «Ajustado en el SIC» hecho por un usuario compartido cuenta como hecho por todos los que lo comparten. Así, si
+     cualquiera de ellos contó la línea, el registro no vale.
+  3. Un ajuste sin firmas que viene de un usuario compartido se le anota a todos ellos.
+- Como el dueño de esos casos pasa a ser el usuario 2, que también es el nivel 4, si se vencen suben directo al nivel 5.
+- **El cuarto aviso de «Repartir»** (los otros tres ya estaban): un usuario del SIC cruzado con más de una persona.
+
+**La lista del punto 5** (entregada aparte el 01/12/2026; aquí, solo las cuentas):
+
+| | DPE | Optimar |
+|---|---|---|
+| Usuarios del SIC | 72 (36 activos) | 37 (35 activos) |
+| El nombre de usuario cuadra con su ficha | 2 | 3 |
+| Apunta a la ficha de otra persona | 8 (7 activos) | 4 (4 activos) |
+| Apunta a una ficha comodín | 56 (24 activos) | 17 (17 activos) |
+| No apunta a ninguna ficha | 6 (3 activos) | 13 (11 activos) |
+
+- En DPE, **57 usuarios apuntan a la misma ficha.** Entre ellos están tres de los cuatro del cruce confirmado (el 47, el
+  10 y el 32): por la ficha no se puede saber quién es quién; el cruce vale porque lo confirmó la dirección.
+- El usuario 27 de Optimar no registró nada en el SIC del 01/09 al 30/11/2026.
+- La comparación es de letras entre el nombre de usuario y el nombre de la ficha: con un apodo puede decir «no cuadra»
+  y estar bien.
