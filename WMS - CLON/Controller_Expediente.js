@@ -3594,6 +3594,11 @@ function _expDigestoIA_(kpis, res, opciones) {
   var packMal = function (x) { return x.sobreventa === true || (x.completo && /SIN FACTURA|FACTURA ANULADA|FACTURADO DE MENOS/.test(x.lectura)); };
   var pruebas = {};
   Object.keys(res.pruebas || {}).forEach(function (k) { pruebas[k] = { total: cuantos(res.pruebas[k]), primeros: lista(res.pruebas[k], 3) }; });
+  // Dirección, 01/12/2026 (punto 6c): la lista de ventas bajo el costo o el mínimo y su cuenta son información de margen.
+  // A quien no ve montos no le llegan (_stripMoney_), y aquí tampoco viajan aunque el navegador las mandara.
+  var sinVentas = !!(opciones && opciones.conDinero === false) || t.sin_ventas === true;
+  var resumenCerco = {};
+  Object.keys(t.resumen || {}).forEach(function (k) { if (!(sinVentas && k === 'ventas_con_merma')) resumenCerco[k] = t.resumen[k]; });
 
   var digesto = {
     reporte: 'Expediente de producto',
@@ -3634,14 +3639,14 @@ function _expDigestoIA_(kpis, res, opciones) {
     senales_de_familia: res.familia ? res.familia.senales : null,
     pruebas_de_familia: pruebas,
     cerco: {
-      resumen: m.objeto(t.resumen || {}),
+      resumen: m.objeto(resumenCerco),
       existencia_al_conteo: red(t.existencia_al_conteo),
       traslados: lista(t.traslados, EXPEDIENTE_IA_CERCO, function (x) { return x.estado !== 'CUADRA'; }),
       recepciones: lista(t.recepciones, EXPEDIENTE_IA_CERCO, recepMal),
       transito_de_ruta: lista(t.rutas, EXPEDIENTE_IA_CERCO, rutaMal),
       devoluciones: lista(t.devoluciones, EXPEDIENTE_IA_CERCO, function (x) { return x.bandera || x.antes_del_conteo; }),
       packing: lista(t.packing, EXPEDIENTE_IA_CERCO, packMal),
-      ventas_con_merma: lista(t.ventas, 4)
+      ventas_con_merma: sinVentas ? undefined : lista(t.ventas, 4)
     },
     conteos_wms: lista(res.conteos_wms, 8),
     saldo_del_sistema: res.saldos ? {

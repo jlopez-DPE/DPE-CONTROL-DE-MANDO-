@@ -189,6 +189,28 @@ caso('piso', sinDinero, PISO, (m) => {
   comprobar('sin moneda y con el detalle abierto: tampoco', !/RD\$ \d/.test(texto(m.html())));
 });
 
+// ── 3b. Las ventas con merma del cerco (dirección, 01/12/2026, punto 6c): a quien no ve montos, ni la tabla ni la cuenta ──
+const cercoConVentas = (sinVentas) => {
+  const r = casoBandeja();
+  r.transaccional = { traslados: [], devoluciones: [], packing: [], recepciones: [], rutas: [], existencia_al_conteo: 12,
+    ventas: sinVentas ? [] : [{ fecha: '2026-11-03', doc: 'F-VENTA-1', sucursal: '101', codigo: '1235', cantidad: 4, 'RD$ precio': 20, 'RD$ costo': 25, 'RD$ mínimo': 30, estado: 'BAJO COSTO', 'RD$ bajo costo': 20, 'RD$ bajo mínimo': 40 }],
+    resumen: Object.assign({ traslados_abiertos: 0, devoluciones_con_bandera: 0, packing_sin_factura: 0, packing_con_sobreventa: 0 }, sinVentas ? {} : { ventas_con_merma: 1, 'RD$ bajo costo': 20, 'RD$ bajo mínimo': 40 }) };
+  if (sinVentas) { r.transaccional.sin_ventas = true; r.kpis['RD$ de la diferencia'] = '🔒'; }
+  return r;
+};
+caso('cerco con ventas', cercoConVentas(false), ADMIN, (m) => {
+  m.api.toggle('tecnico');          // el cerco ya viene abierto dentro del detalle técnico
+  const t = texto(m.html());
+  comprobar('con moneda: la ficha «1 ventas con merma» y la tabla con su venta', /1 ventas con merma/.test(t) && /Ventas con merma — bajo costo/.test(t) && /F-VENTA-1/.test(t) && /BAJO COSTO/.test(t));
+});
+caso('cerco sin ventas', cercoConVentas(true), PISO, (m) => {
+  m.api.toggle('tecnico');          // el cerco ya viene abierto dentro del detalle técnico
+  const t = texto(m.html());
+  comprobar('sin moneda: el cerco se dibuja (traslados y existencia al conteo)', /0 traslados abiertos/.test(t) && /Existencia del sistema al cierre del conteo/.test(t));
+  comprobar('sin moneda: ni la ficha ni la tabla de ventas con merma', !/ventas con merma/i.test(t) && !/BAJO COSTO|bajo el precio mínimo/.test(t), (t.match(/.{30}ventas con merma.{30}/i) || [''])[0]);
+  comprobar('sin moneda: tampoco «undefined» ni «0 ventas»', !/undefined ventas|0 ventas/.test(t));
+});
+
 // ── 4. Las tres etiquetas ──
 [['confirmada', 'Causa confirmada', 'bg-emerald-100 text-emerald-700'], ['sin explicar', 'Sin explicar', 'bg-slate-200 text-slate-600'], ['sin diferencia', 'Sin diferencia', 'bg-emerald-50 text-emerald-700']].forEach(([estado, etiqueta, cls]) => {
   const r = casoBandeja();

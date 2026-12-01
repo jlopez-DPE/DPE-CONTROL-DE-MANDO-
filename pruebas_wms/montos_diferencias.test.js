@@ -3,6 +3,9 @@
 // para decidir; solo no los manda.»
 // Y el dinero del tablero «Calidad» del Monitor (la misma decisión, punto 6b): «que el servidor no mande el dinero a quien
 // no ve montos». La letra ABC se queda: de una clase no sale el monto.
+// Y las ventas bajo el costo o el mínimo del Expediente (punto 6c, respuesta del 01/12 por la tarde): «a quien no ve montos
+// se le quitan la lista y también su cuenta. Decir cuántas ventas fueron por debajo del costo o del mínimo es información
+// de margen.»
 // Los usuarios, el conteo y los productos son INVENTADOS aquí.
 'use strict';
 const test = require('node:test');
@@ -124,4 +127,55 @@ test('el tablero «Calidad» del Monitor, a quien no ve montos: sin el dinero de
   assert.strictEqual(w.c._calidadSinMontos_(null, { moneda: false }), null);
   assert.deepStrictEqual(plano(w.c._calidadSinMontos_({ items: [null, { a: 1, impactoDinero: 3 }] }, { moneda: false })), { items: [null, { a: 1 }], trend: {}, sinMontos: true });
   assert.deepStrictEqual(plano(w.c._calidadSinMontos_({ error: 'x' }, undefined)), { error: 'x', trend: {}, sinMontos: true });
+});
+
+/** Un Expediente ya armado (el SIC no entra en esta prueba), con dos ventas con merma en su cerco. */
+const EXPEDIENTE = () => ({
+  kpis: { 'Diferencia': '+1 caja', 'RD$ de la diferencia': 1234.5 }, resumen: {}, data: [], avisos: [],
+  ficha: { codigo: 'A1', pedido: 'A1', nombre: 'Producto uno', unidad: 'cajas', clase: 'CLASE', linea: 'LINEA', 'RD$ costo': 25 },
+  ventana: { desde: '2026-11-01', hasta: '2026-11-30', fecha_conteo: '2026-11-30', almacenes: ['101'] },
+  diferencia: 1, origen_diferencia: 'el conteo', veredicto: { causa: 'Sin explicar', veredicto: 'Sin explicar', pruebas: [], fallas: [] }, narrativa: {}, senales: {}, hipotesis: [],
+  transaccional: {
+    traslados: [{ doc: 'T1', ruta: '101 a 202', estado: 'CUADRA', enviado: 5, recibido_al_conteo: 5 }], devoluciones: [], packing: [], recepciones: [], rutas: [],
+    ventas: [{ fecha: '2026-11-03', doc: 'F1', sucursal: '101', codigo: 'A1', cantidad: 4, 'RD$ precio': 20, 'RD$ costo': 25, 'RD$ mínimo': 30, estado: 'BAJO COSTO', 'RD$ bajo costo': 20, 'RD$ bajo mínimo': 40 },
+             { fecha: '2026-11-04', doc: 'F2', sucursal: '101', codigo: 'A1', cantidad: 3, 'RD$ precio': 27, 'RD$ costo': 25, 'RD$ mínimo': 30, estado: 'BAJO MÍNIMO', 'RD$ bajo costo': 0, 'RD$ bajo mínimo': 9 }],
+    existencia_al_conteo: 12,
+    resumen: { traslados_abiertos: 0, devoluciones_con_bandera: 0, packing_sin_factura: 0, packing_con_sobreventa: 0, ventas_con_merma: 2, 'RD$ bajo costo': 20, 'RD$ bajo mínimo': 49 } } });
+
+test('el Expediente, a quien no ve montos: sin la lista de ventas con merma y sin su cuenta, y la respuesta lo dice', () => {
+  const w = wms();
+  w.c.getReporteExpediente_ = () => EXPEDIENTE();
+  const pedir = (id) => plano(w.c.getReporteSeguro('getReporteExpediente', { articulo: 'A1' }, w.entrar(id)));
+  // A quien ve montos (el Admin, y Compras por su rol) le llega entero.
+  assert.deepStrictEqual(pedir('1'), EXPEDIENTE());
+  assert.deepStrictEqual(pedir('20').transaccional, EXPEDIENTE().transaccional);
+  // Al almacén: ni la lista ni la cuenta; y la marca, para que la pantalla no diga «0 ventas con merma».
+  const t = pedir('7').transaccional;
+  assert.deepStrictEqual([t.ventas, t.sin_ventas, TIENE(t.resumen, 'ventas_con_merma')], [[], true, false]);
+  assert.ok(!/BAJO COSTO|BAJO MÍNIMO|ventas_con_merma|"F1"|"F2"/.test(JSON.stringify(t)), 'nada de las ventas con merma en lo que viaja');
+  // Lo demás del cerco llega igual: los traslados, la existencia al conteo y las otras cuentas.
+  assert.deepStrictEqual([t.traslados, t.existencia_al_conteo], [EXPEDIENTE().transaccional.traslados, 12]);
+  assert.deepStrictEqual(t.resumen, { traslados_abiertos: 0, devoluciones_con_bandera: 0, packing_sin_factura: 0, packing_con_sobreventa: 0 });
+  // El filtro no rompe con un cerco raro, y un reporte sin cerco no gana la marca.
+  assert.deepStrictEqual(plano(w.c._stripMoney_({ transaccional: {} })), { transaccional: { sin_ventas: true } });
+  assert.deepStrictEqual(plano(w.c._stripMoney_({ transaccional: { ventas: 'x', resumen: null } })), { transaccional: { ventas: 'x', resumen: null, sin_ventas: true } });
+  assert.deepStrictEqual(plano(w.c._stripMoney_({ data: [{ '01_A': 'x' }] })), { data: [{ '01_A': 'x' }] });
+});
+
+test('lo que se le arma a la IA del Expediente tampoco lleva las ventas con merma ni su cuenta para quien no ve montos', () => {
+  const w = wms();
+  const armar = (res, conDinero) => plano(w.c._expDigestoIA_(res.kpis, res, { conDinero: conDinero }).digesto);
+  // Con montos: la cuenta y las dos ventas viajan (los RD$, en banda).
+  const con = armar(EXPEDIENTE(), true);
+  assert.strictEqual(con.cerco.resumen.ventas_con_merma, 2);
+  assert.strictEqual(con.cerco.ventas_con_merma.length, 2);
+  // Sin montos, con la respuesta ya filtrada (lo que tiene el navegador): no viaja la llave, que no es lo mismo que «ninguna».
+  const filtrada = w.c._stripMoney_(EXPEDIENTE());
+  const sin = armar(filtrada, false);
+  assert.deepStrictEqual([TIENE(sin.cerco, 'ventas_con_merma'), TIENE(sin.cerco.resumen, 'ventas_con_merma')], [false, false]);
+  assert.strictEqual(sin.cerco.resumen.traslados_abiertos, 0, 'las otras cuentas del cerco sí viajan');
+  // Y aunque el navegador mandara la respuesta entera, tampoco: lo decide el servidor con la sesión.
+  const forzada = armar(EXPEDIENTE(), false);
+  assert.deepStrictEqual([TIENE(forzada.cerco, 'ventas_con_merma'), TIENE(forzada.cerco.resumen, 'ventas_con_merma')], [false, false]);
+  assert.ok(!/BAJO COSTO|BAJO MÍNIMO|ventas_con_merma/.test(JSON.stringify(forzada)), 'nada de las ventas con merma en lo que va a la IA');
 });

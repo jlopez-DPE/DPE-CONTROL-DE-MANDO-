@@ -2599,7 +2599,15 @@ function _stripMoney_(res) {
   // Expediente de producto: dinero en la ficha, las señales, las cuatro pruebas de familia y los conteos.
   if (res.pruebas) Object.keys(res.pruebas).forEach(function(k){ stripArr(res.pruebas[k]); });
   stripObj(res.ficha); stripObj(res.senales); stripArr(res.conteos_wms); stripObj(res.residuo);
-  if (res.transaccional) { ['traslados','devoluciones','packing','ventas','recepciones','rutas'].forEach(function(k){ stripArr(res.transaccional[k]); }); stripObj(res.transaccional.resumen); }
+  if (res.transaccional) {
+    ['traslados','devoluciones','packing','ventas','recepciones','rutas'].forEach(function(k){ stripArr(res.transaccional[k]); }); stripObj(res.transaccional.resumen);
+    // Dirección, 01/12/2026 (punto 6c): «a quien no ve montos se le quitan la lista y también su cuenta. Decir cuántas
+    // ventas fueron por debajo del costo o del mínimo es información de margen.» La marca le dice a la pantalla que no
+    // ponga «0 ventas con merma»: no es que no hubo, es que no se le enseñan.
+    if (Array.isArray(res.transaccional.ventas)) res.transaccional.ventas = [];
+    if (res.transaccional.resumen && typeof res.transaccional.resumen === 'object') delete res.transaccional.resumen.ventas_con_merma;
+    res.transaccional.sin_ventas = true;
+  }
   if (res.cruces) { stripArr(res.cruces.evaluados); stripArr(res.cruces.candidatos); }
   if (res.alertaNoContados) { stripArr(res.alertaNoContados.items); res.alertaNoContados.impacto = 0; res.alertaNoContados.teorico = 0; }
   // Auditoría de documentos: los nombres de los usuarios del SIC viajan aparte y solo a quien ve moneda; las filas llevan «u12».
