@@ -335,6 +335,46 @@ function getDashboardCalidad_(filtros) {
   return { items: itemsFinal, resumen: resumen, trend: monthlyTrend };
 }
 
+var KARDEX_FACTURAS_ANTES_DIAS = 30;      // las facturas se buscan desde 30 días antes de la ventana del Kárdex
+
+/**
+ * Para el margen del Kárdex (dirección, 01/12/2026): las líneas de factura del producto en la ventana, sumadas por
+ * factura, de las dos empresas; y el factor del ITBIS.
+ *   - Una venta puede facturarse con un código dependiente del producto (el kárdex la registra contra el principal):
+ *     entran también esas líneas, convertidas a la unidad del principal con su factor.
+ *   - Los dependientes y el ITBIS se leen aquí, en una consulta chica aparte. Medido contra el SIC el 01/12/2026: así el
+ *     cruce de un año tarda 1 segundo; resolviéndolos dentro de la consulta grande, 40 segundos el de un mes.
+ *   - El precio facturado lleva ITBIS: el costo se compara con ITBIS cuando el producto lo lleva, igual que en la
+ *     Auditoría de Facturación y en el Expediente.
+ * Devuelve { sql, fImp }. Si no se pueden leer los dependientes, sql es una tabla vacía: las ventas salen «sin dato»
+ * antes que con un margen mal calculado.
+ */
+function _kardexFacturas_(skuSafe, fIni, config) {
+  var VACIA = "SELECT '' AS Emp, 0 AS SucursalID, 0 AS FacturaID, CAST(NULL AS float) AS Neto, CAST(NULL AS float) AS Cantidad WHERE 1 = 0";
+  var deps = [], itbis = false, leido = false;
+  try {
+    var filas = ejecutarConsultaSQL_(
+      "SELECT '' AS Art, 1 AS Factor, MAX(CAST(a.Itbis AS int)) AS Itbis FROM " + config.dbDpe + ".dbo.TinvArticulos a WITH (NOLOCK) WHERE a.ArticuloID = '" + skuSafe + "' " +
+      "UNION ALL SELECT RTRIM(d.ArticuloID) AS Art, d.Factor AS Factor, NULL AS Itbis FROM " + config.dbDpe + ".dbo.TinvArticulosDependientes d WITH (NOLOCK) WHERE d.MasterID = '" + skuSafe + "'") || [];
+    filas.forEach(function (r) {
+      var art = String(r.Art == null ? '' : r.Art).replace(/[^A-Za-z0-9_.-]/g, ''), f = parseFloat(r.Factor);
+      if (!art) { itbis = String(r.Itbis) === '1'; leido = true; return; }
+      if (f > 0 && art !== skuSafe) deps.push({ art: art, factor: f });
+    });
+  } catch (e) { leido = false; }
+  if (!leido) return { sql: VACIA, fImp: '1.0' };
+  var lista = ["'" + skuSafe + "'"].concat(deps.map(function (d) { return "'" + d.art + "'"; })).join(',');
+  var factor = deps.length ? 'CASE x.ArticuloID ' + deps.map(function (d) { return "WHEN '" + d.art + "' THEN " + d.factor.toFixed(8); }).join(' ') + ' ELSE 1 END' : '1';
+  var bloque = function (emp, base) {
+    return "SELECT '" + emp + "' AS Emp, x.SucursalID, x.FacturaID, SUM(x.Neto) AS Neto, SUM(x.Cantidad * " + factor + ") AS Cantidad " +
+      "FROM " + base + ".dbo.TvenFacturas f WITH (NOLOCK) " +
+      "JOIN " + base + ".dbo.TvenFacturasDetalle x WITH (NOLOCK) ON x.FacturaID = f.FacturaID AND x.SucursalID = f.SucursalID " +
+      "WHERE f.Fecha >= DATEADD(day, -" + KARDEX_FACTURAS_ANTES_DIAS + ", CONVERT(DATETIME, '" + fIni + " 00:00:00', 120)) AND x.ArticuloID IN (" + lista + ") " +
+      "GROUP BY x.SucursalID, x.FacturaID";
+  };
+  return { sql: bloque('DPE', config.dbDpe) + ' UNION ALL ' + bloque('OPT', config.dbSic), fImp: itbis ? '1.18' : '1.0' };
+}
+
 // --- 3. KARDEX PRODUCTO (AUDITORÍA AVANZADA + RESÚMENES) ---
 function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
   // Fase 0 (26/11/2026): por getReporteSeguro llega un solo objeto {sku, suc, ini, fin}; el servidor la sigue llamando con los cuatro datos.
@@ -409,10 +449,13 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
     // PASO B: MOVIMIENTOS — UNION Edison2020 + Optimar + AUDITORÍA INTELIGENTE
     // Incluye: CostoUltimo para cálculo de margen, AuditVentas (margen facturación),
     // AuditTraslado (confirmación recepción por semana ISO para cls 27-30)
+    // El margen de cada venta: su factura, por sucursal + número de factura (ver _kardexFacturas_).
+    const fx = _kardexFacturas_(skuSafe, fIni, config);
+    const costoImp = "(u.Costo * " + fx.fImp + ")";
     const qMovs =
       "WITH MovimientosBase AS ( " +
         "SELECT d.MovimientoID, d.MODIFICADO, d.ClaseMovimientoID, d.Cantidad, d.CostoUltimo AS Costo, " +
-          "m.DocumentoID AS Referencia, d.Referencia AS Observacion " +
+          "m.DocumentoID AS Referencia, d.Referencia AS Observacion, m.SucursalID AS SucDoc, 'DPE' AS Emp " +
         "FROM " + config.dbDpe + ".dbo.TinvMovimientosDetalle d WITH (NOLOCK) " +
         "INNER JOIN " + config.dbDpe + ".dbo.TinvMovimientos m WITH (NOLOCK) ON d.MovimientoID = m.MovimientoID " +
         "WHERE d.ArticuloID = '" + skuSafe + "' AND d.AlmacenID = " + sucSafe + " " +
@@ -421,7 +464,7 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
         "AND m.DocumentoID IS NOT NULL " +
         "UNION ALL " +
         "SELECT d.MovimientoID, d.MODIFICADO, d.ClaseMovimientoID, d.Cantidad, d.CostoUltimo AS Costo, " +
-          "m.DocumentoID AS Referencia, d.Referencia AS Observacion " +
+          "m.DocumentoID AS Referencia, d.Referencia AS Observacion, m.SucursalID AS SucDoc, 'OPT' AS Emp " +
         "FROM " + config.dbSic + ".dbo.TinvMovimientosDetalle d WITH (NOLOCK) " +
         "INNER JOIN " + config.dbSic + ".dbo.TinvMovimientos m WITH (NOLOCK) ON d.MovimientoID = m.MovimientoID " +
         "WHERE d.ArticuloID = '" + skuSafe + "' AND d.AlmacenID = " + sucSafe + " " +
@@ -454,13 +497,13 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
         "CASE WHEN u.ClaseMovimientoID = 6 THEN " +
           "CASE " +
             "WHEN vd.Neto IS NULL OR ISNULL(vd.Cantidad,0) <= 0 OR ISNULL(u.Costo,0) <= 0 THEN 'SIN_DATO' " +
-            "WHEN ((vd.Neto / vd.Cantidad) - u.Costo) / u.Costo * 100 >= 100 THEN 'ALERTA_ROJO' " +
-            "WHEN ((vd.Neto / vd.Cantidad) - u.Costo) / u.Costo * 100 <= 0   THEN 'ALERTA_NARANJA' " +
+            "WHEN ((vd.Neto / vd.Cantidad) - " + costoImp + ") / " + costoImp + " * 100 >= 100 THEN 'ALERTA_ROJO' " +
+            "WHEN ((vd.Neto / vd.Cantidad) - " + costoImp + ") / " + costoImp + " * 100 <= 0   THEN 'ALERTA_NARANJA' " +
             "ELSE 'NORMAL' END " +
         "ELSE 'N/A' END AS AuditVentas, " +
 
         "CASE WHEN u.ClaseMovimientoID = 6 AND vd.Neto IS NOT NULL AND ISNULL(vd.Cantidad,0) > 0 AND ISNULL(u.Costo,0) > 0 " +
-          "THEN ROUND(((vd.Neto / vd.Cantidad) - u.Costo) / u.Costo * 100, 1) " +
+          "THEN ROUND(((vd.Neto / vd.Cantidad) - " + costoImp + ") / " + costoImp + " * 100, 1) " +
           "ELSE NULL END AS MargenPct, " +
 
         // --- AUDITORÍA 2: TRASLADOS 27-30 — Confirmación por semana ISO ---
@@ -486,14 +529,14 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
 
       "FROM MovimientosConEstado u " +
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvClaseMovimientos cm WITH (NOLOCK) ON u.ClaseMovimientoID = cm.ClaseMovimientoID " +
-      // JOIN auditoría ventas: TvenFacturasDetalle (por FacturaID + ArticuloID)
-      // vd.DocumentoID es VARCHAR(15) y tiene indice: se compara tal cual con la referencia.
-      // Convertirlo (CAST a VARCHAR(50) o la referencia a numero) lo recorria entero por
-      // cada movimiento: 273 s el kardex de un año; asi, 1 s, con el mismo resultado.
-      "LEFT JOIN " + config.dbDpe + ".dbo.TvenFacturasDetalle vd WITH(NOLOCK) " +
-        "ON u.Referencia = vd.DocumentoID " +
-        "AND vd.ArticuloID = '" + skuSafe + "' " +
-        "AND u.ClaseMovimientoID = 6 " +
+      // El cruce de la venta con su factura (01/12/2026). El movimiento de una venta lleva por documento la sucursal
+      // (3 cifras) seguida del número de factura. Hasta ese día se comparaba con el «DocumentoID» de la factura, que es
+      // otro número (12 cifras contra 11): no cruzaba ninguna y todas las ventas salían «sin dato». Medido contra el SIC:
+      // de 8,349 ventas de 90 días, las 8,349 dan con su factura por sucursal + número.
+      // vd trae una fila por factura (ya sumada): el cruce no puede repetir un movimiento.
+      "LEFT JOIN (" + fx.sql + ") vd " +
+        "ON u.ClaseMovimientoID = 6 AND vd.Emp = u.Emp AND vd.SucursalID = u.SucDoc " +
+        "AND vd.FacturaID = TRY_CAST(SUBSTRING(CAST(u.Referencia AS varchar(40)), LEN(CAST(u.SucDoc AS varchar(10))) + 1, 40) AS int) " +
       "WHERE u.EstadoDocumento NOT IN ('C', 'N', 'Anulado', 'Cancelado') " +
       "ORDER BY u.MovimientoID ASC";
 
@@ -538,6 +581,9 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
       if (claseId === 2) {
           tipoStd = 'COMPRA';
           tipoDesc = 'COMPRA (AUDITAR)';
+      } else if (claseId === 6) {
+          // La clase 6 es la venta, se llame como se llame en el SIC (salía «OTRO»: su nombre no trae «Venta» ni «Factura»).
+          tipoStd = 'VENTA';
       } else if (tipoDesc.includes('Ajuste') || tipoDesc.includes('Físico')) {
           tipoStd = 'AJUSTE';
       } else if (tipoDesc.includes('Venta') || tipoDesc.includes('Factura')) {
