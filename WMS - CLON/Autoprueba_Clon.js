@@ -733,6 +733,20 @@ function _autopruebaF_(R) {
     if (x.freno) frenado = x.freno;
     return x;
   };
+  // Cómo lee el SIC, por este servicio, una fecha escrita con guiones. El 01/12/2026 el Expediente de un producto con
+  // ventas con merma traía 7 directo a la base y 0 por el servicio, y su consulta escribe las fechas con guiones.
+  // Es una consulta sin tablas, y solo deja el dato.
+  var fechas = _autopruebaPesada_(function () {
+    return { filas: ejecutarConsultaSQL_("SELECT @@LANGUAGE AS Idioma, CONVERT(varchar(10), CAST('2026-02-01' AS datetime), 120) AS ConGuiones, " +
+                                        "CONVERT(varchar(10), CAST('20260201' AS datetime), 120) AS Pegada") };
+  }, AUTOPRUEBA_LENTO_MS);
+  if (fechas.freno) frenado = fechas.freno;
+  else if (fechas.falla) R.dato('fechas: la consulta de prueba no contestó → ' + fechas.falla);
+  else {
+    var ff = (fechas.r.filas || [])[0] || {};
+    R.dato('fechas: por este servicio el SIC lee «2026-02-01» como ' + String(ff.ConGuiones) + ' y «20260201» como ' + String(ff.Pegada) +
+           ' (idioma de la conexión: ' + String(ff.Idioma) + ')');
+  }
   var REPORTES = [
     ['Auditoría de Facturación', 'getReporteAuditoriaFacturacion', { fechaInicio: hace7, fechaFin: fin },
       ['08_VENTA_NETA', '15_MARGEN_BRUTO%', '16_MARGEN_VS_MIN%', '17_ESTADO'], ['Bajo Costo (crítico)', 'Bajo Mínimo', 'Documentos Afectados', 'Sin Precio Lista']],

@@ -64,7 +64,8 @@ function clon(opc) {
   gas.props.set('EMAIL_NOTIFICATIONS', 'jefe@prueba.test');
   const raiz = new gas.drive.Carpeta('WMS instantaneas');
   gas.props.set('EXPORT_FOLDER_ID', raiz.getId());
-  gas.sql = (sql) => (/Stock101_102/.test(sql) ? PRODUCTOS.map((p, i) => ({ MasterArticuloID: p, Stock101_102: 10 + i, Stock202: 0, Stock203: 0, CostoConsolidado: 25 + i })) : []);
+  gas.sql = (sql) => (/Stock101_102/.test(sql) ? PRODUCTOS.map((p, i) => ({ MasterArticuloID: p, Stock101_102: 10 + i, Stock202: 0, Stock203: 0, CostoConsolidado: 25 + i }))
+    : /@@LANGUAGE/.test(sql) ? [{ Idioma: 'Español', ConGuiones: '2026-01-02', Pegada: '2026-02-01' }] : []);
   // El menú del libro: una interfaz de mentira que contesta lo que la prueba le diga.
   const w = { gas, c: gas.ctx, raiz, avisos: [], contesta: 'YES', deDia: false };
   // La hora de trabajo la pone cada prueba (w.deDia): de día, lo pesado contra el SIC espera. Por omisión, de noche.
@@ -383,6 +384,9 @@ test('F · los tres reportes y el Kárdex, con quien ve montos y con quien no: t
   // tiene su Kárdex con margen. Una vez con cada usuario.
   assert.deepStrictEqual(w.kardexPedidos, [[PRODUCTOS[0], '202'], [PRODUCTOS[0], '202']]);
   assert.ok(!/VASOS|BANDEJAS|BAJO COSTO|187\.5|0010020100/.test(res.texto), 'el resultado trae datos de un reporte');
+  // Deja dicho cómo lee el SIC una fecha con guiones (aquí, el SIC de mentira la lee al revés).
+  assert.ok(r.renglones.some((l) => /^ {5}fechas: por este servicio el SIC lee «2026-02-01» como 2026-01-02 y «20260201» como 2026-02-01 \(idioma de la conexión: Español\)/.test(l)), lineas(r));
+  assert.ok(r.renglones.some((l) => /^OK {3}Kárdex: a quien ve montos le llega el % de margen \(2 movimientos\)/.test(l)), lineas(r));
   assert.deepStrictEqual(w.sesiones(), []);
   assert.deepStrictEqual(w.mios(), [], 'la prueba F no crea conteos');
 });
