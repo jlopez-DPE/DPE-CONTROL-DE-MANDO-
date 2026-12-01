@@ -423,3 +423,99 @@ La lista con nombres se entregó aparte a la dirección. Espera su confirmación
 - **En el 101,** de titular va el gerente general y de alterno el gerente administrativo, porque este crea órdenes de
   compra y recepciones en el SIC.
 - **Nadie tiene nivel en el original.** Los niveles los pone la dirección.
+
+## Responsables confirmados por la dirección (01/12/2026)
+
+Visto bueno a la propuesta, con cambios. **Reemplaza la tabla «por número» de arriba.** Las personas van solo por su
+número; los nombres quedan en un archivo fuera del repositorio.
+
+| Área | 101 (DPE) | 102 (Optimar) | 202 | 203 | Seguimiento |
+|---|---|---|---|---|---|
+| Inventario, Almacén y Despacho | 6 | 7 | 2021 | 2031 | — |
+| Saldos | 2 | 2 | 2 | 2 | — |
+| Logística | 5 y A6, por tipo de caso | 5 y A6, por tipo de caso | 2023 | 60 | 2 |
+| Sistemas | 2 | 2 | 2 | 2 | — |
+| Facturación | Un usuario nuevo | El mismo del 101 | Un usuario nuevo | Un usuario nuevo | 2 |
+
+| Configuración | 101 (DPE) | 102 (Optimar) | 202 | 203 |
+|---|---|---|---|---|
+| Nivel 4 | 2 | 2 | 2 | 2 |
+| Nivel 5 | 10 | A2 | A11 | 2034 |
+| Segunda firma, titular | 10 | A2 | A11 | 2034 |
+| Segunda firma, alterno | 1 | 1 | 10 | 10 |
+| Desde | RD$ 5,000 | RD$ 5,000 | RD$ 5,000 | RD$ 5,000 |
+| Registra «Ajustado en el SIC» | 2 | 2 | 2 | 2 |
+| Su alterno (lo que contó el 2, o cuando no esté) | 32 | 32 | 32 | 32 |
+
+**Lo que cambió respecto a la propuesta:**
+
+- **Logística del 101 y del 102 tiene dos dueños:** los usuarios 5 y A6. Cada caso, uno solo (abajo, cómo).
+- **El usuario 5 deja de ser alterno** de la segunda firma del 101, porque ahora es dueño de Logística. El alterno es el
+  usuario 1.
+- **Facturación:** tres personas, ninguna con usuario del WMS. La del 101 lleva también el 102.
+- **Cuando el dueño es también el nivel 4, el caso vencido sube directo al nivel 5.** (Pasa con Saldos y Sistemas.)
+- **El usuario 32 es también el alterno del usuario 2** para registrar en el SIC cuando él no esté.
+- **La Directiva llega aparte.** No frena los bloques 1 a 3.
+
+### Propuesta: cómo se reparte Logística del 101 y del 102 (espera confirmación)
+
+**Quién hace cada cosa** (del 01/09 al 30/11/2026, sucursal 101; el cruce de cada persona con su usuario del SIC es por
+nombre):
+
+| Qué | Usuario A6 | Usuario 5 | Otros |
+|---|---|---|---|
+| Órdenes de compra creadas en el SIC | 37 | 35 | 0 |
+| Entradas de compra creadas en el SIC | 86 | 22: 21 en septiembre, 1 en octubre y ninguna en noviembre | 3 |
+| El cierre de Compras de una recepción en el WMS | Puede hacerlo | Puede hacerlo | El WMS no guarda quién lo hace |
+
+- En el 102 (Optimar) hubo 5 entradas de compra en tres meses, de un usuario que no se reconoce en el WMS.
+- Las recepciones físicas del WMS no las hace ninguno de los dos: las hacen los de almacén.
+
+**Los casos de Logística abiertos hoy en el 101: 86.** En el 102, ninguno.
+
+| Tipo de caso | Casos | Para quién | Por qué |
+|---|---|---|---|
+| Compra sin recepción en el WMS | 44 | **Usuario 5** | La entrada llegó al SIC sin pasar por la recepción. 40 de esas 44 entradas las registró el usuario A6: si fueran suyas, revisaría sus propias entradas |
+| Compra registrada antes de llegar | 3 | **Usuario 5** | Lo mismo: es de cómo se registró la compra |
+| Recepción que Logística no confirmó | 29 | **Usuario A6** | Para cerrarla hace falta la entrada del SIC, y desde octubre las registra casi todas el usuario A6 |
+| Recepción cancelada con entrada en el SIC | 4 | **Usuario A6** | Hay una recepción del WMS de por medio |
+| Recepción que no cuadra con la entrada del SIC | 2 | **Usuario A6** | Igual |
+| Recepción sin entrada en el SIC | 2 | **Usuario A6** | Igual |
+| Recepción sin la entrada que teclea Compras | 1 | **Usuario A6** | Igual |
+| Recepción confirmada en cero | 1 | **Usuario A6** | Igual |
+
+- **La regla, en una línea:** si el caso tiene una recepción del WMS, es del usuario A6; si es una compra que entró al
+  SIC sin recepción (o antes de ella), es del usuario 5.
+- Hoy quedarían 47 casos para el usuario 5 y 39 para el usuario A6.
+- **La otra manera,** si la dirección la prefiere: que cada caso sea de quien registró la entrada en el SIC. Casi todo
+  caería en el usuario A6 (44 de los 48 casos con entrada) y nadie más miraría sus entradas.
+
+### Para el día del original: lo que hay que poner (lo pone la dirección)
+
+**Niveles** (la columna «Nivel» de «Usuarios y roles»; hoy nadie tiene):
+
+| Nivel | Usuarios |
+|---|---|
+| 3 · dueños | 6, 7, 2021 y 2031 (Encargados de Almacén); 5, A6, 2023 y 60 (Logística); los tres usuarios nuevos de Facturación |
+| 4 · Coordinador de Operaciones | 2 |
+| 5 · gerentes | 10, A2, A11 y 2034 |
+| 6 · Directiva | Pendiente: llega aparte |
+
+**Usuarios nuevos:** tres, para Facturación: uno para el 101 y el 102, uno para el 202 y uno para el 203. Con nivel 3 y
+sus almacenes.
+
+**El usuario 1** no lleva nivel: es Admin. Firma como alterno del 101 y del 102 porque la configuración lo dice.
+
+**Las dos tablas** (`WMS_Mando_Areas` y la configuración por almacén): las llena el Admin en «Repartir» con lo de arriba.
+
+**Antes de encender M2:** enseñar a firmar a los usuarios 10, A2, A11, 2034 y 1.
+
+**Sigue de antes:** los 11 usuarios con rol ADMIN de más, y los dos inactivos.
+
+### En el clon
+
+- La dirección pidió que los niveles de esta tabla y los usuarios de prueba de Facturación los ponga yo.
+- No puedo entrar al clon: lo que puedo hacer es dejar una función, solo del clon, que quien prueba corre una vez desde
+  el menú del libro. Pone los niveles, crea los tres usuarios de prueba de Facturación y, cuando existan, llena las dos
+  tablas con lo de arriba.
+- Va con el bloque 1, que es el que crea esas tablas. Hasta entonces el clon no necesita los niveles nuevos.
