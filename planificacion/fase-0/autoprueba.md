@@ -56,7 +56,7 @@ consola corre ahora dentro del clon, con las hojas de verdad y el SIC de verdad,
 
 ## Qué prueba cada una
 
-**E · guardar rápido, el candado y la auditoría** (32 comprobaciones)
+**E · guardar rápido, el candado y la auditoría** (34 comprobaciones)
 
 - Crea un cíclico de tres productos con PRB1. En un almacén que no es suyo, no deja.
 - Le agrega un producto. Otra vez, no lo duplica.
@@ -64,13 +64,16 @@ consola corre ahora dentro del clon, con las hojas de verdad y el SIC de verdad,
 - Guarda un renglón seis veces y lo mide. Con el mismo valor, no deja fila de auditoría.
 - Cuatro rechazos: un renglón que no existe, uno de otro conteo, una cantidad que no es número, un conteo que no existe.
 - `WMS_Auditoria`: las filas que debe haber, a nombre de PRB1, con su antes y su después, y la hoja protegida.
-- Lo finaliza con una diferencia, lo cierra con ajuste y comprueba que ya no se deja guardar.
+- Lo finaliza con una diferencia: a PRB1 (no ve montos) le llega sin el costo ni el impacto; a PRB2 (ve montos), con ellos.
+- Lo cierra con ajuste y comprueba que ya no se deja guardar.
 - Con la sesión cerrada, la puerta dice que venció.
 
-**F · lo que sale del costo o del precio es monto** (19 comprobaciones)
+**F · lo que sale del costo o del precio es monto** (22 comprobaciones)
 
 - Auditoría de Facturación, Exposición por clase y Devoluciones retrofechadas, pedidos con PRB2 (ve montos) y con PRB1
   (no los ve): las mismas filas, las columnas de monto solo para quien las ve, las tarjetas con candado para el otro.
+- El tablero «Calidad» del Monitor: el dinero de cada producto y los RD$ por mes, solo para quien ve montos. La letra
+  ABC llega a los dos.
 - El Kárdex de un producto con ventas: el margen y su alerta solo para quien ve montos.
 
 ## Lo que no ve
