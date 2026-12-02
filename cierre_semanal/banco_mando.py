@@ -32,6 +32,7 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -393,6 +394,9 @@ with tempfile.TemporaryDirectory() as tmp:
          and not list(Path(tmp).glob("*.tmp")), "el programa de verdad escribe el archivo y lo dice")
     debe("sin tabla del WMS" in bien[1] and json.loads(escrito.read_text(encoding="utf-8"))["responsables"]["estado"] == "sin_tabla",
          "y en una carpeta donde el WMS no ha dejado su tabla, lo dice y publica igual (los casos, sin dueño)")
+    m2_dice = re.search(r" · (M2[^\r\n]*)", bien[1])
+    debe(m2_dice and "m2" in json.loads(escrito.read_text(encoding="utf-8")),
+         "y pasa la carpeta por su buzón de M2: el archivo lleva el bloque «m2» y la salida dice cómo le fue (%s)" % (m2_dice.group(1)[:80] if m2_dice else "no lo dice"))
     cortada = C._correr("mando", ["mando.py", "--salida", str(Path(tmp) / "no-existe")], registro)
     reg = Path(tmp) / "vueltas.json"
     C.anotar_vuelta("pulso", D(2026, 11, 25, 11, 8), D(2026, 11, 25, 11, 9), cortada[0], {"mando": cortada[0]}, reg)
@@ -569,6 +573,20 @@ with tempfile.TemporaryDirectory() as tmp:
         (_c, caida), = M.por_carpeta(None, base7, [con], se_cae)
         debe(caida["responsables"]["registro"] == "sin_sic" and [c["dueno"] for c in caida["casos"]][:4] == ["2031", "2", "5", "A6"],
              "si saber quién registró falla por lo que sea, el archivo sale igual: cada caso con el dueño de su regla")
+
+        # M2, bloque 2: con m2_fn (m2_buzon.atender), cada carpeta pasa por su buzón y lo que escribe es lo que M2 devuelve.
+        vistos = []
+
+        def m2_de_mentira(cur, c, d, t):
+            vistos.append((c, [x["dueno"] for x in d["casos"]][:1]))
+            return dict(d, m2={"estado": "sin_buzon", "origen": "prueba", "descartadas": 0, "tomadas": 0, "aceptadas": 0,
+                               "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "falla": ""})
+        _d8, _h8, notas8 = M.publicar(None, [con, sin], armar_fn=lambda cur, ahora: base7, m2_fn=m2_de_mentira,
+                                      registro_fn=lambda cur: M.quien_registro(cur, sic_de_mentira, carpeta / "s4.json"))
+        a8 = json.loads((con / M.ARCHIVO).read_text(encoding="utf-8"))
+        debe([v[0] for v in vistos] == [con, sin] and vistos[0][1] == ["2031"] and a8["m2"]["estado"] == "sin_buzon" and "m2" not in a
+             and len(notas8) == 2 and all(" · M2 (prueba): buzón sin_buzon, 0 nuevas" in n for n in notas8),
+             "con M2, cada carpeta pasa por su buzón ya con sus dueños, el archivo lleva lo que M2 contestó y la salida lo dice; sin M2, nada de eso")
     finally:
         M.entradas_de_los_casos = real_entradas
 

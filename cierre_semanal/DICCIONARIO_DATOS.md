@@ -2187,3 +2187,32 @@ Decisión de la dirección del 02/12/2026, con visto bueno al plan (`planificaci
   - Una cuarta: una anulada con dos devoluciones del mismo producto (0.1 y 0.1) y una sola factura del mismo cliente que sacó 0.1. La medición del 02/12 por la mañana usaba esa misma factura para cubrir las dos; con «lo que cubre se descuenta», no alcanza.
   - Ninguna salida sin reversar: la de Optimar la reversó su devolución.
 - **Banco:** `banco_r28.py` (piezas puras, las consultas, la carga con un SIC de mentira, la regla contra la base en una transacción que se deshace y, contra el SIC de verdad, los casos de hoy). Corre en `node pruebas_wms/antes_de_subir.js`; si el SIC no contesta termina con el código 4.
+
+## 23. El buzón: las acciones sobre los casos (M2 «Actuar», bloque 2 · 02/12/2026)
+
+Plan con visto bueno de la dirección el 01/12/2026 (`planificacion/centro-de-mando/m2-plan.md`). Los botones son el bloque 4: hasta entonces nadie deja acciones desde una pantalla.
+
+- **El camino de una acción:**
+  1. En el WMS, la puerta `mandoAccion` deja una fila en `WMS_Mando_Buzon` (quién y cuándo los pone el servidor) y otra en `WMS_Auditoria`.
+  2. El reloj de 5 minutos deja `mando_buzon.json` en la carpeta del Centro de mando (las acciones de 14 días, solo si hay alguna nueva).
+  3. En su vuelta de cada 30 minutos, `mando.py` pasa cada carpeta por `m2_buzon.atender`: toma lo nuevo, lo decide con el motor (`m2.py`) y contesta en `centro_mando.json`.
+  4. El WMS, al cargar ese archivo, escribe la respuesta en la fila de cada acción y el paso de cada caso en `WMS_Alertas`.
+- **La capa `m2`** (`sql/15_m2.sql`; se puede correr las veces que haga falta). No toca `aud.hallazgo`: el estado de M2 va aparte.
+  - `m2.accion`: cada fila del buzón, una sola vez por origen y número. `estado`: `pendiente`, `aceptada` o `rechazada`; `motivo`: por qué no entró, o qué espera.
+  - `m2.caso`: en qué paso va cada caso, por origen; el valor congelado al firmar.
+  - `m2.evento`: una fila por acción aceptada (de qué paso a qué paso).
+  - «prueba» y «original» son capas aparte: lo que se hace en el clon no mueve un caso del original.
+- **Una vuelta (`m2_buzon.atender`)** va en una sola transacción. Si algo falla, no queda nada de esa vuelta, el Centro de mando se publica igual (sin respuestas nuevas) y la salida de `mando.py` lo dice. Sin la capa: «M2: falta la capa (sql/15_m2.sql)».
+- **Lo que gana `centro_mando.json`** (el formato sigue siendo el 2):
+  - En cada caso: `m2_estado` y `m2_texto` (vacíos mientras siga «abierto» en M2).
+  - El bloque `m2`: `estado` (`ok`, `sin_buzon`, `ilegible`, `sin_capa` o `falla`), `origen`, cuántas `tomadas`, `aceptadas`, `rechazadas`, `esperan` y `descartadas`; `acciones` (de 14 días: `id`, `estado`, `motivo`, `decidida`) y `casos` (`estado`, `texto`, `monto_congelado`).
+  - El valor congelado se llama `monto_congelado` a propósito: la red del WMS para los niveles 1 a 3 (`_mandoSinDinero_`) quita toda llave con «monto». Hoy el WMS no lo guarda en ninguna hoja.
+- **Del lado del WMS:**
+  - `WMS_Alertas` gana `M2Estado` y `M2Texto` al final.
+  - `WMS_Mando_Buzon` lleva `Estado`, `Motivo` y `Decidida` después de `Datos`. Solo se escriben si la respuesta es del origen de ese WMS y el estado es uno de los tres de `m2.accion`.
+  - `WMS_Mando_Buzon` viaja en la copia de cada noche y el cierre la ignora (`extraer_wms.py`, `IGNORAR`).
+- **Bancos:**
+  - `banco_m2.py`: el motor, sin base.
+  - `banco_m2_buzon.py`: el archivo, y contra la base dentro de una transacción que se deshace: tomar, procesar, quién contó, el documento del SIC, y una vuelta entera con `atender` (también una que falla a medio camino).
+  - `banco_mando.py`, sección 7: con M2, cada carpeta pasa por su buzón y la salida lo dice.
+  - `pruebas_wms/mando.test.js`: la puerta, el archivo, las respuestas y el contrato con el cierre.

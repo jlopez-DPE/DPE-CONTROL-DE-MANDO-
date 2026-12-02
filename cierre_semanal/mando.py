@@ -837,11 +837,13 @@ def que_hacer(prendido, salida, destinos):
     return ("publicar", list(destinos)) if destinos else ("falta", [])
 
 
-def por_carpeta(cur, datos, destinos, registro_fn=None):
+def por_carpeta(cur, datos, destinos, registro_fn=None, m2_fn=None):
     """
     [(carpeta, los datos como van a esa carpeta)]: cada una con los dueños de la tabla que dejo su WMS. Al SIC solo se le
     pregunta quien registro las entradas si alguna tabla trae el cruce de usuarios; si esa pregunta falla, cada caso se
     queda con el dueño de su regla y se dice.
+    m2_fn (M2, bloque 2): m2_buzon.atender, que toma el buzon de esa carpeta, decide y agrega las respuestas. Sin ella
+    (los bancos, --mostrar) no se toca el buzon.
     """
     tablas = [leer_tabla(c) for c in destinos]
     registros, estado = {}, ""
@@ -850,20 +852,29 @@ def por_carpeta(cur, datos, destinos, registro_fn=None):
             registros, estado = (registro_fn or quien_registro)(cur)
         except Exception:       # noqa: BLE001
             registros, estado = {}, "sin_sic"
-    return [(c, con_responsables(datos, t, registros, estado)) for c, t in zip(destinos, tablas)]
+    out = []
+    for c, t in zip(destinos, tablas):
+        d = con_responsables(datos, t, registros, estado)
+        out.append((c, m2_fn(cur, c, d, t) if m2_fn else d))
+    return out
 
 
-def publicar(cur, destinos, ahora=None, armar_fn=armar, escribir_fn=escribir, registro_fn=None):
+def publicar(cur, destinos, ahora=None, armar_fn=armar, escribir_fn=escribir, registro_fn=None, m2_fn=None):
     """
-    Arma y escribe en cada carpeta, cada una con los dueños de su tabla. Devuelve (datos, [(ruta, bytes)], [nota de los
-    dueños de cada carpeta]). Si una carpeta falla, lanza: no se da por publicado.
+    Arma y escribe en cada carpeta, cada una con los dueños de su tabla (y, con m2_fn, las respuestas de su buzon).
+    Devuelve (datos, [(ruta, bytes)], [nota de cada carpeta]). Si una carpeta falla, lanza: no se da por publicado.
     """
     datos = armar_fn(cur, ahora)
     hechos, notas = [], []
-    for carpeta, d in por_carpeta(cur, datos, destinos, registro_fn):
+    for carpeta, d in por_carpeta(cur, datos, destinos, registro_fn, m2_fn):
         hechos.append(escribir_fn(d, carpeta))
-        notas.append(nota_responsables(d))
+        notas.append(nota_responsables(d) + (" · " + _nota_m2(d) if m2_fn else ""))
     return datos, hechos, notas
+
+
+def _nota_m2(d):
+    import m2_buzon as MB
+    return MB.nota(d)
 
 
 def main(argv=None):
@@ -895,7 +906,8 @@ def main(argv=None):
             if hacer == "falta":
                 CFG.exigir("mando", programa="la publicación del Centro de mando")       # termina con 78 y dice qué falta
                 CFG.morir(CFG.faltantes("mando", entorno={}), "la publicación del Centro de mando")   # MANDO_SALIDA con solo «;»
-            datos, hechos, notas = publicar(cur, destinos)
+            import m2_buzon as MB       # M2, bloque 2: el buzon de cada carpeta (aqui, no arriba: m2_buzon importa mando)
+            datos, hechos, notas = publicar(cur, destinos, m2_fn=MB.atender)
     except CFG.FaltaConfiguracion:
         raise
     except Exception as e:      # noqa: BLE001  (lo que sea que falle: se dice y la vuelta termina con error)

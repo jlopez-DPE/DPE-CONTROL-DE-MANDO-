@@ -81,7 +81,8 @@ var MANDO_CADA_MIN = 5;            // cada cuánto mira el disparador si hay arc
 var MANDO_DISPARADOR = 'mandoCargarPublicacion';
 var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'AlmacenID', 'Area', 'Referencia', 'Producto', 'Productos', 'Diferencia',
   'Detectado', 'HorasHabiles', 'Plazo', 'VenceEn', 'Vencido', 'Rezago', 'Critico', 'Naturaleza', 'Monto', 'EnEsperaDe', 'NivelActual', 'ConResponsable',
-  'Dueno', 'Seguimiento'];           // M2, bloque 1 (02/12/2026): al final. Un archivo del cierre de antes no las trae y quedan vacías
+  'Dueno', 'Seguimiento',            // M2, bloque 1 (02/12/2026): al final. Un archivo del cierre de antes no las trae y quedan vacías
+  'M2Estado', 'M2Texto'];            // M2, bloque 2: en qué paso va el caso, como lo contestó el cierre (vacías mientras siga «abierto»)
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
@@ -213,7 +214,7 @@ function _mandoFilaDeCaso_(c) {
   return [_mandoT_(c.id), _mandoT_(c.regla), _mandoT_(c.tipo), _mandoT_(c.que), _mandoT_(c.edificio), _mandoN_(c.almacen), _mandoT_(c.area), _mandoT_(c.ref),
     _mandoT_(c.producto), _mandoN_(c.productos), _mandoN_(c.dif), _mandoT_(c.detectado), _mandoN_(c.horas), _mandoT_(c.plazo), _mandoN_(c.vence_en),
     c.vencido === true, c.rezago === true, c.critico === true, _mandoT_(c.naturaleza), _mandoN_(c.monto), _mandoT_(c.en_espera_de), _mandoN_(c.nivel_actual),
-    c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento)];
+    c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento), _mandoT_(c.m2_estado), _mandoT_(c.m2_texto)];
 }
 
 function _mandoCasoDeFila_(r) {
@@ -221,7 +222,7 @@ function _mandoCasoDeFila_(r) {
     area: _mandoTxt_(r[6]), ref: _mandoTxt_(r[7]), producto: _mandoTxt_(r[8]), productos: _mandoNum_(r[9]) || 0, dif: _mandoNum_(r[10]), detectado: _mandoTxt_(r[11]),
     horas: _mandoNum_(r[12]) || 0, plazo: _mandoTxt_(r[13]), vence_en: _mandoNum_(r[14]) || 0, vencido: _mandoSi_(r[15]), rezago: _mandoSi_(r[16]),
     critico: _mandoSi_(r[17]), naturaleza: _mandoTxt_(r[18]), monto: _mandoNum_(r[19]) || 0, en_espera_de: _mandoTxt_(r[20]), nivel_actual: _mandoNum_(r[21]) || 0,
-    con_responsable: _mandoSi_(r[22]), dueno: _mandoTxt_(r[23]), seguimiento: _mandoTxt_(r[24]) };
+    con_responsable: _mandoSi_(r[22]), dueno: _mandoTxt_(r[23]), seguimiento: _mandoTxt_(r[24]), m2_estado: _mandoTxt_(r[25]), m2_texto: _mandoTxt_(r[26]) };
 }
 
 /** La foto de los indicadores como renglones de WMS_KPI_Diario: primero los de cada edificio (son la historia), después lo demás. */
@@ -325,6 +326,9 @@ function _mandoCargar_() {
   try {
     _mandoEscribirCasos_(d);
     _mandoEscribirKpi_(d, filasKpi);
+    // M2, bloque 2: lo que el cierre decidió de cada acción va a su fila del buzón. Si eso falla, la carga sigue: las
+    // respuestas vuelven a venir en el archivo siguiente (el cierre contesta las de 14 días en cada vuelta).
+    try { _mandoBuzonRespuestas_(d.m2); } catch (errM2) { Logger.log('[Centro de mando] respuestas del buzón: ' + String(errM2 && errM2.message || errM2).substring(0, 120)); }
     _mandoGuardarEstado_({
       formato: d.formato, hora: String(d.revision.hora), hora_ms: Number(d.revision.hora_ms), ejecucion: d.revision.ejecucion, cada_min: Number(d.revision.cada_min) || 30,
       fecha: String(d.revision.hora).substring(0, 10), archivo_ms: leido.actualizado, cargado_ms: ahora, casos: d.casos.length,
@@ -1294,12 +1298,17 @@ function mandoTablaGuardar(token, d) {
 //   SIC cuadra. Aquí solo se revisa que se pueda leer y que el caso sea de los almacenes de esa persona.
 //   El reloj de 5 minutos deja mando_buzon.json (las acciones de los últimos 14 días) cuando hay alguna nueva. El cierre toma
 //   cada una una sola vez (por origen y número; cierre_semanal/m2_buzon.py) y contesta en centro_mando.json.
+//   La carga de ese archivo escribe lo que contestó en la fila de cada acción (Estado, Motivo, Decidida) y, en
+//   WMS_Alertas, en qué paso va cada caso (M2Estado, M2Texto).
 //   El origen («prueba» u «original») lo pone este servidor (_mandoOrigen_), no la página.
 //
 // LOS BOTONES NO ESTÁN TODAVÍA: las pantallas son el bloque 4.
 
 var MANDO_HOJA_BUZON = 'WMS_Mando_Buzon';
-var MANDO_BUZON_COLS = ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos'];
+// Las tres últimas las llena la carga de centro_mando.json con lo que contestó el cierre (_mandoBuzonRespuestas_). Vacías:
+// el cierre todavía no la ha visto.
+var MANDO_BUZON_COLS = ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos', 'Estado', 'Motivo', 'Decidida'];
+var MANDO_BUZON_ESTADOS = { pendiente: 1, aceptada: 1, rechazada: 1 };    // los de m2.accion (cierre_semanal/sql/15_m2.sql)
 var MANDO_BUZON_ARCHIVO = 'mando_buzon.json';     // lo lee cierre_semanal/m2_buzon.py (ARCHIVO_BUZON)
 var MANDO_BUZON_FORMATO = 1;
 var MANDO_PROP_BUZON = 'MANDO_BUZON';             // {pendiente, enviado, enviado_ms, falla}, como MANDO_WMS
@@ -1435,4 +1444,36 @@ function _mandoBuzonSacar_(forzar) {
     try { var y = _mandoSalidaEstado_(MANDO_PROP_BUZON); y.falla = m; _mandoSalidaGuardar_(MANDO_PROP_BUZON, y); } catch (e2) {}
     return { ok: false, nuevo: false, filas: 0, texto: m };
   }
+}
+
+/**
+ * Lo que contestó el cierre (el bloque «m2» de centro_mando.json: {origen, acciones: [{id, estado, motivo, decidida}]}) va
+ * a la fila de cada acción en el buzón: Estado, Motivo y Decidida. Solo si es de este origen: lo que el cierre decidió para
+ * «prueba» no se escribe en «original», ni al revés. Una fila que el archivo no trae no se toca; un estado que no se conoce
+ * no se escribe. Solo se escriben esas tres columnas (las demás se quedan como las dejó mandoAccion), y solo si algo
+ * cambió. La llama la carga, dentro de su candado. Devuelve cuántas filas cambiaron.
+ */
+function _mandoBuzonRespuestas_(m) {
+  if (!m || typeof m !== 'object' || !Array.isArray(m.acciones) || String(m.origen || '') !== _mandoOrigen_()) return 0;
+  var h = getWmsSheet_().getSheetByName(MANDO_HOJA_BUZON);
+  if (!h || h.getLastRow() < 2) return 0;
+  var ancho = Math.max(h.getLastColumn(), 1), enc = h.getRange(1, 1, 1, ancho).getValues()[0].map(function (x) { return String(x).trim(); });
+  var cId = enc.indexOf('AccionID'), cEst = enc.indexOf('Estado');
+  if (cId < 0 || cEst < 0 || enc[cEst + 1] !== 'Motivo' || enc[cEst + 2] !== 'Decidida') return 0;     // una hoja que no es la de este código
+  var dice = {};
+  m.acciones.forEach(function (a) {
+    var e = a && typeof a === 'object' ? String(a.estado || '') : '';
+    if (a && _mandoTxt_(a.id) && Object.prototype.hasOwnProperty.call(MANDO_BUZON_ESTADOS, e)) {
+      dice[_mandoTxt_(a.id)] = [e, _mandoTxt_(a.motivo).substring(0, 400), _mandoTxt_(a.decidida).substring(0, 16)];
+    }
+  });
+  var n = Math.min(h.getLastRow() - 1, MANDO_BUZON_LEER), desde = h.getLastRow() - n + 1;
+  var v = h.getRange(desde, 1, n, ancho).getValues(), nuevo = [], cambian = 0;
+  for (var i = 0; i < v.length; i++) {
+    var tiene = [_mandoTxt_(v[i][cEst]), _mandoTxt_(v[i][cEst + 1]), _mandoTxt_(v[i][cEst + 2])], r = dice[_mandoTxt_(v[i][cId])];
+    if (r && (r[0] !== tiene[0] || r[1] !== tiene[1] || r[2] !== tiene[2])) { tiene = r; cambian++; }
+    nuevo.push(tiene.map(_mandoT_));      // como texto: «2026-12-02 10:00» no se vuelve fecha
+  }
+  if (cambian) h.getRange(desde, cEst + 1, n, 3).setValues(nuevo);
+  return cambian;
 }

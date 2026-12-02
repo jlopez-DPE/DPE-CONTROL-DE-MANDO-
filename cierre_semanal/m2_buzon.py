@@ -311,7 +311,8 @@ def procesar(cur, origen, contexto_fn, comprobar_fn=None, ahora=None):
 def respuestas(cur, origen, ahora=None, dias=DIAS_RESPUESTA):
     """
     Lo que vuelve al WMS en centro_mando.json: {acciones: [{id, estado, motivo, decidida}], casos: {caso: {estado, texto,
-    valor}}}. Las acciones de los ultimos `dias`; los casos que no estan «abiertos» en M2.
+    monto_congelado}}}. Las acciones de los ultimos `dias`; los casos que no estan «abiertos» en M2. El valor congelado va
+    con «monto» en el nombre: la red del WMS para los niveles 1 a 3 (_mandoSinDinero_) quita toda llave asi.
     """
     ahora = ahora or dt.datetime.now()
     acciones = [{"id": _txt(r[0]), "estado": _txt(r[1]), "motivo": _txt(r[2]), "decidida": r[3].strftime("%Y-%m-%d %H:%M") if r[3] else ""}
@@ -319,6 +320,95 @@ def respuestas(cur, origen, ahora=None, dias=DIAS_RESPUESTA):
                                         WHERE origen = ? AND recibida_ts >= ? ORDER BY accion_id""",
                                      origen, ahora - dt.timedelta(days=dias)).fetchall()]
     casos = {_txt(r[0]): {"estado": _txt(r[1]), "texto": m2.TEXTO_ESTADO.get(_txt(r[1]), _txt(r[1])),
-                          "valor": None if r[2] is None else float(r[2])}
+                          "monto_congelado": None if r[2] is None else float(r[2])}
              for r in cur.execute("SELECT caso, estado, valor_congelado FROM m2.caso WHERE origen = ? AND estado <> 'abierto'", origen).fetchall()}
     return {"acciones": acciones, "casos": casos}
+
+
+# ── En cada vuelta del cierre (mando.py) ─────────────────────────────────────
+
+def hay_capa(cur):
+    """¿Ya se corrio sql/15_m2.sql en esta base?"""
+    return cur.execute("SELECT OBJECT_ID('m2.accion')").fetchone()[0] is not None
+
+
+def _origen_de(buzon, tabla):
+    """El del buzon; si no hay buzon, el de la tabla de esa carpeta; si tampoco, «prueba». Lo pone el servidor del WMS."""
+    if buzon.get("estado") == "ok":
+        return buzon["origen"]
+    o = _txt((tabla or {}).get("origen")).lower()
+    return o if o in ORIGENES else "prueba"
+
+
+def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
+    """
+    Lo que M2 hace en cada vuelta, para UNA carpeta de MANDO_SALIDA, con lo que se va a publicar ahi (`datos`, ya con los
+    dueños de su tabla): toma las acciones nuevas de su buzon, decide las pendientes y devuelve una copia de `datos` con:
+        m2       {estado, origen, descartadas, tomadas, aceptadas, rechazadas, esperan, acciones, casos, falla}
+                 estado: ok · sin_buzon · ilegible (el archivo no se pudo leer: se contesta igual lo ya decidido) ·
+                 sin_capa (falta sql/15_m2.sql) · falla (algo salio mal: no se guarda nada de esta vuelta)
+        y en cada caso, m2_estado y m2_texto (vacios si en M2 sigue «abierto»).
+    Todo lo de una vuelta va en una sola transaccion: o queda entero o no queda. Si la conexion ya venia en una transaccion
+    de quien llama (un banco), no se confirma aqui: si algo falla se vuelve al punto en que M2 empezo (SAVE TRANSACTION) y
+    lo de quien llama queda como estaba. Nunca lanza: si M2 falla, el Centro de mando se publica igual (sin respuestas
+    nuevas) y el estado lo dice.
+    """
+    ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
+    buzon = buzon if buzon is not None else leer_buzon(carpeta)
+    m = {"estado": buzon.get("estado", "sin_buzon"), "origen": _origen_de(buzon, tabla), "descartadas": buzon.get("descartadas", 0),
+         "tomadas": 0, "aceptadas": 0, "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "falla": ""}
+    out = dict(datos)
+    con, antes, punto = None, None, False
+    try:
+        if not hay_capa(cur):
+            m["estado"] = "sin_capa"
+        else:
+            con = cur.connection
+            antes = con.autocommit          # True: la transaccion es de aqui; False: es de quien llama
+            if antes:
+                con.autocommit = False
+            elif cur.execute("SELECT @@TRANCOUNT").fetchone()[0]:
+                cur.execute("SAVE TRANSACTION m2_vuelta")
+                punto = True
+            m["tomadas"] = tomar(cur, buzon)
+            if cur.execute("SELECT COUNT(*) FROM m2.accion WHERE origen = ? AND estado = 'pendiente'", m["origen"]).fetchone()[0]:
+                renglones = renglones_de_los_casos(cur)
+                conteos = set()
+                for r in renglones.values():
+                    conteos |= r["conteos"]
+                topes = (datos.get("montos") or {}).get("topes") or [5000]
+                ctx = contexto_de(datos, tabla or {}, config_de(carpeta), renglones, quien_conto(cur, conteos), topes[0])
+                m.update(procesar(cur, m["origen"], ctx, comprobador(cur), ahora))
+            m.update(respuestas(cur, m["origen"], ahora))
+            if antes:
+                con.commit()
+    except Exception as e:      # noqa: BLE001  (M2 no tumba la publicacion del Centro de mando)
+        if con is not None:
+            try:
+                if punto:
+                    cur.execute("ROLLBACK TRANSACTION m2_vuelta")
+                else:           # la transaccion es de aqui, o la de quien llama todavia no tenia nada
+                    con.rollback()
+            except Exception:   # noqa: BLE001
+                pass
+        m.update(estado="falla", falla=str(e)[:200], tomadas=0, aceptadas=0, rechazadas=0, esperan=0, acciones=[], casos={})
+    finally:
+        if con is not None and antes:
+            con.autocommit = True
+    por_caso = m["casos"]
+    out["casos"] = [dict(c, m2_estado=(por_caso.get(c["id"]) or {}).get("estado", ""), m2_texto=(por_caso.get(c["id"]) or {}).get("texto", ""))
+                    for c in datos.get("casos") or []]
+    out["m2"] = m
+    return out
+
+
+def nota(datos):
+    """Una linea para la salida de mando.py: como le fue a M2 en esa carpeta."""
+    m = datos.get("m2")
+    if not m:
+        return "M2: no corrió"
+    if m["estado"] in ("sin_capa", "falla"):
+        return "M2: %s%s" % ("falta la capa (sql/15_m2.sql)" if m["estado"] == "sin_capa" else "falló", (": " + m["falla"]) if m["falla"] else "")
+    return "M2 (%s): buzón %s, %d nuevas, %d entran, %d no entran, %d esperan%s" % (
+        m["origen"], m["estado"], m["tomadas"], m["aceptadas"], m["rechazadas"], m["esperan"],
+        ", %d filas descartadas" % m["descartadas"] if m["descartadas"] else "")

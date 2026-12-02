@@ -942,7 +942,7 @@ test('«Repartir» enseña a quién le puso el cierre cada caso, y guarda con qu
   w.dejar(archivo(T0 - 10 * MIN, { casos, cabecera: { responsables: { estado: 'ok', generado: '2026-11-25 10:40:00', generado_ms: T0 - 20 * MIN, registro: 'ok' } } }));
   assert.strictEqual(w.cargar().nuevo, true);
   const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
-  assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23), f.slice(22)], [['Dueno', 'Seguimiento'], [true, '7', '2']], 'el dueño y el seguimiento van al final de WMS_Alertas, como texto');
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23, 25), f.slice(22, 25)], [['Dueno', 'Seguimiento'], [true, '7', '2']], 'el dueño y el seguimiento van después de las 23 de M1, como texto');
   const r = w.portada('t1');
   assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 3, duenos: ['30', '7'] }, 'la celda dice quiénes son, por su número');
   assert.deepStrictEqual([r.celdas['Logística|203'].duenos, r.cuenta.sin_dueno, r.cuenta.celdas_sin_dueno], [[], 7, 6]);
@@ -968,7 +968,7 @@ test('una hoja WMS_Alertas de antes del bloque 1 (23 columnas justas) se sigue l
   assert.deepStrictEqual(Array.from(w.gas.ctx._mandoLeerCasos_(), (c) => [c.id, c.dueno, c.seguimiento]), [['viejo-1', '', '']], 'sin las dos columnas nuevas, el caso sale sin dueño');
   w.dejar(archivo(T0 - 10 * MIN));
   assert.strictEqual(w.cargar().nuevo, true, 'y la carga no se cae por escribir más ancho que la hoja');
-  assert.deepStrictEqual([vieja.maxCols, w.filas('WMS_Alertas').length], [25, 12]);
+  assert.deepStrictEqual([vieja.maxCols, w.filas('WMS_Alertas').length], [w.gas.ctx.MANDO_COL_CASOS.length, 12]);
 });
 
 test('la función solo del clon: se niega fuera del clon y fuera del menú; en el clon pone niveles, usuarios de prueba y la tabla confirmada, una sola vez', () => {
@@ -1129,7 +1129,7 @@ test('el buzón: quién y cuándo los pone el servidor; cada acción deja su fil
   ], 'la hora de aquí, como texto; el usuario de la sesión; los datos limpios');
   assert.strictEqual(filas[0][0], r.id);
   assert.strictEqual(new Set(filas.map((f) => f[0])).size, 4, 'cada acción con su número');
-  assert.deepStrictEqual(w.gas.hojas.get('WMS_Mando_Buzon').v[0], ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos']);
+  assert.deepStrictEqual(w.gas.hojas.get('WMS_Mando_Buzon').v[0], ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos', 'Estado', 'Motivo', 'Decidida']);
   const aud = w.gas.hojas.get('WMS_Auditoria').v.slice(1).map((f) => [String(f[1]), f[2], f[5], String(f[7]), String(f[9])]);
   assert.deepStrictEqual(aud, filas.map((f) => [f[2], 'mando_accion', f[4], f[0], f[3]]), 'una fila de auditoría por acción: quién, qué, el número y el caso');
   assert.strictEqual(JSON.parse(w.gas.props.get('MANDO_BUZON')).pendiente, 4);
@@ -1187,4 +1187,54 @@ test('el buzón: el contrato con el cierre (acciones, datos, archivo y la hoja d
   Array.from(buzon.matchAll(/f\.get\("(\w+)"\)/g), (m) => m[1]).forEach((k) => assert.ok(k in fila, 'el cierre lee «' + k + '» de cada fila y el WMS no lo manda'));
   assert.strictEqual(w.gas.ctx._expoEntra_('WMS_Mando_Buzon'), true, 'el buzón viaja en la copia de la noche: es su respaldo');
   assert.ok(lista(/^IGNORAR = \{([^}]*)\}/m, extraer).indexOf('WMS_Mando_Buzon') >= 0, 'y el cierre la tiene declarada: una hoja que no conoce tumba la carga');
+  // De vuelta: lo que contesta el cierre (m2_buzon.respuestas y atender) es lo que lee la carga.
+  const resp = (/^def respuestas[\s\S]*?(?:\r?\n){3}/m.exec(buzon) || [''])[0];      // hasta las dos líneas en blanco (con o sin \r)
+  ['id', 'estado', 'motivo', 'decidida'].forEach((k) => assert.ok(resp.indexOf('"' + k + '":') >= 0, 'el cierre contesta «' + k + '» de cada acción'));
+  assert.ok(/m2_estado=/.test(buzon) && /m2_texto=/.test(buzon) && /out\["m2"\] = m/.test(buzon), 'y cada caso lleva m2_estado y m2_texto, y el archivo su bloque «m2»');
+  assert.deepStrictEqual(Object.keys(w.gas.ctx.MANDO_BUZON_ESTADOS).sort(), lista(/CHECK \(estado IN \(([^)]*)\)\)/, py('sql/15_m2.sql')).sort(),
+    'los estados de una acción son los de m2.accion');
+});
+
+test('las respuestas del cierre: cada acción recibe su estado y su porqué, y cada caso en qué paso va; solo las de este origen', () => {
+  const w = wms();
+  accion(w, 't30', 'a203-hoy', 'recontar', { persona: '20' });
+  w.ahora += MIN;
+  accion(w, 't30', 'a203-hoy', 'ajustar', {});
+  w.ahora += MIN;
+  accion(w, 't40', 'c202-venc', 'aprobar', {});
+  w.ahora += MIN;
+  accion(w, 't30', 'a203-venc', 'investigar', {});
+  const antes = buzonDe(w).map((f) => f.slice(0, 6)), [id1, id2, id3, id4] = antes.map((f) => f[0]);
+  assert.deepStrictEqual(buzonDe(w).map((f) => f.slice(6).join('|')), ['', '', '', ''], 'recién hechas: sin respuesta del cierre');
+  // El cierre contesta en su vuelta: dos decididas, una que espera su documento, una de otro WMS y una con un estado que no existe.
+  const casos = CASOS.map((c) => (c.id === 'a203-hoy' ? Object.assign({}, c, { m2_estado: 'en_recuento', m2_texto: 'En recuento' }) : c));
+  const m2 = { estado: 'ok', origen: 'prueba', tomadas: 4, acciones: [
+    { id: id1, estado: 'aceptada', motivo: '', decidida: '2026-11-25 11:15' },
+    { id: id2, estado: 'rechazada', motivo: 'El caso está en recuento: primero se cuenta otra vez.', decidida: '2026-11-25 11:15' },
+    { id: id3, estado: 'pendiente', motivo: 'El documento 77 todavía no aparece.', decidida: '' },
+    { id: id4, estado: 'borrada', motivo: 'no', decidida: '2026-11-25 11:15' },
+    { id: 'de-otro-wms', estado: 'aceptada', motivo: '', decidida: '2026-11-25 11:15' }], casos: { 'a203-hoy': { estado: 'en_recuento', texto: 'En recuento', monto_congelado: 1000 } } };
+  const cargar = (minuto, mas) => { w.ahora = T0 + (minuto + 5) * MIN; w.dejar(archivo(T0 + minuto * MIN, mas)); return w.cargar(); };
+  assert.strictEqual(cargar(15, { casos, cabecera: { m2 } }).nuevo, true);
+  assert.deepStrictEqual(buzonDe(w).map((f) => f.slice(6)), [['aceptada', '', '2026-11-25 11:15'], ['rechazada', 'El caso está en recuento: primero se cuenta otra vez.', '2026-11-25 11:15'],
+    ['pendiente', 'El documento 77 todavía no aparece.', ''], ['', '', '']], 'cada una en su fila; la del estado que no existe se queda sin respuesta');
+  assert.deepStrictEqual(buzonDe(w).map((f) => f.slice(0, 6)), antes, 'lo que dejó mandoAccion no se toca');
+  assert.deepStrictEqual(Array.from(w.gas.hojas.get('WMS_Alertas').v[0]).slice(-2), ['M2Estado', 'M2Texto']);
+  assert.deepStrictEqual(Array.from(w.gas.ctx._mandoLeerCasos_(), (c) => [c.id, c.m2_estado, c.m2_texto]).filter((x) => x[1] || x[2]), [['a203-hoy', 'en_recuento', 'En recuento']],
+    'el paso de cada caso queda en WMS_Alertas y se lee');
+  assert.ok(!/congelado/.test(JSON.stringify(w.gas.hojas.get('WMS_Alertas').v)) && !/congelado/.test(JSON.stringify(w.portada('t30'))), 'el valor congelado no se guarda en las hojas ni llega a una portada');
+  // Lo que el cierre decidió para «original» no se escribe en este WMS, que es «prueba».
+  cargar(45, { cabecera: { m2: Object.assign({}, m2, { origen: 'original', acciones: [{ id: id3, estado: 'aceptada', motivo: '', decidida: '2026-11-25 11:45' }] }) } });
+  assert.strictEqual(buzonDe(w)[2][6], 'pendiente', 'la respuesta de otro origen no entra');
+  // Un archivo sin el bloque (el cierre de antes, o M2 que no corrió): el buzón se queda como estaba y los casos, sin paso.
+  cargar(75);
+  assert.deepStrictEqual(buzonDe(w).map((f) => f[6]), ['aceptada', 'rechazada', 'pendiente', '']);
+  assert.ok(Array.from(w.gas.ctx._mandoLeerCasos_()).every((c) => c.m2_estado === '' && c.m2_texto === ''));
+  // La que esperaba entra después; lo que el archivo ya no trae se queda como estaba.
+  cargar(105, { cabecera: { m2: Object.assign({}, m2, { acciones: [{ id: id3, estado: 'aceptada', motivo: '', decidida: '2026-11-25 12:45' }] }) } });
+  assert.deepStrictEqual([buzonDe(w)[2].slice(6), buzonDe(w)[0].slice(6)], [['aceptada', '', '2026-11-25 12:45'], ['aceptada', '', '2026-11-25 11:15']]);
+  // Si escribir las respuestas falla, la carga no se cae: vuelven a venir en el archivo siguiente.
+  w.gas.ctx._mandoBuzonRespuestas_ = () => { throw new Error('la hoja no deja escribir'); };
+  assert.strictEqual(cargar(135, { cabecera: { m2 } }).nuevo, true);
+  assert.strictEqual(w.estado().casos, CASOS.length);
 });

@@ -90,6 +90,12 @@ con.timeout = FRENO_S
 cur = con.cursor()
 existia = cur.execute("SELECT SCHEMA_ID('m2')").fetchone()[0] is not None
 try:
+    if not existia:             # antes de crear la capa: la vuelta del cierre no se cae, solo lo dice
+        with tempfile.TemporaryDirectory() as t:
+            escribir(t, buzon("prueba", [fila(1, "recontar", "2021", persona="2024")]))
+            out = MB.atender(cur, t, {"casos": [{"id": "R12|BANCO-M2"}]}, {})
+            bien(out["m2"]["estado"] == "sin_capa" and out["casos"][0]["m2_estado"] == "" and "falta la capa" in MB.nota(out),
+                 "sin la capa (15_m2.sql sin correr): M2 no toma nada, lo dice, y el mando se publica igual")
     for lote in lotes:
         cur.execute(lote)
         while cur.nextset():
@@ -137,6 +143,8 @@ try:
     resp = MB.respuestas(cur, "prueba", ahora=dt.datetime.now())
     bien(len(resp["acciones"]) == 5 and resp["casos"]["R12|BANCO-M2"]["texto"].startswith("Ajuste firmado"),
          "respuestas: las 5 acciones con su estado y el caso con su texto")
+    bien(resp["casos"]["R12|BANCO-M2"].get("monto_congelado") == 1200.0 and not [k for k in resp["casos"]["R12|BANCO-M2"] if "valor" in k],
+         "el valor congelado vuelve como «monto_congelado»: el WMS se lo quita a los niveles 1 a 3 por el nombre")
 
     # 2c. quién contó (datos reales, solo lectura)
     asig = MB.asignados(cur)
@@ -221,6 +229,57 @@ try:
          "el contexto: Encargado de la tabla, tope por omisión, quienes contaron toda la cadena y sus renglones")
     bien(m2.necesita_segunda_firma(k)[0], "con eso el motor ve que el Encargado contó: segunda firma")
     bien(ctx("NO-ESTA").abierto is False, "un caso que el mando ya no publica: cerrado para M2")
+
+    # 2g. atender: una vuelta entera, como la hace mando.py en cada carpeta (aqui, en «original», que esta vacio)
+    def config_wms(carpeta):
+        cols = ["AlmacenID", "Nivel4", "Nivel5", "FirmaTitular", "FirmaAlterno", "FirmaDesde", "RegistraSIC", "RegistraSICAlterno"]
+        escribir(carpeta, {"hojas": {"WMS_Mando_Config": {"columnas": cols, "filas": [["202", "2", "", "A11", "10", "", "2", "32"]]}}},
+                 nombre=M.ARCHIVO_WMS)
+
+    datos_g = {"casos": [{"id": "R12|BANCO-M2G", "almacen": 202, "dueno": "2021", "monto": 1200.0, "en_espera_de": ""},
+                         {"id": "R12|BANCO-OTRO", "almacen": 202, "dueno": "2021", "monto": 50.0, "en_espera_de": ""}],
+               "montos": {"topes": [5000.0, 25000.0]}}
+    tabla_g = {"origen": "original", "areas": {(M.sin_tildes("Inventario"), "202"): {"dueno": "2021"}}, "config": {"202": {"nivel4": "2"}}}
+    with tempfile.TemporaryDirectory() as t:
+        config_wms(t)
+        escribir(t, buzon("original", [fila(11, "recontar", "2021", caso="R12|BANCO-M2G", ts="2026-12-02 09:00:00", persona="2024"),
+                                       fila(12, "recontar", "2021", caso="NO-ESTA-BANCO", ts="2026-12-02 09:05:00", persona="2024"),
+                                       {"id": "", "usuario": "2"}]))
+        out = MB.atender(cur, t, datos_g, tabla_g, ahora=dt.datetime(2026, 12, 2, 9, 30))
+        g = out["m2"]
+        # En «original» ya esperaba la T1 de 2a (sobre R12|BANCO-M2, que este mando no publica): la vuelta la decide también.
+        t1 = cur.execute("SELECT estado, motivo FROM m2.accion WHERE origen = 'original' AND buzon_id = 'T1'").fetchone()
+        bien(g["estado"] == "ok" and g["origen"] == "original" and (g["tomadas"], g["aceptadas"], g["rechazadas"], g["esperan"], g["descartadas"]) == (2, 1, 2, 0, 1)
+             and t1[0] == "rechazada" and "ya no está abierto" in t1[1],
+             "una vuelta: toma 2 y decide también la que esperaba de antes; entra 1, no entran las 2 de casos que no se publican, "
+             "y cuenta la fila descartada (%r)" % ((g["tomadas"], g["aceptadas"], g["rechazadas"], g["esperan"], g["descartadas"]),))
+        por = {c["id"]: c for c in out["casos"]}
+        bien(por["R12|BANCO-M2G"]["m2_estado"] == "en_recuento" and por["R12|BANCO-M2G"]["m2_texto"] == m2.TEXTO_ESTADO["en_recuento"]
+             and por["R12|BANCO-OTRO"]["m2_estado"] == "" and "m2_estado" not in datos_g["casos"][0],
+             "cada caso lleva su estado de M2 (vacío si sigue abierto), en una copia: lo que se arma no se toca")
+        ids = {a["id"]: a for a in g["acciones"]}
+        bien(ids.get("B11", {}).get("estado") == "aceptada" and ids.get("B12", {}).get("estado") == "rechazada" and ids["B12"]["motivo"],
+             "las acciones vuelven con su estado y, la que no entra, con su porqué")
+        bien(MB.nota(out) == "M2 (original): buzón ok, 2 nuevas, 1 entran, 2 no entran, 0 esperan, 1 filas descartadas",
+             "la línea de la salida dice cómo le fue a M2 en esa carpeta (%s)" % MB.nota(out))
+        bien(con.autocommit is False and MB.estado_de(cur, "prueba", "R12|BANCO-M2").estado == "ajuste_firmado",
+             "con la transacción de quien llama, atender no la cierra: lo de antes sigue ahí y la conexión sigue igual")
+        out = MB.atender(cur, t, datos_g, tabla_g, ahora=dt.datetime(2026, 12, 2, 10, 0))
+        bien(out["m2"]["tomadas"] == 0 and out["m2"]["aceptadas"] == 0 and out["casos"][0]["m2_estado"] == "en_recuento",
+             "la vuelta siguiente con el mismo buzón: nada nuevo, y el caso sigue respondiendo su estado")
+        sin_buzon = MB.atender(cur, tempfile.gettempdir() + "\\no-existe-banco-m2", datos_g, tabla_g)
+        bien(sin_buzon["m2"]["estado"] == "sin_buzon" and sin_buzon["m2"]["origen"] == "original" and sin_buzon["casos"][0]["m2_estado"] == "en_recuento",
+             "una carpeta sin buzón: toma el origen de su tabla y contesta lo ya decidido")
+
+        # 2h. una vuelta que falla a medio camino: no queda nada de ella, y lo de antes sigue
+        escribir(t, buzon("original", [fila(13, "recontar", "2021", caso="R12|BANCO-M2G", ts="2026-12-02 11:00:00", persona="2024")]))
+        roto = dict(datos_g, montos=["no es lo que espera"])      # revienta despues de tomar (al buscar el tope)
+        out = MB.atender(cur, t, roto, tabla_g, ahora=dt.datetime(2026, 12, 2, 11, 30))
+        quedo = cur.execute("SELECT COUNT(*) FROM m2.accion WHERE origen = 'original' AND buzon_id = 'B13'").fetchone()[0]
+        bien(out["m2"]["estado"] == "falla" and out["m2"]["falla"] and "falló" in MB.nota(out) and out["casos"][0]["m2_estado"] == "",
+             "si algo revienta, atender no lanza: dice «falla» y el mando sale sin respuestas nuevas")
+        bien(quedo == 0 and MB.estado_de(cur, "original", "R12|BANCO-M2G").estado == "en_recuento" and con.autocommit is False,
+             "y lo que alcanzó a tomar en esa vuelta se deshace (hasta su punto de guardado); lo de antes queda")
 finally:
     con.rollback()
     pila.close()
