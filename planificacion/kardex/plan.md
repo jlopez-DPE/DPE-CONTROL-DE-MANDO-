@@ -91,6 +91,7 @@ python planificacion/kardex/medir_anuladas.py
   (más abajo).
 - **Los 5 casos** van a la dirección aparte: 4 facturas anuladas de DPE con una entrada de devolución (9 unidades) y sin
   su salida a la vista; 1 de OPT con su salida sin reversar.
+  **Revisados uno por uno el 02/12: ninguno es caso** (más abajo).
 - **Buscando bien, toda venta del kárdex tiene su factura:** 8,349 de 8,349 en 90 días.
 
 ### Por qué en un producto cruzaban 8 de 27
@@ -199,6 +200,35 @@ Siete productos: los que más renglones tienen de ventas, recepciones, devolucio
   ni saca movimientos». Falla contra el código de antes.
 - **Regla para publicar:** esta subida cambia el Kárdex. La prueba F va por el servicio web del SIC: corre después de las
   7 p. m. Hasta que la F dé su dato del Kárdex, no se publica.
+
+## Las 5 anuladas «con algo en el kárdex», una por una (02/12/2026)
+
+La dirección, ese día: «Antes, revisa uno por uno los 4 de DPE: si la salida existe con la factura que reemplazó a la
+anulada, ese no es caso.» Se revisaron las 4 de DPE y, con el mismo cuidado, la de Optimar
+(`revisar_anuladas_dpe.py`, directo a la base, de día, con freno; la consulta más lenta, 1.3 s).
+
+**Ninguna de las 5 es caso.**
+
+| | Qué colgaba de su número | Qué es de verdad | ¿Caso? |
+|---|---|---|---|
+| DPE, las 4 (sucursal 203, anuladas el 03 y el 04/11/2025) | Una entrada de devolución (clase 7), del 16, 23 y 26/11/2026: 6 renglones, 9.25 unidades | **La entrada es de otra devolución que lleva el mismo número.** Devuelve otra factura, de otro cliente, «Completa», con su salida en el kárdex. Ningún producto de la entrada está en la factura anulada | No |
+| Optimar, 1 (sucursal 102, anulada el 05/01/2026) | Su salida de venta (clase 6), 1 unidad | **Tiene una devolución hecha contra ella el mismo día,** que metió esa unidad de vuelta. La entrada cuelga del número de la devolución, no del de la factura | No |
+
+- Otras 3 anuladas de Optimar tienen una cabecera de movimiento **sin ningún renglón:** no mueven nada.
+- **Por qué salieron el 01/12:** el kárdex guarda el documento de un movimiento como la sucursal seguida del número, sin
+  decir de qué clase de documento es. Una factura y una devolución de la misma sucursal pueden llevar el mismo número.
+  La medición del 01/12 juntaba por ese número: mezcló facturas con devoluciones ajenas (DPE) y no vio la devolución que
+  reversaba la salida (Optimar), porque cuelga de otro número.
+- **Corrige el informe de las anuladas del 01/12,** que decía de la de Optimar «su salida sin reversar». Está reversada.
+
+**Lo que esto le pide a la regla nueva del cierre** (va después del bloque 1 de M2):
+
+- La salida de una factura se busca por su número **y por la clase 6**; nunca por el número solo.
+- La devolución de una factura no se busca por el número de la factura: se busca en las devoluciones, que guardan contra
+  qué factura son (`FacturaID` + `SucursalIDfactura`), y su entrada cuelga del número de la devolución.
+- Una anulada es caso cuando su salida sigue en el kárdex **y las devoluciones hechas contra ella no la cubren,** o cuando
+  una devolución hecha contra ella metió mercancía y la anulada no tiene salida.
+- **Con esa definición, hoy abre 0 casos** en 400 días (70 anuladas entre las dos empresas).
 
 ## En el clon desde la versión 142 (01/12/2026, 8:08 p. m.)
 
