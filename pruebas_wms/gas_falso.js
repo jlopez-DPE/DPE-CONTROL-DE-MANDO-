@@ -305,7 +305,8 @@ function crearGas(opciones) {
   const archivos = opciones.archivos || ['Config.js', 'Auth.js', 'Auditoria.js', 'Controller_Inventario.js', 'Controller_Notificaciones.js',
     'Controller_Recepcion.js', 'Controller_Logistica.js', 'Turnos_Logica.js', 'Controller_Turnos.js', 'Controller_Diferencias.js']
     .filter((a) => a !== 'Auditoria.js' || fs.existsSync(path.join(WMS, a)));
-  for (const a of archivos) vm.runInContext(fs.readFileSync(path.join(WMS, a), 'utf8'), contexto, { filename: a });
+  // Un nombre suelto se lee de la carpeta del WMS; una ruta completa, de donde diga (dos copias del WMS en un proceso).
+  for (const a of archivos) vm.runInContext(fs.readFileSync(path.resolve(WMS, a), 'utf8'), contexto, { filename: path.basename(a) });
   // El SIC: la prueba responde por el texto de la consulta.
   vm.runInContext('ejecutarConsultaSQL_ = function (sql, url) { return __sql(sql, url); };', Object.assign(contexto, {
     __sql: (sql, url) => { if (!gas.sql) throw new Error('consulta al SIC sin respuesta en la prueba: ' + sql.slice(0, 80)); return gas.sql(sql, url); } }));

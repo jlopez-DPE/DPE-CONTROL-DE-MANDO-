@@ -661,7 +661,7 @@
                     let auditBadge = '';
                     if (m.auditVentas === 'ALERTA_ROJO') {
                         const pct = m.margenPct !== null ? ` (${m.margenPct}%)` : '';
-                        auditBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700 border border-red-200" title="Margen ≥ 100% — Posible error de facturación${pct}"><i class="fa-solid fa-triangle-exclamation"></i> Margen${pct}</span>`;
+                        auditBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700 border border-red-200" title="Margen ≥ 50% del precio sin ITBIS — posible error de facturación${pct}"><i class="fa-solid fa-triangle-exclamation"></i> Margen${pct}</span>`;
                     } else if (m.auditVentas === 'ALERTA_NARANJA') {
                         const pct = m.margenPct !== null ? ` (${m.margenPct}%)` : '';
                         auditBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-orange-100 text-orange-700 border border-orange-200" title="Venta por debajo del costo${pct}"><i class="fa-solid fa-arrow-trend-down"></i> Pérdida${pct}</span>`;

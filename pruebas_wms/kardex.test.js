@@ -28,7 +28,7 @@ function wms(o) {
     if (/SaldoInicial/.test(q)) return [{ SaldoInicial: 100 }];
     if (/TinvArticulosDependientes/.test(q) && !/MovimientosBase/.test(q)) {
       if (o.sinDependientes === 'falla') throw new Error('el SIC no contestó');
-      return [{ Art: '', Factor: 1, Itbis: o.itbis === false ? 0 : 1 }].concat(o.sinDependientes ? [] : [{ Art: DEP + '   ', Factor: 0.01, Itbis: null }]);
+      return [{ Art: '', Factor: 1, N: 1 }].concat(o.sinDependientes ? [] : [{ Art: DEP + '   ', Factor: 0.01, N: null }]);
     }
     return o.movimientos || [
       { MovimientoID: 1, Fecha: '2026-11-03 09:00:00', ClaseMovimientoID: 6, TipoMovimiento: 'Despacho a clientes', Accion: 'Salida', Referencia: '10110039432', Observacion: '', Cantidad: 10, Costo: 50, AuditVentas: 'NORMAL', MargenPct: 12.5, AuditTraslado: 'N/A' },
@@ -61,24 +61,51 @@ test('el Kárdex cruza la venta con su factura por sucursal + número de factura
   assert.ok(!/--|;/.test(q));
 });
 
-test('entran las líneas facturadas con un código dependiente, convertidas con su factor; y el costo se compara con ITBIS', () => {
+test('entran las líneas facturadas con un código dependiente, convertidas con su factor', () => {
   let w = wms();
   w.kardex();
   let q = w.movs();
   assert.ok(q.indexOf("x.ArticuloID IN ('" + SKU + "','" + DEP + "')") > 0, 'el producto y su dependiente (sin los espacios que trae el SIC)');
   assert.ok(q.indexOf("SUM(x.Cantidad * CASE x.ArticuloID WHEN '" + DEP + "' THEN 0.01000000 ELSE 1 END) AS Cantidad") > 0);
-  assert.strictEqual((q.match(/\(u\.Costo \* 1\.18\)/g) || []).length, 6, 'las tres fórmulas, con el costo con ITBIS');
-  assert.ok(!/- u\.Costo\) \/ u\.Costo/.test(q), 'ninguna fórmula quedó con el costo sin ITBIS');
-  // Los dependientes y el ITBIS se leen aparte, en una consulta chica, ANTES de la grande.
+  // Los dependientes se leen aparte, en una consulta chica, ANTES de la grande.
   const chica = w.consultas.findIndex((x) => /TinvArticulosDependientes/.test(x) && !/MovimientosBase/.test(x));
   assert.ok(chica >= 0 && chica < w.consultas.indexOf(q) && w.consultas.length === 3, 'tres consultas: el saldo, la chica y los movimientos');
   assert.ok(!/TinvArticulosDependientes/.test(q), 'dentro de la grande no se resuelven: así tardaba 40 segundos');
-  // Un producto sin ITBIS y sin dependientes.
-  w = wms({ itbis: false, sinDependientes: true });
+  // Un producto sin dependientes.
+  w = wms({ sinDependientes: true });
   w.kardex();
   q = w.movs();
   assert.ok(q.indexOf("x.ArticuloID IN ('" + SKU + "')") > 0 && /SUM\(x\.Cantidad \* 1\) AS Cantidad/.test(q));
-  assert.strictEqual((q.match(/\(u\.Costo \* 1\.0\)/g) || []).length, 6);
+});
+
+test('el margen es sobre el precio sin ITBIS: (precio sin ITBIS − costo) / precio sin ITBIS (dirección, 02/12/2026)', () => {
+  const w = wms();
+  w.kardex();
+  const q = w.movs();
+  // El precio sin ITBIS de cada factura: su SubTotal menos su Descuento (el Neto lleva el ITBIS).
+  assert.strictEqual((q.match(/SUM\(x\.SubTotal - x\.Descuento\) AS Venta/g) || []).length, 2, 'en las dos empresas');
+  assert.ok(!/x\.Neto|vd\.Neto/.test(q), 'el Neto (con ITBIS) ya no entra');
+  // Las tres fórmulas (rojo, naranja y el número): sobre el precio, con el costo tal cual (el del SIC no trae ITBIS).
+  const margen = '((vd.Venta / vd.Cantidad) - u.Costo) / (vd.Venta / vd.Cantidad) * 100';
+  assert.strictEqual(q.split(margen).length - 1, 3, 'las tres fórmulas, sobre el precio sin ITBIS');
+  assert.ok(q.indexOf('WHEN ' + margen + ' >= 50 THEN \'ALERTA_ROJO\'') > 0, 'rojo desde el 50 % del precio (vender a dos veces el costo)');
+  assert.ok(q.indexOf('WHEN ' + margen + ' <= 0 THEN \'ALERTA_NARANJA\'') > 0, 'naranja por debajo del costo');
+  assert.ok(q.indexOf('ROUND(' + margen + ', 1)') > 0);
+  assert.ok(!/1\.18|u\.Costo \* /.test(q), 'ni un 1.18 ni un costo multiplicado: el ITBIS no entra en ningún lado');
+  assert.ok(!/\/ \(u\.Costo|\/ u\.Costo/.test(q), 'ninguna fórmula queda sobre el costo');
+  // Sin precio (venta en cero) es «sin dato», no una división por cero.
+  assert.ok(/WHEN ISNULL\(vd\.Venta,0\) <= 0 OR ISNULL\(vd\.Cantidad,0\) <= 0 OR ISNULL\(u\.Costo,0\) <= 0 THEN 'SIN_DATO'/.test(q));
+  // La consulta chica ya no lee el ITBIS del producto: no hace falta.
+  const chica = w.consultas.find((x) => /TinvArticulosDependientes/.test(x) && !/MovimientosBase/.test(x));
+  assert.ok(!/Itbis/i.test(chica));
+});
+
+test('dentro de un mismo movimiento, el orden es el renglón tal como lo guardó el SIC (dirección, 02/12/2026)', () => {
+  const w = wms();
+  w.kardex();
+  const q = w.movs();
+  assert.strictEqual((q.match(/SELECT d\.MovimientoID, d\.RowID, /g) || []).length, 2, 'el renglón viaja de las dos empresas');
+  assert.ok(/ORDER BY u\.MovimientoID ASC, u\.Emp ASC, u\.RowID ASC$/.test(q), 'por movimiento y, dentro, por su renglón');
 });
 
 test('si los dependientes no se pueden leer, el Kárdex sale igual y las ventas quedan «sin dato»: nunca con un margen mal calculado', () => {
@@ -87,7 +114,7 @@ test('si los dependientes no se pueden leer, el Kárdex sale igual y las ventas 
   assert.strictEqual(k.error, undefined);
   assert.strictEqual(k.movimientos.length, 4, 'los movimientos salen');
   const q = w.movs();
-  assert.ok(/LEFT JOIN \(SELECT '' AS Emp, 0 AS SucursalID, 0 AS FacturaID, CAST\(NULL AS float\) AS Neto, CAST\(NULL AS float\) AS Cantidad WHERE 1 = 0\) vd/.test(q), 'la tabla de facturas va vacía');
+  assert.ok(/LEFT JOIN \(SELECT '' AS Emp, 0 AS SucursalID, 0 AS FacturaID, CAST\(NULL AS float\) AS Venta, CAST\(NULL AS float\) AS Cantidad WHERE 1 = 0\) vd/.test(q), 'la tabla de facturas va vacía');
   assert.ok(!/TvenFacturasDetalle/.test(q));
 });
 
@@ -125,6 +152,6 @@ test('el Kárdex enseña lo que tiene el kárdex del SIC: no mira el estado de n
   // Los movimientos: las facturas entran solo por el cruce del margen (vd), que no saca nada (LEFT JOIN).
   assert.ok(/FROM MovimientosBase u LEFT JOIN dbDPE\.dbo\.TinvClaseMovimientos cm/.test(movs));
   assert.strictEqual((movs.match(/TvenFacturas f /g) || []).length, 2, 'las facturas, solo dentro del cruce del margen (una vez por empresa)');
-  assert.ok(/\) vd ON u\.ClaseMovimientoID = 6 [^;]*AS int\) ORDER BY u\.MovimientoID ASC$/.test(movs), 'después del cruce del margen viene el orden: ningún WHERE');
+  assert.ok(/\) vd ON u\.ClaseMovimientoID = 6 [^;]*AS int\) ORDER BY u\.MovimientoID ASC, u\.Emp ASC, u\.RowID ASC$/.test(movs), 'después del cruce del margen viene el orden: ningún WHERE');
   assert.strictEqual(k.movimientos.length, 4, 'salen todos los movimientos que llegan');
 });

@@ -259,3 +259,45 @@ de la devolución: esa lista no la ve. Buscadas aparte, en 400 días (70 anulada
   el margen de las 22 ventas; a quien no los ve, ninguno, ni la alerta.
 - La F salió 22 de 22 por primera vez, sin ningún «sin dato».
 - Falta la mirada de quien prueba: `planificacion/fase-0/version-142-mirar-en-el-clon.md`, paso 2.
+
+## El margen sin ITBIS y el orden del SIC (02/12/2026, tarde)
+
+La dirección, ese día: «Margen en el Kárdex: sin ITBIS. Margen = (precio sin ITBIS − costo) / precio sin ITBIS. Si el
+costo del SIC trae ITBIS, dímelo antes de cambiar nada.» y «Orden dentro de un mismo movimiento del Kárdex: el mismo que
+usa el kárdex del SIC, para que el saldo corrido cuadre.»
+
+### El costo del SIC no trae ITBIS (`medir_costo_itbis.py`, directo a la base, de día, con freno de 20 s)
+
+- **DPE, 60 días:** el costo de la entrada de compra en el kárdex es la unidad comprada sin ITBIS en 128 de 156 renglones;
+  **ninguno** da 18 % más. Los otros 28 dan 0.83 y 0.91 de la unidad: lo regalado en la compra repartido en el costo.
+  El costo del maestro, igual (130 de 151).
+- **Optimar:** sus 2 compras de 60 días van en otra moneda y con la tasa en 1: no sirven para medir. Pero su costo es el
+  mismo que el de DPE: 36 de 36 productos-día con venta en las dos empresas.
+- El precio sin ITBIS de una línea de factura es su `SubTotal − Descuento`: en las 7,407 líneas de 30 días de las dos
+  empresas, `Neto = SubTotal − Descuento + Itbis` sin una excepción.
+
+### El orden
+
+- **El SIC no guarda su kárdex como consulta en la base** (ningún objeto con ese nombre): lo arma su programa. Su orden no
+  se puede leer.
+- Los renglones del kárdex se guardan por su `RowID` (la llave principal de `TinvMovimientosDetalle`): es el orden en
+  que el SIC los escribió. El Kárdex ordena ahora por movimiento y, dentro de cada uno, por ese renglón.
+- **En 90 días, 278 movimientos tienen más de un renglón del mismo producto y almacén, y ninguno mezcla entrada y
+  salida.** El saldo después de cada movimiento es el mismo en cualquier orden; solo cambia el saldo entre los
+  renglones de un mismo movimiento.
+
+### Antes y después, con el SIC de verdad (`comparar_margen.js`)
+
+6 productos (los 4 más vendidos y los 2 con más movimientos de varios renglones), 30 y 90 días:
+
+| | |
+|---|---|
+| Ventas | 3,138, las mismas, con los mismos saldos |
+| Misma alerta que antes | 3,138 de 3,138 |
+| El margen nuevo es el de antes llevado del costo al precio | 3,136 de 3,136 |
+| Movimientos de varios renglones en el orden en que el SIC los guardó | 37 de 37 |
+
+- **Las alertas no cambian.** La fórmula de antes tenía el ITBIS en los dos lados (precio con ITBIS contra costo con
+  ITBIS), y se cancela. El rojo de antes (≥ 100 % sobre el costo) es el de ahora (≥ 50 % del precio): vender a dos veces
+  el costo o más. Solo cambia el número que se enseña: un 100 % de antes es un 50 % ahora.
+- La consulta más lenta, 3.1 s.
