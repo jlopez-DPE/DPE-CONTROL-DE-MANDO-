@@ -772,3 +772,33 @@ de»), con el texto de la decisión. M2 deja un evento por caso del grupo, con e
 - a) Solo queda anotada. Los casos siguen en espera hasta que el dato los cierre.
 - b) Salen de la espera y van a su dueño con plazo nuevo.
 - c) Se cierran como aceptados por política.
+
+## Bloque 3, la escalera: cómo lo programo (propuesta, 02/12/2026; sin programar)
+
+Lo que ya está decidido (encargo y 01/12): días hábiles; 7 desde que se detecta; 3 en cada nivel al que sube; 2 para
+cada firma; 20 para la tanda del rezago; el recuento no para el plazo; dueño → Coordinador → nivel 5 (si hay) → la
+Directiva se entera; lo que vence en el último se queda con él, marcado; si el dueño es el nivel 4, sube directo al 5;
+la escalera vive en la capa de prueba y el escalamiento por horas de antes no se toca hasta el original.
+
+**Cómo lo haría:**
+
+- **Lo calcula el cierre en cada vuelta,** en la capa de M2, con el mismo calendario de días hábiles que ya usa el
+  Centro de mando. Cada subida deja un evento («subió al nivel 4», con la hora), así queda la historia.
+- **Los campos de M1 no cambian** (plazo, vencido, nivel). Los de M2 van aparte en cada caso: en qué nivel está, quién lo
+  tiene, hasta cuándo, y si está marcado. Las pantallas los enseñan en el bloque 4.
+- **El reloj del dueño corre** mientras el caso está «abierto» o «en recuento». Se para mientras espera a otra persona
+  (una aprobación, una firma, el SIC o una investigación): ahí corre el plazo de esa persona.
+- **«Devolver con plazo nuevo»:** el caso vuelve al dueño con 3 días desde ese momento. Si vuelve a vencer, sube otra
+  vez.
+- **Un almacén sin nivel 5:** lo que vence en el Coordinador se queda con él, marcado.
+- **Lo que espera política no corre.**
+
+**Preguntas:**
+
+5. **Aprobar una justificación:** ¿2 días, como una firma?
+6. **Una firma que vence** (visto bueno o segunda firma): ¿sube? Propuesta: le aparece al Coordinador como «firma
+   vencida». Él no firma: puede devolver el caso o pedirle a quien firma que lo haga.
+7. **«Ajustado en el SIC»** (registrar el documento después de las firmas): ¿2 días?
+8. **«Tomarlo»** (nivel 5): ¿el nivel 5 se queda como dueño, con 3 días? Si vence, se queda con él, marcado.
+9. **El rezago:** mientras no haya fecha de arranque, ¿no sube? Propuesta: no sube; es la tanda, no el día a día. Con
+   fecha de arranque (en el clon, la de prueba), corre su plazo de 20 días y después sube como los demás.
