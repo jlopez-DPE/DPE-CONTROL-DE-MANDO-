@@ -43,6 +43,7 @@ var AUTOPRUEBA_PEDIDO = 'pedido.json';
 var AUTOPRUEBA_RESULTADOS = 30;                      // resultados que se conservan en Drive
 var AUTOPRUEBA_PROP_CARPETA = 'AUTOPRUEBA_CARPETA_ID';
 var AUTOPRUEBA_PROP_ESTADO = 'AUTOPRUEBA_ESTADO';
+var AUTOPRUEBA_PROP_PEDIDO = 'AUTOPRUEBA_PEDIDO_ATENDIDO';   // el id del último pedido atendido (el archivo no siempre se puede tirar)
 var AUTOPRUEBA_CACHE_MERMA = 'autoprueba_merma';     // lo que la prueba F le deja a la G: productos vendidos con merma esta semana
 
 // Dirección, 01/12/2026: «F, G y toda prueba que pida reportes pesados al SIC corren fuera de horas de trabajo (antes de
@@ -289,19 +290,31 @@ function autopruebaReloj_(e) {
   return 'Probado.';
 }
 
-/** El pedido que dejaron en Drive ({ id, pruebas }), o null. Lo retira al leerlo: un pedido se atiende una vez. */
+/**
+ * El pedido que dejaron en Drive ({ id, pruebas }), o null. Un pedido se atiende una vez: se intenta tirar el archivo y se
+ * recuerda su id. 02/12/2026: Drive solo deja tirar a la papelera a quien es dueño del archivo, y el pedido lo escribe la
+ * PC con su cuenta. El clon no podía tirarlo, la vuelta se caía ahí y ningún pedido llegó a correr. Ahora, si no se puede
+ * tirar, el archivo se queda, y lo que evita atenderlo dos veces es su id (la PC le pone uno nuevo a cada pedido).
+ */
 function _autopruebaPedido_(nombres) {
   var carpeta = _autopruebaCarpeta_(false);
   if (!carpeta) return null;
+  var props = PropertiesService.getScriptProperties(), atendido = String(props.getProperty(AUTOPRUEBA_PROP_PEDIDO) || '');
   var it = carpeta.getFilesByName(AUTOPRUEBA_PEDIDO);
-  if (!it.hasNext()) return null;
-  var archivo = it.next(), p = _autopruebaJson_(archivo.getBlob().getDataAsString());
-  archivo.setTrashed(true);
-  if (!p || typeof p !== 'object') return null;
-  var pruebas = (Array.isArray(p.pruebas) ? p.pruebas : []).map(String).filter(function (n, i, l) { return nombres.indexOf(n) >= 0 && l.indexOf(n) === i; });
-  if (!pruebas.length) return null;
-  // ahora: true es la orden expresa de la dirección de correr lo pesado en horas de trabajo. Sin ella, lo pesado espera.
-  return { id: String(p.id == null ? '' : p.id).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40) || 'pedido', pruebas: pruebas, ahora: p.ahora === true };
+  while (it.hasNext()) {
+    var archivo = it.next(), p = _autopruebaJson_(archivo.getBlob().getDataAsString());
+    try { archivo.setTrashed(true); } catch (e) { /* no es del clon: se queda, y su id ya no se atiende otra vez */ }
+    if (!p || typeof p !== 'object') continue;
+    var id = String(p.id == null ? '' : p.id).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40) || 'pedido';
+    if (id === atendido) continue;
+    props.setProperty(AUTOPRUEBA_PROP_PEDIDO, id);
+    atendido = id;
+    var pruebas = (Array.isArray(p.pruebas) ? p.pruebas : []).map(String).filter(function (n, i, l) { return nombres.indexOf(n) >= 0 && l.indexOf(n) === i; });
+    if (!pruebas.length) continue;
+    // ahora: true es la orden expresa de la dirección de correr lo pesado en horas de trabajo. Sin ella, lo pesado espera.
+    return { id: id, pruebas: pruebas, ahora: p.ahora === true };
+  }
+  return null;
 }
 
 /** Quien anota: OK o MAL por renglón, un dato suelto, o «sin dato» cuando la prueba no pudo decir nada. */

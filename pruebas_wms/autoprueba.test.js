@@ -796,6 +796,27 @@ test('un pedido de día: lo ligero corre, lo pesado espera; con «ahora» (orden
   assert.deepStrictEqual(w.resultados().map((x) => x.r.pedido).sort(), ['con-orden', 'de-dia', 'de-dia', 'otro', 'sin-orden']);
 });
 
+// 02/12/2026: el pedido lo escribe la PC con su cuenta y Drive solo deja tirarlo a su dueño. El clon no podía tirarlo, la
+// vuelta se caía y ningún pedido llegó a correr (la F de día que pidió la dirección no corrió).
+test('un pedido que el clon no puede tirar (es de la cuenta de la PC): la vuelta no se cae, se atiende una vez, y el siguiente también', () => {
+  const w = clon(); w.instalar(); reportesDeMentira(w);
+  w.deDia = true;
+  const archivo = w.carpeta().createFile('pedido.json', JSON.stringify({ id: 'p1', pruebas: ['S'] }), 'application/json');
+  archivo.ajeno = true;
+  assert.strictEqual(w.vuelta(), 'Probado.');
+  assert.deepStrictEqual(w.resultados().map((x) => [x.r.prueba, x.r.pedido]), [['S', 'p1']]);
+  // El archivo sigue ahí: la vuelta siguiente no lo atiende otra vez.
+  w.gas.adelantar(2 * 60 * 1000);
+  assert.strictEqual(w.vuelta(), 'Nada que probar.');
+  assert.strictEqual(w.resultados().length, 1);
+  // La PC escribe otro pedido en el mismo archivo (así lo deja Drive en la PC): se atiende, y con «ahora» la F corre de día.
+  archivo.setContent(JSON.stringify({ id: 'p2', pruebas: ['F'], ahora: true }));
+  w.gas.adelantar(2 * 60 * 1000);
+  assert.strictEqual(w.vuelta(), 'Probado.');
+  assert.deepStrictEqual(w.resultados().map((x) => [x.r.prueba, x.r.pedido]), [['S', 'p1'], ['F', 'p2']]);
+  assert.strictEqual(w.carpeta().getFilesByName('pedido.json').hasNext(), true, 'el archivo de la PC se queda en la carpeta');
+});
+
 test('el freno: si la primera llamada va lenta, la F no pide nada más, la G no pide nada, y a los 15 minutos se quita', () => {
   const w = clon(); w.instalar(); reportesDeMentira(w);
   let alSic = 0;

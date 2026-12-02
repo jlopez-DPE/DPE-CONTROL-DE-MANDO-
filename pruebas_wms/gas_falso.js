@@ -129,7 +129,8 @@ function crearDrive(gas) {
     getBlob() { return new Blob(this.blob.bytes, this.blob.tipo, this.blob.nombre); }
     setSharing(acceso) { this.compartido = acceso; return this; }
     setContent(s) { this.blob = new Blob(Buffer.from(String(s), 'utf8'), this.blob.tipo, this.blob.nombre); this.actualizado = gas.reloj(); return this; }
-    setTrashed(b) { this.papelera = !!b; return this; }
+    // Como Drive: solo el dueño tira un archivo a la papelera. `ajeno` es un archivo de otra cuenta (el pedido de la PC).
+    setTrashed(b) { if (b && this.ajeno) throw new Error('Access denied: DriveApp.'); this.papelera = !!b; return this; }
     isTrashed() { return this.papelera; }
   }
   class Carpeta {
