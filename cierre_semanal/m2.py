@@ -1,0 +1,270 @@
+# -*- coding: utf-8 -*-
+"""
+m2.py — El motor de M2 «Actuar», bloque 2 (02/12/2026): decide si una accion del buzon entra, a que estado lleva el caso
+y por que no, cuando no. Es logica pura: no lee la base, ni Drive, ni el SIC. Quien lo llama le da el caso, su estado y
+quien es quien; lo que el motor devuelve se guarda en la capa de prueba (o, el dia del original, en la de verdad).
+
+Plan con visto bueno de la direccion (planificacion/centro-de-mando/m2-plan.md, 01/12/2026) y el encargo
+(prompt-centro-mando-m2.md, secciones 2 y 3). Lo que no estaba escrito y se decidio aqui va en DECIDIDO, al final.
+
+LOS ESTADOS DE UN CASO EN M2 (aparte del estado del hallazgo, que sigue siendo del cierre)
+
+    abierto               nadie ha hecho nada todavia, o le devolvieron el caso al dueño
+    en_recuento           el dueño pidio un recuento a otra persona
+    justificacion         el dueño justifico; espera que otra persona lo apruebe
+    ajuste_visto_bueno    el dueño pidio el ajuste; espera el visto bueno del Encargado de Almacen
+    ajuste_segunda_firma  espera la segunda firma (pasa del tope, o el Encargado conto la linea)
+    ajuste_firmado        tiene sus firmas: espera «Ajustado en el SIC» con el numero del documento
+    en_investigacion      el Coordinador lo esta investigando
+    justificado · ajustado    terminados por M2 (el hallazgo lo cierra la revision cuando ya no se cumple)
+
+LAS ACCIONES Y QUIEN LAS HACE
+
+    recontar            dueño · a otra persona, nunca a quien conto la linea
+    justificar          dueño · con una causa
+    aprobar             el Coordinador (nivel 4); si justifico el, un Admin que no sea el
+    ajustar             dueño
+    visto_bueno         Encargado de Almacen (dueño de Inventario de ese almacen)
+    firmar              segunda firma: el titular; si el titular conto la linea, el alterno. Nunca quien conto, nunca el nivel 4
+    devolver            quien tenia que aprobar, dar el visto bueno o firmar · con motivo · el caso vuelve al dueño
+    ajustado_sic        quien registra en el SIC; si el conto la linea, su alterno · con el documento, que el cierre comprueba
+    investigar          el Coordinador
+    causa_encontrada    el Coordinador · el caso vuelve al dueño
+    perdida_confirmada  el Coordinador · pasa a ajuste, con sus firmas
+"""
+
+ESTADOS = ("abierto", "en_recuento", "justificacion", "ajuste_visto_bueno", "ajuste_segunda_firma", "ajuste_firmado",
+           "en_investigacion", "justificado", "ajustado")
+TERMINADOS = ("justificado", "ajustado")
+ACCIONES = ("recontar", "justificar", "aprobar", "ajustar", "visto_bueno", "firmar", "devolver", "ajustado_sic",
+            "investigar", "causa_encontrada", "perdida_confirmada")
+ADMINS = ("1", "2")              # los usuarios 1 y 2 son los Admin (encargo, seccion 2)
+DEL_DUENO = ("abierto", "en_recuento")
+
+TEXTO_ESTADO = {
+    "abierto": "Abierto", "en_recuento": "En recuento", "justificacion": "Justificación por aprobar",
+    "ajuste_visto_bueno": "Ajuste: espera el visto bueno", "ajuste_segunda_firma": "Ajuste: espera la segunda firma",
+    "ajuste_firmado": "Ajuste firmado: falta registrarlo en el SIC", "en_investigacion": "En investigación",
+    "justificado": "Justificado", "ajustado": "Ajustado en el SIC",
+}
+
+
+def _id(v):
+    """Un numero de usuario como lo escribe el WMS: texto, en mayusculas, sin espacios; 6.0 es «6»."""
+    if v is None:
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return str(v).strip().upper()
+
+
+def _txt(v):
+    return "" if v is None else str(v).strip()
+
+
+class Caso:
+    """
+    Lo que el motor necesita saber de un caso. `contaron`: los usuarios del WMS que contaron o recontaron sus lineas
+    (de los conteos del WMS). `monto`: su valor hoy, en RD$. `abierto`: si la revision de hoy todavia lo ve.
+    """
+
+    def __init__(self, caso, almacen="", dueno="", nivel4="", encargado="", firma_titular="", firma_alterno="",
+                 firma_desde=None, registra="", registra_alterno="", contaron=(), monto=0.0, abierto=True, en_espera=False):
+        self.caso = _txt(caso)
+        self.almacen = _id(almacen)
+        self.dueno, self.nivel4, self.encargado = _id(dueno), _id(nivel4), _id(encargado)
+        self.firma_titular, self.firma_alterno = _id(firma_titular), _id(firma_alterno)
+        self.firma_desde = firma_desde
+        self.registra, self.registra_alterno = _id(registra), _id(registra_alterno)
+        self.contaron = {_id(x) for x in contaron if _id(x)}
+        self.monto = abs(float(monto or 0))
+        self.abierto, self.en_espera = bool(abierto), bool(en_espera)
+
+
+class Estado:
+    """Donde esta un caso en M2. `justifico`: quien justifico (para que no se lo apruebe el mismo)."""
+
+    def __init__(self, estado="abierto", justifico="", valor_congelado=None, recuento_a=""):
+        self.estado = estado if estado in ESTADOS else "abierto"
+        self.justifico, self.recuento_a = _id(justifico), _id(recuento_a)
+        self.valor_congelado = valor_congelado
+
+    def copia(self, **cambios):
+        e = Estado(self.estado, self.justifico, self.valor_congelado, self.recuento_a)
+        for k, v in cambios.items():
+            setattr(e, k, v)
+        return e
+
+
+class Resultado:
+    """Lo que decide el motor. Rechazada: `motivo` dice por que y el estado no cambia."""
+
+    def __init__(self, aceptada, antes, despues, motivo="", detalle=""):
+        self.aceptada, self.antes, self.despues = aceptada, antes, despues
+        self.motivo, self.detalle = motivo, detalle
+
+    def __repr__(self):
+        return "<%s %s → %s %s>" % ("entra" if self.aceptada else "no entra", self.antes.estado, self.despues.estado,
+                                    self.motivo or self.detalle)
+
+
+def necesita_segunda_firma(c):
+    """El ajuste lleva segunda firma si pasa del tope del almacen, o si el Encargado de Almacen conto la linea."""
+    if c.encargado and c.encargado in c.contaron:
+        return True, "el Encargado de Almacén contó la línea"
+    if c.firma_desde is not None and c.monto >= float(c.firma_desde):
+        return True, "pasa del tope de RD$ %s" % format(float(c.firma_desde), ",.0f")
+    return False, ""
+
+
+def quien_firma(c):
+    """La segunda firma: el titular; si el titular conto la linea, el alterno."""
+    return c.firma_alterno if c.firma_titular and c.firma_titular in c.contaron else c.firma_titular
+
+
+def quien_registra(c):
+    """Quien registra «Ajustado en el SIC»: el de la configuracion; si el conto la linea, su alterno."""
+    return c.registra_alterno if c.registra and c.registra in c.contaron else c.registra
+
+
+def quien_aprueba(c, e):
+    """La justificacion la aprueba el Coordinador (nivel 4); si justifico el, un Admin (que no sea el)."""
+    if e.justifico and e.justifico == c.nivel4:
+        return tuple(a for a in ADMINS if a != e.justifico)
+    return (c.nivel4,) if c.nivel4 else ()
+
+
+def decidir(accion, usuario, datos, c, e, comprobar_documento=None):
+    """
+    Decide una accion. accion: una de ACCIONES; usuario: quien la hizo (numero del WMS); datos: {persona, causa, texto,
+    motivo, documento}; c: Caso; e: Estado; comprobar_documento(caso, documento) -> (bien, motivo): mira en el SIC que el
+    documento sea de ese producto, de ese almacen y por esa cantidad (solo lo pide «ajustado_sic»). Devuelve Resultado.
+    """
+    accion, usuario, datos = _txt(accion), _id(usuario), datos or {}
+    no = lambda motivo: Resultado(False, e, e, motivo)      # noqa: E731
+    if accion not in ACCIONES:
+        return no("No es una acción del Centro de mando.")
+    if not usuario:
+        return no("La acción no dice quién la hizo.")
+    if not c.abierto:
+        return no("El caso ya no está abierto: la revisión no lo encontró.")
+    if c.en_espera:
+        return no("Este caso espera una decisión de la Directiva.")
+    if e.estado in TERMINADOS:
+        return no("El caso ya se resolvió en el Centro de mando (%s)." % TEXTO_ESTADO[e.estado].lower())
+
+    def en(*estados):
+        return e.estado in estados
+
+    def solo(quien, papel):
+        if not quien:
+            return "Falta en «Quién responde» quién es %s de este almacén." % papel
+        if usuario not in (quien if isinstance(quien, tuple) else (quien,)):
+            return "Esta acción la hace %s, no tú." % papel
+        return ""
+
+    def mal_estado():
+        return no("El caso ya no está en ese paso: ahora está «%s»." % TEXTO_ESTADO[e.estado])
+
+    if accion in ("recontar", "justificar", "ajustar"):
+        if not en(*DEL_DUENO):
+            return mal_estado()
+        falta = solo(c.dueno, "el dueño del caso")
+        if falta:
+            return no(falta)
+        if accion == "recontar":
+            persona = _id(datos.get("persona"))
+            if not persona:
+                return no("Falta a quién se le pide el recuento.")
+            if persona in c.contaron:
+                return no("Esa persona contó la línea: el recuento lo hace otra.")
+            return Resultado(True, e, e.copia(estado="en_recuento", recuento_a=persona), detalle="a %s" % persona)
+        if accion == "justificar":
+            causa = _txt(datos.get("causa"))
+            if not causa:
+                return no("Falta la causa.")
+            return Resultado(True, e, e.copia(estado="justificacion", justifico=usuario), detalle=causa)
+        return Resultado(True, e, e.copia(estado="ajuste_visto_bueno"))
+
+    if accion == "aprobar":
+        if not en("justificacion"):
+            return mal_estado()
+        if usuario == e.justifico:
+            return no("Quien justifica no aprueba su propia justificación.")
+        falta = solo(quien_aprueba(c, e), "el Coordinador" if e.justifico != c.nivel4 else "un Admin")
+        return no(falta) if falta else Resultado(True, e, e.copia(estado="justificado"))
+
+    if accion == "visto_bueno":
+        if not en("ajuste_visto_bueno"):
+            return mal_estado()
+        falta = solo(c.encargado, "el Encargado de Almacén")
+        if falta:
+            return no(falta)
+        lleva, porque = necesita_segunda_firma(c)
+        if lleva:
+            return Resultado(True, e, e.copia(estado="ajuste_segunda_firma"), detalle="lleva segunda firma: " + porque)
+        return Resultado(True, e, e.copia(estado="ajuste_firmado", valor_congelado=round(c.monto, 2)), detalle="tu visto bueno basta")
+
+    if accion == "firmar":
+        if not en("ajuste_segunda_firma"):
+            return mal_estado()
+        if usuario in c.contaron:
+            return no("Nunca se firma el ajuste de una línea que uno contó o recontó.")
+        if usuario == c.nivel4:
+            return no("El Coordinador no firma ajustes.")
+        falta = solo(quien_firma(c), "la segunda firma")
+        return no(falta) if falta else Resultado(True, e, e.copia(estado="ajuste_firmado", valor_congelado=round(c.monto, 2)))
+
+    if accion == "devolver":
+        motivo = _txt(datos.get("motivo"))
+        if not motivo:
+            return no("Falta el motivo para devolverlo.")
+        quien = {"justificacion": (quien_aprueba(c, e), "quien aprueba la justificación"),
+                 "ajuste_visto_bueno": (c.encargado, "el Encargado de Almacén"),
+                 "ajuste_segunda_firma": (quien_firma(c), "la segunda firma")}.get(e.estado)
+        if not quien:
+            return mal_estado()
+        falta = solo(quien[0], quien[1])
+        return no(falta) if falta else Resultado(True, e, e.copia(estado="abierto", justifico=""), detalle=motivo)
+
+    if accion == "ajustado_sic":
+        if not en("ajuste_firmado"):
+            return mal_estado() if e.estado.startswith("ajuste") else no("El ajuste todavía no tiene sus firmas.")
+        falta = solo(quien_registra(c), "quien registra en el SIC")
+        if falta:
+            return no(falta)
+        documento = _txt(datos.get("documento"))
+        if not documento:
+            return no("Falta el número del documento del SIC.")
+        if comprobar_documento is None:
+            return no("Todavía no se puede comprobar el documento en el SIC.")
+        bien, motivo = comprobar_documento(c, documento)
+        return Resultado(True, e, e.copia(estado="ajustado"), detalle=documento) if bien else no(motivo)
+
+    # investigar, causa_encontrada, perdida_confirmada: el Coordinador
+    falta = solo(c.nivel4, "el Coordinador")
+    if falta:
+        return no(falta)
+    if accion == "investigar":
+        return Resultado(True, e, e.copia(estado="en_investigacion")) if en(*DEL_DUENO) else mal_estado()
+    if not en("en_investigacion"):
+        return mal_estado()
+    if accion == "causa_encontrada":
+        causa = _txt(datos.get("causa"))
+        return Resultado(True, e, e.copia(estado="abierto"), detalle=causa) if causa else no("Falta la causa que se encontró.")
+    return Resultado(True, e, e.copia(estado="ajuste_visto_bueno"), detalle="pérdida confirmada")
+
+
+DECIDIDO = """
+Lo que decidi al escribir el motor y no estaba escrito (va al informe para que la direccion lo confirme o lo cambie):
+1. El Encargado de Almacen del visto bueno es el dueño del area Inventario de ese almacen (en el 101 y el 102, el de su
+   empresa). La tabla de «Quien responde» no tiene un campo propio para el.
+2. El visto bueno del Encargado que conto la linea vale, pero el ajuste pasa a la segunda firma (decision del 01/12 para
+   el 202: «si el Encargado conto, va a la segunda firma»), en todos los almacenes.
+3. «Quien conto la linea» son los usuarios asignados a los conteos del caso y a sus recuentos (UsuarioAsignado del WMS).
+4. Devolver deja el caso «abierto» con el dueño, y borra quien justifico.
+5. Investigar, causa encontrada y perdida confirmada: solo el Coordinador del almacen. «Tomarlo» y «devolver con plazo»
+   van con la escalera (bloque 3).
+6. Una accion sobre un caso que ya no esta abierto, que espera politica o que M2 ya termino, no entra: dice por que.
+7. Sin la comprobacion del documento en el SIC, «Ajustado en el SIC» no entra (no se da por bueno sin mirarlo).
+"""
