@@ -8,6 +8,11 @@
    aquí: llegan del servidor, y solo a quien le tocan.
    Lo que todavía no funciona no se dibuja como botón apagado: una
    línea dice en qué etapa llega.
+
+   M2 «Actuar», bloque 1 (02/12/2026): «Quién responde». Solo el
+   Admin, en «Repartir»: quién es el dueño de cada área en cada
+   almacén, la escalera, la segunda firma y qué usuario del SIC es
+   cada persona. Las personas van por su número: sin nombres.
    =========================================================== */
 const VistaMando = (function () {
   let R = null;            // lo último que contestó mandoPortada
@@ -18,6 +23,8 @@ const VistaMando = (function () {
   let tiempos = null;      // cuánto tardó en abrir (solo se le enseña al Admin)
   let mant = { abierto: false, cargador: null, falla: false, cifras: '' };   // «Mantenimiento» (solo el Admin): cerrada; al abrirla se consulta el cargador
   let aperturas = [];      // cuánto tardó cada portada que abrió el Admin en esta sesión (las últimas 12): van con las cifras para el cotejo
+  // «Quién responde» (solo el Admin, en «Repartir»): cerrada; al abrirla se le piden las tres tablas al servidor.
+  let resp = { abierto: false, datos: null, falla: '', almacen: '', nota: '', error: '' };
 
   const NIVELES = ['Operarios', 'Asistente', 'Encargado de Almacén', 'Coordinador', 'Encargado de Sucursal', 'Directiva'];
   const NOMBRE = { repartir: 'Admin · Repartir', encargado: '3 · Encargado de Almacén', coordinador: '4 · Coordinador', sucursal: '5 · Encargado de Sucursal', directiva: '6 · Directiva' };
@@ -27,7 +34,7 @@ const VistaMando = (function () {
     coordinador: 'Todavía no: las investigaciones y los casos que te suben por vencidos llegan en la etapa M2; las muestras de casos cerrados, en la M4.',
     sucursal: 'Todavía no: las firmas y los casos que te suben por vencidos llegan en la etapa M2.',
     directiva: 'Todavía no: decidir y firmar desde aquí llega en las etapas M2 y M4.',
-    repartir: 'Todavía no: poner dueños, asignar en bloque y repartir la tanda del rezago llegan en la etapa M2.'
+    repartir: 'Los dueños se ponen en «Quién responde», aquí abajo. Todavía no: mover un caso de dueño, asignar en bloque y repartir la tanda del rezago llegan en los bloques siguientes de la etapa M2.'
   };
   const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -349,14 +356,103 @@ const VistaMando = (function () {
       '<span class="md-chico md-mut">Solo para el Admin · el cargador del cierre. No toca ningún caso.</span></summary>' + dentro + '</details>';
   }
 
+  // ── «Quién responde» (M2, bloque 1; 02/12/2026) ─────────────────────────
+  // Solo el Admin, en «Repartir», cerrada. Al abrirla se piden las tres tablas (mandoTablas). Cada cambio se guarda solo
+  // (mandoTablaGuardar) y vuelve con las tablas como quedaron. Las personas van por su número: aquí no hay nombres.
+  const CAMPOS_ALMACEN = [
+    ['Nivel4', 'Nivel 4 · Coordinador de Operaciones', 'Recibe lo vencido. No firma ajustes.'],
+    ['Nivel5', 'Nivel 5 · Encargado de Sucursal', 'Vacío: la escalera se lo salta.'],
+    ['FirmaTitular', 'Segunda firma · titular', ''], ['FirmaAlterno', 'Segunda firma · alterno', ''],
+    ['RegistraSIC', 'Registra «Ajustado en el SIC»', ''], ['RegistraSICAlterno', 'Registra «Ajustado en el SIC» · alterno', '']];
+  const mismo = (a, b) => String(a === null || a === undefined ? '' : a).trim().toUpperCase() === String(b === null || b === undefined ? '' : b).trim().toUpperCase();
+  const enLista = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]);
+  const datosDe = (d) => Object.keys(d).map((k) => ' data-' + k + '="' + esc(d[k]) + '"').join('');
+  function filaDe(lista, llave) { return (lista || []).find((r) => Object.keys(llave).every((k) => mismo(r[k], llave[k]))) || null; }
+  /** Las personas, en orden: primero las de número, de menor a mayor; después las que llevan letras. */
+  function porNumero(a, b) {
+    const x = Number(a.id), y = Number(b.id);
+    return ((isNaN(x) ? 1 : 0) - (isNaN(y) ? 1 : 0)) || (isNaN(x) ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : x - y);
+  }
+  /** Un desplegable de personas: su número y su nivel. `marcas`: los atributos con que viaja el cambio. */
+  function eligePersona(valor, etiqueta, marcas) {
+    const v = String(valor === null || valor === undefined ? '' : valor), activos = resp.datos.usuarios.filter((u) => u.activo).sort(porNumero);
+    const esta = !v || activos.some((u) => mismo(u.id, v));
+    return '<select class="md-campo md-quien md-num" aria-label="' + esc(etiqueta) + '"' + marcas + '><option value="">—</option>' +
+      (esta ? '' : '<option value="' + esc(v) + '" selected>' + esc(v) + ' · ya no está activo</option>') +
+      activos.map((u) => '<option value="' + esc(u.id) + '"' + (v && mismo(u.id, v) ? ' selected' : '') + '>' + esc(u.id) + ' · ' + (u.nivel ? 'nivel ' + u.nivel : 'sin nivel') + '</option>').join('') + '</select>';
+  }
+  function respCuerpo(T) {
+    const alm = T.almacenes.indexOf(resp.almacen) >= 0 ? resp.almacen : T.almacenes[0], cfg = filaDe(T.config, { AlmacenID: alm }) || {};
+    const d = new Date(), hoy = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    const cambio = (x) => ' data-md="resp"' + datosDe(x);
+    const titulo = (t, sub) => '<p class="md-resp-h">' + esc(t) + (sub ? ' <span>' + esc(sub) + '</span>' : '') + '</p>';
+    const voz = resp.error ? '<div class="md-fila" role="alert"><span class="md-resp-ojo">' + esc(resp.error) + '</span></div>'
+      : resp.nota ? '<div class="md-fila" role="status"><span class="md-chico" style="color:var(--verde);font-weight:600">' + esc(resp.nota) + '</span></div>' : '';
+    const avisos = T.avisos.length ? '<div class="md-fila" style="display:block" data-md-avisos="' + T.avisos.length + '"><p class="md-resp-ojo" style="margin:0">' + plural(T.avisos.length, 'aviso', 'avisos') + ' · no impiden guardar</p>' +
+      T.avisos.map((a) => '<p style="margin:6px 0 0;font-size:14px">' + esc(a.texto) + '</p>').join('') + '</div>' : '';
+    const almacenes = '<div class="md-fila"><span class="md-chico md-mut">Almacén</span>' + T.almacenes.map((a) => '<button type="button" class="md-btn' + (a === alm ? ' on' : '') +
+      '" data-md="resp-alm" data-k="' + esc(a) + '" aria-pressed="' + (a === alm) + '">' + esc(a) + '</button>').join('') + '</div>';
+    const areas = T.areasConocidas.map((a) => {
+      const r = filaDe(T.areas, { Area: a, AlmacenID: alm }) || {};
+      const uno = (campo, texto) => '<label><span>' + esc(texto) + '</span>' + eligePersona(r[campo], texto + ' de ' + a + ' del ' + alm, cambio({ t: 'areas', c: campo, area: a, alm: alm })) + '</label>';
+      // El segundo dueño es el de la compra que entró al SIC sin recepción en el WMS, o antes de ella: solo en Logística.
+      return '<div class="md-resp-f"><b>' + esc(a) + '</b>' + uno('Dueno', 'Dueño') + (a === 'Logística' || r.DuenoSinRecepcion ? uno('DuenoSinRecepcion', 'Compra sin recepción') : '') +
+        uno('Seguimiento', 'Seguimiento') + '</div>';
+    }).join('');
+    const config = CAMPOS_ALMACEN.map((c) => '<label class="md-resp-c"><span>' + esc(c[1]) + (c[2] ? '<small>' + esc(c[2]) + '</small>' : '') + '</span>' +
+      eligePersona(cfg[c[0]], c[1] + ' del ' + alm, cambio({ t: 'config', c: c[0], alm: alm })) + '</label>').join('') +
+      '<label class="md-resp-c"><span>Segunda firma · desde RD$<small>Un ajuste de más de este monto pide la segunda firma.</small></span>' +
+      '<input class="md-campo md-num" type="number" min="0" step="1" inputmode="numeric" style="width:140px" aria-label="Segunda firma del ' + esc(alm) + ', desde RD$"' +
+      cambio({ t: 'config', c: 'FirmaDesde', alm: alm }) + ' value="' + esc(cfg.FirmaDesde === undefined || cfg.FirmaDesde === null ? '' : cfg.FirmaDesde) + '"></label>';
+    const sic = T.sic.slice().sort((a, b) => porNumero({ id: a.UsuarioID }, { id: b.UsuarioID }) || (a.Empresa < b.Empresa ? -1 : a.Empresa > b.Empresa ? 1 : 0) || (Number(a.UsuarioSIC) - Number(b.UsuarioSIC))).map((r) => {
+      const fin = !!r.Hasta && r.Hasta < hoy;      // ya dejó de serlo: la fila se queda, con su fecha de fin
+      return '<div class="md-resp-f' + (fin ? ' md-mut' : '') + '"><b class="md-num">Usuario ' + esc(r.UsuarioID) + '</b><span class="md-num" style="flex:1 1 150px;font-size:14px">' + esc(r.Empresa) + ' · usuario ' + esc(r.UsuarioSIC) +
+        ' del SIC' + (fin ? ' · ya no' : '') + '</span><label><span>Hasta</span><input class="md-campo" type="date" aria-label="Hasta cuándo el usuario ' + esc(r.UsuarioID) + ' es el ' + esc(r.UsuarioSIC) + ' del SIC de ' + esc(r.Empresa) + '"' +
+        cambio({ t: 'sic', c: 'Hasta', u: r.UsuarioID, emp: r.Empresa, sic: r.UsuarioSIC }) + ' value="' + esc(r.Hasta) + '"></label></div>';
+    }).join('') || '<div class="md-fila md-mut">Nadie cruzado todavía.</div>';
+    const cruzar = '<div class="md-resp-f"><b>Cruzar a alguien</b><label><span>Usuario del WMS</span>' + eligePersona('', 'Usuario del WMS que se cruza', ' data-md-sic="u"') + '</label>' +
+      '<label><span>Empresa</span><select class="md-campo" aria-label="Empresa del SIC" data-md-sic="emp">' + T.empresas.map((e) => '<option value="' + esc(e) + '">' + esc(e) + '</option>').join('') + '</select></label>' +
+      '<label><span>Usuario del SIC</span><input class="md-campo md-num" type="number" min="1" step="1" inputmode="numeric" style="width:110px" aria-label="Número del usuario en el SIC" data-md-sic="n"></label>' +
+      '<button type="button" class="md-btn" data-md="resp-cruzar">Cruzar</button></div>';
+    const vistos = abierto.cambios ? T.cambios : T.cambios.slice(0, 5);
+    const cambios = T.cambios.length ? vistos.map((x) => '<div class="md-fila simple"><span style="font-size:14px">' + esc(x.campo) + '<br><span class="md-chico md-mut md-num">' + esc(fechaCorta(x.fecha) + ', ' + hora12(x.fecha)) +
+        ' · usuario ' + esc(x.quien) + '</span></span><span class="md-chico md-num" style="text-align:right">' + esc(x.antes || 'vacío') + ' → ' + esc(x.despues || 'vacío') + '</span></div>').join('') +
+        (T.cambios.length > 5 ? '<div class="md-fila"><button type="button" class="md-enlace" data-md="abrir" data-k="cambios">' + (abierto.cambios ? 'Ver solo los últimos 5' : 'Ver los ' + T.cambios.length) + '</button></div>' : '')
+      : '<div class="md-fila md-mut">Ninguno.</div>';
+    // Cómo va el camino al cierre: el reloj saca la tabla cuando cambió, y el cierre la usa en su revisión siguiente.
+    const k = T.cierre || {}, cuando = (t) => 'el ' + fechaCorta(t) + ' a las ' + hora12(t);
+    const camino = (k.falla ? 'La tabla no pudo salir para el cierre (' + k.falla + '). Se vuelve a intentar en la próxima vuelta del reloj.'
+      : k.pendiente ? 'Hay cambios que todavía no salen para el cierre: salen solos en la próxima vuelta del reloj (cada 5 minutos).'
+      : k.enviado ? 'La tabla salió para el cierre ' + cuando(k.enviado) + '.' : 'La tabla sale para el cierre con el primer cambio.') +
+      (k.usada ? ' La última revisión cargada usó la tabla que salió ' + cuando(k.usada) + '.' : ' La última revisión cargada todavía no trae dueños.') +
+      (k.registro === 'sin_sic' ? ' En esa revisión el SIC no contestó a tiempo: las compras quedaron con el dueño de su regla, sin mirar quién registró la entrada.' : '') +
+      (k.origen === 'prueba' ? ' Este WMS es de prueba: lo que se hace aquí viaja marcado como prueba.' : '');
+    return '<fieldset class="md-resp" data-md-campos="1">' + voz + avisos + almacenes + titulo('Dueños del ' + alm, 'por área') + areas + titulo('Escalera y firmas del ' + alm) + config +
+      titulo('Usuarios del SIC', 'qué usuario del SIC es cada persona, por empresa') + sic + cruzar +
+      titulo('Cambios de los últimos ' + (T.dias || 7) + ' días', 'van en el resumen semanal de la Directiva') + cambios + '<p class="md-pie" style="padding-top:12px">' + esc(camino) + '</p></fieldset>';
+  }
+  function quienResponde() {
+    if (!R || !R.ok || !R.admin || R.portada !== 'repartir') return '';
+    let dentro = '';
+    if (resp.abierto) {
+      dentro = resp.datos ? respCuerpo(resp.datos)
+        : '<div class="md-fila md-mut">' + (resp.falla ? esc(resp.falla) + ' Cierra esta sección y vuelve a abrirla.' : '<i class="fa-solid fa-spinner fa-spin"></i> Leyendo la tabla…') + '</div>';
+    }
+    return '<details class="md-quienes" data-md-resp="1"' + (resp.abierto ? ' open' : '') + '><summary><b>Quién responde</b>' +
+      '<span class="md-chico md-mut">Solo para el Admin · dueños, escalera, segunda firma y usuarios del SIC</span></summary>' + dentro + '</details>';
+  }
+
   function portadaRepartir() {
     const k = R.cuenta, eds = R.edificios, mv = R.movimiento, tope = Math.max.apply(null, mv.dias.map((x) => Math.max(x.nacen, x.cierran)).concat([1]));
     const cuadro = '<div class="md-h md-pri">Área</div>' + eds.map((e) => '<div class="md-h">' + esc(e.nombre) + ' <span class="md-num">· ' + entero((R.porEdificio[e.id] || {}).casos || 0) + '</span></div>').join('') +
       R.areas.map((a) => '<div class="md-pri"><b>' + esc(a) + '</b></div>' + eds.map((e) => {
         const c = R.celdas[a + '|' + e.id], ed = '<span class="md-ed">' + esc(e.nombre) + '</span>';   // el almacén en cada celda: solo se ve cuando el cuadro se apila
         if (!c) return '<div class="md-vi">' + ed + '—</div>';
+        // El dueño de cada caso lo pone el cierre con la tabla de «Quién responde»: aquí va quiénes son, por su número.
+        const quienes = c.duenos || [], faltan = c.casos - c.con_dueno;
+        const du = quienes.length ? (quienes.length === 1 ? 'Dueño: ' : 'Dueños: ') + enLista(quienes) + (faltan > 0 ? ' · ' + entero(faltan) + ' sin dueño' : '') : (c.con_dueno ? 'Con dueño' : 'Sin dueño');
         return '<div>' + ed + '<div class="md-c md-num">' + entero(c.casos) + ' <small>' + (c.casos === 1 ? 'caso' : 'casos') + '</small></div><div class="md-vi md-num">' + (c.rezago ? entero(c.rezago) + ' de rezago · ' : '') +
-          (c.dias ? 'el más viejo: ' + plural(c.dias, 'día hábil', 'días hábiles') : 'de hoy') + '</div><span class="md-du' + (c.con_dueno ? ' con' : '') + '">' + (c.con_dueno ? 'Con dueño' : 'Sin dueño') + '</span></div>';
+          (c.dias ? 'el más viejo: ' + plural(c.dias, 'día hábil', 'días hábiles') : 'de hoy') + '</div><span class="md-du md-num' + (c.con_dueno && faltan <= 0 ? ' con' : '') + '">' + esc(du) + '</span></div>';
       }).join('')).join('');
     const dias = mv.dias.map((x) => '<div class="md-d"><div class="md-par"><i class="a" style="height:' + Math.round(x.nacen / tope * 78) + 'px" title="Nacen ' + x.nacen + '"></i><i class="b" style="height:' +
       Math.round(x.cierran / tope * 78) + 'px" title="Se cierran ' + x.cierran + '"></i></div><small class="md-num">' + (partes(x.dia) || [0, 0, ''])[2] + '</small></div>').join('');
@@ -416,7 +512,44 @@ const VistaMando = (function () {
       (R.admin ? ' Abre «Mantenimiento», aquí abajo, y pulsa «Cargar ahora».' : '') + '</span></div>';
     else if (R.sinEdificio) h += '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>Tu usuario no tiene ningún almacén: pide que te lo pongan en «Usuarios y roles».</span></div>';
     else h += bandaViejo() + (R.dato && R.dato.falla ? '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>El último archivo no se cargó: ' + esc(R.dato.falla) + '. Se enseña lo último bueno.</span></div>' : '') + PORTADAS[R.portada]();
-    c.innerHTML = h + mantenimiento();
+    c.innerHTML = h + quienResponde() + mantenimiento();
+  }
+
+  /** Al abrir «Quién responde»: las tres tablas, los avisos y los cambios de la semana. Solo contesta si la sesión es del Admin. */
+  async function consultarResp() {
+    resp.falla = '';
+    try {
+      const r = await runGoogleScript('mandoTablas');
+      resp.datos = (r && r.ok) ? r : null;
+      if (!resp.datos) resp.falla = 'No se pudo leer la tabla.';
+    } catch (err) { resp.datos = null; resp.falla = String((err && err.message) || 'No se pudo leer la tabla.'); }
+    if (resp.abierto && R) pintar();
+  }
+
+  /** El cambio que pide un campo de «Quién responde»: tabla, llave, dato, valor nuevo y lo que la pantalla tenía. */
+  function cambioDe(el) {
+    const x = el.dataset, T = resp.datos || {};
+    const llave = x.t === 'areas' ? { Area: x.area, AlmacenID: x.alm } : x.t === 'config' ? { AlmacenID: x.alm } : { UsuarioID: x.u, Empresa: x.emp, UsuarioSIC: x.sic };
+    const fila = filaDe(T[x.t], llave), antes = fila ? fila[x.c] : '';
+    return { tabla: x.t, llave: llave, campo: x.c, valor: el.value, antes: antes === undefined || antes === null ? '' : antes };
+  }
+
+  /** Guarda un cambio de «Quién responde». Mientras viaja no se puede tocar nada más; vuelve con las tablas como quedaron. */
+  async function guardarResp(d) {
+    const c = $('mando-cuerpo'), campos = c && c.querySelector('fieldset[data-md-campos]');
+    if (campos) campos.disabled = true;
+    resp.nota = ''; resp.error = '';
+    try {
+      const r = await runGoogleScript('mandoTablaGuardar', d);
+      if (r && r.areas) resp.datos = r;
+      if (r && r.ok) resp.nota = r.guardado ? 'Guardado.' : '';
+      else resp.error = (r && r.error) || 'No se guardó. Intenta de nuevo.';
+    } catch (err) {
+      // A quien no es el Admin el servidor lo rechaza: se dice aquí y queda en la consola.
+      resp.error = 'El servidor lo rechazó: ' + String((err && err.message) || err);
+      if (typeof console !== 'undefined' && console.warn) console.warn('[Centro de mando] ' + resp.error);
+    }
+    pintar();
   }
 
   /** Al abrir «Mantenimiento»: cómo está el cargador. Solo contesta si la sesión es del Admin. */
@@ -488,6 +621,7 @@ const VistaMando = (function () {
 
   function limpiar() {
     pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null; mant = { abierto: false, cargador: null, falla: false, cifras: '' }; aperturas = [];
+    resp = { abierto: false, datos: null, falla: '', almacen: '', nota: '', error: '' };
     const c = $('mando-cuerpo');
     if (c) c.innerHTML = '';
   }
@@ -516,16 +650,32 @@ const VistaMando = (function () {
         try { bien = document.execCommand('copy'); } catch (err) { bien = false; }
         if (aviso) aviso.textContent = bien ? 'Copiado.' : 'Ya está seleccionado: cópialo con Ctrl+C.';
       }
+      else if (a === 'resp-alm') { resp.almacen = k; resp.nota = ''; resp.error = ''; pintar(); }
+      else if (a === 'resp-cruzar') {
+        // Cruzar a una persona con su usuario del SIC: nace la fila, vigente (sin fecha de fin).
+        const v = (n) => { const x = c.querySelector('[data-md-sic="' + n + '"]'); return x ? String(x.value).trim() : ''; };
+        if (!v('u') || !v('n')) { resp.nota = ''; resp.error = 'Para cruzar a alguien hacen falta su usuario del WMS y su número de usuario en el SIC.'; pintar(); return; }
+        guardarResp({ tabla: 'sic', llave: { UsuarioID: v('u'), Empresa: v('emp'), UsuarioSIC: v('n') }, campo: 'Hasta', valor: '' });
+      }
     });
     c.addEventListener('change', (ev) => {
       const el = ev.target;
       if (el.getAttribute && el.getAttribute('data-md') === 'edificio') { abierto = {}; cargar(undefined, el.value); }
+      else if (el.getAttribute && el.getAttribute('data-md') === 'resp') guardarResp(cambioDe(el));      // cada campo de «Quién responde» se guarda al cambiarlo
     });
     // «Mantenimiento» se abre y se cierra sola (es un <details>). «toggle» no sube por el árbol: se escucha en la bajada.
     // Cada vez que se pinta, la sección nace como estaba; ese «toggle» no cambia nada y se deja pasar.
     c.addEventListener('toggle', (ev) => {
       const el = ev.target;
-      if (!el.getAttribute || !el.getAttribute('data-md-mant') || el.open === mant.abierto) return;
+      if (!el.getAttribute) return;
+      if (el.getAttribute('data-md-resp')) {
+        // «Quién responde» hace lo mismo: cada vez que se abre, vuelve a pedir las tablas (pueden haber cambiado).
+        if (el.open === resp.abierto) return;
+        resp.abierto = el.open; resp.nota = ''; resp.error = '';
+        if (resp.abierto) { pintar(); consultarResp(); }
+        return;
+      }
+      if (!el.getAttribute('data-md-mant') || el.open === mant.abierto) return;
       mant.abierto = el.open;
       if (mant.abierto) { pintar(); consultarCargador(); }
     }, true);

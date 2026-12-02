@@ -97,7 +97,7 @@ function paginaDe(s, p, o) {
     'const ESTADO = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'estado') : null) + ';\n' +
     'const CIFRAS = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'cifras') : null) + ';\n' +
     'RESPUESTAS.mandoAdmin = function (tok, accion, confirma) { window.__admin = (window.__admin || []).concat([String(accion) + (confirma ? ":" + confirma : "")]); if (accion === "estado") return ESTADO; if (accion === "cifras") return CIFRAS; if (accion === "eco") return ESTADO ? { ok: true, texto: "", ms: 4, pasos: { cache: 1, leer: 2 } } : null; ' +
-    'return { ok: true, texto: "En la página local no hay cargador.", cargador: ESTADO && ESTADO.cargador }; };';
+    'return { ok: true, texto: "En la página local no hay cargador.", cargador: ESTADO && ESTADO.cargador }; };\n' + (o.extra || '');
   // El Admin no cae en el Centro de mando al entrar: lo abre con su botón (que aparece cuando el servidor contesta que es Admin).
   const arranque = o.arranque || (admin ? 'await new Promise(function (r) { setTimeout(r, 350); }); document.getElementById("nav-mando").click();' : '');
   return pagina({ usuario: s.usuario(p), respuestas: { usuariosAdmPuedo: admin }, arranque, reposo: 900 }, { extra });
@@ -377,6 +377,122 @@ const MIRAR = `(function () {
       const mm = await edge.evaluar(MIRAR);
       prueba('admin: con las cifras a la vista, la página no se desplaza de lado', mm.desborde <= 0 && !mm.fuera.length, JSON.stringify([mm.desborde, mm.fuera]));
       await foto(FOTO.repartir + '_cifras', 1440);
+    }
+
+    console.log('== El Admin: «Quién responde» (M2, bloque 1)');
+    {
+      // Otro servidor, para no tocar el de las demás comprobaciones. La tabla es de mentira, hecha para que salgan los cuatro avisos.
+      const sq = servidor(texto, datos.revision.hora_ms + 12 * MIN);
+      const poner = (tabla, llave, campo, valor, antes) => sq.pedir('mandoTablaGuardar', 't1', { tabla, llave, campo, valor, antes });
+      const A203 = (a) => ({ Area: a, AlmacenID: '203' }), C203 = { AlmacenID: '203' };
+      const base = [poner('areas', A203('Inventario'), 'Dueno', '30'), poner('areas', A203('Despacho'), 'Dueno', '10'), poner('areas', A203('Saldos'), 'Dueno', '40'),
+        poner('config', C203, 'Nivel4', '40'), poner('config', C203, 'Nivel5', '50'), poner('config', C203, 'FirmaTitular', '50'), poner('config', C203, 'FirmaAlterno', '30'),
+        poner('config', C203, 'FirmaDesde', 5000), poner('sic', { UsuarioID: '30', Empresa: 'OPT', UsuarioSIC: '27' }, 'Hasta', ''), poner('sic', { UsuarioID: '50', Empresa: 'OPT', UsuarioSIC: '27' }, 'Hasta', '')];
+      const T0 = sq.pedir('mandoTablas', 't1');
+      prueba('el servidor de verdad guarda la tabla de mentira, y con ella salen los cuatro avisos', base.every((r) => r && r.ok === true) && T0.avisos.map((a) => a.tipo).sort().join(',') === 'dueno,escalera,firma,sic',
+        JSON.stringify([base.filter((r) => !r || !r.ok).map((r) => r && r.error), T0.avisos.map((a) => a.tipo)]));
+      // Lo que la página va a pedir, contestado de antemano por el servidor de verdad y en el mismo orden.
+      const PEDIDOS = [{ tabla: 'areas', llave: A203('Almacén'), campo: 'Dueno', valor: '30', antes: '' },
+        { tabla: 'config', llave: C203, campo: 'FirmaTitular', valor: '40', antes: '50' },
+        { tabla: 'sic', llave: { UsuarioID: '60', Empresa: 'DPE', UsuarioSIC: '33' }, campo: 'Hasta', valor: '' }];
+      const llaveDe = (d) => JSON.stringify([d.tabla, d.llave, d.campo, String(d.valor)]), GUARDAR = {};
+      PEDIDOS.forEach((d) => { GUARDAR[llaveDe(d)] = sq.pedir('mandoTablaGuardar', 't1', d); });
+      prueba('el servidor de verdad: guarda un dueño, rechaza al nivel 4 como segunda firma y cruza a alguien con el SIC', GUARDAR[llaveDe(PEDIDOS[0])].guardado === true &&
+        GUARDAR[llaveDe(PEDIDOS[1])].ok === false && /nivel 4/i.test(GUARDAR[llaveDe(PEDIDOS[1])].error) && GUARDAR[llaveDe(PEDIDOS[2])].guardado === true, JSON.stringify(PEDIDOS.map((d) => GUARDAR[llaveDe(d)].error || 'ok')));
+      const rechazo = (tok, nombre, d) => { try { sq.gas.ctx[nombre](tok, d); return ''; } catch (e) { return e.message; } };
+      prueba('el servidor de verdad rechaza a quien no es Admin (y a quien no trae sesión), para leer y para guardar', ['t30', 't40', 't60'].every((t) => rechazo(t, 'mandoTablas') === 'No tienes permiso para esto.' &&
+        rechazo(t, 'mandoTablaGuardar', PEDIDOS[0]) === 'No tienes permiso para esto.') && /sesión venció/.test(rechazo('zzz', 'mandoTablas')) && /sesión venció/.test(rechazo('', 'mandoTablaGuardar', PEDIDOS[0])));
+      const filasAud = sq.gas.hojas.get('WMS_Auditoria').v.slice(1);
+      prueba('cada cambio dejó su fila en WMS_Auditoria (' + filasAud.length + '), con quién, qué, antes y después', filasAud.length === base.length + 2 && filasAud.every((f) => String(f[1]) === '1' && /^mando_(areas|config|sic)$/.test(f[2]) && String(f[5]).length > 5) &&
+        filasAud.some((f) => f[5] === 'Dueño · Almacén del 203' && String(f[6]) === '' && String(f[7]) === '30'), JSON.stringify(filasAud.slice(-2).map((f) => [f[2], f[5], f[6], f[7]])));
+      const extra = 'const TABLAS = ' + JSON.stringify(T0) + ';\nconst GUARDAR = ' + JSON.stringify(GUARDAR) + ';\n' +
+        'RESPUESTAS.mandoTablas = function (tok) { window.__tablas = (window.__tablas || 0) + 1; return window.__tablasAhora || TABLAS; };\n' +
+        'RESPUESTAS.mandoTablaGuardar = function (tok, d) { window.__guardados = (window.__guardados || []).concat([d]); const k = JSON.stringify([d.tabla, d.llave, d.campo, String(d.valor)]); ' +
+        'const r = k in GUARDAR ? GUARDAR[k] : { ok: false, error: "Página local: ese cambio no está preparado." }; if (r.areas) window.__tablasAhora = r; return r; };';
+      const QR = '(function () { var c = document.getElementById("mando-cuerpo"), d = c.querySelector("details.md-quienes"), m = c.querySelector("details.md-mant"); if (!d) return null; ' +
+        'var val = function (sel) { var x = d.querySelector(sel); return x ? x.value : null; }; var av = d.querySelector("[data-md-avisos]"); ' +
+        'return { abierta: d.open, antesDeMant: !!m && d.nextElementSibling === m, tablas: window.__tablas || 0, guardados: window.__guardados || [], avisos: av ? Number(av.getAttribute("data-md-avisos")) : 0, ' +
+        'almacenes: Array.prototype.map.call(d.querySelectorAll("[data-md=resp-alm]"), function (b) { return b.getAttribute("data-k") + (b.classList.contains("on") ? "*" : ""); }).join(","), ' +
+        'inventario: val("select[data-t=areas][data-c=Dueno][data-area=Inventario]"), almacen: val("select[data-t=areas][data-c=Dueno][data-area=Almacén]"), titular: val("select[data-t=config][data-c=FirmaTitular]"), ' +
+        'desde: val("input[data-t=config][data-c=FirmaDesde]"), apagado: !!(d.querySelector("fieldset[data-md-campos]") || {}).disabled, voz: (d.querySelector("[role=alert], [role=status]") || { textContent: "" }).textContent, texto: d.innerText }; })()';
+      const cambiar = async (sel, valor) => {
+        await edge.evaluar('(function () { var x = document.querySelector("#mando-cuerpo details.md-quienes " + ' + JSON.stringify(sel) + '); x.value = ' + JSON.stringify(valor) + '; x.dispatchEvent(new Event("change", { bubbles: true })); return true; })()');
+        await espera(350);
+        return edge.evaluar(QR);
+      };
+      desde = edge.consola.length;
+      m = await abrir('admin_resp', paginaDe(sq, admin, { extra }), 1440, 900);
+      let q = await edge.evaluar(QR);
+      prueba('admin: «Quién responde» está en «Repartir», cerrada, antes de «Mantenimiento», y al entrar no se le pide nada al servidor', !!q && !q.abierta && q.antesDeMant && q.tablas === 0 &&
+        /Quién responde\s*Solo para el Admin/.test(m.texto) && !/Dueños del|Escalera y firmas|Usuarios del SIC/.test(m.texto) && m.botones.every((b) => b === 'ver') && m.enlaces === 0 && m.seleccion.length === 0, JSON.stringify(q && [q.abierta, q.antesDeMant, q.tablas]));
+      await clic('#mando-cuerpo details.md-quienes > summary');
+      await espera(450);
+      q = await edge.evaluar(QR);
+      prueba('admin: al abrirla pide las tablas una sola vez y enseña los cuatro avisos, que no impiden guardar', q.abierta && q.tablas === 1 && q.avisos === 4 && /4 avisos · no impiden guardar/.test(q.texto) &&
+        /no tiene portada en el Centro de mando/.test(q.texto) && /dos veces en la escalera/.test(q.texto) && /firmaría dos veces el mismo ajuste/.test(q.texto) && /cruzado con más de una persona/.test(q.texto), JSON.stringify([q.tablas, q.avisos]));
+      prueba('admin: un almacén a la vez (empieza en el 101) y las cuatro partes: dueños, escalera y firmas, usuarios del SIC y cambios de la semana', q.almacenes === '101*,102,202,203' && /Dueños del 101/.test(q.texto) &&
+        /Escalera y firmas del 101/.test(q.texto) && /Usuarios del SIC/.test(q.texto) && /Cambios de los últimos 7 días/.test(q.texto) && /Este WMS es de prueba/.test(q.texto), q.almacenes);
+      await clic('#mando-cuerpo [data-md="resp-alm"][data-k="203"]');
+      await espera(250);
+      q = await edge.evaluar(QR);
+      prueba('admin: al tocar el 203 salen sus dueños y su escalera, sin volver a preguntarle al servidor', q.almacenes === '101,102,202,203*' && /Dueños del 203/.test(q.texto) && q.inventario === '30' && q.almacen === '' &&
+        q.titular === '50' && q.desde === '5000' && q.tablas === 1 && /Usuario 30\s*OPT · usuario 27 del SIC/.test(q.texto), JSON.stringify([q.almacenes, q.inventario, q.almacen, q.titular, q.desde, q.tablas]));
+      await foto('m2_b1_quien_responde', 1440);
+      q = await cambiar('select[data-t=areas][data-c=Dueno][data-area=Almacén]', '30');
+      prueba('admin: poner un dueño se guarda solo; viaja con lo que la pantalla tenía antes y vuelve «Guardado.»', q.guardados.length === 1 && JSON.stringify(q.guardados[0]) === JSON.stringify(PEDIDOS[0]) && q.voz === 'Guardado.' &&
+        q.almacen === '30' && !q.apagado && /Dueño · Almacén del 203/.test(q.texto), JSON.stringify([q.guardados, q.voz, q.almacen]));
+      q = await cambiar('select[data-t=config][data-c=FirmaTitular]', '40');
+      prueba('admin: si el servidor no lo acepta (el nivel 4 no firma), lo dice y el campo vuelve a como estaba', q.guardados.length === 2 && JSON.stringify(q.guardados[1]) === JSON.stringify(PEDIDOS[1]) && /nivel 4/i.test(q.voz) &&
+        q.titular === '50' && !/Guardado\./.test(q.voz), JSON.stringify([q.voz, q.titular]));
+      await clic('#mando-cuerpo [data-md="resp-cruzar"]');
+      await espera(250);
+      q = await edge.evaluar(QR);
+      prueba('admin: «Cruzar» sin datos no le pide nada al servidor y dice qué falta', q.guardados.length === 2 && /hacen falta su usuario del WMS y su número de usuario en el SIC/.test(q.voz), q.voz);
+      await edge.evaluar('(function () { var d = document.querySelector("#mando-cuerpo details.md-quienes"); d.querySelector("[data-md-sic=u]").value = "60"; d.querySelector("[data-md-sic=emp]").value = "DPE"; d.querySelector("[data-md-sic=n]").value = "33"; return true; })()');
+      await clic('#mando-cuerpo [data-md="resp-cruzar"]');
+      await espera(350);
+      q = await edge.evaluar(QR);
+      prueba('admin: cruzar a alguien con su usuario del SIC lo guarda y sale en la lista', q.guardados.length === 3 && JSON.stringify(q.guardados[2]) === JSON.stringify(PEDIDOS[2]) && q.voz === 'Guardado.' &&
+        /Usuario 60\s*DPE · usuario 33 del SIC/.test(q.texto), JSON.stringify([q.guardados[2], q.voz]));
+      m = await edge.evaluar(MIRAR);
+      prueba('admin: con «Quién responde» abierta, la página no se desplaza de lado a 1440 px', m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
+      await clic('#mando-cuerpo details.md-quienes > summary');
+      await espera(250);
+      q = await edge.evaluar(QR);
+      const cerrada = !q.abierta && q.tablas === 1;
+      await clic('#mando-cuerpo details.md-quienes > summary');
+      await espera(450);
+      q = await edge.evaluar(QR);
+      prueba('admin: se cierra con un toque, y al volver a abrirla pide las tablas otra vez (pueden haber cambiado)', cerrada && q.abierta && q.tablas === 2 && q.almacen === '30', JSON.stringify([cerrada, q.abierta, q.tablas]));
+      await clic('#mando-cuerpo [data-md="ver"][data-k="coordinador"]');
+      await espera(400);
+      m = await edge.evaluar(MIRAR);
+      prueba('admin: «Quién responde» solo está en «Repartir»: en las otras portadas no sale', m.marcada === 'coordinador' && !/Quién responde/.test(m.texto) && (await edge.evaluar(QR)) === null);
+      prueba('admin, «Quién responde»: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+
+      // En un teléfono: abierta y en el 203.
+      const abre = 'await new Promise(function (r) { setTimeout(r, 350); }); nav("mando"); VistaMando.cargar(); await new Promise(function (r) { setTimeout(r, 500); }); ' +
+        'document.querySelector("#mando-cuerpo details.md-quienes > summary").click(); await new Promise(function (r) { setTimeout(r, 400); }); ' +
+        'document.querySelector("#mando-cuerpo [data-md=resp-alm][data-k=\\"203\\"]").click(); await new Promise(function (r) { setTimeout(r, 250); });';
+      desde = edge.consola.length;
+      m = await abrir('admin_resp_390', paginaDe(sq, admin, { extra, arranque: abre }), 390, 844, true);
+      q = await edge.evaluar(QR);
+      prueba('admin a 390 px: «Quién responde» abierta en el 203, y nada se sale de la pantalla ni rueda de lado', !!q && q.abierta && /Dueños del 203/.test(q.texto) && m.desborde <= 0 && !m.fuera.length && !m.ruedan.length,
+        JSON.stringify([q && q.abierta, m.desborde, m.fuera, m.ruedan]));
+      prueba('admin a 390 px, «Quién responde»: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+      await foto('m2_b1_quien_responde_390', 390, true);
+
+      // Quien no es Admin: no ve la sección, y si lo pide por la consola, el servidor lo rechaza y la consola lo dice.
+      const n3 = PERSONAS.find((x) => x.clave === 'n3'), no = JSON.stringify(rechazo('t30', 'mandoTablas'));
+      const cerrado = 'RESPUESTAS.mandoTablas = function () { throw new Error(' + no + '); };\nRESPUESTAS.mandoTablaGuardar = function () { throw new Error(' + no + '); };';
+      m = await abrir('n3_resp', paginaDe(sq, n3, { extra: cerrado }), 1440, 900);
+      await edge.evaluar('(function () { window.__dijo = []; var linea = function (t) { window.__dijo.push(t); console.log(t); }; ' +
+        'runGoogleScript("mandoTablas").then(function () { linea("CONTESTÓ"); }, function (e) { linea("RECHAZADO: " + e.message); }); ' +
+        'runGoogleScript("mandoTablaGuardar", ' + JSON.stringify(PEDIDOS[0]) + ').then(function () { linea("CONTESTÓ"); }, function (e) { linea("RECHAZADO: " + e.message); }); return true; })()');
+      await espera(300);
+      const dijo = await edge.evaluar('(window.__dijo || []).join(" | ")');
+      prueba('n3: no ve «Quién responde», y si lo pide por la consola, la consola dice que el servidor lo rechazó', !/Quién responde|Dueños del/.test(m.texto) && (await edge.evaluar(QR)) === null &&
+        dijo === 'RECHAZADO: No tienes permiso para esto. | RECHAZADO: No tienes permiso para esto.', dijo);
     }
 
     console.log('== El WMS recién subido: sin ninguna revisión cargada');

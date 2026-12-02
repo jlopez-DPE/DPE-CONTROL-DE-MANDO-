@@ -49,6 +49,14 @@
  *   versión publicada ese día. Se instala desde el menú del libro. «Mantenimiento» enseña cuándo corrió por última vez
  *   y qué versión corre: cada subida trae un sello (WMS_Sello.js) y el reloj anota el suyo en cada vuelta.
  *
+ * M2 «ACTUAR», BLOQUE 1: QUIÉN RESPONDE (02/12/2026; plan: planificacion/centro-de-mando/m2-plan.md)
+ *
+ *   Tres hojas que llena el Admin en «Repartir» (mandoTablas y mandoTablaGuardar, al final de este archivo): los dueños por
+ *   área y almacén, la configuración por almacén (niveles 4 y 5, segunda firma, quién registra en el SIC) y qué usuario del
+ *   SIC es cada persona. Las personas van SOLO por su número de usuario del WMS. Cada cambio deja su fila en WMS_Auditoria.
+ *   El reloj que carga lo publicado le deja además al cierre, en la misma carpeta, las tres hojas (mando_wms.json) cuando
+ *   cambiaron: con ellas el cierre le pone a cada caso su dueño, su seguimiento y su nivel, y vuelven en centro_mando.json.
+ *
  * LAS FUNCIONES QUE TERMINAN EN «_» NO SE PUEDEN LLAMAR DESDE EL NAVEGADOR.
  * ============================================================================
  */
@@ -66,12 +74,13 @@ var MANDO_VIEJO_MIN = 60;          // con el dato más viejo que esto, la portad
 var MANDO_CADA_MIN = 5;            // cada cuánto mira el disparador si hay archivo nuevo
 var MANDO_DISPARADOR = 'mandoCargarPublicacion';
 var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'AlmacenID', 'Area', 'Referencia', 'Producto', 'Productos', 'Diferencia',
-  'Detectado', 'HorasHabiles', 'Plazo', 'VenceEn', 'Vencido', 'Rezago', 'Critico', 'Naturaleza', 'Monto', 'EnEsperaDe', 'NivelActual', 'ConResponsable'];
+  'Detectado', 'HorasHabiles', 'Plazo', 'VenceEn', 'Vencido', 'Rezago', 'Critico', 'Naturaleza', 'Monto', 'EnEsperaDe', 'NivelActual', 'ConResponsable',
+  'Dueno', 'Seguimiento'];           // M2, bloque 1 (02/12/2026): al final. Un archivo del cierre de antes no las trae y quedan vacías
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
 // lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
-var MANDO_CACHE_SAL = 'p1';
+var MANDO_CACHE_SAL = 'p2';        // p2 (02/12/2026): «Repartir» lleva los dueños de cada celda
 var MANDO_CACHE_SEG = 21600;
 var MANDO_CACHE_MAX = 80000;       // la caché no guarda textos de más de 100 KB: una portada más grande se arma cada vez
 var MANDO_INDICADORES = [['abiertos', 'Casos abiertos'], ['criticos', 'Críticos'], ['vencidos', 'Vencidos'], ['criticos_vencidos', 'Críticos vencidos, sin el rezago'],
@@ -127,8 +136,12 @@ function _mandoSesion_(token, pasos) {
   // pasos (opcional): se llena con lo que tardó cada parte de leer la sesión; lo usa la llamada vacía ('eco') para medir.
   var s = _sesionLeer_(token, pasos);
   if (!s) return null;
-  var admin = _usuAdmins_().indexOf(String(s.id).toUpperCase()) >= 0 && s.rol === 'ADMIN';
-  return { id: s.id, nivel: s.nivel || 0, admin: admin, almacenes: s.almacenes, edificios: _mandoEdificios_(s.almacenes) };
+  return { id: s.id, nivel: s.nivel || 0, admin: _mandoEsAdmin_(s), almacenes: s.almacenes, edificios: _mandoEdificios_(s.almacenes) };
+}
+
+/** ¿Es el Admin del Centro de mando? Los números de ADMIN_USUARIOS (1 y 2), y solo con el rol ADMIN. */
+function _mandoEsAdmin_(s) {
+  return !!s && _usuAdmins_().indexOf(String(s.id).toUpperCase()) >= 0 && s.rol === 'ADMIN';
 }
 
 /** Qué portada le toca: la de su nivel; el Admin, la que pida (en lectura) o «Repartir». '' = no tiene. */
@@ -185,6 +198,8 @@ function _mandoPoner_(hoja, desde, filas, ancho) {
   while (m.length < total) { var vacia = []; for (var k = 0; k < ancho; k++) vacia.push(''); m.push(vacia); }
   var hay = hoja.getMaxRows();
   if (desde + total - 1 > hay) hoja.insertRowsAfter(hay, desde + total - 1 - hay);
+  var cols = hoja.getMaxColumns();           // una hoja a la que alguien le quitó columnas: se le ponen las que falten
+  if (ancho > cols) hoja.insertColumnsAfter(cols, ancho - cols);
   hoja.getRange(desde, 1, total, ancho).setValues(m);
 }
 
@@ -192,7 +207,7 @@ function _mandoFilaDeCaso_(c) {
   return [_mandoT_(c.id), _mandoT_(c.regla), _mandoT_(c.tipo), _mandoT_(c.que), _mandoT_(c.edificio), _mandoN_(c.almacen), _mandoT_(c.area), _mandoT_(c.ref),
     _mandoT_(c.producto), _mandoN_(c.productos), _mandoN_(c.dif), _mandoT_(c.detectado), _mandoN_(c.horas), _mandoT_(c.plazo), _mandoN_(c.vence_en),
     c.vencido === true, c.rezago === true, c.critico === true, _mandoT_(c.naturaleza), _mandoN_(c.monto), _mandoT_(c.en_espera_de), _mandoN_(c.nivel_actual),
-    c.con_responsable === true];
+    c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento)];
 }
 
 function _mandoCasoDeFila_(r) {
@@ -200,7 +215,7 @@ function _mandoCasoDeFila_(r) {
     area: _mandoTxt_(r[6]), ref: _mandoTxt_(r[7]), producto: _mandoTxt_(r[8]), productos: _mandoNum_(r[9]) || 0, dif: _mandoNum_(r[10]), detectado: _mandoTxt_(r[11]),
     horas: _mandoNum_(r[12]) || 0, plazo: _mandoTxt_(r[13]), vence_en: _mandoNum_(r[14]) || 0, vencido: _mandoSi_(r[15]), rezago: _mandoSi_(r[16]),
     critico: _mandoSi_(r[17]), naturaleza: _mandoTxt_(r[18]), monto: _mandoNum_(r[19]) || 0, en_espera_de: _mandoTxt_(r[20]), nivel_actual: _mandoNum_(r[21]) || 0,
-    con_responsable: _mandoSi_(r[22]) };
+    con_responsable: _mandoSi_(r[22]), dueno: _mandoTxt_(r[23]), seguimiento: _mandoTxt_(r[24]) };
 }
 
 /** La foto de los indicadores como renglones de WMS_KPI_Diario: primero los de cada edificio (son la historia), después lo demás. */
@@ -310,6 +325,9 @@ function _mandoCargar_() {
       fecha_arranque: String(d.fecha_arranque || ''), plazo_dias: Number(d.plazo_dias) || 7, rezago_dias: Number(d.rezago_dias) || 10,
       topes: (d.montos.topes || []).map(Number), edificios: d.edificios.map(function (e) { return { id: String(e.id), nombre: String(e.nombre) }; }),
       linea_base: String((d.linea_base || {}).fecha || ''),
+      // Las áreas que trae esta revisión y cómo leyó el cierre la tabla de responsables (M2, bloque 1). Un archivo de antes no los trae.
+      areas: (Array.isArray(d.areas) ? d.areas : []).map(function (a) { return String(a).substring(0, 40); }).slice(0, 40),
+      responsables: _mandoResponsablesDe_(d.responsables),
       falla: '', falla_ms: 0, falla_archivo_ms: 0
     });
   } catch (err) {
@@ -368,7 +386,10 @@ function mandoCargarPublicacion(e) {
     PropertiesService.getScriptProperties().setProperty(MANDO_PROP_DISPARO,
       JSON.stringify({ ms: _accesoAhora_(), sobre: _mandoSobre_(e), vale: g.sobre, lista: g.lista, sello: _mandoSello_() }));
   } catch (err) { /* anotar el disparo no es motivo para no cargar */ }
-  return _mandoCargar_().texto;
+  var texto = _mandoCargar_().texto;
+  // M2, bloque 1: si la tabla de responsables cambió, el mismo reloj le deja al cierre el archivo con las tres hojas.
+  try { _mandoWmsSacar_(false); } catch (err2) { /* queda pendiente: sale en la vuelta siguiente */ }
+  return texto;
 }
 
 /**
@@ -427,7 +448,8 @@ function _mandoDiagnostico_() {
 function _mandoLeerCasos_() {
   var h = getWmsSheet_().getSheetByName(MANDO_HOJA_CASOS), out = [];
   if (!h || h.getLastRow() < 2) return out;
-  var v = h.getRange(2, 1, h.getLastRow() - 1, MANDO_COL_CASOS.length).getValues();
+  // Solo las columnas que la hoja tiene: una hoja de antes del bloque 1 de M2 puede no llegar a «Dueno» y «Seguimiento».
+  var v = h.getRange(2, 1, h.getLastRow() - 1, Math.min(MANDO_COL_CASOS.length, h.getMaxColumns())).getValues();
   for (var i = 0; i < v.length; i++) if (_mandoTxt_(v[i][0]) !== '') out.push(_mandoCasoDeFila_(v[i]));
   return out;
 }
@@ -605,8 +627,9 @@ function _mandoPortadaRepartir_(D, edificios, casos) {
   vivos.forEach(function (c) {
     if (c.con_responsable) conDueno++;
     if (edificios.indexOf(c.edificio) < 0) { sinAlmacen++; return; }
-    var x = celdas[c.area + '|' + c.edificio] = celdas[c.area + '|' + c.edificio] || { casos: 0, rezago: 0, dias: 0, con_dueno: 0 };
+    var x = celdas[c.area + '|' + c.edificio] = celdas[c.area + '|' + c.edificio] || { casos: 0, rezago: 0, dias: 0, con_dueno: 0, duenos: [] };
     x.casos++; if (c.rezago) x.rezago++; if (c.con_responsable) x.con_dueno++;
+    if (c.dueno && x.duenos.indexOf(c.dueno) < 0) x.duenos.push(c.dueno);      // M2, bloque 1: quiénes son, por su número
     x.dias = Math.max(x.dias, Math.floor(c.horas / 24));
     areas[c.area] = (areas[c.area] || 0) + 1;
     var p = porEdificio[c.edificio] = porEdificio[c.edificio] || { casos: 0, rezago: 0 };
@@ -614,7 +637,7 @@ function _mandoPortadaRepartir_(D, edificios, casos) {
   });
   var mv = _mandoMovimiento_(D.movimiento, edificios.concat(['sin'])), n = mv.dias.length || 1, t = D.kpi.todos || {};
   var sinDueno = 0;
-  Object.keys(celdas).forEach(function (k) { if (!celdas[k].con_dueno) sinDueno++; });
+  Object.keys(celdas).forEach(function (k) { if (!celdas[k].con_dueno) sinDueno++; celdas[k].duenos.sort(); });
   return {
     cuenta: { abiertos: vivos.length, sin_dueno: vivos.length - conDueno, del_dia: vivos.filter(function (c) { return !c.rezago; }).length,
       rezago: vivos.filter(function (c) { return c.rezago; }).length, celdas: Object.keys(celdas).length, celdas_sin_dueno: sinDueno },
@@ -784,7 +807,13 @@ function mandoAdmin(token, accion, confirma) {
     return { ok: !!cifras, texto: cifras ? '' : 'Todavía no hay ninguna revisión cargada.', cifras: cifras, cargador: _mandoDiagnostico_() };
   }
   try {
-    if (accion === 'cargar') texto = _mandoCargar_().texto;
+    if (accion === 'cargar') {
+      texto = _mandoCargar_().texto;
+      // «Cargar ahora» hace lo mismo que una vuelta del reloj: también le deja al cierre la tabla de responsables, si cambió.
+      var sale = _mandoWmsSacar_(false);
+      if (sale.nuevo) texto += ' La tabla de responsables salió para el cierre.';
+      else if (!sale.ok) texto += ' La tabla de responsables no pudo salir para el cierre: ' + sale.texto;
+    }
     else if (accion === 'quitar') {
       // Dirección, 01/12/2026: «"Quitar el reloj": se queda. Solo Admin, con confirmación y su fila en WMS_Auditoria.»
       if (String(confirma == null ? '' : confirma) !== MANDO_CONFIRMA_QUITAR) {
@@ -802,4 +831,427 @@ function mandoAdmin(token, accion, confirma) {
     return { ok: false, texto: 'No se pudo: ' + m.substring(0, 260), cargador: _mandoDiagnostico_() };
   }
   return { ok: true, texto: texto, cargador: _mandoDiagnostico_() };
+}
+
+// ══ M2 «Actuar», bloque 1 · Quién responde (02/12/2026) ═════════════════════════════════════════════════════════════════
+//
+// Plan: planificacion/centro-de-mando/m2-plan.md, con visto bueno de la dirección el 01/12/2026.
+//
+// TRES HOJAS, que llena el Admin en «Repartir»:
+//   WMS_Mando_Areas    una fila por área y almacén: el dueño; el otro dueño, donde hay dos (Logística del 101 y del 102: el de
+//                      la compra que entró al SIC sin recepción, o antes de ella); y quién da seguimiento.
+//   WMS_Mando_Config   una fila por almacén: el nivel 4, el nivel 5 (puede ir vacío: la escalera se lo salta), el titular y el
+//                      alterno de la segunda firma y desde qué monto, y quién registra «Ajustado en el SIC» y su alterno.
+//   WMS_Mando_SIC      qué usuario del SIC es cada persona, por empresa. Un usuario del SIC puede estar en más de una persona
+//                      (compartido). El día que deja de estarlo, la fila se queda con su fecha de fin: no se borra.
+//
+// LAS REGLAS
+//   - Las personas van solo por su número de usuario del WMS. Aquí no hay ningún nombre, ni se manda ninguno al navegador.
+//   - Solo el Admin (ADMIN_USUARIOS con rol ADMIN): a cualquier otra sesión el servidor le contesta que no tiene permiso.
+//   - Se guarda una celda por llamada, dentro del candado, releyendo la hoja: si otra persona la cambió mientras tanto, no
+//     se escribe. Lo que no cambia no deja fila.
+//   - Cada cambio deja su fila en WMS_Auditoria (mando_areas, mando_config, mando_sic). De ahí sale el resumen semanal de
+//     la Directiva (lo envía M3; mandoTablas ya trae los de los últimos siete días).
+//   - CUATRO AVISOS QUE NO BLOQUEAN: un dueño de nivel 1 o 2 (o sin nivel); alguien dos veces en una escalera; la segunda
+//     firma en manos del Encargado de Almacén; un usuario del SIC cruzado con más de una persona.
+//   - LO QUE SÍ SE RECHAZA, porque no puede ser: el nivel 4 (Coordinador de Operaciones) como titular o alterno de la
+//     segunda firma (nunca firma ajustes), un alterno que es la misma persona que su titular, y un segundo dueño igual al
+//     primero.
+//
+// LO QUE SALE HACIA EL CIERRE
+//   El reloj que carga lo publicado (cada 5 minutos) deja en la misma carpeta mando_wms.json, con las tres hojas, cuando
+//   cambiaron. No sale con cada guardado. El origen lo pone este servidor, no la página: «prueba» en cualquier libro, salvo
+//   donde la propiedad MANDO_ORIGEN diga «original».
+
+var MANDO_HOJA_AREAS = 'WMS_Mando_Areas';
+var MANDO_HOJA_CONFIG = 'WMS_Mando_Config';
+var MANDO_HOJA_SIC = 'WMS_Mando_SIC';
+var MANDO_ALMACENES = ['101', '102', '202', '203'];
+var MANDO_AREAS = ['Inventario', 'Almacén', 'Despacho', 'Saldos', 'Logística', 'Sistemas', 'Facturación'];
+var MANDO_AREAS_ENCARGADO = ['Inventario', 'Almacén', 'Despacho'];     // las del Encargado de Almacén, que es quien da el visto bueno
+var MANDO_EMPRESAS = ['DPE', 'OPT'];
+var MANDO_TABLAS = {
+  areas: { hoja: MANDO_HOJA_AREAS, accion: 'mando_areas', llave: ['Area', 'AlmacenID'], campos: ['Dueno', 'DuenoSinRecepcion', 'Seguimiento'] },
+  config: { hoja: MANDO_HOJA_CONFIG, accion: 'mando_config', llave: ['AlmacenID'],
+    campos: ['Nivel4', 'Nivel5', 'FirmaTitular', 'FirmaAlterno', 'FirmaDesde', 'RegistraSIC', 'RegistraSICAlterno'] },
+  sic: { hoja: MANDO_HOJA_SIC, accion: 'mando_sic', llave: ['UsuarioID', 'Empresa', 'UsuarioSIC'], campos: ['Hasta'] }
+};
+var MANDO_CAMPO_TEXTO = { Dueno: 'Dueño', DuenoSinRecepcion: 'Dueño de la compra sin recepción', Seguimiento: 'Seguimiento', Nivel4: 'Nivel 4', Nivel5: 'Nivel 5',
+  FirmaTitular: 'Segunda firma, titular', FirmaAlterno: 'Segunda firma, alterno', FirmaDesde: 'Segunda firma, desde RD$',
+  RegistraSIC: 'Registra «Ajustado en el SIC»', RegistraSICAlterno: 'Registra «Ajustado en el SIC», alterno', Hasta: 'Hasta' };
+var MANDO_WMS_ARCHIVO = 'mando_wms.json';        // lo que el WMS le deja al cierre, en la carpeta de centro_mando.json
+var MANDO_WMS_FORMATO = 1;
+var MANDO_PROP_WMS = 'MANDO_WMS';                // {pendiente, enviado, enviado_ms, falla}: los cambios que hay y los que ya salieron
+var MANDO_PROP_ORIGEN = 'MANDO_ORIGEN';
+var MANDO_CAMBIOS_DIAS = 7;
+var MANDO_CAMBIOS_LEER = 800;                    // los últimos renglones de WMS_Auditoria donde se buscan los cambios de la semana
+var MANDO_CAMBIOS_TOPE = 80;
+
+// ── Piezas ───────────────────────────────────────────────────────────────────
+
+/** Un número de usuario para comparar: sin espacios y en mayúsculas («a6» y «A6» son la misma persona). */
+function _mandoId_(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
+function _mandoMismo_(a, b) { return _mandoId_(a) !== '' && _mandoId_(a) === _mandoId_(b); }
+function _mandoHoy_() { return Utilities.formatDate(new Date(_accesoAhora_()), SCRIPT_TIMEZONE, 'yyyy-MM-dd'); }
+
+/** De dónde es lo que se hace en este libro: «original» solo donde alguien lo puso a mano en las propiedades; si no, «prueba». */
+function _mandoOrigen_() {
+  var v = '';
+  try { v = String(PropertiesService.getScriptProperties().getProperty(MANDO_PROP_ORIGEN) || '').trim().toLowerCase(); } catch (e) { v = ''; }
+  return v === 'original' ? 'original' : 'prueba';
+}
+
+/** Los usuarios del WMS, SIN nombres ni claves: {id, nivel, activo}. La columna de la clave ni se lee (_sesionLibro_). */
+function _mandoUsuarios_() {
+  var L = _sesionLibro_(), out = [];
+  if (!L) return out;
+  for (var i = 1; i < L.data.length; i++) {
+    var id = String(L.data[i][0] == null ? '' : L.data[i][0]).trim();
+    if (id) out.push({ id: id, nivel: _accesoNivel_(L, i), activo: _accesoActivo_(L.data[i][5]) });
+  }
+  return out;
+}
+function _mandoUsuarioDe_(usuarios, v) {
+  var T = _mandoId_(v);
+  for (var i = 0; T && i < usuarios.length; i++) if (_mandoId_(usuarios[i].id) === T) return usuarios[i];
+  return null;
+}
+
+/** Una celda de una tabla, como texto (o número, el monto). Una fecha que Sheets volvió fecha sale «AAAA-MM-DD». */
+function _mandoCelda_(campo, x) {
+  if (campo === 'FirmaDesde') { var n = _mandoNum_(x); return n === null ? '' : n; }
+  if (x instanceof Date) return Utilities.formatDate(x, SCRIPT_TIMEZONE, 'yyyy-MM-dd');
+  var s = String(x == null ? '' : x).trim();
+  if (campo === 'AlmacenID' || campo === 'UsuarioSIC') return /^\d+(\.0+)?$/.test(s) ? String(parseInt(s, 10)) : s;
+  return campo === 'Hasta' ? s.substring(0, 10) : s;
+}
+function _mandoIgual_(campo, a, b) {
+  if (campo === 'FirmaDesde') return _mandoNum_(a) === _mandoNum_(b);
+  return _mandoId_(a) === _mandoId_(b);
+}
+
+/** Una tabla como lista de {columna: valor}. Sin la hoja, vacía. Las columnas se buscan por su nombre, estén donde estén. */
+function _mandoTablaLeer_(clave) {
+  var T = MANDO_TABLAS[clave], cols = T.llave.concat(T.campos), h = getWmsSheet_().getSheetByName(T.hoja), out = [];
+  if (!h || h.getLastRow() < 2) return out;
+  var v = h.getRange(1, 1, h.getLastRow(), Math.max(h.getLastColumn(), 1)).getValues();
+  var enc = v[0].map(function (x) { return String(x).trim(); }), idx = cols.map(function (c) { return enc.indexOf(c); });
+  for (var i = 1; i < v.length; i++) {
+    var o = {}, conLlave = true;
+    cols.forEach(function (c, k) { o[c] = _mandoCelda_(c, idx[k] < 0 ? '' : v[i][idx[k]]); });
+    T.llave.forEach(function (c) { if (o[c] === '') conLlave = false; });
+    if (conLlave) out.push(o);
+  }
+  return out;
+}
+function _mandoTablasLeer_() { return { areas: _mandoTablaLeer_('areas'), config: _mandoTablaLeer_('config'), sic: _mandoTablaLeer_('sic') }; }
+
+/** La hoja de una tabla, con sus columnas. Si no existe, nace aquí. */
+function _mandoTablaHoja_(clave) {
+  var T = MANDO_TABLAS[clave], cols = T.llave.concat(T.campos), ss = getWmsSheet_(), h = ss.getSheetByName(T.hoja);
+  if (!h) { h = ss.insertSheet(T.hoja); try { h.setFrozenRows(1); } catch (e) {} }
+  if (h.getLastRow() < 1) h.getRange(1, 1, 1, cols.length).setValues([cols]);
+  return h;
+}
+
+function _mandoAreasConocidas_(estado, T) {
+  var out = MANDO_AREAS.slice(), ya = out.map(_mandoId_);
+  var mas = ((estado && estado.areas) || []).concat(((T && T.areas) || []).map(function (a) { return a.Area; }));
+  mas.forEach(function (a) { a = String(a == null ? '' : a).trim(); if (a && ya.indexOf(_mandoId_(a)) < 0) { out.push(a); ya.push(_mandoId_(a)); } });
+  return out;
+}
+
+// ── Los avisos (no bloquean) ─────────────────────────────────────────────────
+
+/**
+ * Los cuatro avisos de «Repartir». Función pura: T = {areas, config, sic} como las lee _mandoTablaLeer_; usuarios =
+ * [{id, nivel, activo}]; hoy = «AAAA-MM-DD». Devuelve [{tipo, texto}], uno por persona y motivo (no uno por celda).
+ */
+function _mandoAvisos_(T, usuarios, hoy) {
+  var out = [], cfg = {}, juntos = {}, orden = [];
+  var juntar = function (tipo, id, donde) {
+    var k = tipo + '|' + _mandoId_(id);
+    if (!juntos[k]) { juntos[k] = { tipo: tipo, id: String(id).trim(), donde: [] }; orden.push(k); }
+    if (juntos[k].donde.indexOf(donde) < 0) juntos[k].donde.push(donde);
+  };
+  (T.config || []).forEach(function (c) { cfg[c.AlmacenID] = c; });
+  (T.areas || []).forEach(function (a) {
+    var donde = a.Area + ' del ' + a.AlmacenID, c = cfg[a.AlmacenID] || {};
+    [a.Dueno, a.DuenoSinRecepcion].forEach(function (id) {
+      if (!id) return;
+      var u = _mandoUsuarioDe_(usuarios, id);
+      if (!u || !u.activo) juntar('dueno_no_esta', id, donde);
+      else if (u.nivel === 1 || u.nivel === 2) juntar('dueno_nivel_' + u.nivel, id, donde);
+      else if (!u.nivel) juntar('dueno_sin_nivel', id, donde);
+      if (_mandoMismo_(id, c.Nivel4)) juntar('dueno_y_nivel4', id, donde);
+      if (_mandoMismo_(id, c.Nivel5)) juntar('dueno_y_nivel5', id, donde);
+    });
+  });
+  (T.config || []).forEach(function (c) {
+    if (_mandoMismo_(c.Nivel4, c.Nivel5)) juntar('nivel4_y_nivel5', c.Nivel4, 'del ' + c.AlmacenID);
+    var encargados = (T.areas || []).filter(function (a) { return a.AlmacenID === c.AlmacenID && MANDO_AREAS_ENCARGADO.indexOf(a.Area) >= 0 && a.Dueno; })
+      .map(function (a) { return a.Dueno; });
+    [c.FirmaTitular, c.FirmaAlterno].forEach(function (id) {
+      if (id && encargados.some(function (e) { return _mandoMismo_(e, id); })) juntar('firma_encargado', id, 'del ' + c.AlmacenID);
+    });
+  });
+  var TEXTO = {
+    dueno_no_esta: function (j) { return 'El usuario ' + j.id + ' es dueño de ' + j.donde.join(', ') + ' y no existe o está inactivo en el WMS.'; },
+    dueno_nivel_1: function (j) { return 'El usuario ' + j.id + ' es dueño de ' + j.donde.join(', ') + ' y es de nivel 1: ese nivel no tiene portada en el Centro de mando.'; },
+    dueno_nivel_2: function (j) { return 'El usuario ' + j.id + ' es dueño de ' + j.donde.join(', ') + ' y es de nivel 2: ese nivel no tiene portada en el Centro de mando.'; },
+    dueno_sin_nivel: function (j) { return 'El usuario ' + j.id + ' es dueño de ' + j.donde.join(', ') + ' y no tiene nivel: no ve el Centro de mando.'; },
+    dueno_y_nivel4: function (j) { return 'El usuario ' + j.id + ' está dos veces en la escalera: es dueño y nivel 4 de ' + j.donde.join(', ') + '. Sus casos vencidos suben directo al nivel 5.'; },
+    dueno_y_nivel5: function (j) { return 'El usuario ' + j.id + ' está dos veces en la escalera: es dueño y nivel 5 de ' + j.donde.join(', ') + '.'; },
+    nivel4_y_nivel5: function (j) { return 'El usuario ' + j.id + ' está dos veces en la escalera: es el nivel 4 y el nivel 5 ' + j.donde.join(', ') + '.'; },
+    firma_encargado: function (j) { return 'El usuario ' + j.id + ' tiene la segunda firma ' + j.donde.join(', ') + ' y es también su Encargado de Almacén: firmaría dos veces el mismo ajuste.'; }
+  };
+  var TIPO = { dueno_no_esta: 'dueno', dueno_nivel_1: 'dueno', dueno_nivel_2: 'dueno', dueno_sin_nivel: 'dueno', dueno_y_nivel4: 'escalera', dueno_y_nivel5: 'escalera',
+    nivel4_y_nivel5: 'escalera', firma_encargado: 'firma' };
+  orden.forEach(function (k) { var j = juntos[k]; out.push({ tipo: TIPO[j.tipo], texto: TEXTO[j.tipo](j) }); });
+  // Un usuario del SIC cruzado con más de una persona. Solo lo vigente: una fila con fecha de fin ya pasada es historia.
+  var porSic = {}, llaves = [];
+  (T.sic || []).forEach(function (r) {
+    if (r.Hasta && hoy && r.Hasta < hoy) return;
+    var k = r.Empresa + '|' + r.UsuarioSIC;
+    if (!porSic[k]) { porSic[k] = []; llaves.push(k); }
+    if (!porSic[k].some(function (x) { return _mandoMismo_(x, r.UsuarioID); })) porSic[k].push(r.UsuarioID);
+  });
+  llaves.forEach(function (k) {
+    if (porSic[k].length < 2) return;
+    var p = k.split('|');
+    out.push({ tipo: 'sic', texto: 'El usuario ' + p[1] + ' del SIC de ' + p[0] + ' está cruzado con más de una persona: los usuarios ' + porSic[k].join(' y ') +
+      '. Lo que ese usuario registre en el SIC se toma como hecho por todos ellos.' });
+  });
+  return out;
+}
+
+// ── Lo que quedó guardado para el resumen semanal de la Directiva ────────────
+
+/** Los cambios a las tres tablas de los últimos siete días, del más nuevo al más viejo: de WMS_Auditoria, que solo crece. */
+function _mandoCambios_() {
+  var h = getWmsSheet_().getSheetByName(AUDITORIA_HOJA), out = [];
+  if (!h || h.getLastRow() < 2) return out;
+  var n = Math.min(h.getLastRow() - 1, MANDO_CAMBIOS_LEER), v = h.getRange(h.getLastRow() - n + 1, 1, n, AUDITORIA_COLUMNAS.length).getValues();
+  var desde = _accesoAhora_() - MANDO_CAMBIOS_DIAS * 86400000, acciones = Object.keys(MANDO_TABLAS).map(function (k) { return MANDO_TABLAS[k].accion; });
+  for (var i = v.length - 1; i >= 0 && out.length < MANDO_CAMBIOS_TOPE; i--) {
+    if (acciones.indexOf(String(v[i][2])) < 0) continue;
+    var ms = v[i][0] instanceof Date ? v[i][0].getTime() : Date.parse(String(v[i][0]));
+    if (!(ms >= desde)) continue;
+    out.push({ fecha: _mandoTxt_(v[i][0]), quien: String(v[i][1]), campo: String(v[i][5]), antes: String(v[i][6]), despues: String(v[i][7]) });
+  }
+  return out;
+}
+
+// ── Lo que sale hacia el cierre ──────────────────────────────────────────────
+
+function _mandoWmsEstado_() {
+  var e = null;
+  try { e = JSON.parse(PropertiesService.getScriptProperties().getProperty(MANDO_PROP_WMS) || 'null'); } catch (err) { e = null; }
+  e = (e && typeof e === 'object') ? e : {};
+  return { pendiente: Number(e.pendiente) || 0, enviado: Number(e.enviado) || 0, enviado_ms: Number(e.enviado_ms) || 0, falla: String(e.falla || '') };
+}
+function _mandoWmsGuardar_(e) { PropertiesService.getScriptProperties().setProperty(MANDO_PROP_WMS, JSON.stringify(e)); }
+/** Anota que las tablas cambiaron y hay que sacarlas. Va DENTRO del candado, junto a la escritura. */
+function _mandoWmsPendiente_() { var e = _mandoWmsEstado_(); e.pendiente++; _mandoWmsGuardar_(e); }
+
+/** Lo que el cierre le devolvió sobre la tabla (en centro_mando.json): con cuál trabajó. null si el archivo es de antes. */
+function _mandoResponsablesDe_(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  return { estado: String(r.estado || '').substring(0, 20), generado: String(r.generado || '').substring(0, 19), generado_ms: Number(r.generado_ms) || 0,
+    registro: String(r.registro || '').substring(0, 20) };
+}
+
+/**
+ * Deja mando_wms.json en la carpeta del Centro de mando, con las tres hojas, si cambiaron desde la última vez (o si
+ * `forzar`). Escribe sobre el archivo que haya: no crea otro con el mismo nombre. Devuelve {ok, nuevo, texto}; nunca lanza.
+ */
+function _mandoWmsSacar_(forzar) {
+  var e = _mandoWmsEstado_(), visto = e.pendiente;
+  if (!forzar && !(visto > e.enviado)) return { ok: true, nuevo: false, texto: '' };
+  try {
+    var ahora = _accesoAhora_(), hojas = {}, T = _mandoTablasLeer_();
+    Object.keys(MANDO_TABLAS).forEach(function (k) {
+      var cols = MANDO_TABLAS[k].llave.concat(MANDO_TABLAS[k].campos);
+      var filas = T[k].map(function (r) { return cols.map(function (c) { return r[c]; }); });
+      hojas[MANDO_TABLAS[k].hoja] = { columnas: cols, filas: filas, total: filas.length };
+    });
+    var cuerpo = JSON.stringify({ formato: MANDO_WMS_FORMATO, origen: _mandoOrigen_(),
+      generado: Utilities.formatDate(new Date(ahora), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'), generado_ms: ahora, hojas: hojas });
+    var it = _mandoCarpeta_().getFilesByName(MANDO_WMS_ARCHIVO), viejo = null;
+    while (it.hasNext() && !viejo) { var f = it.next(), tirado = false; try { tirado = f.isTrashed(); } catch (e1) { tirado = false; } if (!tirado) viejo = f; }
+    if (viejo) viejo.setContent(cuerpo); else _mandoCarpeta_().createFile(MANDO_WMS_ARCHIVO, cuerpo, 'application/json');
+    // El estado se mueve dentro del candado: un guardado que llegó mientras tanto no se pierde (queda pendiente).
+    var r = _conCandado_(function () { var x = _mandoWmsEstado_(); x.enviado = visto; x.enviado_ms = ahora; x.falla = ''; _mandoWmsGuardar_(x); return { success: true }; });
+    return { ok: true, nuevo: true, texto: r && r.ocupado ? 'salió; se vuelve a mandar en la vuelta siguiente' : '' };
+  } catch (err) {
+    var m = String(err && err.message || err).substring(0, 140);
+    try { var y = _mandoWmsEstado_(); y.falla = m; _mandoWmsGuardar_(y); } catch (e2) {}
+    return { ok: false, nuevo: false, texto: m };
+  }
+}
+
+// ── Guardar una celda ────────────────────────────────────────────────────────
+
+/**
+ * Revisa lo que llega del navegador: {tabla, llave, campo, valor}. Devuelve lo mismo, ya limpio, o {error}. No escribe.
+ * T: las tablas como están ahora; usuarios: los del WMS.
+ */
+function _mandoTablaValidar_(d, T, usuarios, estado) {
+  d = d || {};
+  var tabla = String(d.tabla || ''), def = MANDO_TABLAS[tabla];
+  if (!def) return { error: 'No conozco esa tabla.' };
+  var campo = String(d.campo || '');
+  if (def.campos.indexOf(campo) < 0) return { error: 'Ese dato no se puede cambiar aquí.' };
+  var ll = (d.llave && typeof d.llave === 'object') ? d.llave : {}, llave = {};
+  if (tabla === 'areas') {
+    var pedida = _mandoId_(ll.Area), area = _mandoAreasConocidas_(estado, T).filter(function (a) { return _mandoId_(a) === pedida; })[0];
+    if (!pedida || !area) return { error: 'Esa área no está en el Centro de mando.' };
+    llave.Area = area;
+  }
+  if (tabla === 'sic') {
+    var u = _mandoUsuarioDe_(usuarios, ll.UsuarioID);
+    if (!u) return { error: 'No existe ese usuario del WMS.' };
+    llave.UsuarioID = u.id;
+    llave.Empresa = _mandoId_(ll.Empresa);
+    if (MANDO_EMPRESAS.indexOf(llave.Empresa) < 0) return { error: 'La empresa es DPE u OPT.' };
+    var n = String(ll.UsuarioSIC == null ? '' : ll.UsuarioSIC).trim();
+    if (!/^\d{1,6}$/.test(n) || Number(n) < 1) return { error: 'El usuario del SIC es un número.' };
+    llave.UsuarioSIC = String(Number(n));
+  } else {
+    llave.AlmacenID = String(ll.AlmacenID == null ? '' : ll.AlmacenID).trim();
+    if (MANDO_ALMACENES.indexOf(llave.AlmacenID) < 0) return { error: 'Ese almacén no es del Centro de mando.' };
+  }
+  var crudo = d.valor === null || d.valor === undefined ? '' : d.valor, valor;
+  if (campo === 'FirmaDesde') {
+    if (String(crudo).trim() === '') valor = '';
+    else {
+      valor = Number(crudo);
+      if (isNaN(valor) || valor < 0 || valor > 1e9) return { error: 'El monto va en RD$, sin letras: 5000.' };
+      valor = Math.round(valor * 100) / 100;
+    }
+  } else if (campo === 'Hasta') {
+    valor = String(crudo).trim();
+    if (valor !== '') {
+      var p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor), f = p ? new Date(Date.UTC(Number(p[1]), Number(p[2]) - 1, Number(p[3]))) : null;
+      if (!f || f.getUTCMonth() !== Number(p[2]) - 1 || f.getUTCDate() !== Number(p[3])) return { error: 'La fecha de fin va como 2026-12-31.' };
+    }
+  } else {
+    valor = '';
+    if (String(crudo).trim() !== '') {
+      var quien = _mandoUsuarioDe_(usuarios, crudo);
+      if (!quien) return { error: 'No existe el usuario ' + String(crudo).trim().substring(0, 20) + ' en el WMS.' };
+      if (!quien.activo) return { error: 'El usuario ' + quien.id + ' está inactivo: no puede quedar de responsable.' };
+      valor = quien.id;
+    }
+  }
+  // Lo que no puede ser: se mira la fila como quedaría con este cambio.
+  var fila = (T[tabla] || []).filter(function (r) { return def.llave.every(function (c) { return _mandoId_(r[c]) === _mandoId_(llave[c]); }); })[0] || {};
+  var q = {};
+  def.campos.forEach(function (c) { q[c] = c === campo ? valor : fila[c]; });
+  if (tabla === 'config') {
+    if (_mandoMismo_(q.Nivel4, q.FirmaTitular) || _mandoMismo_(q.Nivel4, q.FirmaAlterno)) {
+      return { error: 'El nivel 4 (Coordinador de Operaciones) no firma ajustes: no puede ser titular ni alterno de la segunda firma.' };
+    }
+    if (_mandoMismo_(q.FirmaTitular, q.FirmaAlterno)) return { error: 'El alterno de la segunda firma tiene que ser otra persona que el titular.' };
+    if (_mandoMismo_(q.RegistraSIC, q.RegistraSICAlterno)) return { error: 'El alterno de quien registra en el SIC tiene que ser otra persona.' };
+  }
+  if (tabla === 'areas' && _mandoMismo_(q.Dueno, q.DuenoSinRecepcion)) return { error: 'El segundo dueño tiene que ser otra persona que el primero.' };
+  return { tabla: tabla, llave: llave, campo: campo, valor: valor };
+}
+
+/** Cómo se llama un cambio en WMS_Auditoria: «Dueño · Logística del 101», «Usuario del SIC · DPE 20 · usuario 5». Sin nombres. */
+function _mandoCambioTexto_(v) {
+  if (v.tabla === 'areas') return MANDO_CAMPO_TEXTO[v.campo] + ' · ' + v.llave.Area + ' del ' + v.llave.AlmacenID;
+  if (v.tabla === 'config') return MANDO_CAMPO_TEXTO[v.campo] + ' · almacén ' + v.llave.AlmacenID;
+  return 'Usuario del SIC · ' + v.llave.Empresa + ' ' + v.llave.UsuarioSIC + ' · usuario ' + v.llave.UsuarioID;
+}
+
+/**
+ * Escribe la celda. SIEMPRE dentro de _conCandado_. Relee la hoja: si lo que hay no es lo que la pantalla tenía
+ * (`antesPantalla`; undefined = no se compara), no escribe. Devuelve {error} · {igual: true} · {antes, despues}.
+ */
+function _mandoTablaEscribir_(v, antesPantalla) {
+  var T = MANDO_TABLAS[v.tabla], cols = T.llave.concat(T.campos), h = _mandoTablaHoja_(v.tabla);
+  var datos = h.getRange(1, 1, Math.max(h.getLastRow(), 1), Math.max(h.getLastColumn(), cols.length)).getValues();
+  var enc = datos[0].map(function (x) { return String(x).trim(); });
+  while (enc.length && enc[enc.length - 1] === '') enc.pop();
+  cols.forEach(function (c) { if (enc.indexOf(c) < 0) { enc.push(c); h.getRange(1, enc.length).setValue(c); } });   // una columna que alguien borró
+  var fila = -1;
+  for (var i = 1; i < datos.length && fila < 0; i++) {
+    var es = T.llave.every(function (c) { return _mandoId_(_mandoCelda_(c, datos[i][enc.indexOf(c)])) === _mandoId_(v.llave[c]); });
+    if (es) fila = i;
+  }
+  var col = enc.indexOf(v.campo), antes = fila < 0 ? '' : _mandoCelda_(v.campo, datos[fila][col]);
+  if (antesPantalla !== undefined && antesPantalla !== null && !_mandoIgual_(v.campo, antesPantalla, antes)) {
+    return { error: 'Otra persona cambió ese dato mientras lo tenías abierto. Aquí está como quedó.' };
+  }
+  var nueva = fila < 0 && v.tabla === 'sic';          // cruzar a alguien con un usuario del SIC es un cambio aunque no lleve fecha de fin
+  if (!nueva && _mandoIgual_(v.campo, antes, v.valor)) return { igual: true };
+  var paraHoja = v.campo === 'FirmaDesde' ? v.valor : _mandoT_(v.valor);
+  if (fila < 0) {
+    var renglon = enc.map(function () { return ''; });
+    T.llave.forEach(function (c) { renglon[enc.indexOf(c)] = _mandoT_(v.llave[c]); });
+    renglon[col] = paraHoja;
+    h.appendRow(renglon);
+  } else {
+    h.getRange(fila + 1, col + 1).setValue(paraHoja);
+  }
+  if (v.tabla === 'sic') {
+    return nueva ? { antes: 'sin cruzar', despues: v.valor ? 'cruzado hasta el ' + v.valor : 'cruzado' }
+                 : { antes: antes ? 'hasta el ' + antes : 'sin fecha de fin', despues: v.valor ? 'hasta el ' + v.valor : 'sin fecha de fin' };
+  }
+  return { antes: antes, despues: v.valor };
+}
+
+/** Todo lo que «Quién responde» enseña: las tres tablas, los avisos, a quién se puede elegir y los cambios de la semana. */
+function _mandoTablasTodo_() {
+  var T = _mandoTablasLeer_(), usuarios = _mandoUsuarios_(), estado = _mandoEstado_(), w = _mandoWmsEstado_(), r = estado.responsables || {};
+  return JSON.parse(JSON.stringify({
+    ok: true, areas: T.areas, config: T.config, sic: T.sic, avisos: _mandoAvisos_(T, usuarios, _mandoHoy_()),
+    usuarios: usuarios, almacenes: MANDO_ALMACENES.slice(), areasConocidas: _mandoAreasConocidas_(estado, T), empresas: MANDO_EMPRESAS.slice(),
+    cambios: _mandoCambios_(), dias: MANDO_CAMBIOS_DIAS,
+    // Cómo va el camino al cierre: si hay cambios sin salir, cuándo salió la última tabla y con cuál trabajó la última revisión.
+    cierre: { pendiente: w.pendiente > w.enviado, enviado_ms: w.enviado_ms,
+      enviado: w.enviado_ms ? Utilities.formatDate(new Date(w.enviado_ms), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : '', falla: w.falla,
+      usada: r.generado || '', usada_ms: r.generado_ms || 0, estado: r.estado || '', registro: r.registro || '', origen: _mandoOrigen_() }
+  }));
+}
+
+/**
+ * PUERTA. Las tres tablas de «Quién responde», para el Admin: {ok, areas, config, sic, avisos, usuarios, almacenes,
+ * areasConocidas, empresas, cambios, cierre}. Sin sesión, «Tu sesión venció»; sin ser el Admin, «No tienes permiso».
+ */
+function mandoTablas(token) {
+  var s = _sesion_(token);
+  if (!_mandoEsAdmin_(s)) throw new Error(SESION_SIN_PERMISO);
+  return _mandoTablasTodo_();
+}
+
+/**
+ * PUERTA. Guarda UNA celda de una de las tres tablas. d = {tabla: 'areas'|'config'|'sic', llave: {…}, campo, valor, antes}:
+ *   areas   llave {Area, AlmacenID}                campo Dueno · DuenoSinRecepcion · Seguimiento
+ *   config  llave {AlmacenID}                      campo Nivel4 · Nivel5 · FirmaTitular · FirmaAlterno · FirmaDesde · RegistraSIC · RegistraSICAlterno
+ *   sic     llave {UsuarioID, Empresa, UsuarioSIC} campo Hasta (vacío = vigente). Si la fila no existe, nace: es cruzar a esa persona.
+ * `antes`: lo que la pantalla enseñaba; si ya no es eso, no se guarda. Devuelve lo de mandoTablas más {guardado}, o
+ * {ok: false, error} con las tablas como están. Deja su fila en WMS_Auditoria.
+ */
+function mandoTablaGuardar(token, d) {
+  var s = _sesion_(token);
+  if (!_mandoEsAdmin_(s)) throw new Error(SESION_SIN_PERMISO);
+  var v = _mandoTablaValidar_(d, _mandoTablasLeer_(), _mandoUsuarios_(), _mandoEstado_());      // lo lento, fuera del candado
+  var falla = function (texto) { var t = _mandoTablasTodo_(); t.ok = false; t.error = texto; return t; };
+  if (v.error) return falla(v.error);
+  var r = _conCandado_(function () {
+    var c = _mandoTablaEscribir_(v, d ? d.antes : undefined);
+    if (c.error) return { success: false, error: c.error };
+    if (c.igual) return { success: true, igual: true };
+    _auditar_(s, MANDO_TABLAS[v.tabla].accion, { campo: _mandoCambioTexto_(v), antes: c.antes, despues: c.despues });
+    _mandoWmsPendiente_();
+    return { success: true };
+  });
+  if (!r || r.ocupado) return falla((r && r.msg) || CANDADO_OCUPADO);
+  if (!r.success) return falla(r.error);
+  var todo = _mandoTablasTodo_();
+  todo.guardado = !r.igual;
+  return todo;
 }

@@ -56,8 +56,9 @@ const DISPARADORES = ['exportarInstantaneaADrive', 'mandoCargarPublicacion', 'tr
   'triggerReporteVespertino', 'triggerVerificarVencimientoConteos', 'turnosPublicarProveedores', 'turnosRecoger'];
 // Las del menú del libro (bloque D: guardia _esMenuDelLibro_). Cuatro son solo del clon (la cuarta, autopruebaMenu, desde el
 // 01/12/2026). menuRelojMando: la regla de la dirección del 01/12, los relojes se instalan desde el libro.
+// clonResponsablesDePrueba (02/12/2026): la función solo del clon de M2, bloque 1 (decisión de la dirección del 01/12).
 const MENU = ['onOpen', 'ejecutarSetupDesdeMenu', 'menuConfigurarConexionSIC', 'mostrarVersionWms', 'wrapperSincronizacionSQL', 'prepararClon', 'anonimizarUsuarios', 'olvidarOrigenDelClon',
-  'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3'];
+  'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3', 'clonResponsablesDePrueba'];
 // Las que alguien corre a mano desde el editor (bloque D). verificarConexionSIC vive en Setup_Conexion.js, que no está en git.
 const A_MANO = ['iaConfigurarKey_DESDE_EDITOR', 'instalarDisparadorExportacion', 'instalarTriggers', 'probarNuevoWebService', 'quitarDisparadorExportacion', 'turnosLimpiarPruebasBorrar',
   'turnosLimpiarPruebasVer', 'turnosProbarProveedores', 'turnosProbarRecogida', 'turnosSincronizarDisparador', 'verificarConexionSIC', 'verificarConteosCierre', 'verificarExportador'];
@@ -86,7 +87,10 @@ test('toda función pública está clasificada: si aparece una nueva, esta prueb
   // menuRelojMando). El reloj de la autoprueba y todo lo demás suyo es privado.
   // 124 desde el 01/12/2026 por la noche: autopruebaVencerPRB3, solo del clon y solo desde el menú del libro (la entrada
   // que desactiva a PRB3 un minuto para ver el reingreso; decisión de la dirección).
-  assert.ok(PUBLICAS.length <= 124, 'el número de públicas no crece: son ' + PUBLICAS.length);
+  // 127 desde el 02/12/2026 (M2, bloque 1, con el plan aprobado por la dirección el 01/12): las dos puertas de «Quién
+  // responde» (mandoTablas y mandoTablaGuardar: piden sesión, solo contestan al Admin y van en la lista del envoltorio) y
+  // clonResponsablesDePrueba, solo del clon y solo desde el menú del libro.
+  assert.ok(PUBLICAS.length <= 127, 'el número de públicas no crece: son ' + PUBLICAS.length);
 });
 
 test('la lista del envoltorio, cruzada con el servidor: toda puerta con _sesion_ está en la lista', () => {
@@ -138,5 +142,6 @@ test('disparadores, menú y lo que se corre a mano: cuántas llevan ya su guardi
   const conGuardia = [].concat(DISPARADORES, MENU, A_MANO).filter((n) => FUNCIONES[n] && /_esDisparoReal_\(|_esMenuDelLibro_\(/.test(FUNCIONES[n].cuerpo));
   // Desde la tanda 1 la llevan la copia a Drive y lo del menú que toca al SIC. El bloque D se la pone a las demás: cuando
   // se haga, aquí se exige a todas.
-  ['exportarInstantaneaADrive', 'wrapperSincronizacionSQL', 'menuConfigurarConexionSIC', 'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3'].forEach((n) => assert.ok(conGuardia.indexOf(n) >= 0, n + ' perdió su guardia'));
+  ['exportarInstantaneaADrive', 'wrapperSincronizacionSQL', 'menuConfigurarConexionSIC', 'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3', 'clonResponsablesDePrueba']
+    .forEach((n) => assert.ok(conGuardia.indexOf(n) >= 0, n + ' perdió su guardia'));
 });

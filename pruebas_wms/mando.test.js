@@ -340,11 +340,16 @@ test('WMS_KPI_Diario: la foto de hoy se reescribe; los indicadores por edificio 
 test('sin token válido, ninguna función mando* devuelve nada', () => {
   const w = wms();
   const publicas = Object.keys(w.gas.ctx).filter((k) => /^mando/.test(k) && typeof w.gas.ctx[k] === 'function');
-  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoPortada'], 'las tres funciones públicas del Centro de mando');
+  // M2, bloque 1 (02/12/2026): dos puertas más, las de «Quién responde». Esas piden la sesión con _sesion_ y, sin ella, lanzan.
+  const PUERTAS = ['mandoTablaGuardar', 'mandoTablas'];
+  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoPortada'].concat(PUERTAS), 'las cinco funciones públicas del Centro de mando');
   const privadas = Object.keys(w.gas.ctx).filter((k) => /^_mando/.test(k) && typeof w.gas.ctx[k] === 'function');
   assert.ok(privadas.length > 20 && privadas.every((k) => /_$/.test(k)), 'todo lo demás termina en «_»: no se puede llamar desde el navegador');
   for (const tok of [undefined, null, '', 'nada', 't999', 't71', {}, 0]) {
-    for (const f of publicas) assert.strictEqual(w.c(f, tok, 'directiva', '203'), null, f + ' con el token ' + JSON.stringify(tok));
+    for (const f of publicas) {
+      if (PUERTAS.indexOf(f) < 0) assert.strictEqual(w.c(f, tok, 'directiva', '203'), null, f + ' con el token ' + JSON.stringify(tok));
+      else assert.throws(() => w.gas.ctx[f](tok, 'directiva', '203'), { message: 'Tu sesión venció. Vuelve a entrar.' }, f + ' con el token ' + JSON.stringify(tok));
+    }
   }
   w.gas.ctx.CacheService.getScriptCache().remove('wms_tok_t30');
   assert.strictEqual(w.portada('t30'), null, 'con la sesión vencida, tampoco');
@@ -480,7 +485,7 @@ test('Repartir: el cuadro área × edificio, el rezago por celda y cómo se muev
   const w = wms();
   const r = w.portada('t1');
   assert.deepStrictEqual(r.cuenta, { abiertos: 10, sin_dueno: 10, del_dia: 7, rezago: 3, celdas: 7, celdas_sin_dueno: 7 });
-  assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 0 }, 'casos, rezago y los días hábiles del más viejo');
+  assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 0, duenos: [] }, 'casos, rezago y los días hábiles del más viejo; todavía sin dueño');
   assert.deepStrictEqual(r.areas, ['Inventario', 'Logística', 'Despacho', 'Facturación', 'Sistemas'], 'las áreas, de la que más casos tiene a la que menos');
   assert.strictEqual(Object.keys(r.celdas).reduce((s, k) => s + r.celdas[k].casos, 0) + r.sinAlmacen, r.cuenta.abiertos, 'las celdas y el caso sin almacén suman los abiertos');
   assert.deepStrictEqual(r.porEdificio, { '203': { casos: 5, rezago: 2 }, '101': { casos: 2, rezago: 0 }, '202': { casos: 2, rezago: 0 } });
@@ -677,6 +682,348 @@ test('el nivel viaja con el usuario que entra, y «Usuarios y roles» lo guarda 
   assert.deepStrictEqual(w.c('usuariosAdmGuardar', 't1', datos({ nivel: '' })).cambios, [{ que: 'Nivel', antes: '3 · Encargado de Almacén', despues: 'sin nivel' }]);
   assert.deepStrictEqual(w.portada('t30'), { ok: false, motivo: 'sin_nivel' }, 'al quitarle el nivel deja de verla, sin esperar a que vuelva a entrar');
   assert.strictEqual(w.c('usuariosAdmGuardar', 't30', datos({ nivel: 6 })).ok, false, 'nadie se sube el nivel a sí mismo: solo los usuarios 1 y 2 guardan');
+});
+
+// ── M2 «Actuar», bloque 1 · Quién responde (02/12/2026) ─────────────────────
+//
+// Qué cuidan (la prueba de 5 minutos del bloque, más lo que no se ve en ella):
+//   - las dos puertas: sin sesión no contestan; a quien no es el Admin le dicen que no tiene permiso; y no escriben nada;
+//   - poner un dueño y una segunda firma: quedan en sus hojas y cada cambio deja su fila en WMS_Auditoria;
+//   - los cuatro avisos, con datos hechos para eso, no bloquean; lo que no puede ser, sí se rechaza;
+//   - el archivo que el reloj le deja al cierre (mando_wms.json), solo cuando algo cambió;
+//   - «Repartir» enseña los dueños que el cierre le puso a cada caso, y una hoja de antes del bloque se sigue leyendo.
+
+const SIN_SESION = { message: 'Tu sesión venció. Vuelve a entrar.' }, SIN_PERMISO = { message: 'No tienes permiso para esto.' };
+const guardarTabla = (w, tok, tabla, llave, campo, valor, antes) => w.c('mandoTablaGuardar', tok, Object.assign({ tabla, llave, campo, valor }, antes === undefined ? {} : { antes }));
+const auditoriaDe = (w) => { const h = w.gas.hojas.get('WMS_Auditoria'); return h ? h.v.slice(1).map((f) => [String(f[1]), f[2], f[5], String(f[6]), String(f[7])]) : []; };
+const INV203 = { Area: 'Inventario', AlmacenID: '203' };
+
+test('«Quién responde»: sin sesión las puertas no contestan; a quien no es el Admin le dicen que no tiene permiso; y nada se escribe', () => {
+  const w = wms();
+  const cambio = { tabla: 'areas', llave: INV203, campo: 'Dueno', valor: '30' };
+  for (const tok of [undefined, null, '', 'nada', 't999', 't71']) {
+    assert.throws(() => w.gas.ctx.mandoTablas(tok), SIN_SESION, 'mirar, con el token ' + JSON.stringify(tok));
+    assert.throws(() => w.gas.ctx.mandoTablaGuardar(tok, cambio), SIN_SESION, 'guardar, con el token ' + JSON.stringify(tok));
+  }
+  // El usuario 5 tiene el rol ADMIN pero no es el 1 ni el 2; los demás son de los niveles 3 a 6 y uno sin nivel.
+  for (const tok of ['t5', 't30', 't40', 't50', 't60', 't70']) {
+    assert.throws(() => w.gas.ctx.mandoTablas(tok), SIN_PERMISO, 'mirar, como ' + tok);
+    assert.throws(() => w.gas.ctx.mandoTablaGuardar(tok, cambio), SIN_PERMISO, 'guardar, como ' + tok);
+  }
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Mando_Areas'), w.gas.hojas.get('WMS_Auditoria'), w.gas.props.get('MANDO_WMS')], [undefined, undefined, undefined],
+    'ni una hoja nueva, ni una fila de auditoría, ni nada pendiente de salir');
+});
+
+test('«Quién responde»: el Admin pone un dueño y una segunda firma; quedan en sus hojas y cada cambio deja su fila en WMS_Auditoria', () => {
+  const w = wms();
+  const vacio = w.c('mandoTablas', 't1');
+  assert.deepStrictEqual([vacio.ok, vacio.areas, vacio.config, vacio.sic, vacio.avisos, vacio.cambios], [true, [], [], [], [], []], 'al principio no hay nada');
+  assert.deepStrictEqual([vacio.almacenes, vacio.empresas], [['101', '102', '202', '203'], ['DPE', 'OPT']]);
+  assert.deepStrictEqual(vacio.areasConocidas, ['Inventario', 'Almacén', 'Despacho', 'Saldos', 'Logística', 'Sistemas', 'Facturación'], 'las siete áreas, tengan casos hoy o no');
+  assert.deepStrictEqual(vacio.cierre, { pendiente: false, enviado_ms: 0, enviado: '', falla: '', usada: '', usada_ms: 0, estado: '', registro: '', origen: 'prueba' });
+  assert.strictEqual(w.gas.hojas.get('WMS_Mando_Areas'), undefined, 'mirar no crea las hojas');
+  // Las personas van por su número: ni un nombre, ni una clave.
+  assert.deepStrictEqual([vacio.usuarios.find((u) => u.id === '30'), vacio.usuarios.find((u) => u.id === '71'), vacio.usuarios.find((u) => u.id === '70')],
+    [{ id: '30', nivel: 3, activo: true }, { id: '71', nivel: 3, activo: false }, { id: '70', nivel: 0, activo: true }]);
+  assert.ok(!/Encargado|Admin Uno|Coordinador|clave-de-prueba/.test(JSON.stringify(vacio)), 'no viaja ningún nombre ni ninguna clave');
+
+  let r = guardarTabla(w, 't1', 'areas', INV203, 'Dueno', '30', '');
+  assert.deepStrictEqual([r.ok, r.guardado, r.cierre.pendiente], [true, true, true]);
+  assert.deepStrictEqual(r.areas, [{ Area: 'Inventario', AlmacenID: '203', Dueno: '30', DuenoSinRecepcion: '', Seguimiento: '' }]);
+  const hoja = w.gas.hojas.get('WMS_Mando_Areas');
+  assert.deepStrictEqual([Array.from(hoja.v[0]), Array.from(hoja.v[1])], [['Area', 'AlmacenID', 'Dueno', 'DuenoSinRecepcion', 'Seguimiento'], ['Inventario', '203', '30', '', '']],
+    'la hoja nace con sus columnas; el almacén y la persona quedan como texto');
+  r = guardarTabla(w, 't2', 'config', { AlmacenID: '203' }, 'FirmaTitular', '50', '');
+  assert.strictEqual(r.guardado, true);
+  r = guardarTabla(w, 't2', 'config', { AlmacenID: '203' }, 'FirmaDesde', '5000', '');
+  assert.deepStrictEqual(r.config, [{ AlmacenID: '203', Nivel4: '', Nivel5: '', FirmaTitular: '50', FirmaAlterno: '', FirmaDesde: 5000, RegistraSIC: '', RegistraSICAlterno: '' }]);
+  assert.deepStrictEqual(auditoriaDe(w), [['1', 'mando_areas', 'Dueño · Inventario del 203', '', '30'], ['2', 'mando_config', 'Segunda firma, titular · almacén 203', '', '50'],
+    ['2', 'mando_config', 'Segunda firma, desde RD$ · almacén 203', '', '5000']], 'una fila por cambio: quién, qué, cómo estaba y cómo quedó');
+  assert.ok(w.gas.escrituras.filter((e) => /^WMS_Mando_|^WMS_Auditoria$/.test(e.hoja)).every((e) => e.conCandado), 'todo se escribe con el candado tomado');
+
+  // Guardar lo mismo no deja fila. Cambiarlo, sí, y sobre el mismo renglón.
+  r = guardarTabla(w, 't1', 'areas', INV203, 'Dueno', '30', '30');
+  assert.deepStrictEqual([r.ok, r.guardado, auditoriaDe(w).length], [true, false, 3], 'lo que no cambia no deja fila');
+  r = guardarTabla(w, 't1', 'areas', { Area: 'inventario', AlmacenID: 203 }, 'Seguimiento', '2', '');
+  assert.deepStrictEqual([r.areas, w.filas('WMS_Mando_Areas').length], [[{ Area: 'Inventario', AlmacenID: '203', Dueno: '30', DuenoSinRecepcion: '', Seguimiento: '2' }], 1], 'el área se reconoce sin mirar mayúsculas');
+  r = guardarTabla(w, 't1', 'areas', INV203, 'Dueno', '', '30');
+  assert.deepStrictEqual([r.areas[0].Dueno, auditoriaDe(w).pop()], ['', ['1', 'mando_areas', 'Dueño · Inventario del 203', '30', '']], 'quitar al dueño también queda anotado');
+  // Lo guardado para el resumen de la Directiva: lo de los últimos siete días, de lo más nuevo a lo más viejo.
+  assert.deepStrictEqual(r.cambios.map((c) => [c.quien, c.campo, c.antes, c.despues]).slice(0, 2),
+    [['1', 'Dueño · Inventario del 203', '30', ''], ['1', 'Seguimiento · Inventario del 203', '', '2']]);
+  assert.deepStrictEqual([r.cambios.length, r.dias], [5, 7]);
+  w.gas.hojas.get('WMS_Auditoria').v[1][0] = new Date(T0 - 8 * 24 * 60 * MIN);
+  assert.strictEqual(w.c('mandoTablas', 't1').cambios.length, 4, 'uno de hace ocho días ya no sale');
+  w.gas.candado.ocupado = true;
+  r = guardarTabla(w, 't1', 'areas', INV203, 'Dueno', '31', '');
+  assert.deepStrictEqual([r.ok, r.error, r.areas[0].Dueno], [false, 'Otra persona está guardando. Intenta de nuevo.', ''], 'con el WMS ocupado no guarda, y lo dice');
+});
+
+test('«Quién responde»: si otra persona cambió el dato mientras tanto, no se pisa', () => {
+  const w = wms();
+  guardarTabla(w, 't1', 'areas', INV203, 'Dueno', '30', '');
+  // La pantalla del usuario 2 todavía enseña la celda vacía.
+  let r = guardarTabla(w, 't2', 'areas', INV203, 'Dueno', '31', '');
+  assert.deepStrictEqual([r.ok, r.areas[0].Dueno], [false, '30'], 'no se guarda, y vuelve como quedó');
+  assert.match(r.error, /Otra persona cambió ese dato/);
+  assert.strictEqual(auditoriaDe(w).length, 1);
+  // Y si el cambio del otro entra justo mientras esta llamada espera el candado, tampoco.
+  w.gas.candado.alTomar = () => { w.gas.hojas.get('WMS_Mando_Areas').v[1][2] = '32'; };
+  r = guardarTabla(w, 't2', 'areas', INV203, 'Dueno', '31', '30');
+  assert.deepStrictEqual([r.ok, r.areas[0].Dueno, auditoriaDe(w).length], [false, '32', 1], 'la celda se relee dentro del candado');
+  r = guardarTabla(w, 't2', 'areas', INV203, 'Dueno', '31', '32');
+  assert.deepStrictEqual([r.ok, r.areas[0].Dueno], [true, '31'], 'con lo que de verdad hay, sí');
+});
+
+test('«Quién responde»: lo que no puede ser se rechaza, sin escribir', () => {
+  const w = wms();
+  const no = (tabla, llave, campo, valor, patron) => {
+    const r = guardarTabla(w, 't1', tabla, llave, campo, valor);
+    assert.strictEqual(r.ok, false, JSON.stringify([tabla, llave, campo, valor]));
+    assert.match(r.error, patron);
+  };
+  const C203 = { AlmacenID: '203' };
+  no('otra', INV203, 'Dueno', '30', /No conozco esa tabla/);
+  no('areas', INV203, 'Password', '30', /no se puede cambiar/);
+  no('areas', INV203, 'AlmacenID', '202', /no se puede cambiar/);
+  no('areas', { Area: 'Finanzas', AlmacenID: '203' }, 'Dueno', '30', /Esa área no está/);
+  no('areas', { Area: 'Inventario', AlmacenID: '999' }, 'Dueno', '30', /Ese almacén no es/);
+  no('areas', INV203, 'Dueno', '999', /No existe el usuario 999/);
+  no('areas', INV203, 'Dueno', '71', /está inactivo/);
+  no('config', C203, 'FirmaDesde', 'cinco mil', /El monto va en RD\$/);
+  no('config', C203, 'FirmaDesde', -1, /El monto va en RD\$/);
+  no('sic', { UsuarioID: '999', Empresa: 'DPE', UsuarioSIC: '20' }, 'Hasta', '', /No existe ese usuario/);
+  no('sic', { UsuarioID: '30', Empresa: 'OTRA', UsuarioSIC: '20' }, 'Hasta', '', /DPE u OPT/);
+  no('sic', { UsuarioID: '30', Empresa: 'DPE', UsuarioSIC: 'veinte' }, 'Hasta', '', /es un número/);
+  no('sic', { UsuarioID: '30', Empresa: 'DPE', UsuarioSIC: '20' }, 'Hasta', '31/12/2026', /2026-12-31/);
+  no('sic', { UsuarioID: '30', Empresa: 'DPE', UsuarioSIC: '20' }, 'Hasta', '2026-02-30', /2026-12-31/);
+  for (const d of [undefined, null, 'texto', 7, []]) assert.strictEqual(w.c('mandoTablaGuardar', 't1', d).ok, false, 'con ' + JSON.stringify(d));
+  // El Coordinador de Operaciones (el nivel 4 del almacén) nunca firma ajustes; y nadie es alterno de sí mismo.
+  assert.strictEqual(guardarTabla(w, 't1', 'config', C203, 'Nivel4', '40').ok, true);
+  no('config', C203, 'FirmaTitular', '40', /El nivel 4 \(Coordinador de Operaciones\) no firma ajustes/);
+  no('config', C203, 'FirmaAlterno', '40', /no firma ajustes/);
+  assert.strictEqual(guardarTabla(w, 't1', 'config', C203, 'FirmaTitular', '50').ok, true);
+  no('config', C203, 'FirmaAlterno', '50', /tiene que ser otra persona que el titular/);
+  no('config', C203, 'Nivel4', '50', /no firma ajustes/);
+  assert.strictEqual(guardarTabla(w, 't1', 'config', C203, 'RegistraSIC', '2').ok, true);
+  no('config', C203, 'RegistraSICAlterno', '2', /tiene que ser otra persona/);
+  assert.strictEqual(guardarTabla(w, 't1', 'areas', { Area: 'Logística', AlmacenID: '101' }, 'Dueno', '30').ok, true);
+  no('areas', { Area: 'Logística', AlmacenID: '101' }, 'DuenoSinRecepcion', '30', /El segundo dueño tiene que ser otra persona/);
+  assert.deepStrictEqual([w.filas('WMS_Mando_Config').length, w.filas('WMS_Mando_Areas').length, w.gas.hojas.get('WMS_Mando_SIC'), auditoriaDe(w).length], [1, 1, undefined, 4],
+    'solo quedó lo que sí se podía: cuatro cambios');
+  assert.deepStrictEqual(w.c('mandoTablas', 't1').config[0], { AlmacenID: '203', Nivel4: '40', Nivel5: '', FirmaTitular: '50', FirmaAlterno: '', FirmaDesde: '', RegistraSIC: '2', RegistraSICAlterno: '' });
+});
+
+test('«Quién responde»: los cuatro avisos salen y no bloquean', () => {
+  const w = wms();
+  const avisos = () => w.c('mandoTablas', 't1').avisos;
+  const pon = (tabla, llave, campo, valor) => { const r = guardarTabla(w, 't1', tabla, llave, campo, valor); assert.strictEqual(r.ok, true, JSON.stringify([llave, campo, valor]) + ': ' + r.error); return r; };
+  const C203 = { AlmacenID: '203' };
+  // 1. Un dueño de nivel 1 o 2 (no tiene portada), o sin nivel.
+  pon('areas', { Area: 'Despacho', AlmacenID: '203' }, 'Dueno', '10');
+  pon('areas', { Area: 'Almacén', AlmacenID: '203' }, 'Dueno', '10');
+  pon('areas', { Area: 'Sistemas', AlmacenID: '203' }, 'Dueno', '20');
+  pon('areas', { Area: 'Saldos', AlmacenID: '203' }, 'Dueno', '70');
+  assert.deepStrictEqual(avisos(), [
+    { tipo: 'dueno', texto: 'El usuario 10 es dueño de Despacho del 203, Almacén del 203 y es de nivel 1: ese nivel no tiene portada en el Centro de mando.' },
+    { tipo: 'dueno', texto: 'El usuario 20 es dueño de Sistemas del 203 y es de nivel 2: ese nivel no tiene portada en el Centro de mando.' },
+    { tipo: 'dueno', texto: 'El usuario 70 es dueño de Saldos del 203 y no tiene nivel: no ve el Centro de mando.' }], 'un aviso por persona, no uno por celda');
+  ['Despacho', 'Almacén', 'Sistemas', 'Saldos'].forEach((a) => pon('areas', { Area: a, AlmacenID: '203' }, 'Dueno', ''));
+  assert.deepStrictEqual(avisos(), [], 'al quitarlos, los avisos se van');
+  // 2. Alguien dos veces en una escalera: dueño y nivel 4 del mismo almacén.
+  pon('config', C203, 'Nivel4', '40');
+  pon('areas', { Area: 'Saldos', AlmacenID: '203' }, 'Dueno', '40');
+  pon('areas', { Area: 'Saldos', AlmacenID: '202' }, 'Dueno', '40');
+  assert.deepStrictEqual(avisos(), [{ tipo: 'escalera', texto: 'El usuario 40 está dos veces en la escalera: es dueño y nivel 4 de Saldos del 203. Sus casos vencidos suben directo al nivel 5.' }],
+    'en la 202, donde no es el nivel 4, no avisa');
+  pon('areas', { Area: 'Saldos', AlmacenID: '203' }, 'Dueno', '');
+  pon('areas', { Area: 'Saldos', AlmacenID: '202' }, 'Dueno', '');
+  // 3. La segunda firma, en manos del Encargado de Almacén (el dueño de Inventario, Almacén o Despacho).
+  pon('areas', INV203, 'Dueno', '30');
+  pon('config', C203, 'FirmaTitular', '30');
+  pon('config', C203, 'FirmaAlterno', '50');
+  assert.deepStrictEqual(avisos(), [{ tipo: 'firma', texto: 'El usuario 30 tiene la segunda firma del 203 y es también su Encargado de Almacén: firmaría dos veces el mismo ajuste.' }]);
+  pon('config', C203, 'FirmaTitular', '60');
+  assert.deepStrictEqual(avisos(), []);
+  // 4. Un usuario del SIC cruzado con más de una persona. Solo lo vigente.
+  let r = pon('sic', { UsuarioID: '30', Empresa: 'opt', UsuarioSIC: '27' }, 'Hasta', '');
+  assert.deepStrictEqual([r.guardado, r.sic], [true, [{ UsuarioID: '30', Empresa: 'OPT', UsuarioSIC: '27', Hasta: '' }]], 'cruzar a alguien es un cambio aunque no lleve fecha de fin');
+  assert.deepStrictEqual(auditoriaDe(w).pop(), ['1', 'mando_sic', 'Usuario del SIC · OPT 27 · usuario 30', 'sin cruzar', 'cruzado']);
+  pon('sic', { UsuarioID: '31', Empresa: 'OPT', UsuarioSIC: 27 }, 'Hasta', '');
+  pon('sic', { UsuarioID: '31', Empresa: 'DPE', UsuarioSIC: '27' }, 'Hasta', '');
+  assert.deepStrictEqual(avisos(), [{ tipo: 'sic', texto: 'El usuario 27 del SIC de OPT está cruzado con más de una persona: los usuarios 30 y 31. Lo que ese usuario registre en el SIC se toma como hecho por todos ellos.' }],
+    'el mismo número en la otra empresa es otro usuario');
+  r = pon('sic', { UsuarioID: '31', Empresa: 'OPT', UsuarioSIC: '27' }, 'Hasta', '2026-11-20');
+  assert.deepStrictEqual([r.avisos, w.filas('WMS_Mando_SIC').length], [[], 3], 'el que dejó de serlo el 20/11 se queda en la hoja, con su fecha de fin, y ya no avisa');
+  assert.deepStrictEqual(auditoriaDe(w).pop(), ['1', 'mando_sic', 'Usuario del SIC · OPT 27 · usuario 31', 'sin fecha de fin', 'hasta el 2026-11-20']);
+  assert.deepStrictEqual(pon('sic', { UsuarioID: '31', Empresa: 'OPT', UsuarioSIC: '27' }, 'Hasta', '2026-11-25').avisos.length, 1, 'hasta hoy, todavía cuenta');
+  // Una persona con letras en su número («A6»): se reconoce igual en mayúsculas que en minúsculas.
+  w.hoja.v.push(['A6', 'Persona de Prueba', 'clave-de-prueba-A6', '101,102', 'ALMACEN', true, 'conteo', '', '', '', 3]);
+  assert.strictEqual(pon('areas', { Area: 'Logística', AlmacenID: '101' }, 'Dueno', 'a6').areas.find((a) => a.Area === 'Logística').Dueno, 'A6');
+});
+
+test('«Quién responde»: el reloj le deja al cierre mando_wms.json, solo cuando la tabla cambió', () => {
+  const w = wms();
+  const archivos = () => w.carpeta.archivos().filter((f) => f.getName() === 'mando_wms.json');
+  const leer = () => JSON.parse(archivos()[0].getBlob().getDataAsString());
+  w.gas.ctx._mandoInstalarDisparador_();
+  const reloj = () => w.gas.ctx.mandoCargarPublicacion({ triggerUid: w.gas.disparadores[0].uid, authMode: w.gas.ctx.ScriptApp.AuthMode.FULL });
+  reloj();
+  assert.strictEqual(archivos().length, 0, 'sin cambios no sale nada');
+  guardarTabla(w, 't1', 'areas', INV203, 'Dueno', '30');
+  guardarTabla(w, 't1', 'config', { AlmacenID: '203' }, 'FirmaDesde', 5000);
+  guardarTabla(w, 't1', 'sic', { UsuarioID: '30', Empresa: 'DPE', UsuarioSIC: '20' }, 'Hasta', '');
+  assert.strictEqual(archivos().length, 0, 'guardar no saca el archivo: lo saca el reloj');
+  assert.strictEqual(w.c('mandoTablas', 't1').cierre.pendiente, true);
+  w.ahora = T0 + 3 * MIN;
+  reloj();
+  assert.strictEqual(archivos().length, 1);
+  const d = leer();
+  assert.deepStrictEqual([d.formato, d.origen, d.generado, d.generado_ms], [1, 'prueba', '2026-11-25 11:03:00', T0 + 3 * MIN], 'el origen lo pone el servidor: en cualquier libro que no diga otra cosa, «prueba»');
+  assert.deepStrictEqual(d.hojas.WMS_Mando_Areas, { columnas: ['Area', 'AlmacenID', 'Dueno', 'DuenoSinRecepcion', 'Seguimiento'], filas: [['Inventario', '203', '30', '', '']], total: 1 });
+  assert.deepStrictEqual(d.hojas.WMS_Mando_Config.filas, [['203', '', '', '', '', 5000, '', '']]);
+  assert.deepStrictEqual(d.hojas.WMS_Mando_SIC, { columnas: ['UsuarioID', 'Empresa', 'UsuarioSIC', 'Hasta'], filas: [['30', 'DPE', '20', '']], total: 1 });
+  assert.ok(!/Encargado|clave-de-prueba/.test(JSON.stringify(d)), 'al cierre tampoco le va ningún nombre');
+  const c = w.c('mandoTablas', 't1').cierre;
+  assert.deepStrictEqual([c.pendiente, c.enviado, c.falla], [false, '2026-11-25 11:03:00', '']);
+  const id = archivos()[0].getId();
+  w.ahora = T0 + 8 * MIN;
+  reloj();
+  assert.deepStrictEqual([archivos().length, leer().generado_ms], [1, T0 + 3 * MIN], 'la vuelta siguiente, sin cambios, no lo toca');
+  guardarTabla(w, 't1', 'areas', INV203, 'Seguimiento', '2');
+  w.gas.props.set('MANDO_ORIGEN', 'original');
+  w.ahora = T0 + 13 * MIN;
+  reloj();
+  assert.deepStrictEqual([archivos().length, archivos()[0].getId(), leer().generado_ms, leer().origen, leer().hojas.WMS_Mando_Areas.filas[0][4]], [1, id, T0 + 13 * MIN, 'original', '2'],
+    'el cambio siguiente escribe sobre el mismo archivo: nunca hay dos');
+  // «Cargar ahora», del Admin, también lo saca, y lo dice.
+  guardarTabla(w, 't1', 'areas', INV203, 'Seguimiento', '');
+  assert.match(w.c('mandoAdmin', 't1', 'cargar').texto, /La tabla de responsables salió para el cierre\./);
+  // Si la carpeta no se deja escribir, queda pendiente y anotado; no tumba la carga.
+  guardarTabla(w, 't1', 'areas', INV203, 'Seguimiento', '2');
+  archivos()[0].setContent = () => { throw new Error('Drive no deja escribir'); };
+  w.ahora = T0 + 18 * MIN;
+  assert.strictEqual(typeof reloj(), 'string', 'el reloj termina su vuelta');
+  const mal = w.c('mandoTablas', 't1').cierre;
+  assert.deepStrictEqual([mal.pendiente, mal.falla], [true, 'Drive no deja escribir']);
+});
+
+test('«Repartir» enseña a quién le puso el cierre cada caso, y guarda con qué tabla trabajó', () => {
+  const w = wms({ cargado: false });
+  const casos = CASOS.map((c) => Object.assign({}, c));
+  casos.filter((c) => c.edificio === '203' && c.area === 'Inventario').forEach((c, i) => Object.assign(c, { con_responsable: true, dueno: i === 0 ? '7' : '30', seguimiento: '2' }));
+  w.dejar(archivo(T0 - 10 * MIN, { casos, cabecera: { responsables: { estado: 'ok', generado: '2026-11-25 10:40:00', generado_ms: T0 - 20 * MIN, registro: 'ok' } } }));
+  assert.strictEqual(w.cargar().nuevo, true);
+  const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23), f.slice(22)], [['Dueno', 'Seguimiento'], [true, '7', '2']], 'el dueño y el seguimiento van al final de WMS_Alertas, como texto');
+  const r = w.portada('t1');
+  assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 3, duenos: ['30', '7'] }, 'la celda dice quiénes son, por su número');
+  assert.deepStrictEqual([r.celdas['Logística|203'].duenos, r.cuenta.sin_dueno, r.cuenta.celdas_sin_dueno], [[], 7, 6]);
+  assert.deepStrictEqual(w.estado().responsables, { estado: 'ok', generado: '2026-11-25 10:40:00', generado_ms: T0 - 20 * MIN, registro: 'ok' });
+  assert.deepStrictEqual(w.estado().areas, ['Despacho', 'Facturación', 'Inventario', 'Logística', 'Sistemas']);
+  assert.deepStrictEqual([w.c('mandoTablas', 't1').cierre.usada, w.c('mandoTablas', 't1').cierre.estado], ['2026-11-25 10:40:00', 'ok']);
+  // A los demás niveles el dueño no les cambia la portada (los botones para actuar son del bloque 2).
+  assert.ok(!/dueno|seguimiento/.test(JSON.stringify(w.portada('t30'))));
+  // Un área que el cierre publique y no esté entre las siete también se puede repartir.
+  w.ahora = T0 + 30 * MIN;
+  w.dejar(archivo(T0 + 20 * MIN, { cabecera: { areas: ['Inventario', 'Compras'] } }));
+  w.cargar();
+  assert.strictEqual(w.estado().responsables, null, 'un archivo que no trae el bloque (el cierre de antes) no es un error');
+  assert.deepStrictEqual(w.c('mandoTablas', 't1').areasConocidas.slice(-1), ['Compras']);
+  assert.strictEqual(guardarTabla(w, 't1', 'areas', { Area: 'Compras', AlmacenID: '101' }, 'Dueno', '31').ok, true);
+});
+
+test('una hoja WMS_Alertas de antes del bloque 1 (23 columnas justas) se sigue leyendo, y la carga siguiente le hace sitio', () => {
+  const w = wms({ cargado: false });
+  const vieja = w.gas.hoja('WMS_Alertas', [w.gas.ctx.MANDO_COL_CASOS.slice(0, 23), ['viejo-1', 'R12', 'CONTEO SIN REFLEJO EN ERP', 'Conteo con diferencia', '203', 203, 'Inventario', 'Cíclico', 'PRODUCTO', 1, -3,
+    '2026-11-20 09:00', 72, '2026-12-01 09:00', 4, false, false, false, 'perdida', 1000, '', 3, false]]);
+  vieja.maxCols = 23;
+  assert.deepStrictEqual(Array.from(w.gas.ctx._mandoLeerCasos_(), (c) => [c.id, c.dueno, c.seguimiento]), [['viejo-1', '', '']], 'sin las dos columnas nuevas, el caso sale sin dueño');
+  w.dejar(archivo(T0 - 10 * MIN));
+  assert.strictEqual(w.cargar().nuevo, true, 'y la carga no se cae por escribir más ancho que la hoja');
+  assert.deepStrictEqual([vieja.maxCols, w.filas('WMS_Alertas').length], [25, 12]);
+});
+
+test('la función solo del clon: se niega fuera del clon y fuera del menú; en el clon pone niveles, usuarios de prueba y la tabla confirmada, una sola vez', () => {
+  const w = wms();
+  w.gas.correr(fs.readFileSync(path.resolve(__dirname, '..', 'WMS - CLON', 'Guardias.js'), 'utf8'));
+  w.gas.correr(fs.readFileSync(path.resolve(__dirname, '..', 'WMS - CLON', 'Setup_Clon.js'), 'utf8'));
+  // Los de la tabla confirmada que no están en la hoja de mentira: todos menos el A2 y el 2034 (para ver qué dice de los que faltan).
+  const u = (id, almacenes, rol) => [id, 'Persona de prueba ' + id, 'clave-de-prueba-' + id, almacenes, rol, true, 'conteo', '', '', '', ''];
+  [u('6', '101', 'ALMACEN'), u('7', '102', 'ALMACEN'), u('2021', '202', 'ALMACEN'), u('2031', '203', 'ALMACEN'), u('A6', '101,102', 'COMPRAS'), u('2023', '202', 'COMPRAS'), u('A11', '202', 'GERENCIA')]
+    .forEach((f) => w.hoja.v.push(f));
+  const antes = JSON.stringify(w.hoja.v);
+  // Fuera del menú del libro no corre (aquí no hay libro abierto: es como llamarla desde el navegador).
+  assert.throws(() => w.gas.ctx.clonResponsablesDePrueba(), { message: 'Solo desde el menú del libro.' });
+  // Sin el archivo de la autoprueba (que es quien sabe si el libro es el clon), o en otro libro, se niega.
+  assert.throws(() => w.gas.ctx._clonResponsables_(), { message: 'Esto solo corre en el clon.' });
+  w.gas.correr('var __esClon = false; _autopruebaEsElClon_ = function () { return __esClon; };');
+  assert.throws(() => w.gas.ctx._clonResponsables_(), { message: 'Esto solo corre en el clon.' });
+  assert.deepStrictEqual([JSON.stringify(w.hoja.v), w.gas.hojas.get('WMS_Mando_Areas'), w.gas.hojas.get('WMS_Auditoria')], [antes, undefined, undefined], 'y no tocó nada');
+
+  w.gas.correr('__esClon = true;');
+  const texto = w.gas.ctx._clonResponsables_();
+  assert.match(texto, /Usuarios de prueba de Facturación: creados FAC101, FAC202, FAC203 \(sin clave\)\./);
+  assert.match(texto, /Niveles: puestos a 6, 7, 2021, 2031, 5, A6, 2023, 60, 2, 10, A11\./);
+  assert.match(texto, /NO existen en este libro \(quedan sin nivel\): A2, 2034\./);
+  const fila = (id) => w.hoja.v.find((f) => String(f[0]) === id);
+  assert.deepStrictEqual(['6', 'A6', '60', '2', 'A11', '1', 'FAC101'].map((id) => fila(id)[10]), [3, 3, 3, 4, 5, '', 3], 'los niveles de la tabla; el usuario 1 no lleva nivel');
+  assert.deepStrictEqual([Array.from(fila('FAC101')).slice(3, 7), fila('FAC202')[3], /^sin-texto-/.test(fila('FAC203')[2])], [['101,102', 'ALMACEN', true, 'conteo'], '202', true], 'los de Facturación nacen sin clave');
+  const T = w.c('mandoTablas', 't1');
+  const area = (a, alm) => T.areas.find((x) => x.Area === a && x.AlmacenID === alm);
+  assert.deepStrictEqual([area('Inventario', '101').Dueno, area('Despacho', '102').Dueno, area('Almacén', '202').Dueno, area('Saldos', '203').Dueno, area('Sistemas', '101').Dueno], ['6', '7', '2021', '2', '2']);
+  assert.deepStrictEqual(area('Logística', '101'), { Area: 'Logística', AlmacenID: '101', Dueno: 'A6', DuenoSinRecepcion: '5', Seguimiento: '2' }, 'Logística del 101: dos dueños, por tipo de caso');
+  assert.deepStrictEqual([area('Logística', '203'), area('Facturación', '102')], [{ Area: 'Logística', AlmacenID: '203', Dueno: '60', DuenoSinRecepcion: '', Seguimiento: '2' },
+    { Area: 'Facturación', AlmacenID: '102', Dueno: 'FAC101', DuenoSinRecepcion: '', Seguimiento: '2' }]);
+  assert.deepStrictEqual(T.config.find((c) => c.AlmacenID === '202'), { AlmacenID: '202', Nivel4: '2', Nivel5: 'A11', FirmaTitular: 'A11', FirmaAlterno: '10', FirmaDesde: 5000, RegistraSIC: '2', RegistraSICAlterno: '32' });
+  // Lo que no se pudo (el A2 y el 2034 no existen aquí) se dice, y lo demás queda puesto.
+  assert.match(texto, /NO se pudieron poner 4:/);
+  assert.deepStrictEqual([T.config.find((c) => c.AlmacenID === '102').Nivel5, T.config.find((c) => c.AlmacenID === '203').FirmaTitular, T.config.find((c) => c.AlmacenID === '203').FirmaAlterno], ['', '', '10']);
+  assert.deepStrictEqual(T.sic.map((s) => [s.UsuarioID, s.Empresa, s.UsuarioSIC].join(' ')), ['5 DPE 20', 'A6 DPE 10', 'A6 OPT 10', '2 DPE 47', '2 OPT 22', '32 DPE 32', '32 OPT 23', '5 OPT 27', 'A6 OPT 27']);
+  // Con la tabla confirmada salen dos de los cuatro avisos: el usuario 2 dos veces en la escalera y el 27 de Optimar compartido.
+  assert.deepStrictEqual(T.avisos.map((a) => a.tipo), ['escalera', 'sic']);
+  assert.match(T.avisos[0].texto, /^El usuario 2 está dos veces en la escalera: es dueño y nivel 4 de Saldos del 101, Sistemas del 101, .*Sus casos vencidos suben directo al nivel 5\.$/);
+  assert.match(T.avisos[1].texto, /El usuario 27 del SIC de OPT está cruzado con más de una persona: los usuarios 5 y A6\./);
+  const filas = w.gas.hojas.get('WMS_Auditoria').v.slice(1);
+  assert.ok(filas.length > 60 && filas.every((f) => f[1] === 'CLON' && /^(clon_responsables|mando_areas|mando_config|mando_sic)$/.test(f[2]) && f[8] === 'Función solo del clon (M2, bloque 1)'), 'cada cambio, su fila, a nombre de CLON');
+  assert.strictEqual(T.cierre.pendiente, true, 'y la tabla queda por salir hacia el cierre');
+  assert.ok(!/Persona de prueba|clave-de-prueba/.test(texto), 'el resumen no lleva nombres');
+
+  // Otra vez: no duplica nada ni deja filas nuevas (solo vuelve a intentar lo que no se pudo).
+  const n = filas.length, usuarios = w.hoja.v.length, areas = w.filas('WMS_Mando_Areas').length;
+  const otra = w.gas.ctx._clonResponsables_();
+  assert.match(otra, /Usuarios de prueba de Facturación: ya existían\.\nNiveles: ya estaban\./);
+  assert.match(otra, /«Quién responde»: 0 datos puestos; \d+ ya estaban\./);
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Auditoria').v.length - 1, w.hoja.v.length, w.filas('WMS_Mando_Areas').length, w.filas('WMS_Mando_SIC').length], [n, usuarios, areas, 9]);
+  // Y deja la tabla como la confirmó la dirección después de que alguien probó a cambiarla; el cruce con fecha de fin no se reabre.
+  guardarTabla(w, 't1', 'areas', { Area: 'Despacho', AlmacenID: '203' }, 'Dueno', '10');
+  guardarTabla(w, 't1', 'sic', { UsuarioID: '5', Empresa: 'OPT', UsuarioSIC: '27' }, 'Hasta', '2026-11-20');
+  assert.match(w.gas.ctx._clonResponsables_(), /«Quién responde»: 1 datos puestos/);
+  const fin = w.c('mandoTablas', 't1');
+  assert.deepStrictEqual([fin.areas.find((x) => x.Area === 'Despacho' && x.AlmacenID === '203').Dueno, fin.sic.find((s) => s.UsuarioID === '5' && s.UsuarioSIC === '27').Hasta], ['2031', '2026-11-20']);
+});
+
+test('las tres hojas de «Quién responde» viajan en la copia de la noche y el cierre las tiene declaradas (no tumban la carga)', () => {
+  const w = wms();
+  const py = fs.readFileSync(path.resolve(__dirname, '..', 'cierre_semanal', 'extraer_wms.py'), 'utf8');
+  const ignorar = (/^IGNORAR = \{([^}]*)\}/m.exec(py) || [])[1] || '';
+  ['WMS_Mando_Areas', 'WMS_Mando_Config', 'WMS_Mando_SIC'].forEach((h) => {
+    assert.strictEqual(w.gas.ctx._expoEntra_(h), true, h + ' es dato del WMS: viaja en la copia (es su respaldo)');
+    assert.ok(ignorar.indexOf('"' + h + '"') >= 0, h + ' tiene que estar declarada en extraer_wms.py (IGNORAR): una hoja que el cierre no conoce tumba la carga entera');
+  });
+  // Y los nombres son los que el servidor usa de verdad.
+  assert.deepStrictEqual(Object.keys(w.gas.ctx.MANDO_TABLAS).map((k) => w.gas.ctx.MANDO_TABLAS[k].hoja), ['WMS_Mando_Areas', 'WMS_Mando_Config', 'WMS_Mando_SIC']);
+  // Lo que el cierre lee de mando_wms.json, por nombre de columna, está en lo que el WMS escribe.
+  const mando = fs.readFileSync(path.resolve(__dirname, '..', 'cierre_semanal', 'mando.py'), 'utf8');
+  guardarTabla(w, 't1', 'areas', INV203, 'Dueno', '30');
+  w.gas.ctx._mandoWmsSacar_(true);
+  const sale = JSON.parse(w.carpeta.archivos().find((f) => f.getName() === 'mando_wms.json').getBlob().getDataAsString());
+  Object.keys(sale.hojas).forEach((h) => {
+    const pide = new RegExp('"' + h + '", \\(([^)]*)\\)').exec(mando);
+    assert.ok(pide, 'mando.py tiene que leer la hoja ' + h);
+    pide[1].split(',').map((x) => x.trim().replace(/"/g, '')).filter(Boolean).forEach((c) => assert.ok(sale.hojas[h].columnas.indexOf(c) >= 0, 'el cierre pide la columna ' + c + ' de ' + h + ' y el WMS no la manda'));
+  });
+  assert.strictEqual(new RegExp('^FORMATO_WMS = ' + sale.formato + '$', 'm').test(mando), true, 'el formato del archivo es el que el cierre espera');
 });
 
 test('la portada con 300 casos se arma rápido', () => {
