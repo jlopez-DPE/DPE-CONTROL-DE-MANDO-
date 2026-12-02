@@ -4,6 +4,7 @@
 // correr uno». Cuatro bancos estuvieron rotos del 26 al 30/11 sin que nadie lo viera, porque no corren con las pruebas.
 //
 //   node pruebas_wms/antes_de_subir.js              todo
+//   node pruebas_wms/antes_de_subir.js --grupo sic  solo un grupo, para probar esta orden: termina en «PARCIAL», no vale para subir
 //   node pruebas_wms/antes_de_subir.js --sin-sic    sin los bancos que leen el SIC en vivo (si el SIC no contesta). Lo dice al final:
 //                                                   una subida así va con esa salvedad escrita.
 //
@@ -12,7 +13,9 @@
 //   2. El recorrido de la página entera y el Centro de mando, en un Edge sin ventana.
 //   3. Los bancos del dibujo (los renderizadores de los reportes, con un DOM de mentira).
 //   4. Los bancos del cierre que corren módulos del WMS contra la base del cierre.
-//   5. Los bancos en vivo: el WMS de verdad en Node contra el SIC (solo lectura).
+//   5. Los bancos en vivo: el WMS de verdad en Node contra el SIC (solo lectura, directo a la base). Corren de día, con
+//      freno (dirección, 02/12/2026): si una consulta tarda más de lo normal, el banco la corta y termina con el código 4.
+//      Eso no tumba la subida: la deja «con salvedad», dicha al final.
 //
 // Los bancos de 4 y 5 no corren junto con una vuelta del cierre ni justo antes: si hay una corriendo (logs/ciclo.lock) o
 // falta poco para la siguiente, esto espera a que termine. Nada de aquí escribe en el SIC ni en producción.
@@ -25,6 +28,9 @@ const RAIZ = path.resolve(__dirname, '..');
 const CIERRE = path.join(RAIZ, 'cierre_semanal');
 const PYTHON = path.join(CIERRE, '.venv', 'Scripts', 'python.exe');
 const SIN_SIC = process.argv.includes('--sin-sic');
+// --grupo <pruebas|pagina|dibujo|base|sic>: corre solo ese grupo, para probar esta misma orden. NO vale como la orden completa:
+// termina diciendo «PARCIAL», nunca «LISTO PARA SUBIR».
+const SOLO = process.argv.includes('--grupo') ? String(process.argv[process.argv.indexOf('--grupo') + 1] || '') : '';
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PASOS = [
@@ -74,7 +80,7 @@ async function esperarAlCierre(minutosDelBanco) {
 (async function () {
   const resultados = [];
   let peso = '';
-  for (const p of PASOS) {
+  for (const p of PASOS.filter((x) => !SOLO || x.grupo === SOLO)) {
     if (p.grupo === 'sic' && SIN_SIC) { resultados.push({ p, salto: true }); console.log('  --     ' + p.nombre + ': no corre (--sin-sic)'); continue; }
     if (!fs.existsSync(p.args[p.args.length - 1]) && p.args[0] !== '--test') { resultados.push({ p, ok: false, resumen: 'no existe ' + p.args[p.args.length - 1] }); continue; }
     if (p.grupo === 'base' || p.grupo === 'sic') await esperarAlCierre(p.minutos);
@@ -83,23 +89,26 @@ async function esperarAlCierre(minutosDelBanco) {
     // Primero lo que el paso dice (la salida) y después sus avisos: el resumen es el último renglón de lo que dice.
     const dice = String(r.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const lineas = dice.concat(String(r.stderr || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
-    const ok = r.status === 0 && !r.error;
+    // Un banco en vivo que cortó su consulta por el freno (código 4): no es una falla del WMS, es el SIC lento.
+    const cortado = p.grupo === 'sic' && r.status === 4;
+    const ok = (r.status === 0 && !r.error) || cortado;
     const pesa = lineas.find((l) => l.indexOf('la página pesa') >= 0);
     if (pesa) peso = pesa.replace(/^[^l]*/, '');
     // El resumen: en las pruebas de Node, las cuentas; en lo demás, el último renglón que dice algo.
     const cuenta = ['tests', 'pass', 'fail'].map((k) => (lineas.find((l) => new RegExp('^\\S* ?' + k + ' \\d+').test(l)) || '').replace(/^\S* ?/, '')).filter(Boolean).join(' · ');
     const resumen = r.error ? String(r.error.message) : (p.args[0] === '--test' && cuenta ? cuenta : (dice[dice.length - 1] || lineas[lineas.length - 1] || '').slice(0, 110));
-    resultados.push({ p, ok, resumen, segundos: Math.round((Date.now() - t0) / 1000) });
-    console.log((ok ? '  ok     ' : '  FALLA  ') + p.nombre + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s · ' + resumen);
+    resultados.push({ p, ok, cortado, resumen, segundos: Math.round((Date.now() - t0) / 1000) });
+    console.log((cortado ? '  CORTE  ' : ok ? '  ok     ' : '  FALLA  ') + p.nombre + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s · ' + resumen);
     if (!ok) lineas.filter((l) => /FALL|✖|Error|not ok/i.test(l)).slice(0, 8).forEach((l) => console.log('           ' + l.slice(0, 160)));
   }
-  const fallan = resultados.filter((x) => !x.salto && !x.ok), saltados = resultados.filter((x) => x.salto);
+  const fallan = resultados.filter((x) => !x.salto && !x.ok), saltados = resultados.filter((x) => x.salto), cortados = resultados.filter((x) => x.cortado);
   console.log('');
   if (peso) console.log(peso);
   if (fallan.length) {
     console.log('NO SUBIR: ' + fallan.length + ' de ' + (resultados.length - saltados.length) + ' no pasan (' + fallan.map((x) => x.p.nombre).join('; ') + ').');
     process.exit(1);
   }
-  console.log('LISTO PARA SUBIR: pasan los ' + (resultados.length - saltados.length) + ' pasos.' +
-    (saltados.length ? ' OJO: no corrieron los ' + saltados.length + ' bancos que leen el SIC (--sin-sic): la subida va con esa salvedad.' : ''));
+  console.log((SOLO ? 'PARCIAL (solo el grupo «' + SOLO + '», no es la orden completa): pasan ' : 'LISTO PARA SUBIR: pasan los ') + (resultados.length - saltados.length - cortados.length) + ' pasos.' +
+    (saltados.length ? ' OJO: no corrieron los ' + saltados.length + ' bancos que leen el SIC (--sin-sic): la subida va con esa salvedad.' : '') +
+    (cortados.length ? ' OJO: el freno cortó ' + cortados.length + ' (' + cortados.map((x) => x.p.nombre).join('; ') + '): el SIC iba lento. La subida va con esa salvedad.' : ''));
 })().catch((e) => { console.error('ERROR: ' + e.message); process.exit(1); });

@@ -34,8 +34,17 @@ const HASTA = fechas[1] || '';
 const CACHE = args.includes('--cache') ? path.join(os.tmpdir(), 'banco_adoc_cache') : null;
 if (CACHE) fs.mkdirSync(CACHE, { recursive: true });
 
+// El freno (dirección, 02/12/2026): «si una consulta tarda más de lo normal, se corta, y la subida lleva esa salvedad».
+// Una consulta que pasa de FRENO_MS se corta (se mata el puente, y con él la consulta) y el banco termina con el código 4.
+const FRENO_MS = Number(process.env.SIC_FRENO_MS) || 20000;      // medido el 02/12/2026: la consulta más lenta de este banco tarda 2 s
+function cortadoPorElFreno(r) {
+  if (!r.error || r.error.code !== 'ETIMEDOUT') return;
+  console.log('CORTADO POR EL FRENO: una consulta al SIC pasó de ' + Math.round(FRENO_MS / 1000) + ' s (lo normal: menos de 3 s). El banco no siguió.');
+  process.exit(4);
+}
 function puente(argumentos, entrada) {
-  const r = spawnSync(PYTHON, [PUENTE].concat(argumentos), { input: entrada || '', encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
+  const r = spawnSync(PYTHON, [PUENTE].concat(argumentos), { input: entrada || '', encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: FRENO_MS });
+  cortadoPorElFreno(r);
   if (r.error) throw r.error;
   let o;
   try { o = JSON.parse(r.stdout); } catch (e) { throw new Error('el puente no respondió JSON: ' + String(r.stderr || r.stdout).substring(0, 600)); }
@@ -364,5 +373,7 @@ comprobar('sin permiso: el resto de las columnas y los pasos siguen', copia.data
 const salida = opcion('--json');
 if (salida) { fs.writeFileSync(salida, JSON.stringify(res)); console.log('\n   resultado completo en ' + salida + ' (lleva nombres: no se comparte)'); }
 
+console.log('   la consulta más lenta al SIC: ' + Math.max(0, ...consultas.map((c) => Number(c.s) || 0)).toFixed(1) + ' s de ' + consultas.length +
+  ' consultas (el freno corta a los ' + Math.round(FRENO_MS / 1000) + ' s)');
 console.log('\n' + (fallas ? 'FALLARON ' + fallas + ' de ' + comprobaciones : 'banco_auditoria_documentos: ' + comprobaciones + ' comprobaciones, todas bien'));
 process.exit(fallas ? 1 : 0);
