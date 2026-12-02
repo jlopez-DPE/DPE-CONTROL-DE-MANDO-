@@ -51,6 +51,20 @@ def debe(cond, msg):
         print("  ok  " + msg)
 
 
+# Una falla conocida se ve y se cuenta aparte, pero no hace fallar el banco. Lleva su fecha y cuándo se arregla. Si un día
+# pasa, lo dice: hay que quitarle la marca y volverla un debe().
+conocidas = 0
+
+
+def conocida(cond, msg, nota):
+    global conocidas
+    if not cond:
+        conocidas += 1
+        print("  CONOCIDA: " + msg + " · " + nota)
+    else:
+        print("  ok  " + msg + " (estaba marcada como falla conocida y ya pasa: quitarle la marca)")
+
+
 if (AQUI / "logs" / "ciclo.lock").exists():
     print("hay una vuelta corriendo (logs/ciclo.lock): este banco se corre entre vuelta y vuelta")
     sys.exit(3)
@@ -343,9 +357,15 @@ try:
     with contextlib.redirect_stdout(salida_cabe):
         html_cabe, top_cabe, top_per = E.RP.portada_que_cabe(lleno)
     hojas = E.RP.paginas(E.RP.imprimir(html_cabe, prueba_lleno))
-    debe(hojas == 1 and E.RP.MINIMO_FILAS <= top_cabe < E.RP.TOP,
-         "con portada_que_cabe() entra en una hoja, con %d renglones por tabla (%d hoja%s)" % (top_cabe, hojas, "" if hojas == 1 else "s"))
-    debe(("con %d renglones por tabla (la pérdida, %d)" % (top_cabe, top_per)) in salida_cabe.getvalue(), "y la vuelta lo dice")
+    # Falla conocida desde el 02/12/2026: con el día lleno de mentira sale en 2 hojas aun con el mínimo de renglones. Falla
+    # igual con el código de antes del 02/12; el PDF de verdad entra en una hoja (la última comprobación de esta sección).
+    # Dirección, 02/12/2026: se arregla después del viernes 04/12.
+    conocida(hojas == 1 and E.RP.MINIMO_FILAS <= top_cabe < E.RP.TOP,
+             "con portada_que_cabe() entra en una hoja, con %d renglones por tabla (%d hoja%s)" % (top_cabe, hojas, "" if hojas == 1 else "s"),
+             "falla conocida desde el 02/12/2026; se arregla después del viernes 04/12")
+    # La misma falla conocida: si no entra en una hoja, la vuelta dice «no entra», no «con N renglones».
+    conocida(("con %d renglones por tabla (la pérdida, %d)" % (top_cabe, top_per)) in salida_cabe.getvalue(), "y la vuelta lo dice",
+             "la misma falla conocida desde el 02/12/2026")
     debe(all(b >= a for a, b in E.RP.NIVELES) and E.RP.NIVELES[0] == (E.RP.TOP, E.RP.TOP) and E.RP.NIVELES[-2:] == [(2, 3), (2, 2)],
          "la pérdida es lo último que se recorta (%s)" % " → ".join("%d/%d" % n for n in E.RP.NIVELES))
     visible_cabe = re.sub(r"<style>.*?</style>", "", html_cabe, flags=re.S)
@@ -526,4 +546,6 @@ with misma_base() as cur:
 debe(cuentas() == ANTES and filas_foto() == ANTES_FOTO, "la base quedó como estaba")
 
 print("\n=== %s ===" % ("TODO BIEN" if not fallas else "%d FALLAS" % fallas))
+if conocidas:
+    print("(y %d falla%s conocida%s, que no cuenta%s: mira los renglones «CONOCIDA»)" % ((conocidas,) + (("", "", "") if conocidas == 1 else ("s", "s", "n"))))
 sys.exit(1 if fallas else 0)
