@@ -657,6 +657,8 @@ prueba: `m2-bloque1-prueba-en-el-clon.md`.
      Coordinador «nunca firma ajustes»). Va por el nivel 4, no por el número 2: si el nivel 4 cambia, la regla lo sigue.
    - El alterno de la segunda firma igual al titular; el alterno de quien registra en el SIC igual al titular; los dos
      dueños de un área iguales.
+   - **El aviso del dueño es más ancho** que el del plan (nivel 1 o 2): sale también si el dueño no tiene nivel (no ve
+     el Centro de mando) o si ya no existe o está inactivo. Tampoco bloquea.
 6. **Los tres usuarios de prueba de Facturación** se llaman FAC101, FAC202 y FAC203: sin clave (no pueden entrar),
    rol de almacén, nivel 3.
 7. **Un usuario del SIC compartido manda el caso al nivel 4 del almacén.** La decisión dice «va al usuario 2»; hoy es lo
