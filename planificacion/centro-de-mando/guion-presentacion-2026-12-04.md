@@ -61,6 +61,9 @@ Cada portada lo dice abajo, en el recuadro «Todavía no». En resumen:
 
 - **M2, lo que sigue:** resolver un caso desde aquí (recontar, justificar, ajustar, firmar) y que un caso vencido
   suba solo al nivel siguiente.
+  - Dilo así: «Lo de adentro ya está hecho y probado en la PC: el WMS guarda cada acción, el cierre la revisa (quién
+    contó, quién firma, si el documento del SIC cuadra) y contesta en menos de 40 minutos. Falta la pantalla con los
+    botones.» (Es el bloque 2 de M2: no está en el clon todavía, a propósito.)
 - **M3:** el bot avisa a cada persona.
 - **M4:** los indicadores con meta e historia.
 - **El WMS de todos los días:** todo junto, al final, cuando estén M1 a M4. Lo publica el dueño del WMS.
