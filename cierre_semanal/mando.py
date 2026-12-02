@@ -94,7 +94,7 @@ LOTE_SIC = 400               # cuantas filas se le piden de una vez
 REGISTRO = AQUI / "logs" / "mando_registro.json"      # lo ya preguntado: quien creo un documento no cambia
 # Lo que es el documento de cada regla (lo mismo que dice el bot: pulso.ETIQUETA).
 DOCUMENTO = {"R01": "Transacción", "R02": "Traslado", "R03": "Traslado", "R04": "Entrada", "R05": "Envío", "R06": "Pedido",
-             "R07": "Devolución", "R10": "Ajuste", "R15": "Transacción"}
+             "R07": "Devolución", "R10": "Ajuste", "R15": "Transacción", "R28": "Factura anulada"}
 CONTEO = {"REC": "Recepción", "CIC": "Cíclico", "RCT": "Recuento", "GEN": "Inventario general", "CNT": "Inventario"}
 # El «que paso» de cada caso, con las palabras del piso. La llave es (regla, tipo sin tildes). Lo que no este aqui sale con el
 # nombre de su regla: una regla o un tipo nuevo nunca deja un caso sin texto.
@@ -130,6 +130,8 @@ QUE_PASO = {
     ("R13", "EXISTENCIA DESCUADRADA"): "La existencia no cuadra con el kárdex",
     ("R13", "DESCUADRE DE UN ENVIO"): "Existencia descuadrada por un envío",
     ("R15", "REABRE SEMANA"): "Registro con fecha de atrás",
+    ("R28", "SALIDA SIN REVERSAR"): "Factura anulada con su salida en el kárdex",
+    ("R28", "DEVOLUCION SIN SALIDA"): "Devolución contra una factura anulada que no salió",
 }
 AREAS = {"ALMACEN": "Almacén", "DESPACHO": "Despacho", "FACTURACION": "Facturación", "INVENTARIO": "Inventario",
          "LOGISTICA": "Logística", "SISTEMAS": "Sistemas", "SALDOS": "Saldos"}      # Saldos: R08, R09 y R14 (01/12/2026)

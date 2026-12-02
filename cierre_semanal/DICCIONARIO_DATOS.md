@@ -2157,3 +2157,33 @@ El plan y las decisiones de la dirección están en `planificacion/centro-de-man
   - `pruebas_wms/manual/ida_y_vuelta.js`: el WMS de verdad deja su tabla, `mando.py --salida` la lee y el mismo WMS carga lo publicado.
   - Los dos corren con `node pruebas_wms/antes_de_subir.js` desde el 02/12/2026. `banco_mando.py` no corría ahí, y por eso estuvo fallando del 30/11 al 02/12 sin que nadie lo viera (a la R09 le faltaba su texto operativo).
   - `cotejo_mando.py`: «Sin dueño» sale del archivo cuando se usó una tabla; si no, de la base, como en M1.
+
+## 22. R28: la factura anulada con movimiento en el kárdex (02/12/2026)
+
+Decisión de la dirección del 02/12/2026, con visto bueno al plan (`planificacion/kardex/regla-anuladas-plan.md`) el mismo día. El código está en `anuladas.py`.
+
+- **Qué es caso,** por factura anulada y producto (`anuladas.juzgar`):
+  - **SALIDA SIN REVERSAR** (crítico, B; cuenta como **pérdida**): la anulada tiene su salida de venta en el kárdex y lo devuelto contra ella no la cubre.
+  - **DEVOLUCIÓN SIN SALIDA** (observación, A; **no** es pérdida, naturaleza «otro»): una devolución hecha contra la anulada metió mercancía, la anulada no la sacó, y ninguna factura que la reemplazó la cubre.
+  - Una diferencia de una diezmilésima o menos no es caso.
+- **La llave entera en cada cruce** (dirección: «tipo de documento + sucursal + número, nunca por el número solo»): el kárdex guarda el documento como la sucursal seguida del número, sin decir de qué clase es.
+  - La salida de una factura: `TinvMovimientos.Documento` = sucursal+número, de esa sucursal, con clase 6.
+  - La devolución de una factura: `TvenDevoluciones` por `FacturaID` + `SucursalIDfactura`. Su entrada: el número de la devolución, de su sucursal, con clase 7.
+  - La factura que la reemplazó: `TvenFacturas` por `SucursalID` + `FacturaID`.
+- **La factura que la reemplazó** (`anuladas.cubrir`): «Completa», del mismo cliente y sucursal, fechada desde un día antes de la anulada hasta un día después de **esa** devolución, y cuya salida de cada producto cubra lo devuelto. Se mira devolución por devolución, y lo que una factura cubre se le descuenta: la misma mercancía no cubre dos devoluciones.
+  - Solo cuenta para la devolución sin salida. Una factura nueva con su propia salida no reversa la salida de la anulada: sería la misma mercancía saliendo dos veces (decidido al programarlo).
+- **`mod.der_factura_anulada`** (`sql/14_anuladas.sql`): un renglón por anulada y producto con algo en el kárdex. Columnas: `salio` (clase 6), `metio` (clase 7 de sus devoluciones), `con_otra` (lo devuelto que cubre una factura que la reemplazó), `otra_factura` y `devoluciones` (sucursal-número), `cliente_id` (**solo el número**), `almacen_id` y `costo` (los del movimiento del kárdex).
+  - La rehace `cargar.py --diario` (paso «facturas anuladas del SIC», después de las devoluciones), o `cargar.py --anuladas`, o `anuladas.py --cargar`. `anuladas.py --medir` hace las consultas sin escribir.
+  - Lee el SIC solo con `SELECT`, directo a la base, con freno de 20 s por consulta. Una empresa que no contesta se queda con lo de su última lectura buena (`ctl.extraccion`, `tabla_origen` = `TvenFacturas.anuladas`).
+  - Ventana: `r28.dias` = 400 (`ctl.parametro`).
+- **El caso:** uno por factura anulada (`documento_erp` = «sucursal-número»; en el Centro de mando, «Factura anulada 203-…»), un renglón por producto. Área **Sistemas**, plazo de 70 horas hábiles (7 días). Monto: la diferencia por el costo del movimiento del kárdex. El cliente va en `tercero`, solo por su número.
+  - **Sin línea base:** lo del primer día es caso.
+  - Se cierra solo («Desaparecida») cuando deja de cumplirse, pero solo si su factura sigue en la ventana: lo que sale de los 400 días no desaparece por eso.
+  - Lo de un almacén fuera del alcance del cierre no abre caso (se cuenta aparte).
+- **Textos** (`mando.QUE_PASO`): «Factura anulada con su salida en el kárdex» y «Devolución contra una factura anulada que no salió».
+- **La naturaleza** está en dos lugares que deben decir lo mismo: `dinero.naturaleza` y `aud.vw_caso` (`sql/14_anuladas.sql`, y la misma línea en `sql/02_valor_y_control.sql`).
+- **Lo que encontró el 02/12/2026** (SIC de verdad, 400 días: 66 anuladas de DPE y 4 de OPT; la consulta más lenta, 1.2 s): 4 casos, todos DEVOLUCIÓN SIN SALIDA del 203.
+  - Las 3 devoluciones que la dirección mandó como primeros casos (1, 0.5 y 1 unidades).
+  - Una cuarta: una anulada con dos devoluciones del mismo producto (0.1 y 0.1) y una sola factura del mismo cliente que sacó 0.1. La medición del 02/12 por la mañana usaba esa misma factura para cubrir las dos; con «lo que cubre se descuenta», no alcanza.
+  - Ninguna salida sin reversar: la de Optimar la reversó su devolución.
+- **Banco:** `banco_r28.py` (piezas puras, las consultas, la carga con un SIC de mentira, la regla contra la base en una transacción que se deshace y, contra el SIC de verdad, los casos de hoy). Corre en `node pruebas_wms/antes_de_subir.js`; si el SIC no contesta termina con el código 4.

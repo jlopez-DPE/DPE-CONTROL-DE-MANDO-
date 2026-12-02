@@ -128,6 +128,7 @@ CROSS APPLY (SELECT CASE
         WHEN h.regla_id = 'R10' THEN CASE WHEN EXISTS (SELECT 1 FROM mod.fct_movimiento m WHERE m.clase_id IN (18, 19)
                                                        AND CAST(m.documento AS varchar(30)) = h.documento_erp) THEN 'perdida' ELSE 'vigilar' END
         WHEN h.regla_id IN ('R01', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R11') THEN 'vigilar'
+        WHEN h.regla_id = 'R28' AND ISNULL(h.tipo, '') = 'SALIDA SIN REVERSAR' THEN 'perdida'      -- 14_anuladas.sql
         ELSE 'otro' END AS naturaleza) n
 CROSS APPLY (SELECT CASE WHEN h.aislado_por IS NOT NULL THEN 'X' ELSE '' END
                   + CASE WHEN NULLIF(h.documento_erp, '') IS NOT NULL THEN RTRIM(h.regla_id) + '|' + h.documento_erp

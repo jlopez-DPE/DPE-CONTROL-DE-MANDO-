@@ -1866,6 +1866,9 @@ def diario():
         ("envios de ruta", cargar_envios),
         ("linea de packing", cargar_packing),
         ("devoluciones de venta", cargar_devoluciones),
+        # 02/12/2026 (direccion): R28, las facturas anuladas con algo en el kardex (anuladas.py). Solo SELECT, directo a la
+        # base, con freno de 20 s por consulta; una empresa que no contesta se queda con lo de su ultima lectura buena.
+        ("facturas anuladas del SIC", lambda: __import__("anuladas").cargar()),
         # Etapa 6 (F1): las OC del SIC (pendientes; historial y plazo una vez por dia) y la recepcion del servicio
         # (las vistas aud de Recepcion, solo lectura). Despues de compras y kardex: cada lote de recepcion guarda la
         # hora de esas lecturas del SIC, y las reglas no juzgan lo posterior.
@@ -1967,6 +1970,7 @@ def main():
     p.add_argument("--revisar", action="store_true", help="releer lo que puede haber cambiado en el ERP y marcar lo borrado")
     p.add_argument("--transacciones", action="store_true", help="las transacciones manuales del ERP, con su observacion y su hora")
     p.add_argument("--devoluciones", action="store_true", help="las devoluciones de venta con su factura de origen (--desde acota)")
+    p.add_argument("--anuladas", action="store_true", help="R28: las facturas anuladas con algo en el kardex (anuladas.py)")
     p.add_argument("--recepciones", action="store_true", help="la compra del ERP y la tarea de recepcion del WMS")
     p.add_argument("--envios", action="store_true", help="los envios de ruta y la linea de packing (--desde/--hasta acotan el packing)")
     p.add_argument("--hasta", default=None, help="fecha final del packing")
@@ -1983,7 +1987,7 @@ def main():
         return corta()
     if a.cambiar_libro_wms:
         return cambiar_libro_wms(a.por, a.confirmar)
-    if not (a.semillas or a.wms or a.conteos or a.kardex or a.historia or a.revisar or a.transacciones or a.devoluciones or a.recepciones or a.envios or a.foto or a.foto_desde):
+    if not (a.semillas or a.wms or a.conteos or a.kardex or a.historia or a.revisar or a.transacciones or a.devoluciones or a.anuladas or a.recepciones or a.envios or a.foto or a.foto_desde):
         a.semillas = a.wms = a.conteos = a.kardex = True
     if a.semillas:
         print("semillas:")
@@ -2021,6 +2025,9 @@ def main():
     if a.devoluciones:
         print("\nlas devoluciones de venta:")
         cargar_devoluciones(a.desde)
+    if a.anuladas:
+        print("\nlas facturas anuladas (R28):")
+        __import__("anuladas").cargar()
     if a.recepciones:
         print("\nla compra del ERP:")
         cargar_recepciones()

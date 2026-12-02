@@ -48,6 +48,9 @@ const PASOS = [
   // viera, porque no corría aquí. Los dos le preguntan al SIC quién registró las entradas (directo a la base, con tope de
   // 20 s): si esa pregunta se corta, el banco termina con el código 4 y la subida va con esa salvedad.
   { grupo: 'base', nombre: 'Banco del cierre · Centro de mando', cmd: PYTHON, args: [path.join(CIERRE, 'banco_mando.py')], cwd: RAIZ, minutos: 5, corte: true },
+  // Desde el 02/12/2026: la R28 (facturas anuladas con movimiento en el kárdex). También le pregunta al SIC, directo a la
+  // base y con freno de 20 s: si se corta, termina con el código 4 y la subida va con esa salvedad.
+  { grupo: 'base', nombre: 'Banco del cierre · R28 (facturas anuladas)', cmd: PYTHON, args: [path.join(CIERRE, 'banco_r28.py')], cwd: RAIZ, minutos: 5, corte: true },
   { grupo: 'base', nombre: 'Quién responde · ida y vuelta (WMS → cierre → WMS)', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'ida_y_vuelta.js')], cwd: RAIZ, minutos: 6 },
   { grupo: 'sic', nombre: 'Banco en vivo · Packing', cmd: process.execPath, args: [path.join(__dirname, 'banco_packing.js')], cwd: RAIZ, minutos: 8 },
   { grupo: 'sic', nombre: 'Banco en vivo · Expediente', cmd: process.execPath, args: [path.join(__dirname, 'banco_expediente.js')], cwd: RAIZ, minutos: 10 },

@@ -117,7 +117,7 @@ REGLAS_DE = {"compras": ("R04",), "ventas": ("R05", "R06", "R07"), "ajustes": ("
              "traslados": ("R02", "R03"), "extranos": ("R01", "R08", "R09", "R11", "R13", "R14", "R15")}
 TEMA = {r: dict(MENU)[clave].split(" ", 1)[1] for clave, reglas in REGLAS_DE.items() for r in reglas}
 ETIQUETA = {"R01": "Transacción", "R02": "Traslado", "R03": "Traslado", "R04": "Entrada", "R05": "Envío", "R06": "Pedido",
-            "R07": "Devolución", "R10": "Ajuste", "R15": "Transacción"}
+            "R07": "Devolución", "R10": "Ajuste", "R15": "Transacción", "R28": "Factura anulada"}
 ESTADO = {"No cerrada": "🔴 NO CIERRA", "Con excepciones": "🟡 CON EXCEPCIONES", "Limpio": "🟢 LIMPIA"}
 TODOS = {"clave": "todos", "corto": "Todos", "nombre": "todos los almacenes", "alms": None}
 CLASES_AJUSTE = "17, 18, 19"

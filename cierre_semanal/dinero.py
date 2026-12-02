@@ -75,6 +75,10 @@ def naturaleza(h, salidas=frozenset()):
         if tipo == "PAR DE CRUCE DESCUADRADO":
             return PERDIDA if neg else OTRO
         return PERDIDA if str(h.get("documento") or "") in salidas else VIGILAR
+    if regla == "R28":
+        # 02/12/2026 (direccion): la salida sin reversar de una factura anulada cuenta como perdida; la devolucion sin
+        # salida, no. La misma regla en aud.vw_caso (sql/14_anuladas.sql).
+        return PERDIDA if tipo == "SALIDA SIN REVERSAR" else OTRO
     return VIGILAR if regla in VIGILAR_REGLAS else OTRO
 
 

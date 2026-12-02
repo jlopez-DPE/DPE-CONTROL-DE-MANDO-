@@ -9,8 +9,25 @@
 > - Los 5 de hoy entran como casos de esa regla.
 > - Antes, revisa uno por uno los 4 de DPE: si la salida existe con la factura que reemplazó a la anulada, ese no es caso.»
 
-**Sin programar.** Programo con el visto bueno. Lo medido que sostiene este plan está en `plan.md`, en esta misma
-carpeta (secciones «Las 5 anuladas "con algo en el kárdex", una por una» y «La otra mitad»).
+**Programada el 02/12/2026 por la tarde,** con el visto bueno de la dirección de ese día (abajo, «Lo que quedó»). Lo
+medido que sostiene este plan está en `plan.md`, en esta misma carpeta (secciones «Las 5 anuladas "con algo en el
+kárdex", una por una» y «La otra mitad»).
+
+## Lo que quedó (02/12/2026, tarde)
+
+- **El visto bueno,** con las palabras de la dirección: la que reemplaza «como propones (Completa, mismo cliente y
+  sucursal, desde un día antes de la anulada hasta un día después de la devolución, y que su salida cubra lo devuelto,
+  producto por producto)»; «todo cruce de documentos va por la llave entera (tipo de documento + sucursal + número)»;
+  las 3 del 203 son los primeros casos; severidad y pérdida como se propuso; sin línea base; 400 días.
+- **Dónde:** `cierre_semanal/anuladas.py` (la carga y la regla), `sql/14_anuladas.sql`, y una línea en `cargar.py`,
+  `reglas.py`, `dinero.py`, `mando.py` y `pulso.py`. Detalle en `DICCIONARIO_DATOS.md`, sección 22.
+- **Dos cosas decididas al programarlo** (van en el informe):
+  1. La que la reemplazó **solo cuenta para la devolución sin salida.** Una factura nueva con su propia salida no
+     reversa la salida de la anulada.
+  2. **Devolución por devolución, y lo que una factura cubre se le descuenta.** Con eso sale un **cuarto caso**: una
+     anulada del 203 con dos devoluciones del mismo producto (0.1 y 0.1) y una sola factura del mismo cliente que sacó
+     0.1. Observación, no pérdida.
+- **El área va por la tabla de la regla, no por el dueño de hoy:** con «Quién responde» puesto, el dueño sale de ahí.
 
 ## Resumen
 

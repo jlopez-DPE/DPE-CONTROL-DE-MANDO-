@@ -1930,7 +1930,7 @@ def main():
     p.add_argument("--hasta", default=None)
     p.add_argument("--semanas", type=int, default=5, help="sin --desde: cuantas semanas mirar, contando la que corre (5)")
     p.add_argument("--modo", default="marcha_blanca", choices=("marcha_blanca", "firme"))
-    p.add_argument("--reglas", default="R12,R01,R02,R03,R04,R05,R06,R07,R08,R09,R10,R11,R13,R14,R15,R16,R17,R18,R19,R20,R21,R22,R23,R24,R25,R26",
+    p.add_argument("--reglas", default="R12,R01,R02,R03,R04,R05,R06,R07,R08,R09,R10,R11,R13,R14,R15,R16,R17,R18,R19,R20,R21,R22,R23,R24,R25,R26,R28",
                    help="cuales correr, separadas por coma")
     p.add_argument("--foto-fecha", default=None, help="la foto que juzgan R08/R09/R13 (sin el, la ultima con existencia)")
     p.add_argument("--cerrar", default=None, help="semana a cerrar, p.ej. 2026-W40 (precierre sin firmas)")
@@ -2043,6 +2043,15 @@ def main():
             print("R15: %d registros retrodatados (%d reabren su semana, %d con atraso) · %d nuevos, %d que siguen, %d reabiertos · %d desaparecidos"
                   % (c["filas"], c["reabren"], c["atraso"], c["nuevo"], c["sigue"], c["reabierto"],
                      marcar_desaparecidas(cur, eid, "R15", inicio_ts, desde_rango, hasta_rango)))
+        if "R28" in reglas:
+            # 02/12/2026 (direccion): la factura anulada con movimiento en el kardex (anuladas.py). SIN linea base: lo que
+            # encuentre el primer dia es caso (si no, quedaria «heredado» y no se veria en ninguna parte).
+            # Si falla, lo dice y las demas reglas siguen.
+            try:
+                import anuladas as AN
+                print(AN.renglon(AN.r28(cur, eid, inicio_ts)))
+            except Exception as e:     # noqa: BLE001
+                print("AVISO: la R28 no corrio (%s: %s). Las demas reglas siguen." % (type(e).__name__, str(e)[:200]))
         import reglas_recepcion as RR
         if reglas & set(RR.REGLAS) and RR.activas(cur):
             for linea in RR.correr(cur, eid, reglas, inicio_ts):
