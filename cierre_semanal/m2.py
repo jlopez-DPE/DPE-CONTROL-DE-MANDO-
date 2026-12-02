@@ -69,7 +69,10 @@ class Caso:
     """
 
     def __init__(self, caso, almacen="", dueno="", nivel4="", encargado="", firma_titular="", firma_alterno="",
-                 firma_desde=None, registra="", registra_alterno="", contaron=(), monto=0.0, abierto=True, en_espera=False):
+                 firma_desde=None, registra="", registra_alterno="", contaron=(), monto=0.0, abierto=True, en_espera=False,
+                 lineas=()):
+        # lineas: [(articulo, almacen, diferencia)] de sus renglones abiertos: contra eso se mira el documento del SIC
+        self.lineas = [(str(a).strip(), int(al) if al is not None else None, float(d or 0)) for a, al, d in lineas]
         self.caso = _txt(caso)
         self.almacen = _id(almacen)
         self.dueno, self.nivel4, self.encargado = _id(dueno), _id(nivel4), _id(encargado)
@@ -97,14 +100,17 @@ class Estado:
 
 
 class Resultado:
-    """Lo que decide el motor. Rechazada: `motivo` dice por que y el estado no cambia."""
+    """
+    Lo que decide el motor. aceptada: True (entra), False (no entra: `motivo` dice por que y el estado no cambia) o None
+    (todavia no se puede decidir: el documento del SIC no ha llegado a la revision; la accion espera a la siguiente).
+    """
 
     def __init__(self, aceptada, antes, despues, motivo="", detalle=""):
         self.aceptada, self.antes, self.despues = aceptada, antes, despues
         self.motivo, self.detalle = motivo, detalle
 
     def __repr__(self):
-        return "<%s %s → %s %s>" % ("entra" if self.aceptada else "no entra", self.antes.estado, self.despues.estado,
+        return "<%s %s → %s %s>" % ({True: "entra", False: "no entra"}.get(self.aceptada, "espera"), self.antes.estado, self.despues.estado,
                                     self.motivo or self.detalle)
 
 
@@ -239,6 +245,8 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None):
         if comprobar_documento is None:
             return no("Todavía no se puede comprobar el documento en el SIC.")
         bien, motivo = comprobar_documento(c, documento)
+        if bien is None:            # el documento todavia no llego a la revision: la accion espera, no se rechaza
+            return Resultado(None, e, e, motivo)
         return Resultado(True, e, e.copia(estado="ajustado"), detalle=documento) if bien else no(motivo)
 
     # investigar, causa_encontrada, perdida_confirmada: el Coordinador
@@ -267,4 +275,9 @@ Lo que decidi al escribir el motor y no estaba escrito (va al informe para que l
    van con la escalera (bloque 3).
 6. Una accion sobre un caso que ya no esta abierto, que espera politica o que M2 ya termino, no entra: dice por que.
 7. Sin la comprobacion del documento en el SIC, «Ajustado en el SIC» no entra (no se da por bueno sin mirarlo).
+8. El documento se compara como la R12: por master y edificio (el 101 y el 102 son uno), con el margen de la R12
+   (0.5 unidades o el 2 %), y tiene que ser de ajuste (clases 8, 9, 17 o 18). Si la revision todavia no lo ve, la accion
+   espera; a las 24 horas sin aparecer, no entra.
+9. Las acciones se deciden en el orden en que la gente las hizo (la hora del WMS), no en el que llegan al cierre.
+10. Un almacen sin su propio tope de segunda firma usa el primer tope de firma del cierre (RD$ 5,000).
 """

@@ -1,0 +1,324 @@
+# -*- coding: utf-8 -*-
+"""
+m2_buzon.py — M2 «Actuar», bloque 2 (02/12/2026): el buzon del WMS, del archivo a la capa de las acciones (sql/15_m2.sql).
+
+    leer_buzon(carpeta)            el archivo que deja el WMS (mando_buzon.json): sus filas, tal como las escribio la gente
+    tomar(cur, buzon)              las filas nuevas pasan a m2.accion como «pendiente» (una sola vez por origen y numero)
+    procesar(cur, origen, ...)     cada pendiente, en el orden en que se hizo, pasa por el motor (m2.decidir)
+    respuestas(cur, origen)        lo que vuelve al WMS: cada accion con su estado y su motivo, y donde esta cada caso
+
+    contexto_de(...)               quien es quien en cada caso (dueño, Encargado, firmas, quien registra, quien conto)
+    quien_conto(cur, conteos)      los usuarios asignados a cada conteo y a su cadena de recuentos (copia del WMS)
+    comprobador(cur)               mira en el SIC (lo que ya leyo la revision) el documento de «Ajustado en el SIC»
+
+Nada de esto escribe en el WMS ni en el SIC; en la base solo toca el esquema m2. Todavia no lo llama nadie: se conecta a
+mando.py cuando el lado del WMS este hecho.
+"""
+import datetime as dt
+import json
+from pathlib import Path
+
+import cierre_conteos as Q
+import m2
+import mando as M
+import pareo as P
+
+ARCHIVO_BUZON = "mando_buzon.json"
+FORMATO_BUZON = 1
+ORIGENES = ("prueba", "original")
+ESPERA_DOCUMENTO_H = 24          # horas que una accion espera a que su documento del SIC llegue a la revision
+CLASES_AJUSTE = (8, 9, 17, 18)   # las clases de ajuste del SIC (las mismas que mira la R12)
+DIAS_RESPUESTA = 14              # cuantos dias de acciones vuelven al WMS
+
+
+def _txt(v):
+    return "" if v is None else str(v).strip()
+
+
+def _fecha(texto):
+    """La hora de la accion como la escribe el WMS: 'AAAA-MM-DD HH:MM:SS', hora de aqui (no la de toISOString, que es UTC)."""
+    t = _txt(texto).replace("T", " ")
+    for formato, largo in (("%Y-%m-%d %H:%M:%S", 19), ("%Y-%m-%d %H:%M", 16)):
+        try:
+            return dt.datetime.strptime(t[:largo], formato)
+        except ValueError:
+            continue
+    return None
+
+
+# ── El archivo ───────────────────────────────────────────────────────────────
+
+def leer_buzon(carpeta, nombre=ARCHIVO_BUZON):
+    """
+    {estado, origen, generado, filas, descartadas}. estado: ok · sin_buzon (no hay archivo) · ilegible. Una fila sin numero,
+    sin usuario, sin caso o sin accion, o con campos demasiado largos, se descarta y se cuenta. Nunca lanza.
+    """
+    out = {"estado": "sin_buzon", "origen": "", "generado": "", "filas": [], "descartadas": 0}
+    ruta = Path(carpeta) / nombre
+    try:
+        if not ruta.is_file():
+            return out
+        d = json.loads(ruta.read_bytes().decode("utf-8"))
+        if not isinstance(d, dict) or d.get("formato") != FORMATO_BUZON or _txt(d.get("origen")) not in ORIGENES \
+                or not isinstance(d.get("filas"), list):
+            return dict(out, estado="ilegible")
+        out.update(estado="ok", origen=_txt(d["origen"]), generado=_txt(d.get("generado"))[:19])
+        for f in d["filas"]:
+            fila = None
+            if isinstance(f, dict):
+                datos = f.get("datos") if isinstance(f.get("datos"), dict) else {}
+                fila = {"id": _txt(f.get("id")), "ts": _fecha(f.get("ts")), "usuario": m2._id(f.get("usuario")),
+                        "caso": _txt(f.get("caso")), "accion": _txt(f.get("accion")),
+                        "datos": json.dumps(datos, ensure_ascii=False, separators=(",", ":"))}
+                if not (fila["id"] and fila["usuario"] and fila["caso"] and fila["accion"]) or len(fila["id"]) > 40 \
+                        or len(fila["usuario"]) > 20 or len(fila["caso"]) > 200 or len(fila["accion"]) > 30 or len(fila["datos"]) > 2000:
+                    fila = None
+            if fila:
+                out["filas"].append(fila)
+            else:
+                out["descartadas"] += 1
+        return out
+    except (OSError, ValueError, TypeError, AttributeError):
+        return dict(out, estado="ilegible")
+
+
+def tomar(cur, buzon):
+    """Las filas que todavia no estan en m2.accion entran como «pendiente». Devuelve cuantas entraron."""
+    if buzon.get("estado") != "ok":
+        return 0
+    n = 0
+    for f in buzon["filas"]:
+        if cur.execute("SELECT 1 FROM m2.accion WHERE origen = ? AND buzon_id = ?", buzon["origen"], f["id"]).fetchone():
+            continue
+        cur.execute("""INSERT INTO m2.accion (origen, buzon_id, ts_wms, usuario, caso, accion, datos)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""", buzon["origen"], f["id"], f["ts"], f["usuario"], f["caso"], f["accion"], f["datos"])
+        n += 1
+    return n
+
+
+# ── Quien es quien ───────────────────────────────────────────────────────────
+
+def config_de(carpeta, nombre=M.ARCHIVO_WMS):
+    """
+    {almacen: {Nivel4, Nivel5, FirmaTitular, FirmaAlterno, FirmaDesde, RegistraSIC, RegistraSICAlterno}} de la hoja
+    WMS_Mando_Config que dejo el WMS en esa carpeta. Lo que falte sale vacio. Nunca lanza.
+    """
+    campos = ("Nivel4", "Nivel5", "FirmaTitular", "FirmaAlterno", "FirmaDesde", "RegistraSIC", "RegistraSICAlterno")
+    try:
+        d = json.loads((Path(carpeta) / nombre).read_bytes().decode("utf-8"))
+        h = d["hojas"]["WMS_Mando_Config"]
+        cols = [_txt(c) for c in h["columnas"]]
+        out = {}
+        for f in h["filas"]:
+            fila = dict(zip(cols, f))
+            almacen = M._id(fila.get("AlmacenID"))
+            if almacen:
+                out[almacen] = {k: (_txt(fila.get(k)) if k == "FirmaDesde" else M._id(fila.get(k))) for k in campos}
+        return out
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return {}
+
+
+def renglones_de_los_casos(cur):
+    """{caso: {"conteos": {conteo}, "lineas": [(articulo, almacen, diferencia)]}} de los renglones abiertos de cada caso."""
+    out = {}
+    for caso, conteo, articulo, almacen, dif in cur.execute("""
+            SELECT CASE WHEN h.aislado_por IS NOT NULL THEN 'X' ELSE '' END + """ + M.LLAVE + """,
+                   h.conteo_wms, h.articulo_id, h.almacen_id, CAST(h.diferencia AS float)
+            FROM aud.hallazgo h WHERE h.es_heredado = 0 AND h.estado IN """ + M.ABIERTOS).fetchall():
+        x = out.setdefault(caso, {"conteos": set(), "lineas": []})
+        if _txt(conteo):
+            x["conteos"].add(_txt(conteo))
+        if _txt(articulo):
+            x["lineas"].append((_txt(articulo), almacen, dif or 0.0))
+    return out
+
+
+def asignados(cur):
+    """{conteo: usuario asignado} de la ultima copia del WMS que cargo el cierre (la misma que lee cargar --conteos)."""
+    lote = cur.execute("""SELECT TOP 1 extraccion_id FROM ctl.extraccion WHERE fuente = 'WMS' AND estado = 'ok'
+                          ORDER BY extraccion_id DESC""").fetchone()
+    out = {}
+    if lote:
+        for (valores,) in cur.execute("SELECT valores FROM stg.wms_hoja WHERE extraccion_id = ? AND hoja = 'WMS_Conteos_Header'",
+                                      lote[0]).fetchall():
+            h = json.loads(valores)
+            if _txt(h.get("ConteoID")) and m2._id(h.get("UsuarioAsignado")):
+                out[_txt(h["ConteoID"])] = m2._id(h.get("UsuarioAsignado"))
+    return out
+
+
+def quien_conto(cur, conteos):
+    """
+    {conteo: {usuarios}}: los asignados (UsuarioAsignado) del conteo y de todos los de su cadena (el original y sus
+    recuentos: la misma raiz en mod.fct_conteo_wms), segun la ultima copia del WMS que cargo el cierre.
+    """
+    conteos = {_txt(c) for c in conteos if _txt(c)}
+    if not conteos:
+        return {}
+    raiz = {_txt(a): _txt(b) or _txt(a) for a, b in cur.execute(
+        "SELECT DISTINCT conteo_id, raiz_id FROM mod.fct_conteo_wms WHERE es_vigente = 1").fetchall()}
+    cadena = {}
+    for c, r in raiz.items():
+        cadena.setdefault(r, set()).add(c)
+    asignado = asignados(cur)
+    out = {}
+    for c in conteos:
+        todos = cadena.get(raiz.get(c, c), {c}) | {c}
+        out[c] = {asignado[x] for x in todos if asignado.get(x)}
+    return out
+
+
+def contexto_de(datos, tabla, config, renglones, contaron, tope_por_omision):
+    """
+    Una funcion caso -> m2.Caso con lo que se sabe hoy. datos: lo que mando.py publica en ESA carpeta (con dueños);
+    tabla: mando.leer_tabla de esa carpeta; config: config_de; renglones: renglones_de_los_casos; contaron: quien_conto;
+    tope_por_omision: el primer tope de firma (mando.firma_topes) si el almacen no trae el suyo.
+    """
+    casos = {c["id"]: c for c in datos.get("casos") or []}
+
+    def uno(caso):
+        c = casos.get(caso)
+        if not c:
+            return m2.Caso(caso, abierto=False)
+        almacen = M._id(c.get("almacen"))
+        cfg = config.get(almacen) or {}
+        try:
+            desde = float(cfg.get("FirmaDesde")) if _txt(cfg.get("FirmaDesde")) else float(tope_por_omision)
+        except (TypeError, ValueError):
+            desde = float(tope_por_omision)
+        r = renglones.get(caso) or {"conteos": set(), "lineas": []}
+        quienes = set()
+        for conteo in r["conteos"]:
+            quienes |= contaron.get(conteo, set())
+        encargado = ((tabla.get("areas") or {}).get((M.sin_tildes("Inventario"), almacen)) or {}).get("dueno", "")
+        return m2.Caso(caso, almacen=almacen, dueno=c.get("dueno"), nivel4=cfg.get("Nivel4") or ((tabla.get("config") or {}).get(almacen) or {}).get("nivel4"),
+                       encargado=encargado, firma_titular=cfg.get("FirmaTitular"), firma_alterno=cfg.get("FirmaAlterno"), firma_desde=desde,
+                       registra=cfg.get("RegistraSIC"), registra_alterno=cfg.get("RegistraSICAlterno"), contaron=quienes,
+                       monto=c.get("monto") or 0, abierto=True, en_espera=bool(c.get("en_espera_de")), lineas=r["lineas"])
+    return uno
+
+
+# ── El documento del SIC ─────────────────────────────────────────────────────
+
+def comprobador(cur):
+    """
+    Una funcion (caso, documento) -> (bien, motivo) que mira el documento en lo que la revision ya leyo del SIC
+    (mod.fct_movimiento): que sea un ajuste (clases 8, 9, 17 o 18) y que traiga cada producto del caso, en su edificio,
+    por su diferencia. Se compara como la R12 (cierre_conteos): por master y edificio (el 101 y el 102 son uno), en
+    unidades del master y con su margen (el ERP redondea y el WMS no).
+    bien = None: el documento todavia no aparece (la revision lee el SIC cada 30 minutos).
+    """
+    master = {P.cod(a): P.cod(m) for a, m in cur.execute(
+        "SELECT articulo_id, master_id FROM mod.dim_articulo WHERE es_vigente = 1 AND master_id IS NOT NULL").fetchall()}
+    edificio = {int(a): _txt(e) for a, e in cur.execute("SELECT almacen_id, edificio FROM mod.dim_almacen").fetchall()}
+    del_edificio = lambda a: edificio.get(int(a), str(a)) if a is not None else ""   # noqa: E731
+
+    def comprobar(c, documento):
+        try:
+            numero = int(_txt(documento))
+        except ValueError:
+            return False, "El número del documento tiene que ser un número."
+        filas = cur.execute("""
+            SELECT COALESCE(d.master_id, f.articulo_id), f.almacen_id, f.clase_id,
+                   CAST(SUM(f.cantidad_firmada * COALESCE(d.factor_a_master, 1)) AS float)
+            FROM mod.fct_movimiento f
+            LEFT JOIN mod.dim_articulo d ON d.articulo_id = f.articulo_id AND d.es_vigente = 1
+            WHERE f.documento = ? AND f.borrado_en_origen_ts IS NULL
+            GROUP BY COALESCE(d.master_id, f.articulo_id), f.almacen_id, f.clase_id""", numero).fetchall()
+        if not filas:
+            return None, "El documento %d todavía no aparece en la revisión (lee el SIC cada 30 minutos)." % numero
+        ajuste = {}
+        for m, alm, clase, cant in filas:
+            if int(clase) in CLASES_AJUSTE:
+                k = (P.cod(m), del_edificio(alm))
+                ajuste[k] = ajuste.get(k, 0.0) + float(cant or 0)
+        if not ajuste:
+            return False, "El documento %d no es un ajuste." % numero
+        esperado = {}
+        for articulo, almacen, dif in c.lineas:
+            k = (master.get(P.cod(articulo)) or P.cod(articulo), del_edificio(almacen))
+            esperado[k] = esperado.get(k, 0.0) + dif
+        if not esperado:
+            return False, "El caso no tiene renglones con producto: no hay contra qué comprobar el documento."
+        for (m, ed), dif in sorted(esperado.items()):
+            if (m, ed) not in ajuste:
+                return False, "El documento %d no trae el producto %s en %s." % (numero, m, ed or "su almacén")
+            cant = ajuste[(m, ed)]
+            if abs(cant - dif) > max(Q.MARGEN_MIN, abs(dif) * Q.MARGEN_PCT):
+                return False, "El documento %d ajusta %s del producto %s y la diferencia es %s." % (
+                    numero, Q.fmt_dif(Q.red(cant)), m, Q.fmt_dif(Q.red(dif)))
+        return True, ""
+    return comprobar
+
+
+# ── Procesar y responder ─────────────────────────────────────────────────────
+
+def estado_de(cur, origen, caso):
+    f = cur.execute("SELECT estado, justifico, valor_congelado, recuento_a FROM m2.caso WHERE origen = ? AND caso = ?", origen, caso).fetchone()
+    return m2.Estado(f[0], f[1], None if f[2] is None else float(f[2]), f[3]) if f else m2.Estado()
+
+
+def _guardar(cur, origen, caso, accion_id, r, ahora):
+    e = r.despues
+    if cur.execute("SELECT 1 FROM m2.caso WHERE origen = ? AND caso = ?", origen, caso).fetchone():
+        cur.execute("""UPDATE m2.caso SET estado = ?, justifico = ?, recuento_a = ?, valor_congelado = ?, actualizado_ts = ?, accion_id = ?
+                       WHERE origen = ? AND caso = ?""", e.estado, e.justifico or None, e.recuento_a or None, e.valor_congelado, ahora,
+                    accion_id, origen, caso)
+    else:
+        cur.execute("""INSERT INTO m2.caso (origen, caso, estado, justifico, recuento_a, valor_congelado, actualizado_ts, accion_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", origen, caso, e.estado, e.justifico or None, e.recuento_a or None,
+                    e.valor_congelado, ahora, accion_id)
+
+
+def procesar(cur, origen, contexto_fn, comprobar_fn=None, ahora=None):
+    """
+    Cada accion pendiente de ese origen, en el orden en que se hizo, pasa por el motor. Devuelve {aceptadas, rechazadas,
+    esperan}. Una que espera su documento mas de ESPERA_DOCUMENTO_H horas se rechaza.
+    """
+    ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
+    cuenta = {"aceptadas": 0, "rechazadas": 0, "esperan": 0}
+    pendientes = cur.execute("""
+        SELECT accion_id, usuario, caso, accion, datos, recibida_ts FROM m2.accion
+        WHERE origen = ? AND estado = 'pendiente' ORDER BY ISNULL(ts_wms, recibida_ts), accion_id""", origen).fetchall()
+    for accion_id, usuario, caso, accion, datos, recibida in pendientes:
+        try:
+            d = json.loads(datos) if datos else {}
+        except ValueError:
+            d = {}
+        r = m2.decidir(accion, usuario, d, contexto_fn(caso), estado_de(cur, origen, caso), comprobar_fn)
+        if r.aceptada is None:
+            if ahora - recibida > dt.timedelta(hours=ESPERA_DOCUMENTO_H):
+                r.aceptada, r.motivo = False, r.motivo + " Pasaron %d horas: no entra." % ESPERA_DOCUMENTO_H
+            else:
+                cur.execute("UPDATE m2.accion SET motivo = ? WHERE accion_id = ?", r.motivo[:400], accion_id)
+                cuenta["esperan"] += 1
+                continue
+        if r.aceptada:
+            _guardar(cur, origen, caso, accion_id, r, ahora)
+            cur.execute("""INSERT INTO m2.evento (origen, caso, ts, accion, usuario, antes, despues, detalle, accion_id)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""", origen, caso, ahora, accion, usuario, r.antes.estado,
+                        r.despues.estado, (r.detalle or "")[:400] or None, accion_id)
+            cur.execute("UPDATE m2.accion SET estado = 'aceptada', motivo = NULL, decidida_ts = ? WHERE accion_id = ?", ahora, accion_id)
+            cuenta["aceptadas"] += 1
+        else:
+            cur.execute("UPDATE m2.accion SET estado = 'rechazada', motivo = ?, decidida_ts = ? WHERE accion_id = ?",
+                        r.motivo[:400], ahora, accion_id)
+            cuenta["rechazadas"] += 1
+    return cuenta
+
+
+def respuestas(cur, origen, ahora=None, dias=DIAS_RESPUESTA):
+    """
+    Lo que vuelve al WMS en centro_mando.json: {acciones: [{id, estado, motivo, decidida}], casos: {caso: {estado, texto,
+    valor}}}. Las acciones de los ultimos `dias`; los casos que no estan «abiertos» en M2.
+    """
+    ahora = ahora or dt.datetime.now()
+    acciones = [{"id": _txt(r[0]), "estado": _txt(r[1]), "motivo": _txt(r[2]), "decidida": r[3].strftime("%Y-%m-%d %H:%M") if r[3] else ""}
+                for r in cur.execute("""SELECT buzon_id, estado, motivo, decidida_ts FROM m2.accion
+                                        WHERE origen = ? AND recibida_ts >= ? ORDER BY accion_id""",
+                                     origen, ahora - dt.timedelta(days=dias)).fetchall()]
+    casos = {_txt(r[0]): {"estado": _txt(r[1]), "texto": m2.TEXTO_ESTADO.get(_txt(r[1]), _txt(r[1])),
+                          "valor": None if r[2] is None else float(r[2])}
+             for r in cur.execute("SELECT caso, estado, valor_congelado FROM m2.caso WHERE origen = ? AND estado <> 'abierto'", origen).fetchall()}
+    return {"acciones": acciones, "casos": casos}

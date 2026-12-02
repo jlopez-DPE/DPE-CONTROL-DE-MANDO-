@@ -59,6 +59,8 @@ bien(not r.aceptada and "comprobar" in r.motivo, "sin cómo mirar el documento e
 r = paso("ajustado_sic", "2", c, e, {"documento": "20201234"}, DOC_MAL)
 bien(not r.aceptada and r.despues.estado == "ajuste_firmado" and "no es de ese producto" in r.motivo,
      "un documento que no cuadra: no entra, dice por qué y el caso se queda firmado")
+r = paso("ajustado_sic", "2", c, e, {"documento": "20201234"}, lambda c, d: (None, "El documento todavía no llega a la revisión."))
+bien(r.aceptada is None and r.despues.estado == "ajuste_firmado", "un documento que la revisión todavía no ve: la acción espera, no se rechaza")
 r = paso("ajustado_sic", "2", c, e, {}, DOC_BIEN)
 bien(not r.aceptada and "documento" in r.motivo, "sin número de documento, no entra")
 r = paso("ajustado_sic", "2", c, e, {"documento": "20201234"}, DOC_BIEN)
