@@ -104,6 +104,10 @@ def del_archivo(datos):
             x["casos"] += 1
             x["rd"] += c["monto"]
     out["esperas"] = esperas
+    # M2, bloque 1: los dueños los pone la tabla de «Quién responde» que dejó el WMS de esa carpeta, no la base. Con tabla,
+    # «sin dueño» se cuenta aquí caso por caso; sin ella (None) vale la cuenta de la base, como en M1.
+    con_tabla = (datos.get("responsables") or {}).get("estado") == "ok"
+    out["sin_dueno"] = sum(1 for c in vivos if not c.get("dueno")) if con_tabla else None
     return out
 
 
@@ -121,7 +125,10 @@ def cotejar(cifras, base, archivo, linea):
     T = base["todos"]
     r = cifras["repartir"]
     fila("Admin · Repartir", "Casos abiertos", r["cuenta"]["abiertos"], T["abiertos"], "base")
-    fila("Admin · Repartir", "Sin dueño", r["cuenta"]["sin_dueno"], T["abiertos"] - T["con_responsable"], "base")
+    if archivo.get("sin_dueno") is None:
+        fila("Admin · Repartir", "Sin dueño", r["cuenta"]["sin_dueno"], T["abiertos"] - T["con_responsable"], "base")
+    else:
+        fila("Admin · Repartir", "Sin dueño (con la tabla de «Quién responde»)", r["cuenta"]["sin_dueno"], archivo["sin_dueno"], "archivo")
     fila("Admin · Repartir", "Del día a día", r["cuenta"]["del_dia"], T["del_dia"], "base")
     fila("Admin · Repartir", "Rezago", r["cuenta"]["rezago"], T["rezago"], "base")
     fila("Admin · Repartir", "Tanda del rezago: total / ya cerrados", "%d / %d" % (r["tanda"]["total"], r["tanda"]["cerrados"]),

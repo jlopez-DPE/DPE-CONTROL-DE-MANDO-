@@ -13,10 +13,20 @@ banco_mando.py - Pruebas de lo que el cierre le publica al Centro de mando del W
      su texto; nada lleva personas ni terceros.
   6. La vuelta: el paso «mando» va despues de las reglas; si no puede escribir, la vuelta termina con error y el latido lo
      lleva (completa_codigo); la corta no publica; --mostrar no escribe.
+  7. Quien responde (M2, bloque 1, 02/12/2026): la tabla que deja el WMS (mando_wms.json) se lee o se dice por que no; el
+     dueño de cada caso (su area y su almacen; Logistica con dos dueños; nunca quien registro la entrada en el SIC; el
+     usuario del SIC compartido; lo que espera politica no es de nadie); «con responsable» recontado; a quien registro se le
+     pregunta al SIC solo por lo nuevo y con freno (aqui, con un SIC de mentira); dos carpetas, cada una con su tabla.
+  7b. Contra la base y el SIC (solo lee): «Saldos» son la R08, la R09 y la R14; con la tabla confirmada, ningun caso queda
+     con quien registro su entrada.
 
     python banco_mando.py        (no con una vuelta del cierre corriendo: logs/ciclo.lock)
 
-No escribe en la base ni en la carpeta de Drive: los archivos van a una carpeta temporal.
+No escribe en la base ni en la carpeta de Drive: los archivos van a una carpeta temporal. Lo unico que sale de esta PC es
+la pregunta del 7b al SIC (un SELECT sobre su rastro, con tope de 20 s), directo a la base: no pasa por el servicio web.
+
+Como termina: 0, todo bien; 1, algo falla; 2, habia una vuelta del cierre corriendo; 4, todo bien pero el SIC no contesto
+a tiempo la pregunta del 7b (el freno: la subida va con esa salvedad). Corre con pruebas_wms/antes_de_subir.js.
 """
 import datetime as dt
 import io
@@ -381,6 +391,8 @@ with tempfile.TemporaryDirectory() as tmp:
     escrito = Path(tmp) / "centro_mando.json"
     debe(bien[0] == 0 and "MANDO publicado" in bien[1] and escrito.is_file() and json.loads(escrito.read_text(encoding="utf-8"))["formato"] == M.FORMATO
          and not list(Path(tmp).glob("*.tmp")), "el programa de verdad escribe el archivo y lo dice")
+    debe("sin tabla del WMS" in bien[1] and json.loads(escrito.read_text(encoding="utf-8"))["responsables"]["estado"] == "sin_tabla",
+         "y en una carpeta donde el WMS no ha dejado su tabla, lo dice y publica igual (los casos, sin dueño)")
     cortada = C._correr("mando", ["mando.py", "--salida", str(Path(tmp) / "no-existe")], registro)
     reg = Path(tmp) / "vueltas.json"
     C.anotar_vuelta("pulso", D(2026, 11, 25, 11, 8), D(2026, 11, 25, 11, 9), cortada[0], {"mando": cortada[0]}, reg)
@@ -388,5 +400,228 @@ with tempfile.TemporaryDirectory() as tmp:
          "con la escritura cortada a propósito (la carpeta no existe), el programa termina con error, lo dice («%s») y el latido lo avisa" % M.MARCA_FALLA)
     debe(M.MARCA_FALLA in registro.getvalue() and "codigo 1" in registro.getvalue(), "y queda en el registro de la vuelta")
 
-print("\n%s" % ("TODO BIEN" if not fallas else "%d FALLA(S)" % fallas))
-sys.exit(1 if fallas else 0)
+print("\n-- 7. Quién responde (M2, bloque 1): la tabla del WMS, el dueño de cada caso y quién registró la entrada --")
+ALM = ["101", "102", "202", "203"]
+ENCARGADO, LOGISTICA, SIN_RECEP, FACTURA = ["6", "7", "2021", "2031"], ["A6", "A6", "2023", "60"], ["5", "5", "", ""], ["FAC101", "FAC101", "FAC202", "FAC203"]
+CRUCE = [["5", "DPE", 20, ""], ["A6", "DPE", 10, ""], ["A6", "OPT", 10, ""], ["2", "DPE", 47, ""], ["2", "OPT", 22, ""], ["32", "DPE", 32, ""], ["32", "OPT", 23, ""],
+         ["5", "OPT", 27, ""], ["A6", "OPT", 27, ""]]
+
+
+def tabla_wms(cruce=None, **cambios):
+    """mando_wms.json como lo deja el WMS, con la tabla confirmada por la dirección el 01/12/2026 (las personas, por su número)."""
+    areas, config = [], []
+    for i, a in enumerate(ALM):
+        areas += [[nombre, a, ENCARGADO[i], "", ""] for nombre in ("Inventario", "Almacén", "Despacho")]
+        areas += [[nombre, a, "2", "", ""] for nombre in ("Saldos", "Sistemas")]
+        areas += [["Logística", a, LOGISTICA[i], SIN_RECEP[i], "2"], ["Facturación", a, FACTURA[i], "", "2"]]
+        config.append([a, "2", "10", "10", "1", 5000, "2", "32"])
+    cruce = CRUCE if cruce is None else cruce
+    return dict({"formato": 1, "origen": "prueba", "generado": "2026-12-02 11:40:00", "generado_ms": 1796226000000, "hojas": {
+        "WMS_Mando_Areas": {"columnas": ["Area", "AlmacenID", "Dueno", "DuenoSinRecepcion", "Seguimiento"], "filas": areas, "total": len(areas)},
+        "WMS_Mando_Config": {"columnas": ["AlmacenID", "Nivel4", "Nivel5", "FirmaTitular", "FirmaAlterno", "FirmaDesde", "RegistraSIC", "RegistraSICAlterno"],
+                             "filas": config, "total": len(config)},
+        "WMS_Mando_SIC": {"columnas": ["UsuarioID", "Empresa", "UsuarioSIC", "Hasta"], "filas": cruce, "total": len(cruce)}}}, **cambios)
+
+
+def dejar(carpeta, contenido):
+    (Path(carpeta) / M.ARCHIVO_WMS).write_text(contenido if isinstance(contenido, str) else json.dumps(contenido, ensure_ascii=False), encoding="utf-8")
+    return M.leer_tabla(carpeta)
+
+
+def un_caso(caso, area, almacen, regla="R12", tipo="CONTEO SIN REFLEJO EN ERP", **k):
+    return M.armar_caso(crudo(50.0, caso=caso, almacen=almacen, regla=regla, tipo=tipo, **k), [dict(DET[0], area=area)], REF, {}, P)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    carpeta = Path(tmp)
+    debe(M.leer_tabla(carpeta)["estado"] == "sin_tabla" and M.leer_tabla(carpeta / "no-existe")["estado"] == "sin_tabla", "sin mando_wms.json en la carpeta: «sin_tabla», y no se cae")
+    rota = tabla_wms()
+    del rota["hojas"]["WMS_Mando_SIC"]
+    corta, sin_col = tabla_wms(), tabla_wms()
+    corta["hojas"]["WMS_Mando_Areas"]["total"] += 1
+    sin_col["hojas"]["WMS_Mando_Areas"]["columnas"][2] = "Otro"
+    debe([dejar(carpeta, x)["estado"] for x in ("{medio archivo", "[]", tabla_wms(formato=2), rota, corta, sin_col)] == ["ilegible"] * 6,
+         "un archivo a medias, de otro formato, sin una hoja, con una hoja incompleta o sin una columna: «ilegible», y no se usa nada de él")
+    raro = tabla_wms(cruce=[[" a6 ", "opt", "27", "2026-11-20"], ["5", "OPT", 27.0, ""], ["9", "XYZ", 3, ""], ["9", "DPE", "no", ""]])
+    raro["hojas"]["WMS_Mando_Areas"]["filas"][0] = ["inventario", 101.0, " 6 ", "", ""]
+    raro["hojas"]["WMS_Mando_Areas"]["columnas"].append("Nota")           # una columna de más no estorba: se lee por nombre
+    for f in raro["hojas"]["WMS_Mando_Areas"]["filas"]:
+        f.append("x")
+    t = dejar(carpeta, raro)
+    debe(t["estado"] == "ok" and t["areas"][("INVENTARIO", "101")] == {"dueno": "6", "sin_recepcion": "", "seguimiento": ""}
+         and t["areas"][("LOGISTICA", "101")] == {"dueno": "A6", "sin_recepcion": "5", "seguimiento": "2"} and t["config"]["203"] == {"nivel4": "2"}
+         and t["sic"] == [{"usuario": "A6", "empresa": "OPT", "sic": 27, "hasta": dt.date(2026, 11, 20)}, {"usuario": "5", "empresa": "OPT", "sic": 27, "hasta": None}]
+         and (t["generado"], t["generado_ms"], t["origen"]) == ("2026-12-02 11:40:00", 1796226000000, "prueba"),
+         "la tabla se lee por el nombre de cada columna; números y textos quedan iguales («6», «A6»), y un cruce mal escrito no entra")
+    T = dejar(carpeta, tabla_wms())
+    debe(M.personas_de(T, "OPT", 27) == ["5", "A6"] and M.personas_de(T, "DPE", 20) == ["5"] and M.personas_de(T, "DPE", 27) == [] and M.personas_de(T, "OPT", 10) == ["A6"],
+         "qué persona es cada usuario del SIC, por empresa; el 27 de Optimar lo comparten dos")
+
+    inv, sal, sis = un_caso("i", "Inventario", 203), un_caso("s", "Saldos", 203, regla="R08", tipo="SALDO NEGATIVO"), un_caso("x", "Sistemas", 101, regla="R13", tipo="EXISTENCIA DESCUADRADA")
+    debe(inv["area"] == "Inventario" and sal["area"] == "Saldos" and inv["dueno"] == "" and inv["seguimiento"] == "" and inv["nivel_actual"] == 3,
+         "el caso nace sin dueño (lo pone la tabla de cada carpeta) y «Saldos» es un área")
+    debe(M.dueno_de(inv, T) == ("2031", "", 3, "regla") and M.dueno_de(un_caso("d", "Despacho", 102), T) == ("7", "", 3, "regla")
+         and M.dueno_de(un_caso("f", "Facturacion", 102), T) == ("FAC101", "2", 3, "regla"),
+         "el dueño es el de su área y su almacén (el 101 y el 102, cada uno el suyo), con su seguimiento")
+    debe(M.dueno_de(sal, T) == ("2", "", 4, "regla") and M.dueno_de(sis, T) == ("2", "", 4, "regla"), "cuando el dueño es el nivel 4 del almacén, el caso ya está en el nivel 4")
+    L = lambda tipo, alm=101, **k: un_caso("l" + tipo[:5] + str(alm), "Logistica", alm, regla="R04", tipo=tipo, **k)       # noqa: E731
+    debe([M.dueno_de(L(x), T)[0] for x in ("SIN REGISTRO WMS", "REGISTRADA ANTES DE LLEGAR", "SIN CONFIRMAR EN WMS", "CANCELADA CON ENTRADA ERP", "BRECHA", "RECIBIDO EN CERO")]
+         == ["5", "5", "A6", "A6", "A6", "A6"] and M.dueno_de(L("SIN REGISTRO WMS", 203), T)[:2] == ("60", "2"),
+         "Logística del 101: la compra sin recepción (o antes de ella) es del usuario 5; lo que tiene una recepción del WMS, del A6. En el 203 hay un solo dueño")
+    DIA = dt.date(2026, 11, 10)
+    debe(M.dueno_de(L("SIN REGISTRO WMS"), T, [("DPE", 20, DIA)]) == ("A6", "2", 3, "registro") and M.dueno_de(L("CANCELADA CON ENTRADA ERP"), T, [("DPE", 10, DIA)]) == ("5", "2", 3, "registro"),
+         "el caso nunca es de quien registró la entrada en el SIC: si la registró el usuario 5 pasa al A6, y al revés")
+    debe(M.dueno_de(L("SIN REGISTRO WMS"), T, [("DPE", 10, DIA)])[::3] == ("5", "regla") and M.dueno_de(L("SIN REGISTRO WMS"), T, [("DPE", 47, DIA)])[::3] == ("5", "regla")
+         and M.dueno_de(L("SIN REGISTRO WMS"), T, [("DPE", 58, DIA)])[::3] == ("5", "regla") and M.dueno_de(L("SIN REGISTRO WMS"), T, [])[::3] == ("5", "regla"),
+         "si la registró otro (el otro dueño, el usuario 2 o alguien sin cruce), o no se sabe, se queda con el dueño de su regla")
+    debe(M.dueno_de(L("SIN REGISTRO WMS", 102), T, [("OPT", 27, DIA)]) == ("2", "2", 4, "registro") and M.dueno_de(L("CANCELADA CON ENTRADA ERP", 102), T, [("OPT", 27, DIA)])[0] == "2",
+         "la entrada que registró un usuario del SIC compartido no es de ninguno de los que lo comparten: va al nivel 4 del almacén")
+    viejo = dejar(carpeta, tabla_wms(cruce=CRUCE[:7] + [["5", "OPT", 27, "2026-11-20"], ["A6", "OPT", 27, ""]]))
+    debe(M.dueno_de(L("CANCELADA CON ENTRADA ERP", 102), viejo, [("OPT", 27, dt.date(2026, 11, 20))])[0] == "2"
+         and M.dueno_de(L("CANCELADA CON ENTRADA ERP", 102), viejo, [("OPT", 27, dt.date(2026, 11, 21))]) == ("5", "2", 3, "registro"),
+         "cuando el usuario deja de ser compartido, lo que registró hasta esa fecha se sigue leyendo como compartido; lo de después, de quien lo tiene")
+    solo = dejar(carpeta, tabla_wms(cruce=[["60", "DPE", 99, ""]]))
+    debe(M.dueno_de(L("SIN REGISTRO WMS", 203), solo, [("DPE", 99, DIA)]) == ("2", "2", 4, "registro"), "y si el área tiene un solo dueño y fue él quien la registró, va al nivel 4 del almacén")
+    espera = un_caso("e", "Logistica", 202, regla="R04", tipo="SIN REGISTRO WMS", aislado_por=7)
+    debe(M.dueno_de(espera, T) == ("", "", 3, "espera") and M.dueno_de(un_caso("n", "Inventario", None), T)[::3] == ("", "sin_fila")
+         and M.dueno_de(un_caso("o", "Otra área", 203), T)[::3] == ("", "sin_fila") and M.dueno_de(un_caso("p", "Inventario", 301), T)[::3] == ("", "sin_fila"),
+         "lo que espera política no es de nadie; sin almacén, o con un área o un almacén que la tabla no tiene, sale sin dueño")
+
+    lista = [inv, sal, L("SIN REGISTRO WMS"), L("CANCELADA CON ENTRADA ERP"), espera, un_caso("n", "Inventario", None)]
+    base7 = {"formato": M.FORMATO, "casos": lista, "kpi_edificio": M.kpi_edificio(lista)}
+    antes7 = json.dumps(base7, sort_keys=True)
+    d = M.con_responsables(base7, T, {lista[3]["id"]: [("DPE", 10, DIA)]}, "ok")
+    debe([(c["dueno"], c["seguimiento"], c["nivel_actual"], c["con_responsable"]) for c in d["casos"]]
+         == [("2031", "", 3, True), ("2", "", 4, True), ("5", "2", 3, True), ("5", "2", 3, True), ("", "", 3, False), ("", "", 3, False)],
+         "cada caso sale con su dueño, su seguimiento y su nivel, y «con responsable» es tener dueño")
+    debe({k: v["con_responsable"] for k, v in d["kpi_edificio"].items()} == {"101": 2, "202": 0, "203": 2, "sin": 0, "todos": 4}
+         and d["kpi_edificio"]["203"]["abiertos"] == base7["kpi_edificio"]["203"]["abiertos"] and json.dumps(base7, sort_keys=True) == antes7,
+         "«con responsable» se recuenta por edificio; lo demás no cambia y los datos de base no se tocan (cada carpeta lleva su copia)")
+    debe(d["responsables"] == {"estado": "ok", "generado": "2026-12-02 11:40:00", "generado_ms": 1796226000000, "origen": "prueba", "registro": "ok", "con_dueno": 4, "por_registro": 1}
+         and M.nota_responsables(d) == "tabla del WMS de las 11:40 (de prueba): 4 casos con dueño y 1 sin dueño; el SIC dijo quién registró las entradas: 1 cambian de dueño",
+         "el archivo dice con qué tabla se pusieron los dueños y si se supo quién registró las entradas; la nota de la vuelta lleva solo cuentas")
+    s = M.con_responsables(base7, M.leer_tabla(carpeta / "no-existe"))
+    debe(s["casos"] == lista and s["kpi_edificio"] == base7["kpi_edificio"] and s["responsables"]["estado"] == "sin_tabla" and "sin dueño" in M.nota_responsables(s)
+         and M.con_responsables(base7, dejar(carpeta, "{"))["responsables"]["estado"] == "ilegible",
+         "sin tabla, o con una que no se puede leer, los casos van como estaban (sin dueño) y el archivo lo dice")
+    sin_cruce = M.con_responsables(base7, dejar(carpeta, tabla_wms(cruce=[])), {}, "sin_sic")
+    debe(sin_cruce["responsables"]["registro"] == "" and M.con_responsables(base7, T, {}, "sin_sic")["responsables"]["registro"] == "sin_sic",
+         "«el SIC no contestó» solo se dice cuando la tabla trae el cruce de usuarios: sin cruce no había nada que preguntar")
+
+    # Quién registró: al SIC solo se le pregunta por lo nuevo, con freno, y lo ya sabido queda guardado (aquí, con un SIC de mentira).
+    real_entradas, pedidos = M.entradas_de_los_casos, []
+    ENTRADAS = {"c1": [("DPE", 11)], "c2": [("DPE", 12), ("DPE", 13)], "c3": [("OPT", 21)]}
+    RASTRO = {("DPE", 11): (10, dt.date(2026, 11, 3)), ("DPE", 12): (20, dt.date(2026, 11, 4)), ("OPT", 21): (27, None)}      # la fila 13 no tiene rastro
+
+    def sic_de_mentira(empresa, filas):
+        pedidos.append((empresa, list(filas)))
+        if empresa in caido:
+            raise TimeoutError("el SIC no contestó")
+        return {f: RASTRO[(empresa, f)] for f in filas if (empresa, f) in RASTRO}
+
+    M.entradas_de_los_casos = lambda cur: {k: list(v) for k, v in ENTRADAS.items()}
+    try:
+        sabido, caido = carpeta / "sabido.json", set()
+        r, estado = M.quien_registro(None, sic_de_mentira, sabido)
+        debe(estado == "ok" and r == {"c1": [("DPE", 10, dt.date(2026, 11, 3))], "c2": [("DPE", 20, dt.date(2026, 11, 4))], "c3": [("OPT", 27, None)]}
+             and pedidos == [("DPE", [11, 12, 13]), ("OPT", [21])] and sorted(json.loads(sabido.read_text(encoding="utf-8"))) == ["DPE|11", "DPE|12", "OPT|21"],
+             "la primera vez pregunta por todas las entradas, una vez por empresa, y guarda lo que supo (por fila de origen, sin documentos)")
+        del pedidos[:]
+        ENTRADAS["c4"] = [("OPT", 22)]
+        RASTRO[("OPT", 22)] = (10, dt.date(2026, 12, 1))
+        r2, estado2 = M.quien_registro(None, sic_de_mentira, sabido)
+        debe(estado2 == "ok" and pedidos == [("DPE", [13]), ("OPT", [22])] and r2["c4"] == [("OPT", 10, dt.date(2026, 12, 1))] and r2["c1"] == r["c1"],
+             "la vez siguiente solo pregunta por lo nuevo (y por lo que no tenía rastro)")
+        del pedidos[:]
+        caido, ENTRADAS["c5"], ENTRADAS["c6"] = {"DPE"}, [("DPE", 14)], [("OPT", 23)]
+        r3, estado3 = M.quien_registro(None, sic_de_mentira, sabido)
+        debe(estado3 == "sin_sic" and pedidos == [("DPE", [13, 14])] and "c5" not in r3 and "c6" not in r3 and r3["c1"] == r["c1"] and r3["c4"] == r2["c4"],
+             "si el SIC no contesta: se dice («sin_sic»), a la otra empresa no se le pregunta, y lo ya sabido sigue valiendo (ningún caso cambia de dueño por eso)")
+        del ENTRADAS["c1"], ENTRADAS["c5"], ENTRADAS["c6"]
+        caido = set()
+        antes_guardado = sabido.read_text(encoding="utf-8")
+        M.quien_registro(None, sic_de_mentira, sabido, guardar=False)
+        debe(sabido.read_text(encoding="utf-8") == antes_guardado, "con --mostrar no se guarda nada")
+        M.quien_registro(None, sic_de_mentira, sabido)
+        debe(sorted(json.loads(sabido.read_text(encoding="utf-8"))) == ["DPE|12", "OPT|21", "OPT|22"] and not list(carpeta.glob("*.tmp")), "lo de los casos que ya se cerraron se borra de lo guardado")
+        M.entradas_de_los_casos = lambda cur: {}
+        del pedidos[:]
+        debe(M.quien_registro(None, sic_de_mentira, sabido) == ({}, "") and not pedidos, "sin casos que traigan su entrada no se le pregunta nada al SIC")
+
+        # Dos carpetas: cada una lleva los dueños de la tabla que dejó su WMS; la que no tiene tabla sale sin dueños.
+        M.entradas_de_los_casos = lambda cur: {lista[3]["id"]: [("DPE", 11)]}
+        con, sin = carpeta / "con", carpeta / "sin"
+        con.mkdir()
+        sin.mkdir()
+        dejar(con, tabla_wms())
+        del pedidos[:]
+        datos7, hechos7, notas7 = M.publicar(None, [con, sin], armar_fn=lambda cur, ahora: base7, registro_fn=lambda cur: M.quien_registro(cur, sic_de_mentira, carpeta / "s2.json"))
+        a, b = (json.loads((x / M.ARCHIVO).read_text(encoding="utf-8")) for x in (con, sin))
+        debe([c["dueno"] for c in a["casos"]] == ["2031", "2", "5", "5", "", ""] and all(c["dueno"] == "" for c in b["casos"]) and a["responsables"]["estado"] == "ok"
+             and b["responsables"]["estado"] == "sin_tabla" and len(hechos7) == 2 and len(notas7) == 2 and datos7 is base7 and pedidos == [("DPE", [11])],
+             "con dos carpetas, cada archivo lleva los dueños de su propia tabla; al SIC se le pregunta una sola vez")
+        del pedidos[:]
+        M.publicar(None, [sin], armar_fn=lambda cur, ahora: base7, registro_fn=lambda cur: M.quien_registro(cur, sic_de_mentira, carpeta / "s3.json"))
+        debe(not pedidos, "y si ninguna tabla trae el cruce de usuarios, al SIC no se le pregunta nada")
+
+        def se_cae(cur):
+            raise RuntimeError("lo que sea")
+        (_c, caida), = M.por_carpeta(None, base7, [con], se_cae)
+        debe(caida["responsables"]["registro"] == "sin_sic" and [c["dueno"] for c in caida["casos"]][:4] == ["2031", "2", "5", "A6"],
+             "si saber quién registró falla por lo que sea, el archivo sale igual: cada caso con el dueño de su regla")
+    finally:
+        M.entradas_de_los_casos = real_entradas
+
+    print("\n-- 7b. Quién responde, contra la base y el SIC (solo lee) --")
+    T = dejar(carpeta, tabla_wms())
+    with B.conexion() as con:
+        cur = con.cursor()
+        datos = M.armar(cur)
+        debe(all(c["dueno"] == "" and c["seguimiento"] == "" for c in datos["casos"]) and "responsables" not in datos, "lo que arma la base no trae dueños: los pone la tabla de cada carpeta")
+        saldos = cur.execute("""SELECT SUM(CASE WHEN RTRIM(regla_id) IN ('R08', 'R09', 'R14') AND ISNULL(area, '') <> 'Saldos' THEN 1 ELSE 0 END),
+                                       SUM(CASE WHEN RTRIM(regla_id) NOT IN ('R08', 'R09', 'R14') AND area = 'Saldos' THEN 1 ELSE 0 END),
+                                       SUM(CASE WHEN RTRIM(regla_id) IN ('R08', 'R09', 'R14') THEN 1 ELSE 0 END) FROM aud.hallazgo""").fetchone()
+        reglas_saldos = [r[0].strip() for r in cur.execute("SELECT regla_id FROM aud.regla WHERE area_responsable = 'Saldos' ORDER BY regla_id").fetchall()]
+        de_saldos = [c for c in datos["casos"] if c["regla"] in ("R08", "R09", "R14")]
+        debe(not saldos[0] and not saldos[1] and reglas_saldos == ["R08", "R09", "R14"] and all(c["area"] == "Saldos" for c in de_saldos)
+             and not [c for c in datos["casos"] if c["area"] == "Saldos" and c["regla"] not in ("R08", "R09", "R14")],
+             "«Saldos» son la R08, la R09 y la R14, y nada más: %d renglones en la base y %d casos abiertos hoy" % (saldos[2] or 0, len(de_saldos)))
+        entradas = M.entradas_de_los_casos(cur)
+        con_doc = cur.execute("SELECT COUNT(*) FROM aud.vw_caso c WHERE RTRIM(c.regla_id) = 'R04' AND NULLIF(LTRIM(RTRIM(c.documento_erp)), '') IS NOT NULL").fetchone()[0]
+        debe(len(entradas) == con_doc and all(e in ("DPE", "OPT") and f > 0 for v in entradas.values() for e, f in v),
+             "de los %d casos de compras que traen su entrada, %d tienen su fila de origen en el SIC" % (con_doc, len(entradas)))
+        registros, estado = M.quien_registro(cur, ruta=carpeta / "registro.json")
+        (_c, d), = M.por_carpeta(cur, datos, [carpeta], lambda c: (registros, estado))
+    # El freno (dirección, 02/12/2026): si el SIC tarda más de su tope, la pregunta se corta. Eso no es una falla del
+    # programa: lo que depende de esa respuesta no se revisa, se dice, y el banco termina con el código 4 («con salvedad»).
+    cortado = estado == "sin_sic"
+    if cortado:
+        print("  CORTE  el SIC no contestó en %d s quién registró las entradas: lo que depende de eso no se revisó" % M.ESPERA_SIC)
+    else:
+        debe(estado == "ok" and len(registros) == len(entradas), "el SIC dijo quién registró %d de las %d entradas (con tope de %d s; solo lectura)" % (len(registros), len(entradas), M.ESPERA_SIC))
+    vivos = [c for c in d["casos"] if not c["en_espera_de"]]
+    sin_dueno = [c for c in vivos if not c["dueno"]]
+    debe(all(c["almacen"] is None or (M.sin_tildes(c["area"]), str(c["almacen"])) not in T["areas"] for c in sin_dueno) and not [c for c in d["casos"] if c["en_espera_de"] and c["dueno"]]
+         and d["kpi_edificio"]["todos"]["con_responsable"] == len(vivos) - len(sin_dueno) == d["responsables"]["con_dueno"],
+         "con la tabla confirmada, %d de los %d casos de hoy tienen dueño; los %d sin dueño no tienen almacén o su área no está en la tabla; lo que espera política no es de nadie"
+         % (len(vivos) - len(sin_dueno), len(vivos), len(sin_dueno)))
+    suyos = [c["id"] for c in vivos if c["id"] in registros and c["dueno"] in {p for e, u, f in registros[c["id"]] for p in M.personas_de(T, e, u, f)}
+             and c["dueno"] != T["config"].get(str(c["almacen"]), {}).get("nivel4")]
+    logistica = [c for c in vivos if c["area"] == "Logística" and c["almacen"] in (101, 102)]
+    debe(not suyos and all(c["dueno"] in ("5", "A6", "2") for c in logistica),
+         "ningún caso quedó con quien registró su entrada en el SIC. Logística del 101 y del 102 hoy: %d para el usuario 5, %d para el A6 y %d para el 2 (%d cambiaron por quién registró)"
+         % (sum(1 for c in logistica if c["dueno"] == "5"), sum(1 for c in logistica if c["dueno"] == "A6"), sum(1 for c in logistica if c["dueno"] == "2"), d["responsables"]["por_registro"]))
+    debe(all((c["nivel_actual"] == 4) == (c["dueno"] == "2") for c in vivos if c["dueno"]) and all(c["nivel_actual"] == 3 for c in d["casos"] if not c["dueno"]),
+         "nivel 4 solo donde el dueño es el nivel 4 del almacén (%d casos); lo demás, nivel 3" % sum(1 for c in vivos if c["nivel_actual"] == 4))
+    cuerpo7 = json.dumps(d, ensure_ascii=False)
+    debe(all(not ({"tercero", "responsable", "proveedor", "cliente", "usuario", "nombre"} & set(c)) for c in d["casos"]) and '"tercero"' not in cuerpo7,
+         "el archivo con dueños sigue sin nombres ni terceros: el dueño y el seguimiento van por número de usuario")
+
+if fallas:
+    print("\n%d FALLA(S)" % fallas)
+    sys.exit(1)
+if cortado:
+    print("\nBIEN, CON SALVEDAD: el SIC iba lento y no dijo quién registró las entradas")
+    sys.exit(4)
+print("\nTODO BIEN")
+sys.exit(0)

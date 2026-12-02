@@ -22,6 +22,24 @@ QUE TRAE (plan: planificacion/centro-de-mando/plan.md; datos: datos_por_vista.md
     repartir       el cuadro area x edificio: casos, rezago y dias habiles del mas viejo
     montos         los casos por tramo de monto (los topes de firma)
     linea_base     los indicadores de conteo, fijos, con su fecha y su fuente (mando_linea_base.json) hasta M4
+    responsables   con que tabla de «Quien responde» se pusieron los dueños (M2, bloque 1): su estado, de cuando es y si
+                   se pudo mirar en el SIC quien registro cada entrada
+
+QUIEN RESPONDE (M2, bloque 1, 02/12/2026; plan: planificacion/centro-de-mando/m2-plan.md)
+
+    El WMS deja en la MISMA carpeta otro archivo, mando_wms.json, con sus tres hojas de «Quien responde» (dueños por area y
+    almacen, la escalera por almacen y que usuario del SIC es cada persona). Con el, cada caso sale con su dueño, su
+    seguimiento y su nivel. Cada carpeta de MANDO_SALIDA lleva los dueños de SU tabla: la del clon no decide los del original.
+
+    - El dueño es el de la fila de su area y su almacen. Lo que espera politica no es de nadie.
+    - Compras (Logistica) con dos dueños: la compra que entro al SIC sin recepcion del WMS, o antes de ella, es del
+      «dueño sin recepcion»; lo demas, del dueño.
+    - El caso nunca es de quien registro su entrada en el SIC (decision del 01/12/2026): pasa al otro dueño. Si la registro
+      un usuario del SIC que comparten varias personas, o no hay otro dueño, va al nivel 4 del almacen. Quien la registro
+      sale del rastro del SIC (TsysRows, solo lectura, con tope); si el SIC no contesta, el caso se queda con el dueño de
+      su regla y el archivo lo dice (responsables.registro = «sin_sic»).
+    - Nivel: 3, el del dueño; 4 cuando el dueño es el nivel 4 de su almacen.
+    - Sin mando_wms.json, o si no se puede leer, los casos salen sin dueño y el archivo se publica igual.
 
 LAS REGLAS (decisiones del 24 y el 25/11/2026)
 
@@ -40,7 +58,8 @@ LAS REGLAS (decisiones del 24 y el 25/11/2026)
       Si no se puede escribir, este programa termina con error; ciclo.py lo anota y el latido lo lleva (la vuelta «termino
       con error»).
 
-No lleva personas ni terceros: ni el responsable (hoy vacio; solo se cuenta), ni proveedores, ni clientes.
+No lleva terceros (ni proveedores ni clientes) ni nombres de personas: el dueño y el seguimiento van por su numero de
+usuario del WMS, que es como estan en la tabla.
 """
 import argparse
 import datetime as dt
@@ -59,7 +78,20 @@ LINEA_BASE = AQUI / "mando_linea_base.json"
 ABIERTOS = "('Abierta', 'Reabierta', 'En investigacion')"
 EDIFICIOS = (("101", "101 y 102", (101, 102)), ("202", "202", (202,)), ("203", "203", (203,)))
 SIN_ALMACEN = "sin"
-NIVEL_DEL_DUENO = 3          # en M1 todo caso esta en su dueño (nivel 3); la subida por vencido llega en M2
+NIVEL_DEL_DUENO = 3          # todo caso esta en su dueño (nivel 3); la subida por vencido llega con la escalera (M2, bloque 3)
+NIVEL_COORDINADOR = 4        # ...salvo cuando el dueño es el nivel 4 de su almacen: ese caso ya esta en el nivel 4
+# M2, bloque 1: lo que el WMS deja en la misma carpeta, y las columnas que el cierre necesita de cada hoja (por nombre).
+ARCHIVO_WMS = "mando_wms.json"
+FORMATO_WMS = 1
+HOJAS_WMS = {"areas": ("WMS_Mando_Areas", ("Area", "AlmacenID", "Dueno", "DuenoSinRecepcion", "Seguimiento")),
+             "config": ("WMS_Mando_Config", ("AlmacenID", "Nivel4")),
+             "sic": ("WMS_Mando_SIC", ("UsuarioID", "Empresa", "UsuarioSIC", "Hasta"))}
+# La compra que entro al SIC sin una recepcion del WMS, o antes de ella: es del «dueño sin recepcion» (decision del 01/12/2026).
+SIN_RECEPCION = {("R04", "SIN REGISTRO WMS"), ("R04", "REGISTRADA ANTES DE LLEGAR")}
+ALMACEN_DE_OPTIMAR = 102     # el libro de Optimar; lo demas es de DPE
+ESPERA_SIC = 20              # segundos de tope para preguntarle al SIC quien registro las entradas
+LOTE_SIC = 400               # cuantas filas se le piden de una vez
+REGISTRO = AQUI / "logs" / "mando_registro.json"      # lo ya preguntado: quien creo un documento no cambia
 # Lo que es el documento de cada regla (lo mismo que dice el bot: pulso.ETIQUETA).
 DOCUMENTO = {"R01": "Transacción", "R02": "Traslado", "R03": "Traslado", "R04": "Entrada", "R05": "Envío", "R06": "Pedido",
              "R07": "Devolución", "R10": "Ajuste", "R15": "Transacción"}
@@ -87,6 +119,8 @@ QUE_PASO = {
     ("R07", "REINGRESO DESCUADRADO"): "Devolución que reingresó otra cantidad",
     ("R07", "EN OTRA SUCURSAL"): "Devolución que reingresó en otra sucursal",
     ("R08", "SALDO NEGATIVO"): "Saldo negativo en el SIC",
+    ("R09", "FRACCION IMPOSIBLE"): "Saldo con decimales en un producto que no se fracciona",
+    ("R14", "DECIMALES QUE NO SON RESIDUO"): "Ajuste de decimales que no es un residuo",
     ("R10", "NO AUDITABLE"): "Ajuste manual que no se puede auditar",
     ("R10", "PAR DE CRUCE DESCUADRADO"): "Cruce de códigos que no cuadra",
     ("R11", "PRESTAMO SIN SALDAR"): "Préstamo sin saldar",
@@ -98,7 +132,7 @@ QUE_PASO = {
     ("R15", "REABRE SEMANA"): "Registro con fecha de atrás",
 }
 AREAS = {"ALMACEN": "Almacén", "DESPACHO": "Despacho", "FACTURACION": "Facturación", "INVENTARIO": "Inventario",
-         "LOGISTICA": "Logística", "SISTEMAS": "Sistemas"}
+         "LOGISTICA": "Logística", "SISTEMAS": "Sistemas", "SALDOS": "Saldos"}      # Saldos: R08, R09 y R14 (01/12/2026)
 SIN_AREA = "Sin área"
 CODIGO_FALLA = 1
 MARCA_FALLA = "MANDO NO PUBLICÓ"
@@ -253,6 +287,7 @@ def armar_caso(c, detalle, ref, habil, p, nombres=None, excepciones=None):
         "en_espera_de": _txt((excepciones or {}).get(c.get("aislado_por"))) or ("política" if espera else ""),
         "nivel_actual": NIVEL_DEL_DUENO,
         "con_responsable": any(_txt(r.get("responsable")) for r in detalle),
+        "dueno": "", "seguimiento": "",          # los pone con_responsables(), con la tabla del WMS de cada carpeta
     }
 
 
@@ -353,6 +388,149 @@ def armar_movimiento(filas, dias):
             x["cierran"][ed] = x["cierran"].get(ed, 0) + 1
     return {"dias": [por_dia[d] for d in dias], "siguen": siguen, "siguen_criticos": siguen_criticos,
             "desde": dias[0].isoformat() if dias else "", "hasta": dias[-1].isoformat() if dias else ""}
+
+
+# ── Quien responde (M2, bloque 1): piezas puras ─────────────────────────────
+
+def _id(v):
+    """Un numero de usuario o de almacen como lo escribe el WMS: texto, en mayusculas y sin espacios; 6.0 es «6»."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return _txt(v).upper()
+
+
+def tabla_vacia(estado):
+    return {"estado": estado, "generado": "", "generado_ms": 0, "origen": "", "areas": {}, "config": {}, "sic": []}
+
+
+def leer_tabla(carpeta, nombre=ARCHIVO_WMS):
+    """
+    La tabla de «Quien responde» que el WMS dejo en esa carpeta (mando_wms.json):
+        estado    ok · sin_tabla (no hay archivo) · ilegible (no es JSON, es de otro formato, le falta una hoja o una
+                  columna, o una hoja viene incompleta)
+        areas     {(area sin tildes, almacen): {dueno, sin_recepcion, seguimiento}}
+        config    {almacen: {nivel4}}
+        sic       [{usuario, empresa, sic, hasta}]: que usuario del SIC es cada persona; `hasta` es su fecha de fin o None
+    Nunca lanza: sin tabla los casos salen sin dueño y el archivo se publica igual.
+    """
+    ruta = Path(carpeta) / nombre
+    try:
+        if not ruta.is_file():
+            return tabla_vacia("sin_tabla")
+        d = json.loads(ruta.read_bytes().decode("utf-8"))
+        if not isinstance(d, dict) or d.get("formato") != FORMATO_WMS:
+            return tabla_vacia("ilegible")
+        hojas = {}
+        for clave, (hoja, columnas) in HOJAS_WMS.items():
+            h = d["hojas"][hoja]
+            cols = [_txt(c) for c in h["columnas"]]
+            if any(c not in cols for c in columnas) or int(h["total"]) != len(h["filas"]):
+                return tabla_vacia("ilegible")
+            hojas[clave] = [dict(zip(cols, f)) for f in h["filas"]]
+        out = tabla_vacia("ok")
+        out.update(generado=_txt(d.get("generado"))[:19], generado_ms=int(d.get("generado_ms") or 0), origen=_txt(d.get("origen"))[:20])
+        for f in hojas["areas"]:
+            if _txt(f["Area"]) and _id(f["AlmacenID"]):
+                out["areas"][(sin_tildes(f["Area"]), _id(f["AlmacenID"]))] = {
+                    "dueno": _id(f["Dueno"]), "sin_recepcion": _id(f["DuenoSinRecepcion"]), "seguimiento": _id(f["Seguimiento"])}
+        for f in hojas["config"]:
+            if _id(f["AlmacenID"]):
+                out["config"][_id(f["AlmacenID"])] = {"nivel4": _id(f["Nivel4"])}
+        for f in hojas["sic"]:
+            empresa = _txt(f["Empresa"]).upper()
+            try:
+                numero = int(float(f["UsuarioSIC"]))
+            except (TypeError, ValueError):
+                continue
+            if _id(f["UsuarioID"]) and empresa in ("DPE", "OPT"):
+                out["sic"].append({"usuario": _id(f["UsuarioID"]), "empresa": empresa, "sic": numero, "hasta": fecha_de(_txt(f["Hasta"])[:10])})
+        return out
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return tabla_vacia("ilegible")
+
+
+def personas_de(tabla, empresa, usuario_sic, cuando=None):
+    """
+    Quienes del WMS son ese usuario del SIC de esa empresa el dia `cuando`. Mas de una persona: es un usuario compartido.
+    Una fila con fecha de fin vale para lo registrado hasta ese dia: lo de antes se sigue leyendo como estaba.
+    """
+    out = []
+    for f in tabla["sic"]:
+        if f["empresa"] == empresa and f["sic"] == int(usuario_sic) and (f["hasta"] is None or cuando is None or cuando <= f["hasta"]):
+            if f["usuario"] not in out:
+                out.append(f["usuario"])
+    return out
+
+
+def dueno_de(c, tabla, registro=None):
+    """
+    (dueño, seguimiento, nivel, por que) de un caso, con la tabla de «Quien responde». `registro`: quien registro en el SIC
+    la entrada del caso, [(empresa, usuario del SIC, fecha)], o nada si no se sabe.
+
+    Por que: «espera» (espera politica: no es de nadie), «sin_fila» (su area y su almacen no tienen fila, o no tiene
+    almacen), «regla» (el dueño de la fila) o «registro» (cambio de dueño porque el de la regla registro la entrada).
+    """
+    if c.get("en_espera_de"):
+        return "", "", NIVEL_DEL_DUENO, "espera"
+    almacen = _id(c.get("almacen"))
+    fila = tabla["areas"].get((sin_tildes(c.get("area")), almacen)) if almacen else None
+    if not fila:
+        return "", "", NIVEL_DEL_DUENO, "sin_fila"
+    nivel4 = (tabla["config"].get(almacen) or {}).get("nivel4", "")
+    dueno, otro, por = fila["dueno"], fila["sin_recepcion"], "regla"
+    if otro and (_txt(c.get("regla")), sin_tildes(c.get("tipo"))) in SIN_RECEPCION:
+        dueno, otro = otro, dueno
+    if dueno and registro:
+        grupos = [personas_de(tabla, e, u, f) for e, u, f in registro]
+        quienes = {p for g in grupos for p in g}
+        if dueno in quienes:
+            compartido = any(len(g) > 1 and dueno in g for g in grupos)
+            if not compartido and otro and otro != dueno and otro not in quienes:
+                dueno, por = otro, "registro"            # la registro el: pasa al otro dueño
+            elif nivel4 and nivel4 != dueno:
+                dueno, por = nivel4, "registro"          # usuario compartido, o no hay otro dueño: al nivel 4 del almacen
+    nivel = NIVEL_COORDINADOR if dueno and dueno == nivel4 else NIVEL_DEL_DUENO
+    return dueno, fila["seguimiento"], nivel, por
+
+
+def con_responsables(datos, tabla, registros=None, estado_registro=""):
+    """
+    Una copia de `datos` como va a UNA carpeta: cada caso con su dueño, su seguimiento y su nivel segun la tabla que dejo
+    el WMS de esa carpeta, y «con responsable» recontado (un caso tiene responsable si tiene dueño). Sin una tabla que se
+    pueda leer, los casos van como estaban y `responsables.estado` lo dice. registros: {caso: [(empresa, usuario del
+    SIC, fecha)]} (quien_registro); estado_registro: «ok», «sin_sic» o «».
+    """
+    out = dict(datos)
+    out["responsables"] = {"estado": tabla["estado"], "generado": tabla["generado"], "generado_ms": tabla["generado_ms"],
+                           "origen": tabla["origen"], "registro": "", "con_dueno": 0, "por_registro": 0}
+    if tabla["estado"] != "ok":
+        return out
+    casos, por_registro = [], 0
+    for c in datos["casos"]:
+        dueno, seguimiento, nivel, por = dueno_de(c, tabla, (registros or {}).get(c["id"]))
+        por_registro += 1 if por == "registro" else 0
+        casos.append(dict(c, dueno=dueno, seguimiento=seguimiento, nivel_actual=nivel, con_responsable=bool(dueno)))
+    vivos = [c for c in casos if not c["en_espera_de"]]
+    kpi = {k: dict(v) for k, v in datos["kpi_edificio"].items()}
+    for k in kpi:
+        kpi[k]["con_responsable"] = sum(1 for c in vivos if c["con_responsable"] and (k == "todos" or c["edificio"] == k))
+    out.update(casos=casos, kpi_edificio=kpi)
+    out["responsables"].update(registro=estado_registro if tabla["sic"] else "", con_dueno=sum(1 for c in vivos if c["dueno"]),
+                               por_registro=por_registro)
+    return out
+
+
+def nota_responsables(datos):
+    """Una linea, solo con cuentas, de como quedaron los dueños en una carpeta."""
+    r = datos.get("responsables") or {}
+    if r.get("estado") != "ok":
+        return {"sin_tabla": "sin tabla del WMS (%s): los casos salen sin dueño" % ARCHIVO_WMS}.get(
+            r.get("estado"), "la tabla del WMS (%s) no se pudo leer: los casos salen sin dueño" % ARCHIVO_WMS)
+    vivos = sum(1 for c in datos["casos"] if not c["en_espera_de"])
+    registro = {"ok": "; el SIC dijo quién registró las entradas: %d cambian de dueño" % r["por_registro"],
+                "sin_sic": "; el SIC no contestó a tiempo: con lo ya sabido, %d cambian de dueño" % r["por_registro"]}.get(r.get("registro"), "")
+    return "tabla del WMS de las %s%s: %d casos con dueño y %d sin dueño%s" % (
+        r["generado"][11:16], " (de prueba)" if r.get("origen") == "prueba" else "", r["con_dueno"], vivos - r["con_dueno"], registro)
 
 
 # ── Lo que se lee de la base (solo SELECT) ───────────────────────────────────
@@ -466,6 +644,107 @@ def leer_tanda(cur, fecha_arranque):
     return out
 
 
+def entradas_de_los_casos(cur):
+    """
+    {caso: [(empresa, fila de origen en el SIC)]} de los casos de compras (R04) abiertos que traen su entrada. La fila de
+    origen es la de la cabecera del movimiento (stg.erp_movimiento.rowid_origen): con ella el rastro del SIC dice quien lo creo.
+    """
+    docs = {}
+    for caso, documento, almacen in cur.execute("""
+            SELECT c.caso, c.documento_erp, c.almacen_id FROM aud.vw_caso c
+            WHERE RTRIM(c.regla_id) = 'R04' AND NULLIF(LTRIM(RTRIM(c.documento_erp)), '') IS NOT NULL""").fetchall():
+        empresa = "OPT" if almacen is not None and int(almacen) == ALMACEN_DE_OPTIMAR else "DPE"
+        for d in "".join(x if x.isalnum() else " " for x in _txt(documento)).split():
+            docs.setdefault((empresa, d), []).append(_txt(caso))
+    out = {}
+    for empresa in sorted({k[0] for k in docs}):
+        lista = sorted(d for e, d in docs if e == empresa)
+        for i in range(0, len(lista), LOTE_SIC):
+            lote = lista[i:i + LOTE_SIC]
+            for documento, fila in cur.execute("""
+                    SELECT RTRIM(f.documento), MAX(m.rowid_origen)
+                    FROM (SELECT documento, MIN(movimiento_id) AS movimiento_id FROM mod.fct_movimiento
+                          WHERE empresa = ? AND clase_id = 2 AND documento IN (%s) GROUP BY documento) f
+                    JOIN stg.erp_movimiento m ON m.empresa = ? AND m.movimiento_id = f.movimiento_id
+                    GROUP BY RTRIM(f.documento)""" % ",".join("?" * len(lote)), empresa, *lote, empresa).fetchall():
+                if fila is None:
+                    continue
+                for caso in docs.get((empresa, _txt(documento)), []):
+                    if (empresa, int(fila)) not in out.setdefault(caso, []):
+                        out[caso].append((empresa, int(fila)))
+    return {k: v for k, v in out.items() if v}
+
+
+def leer_rastro(empresa, filas, espera=ESPERA_SIC):
+    """
+    Quien creo cada movimiento en el SIC: {fila: (usuario del SIC, fecha)}. SOLO LEE (un SELECT sobre TsysRows), con tope de
+    `espera` segundos por consulta. Lanza si el SIC no contesta: quien llama decide que hacer.
+    """
+    if str(AQUI.parent) not in sys.path:
+        sys.path.insert(0, str(AQUI.parent))
+    from src import sic
+    out, filas = {}, sorted({int(x) for x in filas})
+    with sic.conexion(sic.DPE if empresa == "DPE" else sic.OPT) as con:
+        con.timeout = int(espera)
+        cur = con.cursor()
+        for i in range(0, len(filas), LOTE_SIC):
+            for fila, usuario, fecha in cur.execute(
+                    "SELECT RowID, UsuarioID, Fecha FROM TsysRows WITH (NOLOCK) WHERE RowEstadoID = 1 AND Tabla = 'TinvMovimientos' AND RowID IN (%s)"
+                    % ",".join(str(x) for x in filas[i:i + LOTE_SIC])).fetchall():
+                if usuario is not None:
+                    out[int(fila)] = (int(usuario), fecha.date() if hasattr(fecha, "date") else None)
+    return out
+
+
+def quien_registro(cur, rastro_fn=None, ruta=None, guardar=True):
+    """
+    Quien registro en el SIC la entrada de cada caso de compras abierto: ({caso: [(empresa, usuario del SIC, fecha)]}, estado).
+    estado: «ok», «sin_sic» (el SIC no contesto a tiempo: van solo los que ya se sabian) o «» (ningun caso trae su entrada).
+
+    Lo ya preguntado se guarda en logs/mando_registro.json (por fila de origen, sin documentos): quien creo un documento
+    no cambia, asi que al SIC solo se le pregunta por lo nuevo, y un dia sin SIC no le cambia el dueño a ningun caso.
+    Si la primera empresa no contesta, a la segunda no se le pregunta.
+    """
+    entradas = entradas_de_los_casos(cur)
+    if not entradas:
+        return {}, ""
+    ruta, rastro_fn = Path(ruta or REGISTRO), rastro_fn or leer_rastro
+    try:
+        sabido = json.loads(ruta.read_text(encoding="utf-8"))
+        sabido = sabido if isinstance(sabido, dict) else {}
+    except (OSError, ValueError):
+        sabido = {}
+    llaves = {"%s|%d" % par for pares in entradas.values() for par in pares}
+    estado, nuevos = "ok", 0
+    for empresa in ("DPE", "OPT"):
+        faltan = sorted(int(k.split("|")[1]) for k in llaves if k.startswith(empresa + "|") and k not in sabido)
+        if not faltan:
+            continue
+        try:
+            for fila, (usuario, fecha) in rastro_fn(empresa, faltan).items():
+                sabido["%s|%d" % (empresa, int(fila))] = [int(usuario), fecha.isoformat() if fecha else ""]
+                nuevos += 1
+        except Exception:       # noqa: BLE001  (lo que sea que falle del SIC: se sigue con lo ya sabido, y se dice)
+            estado = "sin_sic"
+            break
+    vigente = {k: v for k, v in sabido.items() if k in llaves}
+    if guardar and (nuevos or len(vigente) != len(sabido)):
+        try:
+            ruta.parent.mkdir(parents=True, exist_ok=True)
+            tmp = ruta.with_name(ruta.name + ".tmp")
+            tmp.write_text(json.dumps(vigente, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+            os.replace(str(tmp), str(ruta))
+        except OSError:
+            pass                # sin poder guardarlo, la proxima vuelta lo vuelve a preguntar
+    out = {}
+    for caso, pares in entradas.items():
+        for empresa, fila in pares:
+            v = vigente.get("%s|%d" % (empresa, fila))
+            if v:
+                out.setdefault(caso, []).append((empresa, int(v[0]), fecha_de(v[1])))
+    return out, estado
+
+
 def linea_base(ruta=None):
     """Los indicadores de conteo, fijos, con su fecha y su fuente. Sin el archivo no hay publicacion: es parte del formato."""
     return json.loads(Path(ruta or LINEA_BASE).read_text(encoding="utf-8"))
@@ -556,10 +835,33 @@ def que_hacer(prendido, salida, destinos):
     return ("publicar", list(destinos)) if destinos else ("falta", [])
 
 
-def publicar(cur, destinos, ahora=None, armar_fn=armar, escribir_fn=escribir):
-    """Arma y escribe en cada carpeta. Devuelve (datos, [(ruta, bytes)]). Si una carpeta falla, lanza: no se da por publicado."""
+def por_carpeta(cur, datos, destinos, registro_fn=None):
+    """
+    [(carpeta, los datos como van a esa carpeta)]: cada una con los dueños de la tabla que dejo su WMS. Al SIC solo se le
+    pregunta quien registro las entradas si alguna tabla trae el cruce de usuarios; si esa pregunta falla, cada caso se
+    queda con el dueño de su regla y se dice.
+    """
+    tablas = [leer_tabla(c) for c in destinos]
+    registros, estado = {}, ""
+    if any(t["estado"] == "ok" and t["sic"] for t in tablas):
+        try:
+            registros, estado = (registro_fn or quien_registro)(cur)
+        except Exception:       # noqa: BLE001
+            registros, estado = {}, "sin_sic"
+    return [(c, con_responsables(datos, t, registros, estado)) for c, t in zip(destinos, tablas)]
+
+
+def publicar(cur, destinos, ahora=None, armar_fn=armar, escribir_fn=escribir, registro_fn=None):
+    """
+    Arma y escribe en cada carpeta, cada una con los dueños de su tabla. Devuelve (datos, [(ruta, bytes)], [nota de los
+    dueños de cada carpeta]). Si una carpeta falla, lanza: no se da por publicado.
+    """
     datos = armar_fn(cur, ahora)
-    return datos, [escribir_fn(datos, c) for c in destinos]
+    hechos, notas = [], []
+    for carpeta, d in por_carpeta(cur, datos, destinos, registro_fn):
+        hechos.append(escribir_fn(d, carpeta))
+        notas.append(nota_responsables(d))
+    return datos, hechos, notas
 
 
 def main(argv=None):
@@ -580,6 +882,9 @@ def main(argv=None):
                 print("MANDO (solo se muestra): " + resumen(datos))
                 print("  %d bytes · publicar = %s · carpetas: %d" % (len(json.dumps(datos, ensure_ascii=False, separators=(",", ":")).encode("utf-8")),
                                                                    "1" if p["publicar"] else "0", len(carpetas())))
+                solo_mira = lambda c: quien_registro(c, guardar=False)       # noqa: E731  (--mostrar no escribe nada, tampoco lo ya sabido)
+                for n, (_carpeta, d) in enumerate(por_carpeta(cur, datos, [Path(a.salida)] if a.salida else carpetas(), solo_mira), 1):
+                    print("  carpeta %d · %s" % (n, nota_responsables(d)))
                 return 0
             hacer, destinos = que_hacer(p["publicar"], a.salida, carpetas())
             if hacer == "apagado":
@@ -588,15 +893,15 @@ def main(argv=None):
             if hacer == "falta":
                 CFG.exigir("mando", programa="la publicación del Centro de mando")       # termina con 78 y dice qué falta
                 CFG.morir(CFG.faltantes("mando", entorno={}), "la publicación del Centro de mando")   # MANDO_SALIDA con solo «;»
-            datos, hechos = publicar(cur, destinos)
+            datos, hechos, notas = publicar(cur, destinos)
     except CFG.FaltaConfiguracion:
         raise
     except Exception as e:      # noqa: BLE001  (lo que sea que falle: se dice y la vuelta termina con error)
         print("%s: %s" % (MARCA_FALLA, str(e)[:300]))
         return CODIGO_FALLA
     print("MANDO publicado: " + resumen(datos))
-    for ruta, n in hechos:
-        print("  %s · %d bytes" % (ruta.name, n))
+    for (ruta, n), nota in zip(hechos, notas):
+        print("  %s · %d bytes · %s" % (ruta.name, n, nota))
     return 0
 
 

@@ -73,7 +73,8 @@ import re
 import reglas as R
 
 REGLAS = ("R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25", "R26")
-AREA = {"R04": "Compras", "R08": "Inventario", "R12": "Inventario", "R16": "Compras", "R17": "Auditoria", "R18": "Auditoria",
+# R08 es de «Saldos» desde el 02/12/2026 (direccion, 01/12: «Saldos» = R08, R09 y R14), tambien el negativo al contar.
+AREA = {"R04": "Compras", "R08": "Saldos", "R12": "Inventario", "R16": "Compras", "R17": "Auditoria", "R18": "Auditoria",
         "R19": "Auditoria", "R20": "Inventario", "R21": "Recepcion", "R22": "Gerencia", "R23": "Auditoria", "R24": "Recepcion",
         "R25": "Recepcion", "R26": "Inventario"}
 SLA = {"B": 24, "A": 48}

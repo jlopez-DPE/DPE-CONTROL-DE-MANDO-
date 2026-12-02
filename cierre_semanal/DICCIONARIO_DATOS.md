@@ -2049,7 +2049,7 @@ El plan está en `planificacion/centro-de-mando/plan.md`; de dónde sale cada ci
 
 - **El archivo (formato 2 desde el 25/11/2026 por la tarde; el 1 contaba el rezago dentro de `criticos_vencidos`):**
   - **Cabecera:** `formato` (el WMS no carga otro), `generado`, `revision` (`ejecucion`, `hora`, `hora_ms`, `cada_min`: la hora es el inicio de la última ejecución de reglas que terminó bien, contra la que están medidas las edades), `fecha_arranque`, `plazo_dias`, `rezago_dias`, `edificios` (`101` = «101 y 102» juntos, `202`, `203` y, si hace falta, `sin`) y `areas`.
-  - **`casos`:** un renglón por caso abierto de `aud.vw_caso`. `id`, `regla`, `tipo`, `que` (el texto operativo: sale de `QUE_PASO`, por regla y tipo), `edificio`, `almacen`, `area` (una de las seis del cierre), `ref` (el documento o el conteo), `producto` (el del renglón de más dinero) y `productos`, `dif` (cantidad), `detectado`, `horas` (hábiles), `plazo`, `vence_en` (días hábiles; 0 = hoy), `vencido`, `rezago`, `critico` (severidad B), `naturaleza` (`perdida`, `por_cerrar` —lo que `vw_caso` llama «vigilar»— u `otro`), `monto`, `en_espera_de` (el nombre de la excepción de política), `nivel_actual` (3 en M1: el del dueño) y `con_responsable`.
+  - **`casos`:** un renglón por caso abierto de `aud.vw_caso`. `id`, `regla`, `tipo`, `que` (el texto operativo: sale de `QUE_PASO`, por regla y tipo), `edificio`, `almacen`, `area` (una de las seis del cierre; con «Saldos», siete desde el 02/12/2026: sección 21), `ref` (el documento o el conteo), `producto` (el del renglón de más dinero) y `productos`, `dif` (cantidad), `detectado`, `horas` (hábiles), `plazo`, `vence_en` (días hábiles; 0 = hoy), `vencido`, `rezago`, `critico` (severidad B), `naturaleza` (`perdida`, `por_cerrar` —lo que `vw_caso` llama «vigilar»— u `otro`), `monto`, `en_espera_de` (el nombre de la excepción de política), `nivel_actual` (3 en M1: el del dueño) y `con_responsable`. Desde el 02/12/2026 llevan además `dueno` y `seguimiento` (sección 21).
   - **`kpi_edificio`:** por edificio y `todos`: `abiertos`, `criticos`, `vencidos`, `criticos_vencidos` (lo crítico del día a día que pasó su plazo: **no cuenta el rezago**; meta 0), `rezago`, `rezago_criticos`, `tanda_total` y `tanda_cerrados` (la tanda del rezago: los casos detectados antes de `mando.fecha_arranque` que seguían abiertos ese día; `tanda_total` = el rezago abierto más los ya cerrados; los dos valen 0 mientras no haya fecha de arranque), `del_dia`, `perdida_casos`, `perdida_rd`, `por_cerrar_casos`, `por_cerrar_rd`, `con_responsable`, `en_espera_casos` y `en_espera_rd`.
   - **`movimiento`:** los últimos días hábiles completos antes de la revisión: por día y edificio, cuántos casos nacen (`nacen`, `nacen_criticos`) y cuántos se cierran (`cierran`); y de los que nacieron en la ventana, cuántos siguen abiertos (`siguen`).
   - **`repartir`:** el cuadro área × edificio: `casos`, `criticos`, `rezago`, `del_dia`, `vencidos` y `dias_mas_viejo`.
@@ -2112,3 +2112,44 @@ Decisión de la dirección: mientras el servicio de recepción esté en pausa, e
 - **`programar_latido.ps1`** registra solo esa tarea (`programar_tareas.ps1` las registra todas, también la vuelta corta). Antes comprueba, y si falta algo no registra nada: las dos variables del `.env`, que haya a quién avisar y que un latido de prueba llegue a n8n.
 - **Al 25/11 no está encendido.** Faltan `N8N_SALUD_WEBHOOK` y `N8N_SALUD_TOKEN` en el `.env` (el flujo `n8n/salud_recepcion.json` sin importar) y no existe `parametros/destinatarios.json`: el latido saldría con cero destinos.
 - **Banco:** `banco_vigilante_salud.py`, sección 4.
+
+## 21. «Quién responde»: el dueño de cada caso (M2 «Actuar», bloque 1 · 02/12/2026)
+
+El plan y las decisiones de la dirección están en `planificacion/centro-de-mando/m2-plan.md`. Las personas van **solo por su número de usuario del WMS**: ni en el archivo ni en la base viaja un nombre.
+
+- **De dónde sale el dueño:** de una tabla que se lleva en el WMS («Quién responde», en «Admin · Repartir»). El cierre no la guarda en su base: la lee en cada revisión.
+  - El WMS la deja en **`mando_wms.json`**, en la misma carpeta de `centro_mando.json`, cada vez que cambia (su reloj de 5 minutos).
+  - **Cada carpeta de `MANDO_SALIDA` lleva los dueños de SU tabla:** la tabla del clon no decide los dueños del original.
+  - Sin ese archivo, o si no se puede leer, el cierre publica igual: los casos salen sin dueño y `responsables.estado` lo dice.
+  - **La cuenta que ejecuta el WMS tiene que poder escribir en esa carpeta** (antes le bastaba leer). En la del clon ya puede: es editora (comprobado en Drive el 02/12/2026; siguen siendo dos cuentas y nada más).
+- **`mando_wms.json`** (formato 1): `formato`, `origen` (`prueba` u `original`: lo pone el servidor del WMS), `generado`, `generado_ms` y `hojas`. De cada hoja, `columnas`, `filas` y `total`. El cierre las lee **por nombre de columna:**
+
+| Hoja | Lo que el cierre lee | Para qué |
+|---|---|---|
+| `WMS_Mando_Areas` | `Area`, `AlmacenID`, `Dueno`, `DuenoSinRecepcion`, `Seguimiento` | El dueño de un caso es el de su área y su almacén |
+| `WMS_Mando_Config` | `AlmacenID`, `Nivel4` | Quién es el nivel 4 de cada almacén |
+| `WMS_Mando_SIC` | `UsuarioID`, `Empresa`, `UsuarioSIC`, `Hasta` | Qué usuario del SIC es cada persona, por empresa (y hasta cuándo) |
+
+- **Las reglas del dueño (`mando.dueno_de`):**
+  - Lo que espera una decisión de política no es de nadie.
+  - **Logística tiene dos dueños por tipo de caso:** la compra que entró al SIC sin recepción, o antes de ella (R04, tipos «SIN REGISTRO WMS» y «REGISTRADA ANTES DE LLEGAR»), es de `DuenoSinRecepcion`; lo demás, de `Dueno`.
+  - **El caso nunca es de quien registró su entrada en el SIC:** pasa al otro dueño de la fila. Si el usuario del SIC que la registró lo comparten varias personas, el caso no es de ninguna y va al nivel 4 del almacén. Si no se puede saber quién la registró, se queda con el de la regla.
+  - `nivel_actual` es 4 cuando el dueño es el nivel 4 del almacén (si vence, sube directo al 5); si no, 3.
+- **Quién registró una entrada** (`mando.quien_registro`): se le pregunta al SIC, solo lectura y directo a la base, por el rastro de la fila (`TsysRows`: tabla `TinvMovimientos`, estado 1 = creación). Tope de 20 s; si la primera empresa no contesta, a la otra no se le pregunta.
+  - Solo se pregunta por lo nuevo: lo ya sabido queda en `logs/mando_registro.json` (no va en git) y se le quita lo de los casos que se cierran.
+  - Si el SIC no contesta, `responsables.registro` = `sin_sic` y cada caso se queda con lo ya sabido.
+- **Lo que gana `centro_mando.json`** (el formato sigue siendo el 2: un WMS de antes lo carga igual):
+  - En cada caso: `dueno` y `seguimiento` (números de usuario del WMS, o vacío), `nivel_actual` y `con_responsable` (un caso tiene responsable si tiene dueño).
+  - `kpi_edificio[*].con_responsable`: recontado con los dueños.
+  - El bloque `responsables`: `estado` (`ok`, `sin_tabla` o `ilegible`), `generado` y `generado_ms` (de qué tabla salió), `origen`, `registro` (`ok`, `sin_sic` o vacío), `con_dueno` y `por_registro` (cuántos cambiaron de dueño por quién registró).
+- **El área «Saldos»** (decisión de la dirección del 01/12/2026): R08, R09 y R14 dejan Inventario. R13 se queda en Sistemas.
+  - En `reglas.py`, en las semillas de `cargar.py` y en `sql/13_saldos.sql` (aplicado el 02/12/2026): cambia `aud.regla.area_responsable` y `aud.hallazgo.area` de todos los renglones de esas tres reglas, también los cerrados (un renglón que desaparece y vuelve se reabre con el área que tenía).
+  - También en `reglas_recepcion.py` (`AREA`): el «negativo al contar» de la recepción del servicio es R08 y nacería en «Saldos». Hoy esas reglas están en pausa y no hay ningún renglón de ese tipo.
+  - **El reporte del día en PDF no cambia:** `reporte.py` lleva su propia lista de áreas (la propuesta del 06/10/2026, «por confirmar»), que no sale de `aud.regla`. Ahí R08, R09 y R14 siguen como Inventario. Queda como pregunta a la dirección.
+- **Las tres hojas viajan en la copia de cada noche** (son dato del WMS: es su respaldo) y el cierre las ignora (`extraer_wms.py`, `IGNORAR`). No las necesita de ahí: le llegan por `mando_wms.json`. Sin esa línea, la copia entera se rechazaría.
+- **Del lado del WMS:** `WMS_Alertas` gana dos columnas al final, `Dueno` y `Seguimiento`. El código de antes lee las 23 primeras por posición y no las ve.
+- **Bancos:**
+  - `banco_mando.py`, secciones 7 (con un SIC de mentira) y 7b (contra la base y el SIC). Si el SIC no contesta la pregunta del 7b, termina con el código 4: bien, con salvedad.
+  - `pruebas_wms/manual/ida_y_vuelta.js`: el WMS de verdad deja su tabla, `mando.py --salida` la lee y el mismo WMS carga lo publicado.
+  - Los dos corren con `node pruebas_wms/antes_de_subir.js` desde el 02/12/2026. `banco_mando.py` no corría ahí, y por eso estuvo fallando del 30/11 al 02/12 sin que nadie lo viera (a la R09 le faltaba su texto operativo).
+  - `cotejo_mando.py`: «Sin dueño» sale del archivo cuando se usó una tabla; si no, de la base, como en M1.

@@ -126,13 +126,13 @@ REGLAS = [
     ("R05", "Transito de ruta abierto", "A", 24, "Despacho"),
     ("R06", "Despacho sin factura", "B", 24, "Facturacion"),
     ("R07", "Devolucion incompleta", "B", 48, "Facturacion"),
-    ("R08", "Saldo negativo al corte", "B", 24, "Inventario"),
-    ("R09", "Fraccion imposible", "B", 48, "Inventario"),
+    ("R08", "Saldo negativo al corte", "B", 24, "Saldos"),            # «Saldos» = R08, R09 y R14 (direccion, 01/12/2026; sql/13_saldos.sql)
+    ("R09", "Fraccion imposible", "B", 48, "Saldos"),
     ("R10", "Ajuste manual fuera de control", "A", 48, "Inventario"),
     ("R11", "Provisional o prestamo abierto", "A", 72, "Inventario"),
     ("R12", "Conteo del WMS sin reflejo en el ERP", "B", 24, "Inventario"),
     ("R13", "Saldo guardado descuadrado", "B", 48, "Sistemas"),
-    ("R14", "Decimales residuales", "A", 72, "Inventario"),
+    ("R14", "Decimales residuales", "A", 72, "Saldos"),
     ("R15", "Registro retrodatado", "B", 24, "Inventario"),
     # Etapa 6 (F2): la recepcion del servicio (reglas_recepcion.py).
     ("R16", "Factura repetida", "B", 24, "Compras"),

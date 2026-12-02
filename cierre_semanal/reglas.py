@@ -1392,13 +1392,13 @@ def r08_r09_r13(cur, ejecucion_id, fecha=None):
                            % (alm, round(saldo, 3), fecha, edif, round(saldo_ed, 3)))
             menor = residuo(saldo, art)
             h = dict(comun, regla_id="R08", tipo="SALDO NEGATIVO", severidad="A" if menor else "B", cantidad_observada=round(saldo, 4),
-                     diferencia=round(min(saldo, saldo_ed), 4), sla_horas=24, area="Inventario", detalle=detalle + (RESIDUO if menor else ""),
+                     diferencia=round(min(saldo, saldo_ed), 4), sla_horas=24, area="Saldos", detalle=detalle + (RESIDUO if menor else ""),
                      es_heredado=base["R08"], arrastrado_desde=semana if base["R08"] else None)
             cuenta["R08"]["filas"] += 1
             cuenta["R08"][registrar(cur, ejecucion_id, h)] += 1
         if fraccion:
             h = dict(comun, regla_id="R09", tipo="FRACCIÓN IMPOSIBLE", severidad="B", cantidad_observada=round(saldo, 4), diferencia=round(saldo - round(saldo), 4),
-                     sla_horas=48, area="Inventario", es_heredado=base["R09"], arrastrado_desde=semana if base["R09"] else None,
+                     sla_horas=48, area="Saldos", es_heredado=base["R09"], arrastrado_desde=semana if base["R09"] else None,
                      detalle="El saldo del %s es %s y el artículo no se fracciona (doce meses sin un movimiento con decimales)." % (alm, round(saldo, 4)))
             cuenta["R09"]["filas"] += 1
             cuenta["R09"][registrar(cur, ejecucion_id, h)] += 1
@@ -1784,7 +1784,7 @@ def r14(cur, ejecucion_id, desde, hasta):
             "regla_id": "R14", "severidad": "A", "tipo": "DECIMALES QUE NO SON RESIDUO", "empresa": _txt(r[0]), "almacen_id": int(r[3]),
             "articulo_id": P.cod(r[4]),
             "documento_erp": str(r[1]), "diferencia": round(float(r[5]), 4), "rd_impacto": round(abs(float(r[6] or 0)), 2),
-            "semana_hecho": _semana(r[2]), "sla_horas": 72, "area": "Inventario",
+            "semana_hecho": _semana(r[2]), "sla_horas": 72, "area": "Saldos",       # «Saldos» = R08, R09 y R14 (direccion, 01/12/2026)
             "detalle": "Entró como «decimales» %s unidades (RD$ %s) el %s: eso no es un residuo."
                        % (round(float(r[5]), 3), "{:,.0f}".format(abs(float(r[6] or 0))), r[2])})
         cuenta[rr] += 1

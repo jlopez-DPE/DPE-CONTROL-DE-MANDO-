@@ -115,8 +115,14 @@ PROHIBIDAS = {"WMS_Usuarios": {"Password"}}
 # antes y el despues). Decision de la direccion del 26/11/2026: SI viaja en la copia de cada noche (es su respaldo) y el
 # cierre la ignora desde el mismo cambio que la crea, para que no tumbe la carga. Se leera cuando M4 necesite los
 # patrones por persona; ese dia se declara en ESQUEMA y sale de aqui.
+# WMS_Mando_Areas, WMS_Mando_Config y WMS_Mando_SIC (02/12/2026, Centro de mando M2, bloque 1): las tres hojas de «Quien
+# responde» (el dueño de cada area por almacen, la escalera y las firmas, y que usuario del SIC es cada persona). Viajan en
+# la copia de cada noche, que es su respaldo, pero el cierre NO las lee de ahi: las lee de mando_wms.json, que el WMS deja
+# cada 5 minutos en la carpeta del Centro de mando (mando.py, leer_tabla), porque la copia es de una vez al dia y del WMS
+# original, y la tabla tiene que valer en la revision siguiente y para el WMS de cada carpeta. Se declaran aqui en el mismo
+# cambio que las crea, para que el dia que lleguen no tumben la carga.
 IGNORAR = {"WMS_Dashboard_Cache", "WMS_Usuarios_Cambios", "WMS_Alertas", "WMS_KPI_Diario", "WMS_Diferencias", "WMS_OC_Enlaces",
-           "WMS_Auditoria"}
+           "WMS_Auditoria", "WMS_Mando_Areas", "WMS_Mando_Config", "WMS_Mando_SIC"}
 # Columnas que el WMS agrego AL FINAL de una hoja declarada. No se exigen (una copia vieja no las trae) y no cambian la
 # revision: _revisar solo mira que las declaradas vengan primero y en su orden. Estan aqui para que conste que el cierre
 # las conoce: una columna nueva se anota aqui en el mismo cambio que la crea, y siempre va al final (en medio, o con otro
