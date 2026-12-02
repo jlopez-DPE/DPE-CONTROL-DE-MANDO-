@@ -248,8 +248,9 @@ de la devolución: esa lista no la ve. Buscadas aparte, en 400 días (70 anulada
   5 días después; 1, 0.5 y 1 unidades. En las tres la devolución metió mercancía al kárdex y de la anulada no cuelga nada.
 - En una de las 3, ninguna factura de esa sucursal sacó ese producto en esos días. En las otras dos sí hay salidas de ese
   producto, pero de otros clientes: no se puede decir que sean la que la reemplazó.
-- **En DPE ninguna de las 66 anuladas tiene movimiento con su número:** al anular, el SIC no deja la salida. La devolución
-  contra una anulada mete entonces mercancía que con ese documento no consta que saliera.
+- **En DPE ninguna de las 66 anuladas tiene una salida con su número.** Si salió y se borró al anular, o si nunca se
+  asentó, las tablas no lo dicen. La devolución contra una anulada mete entonces mercancía que con ese documento no
+  consta que saliera.
 - No sé cómo anula el SIC por dentro: esto es lo que se ve en sus tablas. Los documentos van en el caso.
 
 ## En el clon desde la versión 142 (01/12/2026, 8:08 p. m.)
