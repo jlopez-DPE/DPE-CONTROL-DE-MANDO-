@@ -603,3 +603,89 @@ sus almacenes.
 - El usuario 27 de Optimar no registró nada en el SIC del 01/09 al 30/11/2026.
 - La comparación es de letras entre el nombre de usuario y el nombre de la ficha: con un apodo puede decir «no cuadra»
   y estar bien.
+
+## Bloque 1, hecho (02/12/2026)
+
+**Dónde está:** programado y probado en esta PC; el lado del cierre, puesto desde las 11:48 a. m. El lado del WMS va al
+clon sin publicar, y se publica con la autoprueba de la noche. Nada en el original. La prueba de 5 minutos para quien
+prueba: `m2-bloque1-prueba-en-el-clon.md`.
+
+**Qué quedó en el WMS:**
+
+- **Tres hojas:** `WMS_Mando_Areas`, `WMS_Mando_Config` y `WMS_Mando_SIC`. Nacen con el primer dato que se guarda.
+- **Dos puertas, solo para los usuarios 1 y 2:** `mandoTablas` (mirar) y `mandoTablaGuardar` (guardar una celda). Con
+  sesión, candado, y una fila en `WMS_Auditoria` por cambio (quién, qué, cómo estaba y cómo quedó).
+- **«Quién responde»,** en «Admin · Repartir»: cerrada; al abrirla pide las tablas. Un almacén a la vez. Cada campo se
+  guarda al cambiarlo. Abajo, los cambios de los últimos 7 días (lo que M3 mandará a la Directiva).
+- **Los cuatro avisos,** que no bloquean: dueño de nivel 1 o 2; alguien dos veces en una escalera; segunda firma igual
+  al Encargado; un usuario del SIC cruzado con más de una persona.
+- **El reloj de 5 minutos** deja `mando_wms.json` en la carpeta del Centro de mando cuando la tabla cambió.
+- **«Repartir» dice quién es el dueño** de cada celda, por su número, y cuántos casos siguen sin dueño.
+- **La función solo del clon** (`clonResponsablesDePrueba`, en `Setup_Clon.js`), como la describió la dirección.
+
+**Qué quedó en el cierre:**
+
+- `mando.py` le pone a cada caso su dueño, su seguimiento y su nivel, con la tabla de cada carpeta.
+- Le pregunta al SIC quién registró cada entrada de compra (solo lectura, directo a la base, tope de 20 s) y guarda lo
+  ya sabido: solo pregunta por lo nuevo.
+- El área «Saldos»: R08, R09 y R14 (`sql/13_saldos.sql`, aplicado). R13 sigue en Sistemas.
+- `extraer_wms.py` conoce las tres hojas: no tumban la carga de la copia de la noche.
+
+**Las cifras de hoy** (casos del 02/12 al mediodía, con la tabla confirmada):
+
+| | |
+|---|---|
+| Casos vivos con dueño | 316 de 317 (el que queda sin dueño no tiene almacén) |
+| En espera de política, sin dueño | 17 |
+| Logística del 101 y del 102 | 51 para el usuario 5 y 36 para el A6 (ayer: 50 y 36) |
+| Cambiaron de dueño por quién registró la entrada | 5 |
+| Entradas de las que el SIC dijo quién las registró | 73 de 73, en 1.1 s |
+
+**Lo que decidí al programar y no estaba en el plan** (va en el informe a la dirección, para que lo confirme o lo cambie):
+
+1. **Una tercera hoja, `WMS_Mando_SIC`:** el cruce WMS → SIC va por persona y por empresa, con fecha de fin. No cabía
+   como columna de las otras dos.
+2. **La tabla llega al cierre por `mando_wms.json`,** no por la copia de la noche: la copia sale una vez al día y es la
+   del original; un dueño puesto a las 10 no puede esperar a mañana. Las tres hojas viajan en la copia igual (es su
+   respaldo) y el cierre las ignora ahí.
+3. **Cada carpeta lleva los dueños de su tabla:** la del clon no decide los del original.
+4. **Todo es «de prueba» salvo donde la propiedad `MANDO_ORIGEN` diga `original`.** La pone una persona, una vez.
+5. **Además de los cuatro avisos, cosas que sí se rechazan:**
+   - Un usuario que no existe o está inactivo; un almacén o un área que no son; un monto que no es número; una fecha
+     mal escrita.
+   - **El nivel 4 del almacén como titular o alterno de la segunda firma** («el alterno nunca es el usuario 2»; el
+     Coordinador «nunca firma ajustes»). Va por el nivel 4, no por el número 2: si el nivel 4 cambia, la regla lo sigue.
+   - El alterno de la segunda firma igual al titular; el alterno de quien registra en el SIC igual al titular; los dos
+     dueños de un área iguales.
+6. **Los tres usuarios de prueba de Facturación** se llaman FAC101, FAC202 y FAC203: sin clave (no pueden entrar),
+   rol de almacén, nivel 3.
+7. **Un usuario del SIC compartido manda el caso al nivel 4 del almacén.** La decisión dice «va al usuario 2»; hoy es lo
+   mismo, y si el nivel 4 cambia, el caso lo sigue.
+8. **Área con un solo dueño, y ese dueño registró la entrada:** el caso va al nivel 4 del almacén. No pasa hoy. La
+   decisión solo hablaba del 5 y el A6.
+9. **Lo que espera una política no tiene dueño.** Antes tampoco contaba como vencido ni como rezago.
+10. **La empresa de un caso sale de su almacén:** el 102 es Optimar; los demás, DPE.
+11. **«Saldos» cambia también los renglones cerrados** de R08, R09 y R14: uno que desaparece y vuelve se reabre con
+    el área que tenía. Y el «negativo al contar» de la recepción del servicio (también es R08; hoy en pausa, sin
+    ningún renglón) nacería en «Saldos».
+    - **No toqué el reporte del día en PDF:** lleva su propia lista de áreas, del 06/10 («por confirmar»), y ahí
+      estas tres reglas siguen como Inventario. Es pregunta a la dirección.
+12. **El texto operativo de la R09 y de la R14,** que faltaba: «Saldo con decimales en un producto que no se
+    fracciona» y «Ajuste de decimales que no es un residuo».
+13. **Con la tabla confirmada salen solos dos de los cuatro avisos:** el usuario 2 está dos veces en la escalera (dueño
+    de Saldos y Sistemas, y nivel 4), y el 27 de Optimar está cruzado con dos personas. Los dos son lo decidido.
+14. **El usuario 2 queda con nivel 4:** al entrar cae en la portada del Coordinador y llega a «Quién responde» por
+    «Admin · Repartir».
+
+**Lo que no se hizo, y por qué:**
+
+- **El usuario A2 y el 2034** van en la tabla confirmada. Si no existen en el libro del clon, la función lo dice y deja
+  esos huecos: no crea personas que la dirección no nombró como de prueba.
+- **Mover un caso de dueño, asignar en bloque y repartir la tanda del rezago:** son de los bloques siguientes.
+
+**Cómo se prueba solo** (corre con `node pruebas_wms/antes_de_subir.js`):
+
+- `mando.test.js`: las puertas, los avisos, los rechazos, el archivo del reloj y la función solo del clon.
+- `mando_local.js`: la sección en la página, a 1440 y a 390 de ancho, como Admin y como alguien que no lo es.
+- `banco_mando.py`, secciones 7 y 7b: el dueño de cada caso, con un SIC de mentira y con el de verdad.
+- `manual/ida_y_vuelta.js`: el WMS deja la tabla, el cierre la lee, y el mismo WMS carga lo publicado.

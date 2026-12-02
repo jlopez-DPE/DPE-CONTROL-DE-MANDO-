@@ -12,7 +12,8 @@
 //   1. Las pruebas de Node (entre ellas el peso de la página y que los bancos nombren funciones que existen).
 //   2. El recorrido de la página entera y el Centro de mando, en un Edge sin ventana.
 //   3. Los bancos del dibujo (los renderizadores de los reportes, con un DOM de mentira).
-//   4. Los bancos del cierre que corren módulos del WMS contra la base del cierre.
+//   4. Los bancos del cierre que corren módulos del WMS contra la base del cierre, el banco de lo que el cierre le publica
+//      al Centro de mando, y «Quién responde» de ida y vuelta (el WMS deja su tabla, el cierre la lee y el WMS la enseña).
 //   5. Los bancos en vivo: el WMS de verdad en Node contra el SIC (solo lectura, directo a la base). Corren de día, con
 //      freno (dirección, 02/12/2026): si una consulta tarda más de lo normal, el banco la corta y termina con el código 4.
 //      Eso no tumba la subida: la deja «con salvedad», dicha al final.
@@ -43,6 +44,11 @@ const PASOS = [
   { grupo: 'base', nombre: 'Banco del cierre · extracción', cmd: PYTHON, args: [path.join(CIERRE, 'banco_extraccion.py')], cwd: RAIZ, minutos: 5 },
   { grupo: 'base', nombre: 'Banco del cierre · conteos en la base', cmd: PYTHON, args: [path.join(CIERRE, 'banco_conteos_base.py')], cwd: RAIZ, minutos: 5 },
   { grupo: 'base', nombre: 'Banco del cierre · devoluciones', cmd: PYTHON, args: [path.join(CIERRE, 'banco_devoluciones.py')], cwd: RAIZ, minutos: 5 },
+  // Desde el 02/12/2026 (M2, bloque 1). El banco del Centro de mando estuvo fallando del 30/11 al 02/12 sin que nadie lo
+  // viera, porque no corría aquí. Los dos le preguntan al SIC quién registró las entradas (directo a la base, con tope de
+  // 20 s): si esa pregunta se corta, el banco termina con el código 4 y la subida va con esa salvedad.
+  { grupo: 'base', nombre: 'Banco del cierre · Centro de mando', cmd: PYTHON, args: [path.join(CIERRE, 'banco_mando.py')], cwd: RAIZ, minutos: 5, corte: true },
+  { grupo: 'base', nombre: 'Quién responde · ida y vuelta (WMS → cierre → WMS)', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'ida_y_vuelta.js')], cwd: RAIZ, minutos: 6 },
   { grupo: 'sic', nombre: 'Banco en vivo · Packing', cmd: process.execPath, args: [path.join(__dirname, 'banco_packing.js')], cwd: RAIZ, minutos: 8 },
   { grupo: 'sic', nombre: 'Banco en vivo · Expediente', cmd: process.execPath, args: [path.join(__dirname, 'banco_expediente.js')], cwd: RAIZ, minutos: 10 },
   { grupo: 'sic', nombre: 'Banco en vivo · Auditoría de documentos', cmd: process.execPath, args: [path.join(__dirname, 'banco_auditoria_documentos.js')], cwd: RAIZ, minutos: 10 },
@@ -90,7 +96,7 @@ async function esperarAlCierre(minutosDelBanco) {
     const dice = String(r.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const lineas = dice.concat(String(r.stderr || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
     // Un banco en vivo que cortó su consulta por el freno (código 4): no es una falla del WMS, es el SIC lento.
-    const cortado = p.grupo === 'sic' && r.status === 4;
+    const cortado = (p.grupo === 'sic' || p.corte === true) && r.status === 4;
     const ok = (r.status === 0 && !r.error) || cortado;
     const pesa = lineas.find((l) => l.indexOf('la página pesa') >= 0);
     if (pesa) peso = pesa.replace(/^[^l]*/, '');

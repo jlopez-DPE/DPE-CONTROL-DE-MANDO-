@@ -178,7 +178,8 @@ disparador que pide el paquete para las `trigger*`.
 | `WMS_Log_Accesos`, `WMS_Capacitacion`, `WMS_Dashboard_Cache` | Existen | Ya están fuera de la instantánea |
 | `WMS_Alertas`, `WMS_KPI_Diario` | M1 | Las crea el cargador la primera vez que carga. Son salida del cierre: están fuera de la instantánea (`EXPORT_HOJAS_FUERA`) y el cierre las ignora (`extraer_wms.py`, `IGNORAR`) desde el mismo cambio. Solo las escribe el cargador, con candado corto (`LockService`, hasta 8 segundos de espera). `WMS_Alertas` se reescribe entera en cada carga; en `WMS_KPI_Diario` se reescribe la foto de hoy y quedan arriba los indicadores por edificio de los días anteriores |
 | `WMS_Diferencias`, `WMS_OC_Enlaces` | El módulo de turnos (hoy solo en el clon) | Las llena el WMS con lo que le manda el servicio de recepción; el WMS solo las enseña. El cierre las **ignora** desde el 25/11/2026 (`extraer_wms.py`, `IGNORAR`; lo comprueba `banco_extraccion.py`): las diferencias ya las lee del servicio, que es su dueño, y `WMS_OC_Enlaces` no es inventario (son los enlaces de entrada de cada orden de compra). Así, el día que el módulo suba al original, la instantánea no se rechaza. **Desde el 26/11/2026 tampoco viajan en la copia del clon:** están en `EXPORT_HOJAS_FUERA` (versión 126). Los enlaces de entrada ya no salen del libro. En el original esa línea va con lo pendiente de la sección G |
-| `WMS_Mando_Areas`, `WMS_Casos` | M2 | Se declaran en el cierre en el mismo cambio |
+| `WMS_Mando_Areas`, `WMS_Mando_Config`, `WMS_Mando_SIC` | M2, bloque 1 (02/12/2026) | «Quién responde». Nacen con el primer dato que se guarda (mirar no las crea). Solo las escriben las puertas del Admin, con el candado y su fila en `WMS_Auditoria`. **Viajan en la copia de cada noche** (son dato del WMS: es su respaldo) y el cierre las ignora desde el mismo cambio (`extraer_wms.py`, `IGNORAR`): al cierre le llegan por `mando_wms.json`, no por la copia. `WMS_Alertas` gana dos columnas al final (`Dueno`, `Seguimiento`) |
+| `WMS_Casos` | M2, bloque 2 | Se declara en el cierre en el mismo cambio |
 | `WMS_TR_*` | Transportación | Prefijo nuevo: se excluye o se declara antes de crear la primera |
 
 ## E. El contrato que M2 necesita de la Fase 0
@@ -192,7 +193,7 @@ M1 (solo mirar) puede empezar sin esto. M2 no. Si al llegar a M2 no existe, lo d
 | Candado | `LockService.getScriptLock()` en toda escritura | Candados cortos: el Dashboard y el acceso usan el mismo candado del script |
 | El token en el navegador | Un solo envoltorio que lo manda siempre | Saber **antes** si el token irá como primer parámetro automático. Hoy lo paso a mano (`runGoogleScript('usuariosAdmPuedo', currentUser.token)`). El día que cambie el envoltorio, cambian en la misma subida las cinco `usuariosAdm*` y las mías, o el token llega dos veces |
 | La sesión en caché | `wms_tok_<token>` con `id`, `verMoneda`, `verIA` y `almacenes` | Que la llave `wms_tok_<token>` y el campo `id` no cambien: es lo único que M1 lee de ahí mientras no exista `_sesion_` (lo demás lo relee de `WMS_Usuarios`) |
-| Propiedades del script | — | M1 usa tres propias: `MANDO_ESTADO` (la hora y el número de la última revisión cargada; la escribe el cargador), `MANDO_DISPARO` (cuándo corrió el disparador y cómo llegó su aviso; también la escribe el cargador) y `MANDO_FOLDER_ID` (opcional: la carpeta del archivo, si no es la subcarpeta `centro_mando` de `EXPORT_FOLDER_ID`). No uses esos nombres |
+| Propiedades del script | — | M1 usa tres propias: `MANDO_ESTADO` (la hora y el número de la última revisión cargada; la escribe el cargador), `MANDO_DISPARO` (cuándo corrió el disparador y cómo llegó su aviso; también la escribe el cargador) y `MANDO_FOLDER_ID` (opcional: la carpeta del archivo, si no es la subcarpeta `centro_mando` de `EXPORT_FOLDER_ID`). **M2, bloque 1, suma dos:** `MANDO_WMS` (si la tabla de «Quién responde» tiene cambios sin salir hacia el cierre y cuándo salió la última; la escribe el WMS) y `MANDO_ORIGEN` (la pone una persona: solo donde diga `original` el archivo sale marcado como de verdad; sin ella, todo es de prueba). No uses esos nombres |
 
 ## F. Cuándo coordinar una subida
 
@@ -291,12 +292,21 @@ dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al 
    «todavía no ha corrido», el cargador no reconoció a su disparador: se quita y se avisa. En el clon esa señal se
    comprueba antes («Señal del reloj: correcta»).
 4. Poner el nivel de cada persona en «Usuarios y roles». Hasta entonces solo los usuarios 1 y 2 ven el Centro de mando.
+5. **M2, bloque 1:** poner la propiedad del script `MANDO_ORIGEN` = `original`. Sin ella, la tabla de responsables sale
+   marcada como de prueba (el servidor decide el origen, no la página).
+6. **M2, bloque 1:** llenar «Quién responde» a mano («Admin · Repartir»), con la tabla confirmada por la dirección
+   (`m2-plan.md`). Antes hay que crear los tres usuarios de Facturación. El reloj del punto 3 deja `mando_wms.json` en
+   la carpeta del punto 1, y el cierre le pone dueño a cada caso en su revisión siguiente.
+   - **Para eso la cuenta que ejecuta el WMS tiene que ser editora de la carpeta del punto 1,** no solo lectora: ahora
+     también escribe en ella. Si no puede, «Quién responde» lo dice al pie («La tabla no pudo salir para el cierre»).
 
 **3. Lo que NO viaja en el paquete del original:**
 
 - `Setup_Clon.js`, `WMS_Setup.js` (el menú de pruebas) y `appsscript.json`: como siempre.
 - **La función solo del clon de M2** (decisión de la dirección del 01/12/2026): pone los niveles de la tabla de
   responsables, crea los usuarios de prueba de Facturación y llena `WMS_Mando_Areas` y la configuración por almacén.
+  - Hecha el 02/12/2026: `clonResponsablesDePrueba`. Llena también el cruce con el SIC (`WMS_Mando_SIC`). En el menú
+    del libro: «Entorno de pruebas» → «Centro de mando: poner los responsables de prueba».
   - Va en `Setup_Clon.js`, y su entrada de menú en `WMS_Setup.js`. Así queda fuera del paquete sin hacer nada más.
   - Lleva la guardia de menú, comprueba que el libro es el clon y se niega a correr si no, y deja su fila en
     `WMS_Auditoria`.
