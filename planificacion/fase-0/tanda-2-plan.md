@@ -224,12 +224,12 @@ prueba de 5 minutos cada uno.
 
 | # | La decisión | Cómo queda |
 |---|---|---|
-| 1 | **Sesión: releer como mucho cada 30 segundos por persona.** Guardar en «Usuarios y roles» invalida al instante a esa persona. Al releer, quien está inactivo o ya no existe pierde su sesión; si la hoja se lee mal, nada cambia. Medirlo en el clon antes de darlo por bueno; recortar más solo si todavía se nota | **Hecho** (commit `8a1bc33`), en el clon como versión 135. Cambia la decisión 3 del 26/11 y una mía del bloque A (ya no se conserva la sesión del inactivo). Falta la medida dentro del clon |
-| 2 | **C9 y C11, después de E.** Mientras exista la lista, la prueba que recorre las públicas la cruza con el servidor. **Antes del original, obligatorios** | **Hecha la prueba** (`pruebas_wms/publicas.test.js`, commit `a0b9d3d`): las 120 públicas clasificadas, toda puerta con `_sesion_` en la lista, y todo lo de la lista existe, recibe el token de primero y pide sesión |
+| 1 | **Sesión: releer como mucho cada 30 segundos por persona.** Guardar en «Usuarios y roles» invalida al instante a esa persona. Al releer, quien está inactivo o ya no existe pierde su sesión; si la hoja se lee mal, nada cambia. Medirlo en el clon antes de darlo por bueno; recortar más solo si todavía se nota | **Hecho** (commit `71de354`), en el clon como versión 135. Cambia la decisión 3 del 26/11 y una mía del bloque A (ya no se conserva la sesión del inactivo). Falta la medida dentro del clon |
+| 2 | **C9 y C11, después de E.** Mientras exista la lista, la prueba que recorre las públicas la cruza con el servidor. **Antes del original, obligatorios** | **Hecha la prueba** (`pruebas_wms/publicas.test.js`, commit `d6f0765`): las 120 públicas clasificadas, toda puerta con `_sesion_` en la lista, y todo lo de la lista existe, recibe el token de primero y pide sesión |
 | 3 | **Guardar un renglón entra en el bloque E, no en la tanda 3.** Primero el guardado rápido (leer solo lo necesario), después el candado, solo alrededor de la escritura y su fila de auditoría. En la misma función: que el renglón sea de ese conteo, y que el conteo exista y esté abierto. El autoguardado avisa si falla: reintenta solo y, si no puede, marca la casilla como no guardada. Antes, medir cuántos guardados se habrían rechazado | **Medido: ninguno** (abajo). Lo demás, en el bloque E |
 | 4 | **Una prueba de 5 minutos por bloque, y un solo mensaje por bloque:** qué pegar en la consola, qué mirar y qué debe salir. Nada entre medio | Así desde hoy |
 | 5 | **Revalorar una vez** los renglones abiertos con costo viejo. El antes y el después, en el informe | **Hecho** a las 12:57 p. m. (abajo) |
-| a | **Reingreso:** el acceso sale con el usuario fijo; si entra otra persona, se recarga sin repetir nada; una sola pantalla de acceso aunque fallen varias llamadas: se encolan y se repiten en orden, una vez; nunca en bucle. Si falta, va antes de E | **Faltaban tres cosas y están hechas** (commit `b34866e`, versión 135): el usuario no iba fijo, lo pendiente se repetía todo a la vez y no en orden, y la otra persona entraba sin recargar. Falta verlo dentro del clon (la recarga de la página no se puede probar fuera) |
+| a | **Reingreso:** el acceso sale con el usuario fijo; si entra otra persona, se recarga sin repetir nada; una sola pantalla de acceso aunque fallen varias llamadas: se encolan y se repiten en orden, una vez; nunca en bucle. Si falta, va antes de E | **Faltaban tres cosas y están hechas** (commit `5703f44`, versión 135): el usuario no iba fijo, lo pendiente se repetía todo a la vez y no en orden, y la otra persona entraba sin recargar. Falta verlo dentro del clon (la recarga de la página no se puede probar fuera) |
 | b | **`WMS_Auditoria` protegida:** solo la cuenta dueña la edita | Anotado en el bloque E |
 | c | Confirmar que lo demás está anotado con su bloque | Abajo: dos estaban; **tres no estaban y quedan anotadas ahora** |
 
@@ -262,7 +262,7 @@ pantalla siempre manda la pareja correcta).
 
 ### La revaloración de una sola vez (30/11/2026, 12:57 p. m.)
 
-`cierre_semanal/revalorar_una_vez.py` (commit `dab9ec6`), entre dos vueltas del cierre, en una sola transacción.
+`cierre_semanal/revalorar_una_vez.py` (commit `be3ce0a`), entre dos vueltas del cierre, en una sola transacción.
 
 | | Antes | Después |
 |---|---|---|
@@ -285,15 +285,15 @@ pantalla siempre manda la pareja correcta).
 
 | Cambio | Commit | Qué hizo |
 |---|---|---|
-| A1 | `c220603` | `_sesionLeer_` y `_sesion_` en `Auth.js`, con sus pruebas (`pruebas_wms/sesion.test.js`) |
-| A2 | `841e747` | Los lectores del acceso: la sesión al recargar, montos, IA y almacenes |
-| A3 | `c313eb8` | Los reportes leen la sesión una sola vez |
-| A4 | `c5840f4` | La sesión no lee la columna de la clave, y no se pierde si la hoja se lee mal |
-| A5 | `3cd27bb` | Centro de mando |
-| A6 | `28f5bff` | Usuarios y roles |
-| A7 | `93f174a` | Manual |
-| A8 | `615c605` | Turnos y Diferencias |
-| A9 | `371cf37` | Las acciones del Expediente |
+| A1 | `c52d901` | `_sesionLeer_` y `_sesion_` en `Auth.js`, con sus pruebas (`pruebas_wms/sesion.test.js`) |
+| A2 | `80c962c` | Los lectores del acceso: la sesión al recargar, montos, IA y almacenes |
+| A3 | `8ae86c9` | Los reportes leen la sesión una sola vez |
+| A4 | `006a926` | La sesión no lee la columna de la clave, y no se pierde si la hoja se lee mal |
+| A5 | `529471a` | Centro de mando |
+| A6 | `16c93ac` | Usuarios y roles |
+| A7 | `abe69da` | Manual |
+| A8 | `af73932` | Turnos y Diferencias |
+| A9 | `73c6bba` | Las acciones del Expediente |
 
 - **La llave de la sesión ya solo la toca el acceso:** la guarda al entrar, la borra al salir y la lee `_sesionLeer_`.
 - **La sesión se renueva con cada uso:** 6 horas desde la última llamada de cualquiera de estas 35 funciones. Las 45 que
@@ -375,15 +375,15 @@ El detalle del bloque (cómo se hace y el orden) está en `tanda-2-bloque-c.md`.
 
 | Paso | Commit | Qué |
 |---|---|---|
-| C1 | `51d19fb` | El envoltorio del navegador pone el token de primero a las funciones de una lista, y si el servidor dice «Tu sesión venció. Vuelve a entrar.» abre el acceso encima de la pantalla y repite la llamada |
-| C2 | `f8ecfed` | Mis tareas: `obtenerMisConteos` |
-| C3 | `c18be39` | Cíclico: crear un cíclico, por clase o general, y el buscador de productos (5 funciones) |
-| C4 | `e683acd` | Recepción: 5 funciones |
-| C5 | `e4adf98` | Logística: 4 funciones |
+| C1 | `c1781ea` | El envoltorio del navegador pone el token de primero a las funciones de una lista, y si el servidor dice «Tu sesión venció. Vuelve a entrar.» abre el acceso encima de la pantalla y repite la llamada |
+| C2 | `de1a06d` | Mis tareas: `obtenerMisConteos` |
+| C3 | `f2a3d04` | Cíclico: crear un cíclico, por clase o general, y el buscador de productos (5 funciones) |
+| C4 | `0a5a78c` | Recepción: 5 funciones |
+| C5 | `94a9fdb` | Logística: 4 funciones |
 | C4, arreglo | `8583307` | Recepción ya no pide las sucursales antes de que alguien entre (versión 131) |
-| C6 | `f0b89a4` | El conteo: 13 funciones (versión 132) |
-| C6, medir | `88aed3e` | La sesión y el guardado dicen cuánto tarda cada paso (versión 133) |
-| C7, C8 y C10 | `8319b10` | El Monitor (13), las dos listas comunes y las dos falsas alarmas (versión 134) |
+| C6 | `5267c37` | El conteo: 13 funciones (versión 132) |
+| C6, medir | `47f65c0` | La sesión y el guardado dicen cuánto tarda cada paso (versión 133) |
+| C7, C8 y C10 | `8841f1c` | El Monitor (13), las dos listas comunes y las dos falsas alarmas (versión 134) |
 | C9 y C11 | — | **Aplazados** (ver abajo): que el token lo ponga siempre el envoltorio, y borrar la lista |
 
 - **Con C1 a C5, de las 80 funciones que llama el navegador, 50 ya pedían sesión** (eran 35). Faltaban 30: el conteo
@@ -399,7 +399,7 @@ El detalle del bloque (cómo se hace y el orden) está en `tanda-2-bloque-c.md`.
   la ronda del bloque B y de C1 a C5 (`tanda-2-resultados.md`): la consola 54 de 54, el recorrido, el usuario de la
   sesión, la sesión vencida, y las cifras del Centro de mando 140 de 140.
 
-#### C6 — el conteo (30/11/2026; commit `f0b89a4`; en el clon desde las 11:11 a. m., versión 132)
+#### C6 — el conteo (30/11/2026; commit `5267c37`; en el clon desde las 11:11 a. m., versión 132)
 
 Antes de subir, el clon tenía exactamente lo de la versión 131; después, la versión 132 quedó igual a la carpeta local
 (83 archivos). Volver atrás: apuntar la V40 a la 131.
@@ -437,7 +437,7 @@ por quien prueba. **Y lo que la medida enseñó:** la sesión agrega unos 0.8 se
 un renglón ya tardaba unos 3 segundos en el servidor. Falta decidir cómo recortar lo de la sesión; los pasos salen con las
 «Cifras para el cotejo» desde la versión 134.
 
-#### C7, C8 y C10 — el Monitor, lo común y las falsas alarmas (30/11/2026; commit `8319b10`; en el clon desde las 12:14 p. m., versión 134)
+#### C7, C8 y C10 — el Monitor, lo común y las falsas alarmas (30/11/2026; commit `8841f1c`; en el clon desde las 12:14 p. m., versión 134)
 
 Antes de subir, el clon tenía exactamente lo de la versión 133; después, la versión 134 quedó igual a la carpeta local
 (83 archivos). Volver atrás: apuntar la V40 a la 133.
@@ -471,8 +471,8 @@ Antes de subir, el clon tenía exactamente lo de la versión 133; después, la v
 - **La versión 135 no arrancó en el clon** (la V40 volvió a la 133 a la 1:26 p. m.). La página entera había llegado a
   1,048,542 bytes, a 34 del mebibyte (1,048,576). **Causa probable, no probada: el peso.** El detalle, en
   `tanda-2-resultados.md`.
-- **Versión 136 (commit `8483b33`, 1:59 p. m.):** el contenido de la 135 con la página aligerada al servirla
-  (`_aligerar_`, en `Main.js`): 1,009,687 bytes. Antes de subir, el clon tenía exactamente lo del commit `0f2dc55`;
+- **Versión 136 (commit `3966725`, 1:59 p. m.):** el contenido de la 135 con la página aligerada al servirla
+  (`_aligerar_`, en `Main.js`): 1,009,687 bytes. Antes de subir, el clon tenía exactamente lo del commit `3190bdd`;
   después, la versión 136 quedó igual a la carpeta local (83 archivos). Volver atrás: apuntar la V40 a la 133.
 - **Regla nueva antes de cada subida:** `pruebas_wms/pagina.test.js` (el peso de la página). Falla 8 KB antes del
   mebibyte: si falla, no se sube.
@@ -481,7 +481,7 @@ Antes de subir, el clon tenía exactamente lo de la versión 133; después, la v
   la mitad de la página); (b) quitar también la sangría y los comentarios de los guiones (unos 185 KB; pide una herramienta
   que entienda JavaScript, porque dentro de una plantilla de texto la sangría sí cuenta); (c) las dos.
 
-### Bloque E — hecho en esta PC el 30/11/2026 (commits `f973cab` y `1a139ea`); sin subir al clon
+### Bloque E — hecho en esta PC el 30/11/2026 (commits `276ba67` y `77c1bb7`); sin subir al clon
 
 **No está en el clon.** Sube cuando quien prueba conteste por la versión 136 (si la página carga): así cada versión
 contesta una sola pregunta. La prueba, una sola y de 5 minutos: `tanda-2-e-prueba-en-el-clon.md`.
@@ -574,9 +574,9 @@ que ya nace cargándose al abrirlo.
 | 1 | **Peso: el Monitor se carga al abrirlo.** Regla desde hoy: M2, M3 y M4 también se cargan al abrirlos, no en la página principal. La función que entrega cada módulo pide sesión y solo sirve los archivos de una lista fija. Antes, que la 136 cargue en el clon | **Sin empezar.** Espera la respuesta por la 136. Va después de subir E y F |
 | 2 | **Lo que aligera la página al servirla: aceptado como parche.** Se quita cuando el Monitor cargue al abrirlo. Mientras dure: medir cuánto suma al abrir, y confirmar que en el marcado no hay `<pre>`, `<textarea>` ni texto donde los espacios cuenten | **Confirmado y medido** (abajo). El dato de dentro del clon lo trae la consola de la prueba de E |
 | 3 | **Todo lo que sale del costo o del precio es monto** (margen, % contra el mínimo, utilidad). Revisar todos los reportes y decir qué columnas hay | **Hecho** (abajo): tres reportes más, además del Kárdex. Cinco cosas quedan para que la dirección decida |
-| 4 | **Bloque E, aceptado con dos cambios.** (a) Las existencias que se guardan al imprimir se leen una sola vez, se escriben por partes y se marcan completas al final; a medias, el conteo no se puede contar ni finalizar hasta reimprimirlo. (b) Agregar un producto a un conteo es la décima acción auditada | **Hechos** (commit `d68daf3`; abajo) |
+| 4 | **Bloque E, aceptado con dos cambios.** (a) Las existencias que se guardan al imprimir se leen una sola vez, se escriben por partes y se marcan completas al final; a medias, el conteo no se puede contar ni finalizar hasta reimprimirlo. (b) Agregar un producto a un conteo es la décima acción auditada | **Hechos** (commit `92d6649`; abajo) |
 | 5 | **E y F: una sola versión, un solo mensaje con las dos pruebas** | Así suben |
-| 6 | **La vuelta de las 6:10 p. m. revalora todo lo abierto.** Un evento solo cuando el valor cambia. Un caso que ya tiene firma no cambia de valor (con M2, el monto decide quién firma) | **Hecho** (commit `761d89a`; abajo). Corre desde la vuelta de hoy, si esa vuelta corre: el viernes 27/11 no corrió (abajo) |
+| 6 | **La vuelta de las 6:10 p. m. revalora todo lo abierto.** Un evento solo cuando el valor cambia. Un caso que ya tiene firma no cambia de valor (con M2, el monto decide quién firma) | **Hecho** (commit `70d5162`; abajo). Corre desde la vuelta de hoy, si esa vuelta corre: el viernes 27/11 no corrió (abajo) |
 | 7 | **Los bancos corren antes de cada subida** | **Hecho:** `node pruebas_wms/antes_de_subir.js`, una sola orden (abajo) |
 
 **Anotado para después:**
@@ -602,7 +602,7 @@ que ya nace cargándose al abrirlo.
 Revisé los 32 reportes que pasan por la puerta común (`getReporteSeguro`), con un rastreo desde cada costo, precio o
 valor en RD$ de la consulta hasta las columnas que el reporte entrega, y después a mano.
 
-**Columnas que le llegaban a quien no ve montos, ya quitadas** (commits `ee59e2c` y `75909cd`):
+**Columnas que le llegaban a quien no ve montos, ya quitadas** (commits `23b3451` y `2121e40`):
 
 | Reporte | Qué le llegaba | Por qué es monto |
 |---|---|---|

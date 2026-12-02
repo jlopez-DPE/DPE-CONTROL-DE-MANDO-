@@ -115,17 +115,17 @@ entrada es `doGet`, que solo sirve la página.
 
 | Cambio | Commit | Qué hizo |
 |---|---|---|
-| El guion | `10e5713` | `aplicar_tanda1.py`: por nombre completo; se detiene si una cuenta no da lo medido |
-| 0 | `7dd2bc4` | `Guardias.js`: `_esDisparoReal_` y `_esMenuDelLibro_` |
-| 1 | `298765b` | `ejecutarConsultaSQL_` |
-| 2 | `0d24aa3` | `getDbConfig_` |
-| 3 | `fc56224` | `exportarInstantanea_` y `exportarHoja_`; `exportarInstantaneaADrive` con la guardia de disparador |
-| 4 | `c5898b6` | `getEmailsPorAlmacen_` |
-| 5 | `cc41b03` | `sincronizarMaestrosDesdeSQL_`; su entrada del menú, con guardia |
-| 6 | `3bf7cca` | `configurarConexionSIC_`; se corre desde el menú del libro («Configurar conexión SIC») |
-| 7 | `86a0ecb` | Las 34 `getReporte*_`; `getReporteSeguro` pide sesión; el Kárdex entra por la puerta |
+| El guion | `8e3b359` | `aplicar_tanda1.py`: por nombre completo; se detiene si una cuenta no da lo medido |
+| 0 | `878b282` | `Guardias.js`: `_esDisparoReal_` y `_esMenuDelLibro_` |
+| 1 | `7aaaebd` | `ejecutarConsultaSQL_` |
+| 2 | `1eebe28` | `getDbConfig_` |
+| 3 | `9c54e2a` | `exportarInstantanea_` y `exportarHoja_`; `exportarInstantaneaADrive` con la guardia de disparador |
+| 4 | `3706e78` | `getEmailsPorAlmacen_` |
+| 5 | `78f94ba` | `sincronizarMaestrosDesdeSQL_`; su entrada del menú, con guardia |
+| 6 | `e744d40` | `configurarConexionSIC_`; se corre desde el menú del libro («Configurar conexión SIC») |
+| 7 | `82946cf` | Las 34 `getReporte*_`; `getReporteSeguro` pide sesión; el Kárdex entra por la puerta |
 | 8 | `7653923` | La prueba del disparador con «_» final: `Prueba_Disparo.js`, temporal y solo en el clon |
-| La hoja de prueba | `2cf68d8` | `tanda-1-prueba-en-el-clon.md`: la consola, el recorrido y lo que queda por mirar |
+| La hoja de prueba | `3c4bf2f` | `tanda-1-prueba-en-el-clon.md`: la consola, el recorrido y lo que queda por mirar |
 
 - **Pruebas del WMS:** 332, todas pasan (eran 311). Sobras del nombre viejo: ninguna.
 - **El guion, ensayado sobre una copia del original** (la versión 140 bajada el 24/11): los ocho cambios aplican y no
@@ -164,7 +164,7 @@ entrada es `doGet`, que solo sirve la página.
 - **En el clon desde el 26/11/2026 a las 12:01 p. m.:** implementación V40, versión 127. Antes de subir, el clon tenía
   exactamente lo de la versión 126; después, el editor y la versión 127 quedaron iguales a la carpeta local (84 archivos).
   Volver atrás en el clon: apuntar la V40 a la versión 126.
-- **La prueba temporal del disparador se retiró el mismo día** (commit `e49ff9e`; clon en la versión 128 desde las
+- **La prueba temporal del disparador se retiró el mismo día** (commit `272914f`; clon en la versión 128 desde las
   12:58 p. m.). La versión 128 es la tanda 1 sin la prueba.
 - **Lo que falta:** la prueba dentro del clon (las tres partes; la hace esta semana quien entra al clon como Admin), una
   corrida de cada disparador y la copia de la noche.

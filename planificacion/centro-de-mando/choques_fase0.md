@@ -263,7 +263,7 @@ dice que M1 «espera a la primera tanda de la Fase 0», ahora espera además al 
 **1. Una línea que ya podía ir (pendiente desde el 24/11):**
 
 - `Controller_Exportador.js:35`: agregar `'WMS_Usuarios_Cambios': true` a `EXPORT_HOJAS_FUERA`.
-  - Está en el repositorio desde el 24/11 (commit `c4e2f1f`) y en el clon desde el 25/11: subió con M1. En el original no.
+  - Está en el repositorio desde el 24/11 (commit `1f51905`) y en el clon desde el 25/11: subió con M1. En el original no.
   - No urge: el cierre ya ignora esa hoja. Pero es la misma línea que vas a tocar para `WMS_Auditoria`.
 - **Desde el 26/11 esa línea lleva también `'WMS_Diferencias': true` y `'WMS_OC_Enlaces': true`** (en el clon, versión 126).
   - En el original esas dos hojas todavía no existen: el módulo de turnos no ha subido.

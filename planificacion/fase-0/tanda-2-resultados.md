@@ -271,7 +271,7 @@ FIN · el renglón quedó como estaba en pantalla · 30/11/2026, 11:34:35 a. m.
 los usuarios en cada llamada). Después, repetir esta misma medida. Las partes 2 y 3 quedan por confirmar: la medida
 enseña que el conteo estaba abierto y que guardar con sesión funciona (cinco guardados sin error), nada más.
 
-**30/11/2026, 11:46 a. m.: versión 133 en el clon (commit `88aed3e`), solo para medir.** La sesión y el guardado anotan
+**30/11/2026, 11:46 a. m.: versión 133 en el clon (commit `47f65c0`), solo para medir.** La sesión y el guardado anotan
 cuánto tarda cada paso, y guardar un renglón lo devuelve. No cambia lo que hace el WMS (83 archivos, iguales a la carpeta
 local; antes de subir, el clon tenía exactamente lo de la 132). El texto de la Parte 4 de la hoja ya imprime los pasos.
 Con esa medida se decide qué recortar; lo que salga se anota aquí debajo.
@@ -304,7 +304,7 @@ corre. **A la 1:26 p. m. la V40 volvió a la versión 133.**
   encontré a nadie que lo cuente. Es la explicación que mejor casa con lo visto (el daño está al final de la página, donde
   va `Global_JS`, y aparece justo al llegar al mebibyte), no una causa probada. Tampoco se sabe si la página de la versión
   134 cargaba: nadie la recargó.
-- **Lo hecho (commit `8483b33`; versión 136, en el clon desde la 1:59 p. m.):** `include()` entrega lo incluido aligerado
+- **Lo hecho (commit `3966725`; versión 136, en el clon desde la 1:59 p. m.):** `include()` entrega lo incluido aligerado
   (`_aligerar_`, en `Main.js`): quita del marcado los comentarios, la sangría, los espacios del final y los renglones en
   blanco. Los guiones y los estilos salen byte por byte. La página baja a 1,009,687 bytes (38,715 menos). El contenido es
   el de la 135: la sesión cada 30 segundos y el reingreso.
@@ -327,7 +327,7 @@ extracción (para comprobar que el cierre ignora `WMS_Auditoria`) falló otra co
 devoluciones y el del packing también llamaban a funciones del WMS por el nombre de antes. **La producción nunca estuvo
 afectada:** son herramientas de comprobación, y no corren con las pruebas. Corregidos los cuatro y corridos entre dos
 vueltas del cierre: todos pasan. `pruebas_wms/bancos.test.js` vigila desde hoy que lo que los bancos nombran exista en el
-WMS (commit `c5cce0d`).
+WMS (commit `a66b610`).
 
 ## La 135 y la 136 no arrancaron en el clon: dos barras dentro de un texto (30/11/2026)
 

@@ -2496,7 +2496,7 @@ volver atrás: publicar la 136). En el clon desde el mismo día: V40 @116.
 ## 🩹 Dashboard: un recálculo que falla ya no guarda ceros (23/11/2026, tarde)
 
 Con la versión 137 el tablero llegó, pero en cero: «Última actualización: 23-nov 08:08», todo en $0 y la merma vacía.
-Se arregla en `Controller_Dashboard.js` y `JS_Dashboard.html` (commit `b6e10c4`). **En el clon desde el 23/11/2026:
+Se arregla en `Controller_Dashboard.js` y `JS_Dashboard.html` (commit `4b42798`). **En el clon desde el 23/11/2026:
 V40 @117. En el original desde el mismo día, versión 138** («V10.14- Dashboard sin ceros cuando el SIC no contesta»;
 volver atrás: publicar la 137). En el original, `Controller_Dashboard.js` se parchó sobre el de producción: el del clon
 difiere en 6 renglones de turnos.
@@ -2579,7 +2579,7 @@ acerca al límite de 6 minutos de Apps Script.
 ## 👥 Usuarios y roles: la pestaña para administrar usuarios (23/11/2026)
 
 Plan y maqueta aprobados el 23/11 (`planificacion/usuarios-roles/`). **En el clon desde el 23/11/2026: V40 @118** (commit
-`eced0ee`; con ella subió también el inventario en una sola consulta). **En el original desde el mismo día, versión 140**
+`5d90902`; con ella subió también el inventario en una sola consulta). **En el original desde el mismo día, versión 140**
 («V10.16- Usuarios y roles»; volver atrás: publicar la 139). Ahí `Auth.js`, `Global_JS.html` e `Index.html` de producción
 eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `ADMIN_USUARIOS` no está puesta: valen 1 y 2.
 
@@ -2630,10 +2630,10 @@ eran iguales a los del clon de antes de la pestaña: se copiaron los nuevos. `AD
 
 Plan, maqueta y choques con la Fase 0 en `planificacion/centro-de-mando/`. **En el clon desde el 25/11/2026: V40 @126**
 (la @126, del 26/11, solo saca de la copia las dos hojas del módulo de turnos, `WMS_Diferencias` y `WMS_OC_Enlaces`; lo de M1 llegó hasta la @125)
-(commits `4f7fb86`, `5daa6c0`, `4026f43`, `472220b`, `a5e0203`, `8ce916e` y `6f78b7e`; la @120 fue la primera subida, la
+(commits `7930ae1`, `c2412e3`, `b42a20f`, `84e9153`, `09aa626`, `2ec8cbd` y `2843785`; la @120 fue la primera subida, la
 @121 lleva las decisiones de esa tarde, la @122 agrega las cifras para el cotejo, la @123 es un retoque de estilo, la
 @124 deja las portadas armadas con cada carga y la @125 mide una llamada vacía; con
-ellas subió también la línea del exportador del 24/11, `c4e2f1f`). **Al original no va todavía:** sube después de la
+ellas subió también la línea del exportador del 24/11, `1f51905`). **Al original no va todavía:** sube después de la
 primera tanda de la Fase 0 y solo con «súbelo al original». Mientras el original se sirva sin cuenta, no se publican
 pérdidas caso por caso.
 
