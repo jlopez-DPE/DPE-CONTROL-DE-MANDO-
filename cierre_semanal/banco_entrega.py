@@ -292,6 +292,24 @@ debe(all(f["desde"] >= x["desde"] for f in x["faltantes"]) and all(f["desde"] < 
 cap = E.caption_dia(dg)
 debe(caption_ok(cap) and "Pérdida de hoy" in cap and "Acumulado" in cap, "su texto dice primero lo del día y aparte lo acumulado")
 
+# 02/12/2026 (direccion): «una sola lista de areas para todo. Que el PDF la lea de donde la lee el Centro de mando, no de
+# una lista propia. R13 se queda en Sistemas.» El area de cada accion es la de sus hallazgos, con el nombre de mando.area_de.
+print("\n-- El área del PDF es la del Centro de mando --")
+import mando as M_  # noqa: E402
+
+
+def _caso_area(regla, area):
+    h = {"regla": regla, "tipo": "", "almacen": 101, "codigo": "C-" + regla, "documento": "9" + regla[1:], "area": area,
+         "articulo": "A1", "naturaleza": "perdida", "detectado": None}
+    return {"hs": [h], "rd": 100.0, "sev": "B", "horas": 1, "nivel": 0}
+
+
+_areas = {a["regla"]: a["area"] for a in E.RP.acciones([_caso_area("R13", "Sistemas"), _caso_area("R07", "Facturacion"),
+                                                       _caso_area("R11", "")], dt.date(2026, 12, 2))}
+debe(_areas == {"R13": M_.area_de("Sistemas"), "R07": M_.area_de("Facturacion"), "R11": M_.SIN_AREA},
+     "cada acción lleva el área de sus hallazgos, con el nombre del Centro de mando (R13 en Sistemas; sin área, «%s»)" % M_.SIN_AREA)
+debe(not hasattr(E.RP, "AREA"), "el PDF ya no tiene su propia lista de áreas")
+
 # 13/11/2026: ese dia todas las tablas venian llenas y las dos lineas del pie se fueron a una segunda hoja. Un dia lleno
 # de mentira (no depende de como venga el dia real): sin ajuste no cabe; con portada_que_cabe() cabe y dice lo que quedo fuera.
 print("\n-- El gerencial del día cabe en una hoja aunque el día venga lleno --")

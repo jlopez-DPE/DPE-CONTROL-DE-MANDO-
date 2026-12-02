@@ -30,8 +30,11 @@ QUE ES UNA ACCION
 
 EL AREA
 
-    A quien le toca cada tipo de caso (AREA) es una propuesta del 06/10/2026,
-    todavia sin confirmar por la operacion.
+    El area de cada caso es la de sus hallazgos (la de aud.regla), con el
+    nombre que le da el Centro de mando (mando.area_de). Desde el 02/12/2026
+    (direccion: «una sola lista de areas para todo. Que el PDF la lea de donde
+    la lee el Centro de mando, no de una lista propia»). Hasta ese dia el PDF
+    llevaba su propia lista, una propuesta del 06/10/2026 nunca confirmada.
 
 EL PDF LO IMPRIME EDGE
 
@@ -54,6 +57,7 @@ import base as B       # noqa: E402
 import dinero as D     # noqa: E402
 import notificar as N  # noqa: E402
 import pulso as P      # noqa: E402
+import mando as M      # noqa: E402
 
 SALIDA = RAIZ / "data" / "cierre"
 EDGE = (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\Program Files\Microsoft\Edge\Application\msedge.exe")
@@ -62,10 +66,7 @@ DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "doming
 LETRA = ("L", "M", "X", "J", "V")
 MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 RESUELTOS = "('Desaparecida', 'Cerrada', 'Justificada')"
-# A quien le toca: propuesta del 06/10/2026, por confirmar.
-AREA = {"R04": "Logística", "R12": "Inventario", "R13": "Inventario", "R08": "Inventario", "R09": "Inventario", "R10": "Inventario",
-        "R14": "Inventario", "R05": "Despacho", "R06": "Facturación", "R07": "Facturación", "R02": "Almacenes", "R03": "Almacenes",
-        "R11": "Compras", "R01": "Contabilidad", "R15": "Contabilidad"}
+# A quien le toca: el area de sus hallazgos, como en el Centro de mando (ver «EL AREA» arriba). Ya no hay lista propia.
 # Lo que paso, dicho como lo dice la operacion.
 QUE = {("R04", "SIN REGISTRO WMS"): "Compra sin recibir en el WMS",
        ("R04", "CANCELADA CON ENTRADA ERP"): "Recepción cancelada; la compra sí entró al ERP",
@@ -107,6 +108,8 @@ def acciones(casos, hoy):
         hs = [h for c in cs for h in c["hs"]]
         h = cs[0]["hs"][0]
         out.append({"regla": regla, "tipo": (h.get("tipo") or "").strip(), "almacen": h.get("almacen"), "rd": sum(c["rd"] for c in cs),
+                    # El area, como la decide mando.py: la de los hallazgos del caso (la menor, si hubiera dos).
+                    "area": M.area_de(min((x["area"] for x in hs if x.get("area")), default="")),
                     "naturaleza": h.get("naturaleza") or D.OTRO, "critica": any(c["sev"] == "B" for c in cs),
                     "casos": len(cs), "horas": max(float(c["horas"] or 0) for c in cs), "nivel": max(int(c["nivel"] or 0) for c in cs),
                     "doc": P._doc(h), "tercero": next((x["tercero"] for x in hs if x.get("tercero")), ""),
@@ -247,7 +250,7 @@ def datos(cur, ahora):
     ayer = P.dia_operativo(cur, hoy - dt.timedelta(days=1))
     por_area, por_alm = {}, []
     for a in acc:
-        g = por_area.setdefault(AREA.get(a["regla"], "Otras"), [0, 0.0])
+        g = por_area.setdefault(a.get("area") or M.SIN_AREA, [0, 0.0])
         g[0] += 1
         g[1] += a["rd"]
     for f in base["filtros"]:
@@ -527,7 +530,7 @@ def portada(d, top=TOP, top_perdida=None):
 
     # Lo nuevo a vigilar.
     filas = ['<tr><td class="accion"><b>%s</b><i>%s</i></td><td class="dinero"><span class="monto">%s</span></td></tr>'
-             % (e(que(a)), e(" · ".join(q for q in ("Alm. %s" % a["almacen"] if a["almacen"] else "", AREA.get(a["regla"], ""), detalle(a)) if q)),
+             % (e(que(a)), e(" · ".join(q for q in ("Alm. %s" % a["almacen"] if a["almacen"] else "", a.get("area") or M.SIN_AREA, detalle(a)) if q)),
                 e(rd(a["rd"]))) for a in x["vigilar"][:top]]
     notas = []
     if len(x["vigilar"]) > top:

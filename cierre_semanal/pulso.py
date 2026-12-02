@@ -293,18 +293,18 @@ def detalle_del_dia(cur, hoy, alms=None):
 
 
 def hallazgos_abiertos(cur, semana_id):
-    """Todo lo abierto de la semana (sin lo heredado), con su dinero, su tipo, su edad y si espera politica."""
+    """Todo lo abierto de la semana (sin lo heredado), con su dinero, su tipo, su edad, su area y si espera politica."""
     return [{"hallazgo_id": r[0], "codigo": _s(r[1]), "regla": _s(r[2]), "severidad": _s(r[3]), "almacen": r[4], "articulo": _s(r[5]),
              "producto": _s(r[6]), "documento": _s(r[7]), "conteo": _s(r[8]), "rd": None if r[9] is None else float(r[9]),
              "detectado": r[10], "detalle": _s(r[11]), "vence": r[12], "semana": _s(r[13]), "abc": _s(r[14]), "tipo": _s(r[15]),
              "tercero": _s(r[16]), "aislado": r[17], "aislado_nombre": _s(r[18]), "nivel": int(r[19] or 0), "horas": float(r[20] or 0),
-             "diferencia": None if r[21] is None else float(r[21])}
+             "diferencia": None if r[21] is None else float(r[21]), "area": _s(r[22])}
             for r in cur.execute("""
         SELECT h.hallazgo_id, h.codigo_citable, h.regla_id, h.severidad_actual, h.almacen_id, h.articulo_id, a.nombre,
                h.documento_erp, h.conteo_wms, h.rd_impacto, h.detectado_ts,
                (SELECT TOP 1 e.detalle FROM aud.hallazgo_evento e WHERE e.hallazgo_id = h.hallazgo_id AND e.accion = 'nace' ORDER BY e.evento_id),
                h.vence_ts, h.semana_hecho, h.clase_abc, h.tipo, h.tercero, h.aislado_por, x.nombre, h.nivel_escalamiento, h.horas_habiles,
-               h.diferencia
+               h.diferencia, h.area
         FROM aud.hallazgo h
         LEFT JOIN mod.dim_articulo a ON a.articulo_id = h.articulo_id AND a.es_vigente = 1
         LEFT JOIN ctl.excepcion x ON x.excepcion_id = h.aislado_por

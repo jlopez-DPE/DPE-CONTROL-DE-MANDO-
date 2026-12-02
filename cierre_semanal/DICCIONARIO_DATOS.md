@@ -2145,7 +2145,11 @@ El plan y las decisiones de la dirección están en `planificacion/centro-de-man
 - **El área «Saldos»** (decisión de la dirección del 01/12/2026): R08, R09 y R14 dejan Inventario. R13 se queda en Sistemas.
   - En `reglas.py`, en las semillas de `cargar.py` y en `sql/13_saldos.sql` (aplicado el 02/12/2026): cambia `aud.regla.area_responsable` y `aud.hallazgo.area` de todos los renglones de esas tres reglas, también los cerrados (un renglón que desaparece y vuelve se reabre con el área que tenía).
   - También en `reglas_recepcion.py` (`AREA`): el «negativo al contar» de la recepción del servicio es R08 y nacería en «Saldos». Hoy esas reglas están en pausa y no hay ningún renglón de ese tipo.
-  - **El reporte del día en PDF no cambia:** `reporte.py` lleva su propia lista de áreas (la propuesta del 06/10/2026, «por confirmar»), que no sale de `aud.regla`. Ahí R08, R09 y R14 siguen como Inventario. Queda como pregunta a la dirección.
+  - ~~El reporte del día en PDF no cambia~~ **Cambió el 02/12/2026** (dirección: «una sola lista de áreas para todo. Que el PDF la lea de donde la lee el Centro de mando, no de una lista propia. R13 se queda en Sistemas.»):
+    - `reporte.py` ya no tiene su lista `AREA` (la propuesta del 06/10/2026, nunca confirmada). El área de cada acción del PDF es la de sus hallazgos (`aud.hallazgo.area`, que viene de `aud.regla`), con el nombre que le da el Centro de mando (`mando.area_de`). Un caso sin área sale «Sin área», como en el Centro de mando.
+    - `pulso.hallazgos_abiertos` trae también `h.area`.
+    - `banco_entrega.py` lo prueba («El área del PDF es la del Centro de mando»; la prueba falla contra el código de antes).
+    - El mismo día, antes y después del cambio, `banco_entrega.py` falla en «el día lleno cabe en una hoja» (2 hojas aun con 2 renglones por tabla). No es de este cambio: con el `reporte.py` de antes falla igual.
 - **Las tres hojas viajan en la copia de cada noche** (son dato del WMS: es su respaldo) y el cierre las ignora (`extraer_wms.py`, `IGNORAR`). No las necesita de ahí: le llegan por `mando_wms.json`. Sin esa línea, la copia entera se rechazaría.
 - **Del lado del WMS:** `WMS_Alertas` gana dos columnas al final, `Dueno` y `Seguimiento`. El código de antes lee las 23 primeras por posición y no las ve.
 - **Bancos:**
