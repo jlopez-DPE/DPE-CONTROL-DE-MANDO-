@@ -208,6 +208,12 @@ Es una estimación. El número de verdad lo mido en el clon cuando el bloque E e
 **Para una tanda 3 (integridad), solo anotado:** `FechaCierre` y `UsuarioCierre` en todo cierre, el contador de
 recuentos fuera de la columna L, los identificadores sin choque, no editar conteos cerrados y los dos correos rotos.
 
+**Anotado para la tanda 3 el 02/12/2026** (dirección: «Expediente y Sobreventa: anótalos para la tanda 3, sin tocarlos
+ahora»): el mismo filtro de anuladas que tenía el Kárdex sigue en `_expSqlHistoria_` (`Controller_Expediente.js`) y en
+`_sobreventaSQLMovimientos_` (`Controller_Sobreventa.js`). Cruza cada movimiento con su documento y saca los que estén
+en `C`, `N`, `Anulado` o `Cancelado`, estados que el SIC no usa: no saca nada. En el Kárdex se quitó ese día, medido
+antes y después (`planificacion/kardex/plan.md`). Aquí hay que decidir lo mismo: quitarlo, no «arreglarlo».
+
 **Sigue sin nombrarse** (fuera hasta que la dirección diga): congelar la diferencia al cerrar, los otros dos errores de
 reportes (el de tránsito y la lectura de Optimar), el acceso del web app y bajar ADMINs.
 

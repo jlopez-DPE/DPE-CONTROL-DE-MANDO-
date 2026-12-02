@@ -9,6 +9,16 @@
 >   antes de cambiar nada.
 > - Las mediciones contra el SIC, fuera de horas de trabajo.»
 
+**Respuesta de la dirección el 02/12/2026** (al informe de las anuladas), con sus palabras:
+
+> «Filtro de anuladas del Kárdex: de acuerdo con no esconder nada. El Kárdex enseña lo que tiene el kárdex del SIC.
+> Quita ese filtro en el mismo arreglo del Kárdex: no hace nada, y si alguien lo «arregla» después, escondería
+> movimientos. Expediente y Sobreventa: anótalos para la tanda 3, sin tocarlos ahora.»
+>
+> «Las pruebas que van directo a la base del SIC […] no cuentan como pesadas. Corren de día, con el mismo freno: si una
+> consulta tarda más de lo normal, se corta, y la subida lleva esa salvedad. Lo que va fuera de horas es lo que pasa
+> por el servicio web del SIC.»
+
 ## Qué se encontró (01/12/2026)
 
 - El Kárdex trae las ventas, pero a todas les pone «sin dato»: en dos productos, 22 y 27 ventas en 30 días, 0 con margen.
@@ -28,6 +38,8 @@
 | 4 | Medir el tiempo del Kárdex antes y después, fuera de horas | **Hecho** el 01/12 a las 7:04 y 7:20 p. m. (abajo) |
 | 5 | La prueba F comprueba el margen de verdad, con y sin montos | **Hecho** el 01/12 a las 7:50 p. m.: 22 de 22 dentro del clon |
 | 6 | Lo de las anuladas (saldo, Expediente, Sobreventa), aparte, a la dirección | **Entregado** con el informe del 01/12 por la noche |
+| 7 | Quitar el filtro de anuladas del Kárdex (respuesta del 02/12) | **Hecho** el 02/12, con su prueba y medido antes y después (abajo). Falta subirlo al clon y la prueba F, que va después de las 7 p. m. |
+| 8 | El mismo cruce en el Expediente y en la Sobreventa | **Anotado para la tanda 3**, sin tocarlos (`planificacion/fase-0/tanda-2-plan.md`) |
 
 ## El cierre no tiene ese cruce (mirado el 01/12/2026)
 
@@ -74,8 +86,9 @@ python planificacion/kardex/medir_anuladas.py
 - **Las facturas anuladas casi nunca dejan nada en el kárdex:** 5 de 70 en 400 días, 10 unidades en total.
 - **El filtro de anuladas del Kárdex no hace nada, por dos razones:** el cruce no coincide (11 cifras contra 8), y espera
   los estados `C`, `N`, `Anulado` y `Cancelado`. En el SIC las facturas dicen `Completa` o `Anulada`.
-- **No se tocó ese filtro.** Arreglarlo sacaría del Kárdex un solo movimiento (1 unidad, en OPT), y el Kárdex dejaría de
-  cuadrar con la existencia del SIC, que sí lo cuenta.
+- **Ese día no se tocó ese filtro.** Arreglarlo sacaría del Kárdex un solo movimiento (1 unidad, en OPT), y el Kárdex
+  dejaría de cuadrar con la existencia del SIC, que sí lo cuenta. **El 02/12 se quitó,** por decisión de la dirección
+  (más abajo).
 - **Los 5 casos** van a la dirección aparte: 4 facturas anuladas de DPE con una entrada de devolución (9 unidades) y sin
   su salida a la vista; 1 de OPT con su salida sin reversar.
 - **Buscando bien, toda venta del kárdex tiene su factura:** 8,349 de 8,349 en 90 días.
@@ -127,6 +140,65 @@ Se eligió la tercera. Los dependientes y el ITBIS se leen antes, en una consult
 - `TvenFacturas`: `FacturaID + SucursalID` (único), `Fecha + Estado`, `Fecha`, `DocumentoID`.
 - `TinvMovimientos`: `Documento`, `DocumentoID`, `Fecha`, `MovimientoID + SucursalID` (único).
 - **No hay índice por artículo en las líneas de factura:** se llega por la factura, nunca por el producto solo.
+
+## El filtro de anuladas, quitado (02/12/2026)
+
+**Qué era.** En la consulta del saldo y en la de los movimientos, un paso cruzaba cada movimiento con su documento
+(factura, recepción, devolución, despacho o transacción, siempre los de DPE) y sacaba los que estuvieran en `C`, `N`,
+`Anulado` o `Cancelado`.
+
+**Qué queda.** El Kárdex suma y enseña todos los movimientos del kárdex del SIC. Las facturas entran solo para el margen
+de cada venta, por un cruce que no saca nada. En el código queda escrito que no se vuelva a poner «arreglado».
+
+### Medido antes de quitarlo (`medir_filtro_estado.py`, directo a la base, de día, con freno de 20 s)
+
+Los estados que tienen de verdad las cinco tablas, en toda su historia:
+
+| Tabla | Estados | De los que sacaba el filtro |
+|---|---|---|
+| Facturas | Completa 203,478 · Anulada 155 | ninguno |
+| Recepciones | Completa 6,671 · Transito 27 | ninguno |
+| Devoluciones | Completa 13,694 | ninguno |
+| Despachos | Completa 3,233 · Cancelada 64 · Enviada 1 | ninguno |
+| Transacciones | Completa 4,431 · Abierta 28 | ninguno |
+
+El cruce, renglón por renglón, sobre toda la historia del kárdex (670,322 renglones entre las dos empresas):
+
+| Clase de documento | Renglones (DPE / OPT) | Dan con un documento | El filtro sacaba | Repetidos |
+|---|---|---|---|---|
+| Ventas (6) | 541,464 / 5,458 | 0 | 0 | 0 |
+| Recepciones (2) | 13,038 / 1,571 | 13,038 / 0 | 0 | 0 |
+| Devoluciones (3) | 531 / 6 | 0 | 0 | 0 |
+| Despachos (5, 10, 13, 27 a 30) | 25,734 / 2,131 | 25,274 / 0 | 0 | 0 |
+| Transacciones (1) | 2 / 0 | 2 / 0 | 0 | 0 |
+
+- **El filtro no sacaba ni repetía un solo renglón, en ninguna clase.** La consulta más lenta: 2.3 s.
+- Solo las recepciones y los despachos de DPE daban con su documento. Las ventas, las devoluciones y todo lo de OPT, no.
+- **Lo que un filtro «arreglado» habría escondido:** 19 renglones (1,997 unidades) de despachos en «Cancelada», todos de
+  hace más de 400 días, y 2 renglones (13 unidades) de un despacho en «Enviada». El SIC los tiene en su kárdex.
+- Aparte: el Kárdex pide que el movimiento tenga documento. Ningún renglón está sin documento (0 de 670,322): esa
+  condición tampoco saca nada, y no se tocó.
+
+### Comparado antes y después (`comparar_kardex.js`, el Kárdex de verdad contra el SIC, de día, con freno de 20 s)
+
+Siete productos: los que más renglones tienen de ventas, recepciones, devoluciones y despachos. Dos ventanas: 30 y 365 días.
+
+- **Los 14 Kárdex (9,883 movimientos) enseñan lo mismo antes y después:** los mismos movimientos, el mismo saldo inicial,
+  los mismos renglones, el mismo saldo final y lo mismo en todo lo demás del reporte.
+- La consulta más lenta: 8.5 s antes, 8.4 s después (un año de un producto de mucho movimiento). No cambia el tiempo.
+- **Una cosa que sí se mueve, y no es del filtro:** en 4 de los 14 (los de un año), dos renglones del **mismo movimiento**
+  salen en otro orden. El Kárdex ordena por el número del movimiento; cuando un movimiento tiene dos renglones del mismo
+  producto, el SIC los devuelve en cualquier orden. Son los mismos renglones y el saldo después de los dos es el mismo;
+  cambia cuál va primero y, con eso, el saldo corrido que se ve en el primero. **Propuesto a la dirección:** fijar ese
+  orden (la entrada antes que la salida). No se cambió.
+- El saldo inicial difiere en la cifra 11 (0.00000000008 unidades): son los decimales de sumar en otro orden.
+
+### La prueba
+
+- `pruebas_wms/kardex.test.js`: «el Kárdex enseña lo que tiene el kárdex del SIC: no mira el estado de ningún documento
+  ni saca movimientos». Falla contra el código de antes.
+- **Regla para publicar:** esta subida cambia el Kárdex. La prueba F va por el servicio web del SIC: corre después de las
+  7 p. m. Hasta que la F dé su dato del Kárdex, no se publica.
 
 ## En el clon desde la versión 142 (01/12/2026, 8:08 p. m.)
 

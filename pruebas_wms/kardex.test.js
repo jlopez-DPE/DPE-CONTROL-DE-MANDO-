@@ -105,3 +105,26 @@ test('las ventas (clase 6) salen como «VENTA», se llame como se llame la clase
   const r = JSON.parse(JSON.stringify(w.c.getReporteSeguro('getReporteKardex', { sku: SKU, suc: '101', ini: '2026-11-01', fin: '2026-11-30' }, t)));
   assert.deepStrictEqual([r.sinMargen, r.movimientos.map((m) => [m.tipo, m.auditVentas, m.margenPct])], [true, [['VENTA', 'N/A', null], ['VENTA', 'N/A', null], ['COMPRA', 'N/A', null], ['AJUSTE', 'N/A', null]]]);
 });
+
+test('el Kárdex enseña lo que tiene el kárdex del SIC: no mira el estado de ningún documento ni saca movimientos', () => {
+  // Dirección, 02/12/2026: «El Kárdex enseña lo que tiene el kárdex del SIC. Quita ese filtro en el mismo arreglo del
+  // Kárdex: no hace nada, y si alguien lo "arregla" después, escondería movimientos.»
+  const w = wms();
+  const k = w.kardex();
+  assert.strictEqual(k.error, undefined);
+  const saldo = w.consultas.filter((q) => /SaldoInicial/.test(q))[0], movs = w.movs();
+  [saldo, movs].forEach((q) => {
+    assert.ok(!/EstadoDocumento|MovimientosConEstado/.test(q), 'el paso que cruzaba el estado del documento ya no está');
+    assert.ok(!/Anulad|Cancelad|NOT IN \('C'/.test(q), 'ninguna lista de estados que sacar');
+    assert.ok(!/TsupRecepcionMercancias|TvenDevoluciones|TinvDespachoMercancias|TinvTransacciones/.test(q), 'no cruza recepciones, devoluciones, despachos ni transacciones');
+    assert.ok(!/--|;/.test(q));
+  });
+  // El saldo: la suma de todos los movimientos de antes, sin condición alguna sobre el documento.
+  assert.ok(!/TvenFacturas/.test(saldo), 'el saldo no toca las facturas');
+  assert.ok(/FROM MovimientosBase u JOIN dbDPE\.dbo\.TinvClaseMovimientos cm WITH \(NOLOCK\) ON u\.ClaseMovimientoID = cm\.ClaseMovimientoID$/.test(saldo), 'y termina ahí: sin WHERE');
+  // Los movimientos: las facturas entran solo por el cruce del margen (vd), que no saca nada (LEFT JOIN).
+  assert.ok(/FROM MovimientosBase u LEFT JOIN dbDPE\.dbo\.TinvClaseMovimientos cm/.test(movs));
+  assert.strictEqual((movs.match(/TvenFacturas f /g) || []).length, 2, 'las facturas, solo dentro del cruce del margen (una vez por empresa)');
+  assert.ok(/\) vd ON u\.ClaseMovimientoID = 6 [^;]*AS int\) ORDER BY u\.MovimientoID ASC$/.test(movs), 'después del cruce del margen viene el orden: ningún WHERE');
+  assert.strictEqual(k.movimientos.length, 4, 'salen todos los movimientos que llegan');
+});

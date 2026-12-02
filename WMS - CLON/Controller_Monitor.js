@@ -397,7 +397,13 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
   }
 
   try {
-    // PASO A: SALDO INICIAL — UNION Edison2020 + Optimar (excluye docs cancelados/anulados)
+    // PASO A: SALDO INICIAL — UNION Edison2020 + Optimar.
+    // El Kárdex enseña lo que tiene el kárdex del SIC (dirección, 02/12/2026): no mira el estado de ningún documento ni
+    // saca movimientos. Hasta ese día había aquí un paso que cruzaba cada movimiento con su factura, recepción,
+    // devolución, despacho o transacción para sacar los anulados. No sacaba nada: esperaba estados que el SIC no usa
+    // ('C', 'N', 'Anulado', 'Cancelado'; el SIC escribe «Anulada» y «Cancelada») y a las ventas ni las cruzaba. Medido
+    // sobre toda la historia (planificacion/kardex/medir_filtro_estado.py): 0 renglones sacados, 0 repetidos.
+    // NO volver a ponerlo «arreglado»: escondería movimientos que el SIC sí tiene, y el Kárdex dejaría de cuadrar.
     const qSaldo =
       "WITH MovimientosBase AS ( " +
         "SELECT d.Cantidad, d.ClaseMovimientoID, m.DocumentoID " +
@@ -413,32 +419,10 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
         "WHERE d.ArticuloID = '" + skuSafe + "' AND d.AlmacenID = " + sucSafe + " " +
         "AND d.MODIFICADO < CONVERT(DATETIME, '" + fIni + " 00:00:00', 120) " +
         "AND m.DocumentoID IS NOT NULL " +
-      "), " +
-      "MovimientosConEstado AS ( " +
-        "SELECT mb.Cantidad, mb.ClaseMovimientoID, " +
-        "COALESCE(" +
-          "CASE WHEN mb.ClaseMovimientoID = 6 THEN f.Estado END, " +
-          "CASE WHEN mb.ClaseMovimientoID = 2 THEN r.Estado END, " +
-          "CASE WHEN mb.ClaseMovimientoID = 3 THEN dev.Estado END, " +
-          "CASE WHEN mb.ClaseMovimientoID IN (5, 10) THEN dsp.Estado END, " +
-          "CASE WHEN mb.ClaseMovimientoID = 1 THEN trx.Estado END, " +
-          "'V') AS EstadoDocumento " +
-        // El documento se compara convirtiendo la REFERENCIA a numero, no la clave a texto:
-        // CAST(clave AS VARCHAR) anulaba el indice de las cinco tablas (claves int) y la
-        // consulta recorria facturas, recepciones, devoluciones, despachos y transacciones
-        // enteras: mas de 110 s y el HTTP 524 de Cloudflare del 09/10/2026; asi, 1 s.
-        // TRY_CAST deja NULL la referencia que no es numero, igual que antes: no cruza y queda 'V'.
-        "FROM MovimientosBase mb " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TvenFacturas f WITH (NOLOCK) ON TRY_CAST(mb.DocumentoID AS bigint) = f.FacturaID AND mb.ClaseMovimientoID = 6 " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TsupRecepcionMercancias r WITH (NOLOCK) ON TRY_CAST(mb.DocumentoID AS bigint) = r.RecepcionID AND mb.ClaseMovimientoID = 2 " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TvenDevoluciones dev WITH (NOLOCK) ON TRY_CAST(mb.DocumentoID AS bigint) = dev.DevolucionID AND mb.ClaseMovimientoID = 3 " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TinvDespachoMercancias dsp WITH (NOLOCK) ON TRY_CAST(mb.DocumentoID AS bigint) = dsp.DespachoID AND mb.ClaseMovimientoID IN (5, 10) " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TinvTransacciones trx WITH (NOLOCK) ON TRY_CAST(mb.DocumentoID AS bigint) = trx.TransaccionID AND mb.ClaseMovimientoID = 1 " +
       ") " +
       "SELECT SUM(CASE WHEN cm.Accion = 'Entrada' THEN u.Cantidad ELSE (u.Cantidad * -1) END) AS SaldoInicial " +
-      "FROM MovimientosConEstado u " +
-      "JOIN " + config.dbDpe + ".dbo.TinvClaseMovimientos cm WITH (NOLOCK) ON u.ClaseMovimientoID = cm.ClaseMovimientoID " +
-      "WHERE u.EstadoDocumento NOT IN ('C', 'N', 'Anulado', 'Cancelado')";
+      "FROM MovimientosBase u " +
+      "JOIN " + config.dbDpe + ".dbo.TinvClaseMovimientos cm WITH (NOLOCK) ON u.ClaseMovimientoID = cm.ClaseMovimientoID";
 
     const rowsSaldo = ejecutarConsultaSQL_(qSaldo);
     let saldoInicial = 0;
@@ -471,23 +455,6 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
         "AND d.MODIFICADO >= CONVERT(DATETIME, '" + fIni + " 00:00:00', 120) " +
         "AND d.MODIFICADO <= CONVERT(DATETIME, '" + fFin + " 23:59:59', 120) " +
         "AND m.DocumentoID IS NOT NULL " +
-      "), " +
-      "MovimientosConEstado AS ( " +
-        "SELECT mb.*, " +
-        "COALESCE(" +
-          "CASE WHEN mb.ClaseMovimientoID = 6 THEN f.Estado END, " +
-          "CASE WHEN mb.ClaseMovimientoID = 2 THEN r.Estado END, " +
-          "CASE WHEN mb.ClaseMovimientoID = 3 THEN dev.Estado END, " +
-          "CASE WHEN mb.ClaseMovimientoID IN (5,10,13,27,28,29,30) THEN dsp.Estado END, " +
-          "CASE WHEN mb.ClaseMovimientoID = 1 THEN trx.Estado END, " +
-          "'V') AS EstadoDocumento " +
-        // Misma regla que en el saldo: la referencia a numero, la clave intacta (ver arriba).
-        "FROM MovimientosBase mb " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TvenFacturas f WITH (NOLOCK) ON TRY_CAST(mb.Referencia AS bigint) = f.FacturaID AND mb.ClaseMovimientoID = 6 " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TsupRecepcionMercancias r WITH (NOLOCK) ON TRY_CAST(mb.Referencia AS bigint) = r.RecepcionID AND mb.ClaseMovimientoID = 2 " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TvenDevoluciones dev WITH (NOLOCK) ON TRY_CAST(mb.Referencia AS bigint) = dev.DevolucionID AND mb.ClaseMovimientoID = 3 " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TinvDespachoMercancias dsp WITH (NOLOCK) ON TRY_CAST(mb.Referencia AS bigint) = dsp.DespachoID AND mb.ClaseMovimientoID IN (5,10,13,27,28,29,30) " +
-        "LEFT JOIN " + config.dbDpe + ".dbo.TinvTransacciones trx WITH (NOLOCK) ON TRY_CAST(mb.Referencia AS bigint) = trx.TransaccionID AND mb.ClaseMovimientoID = 1 " +
       ") " +
       "SELECT u.MovimientoID, CONVERT(varchar(19), u.MODIFICADO, 120) AS Fecha, cm.ClaseMovimientoID, " +
         "cm.Nombre AS TipoMovimiento, cm.Accion AS Accion, " +
@@ -527,7 +494,7 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
           ") THEN 'RECIBIDO' ELSE 'PENDIENTE' END " +
         "ELSE 'N/A' END AS AuditTraslado " +
 
-      "FROM MovimientosConEstado u " +
+      "FROM MovimientosBase u " +
       "LEFT JOIN " + config.dbDpe + ".dbo.TinvClaseMovimientos cm WITH (NOLOCK) ON u.ClaseMovimientoID = cm.ClaseMovimientoID " +
       // El cruce de la venta con su factura (01/12/2026). El movimiento de una venta lleva por documento la sucursal
       // (3 cifras) seguida del número de factura. Hasta ese día se comparaba con el «DocumentoID» de la factura, que es
@@ -537,7 +504,6 @@ function getReporteKardex_(sku, sucursal, fechaInicio, fechaFin) {
       "LEFT JOIN (" + fx.sql + ") vd " +
         "ON u.ClaseMovimientoID = 6 AND vd.Emp = u.Emp AND vd.SucursalID = u.SucDoc " +
         "AND vd.FacturaID = TRY_CAST(SUBSTRING(CAST(u.Referencia AS varchar(40)), LEN(CAST(u.SucDoc AS varchar(10))) + 1, 40) AS int) " +
-      "WHERE u.EstadoDocumento NOT IN ('C', 'N', 'Anulado', 'Cancelado') " +
       "ORDER BY u.MovimientoID ASC";
 
     const rowsMovs = ejecutarConsultaSQL_(qMovs);
