@@ -1149,7 +1149,8 @@ function autopruebaVencerPRB3() {
 // Al cargarse este archivo (en cada ejecución) el envío de correo queda detrás de una puerta:
 //   - en el clon, un aviso no sale: se anota en WMS_Auditoria (acción «correo_no_enviado»): el asunto, y para quién, con
 //     el número de usuario de cada dirección (las personas van por su número) o la dirección tapada si no es de un usuario;
-//   - el código de acceso que una persona pide para entrar no es un aviso: ese sí sale;
+//   - el código de acceso que una persona pide para entrar sale SOLO si va a la dirección de quien prueba (la propiedad
+//     ACCESO_CORREO_PRUEBA). A cualquier otra dirección no sale y se anota como los avisos (dirección, 02/12/2026);
 //   - fuera del clon (si este archivo viajara por error al original), el correo sale como siempre.
 
 var CORREO_CLON_ACCION = 'correo_no_enviado';
@@ -1180,12 +1181,25 @@ function _correoClonLeer_(args) {
   return { para: para, asunto: String(o.subject == null ? '' : o.subject) };
 }
 
+/**
+ * ¿Ese correo sale de verdad? Fuera del clon, siempre. En el clon, solo el código de acceso que va, entero, a la dirección
+ * de quien prueba. Dirección, 02/12/2026: «sale solo si va a la dirección de quien prueba. Si fuera a cualquier otra
+ * dirección, no sale y se anota como los avisos.»
+ */
+function _correoClonSale_(esClon, delAcceso, para, deQuienPrueba) {
+  if (!esClon) return true;
+  var prueba = String(deQuienPrueba == null ? '' : deQuienPrueba).trim().toLowerCase();
+  return delAcceso === true && prueba !== '' && Array.isArray(para) && para.length === 1 && para[0] === prueba;
+}
+
 function _correoClonPuerta_(real, args) {
-  var esClon = false, pila = '';
+  var esClon = false, pila = '', prueba = '';
   try { esClon = _autopruebaEsElClon_(); } catch (e) { esClon = false; }
+  if (!esClon) return real.apply(MailApp, args);
   try { pila = String(new Error().stack || ''); } catch (e1) { pila = ''; }
-  if (!esClon || _correoClonEsDelAcceso_(pila)) return real.apply(MailApp, args);
-  var m = _correoClonLeer_(args);
+  var m = _correoClonLeer_(args), delAcceso = _correoClonEsDelAcceso_(pila);
+  if (delAcceso) { try { prueba = String(PropertiesService.getScriptProperties().getProperty('ACCESO_CORREO_PRUEBA') || ''); } catch (e3) { prueba = ''; } }
+  if (_correoClonSale_(true, delAcceso, m.para, prueba)) return real.apply(MailApp, args);
   _CORREO_CLON_.anotados.push({ para: m.para.length, asunto: m.asunto });
   try { _correoClonAnotar_(m); } catch (e2) { /* que no se pueda anotar no es motivo para mandarlo */ }
   return undefined;

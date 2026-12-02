@@ -864,9 +864,31 @@ test('el correo del clon: un aviso no sale y queda anotado; fuera del clon sale 
   w.c._conCandado_ = () => { throw new Error('Otra persona está guardando. Intenta de nuevo.'); };
   w.gas.correr("MailApp.sendEmail({ to: 'admin@prueba.test', subject: 'x' })");
   assert.deepStrictEqual(w.gas.correos, []);
-  // El código para entrar no es un aviso: se reconoce porque lo manda el acceso (el archivo Auth).
+  // El código para entrar se reconoce porque lo manda el acceso (el archivo Auth).
   assert.deepStrictEqual(['Error\n    at accesoPedirCodigo (Auth:776:13)\n    at x (Code:1:1)', 'Error\n    at Object.accesoPedirCodigo (Auth.js:776:13)'].map((p) => w.c._correoClonEsDelAcceso_(p)), [true, true]);
   assert.deepStrictEqual(['Error\n    at _notificar_ (Controller_Notificaciones:46:5)', 'Error\n    at x (Authorizer.js:3:1)', ''].map((p) => w.c._correoClonEsDelAcceso_(p)), [false, false, false]);
+  // Dirección, 02/12/2026: «sale solo si va a la dirección de quien prueba. Si fuera a cualquier otra dirección, no sale
+  // y se anota como los avisos.» La dirección de quien prueba es la propiedad ACCESO_CORREO_PRUEBA.
+  const sale = (esClon, delAcceso, para, prueba) => w.c._correoClonSale_(esClon, delAcceso, para, prueba);
+  assert.deepStrictEqual([sale(true, true, ['quien@prueba.test'], ' Quien@Prueba.test '), sale(true, true, ['otro@prueba.test'], 'quien@prueba.test'), sale(true, true, ['quien@prueba.test'], ''),
+    sale(true, true, ['quien@prueba.test', 'otro@prueba.test'], 'quien@prueba.test'), sale(true, false, ['quien@prueba.test'], 'quien@prueba.test'), sale(true, true, [], 'quien@prueba.test')],
+    [true, false, false, false, false, false], 'solo el código de acceso que va, entero, a la dirección de quien prueba');
+  assert.deepStrictEqual([sale(false, false, ['a@b.test'], ''), sale(false, true, ['a@b.test'], '')], [true, true], 'fuera del clon, siempre');
+  // Por la puerta de verdad, con un correo mandado desde el archivo del acceso.
+  const v = clon();
+  require('node:vm').runInContext('function __codigoDeAcceso(o) { MailApp.sendEmail(o); }', v.gas.ctx, { filename: 'Auth.js' });
+  v.c.__codigoDeAcceso({ to: 'almacen101@prueba.test', subject: 'Tu código para entrar al WMS', body: 'x' });
+  assert.deepStrictEqual(v.gas.correos, [], 'sin dirección de quien prueba, el código de una persona no sale');
+  assert.deepStrictEqual(v.auditoria().filter((f) => f[2] === 'correo_no_enviado').map((f) => [f[7], f[8]]), [['Tu código para entrar al WMS', 'u7']], 'y se anota como los avisos');
+  v.gas.props.set('ACCESO_CORREO_PRUEBA', 'quien@prueba.test');
+  v.c.__codigoDeAcceso({ to: 'almacen101@prueba.test', subject: 'Tu código para entrar al WMS', body: 'x' });
+  assert.deepStrictEqual(v.gas.correos, [], 'a otra dirección que no es la de quien prueba, tampoco');
+  v.c.__codigoDeAcceso({ to: 'quien@prueba.test', subject: '[prueba · usuario 7] Tu código para entrar al WMS', body: 'x' });
+  assert.deepStrictEqual(v.gas.correos.map((c) => c.to), ['quien@prueba.test'], 'a la dirección de quien prueba, sí sale');
+  assert.strictEqual(v.auditoria().filter((f) => f[2] === 'correo_no_enviado').length, 2, 'el que salió no se anota');
+  // Un aviso que no viene del acceso no sale ni a la dirección de quien prueba.
+  v.gas.correr("MailApp.sendEmail({ to: 'quien@prueba.test', subject: '[WMS] Aviso' })");
+  assert.strictEqual(v.gas.correos.length, 1);
   // En un libro que no es el del clon (si el archivo viajara por error al original), el correo sale como siempre.
   const o = clon({ libro: 'el-libro-del-wms-original' });
   o.gas.correr("MailApp.sendEmail({ to: 'admin@prueba.test', subject: '[WMS] Aviso de verdad' })");
