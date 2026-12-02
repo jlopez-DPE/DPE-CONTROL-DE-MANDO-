@@ -207,7 +207,7 @@ La dirección, ese día: «Antes, revisa uno por uno los 4 de DPE: si la salida 
 anulada, ese no es caso.» Se revisaron las 4 de DPE y, con el mismo cuidado, la de Optimar
 (`revisar_anuladas_dpe.py`, directo a la base, de día, con freno; la consulta más lenta, 1.3 s).
 
-**Ninguna de las 5 es caso.**
+**Ninguna de las 5 es caso.** Pero la otra mitad de la regla sí encuentra 3 (más abajo).
 
 | | Qué colgaba de su número | Qué es de verdad | ¿Caso? |
 |---|---|---|---|
@@ -228,7 +228,29 @@ anulada, ese no es caso.» Se revisaron las 4 de DPE y, con el mismo cuidado, la
   qué factura son (`FacturaID` + `SucursalIDfactura`), y su entrada cuelga del número de la devolución.
 - Una anulada es caso cuando su salida sigue en el kárdex **y las devoluciones hechas contra ella no la cubren,** o cuando
   una devolución hecha contra ella metió mercancía y la anulada no tiene salida.
-- **Con esa definición, hoy abre 0 casos** en 400 días (70 anuladas entre las dos empresas).
+- **Con el criterio de la dirección** («si la salida existe con la factura que reemplazó a la anulada, ese no es caso»):
+  la que la reemplazó se busca como otra factura «Completa» del mismo cliente, de esa sucursal, entre un día antes de
+  la anulada y un día después de la devolución, cuya salida en el kárdex cubra lo devuelto.
+
+### La otra mitad: devoluciones hechas contra una factura anulada
+
+La lista de las 5 salió de buscar por el número de la factura. Una devolución hecha contra una anulada cuelga del número
+de la devolución: esa lista no la ve. Buscadas aparte, en 400 días (70 anuladas entre las dos empresas):
+
+| | DPE | Optimar |
+|---|---|---|
+| Devoluciones hechas contra una factura anulada | 9 (todas de la sucursal 203) | 1 |
+| La anulada tiene su salida, y la devolución la cubre | 0 | 1 |
+| La anulada no tiene salida, pero existe con otra factura «Completa» del mismo cliente | 6 | — |
+| **La anulada no tiene salida y ninguna otra factura del mismo cliente la cubre** | **3** (2.5 unidades) | 0 |
+
+- **Esas 3 serían los primeros casos de la regla:** anuladas el 29/10, el 17/11 y el 03/12/2025; sus devoluciones, de 2 a
+  5 días después; 1, 0.5 y 1 unidades. En las tres la devolución metió mercancía al kárdex y de la anulada no cuelga nada.
+- En una de las 3, ninguna factura de esa sucursal sacó ese producto en esos días. En las otras dos sí hay salidas de ese
+  producto, pero de otros clientes: no se puede decir que sean la que la reemplazó.
+- **En DPE ninguna de las 66 anuladas tiene movimiento con su número:** al anular, el SIC no deja la salida. La devolución
+  contra una anulada mete entonces mercancía que con ese documento no consta que saliera.
+- No sé cómo anula el SIC por dentro: esto es lo que se ve en sus tablas. Los documentos van en el caso.
 
 ## En el clon desde la versión 142 (01/12/2026, 8:08 p. m.)
 

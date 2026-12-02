@@ -16,6 +16,10 @@ Para cada una se mira, con lo que el SIC guarda:
      renglones son los de la entrada, y si la factura que devuelve tiene su salida en el kardex;
   e. aparte: si el cliente tiene otra factura «Completa» en los 7 dias siguientes con alguno de esos productos.
 
+Y la otra mitad de la regla, que la lista de arriba no ve: las devoluciones hechas CONTRA una factura anulada (cuelgan del
+numero de la devolucion). Para cada una: lo que metio al kardex, y si la salida de esos productos existe con otra factura
+«Completa» del MISMO cliente, entre un dia antes de la anulada y un dia despues de la devolucion (la que la reemplazo).
+
 SOLO LECTURA contra el SIC, directo a la base (src/sic.py), de dia y con freno de 20 s por consulta (direccion, 02/12).
 POR LA SALIDA NO VA NINGUN DOCUMENTO, CLIENTE NI PRODUCTO: las facturas salen como F1, F2…; los productos se cuentan.
 («Los documentos van en el caso, no por chat.»)
@@ -119,6 +123,33 @@ def devueltas(B, suc, fac):
                 a = str(m["Art"]).strip()
                 metieron[a] = metieron.get(a, 0.0) + float(m["Cant"] or 0)
     return devs, dicen, metieron
+
+
+def salida_con_otra(B, suc, fac, cliente, d1, d2, entro):
+    """¿Otra factura «Completa» del MISMO cliente, de esa sucursal y de esos dias, cuya salida en el kardex cubre lo devuelto?
+    Se parte del kardex (las salidas de venta de esos productos) y no del cliente: un cliente de mostrador tiene cientos de
+    facturas al dia. Devuelve (documentos con salida de esos productos, los que cubren todo, los del mismo cliente)."""
+    lista = ", ".join("'%s'" % a.replace("'", "") for a in entro)
+    filas = consultar("""
+        SELECT m.Documento AS Doc, d.ArticuloID AS Art, SUM(d.Cantidad) AS Cant
+        FROM {b}.dbo.TinvMovimientosDetalle d WITH (NOLOCK)
+        JOIN {b}.dbo.TinvMovimientos m WITH (NOLOCK) ON m.MovimientoID = d.MovimientoID
+        WHERE d.ArticuloID IN ({l}) AND d.ClaseMovimientoID = 6 AND m.SucursalID = {s} AND d.MODIFICADO >= '{d1}' AND d.MODIFICADO < '{d2}'
+        GROUP BY m.Documento, d.ArticuloID""".format(b=B, l=lista, s=suc, d1=d1.strftime("%Y%m%d"), d2=d2.strftime("%Y%m%d")), B)
+    por_doc = {}
+    for r in filas:
+        por_doc.setdefault(int(r["Doc"]), {})[str(r["Art"]).strip()] = float(r["Cant"] or 0)
+    cubren = [doc for doc, x in por_doc.items() if all(x.get(a, 0.0) + 0.0001 >= c for a, c in entro.items())]
+    suyas = 0
+    for doc in cubren[:80]:
+        f2 = str(doc)[len(str(suc)):]
+        if not f2.isdigit() or int(f2) == fac:
+            continue
+        fx = consultar("SELECT RTRIM(f.Estado) AS Estado, f.ClienteID AS Cli FROM {b}.dbo.TvenFacturas f WITH (NOLOCK) "
+                       "WHERE f.FacturaID = {f} AND f.SucursalID = {s}".format(b=B, f=int(f2), s=suc), B)
+        if fx and fx[0]["Estado"] == "Completa" and str(fx[0]["Cli"]).strip() == str(cliente).strip():
+            suyas += 1
+    return len(por_doc), len(cubren), suyas
 
 
 def revisar(B, desde):
@@ -228,8 +259,40 @@ def revisar(B, desde):
         else:
             sin_saber += 1
             print("   → SIN ACLARAR")
+    # La otra mitad de la regla: una devolucion hecha CONTRA una anulada (cuelga del numero de la devolucion, asi que la
+    # lista de arriba no la ve) que metio mercancia sin que la anulada tenga su salida.
+    contra = consultar("""
+        SELECT v.SucursalID AS Suc, v.DevolucionID AS Dev, v.Fecha AS FDev, f.SucursalID AS SucFac, f.FacturaID AS Fac, f.Fecha AS FFac, f.ClienteID AS Cli
+        FROM {b}.dbo.TvenDevoluciones v WITH (NOLOCK)
+        JOIN {b}.dbo.TvenFacturas f WITH (NOLOCK) ON f.FacturaID = v.FacturaID AND f.SucursalID = v.SucursalIDfactura
+        WHERE f.Fecha >= '{d}' AND f.Estado <> 'Completa'
+        ORDER BY f.Fecha""".format(b=B, d=desde), B)
+    total = consultar("SELECT COUNT(*) AS N FROM {b}.dbo.TvenFacturas f WITH (NOLOCK) WHERE f.Fecha >= '{d}' AND f.Estado <> 'Completa'".format(b=B, d=desde), B)
+    print("\n== La otra mitad: devoluciones hechas contra una factura que no esta «Completa»")
+    print("   facturas que no estan «Completa»: %d · devoluciones hechas contra alguna de ellas: %d" % (int(total[0]["N"]), len(contra)))
+    cubiertas, con_otra, candidatas, u_candidatas = 0, 0, 0, 0.0
+    for i, v in enumerate(contra, 1):
+        suc, fac = int(v["SucFac"]), int(v["Fac"])
+        entro = renglones([m for m in kardex_de(B, int(v["Suc"]), int(v["Dev"])) if int(m["Clase"]) == 7])
+        salio = renglones([m for m in kardex_de(B, suc, fac) if int(m["Clase"]) == 6])
+        cabecera = "   D%d · sucursal %d · anulada el %s · devolucion el %s · metio al kardex %s" % (i, suc, dia(v["FFac"]), dia(v["FDev"]), cuenta(entro))
+        if not entro or all(salio.get(a, 0.0) + 0.0001 >= c for a, c in entro.items()):
+            cubiertas += 1
+            print(cabecera + " → NO ES CASO: %s" % ("no metio nada" if not entro else "la anulada tiene su salida, y la cubre"))
+            continue
+        docs, cubren, suyas = salida_con_otra(B, suc, fac, v["Cli"], v["FFac"] - dt.timedelta(days=1), v["FDev"] + dt.timedelta(days=2), entro)
+        if suyas:
+            con_otra += 1
+            print(cabecera + " → NO ES CASO: la salida existe con otra factura «Completa» del mismo cliente (%d)" % suyas)
+        else:
+            candidatas += 1
+            u_candidatas += sum(entro.values())
+            print(cabecera + " → SERIA CASO: la anulada no tiene salida, y ninguna otra factura del mismo cliente la cubre "
+                             "(facturas de otros clientes con salida de esos productos en esos dias: %d; que cubren lo devuelto: %d)" % (docs, cubren))
     print("\n   la consulta mas lenta: %.1f s (el freno corta a los %d s)" % (lenta, FRENO_S))
-    print("\nRESUMEN: %d revisadas · no son caso %d · son caso %d · sin aclarar %d" % (len(anuladas), no_es, si_es, sin_saber))
+    print("\nRESUMEN: por su numero, %d revisadas · no son caso %d · son caso %d · sin aclarar %d" % (len(anuladas), no_es, si_es, sin_saber))
+    print("         devoluciones contra una anulada: %d · cubiertas por la salida de la anulada %d · por otra factura del mismo cliente %d · SERIAN CASO %d (%s unidades)" % (
+        len(contra), cubiertas, con_otra, candidatas, ("%.2f" % u_candidatas).rstrip("0").rstrip(".")))
     return 0
 
 
