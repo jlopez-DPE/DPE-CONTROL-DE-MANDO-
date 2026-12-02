@@ -52,17 +52,22 @@ def de_la_base(cur, p):
         ("perdida_casos", vivo + " AND c.naturaleza = 'perdida'", []),
         ("por_cerrar_casos", vivo + " AND c.naturaleza = 'vigilar'", []),
         ("espera_casos", "c.aislado_por IS NOT NULL", []),
+        ("rezago_perdida_casos", vivo + " AND c.naturaleza = 'perdida' AND " + es_rezago, args_rezago),
+        ("rezago_por_cerrar_casos", vivo + " AND c.naturaleza = 'vigilar' AND " + es_rezago, args_rezago),
     ]
-    sumas = [("perdida_rd", vivo + " AND c.naturaleza = 'perdida'"), ("por_cerrar_rd", vivo + " AND c.naturaleza = 'vigilar'"),
-             ("espera_rd", "c.aislado_por IS NOT NULL")]
+    sumas = [("perdida_rd", vivo + " AND c.naturaleza = 'perdida'", []), ("por_cerrar_rd", vivo + " AND c.naturaleza = 'vigilar'", []),
+             ("espera_rd", "c.aislado_por IS NOT NULL", []),
+             ("rezago_perdida_rd", vivo + " AND c.naturaleza = 'perdida' AND " + es_rezago, args_rezago),        # 02/12/2026: el rezago
+             ("rezago_por_cerrar_rd", vivo + " AND c.naturaleza = 'vigilar' AND " + es_rezago, args_rezago)]     # con su dinero
     edificio = "CASE WHEN c.almacen_id IN (101, 102) THEN '101' WHEN c.almacen_id = 202 THEN '202' WHEN c.almacen_id = 203 THEN '203' ELSE 'sin' END"
     sql = "SELECT " + edificio + " AS edificio"
     args = []
     for nombre, cond, a in columnas:
         sql += ", SUM(CASE WHEN " + cond + " THEN 1 ELSE 0 END) AS " + nombre
         args += a
-    for nombre, cond in sumas:
+    for nombre, cond, a in sumas:
         sql += ", SUM(CASE WHEN " + cond + " THEN CAST(c.rd_en_riesgo AS float) ELSE 0 END) AS " + nombre
+        args += a
     sql += " FROM aud.vw_caso c GROUP BY " + edificio
     claves = [c[0] for c in columnas] + [s[0] for s in sumas]
     out = {e: dict.fromkeys(claves, 0) for e in EDIFICIOS + ["sin"]}
@@ -109,6 +114,16 @@ def del_archivo(datos):
     con_tabla = (datos.get("responsables") or {}).get("estado") == "ok"
     out["sin_dueno"] = sum(1 for c in vivos if not c.get("dueno")) if con_tabla else None
     return out
+
+
+def dinero_del_rezago(fila, portada, z, base):
+    """El dinero del rezago de una portada (Coordinador y Directiva, desde el 02/12/2026) contra la base: los tres edificios,
+    sin lo que no tiene almacén, igual que la cuenta del rezago. Un WMS que todavía no lo trae sale «NO»."""
+    tres = {k: sum(base[e][k] for e in EDIFICIOS) for k in ("rezago_perdida_rd", "rezago_perdida_casos", "rezago_por_cerrar_rd", "rezago_por_cerrar_casos")}
+    fila(portada, "Rezago: pérdida RD$", z.get("perdida_rd"), tres["rezago_perdida_rd"], "base", 0.5)
+    fila(portada, "Rezago: pérdida, casos", z.get("perdida_casos"), tres["rezago_perdida_casos"], "base")
+    fila(portada, "Rezago: por cerrar RD$", z.get("por_cerrar_rd"), tres["rezago_por_cerrar_rd"], "base", 0.5)
+    fila(portada, "Rezago: por cerrar, casos", z.get("por_cerrar_casos"), tres["rezago_por_cerrar_casos"], "base")
 
 
 def cotejar(cifras, base, archivo, linea):
@@ -172,6 +187,7 @@ def cotejar(cifras, base, archivo, linea):
     fila("4 · Coordinador", "Rezago crítico", c["rezago"]["criticos"], tres["rezago_criticos"], "base")
     fila("4 · Coordinador", "Tanda del rezago: total / ya cerrados", "%d / %d" % (c["rezago"]["tanda"], c["rezago"]["cerrados"]),
          "%d / %d" % (tres["tanda_total"], tres["tanda_cerrados"]), "base")
+    dinero_del_rezago(fila, "4 · Coordinador", c["rezago"], base)
     for g in c["grupos"]:
         e = g["edificio"]
         fila("4 · Coordinador", "Vencidos del " + NOMBRE[e], g["vencidos"], base[e]["vencidos_dia"], "base")
@@ -213,6 +229,7 @@ def cotejar(cifras, base, archivo, linea):
     fila("6 · Directiva", "Rezago crítico", d["rezago"]["criticos"], suma["rezago_criticos"], "base")
     fila("6 · Directiva", "Tanda del rezago: total / ya cerrados", "%d / %d" % (d["rezago"]["tanda"], d["rezago"]["cerrados"]),
          "%d / %d" % (suma["tanda_total"], suma["tanda_cerrados"]), "base")
+    dinero_del_rezago(fila, "6 · Directiva", d["rezago"], base)
     for s in d["sucursales"]:
         e = s["edificio"]
         fila("6 · Directiva", "Pérdida abierta del " + NOMBRE[e] + " RD$", s["perdida_rd"], base[e]["perdida_rd"], "base", 0.5)

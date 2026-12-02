@@ -80,7 +80,7 @@ var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'V
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
 // lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
-var MANDO_CACHE_SAL = 'p2';        // p2 (02/12/2026): «Repartir» lleva los dueños de cada celda
+var MANDO_CACHE_SAL = 'p3';        // p3 (02/12/2026): el rezago del Coordinador y de la Directiva lleva su dinero
 var MANDO_CACHE_SEG = 21600;
 var MANDO_CACHE_MAX = 80000;       // la caché no guarda textos de más de 100 KB: una portada más grande se arma cada vez
 var MANDO_INDICADORES = [['abiertos', 'Casos abiertos'], ['criticos', 'Críticos'], ['vencidos', 'Vencidos'], ['criticos_vencidos', 'Críticos vencidos, sin el rezago'],
@@ -526,14 +526,28 @@ function _mandoMovimiento_(mv, edificios) {
 /**
  * El rezago de uno o varios edificios, aparte de lo del día a día: cuántos casos, cuántos críticos y cómo va su tanda
  * (tanda = los que había el día del arranque; cerrados = los de esa tanda que ya se cerraron; los dos en 0 si no hay tanda).
+ * `casos` (solo lo pasan las portadas que llevan montos: Coordinador y Directiva): además, su dinero, con la pérdida y lo
+ * que está por cerrar por separado (dirección, 02/12/2026: «el rezago sale con su monto, aparte de lo del día»). Se suma
+ * de los casos de esos mismos edificios, sin lo que espera política: los mismos que cuenta `total`.
  */
-function _mandoRezago_(D, edificios) {
+function _mandoRezago_(D, edificios, casos) {
   var r = { total: 0, criticos: 0, tanda: 0, cerrados: 0 };
   edificios.forEach(function (ed) {
     var k = D.kpi[ed] || {};
     r.total += Number(k.rezago) || 0; r.criticos += Number(k.rezago_criticos) || 0;
     r.tanda += Number(k.tanda_total) || 0; r.cerrados += Number(k.tanda_cerrados) || 0;
   });
+  if (casos) {
+    var per = 0, cer = 0;
+    r.perdida_casos = 0; r.por_cerrar_casos = 0;
+    casos.forEach(function (c) {
+      if (!c.rezago || c.en_espera_de || edificios.indexOf(c.edificio) < 0) return;
+      if (c.naturaleza === 'perdida') { per += Number(c.monto) || 0; r.perdida_casos++; }
+      else if (c.naturaleza === 'por_cerrar') { cer += Number(c.monto) || 0; r.por_cerrar_casos++; }
+    });
+    r.perdida_rd = Math.round(per * 100) / 100;
+    r.por_cerrar_rd = Math.round(cer * 100) / 100;
+  }
   return r;
 }
 function _mandoMetaEdificio_(D, ed) {
@@ -583,7 +597,7 @@ function _mandoPortadaCoordinador_(D, edificios, casos) {
     return { edificio: ed, vencidos: venc.length, criticos_vencidos: k.criticos_vencidos || 0, rezago: k.rezago || 0, rezago_criticos: k.rezago_criticos || 0,
       casos: venc.map(function (c) { return _mandoCasoLista_(c, true); }) };
   });
-  return { grupos: grupos, cuenta: total, rezago: _mandoRezago_(D, edificios),
+  return { grupos: grupos, cuenta: total, rezago: _mandoRezago_(D, edificios, casos),
     lineaBase: { fecha: lb.fecha || '', repetidos: (lb.total || {}).repetidos, repiten: (lb.repiten || []).slice(0, 5), senales: lb.senales || [] } };
 }
 
@@ -616,7 +630,7 @@ function _mandoPortadaDirectiva_(D, edificios, casos) {
     decisiones: _mandoEspera_(casos, D.estado.fecha, true),
     sucursales: sucursales,
     cuenta: { criticos_vencidos: criticos },
-    rezago: _mandoRezago_(D, edificios),
+    rezago: _mandoRezago_(D, edificios, casos),
     metas: lb.metas || {},
     faltantes: (lb.faltantes || []).slice(0, 5), top20_pct: tot.top20_pct, meses: lb.meses || []
   };

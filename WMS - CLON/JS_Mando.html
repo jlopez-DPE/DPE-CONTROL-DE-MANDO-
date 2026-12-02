@@ -143,8 +143,17 @@ const VistaMando = (function () {
     if (!z.tanda) return criticos + 'La tanda todavía no arranca: se arma el día del arranque.';
     return criticos + 'Avance de la tanda: ' + (Number(z.cerrados) === 1 ? '1 resuelto' : entero(z.cerrados) + ' resueltos') + ' de ' + entero(z.tanda) + ' (' + pct(z.cerrados * 100 / z.tanda) + ').';
   }
+  /**
+   * El dinero del rezago, con la pérdida y lo que está por cerrar por separado. Solo llega a las portadas que llevan
+   * montos (Coordinador y Directiva); si no llegó, no se dice nada.
+   */
+  function dineroRezago(z) {
+    if (!z || z.perdida_rd === undefined || z.por_cerrar_rd === undefined) return '';
+    return 'pérdida ' + rdCorto(z.perdida_rd) + ' en ' + plural(z.perdida_casos, 'caso', 'casos') +
+      ' y por cerrar ' + rdCorto(z.por_cerrar_rd) + ' en ' + plural(z.por_cerrar_casos, 'caso', 'casos') + '.';
+  }
   /** Lo mismo en pocas letras, para debajo de una cifra. */
-  const tandaCorta = (z) => (z && z.tanda ? 'tanda: ' + entero(z.cerrados) + ' de ' + entero(z.tanda) + ' resueltos' : 'aparte · la tanda no ha arrancado');
+  const tandaCorta =(z) => (z && z.tanda ? 'tanda: ' + entero(z.cerrados) + ' de ' + entero(z.tanda) + ' resueltos' : 'aparte · la tanda no ha arrancado');
   /** La caja del rezago de un almacén o una sucursal (la del Encargado lleva además el botón de su pila). */
   function cajaRezago(z, boton, dentro) {
     return '<section class="md-caja punteada pad"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px">' +
@@ -198,7 +207,9 @@ const VistaMando = (function () {
       '<div class="md-dos"><div class="md-col-a">' + (grupos || '<section class="md-caja pad md-mut">Tu usuario no tiene almacenes.</section>') +
         (R.rezago && R.rezago.total ? '<section class="md-caja punteada pad"><h3 style="font-size:16px">El rezago, aparte <span class="md-num md-mut">' + entero(R.rezago.total) + '</span></h3>' +
           '<p class="md-mut" style="font-size:14px;margin:4px 0 0">No cuenta en los vencidos ni en los críticos vencidos. Se reparte en una sola tanda, con plazo propio.</p>' +
-          '<p class="md-num" style="font-size:14px;margin:6px 0 0;color:var(--s700)">' + esc(tanda(R.rezago)) + '</p></section>' : '') +
+          '<p class="md-num" style="font-size:14px;margin:6px 0 0;color:var(--s700)">' + esc(tanda(R.rezago)) + '</p>' +
+          (dineroRezago(R.rezago) ? '<p class="md-num" style="font-size:14px;margin:6px 0 0;color:var(--s700)">Su dinero: ' + esc(dineroRezago(R.rezago)) + '</p>' : '') +
+          '</section>' : '') +
         llega('coordinador') + '</div><aside class="md-col-b">' +
         caja('Los que más se repiten', '', '', (lb.repiten || []).map((r) => '<div class="md-fila simple" style="padding:10px 20px"><span style="font-size:14px;min-width:0">' + esc(r.articulo) +
           '</span><b class="md-num">' + entero(r.veces) + '</b></div>').join(''),
@@ -278,7 +289,8 @@ const VistaMando = (function () {
           '<tr class="pie md-num"><th scope="row">Meta</th>' + td(0, '≤ ' + mt.merma + ' %') + td(1, '—') + td(2, '—') + td(3, pct(mt.exactitud)) + td(4, pct(mt.tolerancia)) + td(5, entero(mt.criticos_vencidos)) +
           td(6, pct(mt.con_responsable)) + td(7, '—') + '</tr></tbody></table></div>' +
           '<div class="md-fila md-mut md-num" style="font-size:14px">Críticos vencidos: ' + entero((R.cuenta || {}).criticos_vencidos) + ', sin contar el rezago. El rezago va aparte: ' +
-          plural((R.rezago || {}).total, 'caso', 'casos') + '. ' + esc(tanda(R.rezago)) + '</div>',
+          plural((R.rezago || {}).total, 'caso', 'casos') + '. ' + esc(tanda(R.rezago)) +
+          (dineroRezago(R.rezago) && (R.rezago || {}).total ? ' De los montos de arriba, es rezago: ' + esc(dineroRezago(R.rezago)) : '') + '</div>',
           { sub: 'Conteos: línea base fija al ' + d.fecha + '. Casos y dinero: cierre de hoy' }) +
         llega('directiva') +
       '</div><aside class="md-col-b" style="flex-basis:340px">' +

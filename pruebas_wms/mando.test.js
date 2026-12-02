@@ -44,6 +44,8 @@ const CASOS = [
   caso('Xc202-esp2', '202', 'Logística', { horas: 800, vence_en: -28, naturaleza: 'por_cerrar', monto: 100, en_espera_de: 'Compras del 202 sin recepción en el WMS', detectado: '2026-10-20 10:00', regla: 'R04' }),
   caso('z-sin', 'sin', 'Inventario', { vencido: true, rezago: true, vence_en: -20, horas: 650, naturaleza: 'por_cerrar', monto: MONTOS[6] }),
 ];
+/** El dinero del rezago de CASOS en las portadas que lo llevan: a203-rez es pérdida; a203-rez2 es «otro»; z-sin no tiene almacén. */
+const REZAGO_RD = { perdida_rd: MONTOS[8], perdida_casos: 1, por_cerrar_rd: 0, por_cerrar_casos: 0 };
 function kpiDe(casos, cerrados) {
   const vivos = casos.filter((c) => !c.en_espera_de), espera = casos.filter((c) => c.en_espera_de), suma = (l) => Math.round(l.reduce((s, c) => s + c.monto, 0) * 100) / 100;
   const per = vivos.filter((c) => c.naturaleza === 'perdida'), cer = vivos.filter((c) => c.naturaleza === 'por_cerrar');
@@ -418,7 +420,8 @@ test('con el token de otro almacén no llegan casos ajenos', () => {
   const nada = w.portada('t32', 'encargado', '203');
   assert.deepStrictEqual([nada.ok, nada.portada, nada.sinEdificio, nada.edificios, nada.casos], [true, 'encargado', true, [], undefined], 'un nivel 3 sin almacenes no ve casos: la portada le dice que pida su almacén');
   const coordSin = w.portada('t42');
-  assert.deepStrictEqual([coordSin.grupos, coordSin.cuenta, coordSin.rezago], [[], { vencidos: 0, criticos_vencidos: 0, rezago: 0 }, { total: 0, criticos: 0, tanda: 0, cerrados: 0 }],
+  assert.deepStrictEqual([coordSin.grupos, coordSin.cuenta, coordSin.rezago], [[], { vencidos: 0, criticos_vencidos: 0, rezago: 0 },
+    { total: 0, criticos: 0, tanda: 0, cerrados: 0, perdida_rd: 0, perdida_casos: 0, por_cerrar_rd: 0, por_cerrar_casos: 0 }],
     'y un Coordinador sin almacenes, tampoco');
   assert.ok(!/[abcz]\d{3}-|c202|z-sin/.test(JSON.stringify([nada, coordSin])), 'ni un caso');
 });
@@ -457,7 +460,7 @@ test('del nivel 4 en adelante sí llegan los montos, con la pérdida y lo que es
   const w = wms();
   const coord = w.portada('t40');
   assert.deepStrictEqual(coord.cuenta, { vencidos: 3, criticos_vencidos: 2, rezago: 2 }, 'vencidos del día a día; los críticos vencidos NO cuentan el rezago; el caso sin almacén no es de nadie');
-  assert.deepStrictEqual(coord.rezago, { total: 2, criticos: 1, tanda: 0, cerrados: 0 }, 'el rezago va aparte, con sus críticos');
+  assert.deepStrictEqual(coord.rezago, Object.assign({ total: 2, criticos: 1, tanda: 0, cerrados: 0 }, REZAGO_RD), 'el rezago va aparte, con sus críticos y su dinero');
   assert.deepStrictEqual(coord.grupos.map((g) => [g.edificio, g.vencidos, g.criticos_vencidos, g.rezago, g.rezago_criticos]), [['101', 1, 1, 0, 0], ['202', 1, 1, 0, 0], ['203', 1, 0, 2, 1]]);
   assert.deepStrictEqual(coord.grupos.find((g) => g.edificio === '101').casos.map((c) => [c.id, c.monto, c.naturaleza]), [['b101-venc', MONTOS[1], 'por_cerrar']]);
   assert.deepStrictEqual([coord.lineaBase.fecha, coord.lineaBase.repetidos, coord.lineaBase.repiten.length, coord.lineaBase.senales.length], ['23/11/2026', 89, 5, 4]);
@@ -476,9 +479,32 @@ test('del nivel 4 en adelante sí llegan los montos, con la pérdida y lo que es
   assert.deepStrictEqual(dir.decisiones.map((d) => [d.casos, d.rd]), [[2, Math.round((MONTOS[4] + 100) * 100) / 100]], 'las compras del 202 son una sola decisión');
   assert.deepStrictEqual(dir.sucursales.map((s) => [s.edificio, s.merma_pct, s.exactitud, s.tolerancia, s.criticos_vencidos, s.rezago]),
     [['101', 0.22, 91.8, 58.1, 1, 0], ['202', -6.31, 92.9, 45.1, 1, 0], ['203', -7.91, 81.1, 46.9, 0, 2]], 'por sucursal: los críticos vencidos sin el rezago, y el rezago en su columna');
-  assert.deepStrictEqual([dir.cuenta, dir.rezago], [{ criticos_vencidos: 2 }, { total: 2, criticos: 1, tanda: 0, cerrados: 0 }]);
+  assert.deepStrictEqual([dir.cuenta, dir.rezago], [{ criticos_vencidos: 2 }, Object.assign({ total: 2, criticos: 1, tanda: 0, cerrados: 0 }, REZAGO_RD)]);
   assert.deepStrictEqual([dir.faltantes.length, dir.faltantes[0].rd, dir.faltantes[0].lineas, dir.meses.length, dir.meses[2], dir.top20_pct], [5, -566390, 8, 12, { mes: '2026-02', rd: -1195326 }, 65]);
   assert.deepStrictEqual(dir.metas, LINEA_BASE.metas);
+});
+
+test('el rezago llega con su dinero al Coordinador y a la Directiva (pérdida y por cerrar por separado); al Encargado de Almacén, no', () => {
+  // Dirección, 02/12/2026: «En las portadas de la Directiva y del Coordinador, el rezago sale con su monto, aparte de lo del día».
+  const mas = [
+    caso('b101-rez', '101', 'Logística', { vencido: true, rezago: true, vence_en: -15, horas: 500, naturaleza: 'por_cerrar', monto: 4321.09 }),
+    caso('Xb101-rez', '101', 'Logística', { vencido: true, rezago: true, vence_en: -40, horas: 900, naturaleza: 'perdida', monto: 777.77, en_espera_de: 'Una política de prueba' }),
+  ];
+  const w = wms({ cargado: false });
+  w.dejar(archivo(T0 - 10 * MIN, { casos: CASOS.concat(mas) }));
+  w.cargar();
+  const dinero = (z) => [z.total, z.perdida_rd, z.perdida_casos, z.por_cerrar_rd, z.por_cerrar_casos];
+  assert.deepStrictEqual(dinero(w.portada('t40').rezago), [3, MONTOS[8], 1, 4321.09, 1],
+    'Coordinador de todo: la pérdida del 203 y lo por cerrar del 101; lo que espera política no cuenta, y el caso «otro» no es dinero');
+  assert.deepStrictEqual(dinero(w.portada('t41').rezago), [2, MONTOS[8], 1, 0, 0], 'Coordinador de la 202 y el 203: solo lo de sus almacenes');
+  assert.deepStrictEqual(dinero(w.portada('t60').rezago), [3, MONTOS[8], 1, 4321.09, 1],
+    'Directiva: las tres sucursales; el caso sin almacén queda fuera, igual que en la cuenta del rezago');
+  const enc = w.portada('t31');
+  assert.strictEqual(enc.rezago.total, 1, 'el Encargado del 101 sí ve que tiene rezago');
+  sinDinero(enc, 'el rezago del Encargado de Almacén');
+  assert.ok(JSON.stringify(enc).indexOf('4321') < 0 && JSON.stringify(enc).indexOf('777') < 0, 'ni el dinero de su rezago');
+  // La Sucursal, todavía no: la dirección decide si va en las cinco portadas (informe del 02/12/2026, 4:25 p. m.).
+  assert.strictEqual(w.portada('t1', 'sucursal', '101').rezago.perdida_rd, undefined);
 });
 
 test('Repartir: el cuadro área × edificio, el rezago por celda y cómo se mueven los casos', () => {
@@ -501,8 +527,8 @@ test('con fecha de arranque en el cierre, cada portada trae el avance de la tand
   w.cargar();
   assert.deepStrictEqual(w.portada('t30').rezago, { total: 2, criticos: 1, tanda: 5, cerrados: 3, areas: [['Inventario', 1], ['Sistemas', 1]] }, 'Encargado del 203: quedan 2 de 5');
   assert.deepStrictEqual(w.portada('t50').rezago, { total: 0, criticos: 0, tanda: 4, cerrados: 4 }, 'Sucursal 202: la tanda entera resuelta');
-  assert.deepStrictEqual(w.portada('t41').rezago, { total: 2, criticos: 1, tanda: 9, cerrados: 7 }, 'Coordinador de la 202 y el 203: la suma de sus dos almacenes');
-  assert.deepStrictEqual(w.portada('t60').rezago, { total: 2, criticos: 1, tanda: 9, cerrados: 7 }, 'Directiva: las tres sucursales');
+  assert.deepStrictEqual(w.portada('t41').rezago, Object.assign({ total: 2, criticos: 1, tanda: 9, cerrados: 7 }, REZAGO_RD), 'Coordinador de la 202 y el 203: la suma de sus dos almacenes');
+  assert.deepStrictEqual(w.portada('t60').rezago, Object.assign({ total: 2, criticos: 1, tanda: 9, cerrados: 7 }, REZAGO_RD), 'Directiva: las tres sucursales');
   assert.deepStrictEqual(w.portada('t1', 'repartir').tanda, { total: 11, cerrados: 8, criticos: 1 }, 'Repartir: todo, con lo que no tiene almacén');
   assert.deepStrictEqual([w.portada('t40').cuenta.criticos_vencidos, w.portada('t30').meta.criticos_vencidos], [2, [0, 0]], 'y la tanda no cambia los críticos vencidos');
   sinDinero(w.portada('t30'), 'el rezago y su tanda no traen dinero');
