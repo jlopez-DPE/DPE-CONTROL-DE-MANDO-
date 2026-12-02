@@ -343,8 +343,9 @@ test('sin token válido, ninguna función mando* devuelve nada', () => {
   const w = wms();
   const publicas = Object.keys(w.gas.ctx).filter((k) => /^mando/.test(k) && typeof w.gas.ctx[k] === 'function');
   // M2, bloque 1 (02/12/2026): dos puertas más, las de «Quién responde». Esas piden la sesión con _sesion_ y, sin ella, lanzan.
-  const PUERTAS = ['mandoTablaGuardar', 'mandoTablas'];
-  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoPortada'].concat(PUERTAS), 'las cinco funciones públicas del Centro de mando');
+  // M2, bloque 2 (02/12/2026): una más, la del buzón (mandoAccion), igual.
+  const PUERTAS = ['mandoAccion', 'mandoTablaGuardar', 'mandoTablas'];
+  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoPortada'].concat(PUERTAS).sort(), 'las seis funciones públicas del Centro de mando');
   const privadas = Object.keys(w.gas.ctx).filter((k) => /^_mando/.test(k) && typeof w.gas.ctx[k] === 'function');
   assert.ok(privadas.length > 20 && privadas.every((k) => /_$/.test(k)), 'todo lo demás termina en «_»: no se puede llamar desde el navegador');
   for (const tok of [undefined, null, '', 'nada', 't999', 't71', {}, 0]) {
@@ -1062,4 +1063,128 @@ test('la portada con 300 casos se arma rápido', () => {
   for (const [tok, vista] of [['t30'], ['t40'], ['t50'], ['t60'], ['t1', 'repartir']]) assert.strictEqual(w.portada(tok, vista).ok, true);
   const ms = Date.now() - t;
   assert.ok(ms < 1500, 'las cinco portadas con 300 casos: ' + ms + ' ms en esta PC (dos llamadas cada una)');
+});
+
+// ── M2 «Actuar», bloque 2 · El buzón (02/12/2026) ───────────────────────────
+//
+// Qué cuidan:
+//   - la puerta mandoAccion: sin sesión no contesta; sin portada, no tiene permiso; nada se escribe;
+//   - quién y cuándo los pone el servidor (nunca la página); cada acción deja su fila en WMS_Auditoria;
+//   - lo que no se puede leer no se guarda (acción que no existe, falta un dato, documento con letras, caso ajeno o viejo);
+//   - el archivo que el reloj le deja al cierre (mando_buzon.json): solo con acciones nuevas, con el origen del servidor;
+//   - el contrato con el cierre: los nombres de las acciones, sus datos y el archivo son los que lee cierre_semanal.
+
+const accion = (w, tok, caso, acc, datos) => w.c('mandoAccion', tok, { caso, accion: acc, datos });
+const buzonDe = (w) => { const h = w.gas.hojas.get('WMS_Mando_Buzon'); return h ? h.v.slice(1).map((f) => Array.from(f).map(String)) : []; };
+const archivoBuzon = (w) => { const f = w.carpeta.archivos().find((x) => x.getName() === 'mando_buzon.json' && !x.isTrashed()); return f ? JSON.parse(f.getBlob().getDataAsString()) : null; };
+
+test('el buzón: sin sesión la puerta no contesta; sin portada no hay permiso; y nada se escribe', () => {
+  const w = wms();
+  const d = { caso: 'a203-hoy', accion: 'ajustar', datos: {} };
+  for (const tok of [undefined, null, '', 'nada', 't999', 't71']) assert.throws(() => w.gas.ctx.mandoAccion(tok, d), SIN_SESION, 'con el token ' + JSON.stringify(tok));
+  // Los niveles 1 y 2, alguien sin nivel y el 5 (rol ADMIN sin ser el 1 ni el 2, y sin nivel): no tienen portada.
+  for (const tok of ['t10', 't20', 't70', 't5']) assert.throws(() => w.gas.ctx.mandoAccion(tok, d), SIN_PERMISO, 'como ' + tok);
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Mando_Buzon'), w.gas.hojas.get('WMS_Auditoria'), w.gas.props.get('MANDO_BUZON')], [undefined, undefined, undefined],
+    'ni la hoja del buzón, ni una fila de auditoría, ni nada pendiente de salir');
+});
+
+test('el buzón: lo que no se puede leer no se guarda, y dice por qué', () => {
+  const w = wms();
+  const no = (tok, caso, acc, datos) => { const r = accion(w, tok, caso, acc, datos); assert.strictEqual(r.ok, false, JSON.stringify([tok, caso, acc, datos])); return r.error; };
+  assert.strictEqual(no('t30', 'a203-hoy', 'borrar', {}), 'No conozco esa acción.');
+  assert.strictEqual(no('t30', 'a203-hoy', 'constructor', {}), 'No conozco esa acción.', 'una palabra de JavaScript no es una acción');
+  assert.strictEqual(no('t30', '', 'ajustar', {}), 'Falta el caso.');
+  assert.strictEqual(no('t30', { id: 'a203-hoy' }, 'ajustar', {}), 'Falta el caso.', 'el caso es un texto, no un objeto');
+  assert.strictEqual(no('t30', 'a203-hoy', 'recontar', {}), 'Falta a quién se le pide el recuento.');
+  assert.strictEqual(no('t30', 'a203-hoy', 'recontar', { persona: { id: '20' } }), 'Falta a quién se le pide el recuento.');
+  assert.strictEqual(no('t30', 'a203-hoy', 'justificar', { causa: '   ' }), 'Falta la causa.');
+  assert.strictEqual(no('t30', 'a203-hoy', 'devolver', { motivo: 'x'.repeat(301) }), 'Demasiado largo: hasta 300 letras.');
+  assert.strictEqual(no('t30', 'a203-hoy', 'ajustado_sic', { documento: '12A' }), 'El documento del SIC es un número, sin letras ni espacios.');
+  assert.strictEqual(no('t30', 'a203-hoy', 'ajustado_sic', {}), 'Falta el número del documento del SIC.');
+  assert.match(no('t30', 'no-existe', 'ajustar', {}), /ya no está en la última revisión/);
+  assert.strictEqual(no('t30', 'c202-dia', 'ajustar', {}), 'Ese caso no es de tus almacenes.', 'el Encargado del 203 con un caso del 202');
+  assert.strictEqual(no('t50', 'a203-hoy', 'ajustar', {}), 'Ese caso no es de tus almacenes.', 'la Sucursal del 202 con un caso del 203');
+  for (const d of [undefined, null, 'texto', 7, []]) assert.strictEqual(w.c('mandoAccion', 't30', d).ok, false, 'con ' + JSON.stringify(d));
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Mando_Buzon'), w.gas.props.get('MANDO_BUZON')], [undefined, undefined], 'nada se escribió');
+});
+
+test('el buzón: quién y cuándo los pone el servidor; cada acción deja su fila en el buzón y en WMS_Auditoria', () => {
+  const w = wms();
+  // La página manda además un usuario y una hora: no cuentan. Y un dato que esa acción no lleva: no se guarda.
+  const r = w.c('mandoAccion', 't30', { caso: 'a203-hoy', accion: 'recontar', usuario: '1', ts: '2020-01-01 00:00:00', datos: { persona: ' a6 ', causa: 'no va', documento: '9' } });
+  assert.deepStrictEqual([r.ok, typeof r.id, /próxima vuelta/.test(r.texto)], [true, 'string', true]);
+  w.ahora += MIN;
+  assert.strictEqual(accion(w, 't30', 'a203-hoy', 'ajustado_sic', { documento: ' 20201234 ' }).ok, true);
+  w.ahora += MIN;
+  assert.strictEqual(accion(w, 't60', 'a203-venc', 'investigar', {}).ok, true, 'la Directiva (nivel 6) actúa sobre cualquier almacén');
+  w.ahora += MIN;
+  assert.strictEqual(accion(w, 't1', 'Xc202-esp', 'justificar', { causa: 'Política', texto: 'Lo decide la Directiva\nesta semana' }).ok, true,
+    'el Admin, sobre cualquier caso: si puede o no, lo decide el cierre');
+  const filas = buzonDe(w);
+  assert.deepStrictEqual(filas.map((f) => f.slice(1)), [
+    ['2026-11-25 11:00:00', '30', 'a203-hoy', 'recontar', '{"persona":"A6"}'],
+    ['2026-11-25 11:01:00', '30', 'a203-hoy', 'ajustado_sic', '{"documento":"20201234"}'],
+    ['2026-11-25 11:02:00', '60', 'a203-venc', 'investigar', '{}'],
+    ['2026-11-25 11:03:00', '1', 'Xc202-esp', 'justificar', '{"causa":"Política","texto":"Lo decide la Directiva esta semana"}'],
+  ], 'la hora de aquí, como texto; el usuario de la sesión; los datos limpios');
+  assert.strictEqual(filas[0][0], r.id);
+  assert.strictEqual(new Set(filas.map((f) => f[0])).size, 4, 'cada acción con su número');
+  assert.deepStrictEqual(w.gas.hojas.get('WMS_Mando_Buzon').v[0], ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos']);
+  const aud = w.gas.hojas.get('WMS_Auditoria').v.slice(1).map((f) => [String(f[1]), f[2], f[5], String(f[7]), String(f[9])]);
+  assert.deepStrictEqual(aud, filas.map((f) => [f[2], 'mando_accion', f[4], f[0], f[3]]), 'una fila de auditoría por acción: quién, qué, el número y el caso');
+  assert.strictEqual(JSON.parse(w.gas.props.get('MANDO_BUZON')).pendiente, 4);
+});
+
+test('el buzón: el reloj le deja al cierre mando_buzon.json solo cuando hay acciones nuevas, con el origen del servidor', () => {
+  const w = wms();
+  assert.deepStrictEqual(w.gas.ctx._mandoBuzonSacar_(false).nuevo, false, 'sin acciones no sale nada');
+  assert.strictEqual(archivoBuzon(w), null);
+  accion(w, 't30', 'a203-hoy', 'recontar', { persona: '20' });
+  w.ahora += MIN;
+  accion(w, 't40', 'c202-venc', 'aprobar', {});
+  const sale = w.gas.ctx._mandoBuzonSacar_(false);
+  assert.deepStrictEqual([sale.ok, sale.nuevo, sale.filas], [true, true, 2]);
+  const a = archivoBuzon(w);
+  assert.deepStrictEqual([a.formato, a.origen, a.generado, a.filas.length], [1, 'prueba', '2026-11-25 11:01:00', 2]);
+  assert.deepStrictEqual(a.filas[0], { id: a.filas[0].id, ts: '2026-11-25 11:00:00', usuario: '30', caso: 'a203-hoy', accion: 'recontar', datos: { persona: '20' } });
+  assert.deepStrictEqual(a.filas[1].datos, {}, 'una acción sin datos sale con un objeto vacío');
+  assert.strictEqual(w.gas.ctx._mandoBuzonSacar_(false).nuevo, false, 'sin nada nuevo no vuelve a salir');
+  // «Cargar ahora» hace lo mismo que el reloj.
+  w.ahora += MIN;
+  accion(w, 't30', 'a203-hoy', 'ajustar', {});
+  assert.match(w.c('mandoAdmin', 't1', 'cargar').texto, /Las acciones del buzón salieron para el cierre\./);
+  assert.strictEqual(archivoBuzon(w).filas.length, 3);
+  assert.strictEqual(w.carpeta.archivos().filter((f) => f.getName() === 'mando_buzon.json' && !f.isTrashed()).length, 1, 'escribe sobre el mismo archivo');
+  // El origen lo pone el servidor: «original» solo donde la propiedad lo dice.
+  w.gas.props.set('MANDO_ORIGEN', 'original');
+  w.gas.ctx._mandoBuzonSacar_(true);
+  assert.strictEqual(archivoBuzon(w).origen, 'original');
+  // Lo de más de 14 días ya no sale (el cierre ya lo tomó); una fecha que alguien volvió fecha en la hoja se sigue leyendo.
+  w.gas.hojas.get('WMS_Mando_Buzon').v[3][1] = w.gas.correr('new Date(' + w.ahora + ')');     // una fecha del mismo Apps Script, como la de la hoja
+  w.ahora += 14 * 24 * 60 * MIN - 30 * 1000;       // el corte cae a las 11:01:30 de hace 14 días: quedan fuera las de las 11:00 y las 11:01
+  w.gas.ctx._mandoBuzonSacar_(true);
+  assert.deepStrictEqual(archivoBuzon(w).filas.map((f) => f.accion), ['ajustar']);
+  assert.strictEqual(archivoBuzon(w).filas[0].ts, '2026-11-25 11:02:00');
+});
+
+test('el buzón: el contrato con el cierre (acciones, datos, archivo y la hoja declarada) es el mismo de los dos lados', () => {
+  const w = wms();
+  const py = (f) => fs.readFileSync(path.resolve(__dirname, '..', 'cierre_semanal', f), 'utf8');
+  const m2 = py('m2.py'), buzon = py('m2_buzon.py'), extraer = py('extraer_wms.py');
+  const lista = (re, texto) => ((re.exec(texto) || [])[1] || '').split(',').map((x) => x.trim().replace(/["']/g, '')).filter(Boolean);
+  const A = w.gas.ctx.MANDO_ACCIONES;
+  assert.deepStrictEqual(Object.keys(A).sort(), lista(/^ACCIONES = \(([^)]*)\)/m, m2).sort(), 'las acciones del WMS son las del motor del cierre');
+  const lee = new Set(Array.from(m2.matchAll(/datos\.get\("(\w+)"\)/g), (m) => m[1]));
+  const manda = new Set(Object.keys(A).flatMap((k) => (A[k].pide || []).concat(A[k].puede || [])));
+  lee.forEach((k) => assert.ok(manda.has(k), 'el cierre lee el dato «' + k + '» y el WMS no lo manda'));
+  Object.keys(A).forEach((k) => (A[k].pide || []).forEach((p) => assert.ok(lee.has(p), 'el WMS pide «' + p + '» para ' + k + ' y el cierre no lo lee')));
+  assert.strictEqual((/^ARCHIVO_BUZON = "([^"]+)"$/m.exec(buzon) || [])[1], w.gas.ctx.MANDO_BUZON_ARCHIVO);
+  assert.strictEqual(Number((/^FORMATO_BUZON = (\d+)$/m.exec(buzon) || [])[1]), w.gas.ctx.MANDO_BUZON_FORMATO);
+  assert.deepStrictEqual(lista(/^ORIGENES = \(([^)]*)\)/m, buzon), ['prueba', 'original']);
+  accion(w, 't30', 'a203-hoy', 'recontar', { persona: '20' });
+  w.gas.ctx._mandoBuzonSacar_(true);
+  const fila = archivoBuzon(w).filas[0];
+  Array.from(buzon.matchAll(/f\.get\("(\w+)"\)/g), (m) => m[1]).forEach((k) => assert.ok(k in fila, 'el cierre lee «' + k + '» de cada fila y el WMS no lo manda'));
+  assert.strictEqual(w.gas.ctx._expoEntra_('WMS_Mando_Buzon'), true, 'el buzón viaja en la copia de la noche: es su respaldo');
+  assert.ok(lista(/^IGNORAR = \{([^}]*)\}/m, extraer).indexOf('WMS_Mando_Buzon') >= 0, 'y el cierre la tiene declarada: una hoja que no conoce tumba la carga');
 });

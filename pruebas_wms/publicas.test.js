@@ -90,7 +90,9 @@ test('toda función pública está clasificada: si aparece una nueva, esta prueb
   // 127 desde el 02/12/2026 (M2, bloque 1, con el plan aprobado por la dirección el 01/12): las dos puertas de «Quién
   // responde» (mandoTablas y mandoTablaGuardar: piden sesión, solo contestan al Admin y van en la lista del envoltorio) y
   // clonResponsablesDePrueba, solo del clon y solo desde el menú del libro.
-  assert.ok(PUBLICAS.length <= 127, 'el número de públicas no crece: son ' + PUBLICAS.length);
+  // 128 desde el 02/12/2026 por la tarde (M2, bloque 2, mismo plan): mandoAccion, la puerta del buzón (pide sesión, contesta a
+  // los niveles 3 a 6 y al Admin, y va en la lista del envoltorio).
+  assert.ok(PUBLICAS.length <= 128, 'el número de públicas no crece: son ' + PUBLICAS.length);
 });
 
 test('la lista del envoltorio, cruzada con el servidor: toda puerta con _sesion_ está en la lista', () => {

@@ -57,6 +57,12 @@
  *   El reloj que carga lo publicado le deja además al cierre, en la misma carpeta, las tres hojas (mando_wms.json) cuando
  *   cambiaron: con ellas el cierre le pone a cada caso su dueño, su seguimiento y su nivel, y vuelven en centro_mando.json.
  *
+ * M2 «ACTUAR», BLOQUE 2: EL BUZÓN (02/12/2026)
+ *
+ *   mandoAccion (al final de este archivo): una acción sobre un caso queda en WMS_Mando_Buzon con quién y cuándo los pone
+ *   el servidor. El mismo reloj deja mando_buzon.json para el cierre, que decide si entra (cierre_semanal/m2.py). Sin
+ *   botones todavía: las pantallas son el bloque 4.
+ *
  * LAS FUNCIONES QUE TERMINAN EN «_» NO SE PUEDEN LLAMAR DESDE EL NAVEGADOR.
  * ============================================================================
  */
@@ -389,6 +395,8 @@ function mandoCargarPublicacion(e) {
   var texto = _mandoCargar_().texto;
   // M2, bloque 1: si la tabla de responsables cambió, el mismo reloj le deja al cierre el archivo con las tres hojas.
   try { _mandoWmsSacar_(false); } catch (err2) { /* queda pendiente: sale en la vuelta siguiente */ }
+  // M2, bloque 2: y las acciones nuevas del buzón (mando_buzon.json), si las hay.
+  try { _mandoBuzonSacar_(false); } catch (err3) { /* queda pendiente: sale en la vuelta siguiente */ }
   return texto;
 }
 
@@ -827,6 +835,9 @@ function mandoAdmin(token, accion, confirma) {
       var sale = _mandoWmsSacar_(false);
       if (sale.nuevo) texto += ' La tabla de responsables salió para el cierre.';
       else if (!sale.ok) texto += ' La tabla de responsables no pudo salir para el cierre: ' + sale.texto;
+      var buzon = _mandoBuzonSacar_(false);
+      if (buzon.nuevo) texto += ' Las acciones del buzón salieron para el cierre.';
+      else if (!buzon.ok) texto += ' Las acciones del buzón no pudieron salir para el cierre: ' + buzon.texto;
     }
     else if (accion === 'quitar') {
       // Dirección, 01/12/2026: «"Quitar el reloj": se queda. Solo Admin, con confirmación y su fila en WMS_Auditoria.»
@@ -1268,4 +1279,160 @@ function mandoTablaGuardar(token, d) {
   var todo = _mandoTablasTodo_();
   todo.guardado = !r.igual;
   return todo;
+}
+
+// ══ M2 «Actuar», bloque 2 · El buzón (02/12/2026) ═════════════════════════════════════════════════════════════════════════
+//
+// Plan: planificacion/centro-de-mando/m2-plan.md. Decisión 1 de la dirección del 01/12/2026: «Buzón: WMS_Mando_Buzon, como
+// propones. El archivo a Drive no sale con cada acción: lo saca cada 5 minutos el disparador que ya carga lo publicado, si
+// hay filas nuevas. Misma carpeta y mismo acceso que centro_mando.json.»
+//
+// QUÉ HACE AQUÍ
+//   mandoAccion (puerta): alguien hace algo sobre un caso (recontar, justificar, firmar…). Queda UNA fila en WMS_Mando_Buzon
+//   con quién (el de la sesión, nunca el que diga la página), cuándo (la hora de aquí, como texto) y qué. Aquí NO se decide
+//   si entra: lo decide el cierre (cierre_semanal/m2.py), que sabe quién contó la línea, quién firma y si el documento del
+//   SIC cuadra. Aquí solo se revisa que se pueda leer y que el caso sea de los almacenes de esa persona.
+//   El reloj de 5 minutos deja mando_buzon.json (las acciones de los últimos 14 días) cuando hay alguna nueva. El cierre toma
+//   cada una una sola vez (por origen y número; cierre_semanal/m2_buzon.py) y contesta en centro_mando.json.
+//   El origen («prueba» u «original») lo pone este servidor (_mandoOrigen_), no la página.
+//
+// LOS BOTONES NO ESTÁN TODAVÍA: las pantallas son el bloque 4.
+
+var MANDO_HOJA_BUZON = 'WMS_Mando_Buzon';
+var MANDO_BUZON_COLS = ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos'];
+var MANDO_BUZON_ARCHIVO = 'mando_buzon.json';     // lo lee cierre_semanal/m2_buzon.py (ARCHIVO_BUZON)
+var MANDO_BUZON_FORMATO = 1;
+var MANDO_PROP_BUZON = 'MANDO_BUZON';             // {pendiente, enviado, enviado_ms, falla}, como MANDO_WMS
+var MANDO_BUZON_DIAS = 14;                        // las acciones de cuántos días salen en el archivo
+var MANDO_BUZON_LEER = 3000;                      // los últimos renglones de la hoja que se leen para el archivo
+// Lo que lleva cada acción: `pide` (sin eso no se guarda) y `puede` (si viene, se guarda). Lo demás que mande la página, no.
+// Los nombres son los de cierre_semanal/m2.py (ACCIONES), y los datos, los que lee m2.decidir.
+var MANDO_ACCIONES = {
+  recontar: { pide: ['persona'] }, justificar: { pide: ['causa'], puede: ['texto'] }, aprobar: {}, ajustar: {}, visto_bueno: {}, firmar: {},
+  devolver: { pide: ['motivo'] }, ajustado_sic: { pide: ['documento'] }, investigar: {}, causa_encontrada: { pide: ['causa'], puede: ['texto'] },
+  perdida_confirmada: {}
+};
+var MANDO_DATO_LARGO = { persona: 20, causa: 120, texto: 300, motivo: 300, documento: 15 };
+var MANDO_DATO_FALTA = { persona: 'Falta a quién se le pide el recuento.', causa: 'Falta la causa.', motivo: 'Falta el motivo.',
+  documento: 'Falta el número del documento del SIC.' };
+
+/** Lo que salió hacia el cierre por una propiedad (MANDO_BUZON): {pendiente, enviado, enviado_ms, falla}. */
+function _mandoSalidaEstado_(prop) {
+  var e = null;
+  try { e = JSON.parse(PropertiesService.getScriptProperties().getProperty(prop) || 'null'); } catch (err) { e = null; }
+  e = (e && typeof e === 'object') ? e : {};
+  return { pendiente: Number(e.pendiente) || 0, enviado: Number(e.enviado) || 0, enviado_ms: Number(e.enviado_ms) || 0, falla: String(e.falla || '') };
+}
+function _mandoSalidaGuardar_(prop, e) { PropertiesService.getScriptProperties().setProperty(prop, JSON.stringify(e)); }
+/** Anota que hay una acción nueva por salir. Va DENTRO del candado, junto a la fila. */
+function _mandoBuzonPendiente_() { var e = _mandoSalidaEstado_(MANDO_PROP_BUZON); e.pendiente++; _mandoSalidaGuardar_(MANDO_PROP_BUZON, e); }
+
+/** La hoja del buzón, con sus columnas. Si no existe, nace aquí. */
+function _mandoBuzonHoja_() {
+  var ss = getWmsSheet_(), h = ss.getSheetByName(MANDO_HOJA_BUZON);
+  if (!h) { h = ss.insertSheet(MANDO_HOJA_BUZON); try { h.setFrozenRows(1); } catch (e) {} }
+  if (h.getLastRow() < 1) h.getRange(1, 1, 1, MANDO_BUZON_COLS.length).setValues([MANDO_BUZON_COLS.slice()]);
+  return h;
+}
+
+/**
+ * Revisa lo que llega del navegador: {caso, accion, datos}. Devuelve {caso, accion, datos} ya limpio, o {error}. Función
+ * pura: no lee hojas ni decide si esa persona puede hacerlo (eso lo decide el cierre, con lo que sabe de cada caso).
+ */
+function _mandoAccionValidar_(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { error: 'No llegó la acción.' };
+  var accion = String(d.accion == null ? '' : d.accion).trim();
+  var def = Object.prototype.hasOwnProperty.call(MANDO_ACCIONES, accion) ? MANDO_ACCIONES[accion] : null;
+  if (!def) return { error: 'No conozco esa acción.' };
+  var caso = typeof d.caso === 'string' || typeof d.caso === 'number' ? String(d.caso).trim() : '';
+  if (!caso) return { error: 'Falta el caso.' };
+  if (caso.length > 200) return { error: 'Ese caso no existe.' };
+  var vino = (d.datos && typeof d.datos === 'object' && !Array.isArray(d.datos)) ? d.datos : {}, datos = {};
+  var pide = def.pide || [], campos = pide.concat(def.puede || []);
+  for (var i = 0; i < campos.length; i++) {
+    var k = campos[i], x = vino[k];
+    var v = (typeof x === 'string' || typeof x === 'number') ? String(x).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim() : '';
+    if (k === 'persona') v = _mandoId_(v);
+    if (v.length > MANDO_DATO_LARGO[k]) return { error: 'Demasiado largo: hasta ' + MANDO_DATO_LARGO[k] + ' letras.' };
+    if (k === 'documento' && v && !/^\d+$/.test(v)) return { error: 'El documento del SIC es un número, sin letras ni espacios.' };
+    if (v) datos[k] = v;
+    else if (pide.indexOf(k) >= 0) return { error: MANDO_DATO_FALTA[k] };
+  }
+  return { caso: caso, accion: accion, datos: datos };
+}
+
+/**
+ * PUERTA. Una acción sobre un caso: d = {caso, accion, datos: {persona, causa, texto, motivo, documento}}. Para quien tiene
+ * portada (niveles 3 a 6, o el Admin), sobre un caso de la última revisión cargada y de sus almacenes (el nivel 6 y el
+ * Admin, de todos). Devuelve {ok: true, id, texto} o {ok: false, error}. Sin sesión, «Tu sesión venció»; sin portada, «No
+ * tienes permiso». Deja su fila en WMS_Mando_Buzon y otra en WMS_Auditoria.
+ */
+function mandoAccion(token, d) {
+  var s = _sesion_(token), admin = _mandoEsAdmin_(s), nivel = Number(s.nivel) || 0;
+  if (!admin && !(nivel >= 3 && nivel <= 6)) throw new Error(SESION_SIN_PERMISO);
+  var v = _mandoAccionValidar_(d);
+  if (v.error) return { ok: false, error: v.error };
+  var c = null, casos = _mandoLeerCasos_();
+  for (var i = 0; i < casos.length && !c; i++) if (casos[i].id === v.caso) c = casos[i];
+  if (!c) return { ok: false, error: 'Ese caso ya no está en la última revisión: puede que ya se haya cerrado.' };
+  if (!admin && nivel !== 6 && _mandoEdificios_(s.almacenes).indexOf(c.edificio) < 0) return { ok: false, error: 'Ese caso no es de tus almacenes.' };
+  var ahora = _accesoAhora_(), fecha = Utilities.formatDate(new Date(ahora), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+  var r = _conCandado_(function () {
+    var h = _mandoBuzonHoja_(), id = String(ahora) + '-' + h.getLastRow();      // dentro del candado: dos acciones nunca tienen el mismo
+    h.appendRow([_mandoT_(id), _mandoT_(fecha), _mandoT_(s.id), _mandoT_(v.caso), _mandoT_(v.accion), _mandoT_(JSON.stringify(v.datos))]);
+    _auditar_(s, 'mando_accion', { campo: v.accion, casoId: v.caso, despues: id });
+    _mandoBuzonPendiente_();
+    return { success: true, id: id };
+  });
+  if (!r || r.ocupado) return { ok: false, error: (r && r.msg) || CANDADO_OCUPADO };
+  return { ok: true, id: r.id, texto: 'Recibido. El cierre lo revisa en su próxima vuelta: la respuesta llega en menos de 40 minutos.' };
+}
+
+/** Las acciones de los últimos MANDO_BUZON_DIAS días, como las lee el cierre: [{id, ts, usuario, caso, accion, datos}]. */
+function _mandoBuzonFilas_(ahora) {
+  var h = getWmsSheet_().getSheetByName(MANDO_HOJA_BUZON), out = [];
+  if (!h || h.getLastRow() < 2) return out;
+  var ancho = Math.max(h.getLastColumn(), 1), enc = h.getRange(1, 1, 1, ancho).getValues()[0].map(function (x) { return String(x).trim(); });
+  var n = Math.min(h.getLastRow() - 1, MANDO_BUZON_LEER), v = h.getRange(h.getLastRow() - n + 1, 1, n, ancho).getValues();
+  var col = {}, desde = Utilities.formatDate(new Date(ahora - MANDO_BUZON_DIAS * 86400000), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+  MANDO_BUZON_COLS.forEach(function (c) { col[c] = enc.indexOf(c); });
+  var de = function (r, c) { return col[c] < 0 ? '' : r[col[c]]; };
+  v.forEach(function (r) {
+    var f = de(r, 'Fecha'), ts = f instanceof Date ? Utilities.formatDate(f, SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : _mandoTxt_(f).substring(0, 19);
+    var fila = { id: _mandoTxt_(de(r, 'AccionID')), ts: ts, usuario: _mandoId_(de(r, 'UsuarioID')), caso: _mandoTxt_(de(r, 'CasoID')), accion: _mandoTxt_(de(r, 'Accion')), datos: {} };
+    if (!fila.id || !fila.usuario || !fila.caso || !fila.accion || ts < desde) return;
+    try { var d = JSON.parse(_mandoTxt_(de(r, 'Datos')) || '{}'); if (d && typeof d === 'object' && !Array.isArray(d)) fila.datos = d; } catch (e) { fila.datos = {}; }
+    out.push(fila);
+  });
+  return out;
+}
+
+/** Escribe un archivo en la carpeta del Centro de mando, sobre el que haya con ese nombre (no crea otro igual). */
+function _mandoDejarArchivo_(nombre, cuerpo) {
+  var carpeta = _mandoCarpeta_(), it = carpeta.getFilesByName(nombre), viejo = null;
+  while (it.hasNext() && !viejo) { var f = it.next(), tirado = false; try { tirado = f.isTrashed(); } catch (e1) { tirado = false; } if (!tirado) viejo = f; }
+  if (viejo) viejo.setContent(cuerpo); else carpeta.createFile(nombre, cuerpo, 'application/json');
+}
+
+/**
+ * Deja mando_buzon.json en la carpeta del Centro de mando si hay acciones nuevas desde la última vez (o si `forzar`).
+ * Devuelve {ok, nuevo, filas, texto}; nunca lanza: lo que falle queda anotado y sale en la vuelta siguiente.
+ */
+function _mandoBuzonSacar_(forzar) {
+  var e = _mandoSalidaEstado_(MANDO_PROP_BUZON), visto = e.pendiente;
+  if (!forzar && !(visto > e.enviado)) return { ok: true, nuevo: false, filas: 0, texto: '' };
+  try {
+    var ahora = _accesoAhora_(), filas = _mandoBuzonFilas_(ahora);
+    _mandoDejarArchivo_(MANDO_BUZON_ARCHIVO, JSON.stringify({ formato: MANDO_BUZON_FORMATO, origen: _mandoOrigen_(),
+      generado: Utilities.formatDate(new Date(ahora), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'), generado_ms: ahora, filas: filas }));
+    // El estado se mueve dentro del candado: una acción que llegó mientras tanto no se pierde (queda pendiente).
+    var r = _conCandado_(function () {
+      var x = _mandoSalidaEstado_(MANDO_PROP_BUZON); x.enviado = visto; x.enviado_ms = ahora; x.falla = ''; _mandoSalidaGuardar_(MANDO_PROP_BUZON, x); return { success: true };
+    });
+    return { ok: true, nuevo: true, filas: filas.length, texto: r && r.ocupado ? 'salió; se vuelve a mandar en la vuelta siguiente' : '' };
+  } catch (err) {
+    var m = String(err && err.message || err).substring(0, 140);
+    try { var y = _mandoSalidaEstado_(MANDO_PROP_BUZON); y.falla = m; _mandoSalidaGuardar_(MANDO_PROP_BUZON, y); } catch (e2) {}
+    return { ok: false, nuevo: false, filas: 0, texto: m };
+  }
 }
