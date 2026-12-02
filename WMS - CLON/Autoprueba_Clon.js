@@ -899,7 +899,10 @@ function _autopruebaG_(R) {
     if (deConteo) producto = { sku: String(deConteo.articuloId), suc: String((sinMontos.u.almacenes || [])[0] || '') };
   }
   if (!producto) { R.nada('Expediente: no hay un producto con el que probar'); return; }
-  var filtros = { articuloId: producto.sku, fechaInicio: hace30, fechaFin: fin, sucursal: producto.suc };
+  // La diferencia va tecleada: así el Expediente investiga los 30 días que se le piden. Sin ella toma el último conteo
+  // del producto en el WMS y termina la ventana en su fecha (en el clon los conteos son viejos: daba una ventana vacía
+  // y cero ventas, y en esta PC, sin conteos, 7. No era el servicio del SIC ni las fechas).
+  var filtros = { articuloId: producto.sku, fechaInicio: hace30, fechaFin: fin, sucursal: producto.suc, diferencia: '1' };
   // El freno: si hace poco el SIC iba lento (lo deja dicho la prueba F, o una llamada que no terminó), no se le pide nada.
   var puesto = _autopruebaFrenoPuesto_();
   if (puesto) { R.nada('Expediente: no se le pide nada al SIC en esta corrida: hace menos de 15 minutos, ' + puesto); return; }
@@ -931,12 +934,13 @@ function _autopruebaG_(R) {
   if (a.falla && frenado) { R.nada('Expediente: ' + frenado + ': no contestó a quien ve montos'); return; }
   if (a.falla) { R.ok(false, 'Expediente: no contestó a quien ve montos → ' + a.falla); return; }
   var ta = (a.r.transaccional && typeof a.r.transaccional === 'object') ? a.r.transaccional : {}, va = Array.isArray(ta.ventas) ? ta.ventas : [];
-  R.dato('Expediente: ' + va.length + ' ventas con merma en 30 días · ' + a.ms + ' ms con montos' +
+  var ven = a.r.ventana || {};
+  R.dato('Expediente: ' + va.length + ' ventas con merma · ventana del ' + String(ven.desde || '?') + ' al ' + String(ven.hasta || '?') + ' · ' + a.ms + ' ms con montos' +
          ((sinLeer(a) || sinLeer(b)) ? ' · partes que el SIC no dejó leer: ' + sinLeer(a) + ' con montos y ' + sinLeer(b) + ' sin ellos' : ''));
   R.ok(ta.sin_ventas !== true && tiene(ta.resumen, 'ventas_con_merma') && Number(ta.resumen.ventas_con_merma) === va.length,
        'Expediente: a quien ve montos le llegan la lista y su cuenta, y coinciden');
   if (sinLasVentas(a)) R.nada('Expediente: el SIC no dejó leer las ventas de ese producto en esta corrida: no dice nada de la lista');
-  else if (!va.length) R.nada('Expediente: ese producto no tuvo ventas con merma en 30 días: a quien no ve montos la lista le habría llegado vacía igual');
+  else if (!va.length) R.nada('Expediente: ese producto no tuvo ventas con merma en la ventana que investigó el Expediente: a quien no ve montos la lista le habría llegado vacía igual');
   // Lo demás del cerco es lo mismo para los dos.
   var cuentas = function (t) { return ['traslados', 'devoluciones', 'packing', 'recepciones', 'rutas'].map(function (k) { return Array.isArray(t[k]) ? t[k].length : -1; }).join(','); };
   R.ok(cuentas(ta) === cuentas(tb), 'Expediente: el resto del cerco (traslados, devoluciones, packing, recepciones y rutas) llega igual a los dos');

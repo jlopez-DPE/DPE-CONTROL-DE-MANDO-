@@ -163,6 +163,20 @@ reactiva, que la autoprueba lo reactive en su vuelta siguiente.»
 - **Y no empieza la segunda llamada** si la primera tardó tanto que no le va a dar tiempo: lo deja «sin dato».
 - Es el mismo error de la mañana (el tope fijo de milisegundos): una prueba que da MAL o BIEN según el rato no sirve.
 
+## Lo que enseñó la prueba G el 01/12/2026 por la noche: la ventana del Expediente la ponen los conteos
+
+- La G veía 0 ventas con merma en el clon. En esta PC, el mismo Expediente traía 7.
+- **Sospeché del servicio del SIC y de las fechas escritas con guiones. No era.** La F lo midió: por el servicio, el
+  SIC lee «2026-02-01» como el 1 de febrero (idioma de la conexión: us_english).
+- **La causa:** cuando el WMS tiene un conteo con diferencia del producto, el Expediente termina su ventana en la
+  fecha de ESE conteo. Los conteos del clon son viejos: la ventana terminaba antes de empezar. Mi réplica en esta PC
+  no tenía conteos.
+- **La G ahora teclea la diferencia,** que es la manera del Expediente de decir «usa las fechas que te doy», y dice
+  qué ventana investigó.
+- **La lección:** dos resultados distintos por dos caminos no señalan al camino. Antes de sospechar del servicio,
+  repetir con las mismas hojas.
+- La F deja siempre el dato de cómo lee el SIC las fechas. Es una consulta sin tablas.
+
 ## Lo que la autoprueba encontró el 01/12/2026: el Kárdex no da con la factura de ninguna venta
 
 - La prueba F nunca encontró una venta con margen en el Kárdex. Mirado en el SIC (solo lectura), no era la prueba:
@@ -174,5 +188,6 @@ reactiva, que la autoprueba lo reactive en su vuelta siguiente.»
   22 en un producto y 8 de 27 en el otro.
 - Por el mismo motivo, el Kárdex tampoco está sacando las facturas anuladas (ese cruce también usa un número que no
   coincide): falta medir cuánto pesa.
-- **No se tocó:** es un reporte que también está en el original. Va al informe, con la propuesta.
+- **Arreglado el 01/12 por la noche, con el visto bueno de la dirección:** en el clon desde la versión 142. El plan, lo
+  medido y el antes y después: `planificacion/kardex/plan.md`.
 - La prueba F ya lo dice como es: «trae N ventas y a ninguna le sale el margen (no da con su factura)».

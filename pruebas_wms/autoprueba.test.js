@@ -113,10 +113,12 @@ function reportesDeMentira(w) {
   w.expedientePedidos = [];
   w.c.getReporteExpediente_ = (f) => {
     w.expedientePedidos.push([f.articuloId, String(f.sucursal), f.fechaInicio < f.fechaFin]);
+    w.expedienteFiltros = f;
     const ventas = w.sinVentasConMerma ? [] : [
       { fecha: '2026-11-28', doc: 'F1', sucursal: 202, codigo: f.articuloId, cantidad: 4, estado: 'BAJO COSTO', 'RD$ precio': 20, 'RD$ costo': 25, 'RD$ mínimo': 30, 'RD$ bajo costo': 20, 'RD$ bajo mínimo': 40 },
       { fecha: '2026-11-29', doc: 'F2', sucursal: 202, codigo: f.articuloId, cantidad: 3, estado: 'BAJO MÍNIMO', 'RD$ precio': 27, 'RD$ costo': 25, 'RD$ mínimo': 30, 'RD$ bajo costo': 0, 'RD$ bajo mínimo': 9 }];
     return { kpis: { 'Diferencia': '+1 caja', 'RD$ de la diferencia': 50 }, data: [], avisos: [], ficha: { codigo: f.articuloId, nombre: 'Producto inventado', 'RD$ costo': 25 },
+      ventana: { desde: f.fechaInicio, hasta: f.fechaFin },
       transaccional: { traslados: [{ doc: 'T1', estado: 'CUADRA' }], devoluciones: [], packing: [], recepciones: [], rutas: [], ventas, existencia_al_conteo: 12,
         resumen: { traslados_abiertos: 0, ventas_con_merma: ventas.length, 'RD$ bajo costo': 20, 'RD$ bajo mínimo': 49 } } };
   };
@@ -572,7 +574,9 @@ test('G · el Expediente, con quien no ve montos y con quien sí: sin la lista d
   let res = w.resultados()[0], r = res.r;
   assert.deepStrictEqual([r.prueba, r.mal, r.sin_dato, r.bien], ['G', 0, 0, 7], lineas(r));
   assert.deepStrictEqual(w.expedientePedidos, [[PRODUCTOS[5], '101', true], [PRODUCTOS[5], '101', true]], 'un Expediente de 30 días, primero con quien no ve montos');
-  assert.ok(r.renglones.some((l) => /Expediente de 30 días \(un producto de los conteos\)/.test(l)) && r.renglones.some((l) => /Expediente: 2 ventas con merma en 30 días/.test(l)), lineas(r));
+  assert.ok(r.renglones.some((l) => /Expediente de 30 días \(un producto de los conteos\)/.test(l)) && r.renglones.some((l) => /Expediente: 2 ventas con merma · ventana del \d{4}-\d{2}-\d{2} al \d{4}-\d{2}-\d{2}/.test(l)), lineas(r));
+  // La diferencia va tecleada: sin ella el Expediente termina la ventana en la fecha del último conteo del WMS.
+  assert.strictEqual(w.expedienteFiltros.diferencia, '1');
   assert.ok(!/BAJO COSTO|BAJO MÍNIMO|0010020100|"F1"/.test(res.texto), 'el resultado trae datos del reporte');
   assert.deepStrictEqual([w.sesiones(), w.mios()], [[], []], 'ni sesiones vivas ni conteos creados');
   // Después de la F: el producto que la F vio vendido bajo el mínimo, en la sucursal de esa venta.
@@ -601,7 +605,7 @@ test('G · dice MAL si a quien no ve montos le llega la lista o la cuenta, y «s
   w.pedir('p', ['G']); w.vuelta();
   r = w.resultados()[0].r;
   assert.deepStrictEqual([r.mal, r.sin_dato, r.bien], [0, 1, 7], lineas(r));
-  assert.ok(r.renglones.some((l) => /^s\/d {2}Expediente: ese producto no tuvo ventas con merma en 30 días/.test(l)), lineas(r));
+  assert.ok(r.renglones.some((l) => /^s\/d {2}Expediente: ese producto no tuvo ventas con merma en la ventana que investigó el Expediente/.test(l)), lineas(r));
   // El SIC no dejó leer las ventas (así fue la primera corrida de verdad, con el SIC lento): se dice eso, no «no tuvo ventas».
   w = clon(); w.instalar(); reportesDeMentira(w);
   const entero = w.c.getReporteExpediente_;

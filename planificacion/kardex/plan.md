@@ -26,7 +26,7 @@
 | 2 | El cruce de la venta con su factura: sucursal + número de factura | **Hecho** (abajo) |
 | 3 | Las ventas, como «VENTA» | **Hecho** |
 | 4 | Medir el tiempo del Kárdex antes y después, fuera de horas | **Hecho** el 01/12 a las 7:04 y 7:20 p. m. (abajo) |
-| 5 | La prueba F comprueba el margen de verdad, con y sin montos | Con la subida del cambio |
+| 5 | La prueba F comprueba el margen de verdad, con y sin montos | **Hecho** el 01/12 a las 7:50 p. m.: 22 de 22 dentro del clon |
 | 6 | Lo de las anuladas (saldo, Expediente, Sobreventa), aparte, a la dirección | **Entregado** con el informe del 01/12 por la noche |
 
 ## El cierre no tiene ese cruce (mirado el 01/12/2026)
@@ -127,3 +127,10 @@ Se eligió la tercera. Los dependientes y el ITBIS se leen antes, en una consult
 - `TvenFacturas`: `FacturaID + SucursalID` (único), `Fecha + Estado`, `Fecha`, `DocumentoID`.
 - `TinvMovimientos`: `Documento`, `DocumentoID`, `Fecha`, `MovimientoID + SucursalID` (único).
 - **No hay índice por artículo en las líneas de factura:** se llega por la factura, nunca por el producto solo.
+
+## En el clon desde la versión 142 (01/12/2026, 8:08 p. m.)
+
+- La prueba F, por el servicio de verdad: «Kárdex: 48 movimientos en 30 días, 22 con margen». A quien ve montos le llega
+  el margen de las 22 ventas; a quien no los ve, ninguno, ni la alerta.
+- La F salió 22 de 22 por primera vez, sin ningún «sin dato».
+- Falta la mirada de quien prueba: `planificacion/fase-0/version-142-mirar-en-el-clon.md`, paso 2.
