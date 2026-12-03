@@ -80,7 +80,7 @@ var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'V
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
 // lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
-var MANDO_CACHE_SAL = 'p3';        // p3 (02/12/2026): el rezago del Coordinador y de la Directiva lleva su dinero
+var MANDO_CACHE_SAL = 'p4';        // p4 (03/12/2026): arriba, solo el día a día; el rezago de la Sucursal también lleva su dinero
 var MANDO_CACHE_SEG = 21600;
 var MANDO_CACHE_MAX = 80000;       // la caché no guarda textos de más de 100 KB: una portada más grande se arma cada vez
 var MANDO_INDICADORES = [['abiertos', 'Casos abiertos'], ['criticos', 'Críticos'], ['vencidos', 'Vencidos'], ['criticos_vencidos', 'Críticos vencidos, sin el rezago'],
@@ -526,11 +526,13 @@ function _mandoMovimiento_(mv, edificios) {
 /**
  * El rezago de uno o varios edificios, aparte de lo del día a día: cuántos casos, cuántos críticos y cómo va su tanda
  * (tanda = los que había el día del arranque; cerrados = los de esa tanda que ya se cerraron; los dos en 0 si no hay tanda).
- * `casos` (solo lo pasan las portadas que llevan montos: Coordinador y Directiva): además, su dinero, con la pérdida y lo
- * que está por cerrar por separado (dirección, 02/12/2026: «el rezago sale con su monto, aparte de lo del día»). Se suma
- * de los casos de esos mismos edificios, sin lo que espera política: los mismos que cuenta `total`.
+ * `casos` (solo lo pasan las portadas que llevan montos: Coordinador, Sucursal y Directiva): además, su dinero, con la
+ * pérdida y lo que está por cerrar por separado (dirección, 02/12/2026: «el rezago sale con su monto, aparte de lo del
+ * día»; 03/12/2026: en su propia línea, debajo y aparte, en las cinco portadas). Se suma de los casos de esos mismos
+ * edificios, sin lo que espera política: los mismos que cuenta `total`. `conSinAlmacen` (la Directiva, que lo ve todo):
+ * también los casos sin almacén, que ya no cuentan arriba (ahí va solo el día a día) y si no se perderían de los dos lados.
  */
-function _mandoRezago_(D, edificios, casos) {
+function _mandoRezago_(D, edificios, casos, conSinAlmacen) {
   var r = { total: 0, criticos: 0, tanda: 0, cerrados: 0 };
   edificios.forEach(function (ed) {
     var k = D.kpi[ed] || {};
@@ -538,17 +540,26 @@ function _mandoRezago_(D, edificios, casos) {
     r.tanda += Number(k.tanda_total) || 0; r.cerrados += Number(k.tanda_cerrados) || 0;
   });
   if (casos) {
-    var per = 0, cer = 0;
-    r.perdida_casos = 0; r.por_cerrar_casos = 0;
-    casos.forEach(function (c) {
-      if (!c.rezago || c.en_espera_de || edificios.indexOf(c.edificio) < 0) return;
-      if (c.naturaleza === 'perdida') { per += Number(c.monto) || 0; r.perdida_casos++; }
-      else if (c.naturaleza === 'por_cerrar') { cer += Number(c.monto) || 0; r.por_cerrar_casos++; }
-    });
-    r.perdida_rd = Math.round(per * 100) / 100;
-    r.por_cerrar_rd = Math.round(cer * 100) / 100;
+    var din = _mandoDinero_(casos.filter(function (c) { return conSinAlmacen || edificios.indexOf(c.edificio) >= 0; }), true);
+    Object.keys(din).forEach(function (k) { r[k] = din[k]; });
   }
   return r;
+}
+/**
+ * El dinero de unos casos, con la pérdida y lo que está por cerrar por separado, sin lo que espera política (no es de nadie
+ * hasta que se decida). `rezago`: true, solo el rezago; false, solo el día a día. Dirección, 03/12/2026: «Pérdida abierta»
+ * y «Por cerrar» son solo del día a día; el rezago va en su propia línea, con su dinero.
+ */
+function _mandoDinero_(casos, rezago) {
+  var per = 0, cer = 0, o = { perdida_rd: 0, perdida_casos: 0, por_cerrar_rd: 0, por_cerrar_casos: 0 };
+  casos.forEach(function (c) {
+    if (c.en_espera_de || !c.rezago !== !rezago) return;
+    if (c.naturaleza === 'perdida') { per += Number(c.monto) || 0; o.perdida_casos++; }
+    else if (c.naturaleza === 'por_cerrar') { cer += Number(c.monto) || 0; o.por_cerrar_casos++; }
+  });
+  o.perdida_rd = Math.round(per * 100) / 100;
+  o.por_cerrar_rd = Math.round(cer * 100) / 100;
+  return o;
 }
 function _mandoMetaEdificio_(D, ed) {
   var lb = D.lineaBase, e = (lb.edificio || {})[ed] || {}, k = D.kpi[ed] || {}, m = lb.metas || {};
@@ -603,11 +614,12 @@ function _mandoPortadaCoordinador_(D, edificios, casos) {
 
 function _mandoPortadaSucursal_(D, ed, casos) {
   var k = D.kpi[ed] || {};
-  var dia = casos.filter(function (c) { return c.edificio === ed && !c.en_espera_de && !c.rezago; }).sort(_mandoPorPlazo_);
+  var suyos = casos.filter(function (c) { return c.edificio === ed; });
+  var dia = suyos.filter(function (c) { return !c.en_espera_de && !c.rezago; }).sort(_mandoPorPlazo_);
   return {
-    dinero: { perdida_rd: k.perdida_rd || 0, perdida_casos: k.perdida_casos || 0, por_cerrar_rd: k.por_cerrar_rd || 0, por_cerrar_casos: k.por_cerrar_casos || 0 },
+    dinero: _mandoDinero_(suyos, false),             // solo el día a día (03/12/2026); el rezago, con su dinero, en `rezago`
     cuenta: { criticos_vencidos: k.criticos_vencidos || 0, por_resolver: dia.length, vencidos: dia.filter(function (c) { return c.vencido; }).length, rezago: k.rezago || 0 },
-    rezago: _mandoRezago_(D, [ed]),
+    rezago: _mandoRezago_(D, [ed], suyos),
     casos: dia.map(function (c) { return _mandoCasoLista_(c, true); }),
     espera: _mandoEspera_(casos.filter(function (c) { return c.edificio === ed; }), D.estado.fecha, true),
     meta: _mandoMetaEdificio_(D, ed),
@@ -616,21 +628,23 @@ function _mandoPortadaSucursal_(D, ed, casos) {
 }
 
 function _mandoPortadaDirectiva_(D, edificios, casos) {
-  var lb = D.lineaBase, t = D.kpi.todos || {}, tot = lb.total || {}, criticos = 0;
+  // Arriba y por sucursal, la pérdida y lo por cerrar son solo del día a día (dirección, 03/12/2026); el rezago va en su
+  // propia línea, con su dinero, y con los casos sin almacén: lo de arriba más el rezago es lo que se veía antes.
+  var lb = D.lineaBase, tot = lb.total || {}, criticos = 0, dia = _mandoDinero_(casos, false);
   var sucursales = edificios.map(function (ed) {
-    var k = D.kpi[ed] || {}, e = (lb.edificio || {})[ed] || {};
+    var k = D.kpi[ed] || {}, e = (lb.edificio || {})[ed] || {}, d = _mandoDinero_(casos.filter(function (c) { return c.edificio === ed; }), false);
     criticos += k.criticos_vencidos || 0;
-    return { edificio: ed, merma_pct: e.merma_pct, exactitud: e.exactitud, tolerancia: e.tolerancia, perdida_rd: k.perdida_rd || 0, por_cerrar_rd: k.por_cerrar_rd || 0,
+    return { edificio: ed, merma_pct: e.merma_pct, exactitud: e.exactitud, tolerancia: e.tolerancia, perdida_rd: d.perdida_rd, por_cerrar_rd: d.por_cerrar_rd,
       criticos_vencidos: k.criticos_vencidos || 0, rezago: k.rezago || 0, abiertos: k.abiertos || 0,
       con_responsable: k.abiertos ? Math.round((k.con_responsable || 0) * 100 / k.abiertos) : 0 };
   });
   return {
-    dinero: { perdida_rd: t.perdida_rd || 0, perdida_casos: t.perdida_casos || 0, por_cerrar_rd: t.por_cerrar_rd || 0, por_cerrar_casos: t.por_cerrar_casos || 0,
+    dinero: { perdida_rd: dia.perdida_rd, perdida_casos: dia.perdida_casos, por_cerrar_rd: dia.por_cerrar_rd, por_cerrar_casos: dia.por_cerrar_casos,
       merma_rd: tot.merma_rd, faltantes_rd: tot.faltantes_rd, sobrantes_rd: tot.sobrantes_rd, nota_merma: lb.nota_merma || '', fecha: lb.fecha || '', periodo: lb.periodo || '' },
     decisiones: _mandoEspera_(casos, D.estado.fecha, true),
     sucursales: sucursales,
     cuenta: { criticos_vencidos: criticos },
-    rezago: _mandoRezago_(D, edificios, casos),
+    rezago: _mandoRezago_(D, edificios, casos, true),
     metas: lb.metas || {},
     faltantes: (lb.faltantes || []).slice(0, 5), top20_pct: tot.top20_pct, meses: lb.meses || []
   };

@@ -116,10 +116,16 @@ def del_archivo(datos):
     return out
 
 
-def dinero_del_rezago(fila, portada, z, base):
-    """El dinero del rezago de una portada (Coordinador y Directiva, desde el 02/12/2026) contra la base: los tres edificios,
-    sin lo que no tiene almacén, igual que la cuenta del rezago. Un WMS que todavía no lo trae sale «NO»."""
-    tres = {k: sum(base[e][k] for e in EDIFICIOS) for k in ("rezago_perdida_rd", "rezago_perdida_casos", "rezago_por_cerrar_rd", "rezago_por_cerrar_casos")}
+def dinero_del_dia(b, k):
+    """Desde el 03/12/2026 la pérdida y lo por cerrar de arriba son solo del día a día: el total menos el rezago."""
+    return b[k] - b["rezago_" + k]
+
+
+def dinero_del_rezago(fila, portada, z, base, edificios=None):
+    """El dinero del rezago de una portada (Coordinador y Directiva desde el 02/12/2026; la Sucursal desde el 03/12/2026)
+    contra la base, de esos edificios (sin decir: los tres, sin lo que no tiene almacén, igual que la cuenta del rezago; la
+    Directiva lleva también «sin», que ya no cuenta arriba). Un WMS que todavía no lo trae sale «NO»."""
+    tres = {k: sum(base[e][k] for e in (edificios or EDIFICIOS)) for k in ("rezago_perdida_rd", "rezago_perdida_casos", "rezago_por_cerrar_rd", "rezago_por_cerrar_casos")}
     fila(portada, "Rezago: pérdida RD$", z.get("perdida_rd"), tres["rezago_perdida_rd"], "base", 0.5)
     fila(portada, "Rezago: pérdida, casos", z.get("perdida_casos"), tres["rezago_perdida_casos"], "base")
     fila(portada, "Rezago: por cerrar RD$", z.get("por_cerrar_rd"), tres["rezago_por_cerrar_rd"], "base", 0.5)
@@ -199,10 +205,11 @@ def cotejar(cifras, base, archivo, linea):
     for e in EDIFICIOS:
         x, b, lb = cifras["porEdificio"][e]["sucursal"], base[e], linea["edificio"][e]
         p = "5 · Encargado de Sucursal (" + NOMBRE[e] + ")"
-        fila(p, "Pérdida abierta RD$", x["dinero"]["perdida_rd"], b["perdida_rd"], "base", 0.5)
-        fila(p, "Pérdida abierta, casos", x["dinero"]["perdida_casos"], b["perdida_casos"], "base")
-        fila(p, "Por cerrar RD$", x["dinero"]["por_cerrar_rd"], b["por_cerrar_rd"], "base", 0.5)
-        fila(p, "Por cerrar, casos", x["dinero"]["por_cerrar_casos"], b["por_cerrar_casos"], "base")
+        fila(p, "Pérdida abierta RD$ (día a día)", x["dinero"]["perdida_rd"], dinero_del_dia(b, "perdida_rd"), "base", 0.5)
+        fila(p, "Pérdida abierta, casos (día a día)", x["dinero"]["perdida_casos"], dinero_del_dia(b, "perdida_casos"), "base")
+        fila(p, "Por cerrar RD$ (día a día)", x["dinero"]["por_cerrar_rd"], dinero_del_dia(b, "por_cerrar_rd"), "base", 0.5)
+        fila(p, "Por cerrar, casos (día a día)", x["dinero"]["por_cerrar_casos"], dinero_del_dia(b, "por_cerrar_casos"), "base")
+        dinero_del_rezago(fila, p, x["rezago"], base, [e])
         fila(p, "Críticos vencidos (sin el rezago)", x["cuenta"]["criticos_vencidos"], b["criticos_vencidos"], "base")
         fila(p, "Rezago crítico", x["rezago"]["criticos"], b["rezago_criticos"], "base")
         fila(p, "Por resolver (día a día)", x["cuenta"]["por_resolver"], b["del_dia"], "base")
@@ -213,10 +220,10 @@ def cotejar(cifras, base, archivo, linea):
         fila(p, "Merma neta %", x["meta"]["merma_pct"][0], lb["merma_pct"], "línea base")
 
     d = cifras["directiva"]
-    fila("6 · Directiva", "Pérdida abierta RD$", d["dinero"]["perdida_rd"], T["perdida_rd"], "base", 0.5)
-    fila("6 · Directiva", "Pérdida abierta, casos", d["dinero"]["perdida_casos"], T["perdida_casos"], "base")
-    fila("6 · Directiva", "Por cerrar RD$", d["dinero"]["por_cerrar_rd"], T["por_cerrar_rd"], "base", 0.5)
-    fila("6 · Directiva", "Por cerrar, casos", d["dinero"]["por_cerrar_casos"], T["por_cerrar_casos"], "base")
+    fila("6 · Directiva", "Pérdida abierta RD$ (día a día)", d["dinero"]["perdida_rd"], dinero_del_dia(T, "perdida_rd"), "base", 0.5)
+    fila("6 · Directiva", "Pérdida abierta, casos (día a día)", d["dinero"]["perdida_casos"], dinero_del_dia(T, "perdida_casos"), "base")
+    fila("6 · Directiva", "Por cerrar RD$ (día a día)", d["dinero"]["por_cerrar_rd"], dinero_del_dia(T, "por_cerrar_rd"), "base", 0.5)
+    fila("6 · Directiva", "Por cerrar, casos (día a día)", d["dinero"]["por_cerrar_casos"], dinero_del_dia(T, "por_cerrar_casos"), "base")
     fila("6 · Directiva", "Merma neta de 12 meses RD$", d["dinero"]["merma_rd"], linea["total"]["merma_rd"], "línea base")
     fila("6 · Directiva", "Faltantes RD$", d["dinero"]["faltantes_rd"], linea["total"]["faltantes_rd"], "línea base")
     fila("6 · Directiva", "Sobrantes RD$", d["dinero"]["sobrantes_rd"], linea["total"]["sobrantes_rd"], "línea base")
@@ -229,11 +236,11 @@ def cotejar(cifras, base, archivo, linea):
     fila("6 · Directiva", "Rezago crítico", d["rezago"]["criticos"], suma["rezago_criticos"], "base")
     fila("6 · Directiva", "Tanda del rezago: total / ya cerrados", "%d / %d" % (d["rezago"]["tanda"], d["rezago"]["cerrados"]),
          "%d / %d" % (suma["tanda_total"], suma["tanda_cerrados"]), "base")
-    dinero_del_rezago(fila, "6 · Directiva", d["rezago"], base)
+    dinero_del_rezago(fila, "6 · Directiva", d["rezago"], base, EDIFICIOS + ["sin"])
     for s in d["sucursales"]:
         e = s["edificio"]
-        fila("6 · Directiva", "Pérdida abierta del " + NOMBRE[e] + " RD$", s["perdida_rd"], base[e]["perdida_rd"], "base", 0.5)
-        fila("6 · Directiva", "Por cerrar del " + NOMBRE[e] + " RD$", s["por_cerrar_rd"], base[e]["por_cerrar_rd"], "base", 0.5)
+        fila("6 · Directiva", "Pérdida abierta del " + NOMBRE[e] + " RD$ (día a día)", s["perdida_rd"], dinero_del_dia(base[e], "perdida_rd"), "base", 0.5)
+        fila("6 · Directiva", "Por cerrar del " + NOMBRE[e] + " RD$ (día a día)", s["por_cerrar_rd"], dinero_del_dia(base[e], "por_cerrar_rd"), "base", 0.5)
         fila("6 · Directiva", "Críticos vencidos del " + NOMBRE[e] + " (sin el rezago)", s["criticos_vencidos"], base[e]["criticos_vencidos"], "base")
         fila("6 · Directiva", "Rezago del " + NOMBRE[e], s["rezago"], base[e]["rezago"], "base")
         fila("6 · Directiva", "Merma neta del " + NOMBRE[e] + " %", s["merma_pct"], linea["edificio"][e]["merma_pct"], "línea base")
