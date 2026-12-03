@@ -4,6 +4,10 @@
 // usuarios son inventados. Los casos son los del archivo que dejó el cierre (centro_mando.json en MANDO_SALIDA), o los de
 // --archivo. La página es el Index.html de verdad (simulador.js), en un Edge sin ventana.
 //
+// Desde el 03/12/2026 (rediseño R2 a R5) las cuatro portadas se pintan con el molde de la guía (mandoGuia; las revisa
+// mando_guia_local.js). Aquí mandoGuia no contesta, como si fallara: se revisa la portada de antes, que es la que se
+// enseña entonces (y la de Repartir, que no cambió).
+//
 // OJO: las páginas y las fotos llevan datos reales (pérdidas caso por caso). Las páginas se escriben en manual/salida/ y
 // las fotos donde diga --fotos; las dos carpetas están fuera de git. Aquí no se imprime ningún caso: solo cuentas.
 //
@@ -92,6 +96,7 @@ function paginaDe(s, p, o) {
   o = o || {};
   const admin = s.pedir('usuariosAdmPuedo', 't' + p.id) === true;
   const extra = 'const TABLA = ' + JSON.stringify(tabla(s, p, admin)) + ';\n' +
+    'RESPUESTAS.mandoGuia = null;\n' +           // la portada nueva no contesta: la página enseña la de antes
     'RESPUESTAS.mandoPortada = function (tok, v, e) { window.__pedidos = (window.__pedidos || 0) + 1; const k = (v || "") + "|" + (e || ""); return k in TABLA ? TABLA[k] : TABLA[(v || "") + "|"]; };\n' +
     // «Mantenimiento» pide el estado del cargador al abrirse: se contesta con lo que dice el servidor de verdad (null si no es Admin).
     'const ESTADO = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'estado') : null) + ';\n' +

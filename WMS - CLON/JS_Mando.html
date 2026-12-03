@@ -13,6 +13,12 @@
    Admin, en «Repartir»: quién es el dueño de cada área en cada
    almacén, la escalera, la segunda firma y qué usuario del SIC es
    cada persona. Las personas van por su número: sin nombres.
+
+   Rediseño R2 a R5 (03/12/2026): las cuatro portadas se pintan con
+   el molde de la guía (JS_Mando_Guia: GuiaMando). Aquí se pide
+   mandoGuia; si contesta {usar: 'portada'} (Repartir) o falla, se
+   pide mandoPortada y se pinta como antes. Admin · Repartir, «Quién
+   responde» y «Mantenimiento» no cambian.
    =========================================================== */
 const VistaMando = (function () {
   let R = null;            // lo último que contestó mandoPortada
@@ -514,9 +520,15 @@ const VistaMando = (function () {
         : (R.portada === 'sucursal' ? 'Sucursal ' : 'Almacén ') + '<b>' + esc(nombreEd(R.edificio)) + '</b>';
     } else alcance = (R.edificios || []).length ? esc(R.edificios.map((e) => e.nombre).join(' · ')) : '';
     const dato = R.dato ? '<span><i class="fa-regular fa-clock"></i> Revisado a las ' + esc(hora12(R.dato.hora)) + ' · se revisa cada ' + esc(R.dato.cada_min) + ' min</span>' : '';
-    return '<div class="md-cabeza"><h1>Centro de mando</h1><div class="md-der"><span>' + alcance + (R.nivel >= 4 ? ' · con montos' : '') + '</span>' + dato + '</div></div>' +
-      (R.admin ? '<nav class="md-vercomo" aria-label="Ver como"><span>Admin · solo lectura</span>' + ORDEN.filter((p) => R.vistas.indexOf(p) >= 0).map((p) =>
-        '<button type="button" data-md="ver" data-k="' + p + '" class="' + (p === R.portada ? 'on' : '') + '">' + esc(NOMBRE[p]) + '</button>').join('') + '</nav>' : '');
+    return '<div class="md-cabeza"><h1>Centro de mando</h1><div class="md-der"><span>' + alcance + (R.nivel >= 4 ? ' · con montos' : '') + '</span>' + dato + '</div></div>' + verComo();
+  }
+  /** Solo el Admin: ver el Centro de mando como cada nivel (solo lectura). */
+  function verComo() {
+    return R.admin ? '<nav class="md-vercomo" aria-label="Ver como"><span>Admin · solo lectura</span>' + ORDEN.filter((p) => R.vistas.indexOf(p) >= 0).map((p) =>
+      '<button type="button" data-md="ver" data-k="' + p + '" class="' + (p === R.portada ? 'on' : '') + '">' + esc(NOMBRE[p]) + '</button>').join('') + '</nav>' : '';
+  }
+  function bandaFalla() {
+    return R.dato && R.dato.falla ? '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>El último archivo no se cargó: ' + esc(R.dato.falla) + '. Se enseña lo último bueno.</span></div>' : '';
   }
   function bandaViejo() {
     if (!R.dato || !R.dato.viejo) return '';
@@ -529,11 +541,16 @@ const VistaMando = (function () {
     if (!c) return;
     if (R === null) { c.innerHTML = '<div class="md-cargando">Tu sesión venció. Vuelve a entrar al WMS.</div>'; return; }
     if (!R.ok) { c.innerHTML = '<div class="md-cargando">Tu usuario no tiene portada en el Centro de mando.</div>'; return; }
+    if (R.guia && typeof GuiaMando !== 'undefined') {
+      // Las cuatro portadas con el molde de la guía: el Admin ve arriba su «Ver como»; las bandas de dato viejo y de falla, debajo.
+      c.innerHTML = GuiaMando.html(R, verComo(), bandaViejo() + bandaFalla()) + quienResponde() + mantenimiento();
+      return;
+    }
     let h = cabeza();
     if (R.sinDatos) h += '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>Todavía no ha llegado ninguna revisión del cierre.' +
       (R.admin ? ' Abre «Mantenimiento», aquí abajo, y pulsa «Cargar ahora».' : '') + '</span></div>';
     else if (R.sinEdificio) h += '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>Tu usuario no tiene ningún almacén: pide que te lo pongan en «Usuarios y roles».</span></div>';
-    else h += bandaViejo() + (R.dato && R.dato.falla ? '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>El último archivo no se cargó: ' + esc(R.dato.falla) + '. Se enseña lo último bueno.</span></div>' : '') + PORTADAS[R.portada]();
+    else h += bandaViejo() + bandaFalla() + PORTADAS[R.portada]();
     c.innerHTML = h + quienResponde() + mantenimiento();
   }
 
@@ -594,7 +611,9 @@ const VistaMando = (function () {
     const c = $('mando-cuerpo'), mio = ++pedido, t0 = Date.now();
     if (c && !R) c.innerHTML = '<div class="md-cargando"><i class="fa-solid fa-spinner fa-spin"></i> Cargando el Centro de mando…</div>';
     try {
-      const r = await runGoogleScript('mandoPortada', token(), vista, edificio);
+      let r = await pedirGuia();
+      if (mio !== pedido) return;
+      if (!r || r.usar === 'portada' || r.ok === undefined) r = await runGoogleScript('mandoPortada', token(), vista, edificio);
       if (mio !== pedido) return;
       R = r;
       tiempos = { total: Date.now() - t0 };
@@ -612,6 +631,20 @@ const VistaMando = (function () {
         if (aperturas.length > 12) aperturas.shift();
       }
     });
+  }
+
+  /**
+   * Las cuatro portadas nuevas (mandoGuia, por el envoltorio: el token lo pone él). Repartir va directo a mandoPortada. Si
+   * mandoGuia falla o el servidor no la tiene, se pinta la portada de antes: un error del rediseño nunca deja el Centro de
+   * mando en blanco. Con la sesión vencida, mandoPortada contesta null y se dice como siempre.
+   */
+  async function pedirGuia() {
+    if (typeof GuiaMando === 'undefined' || vista === 'repartir') return null;
+    try { return await runGoogleScript('mandoGuia', vista, edificio); }
+    catch (err) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[Centro de mando] la portada nueva no abrió; se enseña la de antes: ' + String((err && err.message) || err));
+      return null;
+    }
   }
 
   async function admin(accion) {
@@ -643,6 +676,7 @@ const VistaMando = (function () {
 
   function limpiar() {
     pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null; mant = { abierto: false, cargador: null, falla: false, cifras: '' }; aperturas = [];
+    if (typeof GuiaMando !== 'undefined') GuiaMando.limpiar();
     resp = { abierto: false, datos: null, falla: '', almacen: '', nota: '', error: '' };
     const c = $('mando-cuerpo');
     if (c) c.innerHTML = '';
@@ -654,6 +688,14 @@ const VistaMando = (function () {
     if (enlazado || !c) return;
     enlazado = true;
     c.addEventListener('click', (ev) => {
+      // Lo de las portadas nuevas (data-gm). El fondo de una ventana la cierra; lo de dentro de la ventana, no.
+      const g = ev.target.closest('[data-gm]');
+      if (g && typeof GuiaMando !== 'undefined') {
+        if (g.tagName === 'A') ev.preventDefault();
+        if (g.classList.contains('velo') && ev.target !== g) return;
+        GuiaMando.tocar(g, pintar);
+        return;
+      }
       const el = ev.target.closest('[data-md]');
       if (!el || el.tagName === 'SELECT') return;
       const a = el.getAttribute('data-md'), k = el.getAttribute('data-k');

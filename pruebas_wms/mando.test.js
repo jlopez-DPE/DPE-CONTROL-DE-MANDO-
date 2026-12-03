@@ -238,6 +238,119 @@ test('con el formato 2 y sin hoja de extras, la hoja no se crea', () => {
   assert.deepStrictEqual(w.estado().extra, []);
 });
 
+// ── Las cuatro portadas con el molde de la guía (mandoGuia, rediseño R2 a R5, 03/12/2026) ──────────────────────────
+
+/** Lo nuevo del formato 3 con los tres edificios, como lo arma mando_extra.py (en pequeño). */
+function extrasGuia(largo) {
+  const mes = (x, rd) => ({ lineas: 10, exactitud: x, tolerancia: 40, merma_pct: -0.5, merma_rd: rd, conteos: 3, con_recuento: 20 });
+  const ed = (x, rd) => ({ meses: { '2026-10': mes(x, rd), '2026-11': mes(x + 1, rd) }, total: { exactitud: x, merma_rd: rd * 12, lineas: 120 } });
+  const tv = (e) => ({ apertura: '07:30', cierre: '16:00', muelles: 1, duracion: 45, dias: [{ dia: '2026-11-25', esperados: 1, sin_cita: 0, no_vinieron: 0, fichas: [{ proveedor: 'PROVEEDOR ' + e, estado: 'esperado' }] }],
+    relleno: largo ? 'x'.repeat(60000) : '' });
+  return {
+    series: { al: '23/11/2026', meses: ['2026-10', '2026-11'], edificios: { todos: ed(95, -9001.5), '101': ed(96, -1001.5), '202': ed(94, -2002.5), '203': ed(93, -3003.5) } },
+    sensibles: [{ codigo: 'A1', nombre: 'PRODUCTO SENSIBLE', rd: -4004.5, lineas: 4 }],
+    agenda_hoy: { copia: '2026-11-25 06:00', abiertas: [{ edificio: '203', tipo: 'Recuento', tareas: 2, desde: '2026-11-24' }, { edificio: '202', tipo: 'Cíclico', tareas: 1, desde: '2026-11-25' }] },
+    agenda_tv: { hoy: '2026-11-25', lunes: '2026-11-23', ahora: '2026-11-25 10:50', copia_wms: '2026-11-25 10:40', citas_json: '2026-11-05', edificios: { '101': tv('101'), '202': tv('202'), '203': tv('203') } },
+  };
+}
+const DINERO_GUIA = [-9001.5, -1001.5, -2002.5, -3003.5, -4004.5, 9001.5, 4004.5];
+function wmsGuia(largo) {
+  const w = wms({ cargado: false });
+  const casos = CASOS.map((c, i) => Object.assign({}, c, { codigo: 'CAS-' + String(i + 1).padStart(4, '0') }));
+  w.dejar(archivo(T0 - 10 * MIN, { casos, cabecera: Object.assign({ formato: 3 }, extrasGuia(largo)) }));
+  assert.strictEqual(w.cargar().ok, true);
+  w.guia = (tok, vista, edificio) => w.c('mandoGuia', tok, vista, edificio);
+  return w;
+}
+
+test('mandoGuia: sin sesión no contesta; Repartir sigue en la portada de antes; cada quien la de su nivel', () => {
+  const w = wmsGuia();
+  for (const tok of [undefined, null, '', 'nada', 't999', 't71']) assert.throws(() => w.gas.ctx.mandoGuia(tok, 'directiva', '203'), SIN_SESION_GUIA, 'con el token ' + JSON.stringify(tok));
+  const a = w.guia('t1');
+  assert.deepStrictEqual([a.ok, a.portada, a.usar, a.guia], [true, 'repartir', 'portada', undefined], 'el Admin cae en Repartir, que se pinta como antes');
+  assert.strictEqual(w.guia('t1', 'directiva').portada, 'directiva', 'y abre las otras en lectura');
+  assert.deepStrictEqual(w.guia('t70'), { ok: false, motivo: 'sin_nivel' });
+  assert.deepStrictEqual(w.guia('t10', 'directiva'), { ok: false, motivo: 'sin_portada' });
+  const e = w.guia('t30', 'directiva', '101');
+  assert.deepStrictEqual([e.portada, e.edificio, e.nivel], ['encargado', '203', 3], 'pedir otra portada u otro almacén no sirve');
+  assert.ok(e.guia.casos.length > 0 && e.guia.casos.every((c) => c.edificio === '203'), 'solo los casos de su almacén');
+  assert.ok(e.guia.casos.every((c) => /^CAS-\d{4}$/.test(c.codigo)), 'cada caso con su código corto');
+  assert.ok(e.guia.casos.every((c) => !('dueno' in c)), 'el dueño no viaja (es de M2)');
+  assert.deepStrictEqual([e.dato.viejo, e.dato.formato], [false, 3], 'sin aviso de dato viejo, y dice que el dato es del formato 3');
+});
+const SIN_SESION_GUIA = { message: 'Tu sesión venció. Vuelve a entrar.' };
+
+test('mandoGuia al nivel 3: ni un monto en todo el objeto; los 12 meses llegan sin la merma en RD$', () => {
+  const w = wmsGuia();
+  for (const [tok, v, ed] of [['t30'], ['t31'], ['t1', 'encargado', '202'], ['t1', 'encargado', '101']]) {
+    const r = w.guia(tok, v, ed);
+    assert.strictEqual(r.portada, 'encargado');
+    sinDinero(r, 'la guía del nivel 3 (' + tok + ' ' + (ed || '') + ')');
+    const texto = JSON.stringify(r);
+    DINERO_GUIA.forEach((m) => assert.ok(texto.indexOf(String(m)) < 0, 'trae el monto ' + m));
+    const s = r.guia.series.ed[r.edificio];
+    assert.deepStrictEqual([s.por_mes['2026-11'].exactitud, s.por_mes['2026-11'].merma_pct, s.por_mes['2026-11'].merma_rd], [r.edificio === '101' ? 97 : r.edificio === '202' ? 95 : 94, -0.5, undefined],
+      'los 12 meses llegan (en «por_mes») con la exactitud y el porcentaje, sin la merma en RD$');
+    assert.deepStrictEqual(Object.keys(r.guia.series.ed).sort(), [r.edificio, 'todos'].sort(), 'solo su almacén y el total');
+    assert.deepStrictEqual(Object.keys(r.guia.agenda_tv.edificios), [r.edificio], 'la agenda de recepción, solo la de su almacén');
+    assert.ok(r.guia.agenda_hoy.abiertas.every((x) => x.edificio === r.edificio), 'la agenda de hoy, solo la de su almacén');
+    assert.ok(r.guia.sensibles.every((x) => !('rd' in x)), 'los sensibles, sin su monto');
+  }
+});
+
+test('mandoGuia del nivel 4 en adelante: con montos, cada quien sus edificios, y la Directiva sin agenda de recepción', () => {
+  const w = wmsGuia();
+  const c = w.guia('t40');
+  assert.strictEqual(c.portada, 'coordinador');
+  assert.ok(c.guia.casos.some((x) => typeof x.monto === 'number') && c.guia.series.ed.todos.por_mes['2026-11'].merma_rd === -9001.5, 'con montos');
+  assert.deepStrictEqual(Object.keys(c.guia.agenda_tv.edificios).sort(), ['101', '202', '203']);
+  const c2 = w.guia('t41');
+  assert.ok(c2.guia.casos.every((x) => x.edificio === '202' || x.edificio === '203'), 'el Coordinador de dos almacenes: solo los suyos');
+  assert.deepStrictEqual([Object.keys(c2.guia.series.ed).sort(), Object.keys(c2.guia.agenda_tv.edificios).sort()], [['202', '203', 'todos'], ['202', '203']]);
+  assert.ok(c2.guia.agenda_hoy.abiertas.every((x) => x.edificio !== '101'));
+  const s = w.guia('t50', '', '203');
+  assert.deepStrictEqual([s.portada, s.edificio], ['sucursal', '202'], 'la Sucursal no abre otra');
+  assert.ok(s.guia.casos.every((x) => x.edificio === '202') && s.guia.sensibles[0].rd === -4004.5);
+  const d = w.guia('t60');
+  assert.strictEqual(d.portada, 'directiva');
+  assert.ok(d.guia.casos.some((x) => x.edificio === 'sin') && d.guia.casos.some((x) => x.edificio === '101') && d.guia.casos.some((x) => x.edificio === '203'), 'la Directiva ve todo, también lo sin almacén');
+  assert.strictEqual(d.guia.agenda_tv, null, 'la agenda de recepción no es de la Directiva');
+  assert.deepStrictEqual(Object.keys(d.guia.series.ed).sort(), ['101', '202', '203', 'todos']);
+});
+
+test('mandoGuia con el formato 2: sin los 12 meses ni las agendas, y la portada sale igual con la línea base', () => {
+  const w = wms();
+  const r = w.c('mandoGuia', 't40');
+  assert.deepStrictEqual([r.ok, r.guia.series, r.guia.agenda_tv, r.guia.agenda_hoy, r.guia.sensibles, r.dato.formato], [true, null, null, null, [], 2]);
+  assert.ok(r.guia.linea_base.fecha && Object.keys(r.guia.linea_base.total).length > 0, 'la línea base, sí');
+  assert.ok(r.guia.casos.every((c) => c.codigo === ''), 'sin código corto: el cierre de antes no lo manda');
+});
+
+test('mandoGuia queda armada con cada carga (en trozos si es grande) y a cada quien le sigue llegando solo lo suyo', () => {
+  const w = wmsGuia(true);
+  const llaves = () => Array.from(w.gas.cache.keys()).filter((k) => k.indexOf('mandog_') === 0 && /#n$/.test(k));
+  assert.strictEqual(llaves().length, 8, 'al cargar quedan armadas la 3 y la 5 de cada edificio, la 4 y la 6');
+  const grande = llaves().find((k) => /_coordinador_/.test(k));
+  assert.ok(Number(w.gas.cache.get(grande)) >= 2, 'la del Coordinador, con las tres agendas largas, va en trozos');
+  assert.deepStrictEqual([w.guia('t1', 'coordinador').ya_armada, w.guia('t1', 'encargado', '203').ya_armada], [true, true]);
+  assert.strictEqual(w.guia('t40').ya_armada, undefined, 'eso solo se le dice al Admin');
+  const quienes = () => JSON.stringify(['t30', 't31', 't40', 't50', 't60'].map((t) => Object.assign(w.guia(t), { ms: 0 })));
+  const antes = quienes();
+  w.gas.hojas.get('WMS_Alertas').v.length = 1;
+  w.gas.hojas.get('WMS_Mando_Extra').v.length = 1;
+  assert.strictEqual(quienes(), antes, 'idénticas, sin leer las hojas');
+  // Lo guardado del nivel 3 ya va sin dinero.
+  const de203 = llaves().find((k) => /_encargado_203#n$/.test(k)).replace(/#n$/, '');
+  sinDinero(JSON.parse(w.c('_mandoCacheLeer_', w.gas.ctx.CacheService.getScriptCache(), de203)), 'lo guardado de la guía del nivel 3');
+  // Si falta un trozo, se arma otra vez (no sale cortada).
+  w.gas.cache.delete(grande.replace(/#n$/, '#1'));
+  assert.strictEqual(w.guia('t1', 'coordinador').ya_armada, false);
+  // Quién recibe qué se decide en cada llamada: al desactivarlo deja de ver, aunque su guía siga guardada.
+  w.hoja.v.find((f) => String(f[0]) === '30')[5] = false;
+  w.gas.ctx._sesionInvalidar_();
+  assert.throws(() => w.gas.ctx.mandoGuia('t30'), SIN_SESION_GUIA);
+});
+
 test('sin carpeta o sin archivo no se cae: lo anota', () => {
   const w = wms({ sinSubcarpeta: true });
   assert.match(w.cargar().texto, /no existe la subcarpeta «centro_mando»/);
@@ -389,8 +502,9 @@ test('sin token válido, ninguna función mando* devuelve nada', () => {
   const w = wms();
   const publicas = Object.keys(w.gas.ctx).filter((k) => /^mando/.test(k) && typeof w.gas.ctx[k] === 'function');
   // M2, bloque 1 (02/12/2026): dos puertas más, las de «Quién responde». Esas piden la sesión con _sesion_ y, sin ella, lanzan.
-  const PUERTAS = ['mandoTablaGuardar', 'mandoTablas'];
-  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoPortada'].concat(PUERTAS), 'las cinco funciones públicas del Centro de mando');
+  // Rediseño R2 a R5 (03/12/2026): una más, mandoGuia (las cuatro portadas con el molde de la guía), también puerta.
+  const PUERTAS = ['mandoGuia', 'mandoTablaGuardar', 'mandoTablas'];
+  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoGuia', 'mandoPortada', 'mandoTablaGuardar', 'mandoTablas'], 'las seis funciones públicas del Centro de mando');
   const privadas = Object.keys(w.gas.ctx).filter((k) => /^_mando/.test(k) && typeof w.gas.ctx[k] === 'function');
   assert.ok(privadas.length > 20 && privadas.every((k) => /_$/.test(k)), 'todo lo demás termina en «_»: no se puede llamar desde el navegador');
   for (const tok of [undefined, null, '', 'nada', 't999', 't71', {}, 0]) {
