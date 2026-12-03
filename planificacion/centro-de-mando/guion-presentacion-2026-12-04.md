@@ -96,6 +96,7 @@ Cada portada lo dice abajo, en el recuadro «Todavía no». En resumen:
 
 - **La portada no abre:** usa el PDF «donde estamos» y sigue con la parte 4.
 - **Una cifra extraña:** «Lo anoto y lo reviso con el cierre de esa hora.» No la expliques en vivo.
-- **Si la 144 no se publicó** (te aviso el viernes temprano): la Directiva enseña arriba el total, con el rezago dentro,
-  y debajo de «Por sucursal» dice «De los montos de arriba, es rezago: …». Dilo así: «Desde la versión siguiente, arriba
-  queda solo lo del día y el rezago va en su propia línea.»
+- **Si la 144 no se publicó** (te aviso el viernes temprano): la Directiva y la Sucursal enseñan arriba el total, con el
+  rezago dentro, y el rezago no dice su dinero en ninguna portada. Dilo así: «Desde la versión siguiente, arriba queda
+  solo lo del día y el rezago va en su propia línea, con su dinero.» El PDF «Centro de mando - antes y despues
+  (03-12-2026)» lo enseña con las dos versiones.

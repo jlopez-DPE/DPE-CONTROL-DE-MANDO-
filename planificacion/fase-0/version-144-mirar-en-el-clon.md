@@ -7,6 +7,7 @@ el mismo camino que en la presentación.
 
 - **Centro de mando:** la «Pérdida abierta» y el «Por cerrar» de arriba son **solo del día a día**. El rezago va justo
   debajo, en su propia línea, con su dinero. Así en la Directiva y en la Sucursal.
+- **Coordinador:** su recuadro «El rezago, aparte» dice ahora el dinero del rezago.
 
 **Lo que traía la 143, sin mirar todavía:** el margen del Kárdex sin ITBIS y «Quién responde».
 
@@ -31,13 +32,15 @@ repetirlo.
 - **Debajo de «Pérdida abierta»** debe decir «… casos abiertos **del día a día**».
 - **Justo debajo de los tres montos,** en un recuadro de rayas: **«El rezago, aparte: pérdida RD$ … y por cerrar RD$ …
   No está en los montos de arriba.»**
-- **Debajo de la tabla «Por sucursal»** ya **no** debe decir «De los montos de arriba, es rezago».
+- **En la tabla «Por sucursal»,** debajo del título, debe decir «… la pérdida y lo por cerrar, solo del día a día».
 
-## 3 · Sucursal y Almacén (1 minuto)
+## 3 · Sucursal, Coordinador y Almacén (1 minuto y medio)
 
 - Botón **5 · Encargado de Sucursal** → en «Sucursal», elige la **202**.
   - La frase de arriba debe decir «… de pérdida abierta **del día a día** …».
   - Debajo de las tres cifras, el recuadro **«El rezago, aparte: …»**.
+- Botón **4 · Coordinador** → baja hasta el recuadro **«El rezago, aparte»**.
+  - Su último renglón debe decir **«Su dinero: pérdida RD$ … y por cerrar RD$ …»**.
 - Botón **3 · Encargado de Almacén** → en «Almacén», elige el **203**.
   - **No debe salir ni un RD$.**
 
