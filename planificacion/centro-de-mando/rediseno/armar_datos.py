@@ -29,7 +29,7 @@ HANDOFF = RAIZ / "Handoff_CentroMando_WMS" / "analisis_datos" / "scripts"
 AQUI = Path(__file__).resolve().parent
 EDIF = {"101": "101", "102": "101", "202": "202", "203": "203"}
 CAMPOS_CASO = ("id", "regla", "tipo", "que", "edificio", "area", "ref", "producto", "productos", "dif", "monto", "detectado",
-               "vence_en", "vencido", "rezago", "critico", "naturaleza", "en_espera_de", "nivel_actual")
+               "plazo", "vence_en", "vencido", "rezago", "critico", "naturaleza", "en_espera_de", "nivel_actual")
 
 
 def leer_mando(ruta):
@@ -86,7 +86,13 @@ def tendencias():
         return {"meses": meses, "total": {"exactitud": r(100 * (1 - pp.absv.sum() / pp.sv.sum())), "tolerancia": r(100 * pp.tol.mean()),
                                           "merma_pct": r(100 * cc.val.sum() / cc.sv.sum(), 2), "merma_rd": r(cc.val.sum(), 0),
                                           "con_recuento": r(100 * (oo.n > 0).mean()), "lineas": int(len(pp))}}
-    return {g: una(g) for g in ("todos", "101", "202", "203")}
+    ten = {g: una(g) for g in ("todos", "101", "202", "203")}
+    # Artículos sensibles (dirección, 03/12, respuesta 8): los 20 que más explican el faltante en dinero en 12 meses, sin
+    # que nadie mantenga la lista. Mismas líneas que la pérdida neta; neto por artículo, los 20 más negativos.
+    s = c.groupby(c.ArticuloID.astype(str).str.strip()).agg(nombre=("Descripcion", "last"), rd=("val", "sum"), lineas=("val", "size"))
+    s = s[s.rd < 0].sort_values("rd").head(20)
+    ten["_sensibles"] = [{"codigo": k, "nombre": str(v.nombre).strip(), "rd": r(v.rd, 0), "lineas": int(v.lineas)} for k, v in s.iterrows()]
+    return ten
 
 
 CERRADOS = {"Cerrado", "Cerrado con Ajuste", "Finalizado", "Cancelado", "Cancelado - No Cumplimiento"}
@@ -137,7 +143,7 @@ def main():
         "linea_base": {k: m["linea_base"].get(k) for k in ("fecha", "periodo", "metas", "total", "edificio", "faltantes", "repiten", "senales", "meses")},
         "movimiento": m["movimiento"], "plazo_dias": m.get("plazo_dias"), "rezago_dias": m.get("rezago_dias"),
         "casos": [{k: c.get(k) for k in CAMPOS_CASO} for c in m["casos"]],
-        "tendencias": ten, "agenda_wms": agenda,
+        "tendencias": {k: v for k, v in ten.items() if not k.startswith("_")}, "sensibles": ten.get("_sensibles", []), "agenda_wms": agenda,
     }
     salida = AQUI / "datos_mando.js"
     io.open(salida, "w", encoding="utf-8").write("window.MANDO = " + json.dumps(datos, ensure_ascii=False, default=str) + ";\n")
