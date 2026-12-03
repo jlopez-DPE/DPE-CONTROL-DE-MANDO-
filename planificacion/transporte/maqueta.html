@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transporte · maqueta (etapa 3, sin código)</title>
+<style>
+/* Maqueta del módulo de Transportación. No es el WMS: es una sola página, sin servidor, con los mismos colores y
+   componentes del Centro de mando (md-*) dentro de la barra lateral de hoy. Se abre con el navegador.
+   ?datos=hoy enseña la portada con lo que existe hoy · ?nivel=3 quita los montos · ?foto=1 esconde la barra de la maqueta
+   · #seguimiento #despachos #flota #choferes #mantenimiento #estadisticas eligen la vista. */
+:root { --s900:#0f172a; --s800:#1e293b; --s700:#334155; --s600:#475569; --s500:#64748b; --s400:#94a3b8; --s300:#cbd5e1;
+  --s200:#e2e8f0; --s100:#f1f5f9; --s50:#f8fafc; --azul:#2563eb; --azul7:#1d4ed8; --azul1:#dbeafe; --rojo:#b91c1c;
+  --rojo1:#fee2e2; --ambar:#92400e; --ambar1:#fef3c7; --verde:#15803d; --verde1:#dcfce7; --perdida:#b4451f; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif; color: var(--s800); font-size: 15px;
+  line-height: 1.45; background: var(--s50); }
+button { font: inherit; }
+
+/* La barra de la maqueta (no es parte del WMS) */
+.mq { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 16px; background: #fffbeb;
+  border-bottom: 1px dashed #d97706; font-size: 13px; color: #78350f; }
+.mq b { font-weight: 700; }
+.mq .grupo { display: flex; gap: 4px; align-items: center; }
+.mq button { border: 1px solid #d6b56d; background: #fff; border-radius: 6px; padding: 2px 9px; cursor: pointer; color: #78350f; }
+.mq button.on { background: #78350f; color: #fff; border-color: #78350f; }
+body.foto .mq { display: none; }
+
+/* La barra lateral de hoy */
+.app { display: flex; min-height: 100vh; }
+.lado { width: 256px; flex: 0 0 256px; background: var(--s900); color: var(--s400); display: flex; flex-direction: column; }
+.lado .logo { display: flex; align-items: center; gap: 12px; padding: 22px 24px; border-bottom: 1px solid var(--s800); }
+.lado .logo i { width: 36px; height: 36px; border-radius: 9px; background: var(--azul); display: block; position: relative; }
+.lado .logo i:after { content: ""; position: absolute; left: 10px; top: 11px; width: 16px; height: 13px; border: 3px solid #fff; border-radius: 2px; }
+.lado .logo b { display: block; color: #fff; font-size: 18px; letter-spacing: -.01em; }
+.lado .logo small { display: block; font-family: ui-monospace, Consolas, monospace; font-size: 10px; color: var(--s400); }
+.lado .tit { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--s500); padding: 18px 24px 6px; }
+.lado select { margin: 0 16px; width: calc(100% - 32px); height: 42px; background: var(--s800); color: #fff; border: 1px solid var(--s700);
+  border-radius: 8px; padding: 0 12px; font-size: 14px; }
+.lado nav { padding: 0 8px; }
+.lado nav a { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-radius: 8px; font-size: 14px; color: var(--s400);
+  text-decoration: none; margin: 2px 0; border-left: 3px solid transparent; }
+.lado nav a i { width: 16px; height: 16px; border-radius: 4px; background: var(--s600); display: block; }
+.lado nav a.on { background: var(--s800); color: #fff; border-left-color: var(--azul); }
+.lado nav a.on i { background: var(--azul); }
+.lado .yo { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 16px 16px; border-top: 1px solid var(--s800); }
+.lado .yo span { width: 32px; height: 32px; border-radius: 50%; background: var(--azul); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.lado .yo b { color: #fff; font-size: 13px; display: block; }
+.lado .yo small { font-size: 10px; }
+.tel { display: none; }
+main { flex: 1 1 auto; min-width: 0; padding: 32px 32px 40px; }
+
+/* Componentes del Centro de mando (los mismos nombres) */
+.md-pagina { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+.md-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.md-mut { color: var(--s500); }
+.md-chico { font-size: 13px; }
+.md-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.md-cabeza h1 { font-size: 24px; font-weight: 700; margin: 0; }
+.md-cabeza .md-der { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-size: 14px; color: var(--s500); }
+.md-cabeza .md-der b { color: var(--s800); }
+.md-vercomo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--s200); border-radius: 12px; padding: 0 12px; }
+.md-vercomo button { min-height: 42px; padding: 0 12px; font-size: 14px; white-space: nowrap; font-weight: 500; background: none; border: 0;
+  border-bottom: 3px solid transparent; color: var(--s800); cursor: pointer; }
+.md-vercomo button.on { font-weight: 700; border-bottom-color: var(--azul); color: var(--azul7); }
+.md-titular { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: flex-end; justify-content: space-between; }
+.md-titular .md-frase { flex: 1 1 360px; min-width: 0; }
+.md-titular h2 { font-size: 30px; font-weight: 700; line-height: 1.2; margin: 4px 0 0; max-width: 900px; }
+.md-dos { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.md-col-a { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.md-col-b { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.md-caja { background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
+.md-caja.punteada { background: none; border: 1px dashed var(--s400); }
+.md-caja.pad { padding: 16px 20px; }
+.md-tit { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 16px 20px 12px; }
+.md-caja h3 { font-size: 18px; font-weight: 700; margin: 0; }
+.md-caja h3 .n { color: var(--s500); font-weight: 600; }
+.md-sub { padding: 0 20px 12px; font-size: 13px; color: var(--s500); margin: -6px 0 0; }
+.md-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 20px; border-top: 1px solid var(--s200); }
+.md-que { flex: 1 1 220px; min-width: 0; }
+.md-que b { font-weight: 600; }
+.md-det { font-size: 13px; color: var(--s500); overflow-wrap: anywhere; }
+.md-plazo { flex: 0 0 auto; min-width: 128px; text-align: center; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+.md-t-rojo { color: var(--rojo); background: var(--rojo1); }
+.md-t-ambar { color: var(--ambar); background: var(--ambar1); }
+.md-t-neutro { color: var(--s600); background: var(--s100); }
+.md-t-verde { color: var(--verde); background: var(--verde1); }
+.md-area { font-size: 13px; color: var(--s600); text-align: right; }
+.md-dd { display: flex; flex-direction: column; align-items: flex-end; min-width: 96px; }
+.md-dif { text-align: right; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.md-enlace { font-size: 14px; font-weight: 600; color: var(--azul7); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }
+.md-btn { min-height: 34px; padding: 0 12px; border: 1px solid var(--s300); background: #fff; color: var(--s800); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.md-flujo { display: flex; flex-wrap: wrap; gap: 8px 36px; padding: 4px 20px 16px; }
+.md-flujo div b { display: block; font-size: 24px; font-weight: 700; line-height: 1.2; }
+.md-flujo div > span { font-size: 13px; color: var(--s500); }
+table.md-tabla { border-collapse: collapse; width: 100%; font-size: 14px; }
+.md-tabla th, .md-tabla td { padding: 11px 8px; border-top: 1px solid var(--s200); text-align: right; white-space: nowrap; vertical-align: top; }
+.md-tabla thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; font-size: 13px; color: var(--s500); font-weight: 600; }
+.md-tabla th:first-child, .md-tabla td:first-child { text-align: left; padding-left: 20px; }
+.md-tabla th:last-child, .md-tabla td:last-child { padding-right: 20px; }
+.md-tabla td.izq, .md-tabla th.izq { text-align: left; white-space: normal; }
+.md-tabla tbody th { font-weight: 600; }
+.md-tabla tbody tr.sel { background: var(--azul1); }
+.md-tabla tbody tr.clic { cursor: pointer; }
+.md-tabla tr.pie td, .md-tabla tr.pie th { background: var(--s50); color: var(--s500); }
+.md-tabla small { display: block; color: var(--s500); font-size: 12px; font-weight: 400; }
+.md-pie { font-size: 13px; color: var(--s500); margin: 0; }
+.md-c-rojo { color: var(--rojo); } .md-c-verde { color: var(--verde); } .md-c-ambar { color: var(--ambar); }
+
+/* Lo nuevo de Transporte: indicadores con meta y decisión, la fuente de cada dato y las etiquetas de la maqueta */
+.tr-inds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.tr-ind { background: #fff; border: 1px solid var(--s200); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tr-ind .nom { font-size: 15px; line-height: 1.25; }
+.tr-ind .sub { font-size: 12px; color: var(--s500); }
+.tr-ind .filav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
+.tr-ind .v { font-size: 30px; font-weight: 700; line-height: 1.15; }
+.tr-ind .v.nomide { font-size: 14px; font-weight: 600; color: var(--s600); line-height: 1.35; margin: 4px 0 2px; }
+.tr-ind .meta { font-size: 13px; color: var(--s500); }
+.tr-ind .dec { font-size: 13px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--s100); }
+.tr-ind .dec b { font-weight: 600; }
+.tr-ind .pie { font-size: 12px; color: var(--s500); margin-top: auto; padding-top: 6px; }
+.sem { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.sem.en { color: var(--verde); background: var(--verde1); }
+.sem.fuera { color: var(--ambar); background: var(--ambar1); }
+.sem.nomide { color: var(--s600); background: var(--s100); }
+.fu { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .02em; padding: 1px 5px; border-radius: 4px; margin-left: 4px;
+  vertical-align: 1px; white-space: nowrap; }
+.fu.S { background: #e0e7ff; color: #3730a3; } .fu.P { background: #fae8ff; color: #86198f; } .fu.W { background: #e0f2fe; color: #075985; }
+.fu.C { background: #f1f5f9; color: #334155; }
+body.sinfuentes .fu { display: none; }
+.etq { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.etq.ej { background: #fff7ed; color: #9a3412; border: 1px dashed #fdba74; }
+.etq.real { background: var(--verde1); color: var(--verde); }
+.etq.nomide { background: var(--s100); color: var(--s600); }
+.leyenda-fu { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--s500); align-items: center; }
+.barra { position: relative; height: 8px; background: var(--s100); border-radius: 4px; min-width: 120px; }
+.barra i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--azul); }
+.barra i.sobre { background: #d97706; }
+.barra u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--s800); }
+.parada { display: flex; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--s200); align-items: flex-start; }
+.parada .pt { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex: 0 0 10px; background: var(--s300); }
+.parada .pt.ok { background: var(--verde); } .parada .pt.mal { background: #d97706; }
+.parada .q { flex: 1 1 auto; min-width: 0; }
+.parada .q b { font-weight: 600; }
+.parada .est { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.grafico { display: flex; gap: 8px; align-items: flex-end; height: 190px; padding: 8px 20px 0; }
+.grafico .mes { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.grafico .pila { width: 70%; max-width: 34px; display: flex; flex-direction: column-reverse; border-radius: 3px 3px 0 0; overflow: hidden; }
+.grafico .pila i { display: block; }
+.grafico small { font-size: 11px; color: var(--s500); margin-top: 4px; }
+.grafico .tot { font-size: 11px; color: var(--s600); margin-bottom: 3px; }
+.c101 { background: #2563eb; } .c202 { background: #93c5fd; } .c203 { background: #0f766e; } .c102 { background: #cbd5e1; }
+.cuadros { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.monto { white-space: nowrap; }
+body.nivel3 .monto, body.nivel3 .solo4 { display: none !important; }
+.solo3 { display: none; }
+body.nivel3 .solo3 { display: block; }
+
+@media (max-width: 1180px) { .tr-inds { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .lado { display: none; }
+  .tel { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #fff; border-bottom: 1px solid var(--s200); }
+  .tel b { font-size: 16px; }
+  .tel i { width: 20px; height: 14px; border-top: 2px solid var(--s700); border-bottom: 2px solid var(--s700); position: relative; display: block; }
+  .tel i:after { content: ""; position: absolute; left: 0; right: 0; top: 4px; border-top: 2px solid var(--s700); }
+  .app { display: block; }
+  main { padding: 16px 12px 28px; }
+  .md-titular h2 { font-size: 23px; }
+  .tr-inds { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tr-ind { padding: 12px 14px; }
+  .tr-ind .sub, .tr-ind .pie { display: none; }
+  .tr-ind .v { font-size: 26px; }
+  .md-flujo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+  .md-vercomo { padding: 4px 6px; }
+  .md-vercomo button { min-height: 36px; padding: 0 8px; font-size: 13px; }
+  .md-plazo { min-width: 0; }
+  .md-area { text-align: left; }
+  table.md-apila { display: block; }
+  .md-apila thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .md-apila tbody, .md-apila tr { display: block; }
+  .md-apila tr { padding: 10px 16px 12px; border-top: 1px solid var(--s200); }
+  .md-apila tbody th, .md-apila tbody th:first-child { display: block; padding: 0 0 4px; border: 0; font-size: 15px; font-weight: 700; text-align: left; }
+  .md-apila td, .md-apila td:first-child, .md-apila td:last-child, .md-apila td.izq { display: flex; justify-content: space-between; gap: 12px;
+    padding: 3px 0; border: 0; white-space: normal; text-align: right; }
+  .md-apila td::before { content: attr(data-th); color: var(--s500); font-weight: 400; text-align: left; }
+  .md-apila td .barra { flex: 0 1 140px; }
+  .grafico { gap: 3px; padding: 8px 10px 0; }
+  .grafico .tot { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="mq" id="mq">
+  <b>Maqueta</b><span>No es el WMS: es la propuesta visual de Transportación (etapa 3, sin código).</span>
+  <span class="grupo">Datos: <button data-k="datos" data-v="ejemplo">De ejemplo</button><button data-k="datos" data-v="hoy">Lo que existe hoy</button></span>
+  <span class="grupo">Ver como: <button data-k="nivel" data-v="3">Nivel 3 (sin montos)</button><button data-k="nivel" data-v="4">Nivel 4 o más</button></span>
+  <span class="grupo">Fuente de cada dato: <button data-k="fuentes" data-v="si">Sí</button><button data-k="fuentes" data-v="no">No</button></span>
+</div>
+<div class="tel"><b>WMS Mobile</b><i></i></div>
+<div class="app">
+  <aside class="lado">
+    <div class="logo"><i></i><div><b>WMS DPE</b><small>UNIFIED V15.3</small></div></div>
+    <div class="tit">Almacén activo</div>
+    <select aria-label="Almacén activo"><option>Almacén 101</option></select>
+    <div class="tit">Análisis</div>
+    <nav><a href="#"><i></i>Dashboard</a><a href="#"><i></i>Centro de mando</a></nav>
+    <div class="tit">Operaciones</div>
+    <nav><a href="#seguimiento" class="on"><i></i>Transporte</a></nav>
+    <div class="tit">Ayuda</div>
+    <nav><a href="#"><i></i>Manual</a></nav>
+    <div class="yo"><span>C</span><div><b id="quien">Coordinador d…</b><small id="quien2">NIVEL 4 · CON MONTOS</small></div></div>
+  </aside>
+  <main><div class="md-pagina" id="pagina"></div></main>
+</div>
+<script>
+"use strict";
+var Q = new URLSearchParams(location.search);
+var E = { datos: Q.get("datos") || "ejemplo", nivel: Q.get("nivel") || "4", fuentes: Q.get("fuentes") || "si" };
+if (Q.has("foto")) document.body.classList.add("foto");
+
+var VISTAS = [["seguimiento", "Seguimiento"], ["despachos", "Despachos y Packing List"], ["flota", "Flota"],
+  ["choferes", "Choferes y ayudantes"], ["mantenimiento", "Mantenimiento"], ["estadisticas", "Estadísticas"]];
+var FUENTE = { S: "SIC", P: "Pants Móvil", W: "WMS", C: "Cierre" };
+
+function fu(letras) { return letras.split("").map(function (l) { return '<span class="fu ' + l + '" title="' + FUENTE[l] + '">' + FUENTE[l] + "</span>"; }).join(""); }
+function etq(t) {
+  if (t === "ej") return '<span class="etq ej">Datos de ejemplo</span>';
+  if (t === "nomide") return '<span class="etq nomide">Todavía no se mide</span>';
+  return '<span class="etq real">' + t + "</span>";
+}
+function plazo(txt) {
+  var c = /Venci|Vence hoy/.test(txt) ? "md-t-rojo" : (/mañana/.test(txt) ? "md-t-ambar" : "md-t-neutro");
+  return '<span class="md-plazo ' + c + '">' + txt + "</span>";
+}
+function monto(txt) { return '<span class="monto">' + txt + "</span>"; }
+function caja(titulo, n, derecha, sub, cuerpo, punteada) {
+  return '<section class="md-caja' + (punteada ? " punteada" : "") + '"><div class="md-tit"><h3>' + titulo + (n !== null && n !== undefined ? ' <span class="n">' + n + "</span>" : "") +
+    "</h3>" + (derecha ? '<span class="md-chico md-mut">' + derecha + "</span>" : "") + "</div>" + (sub ? '<p class="md-sub">' + sub + "</p>" : "") + cuerpo + "</section>";
+}
+function fila(p, que, det, area, dd) {
+  return '<div class="md-fila">' + plazo(p) + '<div class="md-que"><b>' + que + '</b><div class="md-det">' + det + "</div></div>" +
+    '<span class="md-area">' + area + '</span><div class="md-dd"><span class="md-dif">' + (dd || "") + "</span></div></div>";
+}
+function todaviaNo(txt) { return '<section class="md-caja punteada pad"><p class="md-pie">' + txt + "</p></section>"; }
+
+/* ───────────── 1 · Seguimiento (la portada) ───────────── */
+var IND_EJ = [
+  { n: "Entrega confirmada el mismo día", s: "Ayer · pedidos con estado de entrega el mismo día", v: "88 %", meta: "Meta 95 %", sem: "fuera",
+    dec: "el despachador llama al chofer y completa el registro antes de cerrar el día.", f: "P", desde: "cuando Pants Móvil registre la entrega" },
+  { n: "Carga completa", s: "Últimas 4 semanas · líneas cargadas como se confirmaron", v: "96.4 %", meta: "Meta 98 %", sem: "fuera",
+    dec: "el Encargado de Almacén manda a contar lo que no se cargó.", f: "S", desde: "hoy, con la capa de carga" },
+  { n: "Factura a tiempo", s: "Últimas 4 semanas · pedidos facturados en 2 días hábiles", v: "93 %", meta: "Meta 95 %", sem: "fuera",
+    dec: "Facturación factura o anula el packing.", f: "S", desde: "hoy, con la capa de carga" },
+  { n: "Rechazos y devoluciones", s: "Este mes · pedidos con rechazo o devolución", v: "6", meta: "Meta: menos que el mes pasado (9)", sem: "en",
+    dec: "el Coordinador de Operaciones revisa el motivo con Ventas.", f: "PS", desde: "el motivo, cuando Pants Móvil lo registre" },
+  { n: "Flota al día", s: "Vehículos sin servicio ni documento vencido o que vence hoy", v: "12 de 13", meta: "Meta 13 de 13", sem: "fuera",
+    dec: "ese vehículo no se asigna hasta renovar o dar el servicio.", f: "W", desde: "cuando cada vehículo tenga su ficha (T0)" }
+];
+var IND_HOY = [
+  { n: "Entrega confirmada el mismo día", s: "Pedidos con estado de entrega el mismo día", v: null, nota: "Nadie registra la entrega: 0 de 18,649 pedidos enviados desde junio de 2024 tienen fecha de entrega.", meta: "Meta 95 %",
+    dec: "el despachador llama al chofer y completa el registro antes de cerrar el día.", f: "P", desde: "cuando Pants Móvil registre la entrega" },
+  { n: "Carga completa", s: "Líneas cargadas como se confirmaron", v: null, nota: "Se puede medir hoy: el WMS ya lo calcula en Monitor › Logística (capa de carga). Falta pasarlo al cierre.", meta: "Meta 98 %",
+    dec: "el Encargado de Almacén manda a contar lo que no se cargó.", f: "S", desde: "hoy, con la capa de carga" },
+  { n: "Factura a tiempo", s: "Pedidos facturados en 2 días hábiles", v: null, nota: "Se puede medir hoy, igual que la carga completa.", meta: "Meta 95 %",
+    dec: "Facturación factura o anula el packing.", f: "S", desde: "hoy, con la capa de carga" },
+  { n: "Rechazos y devoluciones", s: "Pedidos con rechazo o devolución", v: null, nota: "El motivo del rechazo no se registra en ningún lado.", meta: "Meta: baja cada mes",
+    dec: "el Coordinador de Operaciones revisa el motivo con Ventas.", f: "PS", desde: "el motivo, cuando Pants Móvil lo registre" },
+  { n: "Flota al día", s: "Vehículos sin servicio ni documento vencido", v: null, nota: "Ningún vehículo tiene plan de servicio ni documentos cargados.", meta: "Meta 100 %",
+    dec: "ese vehículo no se asigna hasta renovar o dar el servicio.", f: "W", desde: "cuando cada vehículo tenga su ficha (T0)" }
+];
+var HOY = { envios: "6", pedidos: "26", abiertos: "1" };
+
+function tarjeta(i) {
+  var sem = i.v === null ? '<span class="sem nomide">Todavía no se mide</span>' : '<span class="sem ' + i.sem + '">' + (i.sem === "en" ? "En meta" : "Fuera de meta") + "</span>";
+  var v = i.v === null ? '<div class="filav">' + sem + '</div><div class="v nomide">' + i.nota + "</div>"
+                       : '<div class="filav"><span class="v md-num">' + i.v + "</span>" + sem + "</div>";
+  return '<div class="tr-ind"><b class="nom">' + i.n + '</b><div class="sub">' + i.s + "</div>" + v +
+    '<div class="meta">' + i.meta + '</div><div class="dec"><b>Si está fuera:</b> ' + i.dec + '</div><div class="pie">' + fu(i.f) + " · se mide desde: " + i.desde + "</div></div>";
+}
+
+function vSeguimiento() {
+  var hoy = E.datos === "hoy";
+  var h = '<div class="md-titular"><div class="md-frase"><div class="md-chico md-mut">Jueves 3 de diciembre · todas las sucursales · ' +
+    (hoy ? etq("Lo que existe hoy · cierre de las 10:26") : etq("ej")) + "</div><h2>" +
+    (hoy ? "Hoy se armaron " + HOY.envios + " envíos con " + HOY.pedidos + " pedidos. Si salieron y si se entregaron, todavía no se mide."
+         : "Hoy salieron 7 envíos. 11 pedidos siguen sin estado de entrega y un vehículo no puede salir mañana.") + "</h2></div></div>";
+  h += caja("Hoy en la calle", null, '<a class="md-enlace" href="#despachos">Ver despachos →</a>', null,
+    '<div class="md-flujo">' + (hoy
+      ? '<div><b class="md-num">' + HOY.envios + "</b><span>envíos hoy" + fu("S") + '</span></div><div><b class="md-num">' + HOY.pedidos + "</b><span>pedidos" + fu("S") +
+        '</span></div><div><b class="md-num">' + HOY.abiertos + "</b><span>envío abierto" + fu("S") +
+        '</span></div><div><b class="md-mut" style="font-size:16px">Todavía no se mide</b><span>salida, entrega y regreso' + fu("P") + "</span></div>"
+      : '<div><b class="md-num">7</b><span>envíos hoy' + fu("S") + '</span></div><div><b class="md-num">3</b><span>en la calle' + fu("P") +
+        '</span></div><div><b class="md-num">4</b><span>regresaron' + fu("P") + '</span></div><div><b class="md-num">41 de 52</b><span>pedidos con estado' + fu("P") +
+        '</span></div><div><b class="md-num">2</b><span>rechazos' + fu("P") + "</span></div>") + "</div>");
+  h += '<div class="tr-inds">' + (hoy ? IND_HOY : IND_EJ).map(tarjeta).join("") + "</div>";
+  if (hoy) {
+    h += caja("Por resolver", 20, "lo vencido y lo que vence hoy, primero", "Lo que el cierre ya revisa del transporte: el packing, el tránsito de ruta y el descuadre de un envío. Casos del día a día del cierre de las 10:26.",
+      fila("Venció", "Descuadre de un envío" + fu("SC"), "R13 · edificio 101", "Sistemas", "2 casos") +
+      fila("Venció", "Packing facturado de más" + fu("SC"), "R06 · edificio 203", "Facturación 203", "1 caso") +
+      fila("Vence hoy", "Envío cerrado sin reverso del tránsito" + fu("SC"), "R05 · edificio 101", "Despacho 101", "1 caso") +
+      fila("Vence mañana", "Sobreventa al cargar" + fu("SC"), "R06 · edificio 203", "Facturación 203", "2 casos") +
+      fila("Vence mañana", "Envío cerrado sin reverso del tránsito" + fu("SC"), "R05 · edificio 101", "Despacho 101", "1 caso") +
+      fila("En 2 días", "Packing sin factura" + fu("SC"), "R06 · edificio 101", "Facturación 101", "2 casos") +
+      fila("En 4 a 7 días", "Sin factura, sobreventa, sin reverso y descuadre" + fu("SC"), "R05, R06 y R13 · edificios 101 y 203", "Varias áreas", "11 casos") +
+      '<div class="md-fila"><div class="md-que"><b>El rezago, aparte</b><div class="md-det">R05 4 · R06 13 · R07 (devoluciones) 4. No entra en la cuenta de arriba.</div></div><span class="md-dif">21 casos</span></div>');
+    h += todaviaNo("Todavía no se mide: la salida, la entrega, el regreso, los kilómetros, el combustible, el mantenimiento y el costo por envío. " +
+      "Las reglas nuevas de transporte (entrega sin confirmar, vehículo vencido, rechazo sin contar…) llegan cuando exista el dato que revisan.");
+    return h;
+  }
+  h += caja("Por resolver", 7, "lo vencido y lo que vence hoy, primero", "Cada caso sale de una regla del cierre, con su dueño y su plazo, en la misma escalera que inventario.",
+    fila("Venció ayer", "Pedidos sin estado de entrega" + fu("PC"), "Envío 101-1131 · KIA Detalle · Chofer 4", "Despacho · Despachador 101", "3 pedidos") +
+    fila("Vence hoy", "El seguro vence hoy y el vehículo sale mañana" + fu("WC"), "KIA K2700 · asignado al envío 202-0412", "Flota · Coordinador de transporte", "No puede salir") +
+    fila("Vence hoy", "Rechazo que no ha vuelto contado" + fu("PWC"), "Envío 203-0377 · pedido 203-118 · local cerrado", "Almacén · Encargado de Almacén 203", "2 líneas") +
+    fila("Vence mañana", "Línea no cargada y sin contar" + fu("SC"), "Envío 101-1130 · artículo 4102 · pedido 24, cargado 12", "Almacén · Encargado de Almacén 101", '<button class="md-btn">Mandar a contar</button>') +
+    fila("En 2 días", "Packing sin factura" + fu("SC"), "Envío 202-0409 · pedido 202-311", "Facturación · Responsable 202", monto("RD$ 12,480")) +
+    fila("En 3 días", "Rendimiento bajo" + fu("WC"), "Isuzu NPR · 6.1 km por galón; su promedio es 8.4", "Flota · Coordinador de transporte", "−27 %") +
+    fila("En 4 días", "Sobre el límite de su tipo de ruta" + fu("PC"), "Ayudante 1 · ruta mayorista · 9.6 clientes por día; el límite es 9.2", "Choferes · Coordinador de transporte", "+4 %"));
+  h += todaviaNo("Todavía no: los kilómetros, el combustible y el costo por envío. Llegan con Mantenimiento (T3); el costo por envío tiene su línea base en marzo de 2027.");
+  return h;
+}
+
+/* ───────────── 2 · Despachos y Packing List ───────────── */
+var ENVIOS = [
+  ["101-1128", "101", "KIA Principal", "Chofer 1", "Ayudante 2", 9, "Completa", "07:40", "6 de 9", "", "Al día", "En ruta"],
+  ["101-1129", "101", "Isuzu NPR", "Chofer 2", "Ayudantes 4 y 5", 7, "Completa", "07:55", "7 de 7", "11:10", "Al día", "Cerrado"],
+  ["101-1130", "101", "Freightliner M2", "Chofer 3", "Ayudante 1", 5, "1 línea a medias", "08:20", "3 de 5 · 1 rechazo", "", "Al día", "En ruta"],
+  ["101-1131", "101", "KIA Detalle", "Chofer 4", "sin ayudante", 18, "Completa", "08:05", "15 de 18", "", "1 sin factura", "En ruta"],
+  ["101-1132", "101", "Camión alquilado", "Contratista", "externo", 3, "Completa", "09:30", "3 de 3", "11:40", "Al día", "Cerrado · externo"],
+  ["202-0411", "202", "KIA K2700", "Chofer 7", "Ayudante 6", 5, "Completa", "08:10", "4 de 5 · 1 rechazo", "11:30", "Al día", "Regresó · 1 rechazo por contar"],
+  ["203-0377", "203", "Camioneta 203", "Chofer 9", "Ayudante 7", 5, "Completa", "07:50", "3 de 5 · 1 rechazo", "11:20", "Al día", "Regresó · 1 sin estado"]
+];
+var PARADAS = [
+  ["ok", "Pedido 101-55801 · cliente 20418", "Entregado", "08:41 · recibió el encargado · foto del conduce"],
+  ["ok", "Pedido 101-55802 · cliente 31007", "Entregado", "09:05 · recibió el dueño · foto del conduce"],
+  ["mal", "Pedido 101-55803 · cliente 12090", "Rechazado", "09:31 · local cerrado · vuelve como recepción con conteo"],
+  ["", "Pedido 101-55804 · cliente 40211", "Pendiente", "Próxima parada · lleva 1 línea a medias (artículo 4102: 12 de 24)"],
+  ["", "Pedido 101-55805 · cliente 22314", "Pendiente", "—"]
+];
+function vDespachos() {
+  var sel = 2;
+  var h = '<div class="md-titular"><div class="md-frase"><div class="md-chico md-mut">Jueves 3 de diciembre · todas las sucursales · ' + etq("ej") +
+    "</div><h2>7 envíos hoy: 3 en la calle, 2 regresaron con algo pendiente.</h2></div></div>";
+  var t = '<div class="md-tit" style="padding-top:12px"><div class="leyenda-fu">Filtro: <button class="md-btn">Hoy · 7</button><button class="md-btn">Sin cerrar · 5</button>' +
+    '<button class="md-btn">Con rechazo · 3</button><button class="md-btn">Sin factura · 1</button></div></div>' +
+    '<table class="md-tabla md-apila"><thead><tr><th>Envío' + fu("S") + "</th><th class=\"izq\">Vehículo y personas" + fu("SP") +
+    "</th><th>Pedidos" + fu("S") + "</th><th>Carga" + fu("SC") + "</th><th>Salida y regreso" + fu("P") + "</th><th>Con estado" + fu("P") +
+    "</th><th class=\"izq\">Pendiente" + fu("C") + "</th></tr></thead><tbody>" +
+    ENVIOS.map(function (r, i) {
+      var carga = r[6] === "Completa" ? r[6] : '<span class="md-c-ambar">' + r[6] + "</span>";
+      var pend = [r[10] === "Al día" ? "" : r[10], /rechazo por contar|sin estado/.test(r[11]) ? r[11].replace(/^Regresó · /, "") : ""].filter(Boolean).join(" · ");
+      return '<tr class="clic' + (i === sel ? " sel" : "") + '"><th>' + r[0] + "<small>Sucursal " + r[1] + '</small></th><td class="izq" data-th="Vehículo y personas">' + r[2] +
+        "<small>" + r[3] + " · " + r[4] + '</small></td><td data-th="Pedidos" class="md-num">' + r[5] + '</td><td data-th="Carga">' + carga +
+        '</td><td data-th="Salida y regreso" class="md-num">' + r[7] + " → " + (r[9] || "en ruta") + '</td><td data-th="Con estado" class="md-num">' + r[8] +
+        '</td><td class="izq" data-th="Pendiente">' + (pend ? '<span class="md-c-ambar">' + pend + "</span>" : '<span class="md-mut">' + (/Cerrado/.test(r[11]) ? "nada · cerrado" : "nada") + "</span>") + "</td></tr>";
+    }).join("") + "</tbody></table>";
+  var izq = caja("Envíos del día", 7, "el viaje se arma solo: los envíos del SIC que salen juntos en el mismo vehículo", null, t);
+  var p = PARADAS.map(function (x) {
+    var c = x[2] === "Entregado" ? "md-t-verde" : (x[2] === "Rechazado" ? "md-t-ambar" : "md-t-neutro");
+    return '<div class="parada"><span class="pt ' + x[0] + '"></span><div class="q"><b>' + x[1] + '</b><div class="md-det">' + x[3] + '</div></div><span class="est ' + c + '">' + x[2] + "</span></div>";
+  }).join("");
+  var der = caja("Envío 101-1130", null, "Freightliner M2 · Chofer 3", "3 de 5 pedidos con estado. La foto se abre dentro del WMS; nunca con un enlace público.", p +
+    '<div class="md-fila"><div class="md-que"><b>La carga' + fu("SC") + '</b><div class="md-det">1 línea a medias: artículo 4102, pedido 24, cargado 12. Ya es un caso del Encargado de Almacén 101.</div></div>' +
+    '<button class="md-btn">Mandar a contar</button></div>');
+  h += '<div class="md-dos"><div class="md-col-a">' + izq + '</div><div class="md-col-b">' + der + "</div></div>";
+  h += todaviaNo("El envío lo arma el SIC (chofer y vehículo). La salida, la entrega y el regreso llegan de Pants Móvil. La carga y la factura las revisa el cierre con la capa de carga que ya existe. " +
+    "Lo que se ve aquí no se teclea aquí: esta vista solo mira.");
+  return h;
+}
+
+/* ───────────── 3 · Flota ───────────── */
+var FLOTA = [
+  ["KIA K2700", "Camioneta · 202", "Seguro vence hoy", "rojo", "con la 202", "—", "en 1,120 km · 22/12", "Seguro vence hoy"],
+  ["Isuzu blanco", "Camión · 202", "En taller", "ambar", "con la 202", "—", "Frenos · desde 24/11", "Al día"],
+  ["KIA Principal", "Camioneta 2 t · 101", "En ruta", "", "346", "86 %", "en 2,680 km · 08/01", "Al día"],
+  ["Isuzu NPR", "Camión 5.1 t · 101", "Disponible", "", "288", "81 %", "en 1,095 km · 15/12", "Al día"],
+  ["Freightliner M2 2012", "Camión 15 t · 101", "En ruta", "", "230", "71 %", "en 300 km · 07/12", "Al día"],
+  ["KIA Detalle", "Camión · sin tonelaje · 101", "En ruta", "", "250", "56 %", "en 4,560 km · 20/02", "Inspección vence 02/01"],
+  ["Toyota Hilux", "Camioneta · sin tonelaje · 101", "Disponible", "", "62", "19 %", "en 3,790 km · 30/01", "Al día"],
+  ["3 motores", "Motores · 202", "2 en ruta", "", "167 · los 5 de la 202", "desde octubre", "—", "Al día"],
+  ["JAC 2010 y camioneta roja", "Camión 10 t y camioneta", "Disponibles", "", "4", "3 días", "—", "Al día"]
+];
+function vFlota() {
+  var h = '<div class="md-titular"><div class="md-frase"><div class="md-chico md-mut">Jueves 3 de diciembre · todas las sucursales</div>' +
+    "<h2>Pueden salir 11 de 13 vehículos propios. Uno está en el taller y el seguro del KIA K2700 vence hoy: mañana no sale.</h2></div></div>";
+  var filas = FLOTA.map(function (r) {
+    var est = r[3] === "rojo" ? '<span class="md-plazo md-t-rojo">' + r[2] + "</span>" : (r[3] === "ambar" ? '<span class="md-plazo md-t-ambar">' + r[2] + "</span>" : r[2]);
+    return '<tr><th class="izq">' + r[0] + "<small>" + r[1] + '</small></th><td data-th="Hoy">' + est + '</td><td data-th="Envíos en el año" class="md-num">' + r[4] +
+      '</td><td data-th="Días con salida" class="md-num">' + r[5] + '</td><td data-th="Próximo servicio">' + r[6] + '</td><td data-th="Documentos">' + r[7] +
+      '</td><td data-th="Rendimiento" class="md-mut">todavía no se mide</td></tr>';
+  }).join("");
+  var tabla = '<table class="md-tabla md-apila"><thead><tr><th class="izq">Vehículo' + fu("S") + "</th><th>Hoy" + fu("PW") + "</th><th>Envíos en el año" + fu("S") +
+    "</th><th>Días con salida" + fu("S") + "</th><th>Próximo servicio" + fu("W") + "</th><th>Documentos" + fu("W") + "</th><th>Rendimiento" + fu("W") +
+    "</th></tr></thead><tbody>" + filas + "</tbody></table>";
+  var leyenda = '<p class="md-sub">' + etq("Vehículos, envíos y días con salida: reales, SIC al 23/11/2026") + " " + etq("ej") +
+    " en Hoy, Próximo servicio y Documentos. Primero lo que no puede salir. Uno de los 13 no tuvo envíos en el año.</p>";
+  h += caja("Vehículos propios", 13, "un clic abre la ficha: placa, capacidad en kg y m³, odómetro y documentos", null, leyenda + tabla);
+  h += '<div class="md-dos"><div class="md-col-a">' + caja("Transporte externo", null, etq("Real · SIC, del 23/11/2025 al 23/11/2026"),
+    "No es flota propia: se cuenta aparte para medir su costo sin mezclarlo.",
+    '<table class="md-tabla md-apila"><thead><tr><th class="izq">Quién llevó la mercancía' + fu("S") + "</th><th>Envíos" + fu("S") + "</th><th>Costo" + fu("S") +
+    '</th></tr></thead><tbody><tr><th class="izq">Vehículo del cliente</th><td data-th="Envíos" class="md-num">88</td><td data-th="Costo" class="md-mut">todavía no se mide</td></tr>' +
+    '<tr><th class="izq">Camión alquilado</th><td data-th="Envíos" class="md-num">53</td><td data-th="Costo" class="md-mut">todavía no se mide</td></tr>' +
+    '<tr class="pie"><th class="izq">De 1,488 envíos</th><td data-th="Envíos" class="md-num">141 · 9.5 %</td><td data-th="Costo">—</td></tr></tbody></table>' +
+    '<p class="md-sub" style="padding-top:12px">Aparte, el chofer «Contratista» sale en 26 envíos: falta saber en qué vehículo y cuánto cuesta.</p>') +
+    '</div><div class="md-col-b">' + caja("Uso y capacidad", null, null, null,
+      '<div class="md-fila"><div class="md-que"><b>Uso de la flota</b><div class="md-det">Días con salida ÷ días hábiles. Los 4 principales, entre 56 % y 86 %. Meta: se fija tras 8 semanas.</div></div><span class="md-dif">56–86 %</span></div>' +
+      '<div class="md-fila"><div class="md-que"><b>Ocupación por volumen</b><div class="md-det">m³ cargados ÷ m³ de la caja. Falta medir la caja de cada vehículo (T0). Meta 70 %.</div></div><span class="sem nomide">Todavía no se mide</span></div>' +
+      '<div class="md-fila"><div class="md-que"><b>Rendimiento</b><div class="md-det">Km por galón. Si cae 20 % bajo su promedio, abre un caso.</div></div><span class="sem nomide">Todavía no se mide</span></div>') +
+    "</div></div>";
+  return h;
+}
+
+/* ───────────── 4 · Choferes y ayudantes ───────────── */
+function barra(v, lim, max) {
+  var p = Math.min(100, v / max * 100), l = lim / max * 100;
+  return '<div class="barra"><i class="' + (v > lim ? "sobre" : "") + '" style="width:' + p.toFixed(1) + '%"></i><u style="left:' + l.toFixed(1) + '%"></u></div>';
+}
+function vChoferes() {
+  var h = '<div class="md-titular"><div class="md-frase"><div class="md-chico md-mut">Último año · todas las sucursales · ' + etq("Real · SIC, del 23/11/2025 al 23/11/2026") + "</div>" +
+    "<h2>Tres choferes hacen el 59 % de los envíos. La meta es 45 % o menos, con relevos entrenados.</h2></div></div>";
+  var may = [["Chofer 1", 335, 206, 8.9, 282], ["Chofer 2", 299, 203, 8.1, 631], ["Chofer 3", 240, 179, 5.9, 937]];
+  var prom = (8.9 + 8.1 + 5.9) / 3, lim = prom * 1.2;
+  var cab = '<thead><tr><th class="izq">Persona' + fu("S") + "</th><th>Envíos" + fu("S") + "</th><th>Días con salida" + fu("S") + "</th><th>Clientes por día" + fu("S") +
+    '</th><th class="izq">Contra el límite de su ruta' + fu("C") + "</th><th>Kilos por día" + fu("S") + "</th><th>Licencia" + fu("SW") + "</th></tr></thead>";
+  var fm = may.map(function (r) {
+    return '<tr><th class="izq">' + r[0] + '</th><td data-th="Envíos" class="md-num">' + r[1] + '</td><td data-th="Días con salida" class="md-num">' + r[2] +
+      '</td><td data-th="Clientes por día" class="md-num">' + r[3].toFixed(1) + '</td><td class="izq" data-th="Contra el límite">' + barra(r[3], lim, 12) +
+      '</td><td data-th="Kilos por día" class="md-num">' + r[4] + '</td><td data-th="Licencia" class="md-mut">vence: todavía no se mide</td></tr>';
+  }).join("");
+  h += caja("Ruta mayorista", 3, "promedio " + prom.toFixed(1) + " clientes por día · límite " + lim.toFixed(1) + " (promedio + 20 %)",
+    "Solo se compara a quien hace el mismo tipo de ruta. La raya es el límite.", '<table class="md-tabla md-apila">' + cab + "<tbody>" + fm + "</tbody></table>");
+  h += caja("Ruta de detalle", 1, "unos 32 clientes por día", "Es el único chofer de su tipo de ruta: no se compara con los de mayoristas.",
+    '<table class="md-tabla md-apila">' + cab + '<tbody><tr><th class="izq">Chofer 4</th><td data-th="Envíos" class="md-num">169</td><td data-th="Días con salida" class="md-num">103</td>' +
+    '<td data-th="Clientes por día" class="md-num">31.6</td><td class="izq" data-th="Contra el límite" class="md-mut">sin otro con quién compararlo</td><td data-th="Kilos por día" class="md-num">166</td>' +
+    '<td data-th="Licencia" class="md-mut">vence: todavía no se mide</td></tr></tbody></table>');
+  h += '<div class="md-dos"><div class="md-col-a">' + caja("Ayudantes", null, etq("nomide"),
+    "Hoy no existen en ningún sistema. Se registran una sola vez, en el lugar donde se registre la salida (pregunta 2 de las que van al final de la arquitectura).",
+    '<div class="md-fila"><div class="md-que"><b>Cuando existan</b><div class="md-det">Cada ayudante, con su número, su sucursal y los viajes en que salió. Entra en la misma comparación por tipo de ruta.</div></div></div>') +
+    '</div><div class="md-col-b">' + caja("Dependencia de pocos choferes", null, null, null,
+      '<div class="md-fila"><div class="md-que"><b>Envíos de los 3 principales ÷ envíos</b><div class="md-det">Meta 45 % o menos. Se mira cada mes; decide la Directiva (relevos).</div></div><span class="md-dif md-c-ambar">59 %</span></div>') + "</div></div>";
+  return h;
+}
+
+/* ───────────── 5 · Mantenimiento ───────────── */
+function vMantenimiento() {
+  var h = '<div class="md-titular"><div class="md-frase"><div class="md-chico md-mut">Jueves 3 de diciembre · todas las sucursales · ' + etq("ej") + "</div>" +
+    "<h2>Un seguro vence hoy y un servicio llega en 300 km. El Isuzu blanco lleva 8 días hábiles en el taller.</h2></div></div>";
+  var ag = fila("Vence hoy", "Seguro" + fu("W"), "KIA K2700 · sin seguro vigente no se asigna a un envío", "Flota · Coordinador de transporte", "") +
+    fila("En 300 km", "Aceite y filtros" + fu("WP"), "Freightliner M2 2012 · cada 10,000 km · cerca del 07/12", "Flota · Coordinador de transporte", "") +
+    fila("En 550 km", "Servicio" + fu("WP"), "Motor 1 de la 202 · cada 3,000 km", "Flota · Coordinador de transporte", "") +
+    fila("En 12 días", "Licencia" + fu("W"), "Chofer 7 · categoría 3", "Choferes · Coordinador de transporte", "") +
+    fila("En 30 días", "Inspección técnica" + fu("W"), "KIA Detalle", "Flota · Coordinador de transporte", "");
+  var izq = caja("Lo que vence", 5, "por kilómetros o por fecha, lo que llegue primero",
+    "Los kilómetros salen solos del odómetro de la salida y del regreso: nadie los calcula. Lo vencido sube a la portada como caso.", ag) +
+    '<section class="md-caja pad" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="md-chico md-mut">Lo único que se teclea en el WMS en este módulo:</span>' +
+    '<button class="md-btn">Registrar orden de trabajo</button><button class="md-btn">Registrar documento</button><button class="md-btn">Plan de servicio por tipo de vehículo</button></section>';
+  var der = caja("En el taller", 1, null, null,
+    '<div class="md-fila"><div class="md-que"><b>Isuzu blanco · frenos' + fu("W") + '</b><div class="md-det">Desde el 24/11 · taller externo · 8 días hábiles fuera</div></div>' +
+    '<div class="md-dd"><span class="md-dif">' + monto("RD$ 18,500") + '</span><span class="md-chico md-mut solo4">estimado</span></div></div>') +
+    caja("Indicadores", null, null, null,
+      '<div class="md-fila"><div class="md-que"><b>Mantenimiento a tiempo</b><div class="md-det">Servicios hechos antes de su km o su fecha. Meta 100 %.</div></div><span class="sem nomide">Todavía no se mide</span></div>' +
+      '<div class="md-fila"><div class="md-que"><b>Días fuera de servicio</b><div class="md-det">Por vehículo. Meta: baja cada trimestre.</div></div><span class="sem nomide">Todavía no se mide</span></div>') +
+    '<section class="md-caja pad solo3"><p class="md-pie">Los costos del taller y del combustible no llegan a tu nivel: el servidor no los manda.</p></section>';
+  return h + '<div class="md-dos"><div class="md-col-a">' + izq + '</div><div class="md-col-b">' + der + "</div></div>";
+}
+
+/* ───────────── 6 · Estadísticas ───────────── */
+/* [mes, 101, 202, 203, 102] · envíos de mod.fct_packing, cierre del 03/12/2026 a las 11:29 (diciembre, hasta el 03) */
+var MESES = [["Ene", 75, 0, 3, 0], ["Feb", 77, 0, 0, 0], ["Mar", 92, 0, 0, 0], ["Abr", 70, 0, 0, 0], ["May", 78, 0, 41, 0], ["Jun", 94, 0, 63, 0],
+  ["Jul", 106, 0, 47, 0], ["Ago", 83, 0, 40, 4], ["Sep", 82, 0, 28, 3], ["Oct", 116, 103, 40, 6], ["Nov", 81, 94, 48, 6], ["Dic", 9, 10, 4, 1]];
+/* [sucursal, envíos, pedidos] · noviembre de 2026, mod.fct_envio vigente */
+var NOVIEMBRE = [["101", 81, 408], ["202", 94, 134], ["203", 48, 916], ["102", 6, 10]];
+function vEstadisticas() {
+  var max = Math.max.apply(null, MESES.map(function (m) { return m[1] + m[2] + m[3] + m[4]; }));
+  var g = '<div class="grafico">' + MESES.map(function (m) {
+    var t = m[1] + m[2] + m[3] + m[4], alto = function (x) { return (x / max * 150).toFixed(1) + "px"; };
+    return '<div class="mes"><span class="tot md-num">' + t + '</span><div class="pila"><i class="c101" style="height:' + alto(m[1]) + '"></i><i class="c102" style="height:' + alto(m[4]) +
+      '"></i><i class="c203" style="height:' + alto(m[3]) + '"></i><i class="c202" style="height:' + alto(m[2]) + '"></i></div><small>' + m[0] + "</small></div>";
+  }).join("") + '</div><div class="md-fila leyenda-fu"><span><i class="cuadros c101"></i>101</span><span><i class="cuadros c102"></i>102</span><span><i class="cuadros c203"></i>203</span>' +
+    '<span><i class="cuadros c202"></i>202</span></div>';
+  var h = '<div class="md-titular"><div class="md-frase"><div class="md-chico md-mut">Cada mes · todas las sucursales</div>' +
+    "<h2>En noviembre hubo 229 envíos. Cada sucursal reparte distinto: la 202 lleva 1.4 pedidos por envío y la 203, 19.</h2></div></div>";
+  h += caja("Envíos por mes, 2026", null, etq("Real · packing del SIC, cierre del 03/12/2026"), "Cuenta los envíos (packing) de cada sucursal. Diciembre va hasta el día 3.", g);
+  var nov = NOVIEMBRE.map(function (r) {
+    return '<tr><th class="izq">Sucursal ' + r[0] + '</th><td data-th="Envíos" class="md-num">' + r[1] + '</td><td data-th="Pedidos" class="md-num">' + r[2] +
+      '</td><td data-th="Pedidos por envío" class="md-num">' + (r[2] / r[1]).toFixed(1) + "</td></tr>";
+  }).join("");
+  h += caja("Noviembre, por sucursal", 229, etq("Real · SIC"), "Por eso cada indicador se compara dentro de su tipo de ruta y no entre sucursales.",
+    '<table class="md-tabla md-apila"><thead><tr><th class="izq">Sucursal</th><th>Envíos</th><th>Pedidos</th><th>Pedidos por envío</th></tr></thead><tbody>' + nov + "</tbody></table>");
+  var ind = [
+    ["Uso de la flota", "Días con salida ÷ días hábiles, por vehículo", "se fija tras 8 semanas", '56–86 %<small>los 4 principales, último año</small>', "Directiva: vender, mover o dejar de alquilar"],
+    ["Dependencia de pocos choferes", "Envíos de los 3 principales ÷ envíos", "45 % o menos", '<span class="md-c-ambar">59 %</span><small>último año</small>', "Directiva: entrenar relevos"],
+    ["Transporte externo", "Envíos en vehículo de cliente, alquilado o de contratista", "con su costo", "9.5 %<small>sin costo registrado</small>", "Coordinador de Operaciones: pedir el costo"],
+    ["Ocupación por volumen", "m³ cargados ÷ m³ de la caja", "70 % o más", '<span class="md-mut">todavía no se mide</span>', "Coordinador de transporte: juntar envíos"],
+    ["Costo por envío", "(Combustible + mantenimiento + externo) ÷ envíos", "línea base en marzo de 2027", '<span class="md-mut">todavía no se mide</span>', "Directiva: flota propia o alquiler"],
+    ["Rechazos por motivo", "Pedidos con rechazo, por motivo y por cliente", "baja cada mes", '<span class="md-mut">todavía no se mide</span>', "Coordinador de Operaciones con Ventas"]
+  ];
+  var filas = ind.map(function (r, i) {
+    return "<tr" + (i === 4 ? ' class="solo4"' : "") + '><th class="izq">' + r[0] + "<small>" + r[1] + '</small></th><td data-th="Meta">' + r[2] + '</td><td data-th="Último valor" class="md-num">' + r[3] +
+      '</td><td class="izq" data-th="Qué decide y quién">' + r[4] + "</td></tr>";
+  }).join("");
+  h += caja("Los indicadores de cada mes", null, "con su meta y quién decide", "Los del día están en la portada. Estos se miran una vez al mes.",
+    '<table class="md-tabla md-apila"><thead><tr><th class="izq">Indicador</th><th>Meta</th><th>Último valor</th><th class="izq">Qué decide y quién</th></tr></thead><tbody>' + filas + "</tbody></table>");
+  return h;
+}
+
+var VISTA_FN = { seguimiento: vSeguimiento, despachos: vDespachos, flota: vFlota, choferes: vChoferes, mantenimiento: vMantenimiento, estadisticas: vEstadisticas };
+
+function pintar() {
+  var v = (location.hash || "#seguimiento").slice(1);
+  if (!VISTA_FN[v]) v = "seguimiento";
+  document.body.classList.toggle("nivel3", E.nivel === "3");
+  document.body.classList.toggle("sinfuentes", E.fuentes === "no");
+  document.getElementById("quien").textContent = E.nivel === "3" ? "Despachador 1…" : "Coordinador d…";
+  document.getElementById("quien2").textContent = E.nivel === "3" ? "NIVEL 3 · SIN MONTOS" : "NIVEL 4 · CON MONTOS";
+  var cab = '<div class="md-cabeza"><h1>Transporte</h1><div class="md-der"><span>101 · 202 · 203 · <b>' + (E.nivel === "3" ? "sin montos" : "con montos") +
+    "</b></span><span>Revisado a las 10:26 a. m. · se revisa cada 30 min</span></div></div>";
+  var tiras = '<nav class="md-vercomo">' + VISTAS.map(function (x) { return '<button class="' + (x[0] === v ? "on" : "") + '" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</nav>";
+  var leyenda = E.fuentes === "no" ? "" : '<div class="leyenda-fu">De dónde sale cada dato:' + fu("S") + fu("P") + fu("W") + fu("C") +
+    '<span>· el SIC arma el envío; Pants Móvil, la salida y la entrega; el WMS, lo que nadie más guarda; el cierre revisa y abre los casos.</span></div>';
+  document.getElementById("pagina").innerHTML = cab + tiras + leyenda + VISTA_FN[v]();
+  document.querySelectorAll(".md-vercomo button").forEach(function (b) { b.onclick = function () { location.hash = b.getAttribute("data-v"); }; });
+  document.querySelectorAll(".mq button").forEach(function (b) { b.classList.toggle("on", E[b.getAttribute("data-k")] === b.getAttribute("data-v")); });
+  window.__lista = true;
+}
+document.querySelectorAll(".mq button").forEach(function (b) {
+  b.onclick = function () { E[b.getAttribute("data-k")] = b.getAttribute("data-v"); pintar(); };
+});
+window.addEventListener("hashchange", pintar);
+pintar();
+</script>
+</body>
+</html>
