@@ -17,6 +17,9 @@
 | `maqueta.html` | La propuesta, para abrir en el navegador. Una portada por nivel, con datos reales. | Sí |
 | `armar_datos.py` | Arma los datos reales de la maqueta en esta PC | Sí |
 | `datos_mando.js` | Los datos reales: casos, productos y montos | No (`.gitignore`) |
+| `recepcion.html` | La pestaña «Recepción y conteos» de la guía (tercera vuelta): agenda, ajustes por aprobar, comparación con el conteo anterior, asignación y conteo ciego, por sesión | Sí |
+| `armar_recepcion.py` | Arma sus datos reales: copia del WMS, base del cierre, citas de turnos y el kárdex del SIC (solo lectura) | Sí |
+| `datos_recepcion.js` | Esos datos: productos, proveedores y montos | No (`.gitignore`) |
 | `fotos/` | Antes (144) y después (maqueta), a 1440 y a 390 | No (las imágenes de `planificacion/` no suben desde el 13/11) |
 
 **Cómo abrir la maqueta:**
@@ -32,6 +35,15 @@ La barra amarilla de arriba cambia el nivel, la sucursal de los niveles 3 y 5, y
 - la copia del WMS de las 11:53 a. m.
 
 Aquí van cantidades y porcentajes. Los montos se quedan en la maqueta y en las fotos, que no suben.
+
+**Tercera vuelta (03/12, por la tarde).** Con las respuestas de la dirección a la segunda:
+- `maqueta.html` trae las cuatro portadas en el molde de la guía (`?nivel=6|5|4|3`). La 5 es la 202 y la 3 la 101, como en `recepcion.html`.
+- El caso lleva un código corto, CAS-0142, que en R1 asigna el cierre al nacer el caso; en la maqueta, por orden de detección. El documento largo va en Detalle.
+- `recepcion.html` es la pestaña de la guía con las reglas de firma del 30/11 (`?ses=3|5|4|2`). Para armarla: `cierre_semanal\.venv\Scripts\python.exe planificacion\centro-de-mando\rediseno\armar_recepcion.py --comparar 6`.
+- Lo que encontró con los datos reales:
+  - el WMS cierra las diferencias sin firma («Cerrado con Ajuste»), así que la bandeja de ajustes muestra los cerrados en 30 días;
+  - 527 de 607 recuentos del último año los hizo quien contó;
+  - en 3 de 6 ventanas el SIC nunca recogió el conteo anterior, y el teórico del WMS no siempre es el kárdex.
 
 ---
 

@@ -9,8 +9,10 @@
    Mando»), casi calcada, con nuestros datos y reglas adentro. No es el WMS: una sola página, sin servidor, dentro de la
    barra lateral de hoy. Los datos reales vienen de datos_mando.js (lo arma armar_datos.py en esta PC; no va a GitHub).
    La primera vuelta (con frase, «Si está fuera:» en las tarjetas y las cuatro portadas) quedó en el commit accc7f9.
-   ?suc=101|202|203 elige la sucursal · ?tapar=1 tapa los productos · ?foto=1 esconde la barra de la maqueta
-   · ?ind=exactitud abre la ventana de un indicador · ?caso=1 la del primer caso. */
+   Tercera vuelta (respuestas del 03/12): las otras tres portadas en el mismo molde y el código corto del caso (CAS-0142).
+   ?nivel=6|5|4|3 elige la portada (5 es la 202 y 3 la 101, como en «Recepción y conteos») · ?suc=101|202|203 la sucursal
+   · ?tapar=1 tapa los productos · ?foto=1 esconde la barra de la maqueta · ?ind=exactitud abre la ventana de un indicador
+   · ?caso=1 la del primer caso. */
 :root {
   --fondo: #f3f4f6; --caja: #fff; --borde: #e5e7eb; --borde2: #eef0f3; --tinta: #111827; --gris: #6b7280; --gris2: #4b5563;
   --azul: #1d5fc4; --azul-t: #1e4fa8; --azul-f: #e8effc;
@@ -68,6 +70,20 @@ main { flex: 1 1 auto; min-width: 0; padding: 32px 36px 48px; }
 .sucs { display: flex; background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 4px; gap: 2px; }
 .sucs button { border: 0; background: none; padding: 9px 18px; border-radius: 9px; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .sucs button.on { background: var(--azul); color: #fff; }
+.sucfija { font-size: 15px; font-weight: 600; padding: 9px 18px; border-radius: 12px; background: #fff; border: 1px solid var(--borde); white-space: nowrap; }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--borde); margin-top: -10px; }
+.tabs a { padding: 10px 14px; color: var(--gris2); text-decoration: none; font-size: 15px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a.on { color: var(--azul); border-bottom-color: var(--azul); font-weight: 600; }
+
+/* Directiva: la comparativa por sucursal */
+table.ps { border-collapse: collapse; width: 100%; font-size: 15px; }
+.ps th { background: #f7f8fa; color: var(--gris2); font-weight: 600; font-size: 14px; text-align: right; padding: 12px 12px; }
+.ps td { text-align: right; padding: 13px 12px; border-top: 1px solid var(--borde2); white-space: nowrap; }
+.ps th:first-child, .ps td:first-child { text-align: left; padding-left: 18px; }
+.ps tr.tot td { background: #fafbfc; font-weight: 600; }
+.ps .v { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.ps .v.fuera { color: var(--rojo-t); } .ps .v.aten { color: var(--ambar-t); } .ps .v.en { color: var(--verde-t); }
+.ps .v i { font-style: normal; font-size: 12px; }
 
 /* Títulos de sección */
 .sec { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; margin: 0 0 14px; }
@@ -90,6 +106,7 @@ main { flex: 1 1 auto; min-width: 0; padding: 32px 36px 48px; }
 .ind.fuera svg path { stroke: var(--rojo-l); } .ind.fuera svg circle { fill: var(--rojo-l); }
 .ind.aten svg path { stroke: var(--ambar-l); } .ind.aten svg circle { fill: var(--ambar-l); }
 .ind.en svg path { stroke: var(--verde-l); } .ind.en svg circle { fill: var(--verde-l); }
+.ind .sinlinea { align-self: end; justify-self: end; color: var(--gris); font-size: 13px; }
 .est { font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 999px; white-space: nowrap; align-self: start; justify-self: end; display: inline-flex; align-items: center; gap: 6px; }
 .est.fuera { color: var(--rojo-t); background: var(--rojo-f); }
 .est.aten { color: var(--ambar-t); background: var(--ambar-f); }
@@ -225,13 +242,22 @@ table.casos { border-collapse: collapse; width: 100%; table-layout: fixed; font-
   .rezago { padding: 14px; }
   .rezago .enlace { margin-left: 0; }
   .ventana { padding: 16px 12px 28px; }
+  .tabs { margin-top: -8px; }
+  table.ps, .ps tbody { display: block; }
+  .ps thead { display: none; }
+  .ps tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 4px; border-top: 1px solid var(--borde2); }
+  .ps td, .ps td:first-child { border: 0; padding: 0; text-align: right; }
+  .ps td:first-child { grid-column: 1 / -1; text-align: left; font-weight: 600; font-size: 16px; }
+  .ps td[data-th]:before { content: attr(data-th); float: left; color: var(--gris); font-weight: 400; font-size: 14px; }
+  .ps td[data-th] { grid-column: 1 / -1; }
+  .ps tr.tot td { background: none; }
 }
 </style>
 </head>
 <body>
 <div class="mq">
-  <b>Maqueta</b><span>Segunda vuelta: la forma de la guía. No es el WMS.</span>
-  <span class="grupo">Portada: <button class="on">Coordinador de Operaciones</button><button disabled title="Después del sí">Directiva</button><button disabled title="Después del sí">Enc. de Sucursal</button><button disabled title="Después del sí">Enc. de Almacén</button></span>
+  <b>Maqueta</b><span>La forma de la guía. No es el WMS.</span>
+  <span class="grupo">Portada: <button data-k="nivel" data-v="6">Directiva (6)</button><button data-k="nivel" data-v="5">Enc. de Sucursal 202 (5)</button><button data-k="nivel" data-v="4">Coordinador (4)</button><button data-k="nivel" data-v="3">Enc. de Almacén 101 (3)</button></span>
   <span class="grupo">Productos: <button data-k="tapar" data-v="no">Ver</button><button data-k="tapar" data-v="si">Tapar</button></span>
 </div>
 <div class="tel"><b>WMS Mobile</b><i></i></div>
@@ -242,7 +268,7 @@ table.casos { border-collapse: collapse; width: 100%; table-layout: fixed; font-
     <nav><a href="#"><i></i>Dashboard</a><a href="#" class="on"><i></i>Centro de mando</a></nav>
     <div class="tit">Operaciones</div>
     <nav><a href="#"><i></i>Inventario</a><a href="#"><i></i>Recepción</a><a href="#"><i></i>Reportes</a></nav>
-    <div class="yo"><span>C</span><div><b>Coordinador de Operaciones</b><small>NIVEL 4 · CON MONTOS</small></div></div>
+    <div class="yo" id="yo"></div>
   </aside>
   <main><div class="pagina" id="pagina"></div></main>
 </div>
@@ -252,8 +278,18 @@ table.casos { border-collapse: collapse; width: 100%; table-layout: fixed; font-
 "use strict";
 var D = window.MANDO || null;
 var Q = new URLSearchParams(location.search);
-var E = { suc: Q.get("suc") || "todos", tapar: Q.has("tapar") ? "si" : "no", filtro: "todos", todo: false };
+var E = { nivel: Q.get("nivel") || "4", suc: Q.get("suc") || "todos", tapar: Q.has("tapar") ? "si" : "no", filtro: "todos", todo: false };
 if (Q.has("foto")) document.body.classList.add("foto");
+
+/* Las cuatro portadas. La 5 y la 3 tienen sucursal fija (en el WMS, la de su usuario); aquí, como en «Recepción y conteos». */
+var NIVELES = {
+  "6": { nom: "Directiva", letra: "D", montos: true, fija: null, ses: null },
+  "5": { nom: "Encargado de Sucursal", letra: "E", montos: true, fija: "202", ses: "5" },
+  "4": { nom: "Coordinador de Operaciones", letra: "C", montos: true, fija: null, ses: "4" },
+  "3": { nom: "Encargado de Almacén", letra: "E", montos: false, fija: "101", ses: "3" }
+};
+function N() { return NIVELES[E.nivel] || NIVELES["4"]; }
+if (N().fija) E.suc = N().fija;
 
 var MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 var DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -287,7 +323,15 @@ function rezago(g) { return casos(g).filter(function (c) { return c.rezago; }); 
 function porVencer(c) { return !c.vencido && c.vence_en <= 1; }
 function suma(l) { return l.reduce(function (s, c) { return s + (c.monto || 0); }, 0); }
 function urgencia(a, b) { return (b.vencido - a.vencido) || (a.vence_en - b.vence_en) || ((b.monto || 0) - (a.monto || 0)); }
-function codigo(c) { var r = String(c.id).split("|").slice(1).join("-"); return esc(c.regla) + (r ? "-" + esc(r) : ""); }
+/* El código corto del caso (dirección, 03/12, respuesta 5): CAS-0142, lo asigna el cierre en R1 al nacer el caso. En la
+   maqueta, por orden de detección. El documento largo va en Detalle. */
+var CAS = {};
+function numerar() {
+  CAS = {};
+  D.casos.slice().sort(function (a, b) { return (a.detectado || "") < (b.detectado || "") ? -1 : (a.detectado || "") > (b.detectado || "") ? 1 : (a.id < b.id ? -1 : 1); })
+    .forEach(function (c, i) { CAS[c.id] = "CAS-" + ("000" + (i + 1)).slice(-4); });
+}
+function codigo(c) { return CAS[c.id] || "CAS-—"; }
 function vence(c) { if (!c.vencido && c.vence_en <= 0) return "Hoy"; if (!c.vencido && c.vence_en === 1) return "Mañana"; return c.plazo ? diaMes(c.plazo) : "—"; }
 function estadoCaso(c) {
   if (c.vencido) return '<span class="pas rojo">' + (c.critico ? "Crítico vencido" : "Vencido") + "</span>";
@@ -299,8 +343,9 @@ function estadoCaso(c) {
 var ORIGEN = { R02: "Traslado", R03: "Traslado", R04: "Recepción", R05: "Envío de ruta", R06: "Despacho", R07: "Devolución", R08: "Existencia",
   R09: "Existencia", R10: "Ajuste", R11: "Préstamo", R12: "Conteo", R13: "Existencia", R15: "Registro", R28: "Devolución" };
 function origen(c) { return ORIGEN[c.regla] || "Otro"; }
-function detalle(c) { return [esc(c.que), prod(c.producto)].filter(Boolean).join(" · "); }
+function detalle(c) { return [esc(c.que), esc(c.ref), prod(c.producto)].filter(Boolean).join(" · "); }
 function montoCaso(c) { if (!c.monto) return "—"; return (c.naturaleza === "perdida" ? "−" : "") + rd(c.monto); }
+function pideFirma(c) { return (c.monto || 0) > 5000; }
 
 /* ───────── Los indicadores ─────────
    Atención: cerca de la meta sin cumplirla. Los márgenes son propuesta (dirección, 03/12, respuesta 4). */
@@ -319,9 +364,17 @@ var IND = {
     dec: "El Encargado de Sucursal firma o devuelve los ajustes. Si se repite, la Directiva fija la política." },
   criticos: { nom: "Críticos vencidos", per: "Sin resolver en su plazo", meta: 0, mejor: "vivo", metaTxt: "Meta 0",
     def: "Casos críticos del día a día que pasaron su plazo sin cerrarse. El rezago va aparte.",
-    dec: "El caso sube un nivel en la escalera. Si el titular no firma, firma el alterno." }
+    dec: "El caso sube un nivel en la escalera. Si el titular no firma, firma el alterno." },
+  // los dos del nivel 3 (propuesta.md, sección 3). Recuentos fuera de plazo: 12 meses juntos hasta M4; Atención hasta 5 % (propuesta)
+  rec_vencidos: { nom: "Recuentos fuera de plazo", per: "Hechos después de su fecha", meta: 0, aten: 5, mejor: "bajo", lb: "rec_vencidos", metaTxt: "Meta 0 %",
+    def: "Recuentos que se hicieron después de su fecha, sobre todos los recuentos. 12 meses juntos: por mes llega con M4.",
+    dec: "Se cuentan hoy o se pide fecha nueva al Coordinador." },
+  vencidos: { nom: "Tus casos vencidos", per: "Del día a día", meta: 0, mejor: "vivo", metaTxt: "Meta 0",
+    def: "Casos del día a día de tu sucursal que pasaron su plazo. El rezago va aparte.",
+    dec: "Se resuelven hoy o el caso dice por qué no." }
 };
-var LISTA = ["exactitud", "tolerancia", "recuento", "merma", "criticos"];
+var POR_NIVEL = { "6": ["exactitud", "tolerancia", "recuento", "merma", "criticos"], "5": ["exactitud", "tolerancia", "recuento", "merma", "criticos"],
+  "4": ["exactitud", "tolerancia", "recuento", "merma", "criticos"], "3": ["exactitud", "tolerancia", "merma", "rec_vencidos", "vencidos"] };
 function meses() { return Object.keys(D.tendencias.todos.meses).sort().slice(-12); }
 function serie(k, g) {
   var i = IND[k], t = D.tendencias[g] || D.tendencias.todos;
@@ -330,6 +383,8 @@ function serie(k, g) {
 }
 function valor(k, g) {
   if (k === "criticos") return delDia(g).filter(function (c) { return c.vencido && c.critico; }).length;
+  if (k === "vencidos") return delDia(g).filter(function (c) { return c.vencido; }).length;
+  if (IND[k].lb) { var b = g === "todos" ? D.linea_base.total : D.linea_base.edificio[g]; return b ? b[IND[k].lb] : null; }
   return (D.tendencias[g] || D.tendencias.todos).total[IND[k].campo];
 }
 function estado(k, v) {
@@ -342,7 +397,8 @@ function estado(k, v) {
 function fmt(k, v) {
   if (v === null || v === undefined) return "—";
   if (k === "merma") return (v < 0 ? "−" : "+") + Math.abs(v).toFixed(1) + " %";
-  if (k === "criticos") return n0(v);
+  if (k === "criticos" || k === "vencidos") return n0(v);
+  if (k === "rec_vencidos") return n0(v) + " %";
   return v.toFixed(1) + " %";
 }
 function linea(s, W, H) {
@@ -359,42 +415,81 @@ function linea(s, W, H) {
 }
 function tarjeta(k) {
   var g = E.suc, i = IND[k], v = valor(k, g), e = estado(k, v), s = serie(k, g);
-  return '<button class="ind ' + e + '" data-ind="' + k + '"><span><span class="nom">' + i.nom + '</span><span class="per">' + i.per + "</span></span>" +
+  return '<button class="ind ' + e + '" data-ind="' + k + '"><span><span class="nom">' + i.nom + '</span><span class="per">' + (N().montos ? i.per : i.per.replace(" y RD$500", ", en unidades y en valor")) + "</span></span>" +
     '<span class="est ' + e + '">' + ICONO[e] + " " + TEXTO[e] + '</span><span class="bajo"><span class="v num">' + fmt(k, v) + '</span><span class="meta">' + i.metaTxt + "</span></span>" +
-    (s ? linea(s, 132, 50) : "<span></span>") + "</button>";
+    (s ? linea(s, 132, 50) : '<span class="sinlinea">' + (i.lb ? "12 meses juntos" : "ahora mismo") + "</span>") + "</button>";
 }
 
 /* ───────── La bandeja ───────── */
 var FILTROS = [["todos", "Todos"], ["vencidos", "Vencidos"], ["porvencer", "Por vencer"], ["sensibles", "Artículos sensibles"]];
 function filtrar(l, f) {
-  return l.filter(function (c) { return f === "vencidos" ? c.vencido : f === "porvencer" ? porVencer(c) : f === "sensibles" ? sensible(c) : true; });
+  return l.filter(function (c) { return f === "vencidos" ? c.vencido : f === "porvencer" ? porVencer(c) : f === "sensibles" ? sensible(c) : f === "firma" ? pideFirma(c) : true; });
 }
 var VISTOS = [];
+/* Columnas de la bandeja: el nivel 3 no ve montos; el 5 y el 3 tienen una sola sucursal y no llevan la columna. */
+var COLS = [["cod", "Caso", 11], ["ori", "Origen", 11], ["suc", "Suc.", 6], ["det", "Detalle", 28], ["mon", "Monto", 11], ["res", "Responsable", 10], ["ven", "Vence", 8], ["est", "Estado", 15]];
 function bandeja() {
-  var base = delDia(), venc = base.filter(function (c) { return c.vencido; }).length;
+  var n = N(), base = delDia(), venc = base.filter(function (c) { return c.vencido; }).length, firma = base.filter(pideFirma).length;
   var lista = (E.filtro === "rezago" ? rezago() : filtrar(base, E.filtro)).slice().sort(urgencia);
   var ver = E.todo ? lista : lista.slice(0, 10);
   VISTOS = ver;
-  var filas = ver.map(function (c, n) {
-    return '<tr data-caso="' + n + '"><td class="c-cod cod" title="' + codigo(c) + '">' + codigo(c) + '</td><td class="c-ori">' + origen(c) + '</td><td class="c-suc">' + suc(c.edificio) +
-      '</td><td class="c-det" title="' + detalle(c) + '">' + detalle(c) + '</td><td class="c-mon der num">' + montoCaso(c) + '</td><td class="c-res">' + esc(c.area) +
-      '</td><td class="c-ven">' + vence(c) + '</td><td class="c-est">' + estadoCaso(c) + "</td></tr>";
-  }).join("");
+  var cols = COLS.filter(function (x) { return !(x[0] === "mon" && !n.montos) && !(x[0] === "suc" && n.fija); });
+  var sobra = 100 - cols.reduce(function (s, x) { return s + x[2]; }, 0);
+  var celda = {
+    cod: function (c) { return '<td class="c-cod cod">' + codigo(c) + "</td>"; }, ori: function (c) { return '<td class="c-ori">' + origen(c) + "</td>"; },
+    suc: function (c) { return '<td class="c-suc">' + suc(c.edificio) + "</td>"; }, det: function (c) { return '<td class="c-det" title="' + detalle(c) + '">' + detalle(c) + "</td>"; },
+    mon: function (c) { return '<td class="c-mon der num">' + montoCaso(c) + "</td>"; }, res: function (c) { return '<td class="c-res">' + esc(c.area) + "</td>"; },
+    ven: function (c) { return '<td class="c-ven">' + vence(c) + "</td>"; }, est: function (c) { return '<td class="c-est">' + estadoCaso(c) + "</td>"; } };
+  var filas = ver.map(function (c, i) { return '<tr data-caso="' + i + '">' + cols.map(function (x) { return celda[x[0]](c); }).join("") + "</tr>"; }).join("");
+  var orden = n.montos ? "ordenados por urgencia y monto" : "ordenados por urgencia";
   var linea = E.filtro === "rezago"
-    ? n0(lista.length) + " casos con más de " + D.rezago_dias + " días hábiles · ordenados por urgencia y monto"
-    : n0(base.length) + " casos abiertos del día a día · " + venc + " vencidos · ordenados por urgencia y monto";
-  return '<section class="caja"><div class="cab"><div><h3>' + (E.filtro === "rezago" ? "El rezago" : "Bandeja de casos") + '</h3><div class="linea">' + linea + "</div></div>" +
-    '<div class="filtros">' + FILTROS.map(function (x) { return '<button class="' + (E.filtro === x[0] ? "on" : "") + '" data-filtro="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div></div>" +
-    '<div class="tabla"><table class="casos"><colgroup><col style="width:15%"><col style="width:11%"><col style="width:6%"><col style="width:24%"><col style="width:11%"><col style="width:10%"><col style="width:8%"><col style="width:15%"></colgroup>' +
-    '<thead><tr><th>Caso</th><th>Origen</th><th>Suc.</th><th>Detalle</th><th class="der">Monto</th><th>Responsable</th><th>Vence</th><th>Estado</th></tr></thead><tbody>' +
+    ? n0(lista.length) + " casos con más de " + D.rezago_dias + " días hábiles · " + orden
+    : n0(base.length) + " casos abiertos del día a día · " + venc + " vencidos" + (E.nivel === "5" ? " · " + firma + " piden tu firma" : "") + " · " + orden;
+  var filtros = FILTROS.concat(E.nivel === "5" ? [["firma", "Tu firma"]] : []);
+  var nota = n.montos ? "Cada caso nace de una regla del cierre, que revisa cada 30 minutos. Si vence, sube al Coordinador de Operaciones; si pasa de RD$5,000, lo firma el Encargado de Sucursal."
+    : "Cada caso nace de una regla del cierre, que revisa cada 30 minutos. Si vence, sube al Coordinador de Operaciones; los grandes llevan además la firma del Encargado de Sucursal.";
+  return '<section class="caja"><div class="cab"><div><h3>' + (E.filtro === "rezago" ? "El rezago" : (E.nivel === "3" ? "Tu bandeja" : "Bandeja de casos")) + '</h3><div class="linea">' + linea + "</div></div>" +
+    '<div class="filtros">' + filtros.map(function (x) { return '<button class="' + (E.filtro === x[0] ? "on" : "") + '" data-filtro="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div></div>" +
+    '<div class="tabla"><table class="casos"><colgroup>' + cols.map(function (x) { return '<col style="width:' + (x[0] === "det" ? x[2] + sobra : x[2]) + '%">'; }).join("") + "</colgroup>" +
+    "<thead><tr>" + cols.map(function (x) { return "<th" + (x[0] === "mon" ? ' class="der"' : "") + ">" + x[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
     (filas || '<tr><td colspan="8" class="gris">Nada aquí ahora.</td></tr>') + "</tbody></table></div>" +
-    '<p class="nota"><span>Cada caso nace de una regla del cierre, que revisa cada 30 minutos. Si vence, sube al Coordinador de Operaciones; si pasa de RD$5,000, lo firma el Encargado de Sucursal.</span>' +
+    '<p class="nota"><span>' + nota + "</span>" +
     (lista.length > 10 ? '<button class="enlace" id="vertodo">' + (E.todo ? "Ver solo 10" : "Ver los " + n0(lista.length) + " →") + "</button>" : "") + "</p></section>";
 }
 function lineaRezago() {
   var r = rezago(), cr = r.filter(function (c) { return c.critico; }).length;
   return '<section class="caja rezago"><b>El rezago, aparte</b><span class="gris num">' + n0(r.length) + " casos con más de " + D.rezago_dias + " días hábiles · " + cr +
-    ' críticos</span><span class="num">' + rdCorto(suma(r)) + ' en juego</span><button class="enlace" data-filtro="rezago">Ver el rezago →</button></section>';
+    " críticos</span>" + (N().montos ? '<span class="num">' + rdCorto(suma(r)) + " en juego</span>" : "") + '<button class="enlace" data-filtro="rezago">Ver el rezago →</button></section>';
+}
+
+/* ───────── Directiva: la comparativa por sucursal y lo que espera su decisión ───────── */
+function porSucursal() {
+  function celda(k, g) { var v = valor(k, g), e = estado(k, v); return '<td data-th="' + IND[k].nom + '"><span class="v ' + e + '"><i>' + ICONO[e] + "</i>" + fmt(k, v) + "</span></td>"; }
+  var filas = ["101", "202", "203", "todos"].map(function (g) {
+    var b = g === "todos" ? D.linea_base.total : D.linea_base.edificio[g], cv = valor("criticos", g);
+    var pc = suma(delDia(g).filter(function (c) { return c.naturaleza === "por_cerrar"; }));
+    return '<tr class="' + (g === "todos" ? "tot" : "") + '"><td>' + (g === "todos" ? "Todas" : "Suc. " + nomEd(g)) + "</td>" + celda("exactitud", g) + celda("tolerancia", g) + celda("recuento", g) + celda("merma", g) +
+      '<td data-th="Neto 12 meses" class="num">' + (b && b.merma_rd !== undefined ? (b.merma_rd < 0 ? "−" : "+") + rdCorto(b.merma_rd) : "—") + "</td>" +
+      '<td data-th="Por cerrar, día a día" class="num">' + rdCorto(pc) + "</td>" +
+      '<td data-th="Críticos vencidos"><span class="v ' + (cv ? "fuera" : "en") + '"><i>' + (cv ? ICONO.fuera : ICONO.en) + "</i>" + cv + "</span></td></tr>";
+  }).join("");
+  return '<section class="caja"><div class="cab"><div><h3>Por sucursal</h3><div class="linea">Indicadores: 12 meses al 23/11/2026 · casos: hoy, sin el rezago</div></div></div>' +
+    '<div class="tabla"><table class="ps"><thead><tr><th>Sucursal</th><th>Exactitud por valor</th><th>Líneas en tolerancia</th><th>Conteos con recuento</th><th>Pérdida neta</th><th>Neto 12 meses</th><th>Por cerrar, día a día</th><th>Críticos vencidos</th></tr></thead><tbody>' +
+    filas + '</tbody></table></div><p class="nota"><span>Toca un indicador de arriba para ver sus 12 meses y los críticos vencidos. El día a día lo lleva el Coordinador.</span></p></section>';
+}
+function esperan() {
+  var grupos = {};
+  D.casos.filter(function (c) { return c.en_espera_de; }).forEach(function (c) {
+    var x = grupos[c.en_espera_de] = grupos[c.en_espera_de] || { n: 0, rd: 0, ed: {} }; x.n += 1; x.rd += c.monto || 0; x.ed[suc(c.edificio)] = 1;
+  });
+  var ks = Object.keys(grupos);
+  var h = ks.map(function (k) {
+    var x = grupos[k];
+    return '<div class="cosa"><div class="q"><b>' + esc(k) + "</b><span>" + x.n + " casos · Suc. " + Object.keys(x.ed).join(", ") + " · falta la política (b o c); la registra el usuario 1</span></div>" +
+      '<span class="num" style="font-weight:600;white-space:nowrap">' + rdCorto(x.rd) + "</span></div>";
+  }).join("");
+  return '<section class="caja"><h3>Esperan tu decisión</h3><div class="linea" style="margin-bottom:12px">No cuentan en la bandeja ni en el rezago hasta que decidas.</div>' +
+    (h || '<p class="vacio">Nada espera por ti.</p>') + "</section>";
 }
 
 /* ───────── Agenda de hoy ───────── */
@@ -453,19 +548,24 @@ function abrir(h) {
   document.getElementById("velo1").onclick = function (e) { if (e.target.id === "velo1" || e.target.className === "cerrar") document.getElementById("velo").innerHTML = ""; };
 }
 function ventanaInd(k) {
-  var i = IND[k], ms = meses(), ult = ms[ms.length - 1];
-  var filas = ["101", "202", "203", "todos"].map(function (g) {
+  var i = IND[k], ms = meses(), ult = ms[ms.length - 1], n = N();
+  var filas = (n.fija ? [n.fija, "todos"] : ["101", "202", "203", "todos"]).map(function (g) {
     var v = valor(k, g), e = estado(k, v), s = serie(k, g), u = s ? s[s.length - 1] : null;
     return "<tr><td>" + (g === "todos" ? "Todas" : "Suc. " + nomEd(g)) + '</td><td class="num">' + fmt(k, v) + "</td>" +
       (s ? '<td class="num">' + (u && u.v !== null ? fmt(k, u.v) + "<small>" + (i.campo === "con_recuento" ? u.c + " conteos" : u.n + " líneas") + "</small>" : "—") + "</td>" : "") +
       '<td><span class="est ' + e + '">' + ICONO[e] + '<span class="txt"> ' + TEXTO[e] + "</span></span></td>" + (s ? '<td class="tend">' + linea(s, 120, 34) + "</td>" : "") + "</tr>";
   }).join("");
-  var h = '<div class="tope"><div><h2>' + i.nom + '</h2><div class="linea">' + i.metaTxt + (i.campo ? " · 12 meses al 23/11/2026" : " · ahora mismo") + '</div></div><button class="cerrar">×</button></div>';
-  h += '<section class="caja"><div class="linea" style="margin:0 0 8px">' + i.def + "</div><b>Si está fuera:</b> " + i.dec + ' <span class="pas gris" style="font-size:12px">borrador</span></section>';
-  h += '<section class="caja"><h3 style="margin-bottom:10px">Por sucursal</h3><table><thead><tr><th>Sucursal</th><th>' + (i.campo ? "12 meses" : "Ahora") + "</th>" +
+  var h = '<div class="tope"><div><h2>' + i.nom + '</h2><div class="linea">' + i.metaTxt + (i.campo || i.lb ? " · 12 meses al 23/11/2026" : " · ahora mismo") + '</div></div><button class="cerrar">×</button></div>';
+  h += '<section class="caja"><div class="linea" style="margin:0 0 8px">' + (N().montos ? i.def : i.def.replace(" y de RD$500 o menos", ", y en valor dentro del límite")) + "</div><b>Si está fuera:</b> " + i.dec + ' <span class="pas gris" style="font-size:12px">borrador</span></section>';
+  h += '<section class="caja"><h3 style="margin-bottom:10px">Por sucursal</h3><table><thead><tr><th>Sucursal</th><th>' + (i.campo || i.lb ? "12 meses" : "Ahora") + "</th>" +
     (i.campo ? "<th>" + MES[+ult.slice(5) - 1] + " " + ult.slice(0, 4) + "</th>" : "") + "<th>Estado</th>" + (i.campo ? '<th class="tend"></th>' : "") + "</tr></thead><tbody>" + filas + "</tbody></table></section>";
   var lb = D.linea_base;
-  if (k === "merma") {
+  if (k === "merma" && !n.montos) {
+    // el nivel 3 no ve montos: los sensibles, con sus líneas
+    h += '<section class="caja"><h3>Artículos sensibles</h3><div class="linea" style="margin-bottom:8px">Los 20 que más explican el faltante en 12 meses. Se recalculan cada mes y son el filtro de la bandeja.</div><div class="lista">' +
+      D.sensibles.map(function (s) { return "<div><b>" + prod(s.nombre) + '</b><span class="num">' + s.lineas + " líneas</span></div>"; }).join("") + "</div></section>";
+  }
+  if (k === "merma" && n.montos) {
     var mx = Math.max.apply(null, lb.meses.map(function (m) { return Math.abs(m.rd); })) || 1;
     h += '<section class="caja"><h3 style="margin-bottom:12px">Ajuste neto por mes</h3><div class="barras">' + lb.meses.map(function (m) {
       return '<div title="' + MES[+m.mes.slice(5) - 1] + ": " + (m.rd < 0 ? "−" : "+") + rd(m.rd) + '"><i class="' + (m.rd >= 0 ? "pos" : "") + '" style="height:' + Math.max(2, Math.round(100 * Math.abs(m.rd) / mx)) + '%"></i><small>' + MES[+m.mes.slice(5) - 1] + "</small></div>";
@@ -477,16 +577,19 @@ function ventanaInd(k) {
     h += '<section class="caja"><h3 style="margin-bottom:8px">Los que más se repiten</h3><div class="lista">' + lb.repiten.slice(0, 8).map(function (f) { return "<div><b>" + prod(f.articulo) + '</b><span class="num">' + f.veces + " veces</span></div>"; }).join("") + "</div></section>";
     h += '<section class="caja"><h3 style="margin-bottom:8px">Señales en los datos</h3><div class="lista">' + lb.senales.map(function (s) { return '<div><b style="font-weight:400">' + esc(s.texto) + '</b><span class="num">' + (s.lineas ? n0(s.lineas) + " líneas" : "") + "</span></div>"; }).join("") + "</div></section>";
   }
-  if (k === "criticos") {
-    var l = delDia().filter(function (c) { return c.vencido && c.critico; }).sort(urgencia);
-    h += '<section class="caja"><h3 style="margin-bottom:8px">Los críticos vencidos</h3><div class="lista">' + l.map(function (c) { return "<div><b>" + esc(c.que) + " · Suc. " + suc(c.edificio) + '</b><span class="num">' + montoCaso(c) + "</span></div>"; }).join("") + "</div></section>";
+  if (k === "criticos" || k === "vencidos") {
+    var l = delDia().filter(function (c) { return c.vencido && (k === "vencidos" || c.critico); }).sort(urgencia);
+    h += '<section class="caja"><h3 style="margin-bottom:8px">' + (k === "criticos" ? "Los críticos vencidos" : "Tus casos vencidos") + '</h3><div class="lista">' + (l.map(function (c) {
+      return "<div><b>" + codigo(c) + " · " + esc(c.que) + (n.fija ? "" : " · Suc. " + suc(c.edificio)) + '</b><span class="num">' + (n.montos ? montoCaso(c) : vence(c)) + "</span></div>";
+    }).join("") || '<div><span>Ninguno.</span></div>') + "</div></section>";
   }
   abrir(h);
 }
 function ventanaCaso(c) {
-  var h = '<div class="tope"><div><h2>' + esc(c.que) + '</h2><div class="linea">' + codigo(c) + " · " + esc(c.tipo) + '</div></div><button class="cerrar">×</button></div>';
-  var dl = [["Estado", estadoCaso(c)], ["Origen", origen(c)], ["Documento", esc(c.ref) || "—"], ["Producto", prod(c.producto) || "—"], ["Diferencia", c.dif === null || c.dif === undefined ? "—" : String(c.dif)],
-    ["Monto", montoCaso(c)], ["Sucursal", nomEd(c.edificio)], ["Responsable", esc(c.area) + " · nivel " + c.nivel_actual], ["Vence", vence(c)], ["Se detectó", diaMes(c.detectado) + " a las " + hora24(c.detectado)]];
+  var h = '<div class="tope"><div><h2>' + esc(c.que) + '</h2><div class="linea">' + codigo(c) + " · regla " + esc(c.regla) + " · " + esc(c.tipo) + '</div></div><button class="cerrar">×</button></div>';
+  var dl = [["Estado", estadoCaso(c)], ["Origen", origen(c)], ["Documento", esc(c.ref) || "—"], ["Producto", prod(c.producto) || "—"], ["Diferencia", c.dif === null || c.dif === undefined ? "—" : String(c.dif)]]
+    .concat(N().montos ? [["Monto", montoCaso(c)]] : [])
+    .concat([["Sucursal", nomEd(c.edificio)], ["Responsable", esc(c.area) + " · nivel " + c.nivel_actual], ["Vence", vence(c)], ["Se detectó", diaMes(c.detectado) + " a las " + hora24(c.detectado)]]);
   h += '<section class="caja"><dl>' + dl.map(function (x) { return "<dt>" + x[0] + "</dt><dd>" + x[1] + "</dd>"; }).join("") + "</dl>" +
     '<div class="botones"><button disabled>Responder</button><button disabled>Pedir firma</button><button disabled>Ver el expediente</button></div></section>';
   abrir(h);
@@ -503,15 +606,21 @@ function pintar() {
   }
   SENS = {};
   (D.sensibles || []).forEach(function (s) { SENS[String(s.nombre).trim().toLowerCase()] = 1; });
-  var rev = fecha(D.revision.hora);
+  numerar();
+  var n = N(), rev = fecha(D.revision.hora);
+  document.getElementById("yo").innerHTML = "<span>" + n.letra + "</span><div><b>" + n.nom + "</b><small>NIVEL " + E.nivel + " · " + (n.montos ? "CON MONTOS" : "SIN MONTOS") + "</small></div>";
+  var selector = n.fija ? '<span class="sucfija">Suc. ' + nomEd(n.fija) + "</span>"
+    : '<div class="sucs">' + [["todos", "Todas"], ["101", "Suc. 101"], ["202", "Suc. 202"], ["203", "Suc. 203"]].map(function (x) {
+      return '<button class="' + (E.suc === x[0] ? "on" : "") + '" data-suc="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>";
   var h = '<header class="cabeza"><div class="id"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>' +
     '<div><h1>Centro de mando</h1><div class="linea">' + DIA[rev.getDay()].charAt(0).toUpperCase() + DIA[rev.getDay()].slice(1) + " " + rev.getDate() + "-" + MES[rev.getMonth()] + "-" + rev.getFullYear() + " · actualizado " + hora24(D.revision.hora) + "</div></div></div>" +
-    '<div class="der"><span class="datos">Datos reales</span><div class="sucs">' + [["todos", "Todas"], ["101", "Suc. 101"], ["202", "Suc. 202"], ["203", "Suc. 203"]].map(function (x) {
-      return '<button class="' + (E.suc === x[0] ? "on" : "") + '" data-suc="' + x[0] + '">' + x[1] + "</button>";
-    }).join("") + "</div></div></header>";
+    '<div class="der"><span class="datos">Datos reales</span>' + selector + "</div></header>";
+  // la pestaña de «Recepción y conteos» la ven quienes aprueban, asignan o miran ajustes (3, 4 y 5); la Directiva, no
+  if (n.ses) h += '<nav class="tabs"><a href="#" class="on">Portada</a><a href="recepcion.html?ses=' + n.ses + (E.tapar === "si" ? "&tapar=1" : "") + (document.body.classList.contains("foto") ? "&foto=1" : "") + '">Recepción y conteos</a></nav>';
   h += '<section><div class="sec"><h2>Semáforo de indicadores · ' + nomEd(E.suc) + "</h2><span>Tendencia de 12 meses al 23/11/2026 · metas de la dirección</span></div>" +
-    '<div class="semaforo">' + LISTA.map(tarjeta).join("") + "</div></section>";
-  h += bandeja() + lineaRezago() + '<div class="dos">' + agenda() + reglas() + "</div>";
+    '<div class="semaforo">' + POR_NIVEL[E.nivel].map(tarjeta).join("") + "</div></section>";
+  if (E.nivel === "6") h += porSucursal() + lineaRezago() + '<div class="dos">' + esperan() + reglas() + "</div>" + (E.filtro === "rezago" ? bandeja() : "");
+  else h += bandeja() + lineaRezago() + '<div class="dos">' + agenda() + reglas() + "</div>";
   pag.innerHTML = h;
   pag.querySelectorAll("[data-suc]").forEach(function (x) { x.onclick = function () { E.suc = x.getAttribute("data-suc"); E.todo = false; pintar(); }; });
   pag.querySelectorAll("[data-filtro]").forEach(function (x) { x.onclick = function () { E.filtro = x.getAttribute("data-filtro"); E.todo = false; pintar(); }; });
@@ -521,7 +630,11 @@ function pintar() {
   window.__lista = true;
 }
 document.querySelectorAll(".mq button[data-k]").forEach(function (b) {
-  b.onclick = function () { E[b.getAttribute("data-k")] = b.getAttribute("data-v"); TAPA = {}; pintar(); };
+  b.onclick = function () {
+    E[b.getAttribute("data-k")] = b.getAttribute("data-v"); TAPA = {};
+    if (b.getAttribute("data-k") === "nivel") { E.suc = N().fija || "todos"; E.filtro = "todos"; E.todo = false; }
+    pintar();
+  };
 });
 pintar();
 if (D && Q.get("ind")) ventanaInd(Q.get("ind"));

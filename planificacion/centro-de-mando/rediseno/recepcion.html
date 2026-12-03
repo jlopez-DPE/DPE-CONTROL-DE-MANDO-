@@ -461,7 +461,8 @@ function pintar() {
   TAPA = {}; TAPAP = {};
   var h = '<header class="cabeza"><div class="id"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>' +
     '<div><h1>Recepción y conteos</h1><div class="linea">Citas de proveedores, ajustes por aprobar y asignación de conteos · sesión: ' + x.texto + "</div></div></div>" +
-    '<span class="datos">Datos reales</span></header><nav class="tabs"><a href="maqueta.html">Portada</a><a href="#" class="on">Recepción y conteos</a></nav>';
+    '<span class="datos">Datos reales</span></header><nav class="tabs">' +
+    (x.nivel === 2 ? "" : '<a href="maqueta.html?nivel=' + x.nivel + (Q.has("tapar") ? "&tapar=1" : "") + (Q.has("foto") ? "&foto=1" : "") + '">Portada</a>') + '<a href="#" class="on">Recepción y conteos</a></nav>';
   if (x.nivel === 2) h += asignacion() + ciego();
   else h += agenda() + '<div class="par">' + ajustes() + comparacion() + "</div>" + asignacion() + ciego();
   pag.innerHTML = h;
