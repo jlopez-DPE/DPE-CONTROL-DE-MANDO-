@@ -25,6 +25,15 @@ QUE TRAE (plan: planificacion/centro-de-mando/plan.md; datos: datos_por_vista.md
     responsables   con que tabla de «Quien responde» se pusieron los dueños (M2, bloque 1): su estado, de cuando es y si
                    se pudo mirar en el SIC quien registro cada entrada
 
+FORMATO 3 (03/12/2026, rediseño R1; mando_extra.py)
+
+    El 2 con mas cosas, para las portadas con el molde de la guia: el codigo corto de cada caso (casos[].codigo, CAS-0142),
+    los 12 meses de cada indicador (series) y los 20 articulos sensibles (sensibles), la agenda de hoy (agenda_hoy: los
+    conteos abiertos en el WMS) y la agenda de recepcion de la semana con la lista de la TV (agenda_tv). Lo que no se pudo
+    armar va en None y dice por que en extra_notas: la publicacion sale igual. El WMS acepta el 2 y el 3 desde la 144 del
+    clon (Controller_Mando.js, MANDO_FORMATOS); el 3 sale despues, como pidio la direccion el 03/12/2026: «Primero el WMS
+    que acepta el formato viejo y el nuevo; despues el cierre empieza a publicar el nuevo.»
+
 QUIEN RESPONDE (M2, bloque 1, 02/12/2026; plan: planificacion/centro-de-mando/m2-plan.md)
 
     El WMS deja en la MISMA carpeta otro archivo, mando_wms.json, con sus tres hojas de «Quien responde» (dueños por area y
@@ -72,7 +81,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
-FORMATO = 2                  # 2 (25/11/2026): «criticos_vencidos» ya no cuenta el rezago; llegan rezago_criticos y la tanda
+FORMATO = 3                  # 3 (03/12/2026): el 2 con el codigo corto, los 12 meses, los sensibles y las dos agendas (mando_extra.py)
 ARCHIVO = "centro_mando.json"
 LINEA_BASE = AQUI / "mando_linea_base.json"
 ABIERTOS = "('Abierta', 'Reabierta', 'En investigacion')"
@@ -762,6 +771,8 @@ def armar(cur, ahora=None, p=None):
     crudos, detalle, nombres, excepciones = leer_casos(cur)
     casos = [armar_caso(c, detalle.get(c["caso"], []), ref, habil, p, nombres, excepciones) for c in crudos]
     casos.sort(key=lambda c: (bool(c["en_espera_de"]), c["rezago"], c["plazo"], not c["critico"], c["id"]))
+    import mando_extra as X
+    mas = X.armar(cur, casos, ahora, LLAVE)          # pone el codigo corto en cada caso; lo que falle va en None, con su nota
     edificios = [{"id": k, "nombre": n, "almacenes": list(a)} for k, n, a in EDIFICIOS]
     for extra in sorted({c["edificio"] for c in casos} - {e[0] for e in EDIFICIOS}):
         edificios.append({"id": extra, "nombre": "Sin almacén" if extra == SIN_ALMACEN else extra, "almacenes": []})
@@ -779,6 +790,8 @@ def armar(cur, ahora=None, p=None):
         "repartir": cuadro_repartir(casos),
         "montos": tramos_de_monto(casos, p["topes"]),
         "linea_base": linea_base(),
+        "series": mas["series"], "sensibles": mas["sensibles"], "agenda_hoy": mas["agenda_hoy"], "agenda_tv": mas["agenda_tv"],
+        "extra_notas": mas["extra_notas"],
     }
 
 
@@ -821,8 +834,10 @@ def carpetas(texto=None):
 
 def resumen(datos):
     k = datos["kpi_edificio"]["todos"]
+    faltan = [x for x in ("series", "agenda_hoy", "agenda_tv") if datos.get("formato", 0) >= 3 and datos.get(x) is None]
     return ("revisión %s (ejecución %s): %d casos, %d críticos vencidos sin el rezago, %d de rezago, %d en espera de política"
-            % (datos["revision"]["hora"][11:16], datos["revision"]["ejecucion"], k["abiertos"], k["criticos_vencidos"], k["rezago"], k["en_espera_casos"]))
+            % (datos["revision"]["hora"][11:16], datos["revision"]["ejecucion"], k["abiertos"], k["criticos_vencidos"], k["rezago"], k["en_espera_casos"])
+            + (" · sin " + ", ".join(faltan) if faltan else ""))
 
 
 def que_hacer(prendido, salida, destinos):

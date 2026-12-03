@@ -617,6 +617,56 @@ with tempfile.TemporaryDirectory() as tmp:
     debe(all(not ({"tercero", "responsable", "proveedor", "cliente", "usuario", "nombre"} & set(c)) for c in d["casos"]) and '"tercero"' not in cuerpo7,
          "el archivo con dueños sigue sin nombres ni terceros: el dueño y el seguimiento van por número de usuario")
 
+print("\n-- 8. Formato 3 (rediseño R1, 03/12/2026): el código corto, los 12 meses y las dos agendas (solo lee) --")
+import mando_extra as X  # noqa: E402
+if M.FORMATO < 3:
+    print("  (mando.py publica el formato %d: sin lo de más)" % M.FORMATO)
+else:
+    import re  # noqa: E402
+    cods = [c.get("codigo", "") for c in datos["casos"]]
+    debe(all(re.match(r"^CAS-\d{4,}$", x) for x in cods) and len(set(cods)) == len(cods),
+         "cada caso lleva su código corto, sin repetir (%d casos, de %s a %s)" % (len(cods), min(cods or ["—"]), max(cods or ["—"])))
+    with B.conexion() as con:
+        cur = con.cursor()
+        m1, m2 = X.codigos(cur, M.LLAVE), X.codigos(cur, M.LLAVE)
+    debe(m1 == m2 and all(X.codigo_de(k, m1) == X.codigo_de("X" + k, m1) for k in list(m1)[:50]),
+         "el código no cambia de una revisión a otra ni cuando el caso se aísla (la X de lo aislado no cuenta)")
+    orden = sorted(m1.values(), key=lambda x: int(x[4:]))
+    debe(orden == ["CAS-%04d" % (i + 1) for i in range(len(orden))], "los códigos van seguidos desde CAS-0001 (%d llaves en la historia)" % len(orden))
+    s = datos.get("series") or {}
+    lb = M.linea_base()
+    debe(bool(s.get("al")) and len(s.get("meses") or []) == 12 and {"todos", "101", "202", "203"} <= set(s.get("edificios") or {})
+         and s["edificios"]["todos"]["total"].get("exactitud") == (lb.get("total") or {}).get("exactitud"),
+         "los 12 meses (%s a %s, al %s) cuadran con la línea base: exactitud %s" % ((s.get("meses") or ["—"])[0], (s.get("meses") or ["—"])[-1], s.get("al"),
+                                                                                 s.get("edificios", {}).get("todos", {}).get("total", {}).get("exactitud")))
+    debe(isinstance(datos.get("sensibles"), list) and len(datos["sensibles"]) == 20, "los 20 artículos sensibles")
+    ah = datos.get("agenda_hoy") or {}
+    debe(isinstance(ah.get("abiertas"), list) and all({"edificio", "tipo", "tareas", "desde"} <= set(a) for a in ah["abiertas"]),
+         "la agenda de hoy: %d grupos de conteos abiertos en la copia del WMS de las %s" % (len(ah.get("abiertas") or []), (ah.get("copia") or "—")[11:16]))
+    at = datos.get("agenda_tv") or {}
+    eds = at.get("edificios") or {}
+    debe(set(eds) == {"101", "202", "203"} and all(1 <= len(e["dias"]) <= 5 and all(d["franjas"] for d in e["dias"]) for e in eds.values()),
+         "la agenda de la semana con la lista de la TV: tres almacenes, de lunes a viernes, por franjas")
+    fichas = [(ed, e2.get("proveedor"), e2.get("orden")) for ed, e in eds.items() for d in e["dias"] for f in d["franjas"] for e2 in f["esperados"] if e2.get("origen") == "por_oc"]
+    debe(len(fichas) == len(set(fichas)) and all(e2.get("rango_desde") and e2.get("rango_hasta") for e in eds.values() for d in e["dias"] for f in d["franjas"]
+                                                  for e2 in f["esperados"] if e2.get("origen") == "por_oc"),
+         "«por OC» sale una sola vez en la semana, con su rango (opción C): %d fichas" % len(fichas))
+    debe(not datos.get("extra_notas", {}).get("codigos") and set(datos.get("extra_notas", {})) <= {"segundos"},
+         "nada de lo de más falló (%s s)" % datos.get("extra_notas", {}).get("segundos"))
+    # Lo que falle se queda fuera y lo dice; la publicación sale igual.
+    with B.conexion() as con:
+        cur = con.cursor()
+        original = X._turnos
+        X._turnos = lambda: (_ for _ in ()).throw(ImportError("turnos de mentira, roto"))
+        try:
+            roto = X.armar(cur, [{"id": "X|nada"}], dt.datetime.now(), M.LLAVE, series_ruta=AQUI / "no-existe.json")
+        finally:
+            X._turnos = original
+    debe(roto["series"] is None and roto["agenda_tv"] is None and "series" in roto["extra_notas"] and "turnos de mentira" in roto["extra_notas"].get("agenda_tv", "")
+         and roto["agenda_hoy"] is not None,
+         "si una parte falla (los 12 meses sin archivo, la TV sin turnos), va en None con su nota y lo demás sale")
+    debe("sin series, agenda_tv" in M.resumen(dict(datos, series=None, agenda_tv=None)), "y el resumen de la vuelta dice qué no salió")
+
 if fallas:
     print("\n%d FALLA(S)" % fallas)
     sys.exit(1)

@@ -121,8 +121,11 @@ PROHIBIDAS = {"WMS_Usuarios": {"Password"}}
 # cada 5 minutos en la carpeta del Centro de mando (mando.py, leer_tabla), porque la copia es de una vez al dia y del WMS
 # original, y la tabla tiene que valer en la revision siguiente y para el WMS de cada carpeta. Se declaran aqui en el mismo
 # cambio que las crea, para que el dia que lleguen no tumben la carga.
+# WMS_Mando_Extra (03/12/2026, rediseño R1): lo que el formato 3 del Centro de mando trae de mas (los 12 meses, los
+# sensibles y las dos agendas), en trozos. Lo escribe el cargador del WMS con lo que el propio cierre publico: no es dato
+# del WMS. La copia de la noche no la trae (EXPORT_HOJAS_FUERA); se declara aqui por si una copia vieja o a mano la trae.
 IGNORAR = {"WMS_Dashboard_Cache", "WMS_Usuarios_Cambios", "WMS_Alertas", "WMS_KPI_Diario", "WMS_Diferencias", "WMS_OC_Enlaces",
-           "WMS_Auditoria", "WMS_Mando_Areas", "WMS_Mando_Config", "WMS_Mando_SIC"}
+           "WMS_Auditoria", "WMS_Mando_Areas", "WMS_Mando_Config", "WMS_Mando_SIC", "WMS_Mando_Extra"}
 # Columnas que el WMS agrego AL FINAL de una hoja declarada. No se exigen (una copia vieja no las trae) y no cambian la
 # revision: _revisar solo mira que las declaradas vengan primero y en su orden. Estan aqui para que conste que el cierre
 # las conoce: una columna nueva se anota aqui en el mismo cambio que la crea, y siempre va al final (en medio, o con otro

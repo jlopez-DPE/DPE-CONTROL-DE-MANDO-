@@ -1,0 +1,595 @@
+{
+ "al": "23/11/2026",
+ "fuente": "copia de las hojas del WMS del 23/11/2026 (recalcular_linea_base.py), las mismas cuentas de la linea base",
+ "meses": [
+  "2025-12",
+  "2026-01",
+  "2026-02",
+  "2026-03",
+  "2026-04",
+  "2026-05",
+  "2026-06",
+  "2026-07",
+  "2026-08",
+  "2026-09",
+  "2026-10",
+  "2026-11"
+ ],
+ "edificios": {
+  "todos": {
+   "meses": {
+    "2025-12": {
+     "lineas": 11,
+     "exactitud": 98.9,
+     "tolerancia": 54.5,
+     "merma_pct": -0.04,
+     "merma_rd": -4861.0,
+     "conteos": 2,
+     "con_recuento": 50.0
+    },
+    "2026-01": {
+     "lineas": 161,
+     "exactitud": 82.0,
+     "tolerancia": 52.2,
+     "merma_pct": -0.18,
+     "merma_rd": -10052.0,
+     "conteos": 37,
+     "con_recuento": 78.4
+    },
+    "2026-02": {
+     "lineas": 171,
+     "exactitud": 91.1,
+     "tolerancia": 55.6,
+     "merma_pct": -12.48,
+     "merma_rd": -1195327.0,
+     "conteos": 40,
+     "con_recuento": 65.0
+    },
+    "2026-03": {
+     "lineas": 342,
+     "exactitud": 88.2,
+     "tolerancia": 44.7,
+     "merma_pct": -1.48,
+     "merma_rd": -148370.0,
+     "conteos": 69,
+     "con_recuento": 71.0
+    },
+    "2026-04": {
+     "lineas": 285,
+     "exactitud": 85.1,
+     "tolerancia": 54.7,
+     "merma_pct": -0.67,
+     "merma_rd": -216752.0,
+     "conteos": 75,
+     "con_recuento": 74.7
+    },
+    "2026-05": {
+     "lineas": 126,
+     "exactitud": 88.5,
+     "tolerancia": 47.6,
+     "merma_pct": -1.23,
+     "merma_rd": -124379.0,
+     "conteos": 39,
+     "con_recuento": 61.5
+    },
+    "2026-06": {
+     "lineas": 129,
+     "exactitud": 93.9,
+     "tolerancia": 45.7,
+     "merma_pct": -0.03,
+     "merma_rd": -2973.0,
+     "conteos": 36,
+     "con_recuento": 66.7
+    },
+    "2026-07": {
+     "lineas": 556,
+     "exactitud": 91.5,
+     "tolerancia": 52.3,
+     "merma_pct": -0.65,
+     "merma_rd": -114728.0,
+     "conteos": 104,
+     "con_recuento": 45.2
+    },
+    "2026-08": {
+     "lineas": 203,
+     "exactitud": 93.0,
+     "tolerancia": 47.3,
+     "merma_pct": 0.49,
+     "merma_rd": 21513.0,
+     "conteos": 72,
+     "con_recuento": 61.1
+    },
+    "2026-09": {
+     "lineas": 138,
+     "exactitud": 90.2,
+     "tolerancia": 47.1,
+     "merma_pct": -4.15,
+     "merma_rd": -529589.0,
+     "conteos": 58,
+     "con_recuento": 50.0
+    },
+    "2026-10": {
+     "lineas": 336,
+     "exactitud": 92.5,
+     "tolerancia": 59.8,
+     "merma_pct": -1.24,
+     "merma_rd": -278216.0,
+     "conteos": 69,
+     "con_recuento": 56.5
+    },
+    "2026-11": {
+     "lineas": 114,
+     "exactitud": 98.3,
+     "tolerancia": 50.9,
+     "merma_pct": -0.37,
+     "merma_rd": -14669.0,
+     "conteos": 45,
+     "con_recuento": 64.4
+    }
+   },
+   "total": {
+    "exactitud": 90.9,
+    "tolerancia": 51.5,
+    "merma_pct": -1.7,
+    "merma_rd": -2618404.0,
+    "con_recuento": 61.5,
+    "lineas": 2572
+   }
+  },
+  "101": {
+   "meses": {
+    "2025-12": {
+     "lineas": 11,
+     "exactitud": 98.9,
+     "tolerancia": 54.5,
+     "merma_pct": -0.04,
+     "merma_rd": -4861.0,
+     "conteos": 2,
+     "con_recuento": 50.0
+    },
+    "2026-01": {
+     "lineas": 128,
+     "exactitud": 84.7,
+     "tolerancia": 57.8,
+     "merma_pct": -0.09,
+     "merma_rd": -4749.0,
+     "conteos": 30,
+     "con_recuento": 73.3
+    },
+    "2026-02": {
+     "lineas": 102,
+     "exactitud": 96.0,
+     "tolerancia": 64.7,
+     "merma_pct": -0.03,
+     "merma_rd": -2080.0,
+     "conteos": 22,
+     "con_recuento": 63.6
+    },
+    "2026-03": {
+     "lineas": 120,
+     "exactitud": 87.8,
+     "tolerancia": 51.7,
+     "merma_pct": -0.4,
+     "merma_rd": -31124.0,
+     "conteos": 33,
+     "con_recuento": 69.7
+    },
+    "2026-04": {
+     "lineas": 156,
+     "exactitud": 82.5,
+     "tolerancia": 64.1,
+     "merma_pct": -0.27,
+     "merma_rd": -75681.0,
+     "conteos": 35,
+     "con_recuento": 62.9
+    },
+    "2026-05": {
+     "lineas": 60,
+     "exactitud": 90.7,
+     "tolerancia": 56.7,
+     "merma_pct": -0.03,
+     "merma_rd": -2438.0,
+     "conteos": 20,
+     "con_recuento": 40.0
+    },
+    "2026-06": {
+     "lineas": 79,
+     "exactitud": 93.9,
+     "tolerancia": 50.6,
+     "merma_pct": 0.08,
+     "merma_rd": 7995.0,
+     "conteos": 20,
+     "con_recuento": 60.0
+    },
+    "2026-07": {
+     "lineas": 72,
+     "exactitud": 96.6,
+     "tolerancia": 62.5,
+     "merma_pct": -0.66,
+     "merma_rd": -82422.0,
+     "conteos": 24,
+     "con_recuento": 54.2
+    },
+    "2026-08": {
+     "lineas": 103,
+     "exactitud": 91.8,
+     "tolerancia": 48.5,
+     "merma_pct": 0.48,
+     "merma_rd": 10765.0,
+     "conteos": 27,
+     "con_recuento": 63.0
+    },
+    "2026-09": {
+     "lineas": 68,
+     "exactitud": 92.4,
+     "tolerancia": 54.4,
+     "merma_pct": 0.27,
+     "merma_rd": 18992.0,
+     "conteos": 26,
+     "con_recuento": 57.7
+    },
+    "2026-10": {
+     "lineas": 136,
+     "exactitud": 96.0,
+     "tolerancia": 66.9,
+     "merma_pct": 4.31,
+     "merma_rd": 411889.0,
+     "conteos": 35,
+     "con_recuento": 51.4
+    },
+    "2026-11": {
+     "lineas": 75,
+     "exactitud": 98.4,
+     "tolerancia": 53.3,
+     "merma_pct": 0.01,
+     "merma_rd": 234.0,
+     "conteos": 28,
+     "con_recuento": 82.1
+    }
+   },
+   "total": {
+    "exactitud": 91.8,
+    "tolerancia": 58.1,
+    "merma_pct": 0.22,
+    "merma_rd": 246520.0,
+    "con_recuento": 62.3,
+    "lineas": 1110
+   }
+  },
+  "202": {
+   "meses": {
+    "2026-02": {
+     "lineas": 22,
+     "exactitud": 89.2,
+     "tolerancia": 31.8,
+     "merma_pct": 0.84,
+     "merma_rd": 1665.0,
+     "conteos": 4,
+     "con_recuento": 75.0
+    },
+    "2026-03": {
+     "lineas": 39,
+     "exactitud": 94.6,
+     "tolerancia": 46.2,
+     "merma_pct": 0.28,
+     "merma_rd": 378.0,
+     "conteos": 5,
+     "con_recuento": 60.0
+    },
+    "2026-04": {
+     "lineas": 65,
+     "exactitud": 96.3,
+     "tolerancia": 52.3,
+     "merma_pct": -3.57,
+     "merma_rd": -22572.0,
+     "conteos": 15,
+     "con_recuento": 86.7
+    },
+    "2026-05": {
+     "lineas": 12,
+     "exactitud": 94.7,
+     "tolerancia": 66.7,
+     "merma_pct": -1.8,
+     "merma_rd": -2189.0,
+     "conteos": 6,
+     "con_recuento": 50.0
+    },
+    "2026-06": {
+     "lineas": 33,
+     "exactitud": 96.4,
+     "tolerancia": 51.5,
+     "merma_pct": -0.05,
+     "merma_rd": -409.0,
+     "conteos": 8,
+     "con_recuento": 75.0
+    },
+    "2026-07": {
+     "lineas": 38,
+     "exactitud": 94.0,
+     "tolerancia": 39.5,
+     "merma_pct": -0.26,
+     "merma_rd": -1416.0,
+     "conteos": 12,
+     "con_recuento": 75.0
+    },
+    "2026-08": {
+     "lineas": 49,
+     "exactitud": 97.2,
+     "tolerancia": 46.9,
+     "merma_pct": -0.22,
+     "merma_rd": -2808.0,
+     "conteos": 19,
+     "con_recuento": 57.9
+    },
+    "2026-09": {
+     "lineas": 34,
+     "exactitud": 86.2,
+     "tolerancia": 38.2,
+     "merma_pct": -10.16,
+     "merma_rd": -551979.0,
+     "conteos": 11,
+     "con_recuento": 36.4
+    },
+    "2026-10": {
+     "lineas": 50,
+     "exactitud": 90.4,
+     "tolerancia": 36.0,
+     "merma_pct": -7.09,
+     "merma_rd": -697754.0,
+     "conteos": 12,
+     "con_recuento": 75.0
+    },
+    "2026-11": {
+     "lineas": 22,
+     "exactitud": 98.2,
+     "tolerancia": 50.0,
+     "merma_pct": -0.97,
+     "merma_rd": -14372.0,
+     "conteos": 9,
+     "con_recuento": 44.4
+    }
+   },
+   "total": {
+    "exactitud": 92.9,
+    "tolerancia": 45.1,
+    "merma_pct": -6.31,
+    "merma_rd": -1291457.0,
+    "con_recuento": 64.4,
+    "lineas": 364
+   }
+  },
+  "203": {
+   "meses": {
+    "2026-01": {
+     "lineas": 33,
+     "exactitud": 59.4,
+     "tolerancia": 30.3,
+     "merma_pct": -2.54,
+     "merma_rd": -5304.0,
+     "conteos": 7,
+     "con_recuento": 100.0
+    },
+    "2026-02": {
+     "lineas": 47,
+     "exactitud": 57.0,
+     "tolerancia": 46.8,
+     "merma_pct": -50.16,
+     "merma_rd": -1194912.0,
+     "conteos": 14,
+     "con_recuento": 64.3
+    },
+    "2026-03": {
+     "lineas": 183,
+     "exactitud": 86.2,
+     "tolerancia": 39.9,
+     "merma_pct": -5.86,
+     "merma_rd": -117623.0,
+     "conteos": 31,
+     "con_recuento": 74.2
+    },
+    "2026-04": {
+     "lineas": 64,
+     "exactitud": 72.4,
+     "tolerancia": 34.4,
+     "merma_pct": -3.69,
+     "merma_rd": -118499.0,
+     "conteos": 25,
+     "con_recuento": 84.0
+    },
+    "2026-05": {
+     "lineas": 54,
+     "exactitud": 79.5,
+     "tolerancia": 33.3,
+     "merma_pct": -4.47,
+     "merma_rd": -119751.0,
+     "conteos": 13,
+     "con_recuento": 100.0
+    },
+    "2026-06": {
+     "lineas": 17,
+     "exactitud": 85.6,
+     "tolerancia": 11.8,
+     "merma_pct": -3.04,
+     "merma_rd": -10558.0,
+     "conteos": 8,
+     "con_recuento": 75.0
+    },
+    "2026-07": {
+     "lineas": 446,
+     "exactitud": 82.8,
+     "tolerancia": 51.8,
+     "merma_pct": -0.65,
+     "merma_rd": -30890.0,
+     "conteos": 68,
+     "con_recuento": 36.8
+    },
+    "2026-08": {
+     "lineas": 51,
+     "exactitud": 95.9,
+     "tolerancia": 45.1,
+     "merma_pct": 1.5,
+     "merma_rd": 13556.0,
+     "conteos": 26,
+     "con_recuento": 61.5
+    },
+    "2026-09": {
+     "lineas": 36,
+     "exactitud": 88.7,
+     "tolerancia": 41.7,
+     "merma_pct": 0.95,
+     "merma_rd": 3398.0,
+     "conteos": 21,
+     "con_recuento": 47.6
+    },
+    "2026-10": {
+     "lineas": 150,
+     "exactitud": 85.2,
+     "tolerancia": 61.3,
+     "merma_pct": 0.26,
+     "merma_rd": 7649.0,
+     "conteos": 22,
+     "con_recuento": 54.5
+    },
+    "2026-11": {
+     "lineas": 17,
+     "exactitud": 95.2,
+     "tolerancia": 41.2,
+     "merma_pct": -0.62,
+     "merma_rd": -532.0,
+     "conteos": 8,
+     "con_recuento": 25.0
+    }
+   },
+   "total": {
+    "exactitud": 81.1,
+    "tolerancia": 46.9,
+    "merma_pct": -7.91,
+    "merma_rd": -1573467.0,
+    "con_recuento": 59.3,
+    "lineas": 1098
+   }
+  }
+ },
+ "sensibles": [
+  {
+   "codigo": "002001010016",
+   "nombre": "PANALES CINTURIN #5 (XL) MAS DE 31 LB 12X18- FARDOS",
+   "rd": -566390.0,
+   "lineas": 8
+  },
+  {
+   "codigo": "002001010014",
+   "nombre": "PANALES CINTURIN #4 (L) 22-31 LB 12X20-FARDOS",
+   "rd": -480980.0,
+   "lineas": 9
+  },
+  {
+   "codigo": "001002020006",
+   "nombre": "VASOS FOAM #12 40X25 PF - CAJAS",
+   "rd": -387395.0,
+   "lineas": 19
+  },
+  {
+   "codigo": "001003010002",
+   "nombre": "BANDEJAS CON DIVISION (C/D) - 2X100 PF - FARDOS",
+   "rd": -254886.0,
+   "lineas": 34
+  },
+  {
+   "codigo": "002026010002",
+   "nombre": "S-80C-WIPES CINTURIN - 24X80 - CAJAS",
+   "rd": -215231.0,
+   "lineas": 4
+  },
+  {
+   "codigo": "1234",
+   "nombre": "BANDEJAS 17S 1X500 PF  - FARDOS",
+   "rd": -185084.0,
+   "lineas": 16
+  },
+  {
+   "codigo": "002026020004",
+   "nombre": "C-120C-WIPES CINTURIN - 12X120 - CAJAS",
+   "rd": -175680.0,
+   "lineas": 3
+  },
+  {
+   "codigo": "001003010006",
+   "nombre": "BANDEJAS SIN DIVISION (S/D) - 2X100 PF - FARDOS",
+   "rd": -151171.0,
+   "lineas": 30
+  },
+  {
+   "codigo": "001003010011",
+   "nombre": "BANDEJAS DOBLE PEQ. (C-30) 4X125 PF - FARDOS",
+   "rd": -132711.0,
+   "lineas": 22
+  },
+  {
+   "codigo": "1267",
+   "nombre": "ENVASES #4 60X50 PF - CAJAS",
+   "rd": -127782.0,
+   "lineas": 9
+  },
+  {
+   "codigo": "1247",
+   "nombre": "BANDEJAS DOBLE ESPECIAL 1X200 PF  - FARDOS",
+   "rd": -122122.0,
+   "lineas": 12
+  },
+  {
+   "codigo": "002001010012",
+   "nombre": "PANALES CINTURIN #3 (M) 11-24 LB 12X20-FARDOS",
+   "rd": -113649.0,
+   "lineas": 8
+  },
+  {
+   "codigo": "1631",
+   "nombre": "TAPAS #16 10X100 PF  - CAJAS",
+   "rd": -94572.0,
+   "lineas": 8
+  },
+  {
+   "codigo": "002026010001",
+   "nombre": "S-60C-WIPES CINTURIN - PREMIUM - 24X60 - CAJAS",
+   "rd": -76638.0,
+   "lineas": 3
+  },
+  {
+   "codigo": "001002010009",
+   "nombre": "VASOS PLASTICOS #5 50X50 PF - CAJAS",
+   "rd": -74132.0,
+   "lineas": 20
+  },
+  {
+   "codigo": "002026020002",
+   "nombre": "S-120C-WIPES CINTURIN - 12X120 - CAJAS",
+   "rd": -72247.0,
+   "lineas": 4
+  },
+  {
+   "codigo": "002001020006",
+   "nombre": "PLATOS SANCOCHERO 24 ONZ 8X20 PF  - FARDOS",
+   "rd": -69952.0,
+   "lineas": 6
+  },
+  {
+   "codigo": "002026010004",
+   "nombre": "C-60C-WIPES CINTURIN - PREMIUM - 24X60 - CAJAS",
+   "rd": -66951.0,
+   "lineas": 4
+  },
+  {
+   "codigo": "001002010018",
+   "nombre": "VASOS PLASTICOS #2 24X100 PF - CAJAS",
+   "rd": -60118.0,
+   "lineas": 6
+  },
+  {
+   "codigo": "001002030008",
+   "nombre": "VASOS PET LION#9 (BAJO) (PT9R) 20X50 PF -CAJAS",
+   "rd": -56657.0,
+   "lineas": 4
+  }
+ ]
+}
