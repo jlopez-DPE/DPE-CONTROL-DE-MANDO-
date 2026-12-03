@@ -52,10 +52,17 @@ Aquí van cantidades y porcentajes. Los montos se quedan en la maqueta y en las 
 - Lee lo mismo que la TV: `turnos/parametros` (sin escribir), las OC abiertas de la base del cierre como las manda el WMS, y las llegadas de Logística mientras el servicio de turnos siga en pausa.
 - Lo que encontró:
   - la TV sabe de 19 proveedores, y solo 1 tiene día habitual (`citas.json` del 05/11);
-  - cree que cada almacén tiene 1 muelle: con una descarga de ~111 min cabe 1 camión por franja de 2 horas;
+  - tiene 1 muelle por almacén, y es correcto: con una descarga de ~111 min cabe 1 camión por franja de 2 horas;
   - «por OC» se espera todos los días hasta que llega, así que un atrasado sale «no vino» varios días seguidos;
   - Logística guarda a veces la misma recepción dos veces y escribe «1:00» por la 1 de la tarde.
-- Para decidir: los muelles de cada almacén; «por OC» todos los días o solo el más probable; retirar la agenda anterior.
+- «Por OC», medido con 253 OC del último año:
+  - todos los días: ~4.7 días por OC, y el 75 % llega dentro de esos días;
+  - solo el día más probable: el 13 % llega ese día exacto.
+- Decidió quien opera el 03/12 (falta que la dirección confirme):
+  - un muelle por almacén;
+  - **opción C**: una ficha por OC en su día más probable, con su rango. Cuenta como cita si llega dentro del rango, y «no vino» sale una sola vez, al acabarse el rango. La TV no cambia. Lo hace `una_ficha_por_oc()`;
+  - se retira la agenda anterior.
+- Para la dirección: que el cierre renueve cada lunes los parámetros de la TV en su propia copia mientras el servicio siga en pausa.
 - En serio (después del viernes, con visto bueno): el cierre arma la lista con `citas.py` y la sube al WMS con lo demás. Sin túneles; la TV sigue interna.
 
 ---

@@ -125,7 +125,7 @@ main { flex: 1 1 auto; min-width: 0; padding: 32px 36px 48px; }
 .tvchip { display: grid; grid-template-columns: 9px minmax(0, 1fr); column-gap: 7px; row-gap: 2px; align-items: center; width: 100%; border: 1px solid #e2e8f0; background: #f8fafc;
   border-radius: 10px; padding: 5px 8px; margin-bottom: 4px; cursor: pointer; text-align: left; font-size: 12.5px; font-weight: 700; color: #0f172a; min-width: 0; }
 .tvchip:hover { border-color: #2563eb; }
-.tvchip .sub { grid-column: 2; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tvchip .sub { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
 .tvchip .dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; flex: none; }
 .tvchip .dot.llego { background: #15803d; } .tvchip .dot.en_atencion { background: #2563eb; } .tvchip .dot.en_camino { background: #0e7490; }
 .tvchip .dot.no_vino, .tvchip .dot.rechazado { background: #dc2626; }
@@ -380,10 +380,13 @@ function pistaTV(e) {
   if (e.estado === "en_atencion") return { t: "● en atención", c: "" };
   if (e.estado === "salio") return { t: "✓ salió", c: "" };
   if (e.estado === "atendido") return { t: "✓ atendido", c: "" };
-  if (e.estado === "no_vino") return { t: "no vino", c: "rojo" };
+  if (e.estado === "no_vino") return { t: e.rango_hasta ? "no vino · atrasada" : "no vino", c: "rojo" };
+  if (e.rango_desde) return { t: "de " + diaC(e.rango_desde) + " a " + diaC(e.rango_hasta), c: "" };      // opción C: una ficha con su rango
   var hora = e.hora_p25 != null && e.hora_p75 != null ? hm(e.hora_p25) + "–" + hm(e.hora_p75) : (e.hora != null ? "~" + hm(e.hora) : "");
   return { t: hora || "esperado", c: "" };
 }
+function diaC(t) { var f = fecha(t); return DIAC[f.getDay()].toLowerCase() + " " + f.getDate(); }
+function diaL(t) { var f = fecha(t); return DIAC[f.getDay()].toLowerCase() + " " + f.getDate() + "-" + MES[f.getMonth()]; }
 function chipTV(e, d) {
   CHIP.push({ e: e, dia: d.nombre });
   var p = pistaTV(e), dot = e.estado === "esperado" && e.origen === "en_camino" ? "en_camino" : e.estado;
@@ -439,14 +442,14 @@ function agendaTV() {
   });
   h += "</div>";
   var ley = '<div class="tvley"><span><i style="background:#94a3b8"></i>esperado</span><span><i style="background:#15803d"></i>llegó</span><span><i style="background:#2563eb"></i>en atención</span>' +
-    '<span><i style="background:#dc2626"></i>no vino</span><span><span class="tvpill habitual">habitual</span> por costumbre</span><span><span class="tvpill por_oc">por OC</span> por el plazo de su OC</span>' +
+    '<span><i style="background:#dc2626"></i>no vino</span><span><span class="tvpill habitual">habitual</span> por costumbre</span><span><span class="tvpill por_oc">por OC</span> una vez, en su día más probable, con su rango</span>' +
     '<span><span class="tvpill sin_cita">sin cita</span> llegó sin estar previsto</span></div>';
   var lun = fecha(TV.lunes), vie = new Date(lun); vie.setDate(lun.getDate() + 4);
   return '<section class="caja"><div class="cab"><div><h3>Agenda de recepción · semana del ' + lun.getDate() + "-" + MES[lun.getMonth()] + " al " + vie.getDate() + "-" + MES[vie.getMonth()] + "</h3>" +
     '<div class="linea">La misma lista que la TV del almacén: allá, hoy y en vivo; aquí, la semana. Mismas franjas, colores y palabras. Toca un proveedor para ver por qué se espera.</div></div>' +
     '<span class="der">Copia del WMS de las ' + esc(TV.ahora) + "</span></div>" + kp + h + ley +
-    '<p class="nota">Quién se espera sale de los parámetros de la TV (del ' + diaMes(TV.citas_json) + "): la costumbre de cada proveedor y el plazo de sus OC. «Por OC» se espera cada día " +
-    "entre lo rápido y lo lento de su plazo, hasta que llega. «Llegó» sale hoy de Logística del WMS; con el servicio encendido, del QR de la puerta.</p></section>";
+    '<p class="nota">Quién se espera sale de los parámetros de la TV (del ' + diaMes(TV.citas_json) + "): la costumbre de cada proveedor y el plazo de sus OC. «Por OC» sale una sola vez, en su día más probable, " +
+    "con el rango en que puede llegar: si llega dentro del rango cuenta como cita, y «no vino» sale una sola vez, cuando el rango se acaba. La TV no cambia: allá sale «probable hoy» cada día del rango. «Llegó» sale hoy de Logística del WMS; con el servicio encendido, del QR de la puerta.</p></section>";
 }
 function verChip(i) {
   var c = CHIP[i]; if (!c) return;
@@ -455,7 +458,9 @@ function verChip(i) {
   filas.push(["Estado", e.estado === "esperado" ? "esperado" : p.t]);
   if (e.origen === "habitual") filas.push(["Costumbre", (e.frecuencia ? "viene el " + Math.round(e.frecuencia * 100) + " % de los " + esc(c.dia) : "suele venir este día") + (e.hora_p25 != null ? " · entre " + hm(e.hora_p25) + " y " + hm(e.hora_p75) : "")]);
   if (e.origen === "por_oc") filas.push(["Por qué ese día", "la OC " + esc(e.orden) + (e.dias != null ? " tiene " + e.dias + " días" : "") + (e.plazo != null ? " y este proveedor suele tardar " + nd(e.plazo) + " días" : "")]);
-  if (e.origen === "por_oc" && e.hora != null) filas.push(["Hora habitual", "~" + hm(e.hora)]);
+  if (e.probable) filas.push(["Día más probable", diaL(e.probable) + (e.hora != null ? " · ~" + hm(e.hora) : "")]);
+  if (e.rango_desde) filas.push(["Puede llegar", "del " + diaL(e.rango_desde) + " al " + diaL(e.rango_hasta) + (e.estado === "esperado" ? "" : (e.estado === "no_vino" ? " · ya pasó: atrasada" : ""))]);
+  if (e.origen === "por_oc" && e.hora != null && !e.probable) filas.push(["Hora habitual", "~" + hm(e.hora)]);
   if (e.fuera_de_franja) filas.push(["Ojo", "llegó fuera de su franja"]);
   document.getElementById("velo").innerHTML = '<div class="velo" id="velo1"><div class="ventana"><div class="tope"><h2>' + prov(e.proveedor) + '</h2><button class="cerrar">×</button></div>' +
     '<div class="linea" style="color:#64748b;margin:-4px 0 8px">' + tipo + '</div><dl class="tvdet">' + filas.map(function (f) { return "<dt>" + f[0] + "</dt><dd>" + f[1] + "</dd>"; }).join("") + "</dl>" +

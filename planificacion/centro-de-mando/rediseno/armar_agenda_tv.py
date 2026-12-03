@@ -14,6 +14,7 @@ No escribe en ninguna base ni en turnos/parametros. Sale datos_agenda_tv.js (git
 Uso: cierre_semanal/.venv/Scripts/python.exe planificacion/centro-de-mando/rediseno/armar_agenda_tv.py
 """
 import collections
+import copy
 import datetime as dt
 import io
 import json
@@ -31,7 +32,8 @@ import citas as CITAS  # noqa: E402
 from estimador import duracion_turno  # noqa: E402
 from parametros import Parametros  # noqa: E402
 
-CAMPOS = ("proveedor", "origen", "estado", "hora", "hora_p25", "hora_p75", "hora_llegada", "orden", "dias", "plazo", "frecuencia", "fuera_de_franja")
+CAMPOS = ("proveedor", "origen", "estado", "hora", "hora_p25", "hora_p75", "hora_llegada", "orden", "dias", "plazo", "frecuencia", "fuera_de_franja",
+          "probable", "rango_desde", "rango_hasta")
 
 
 def hora_txt(v):
@@ -100,6 +102,54 @@ def llegadas(w, lunes, viernes, nombres):
     return out
 
 
+YA = {"llego", "en_atencion", "atendido", "salio"}
+
+
+def habil(d):
+    while d.weekday() >= 5:
+        d += dt.timedelta(days=1)
+    return d
+
+
+def una_ficha_por_oc(dias, param, hoy):
+    """
+    Opción C (03/12, quien opera): en la semana, cada OC «por OC» sale una sola vez, en su día más probable (fecha de la OC
+    + mediana del plazo), con su rango (lo más rápido y lo más lento que suele tardar: la ventana de la TV). Si llegó un día
+    del rango, sale ese día como «llegó»; «no vino» sale una sola vez, cuando el rango ya se acabó. La TV no cambia: sigue
+    mostrándola «probable hoy» cada día del rango. Los datos son los mismos; cambia el dibujo de la semana.
+    """
+    fechas = [dt.date.fromisoformat(d["dia"]) for d in dias]
+    grupos = collections.defaultdict(list)
+    for i, d in enumerate(dias):
+        for f in d["franjas"]:
+            for e in f["esperados"]:
+                if e["origen"] == "por_oc":
+                    grupos[(e["proveedor"], e.get("orden"))].append((i, f, e))
+    for (prov, _orden), xs in grupos.items():
+        pl = ((CITAS._parametros_proveedor(param, prov) or {}).get("plazo") or {})
+        i0, _f0, e0 = xs[0]
+        emitida = fechas[i0] - dt.timedelta(days=int(e0.get("dias") or 0))
+        lo = emitida + dt.timedelta(days=int(round(pl.get("P25") or 0)))
+        hi = emitida + dt.timedelta(days=int(max(pl.get("P75") or 0, (pl.get("P25") or 0) + 1)))
+        probable = habil(emitida + dt.timedelta(days=int(round(pl.get("mediana") or 0))))
+        llego = [x for x in xs if x[2]["estado"] in YA]
+        queda = llego[0] if llego else min(xs, key=lambda x: (abs((fechas[x[0]] - probable).days), x[0]))
+        e = queda[2]
+        if not llego:
+            e["estado"] = "no_vino" if hi < hoy else "esperado"      # «no vino» una sola vez: con el rango acabado
+        e.update(probable=probable.isoformat(), rango_desde=lo.isoformat(), rango_hasta=hi.isoformat())
+        for x in xs:
+            if x is not queda:
+                x[1]["esperados"].remove(x[2])
+    for d in dias:                                                     # la carga de cada franja, otra vez
+        d["no_vinieron"] = 0
+        for f in d["franjas"]:
+            f["camiones"] = len(f["esperados"])
+            f["llena"] = bool(f.get("capacidad") and f["camiones"] > f["capacidad"])
+            d["no_vinieron"] += sum(1 for e in f["esperados"] if e["estado"] == "no_vino")
+        d["esperados"] = sum(1 for f in d["franjas"] for e in f["esperados"] if e["origen"] != "sin_cita")
+
+
 def corta(e):
     x = {k: e.get(k) for k in CAMPOS if e.get(k) not in (None, "", [], False)}
     for k in ("hora", "hora_p25", "hora_p75"):
@@ -164,9 +214,13 @@ def main():
                          "no_vinieron": a["no_vinieron"], "oc_abiertas": len(oc), "oc_ya_deberian": sum(1 for o in oc if o.get("con_plazo") and o.get("hasta") == 0),
                          # lo que la TV pinta en «OC emitidas · posible llegada» (8, como la TV), para la foto de la TV
                          "oc_tv": [{k: o.get(k) for k in ("proveedor", "orden", "dias", "con_plazo", "desde", "hasta")} for o in oc[:8]]})
+        i_hoy = next((i for i, x in enumerate(dias) if x["dia"] == hoy.isoformat()), None)
+        tv_hoy = copy.deepcopy(dias[i_hoy]["franjas"]) if i_hoy is not None else []          # lo que pinta la TV hoy, tal cual
+        tv_manana = copy.deepcopy(dias[i_hoy + 1]["franjas"]) if i_hoy is not None and i_hoy + 1 < len(dias) else []
+        una_ficha_por_oc(dias, param, hoy)
         ap = par.almacen(ed, hoy) or {}
         salida[ed] = {"apertura": str(ap.get("apertura") or "")[:5], "cierre": str(ap.get("cierre") or "")[:5], "muelles": ap.get("capacidad") or 1,
-                      "duracion": round(duracion) if duracion else None, "dias": dias}
+                      "duracion": round(duracion) if duracion else None, "dias": dias, "tv_hoy": tv_hoy, "tv_manana": tv_manana}
     datos = {"armado": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "copia_wms": copia, "hoy": hoy.isoformat(), "lunes": lunes.isoformat(),
              "ahora": ahora.strftime("%H:%M"), "citas_json": str(param.get("generado") or "")[:10], "edificios": salida, "antes": antes(hoy)}
     io.open(AQUI / "datos_agenda_tv.js", "w", encoding="utf-8").write("window.AGENDA_TV = " + json.dumps(datos, ensure_ascii=False, default=str) + ";\n")
