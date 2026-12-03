@@ -90,3 +90,6 @@ entregas/
 # autoprueba del clon y «Mantenimiento» del Centro de mando. Hasta el 01/12/2026 se llamaba Autoprueba_Sello.js.
 WMS - CLON/WMS_Sello.js
 WMS - CLON/Autoprueba_Sello.js
+
+# Datos reales de las maquetas (productos y montos): se quedan en la PC
+planificacion/**/datos_mando.js
