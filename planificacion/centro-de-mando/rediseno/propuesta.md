@@ -20,6 +20,8 @@
 | `recepcion.html` | La pestaña «Recepción y conteos» de la guía (tercera vuelta): agenda, ajustes por aprobar, comparación con el conteo anterior, asignación y conteo ciego, por sesión | Sí |
 | `armar_recepcion.py` | Arma sus datos reales: copia del WMS, base del cierre, citas de turnos y el kárdex del SIC (solo lectura) | Sí |
 | `datos_recepcion.js` | Esos datos: productos, proveedores y montos | No (`.gitignore`) |
+| `armar_agenda_tv.py` | La agenda de `recepcion.html` con el cálculo de la TV de turnos (`turnos/citas.py`): una lista, dos pantallas | Sí |
+| `datos_agenda_tv.js` | Esa agenda: proveedores y OC | No (`.gitignore`) |
 | `fotos/` | Antes (144) y después (maqueta), a 1440 y a 390 | No (las imágenes de `planificacion/` no suben desde el 13/11) |
 
 **Cómo abrir la maqueta:**
@@ -44,6 +46,17 @@ Aquí van cantidades y porcentajes. Los montos se quedan en la maqueta y en las 
   - el WMS cierra las diferencias sin firma («Cerrado con Ajuste»), así que la bandeja de ajustes muestra los cerrados en 30 días;
   - 527 de 607 recuentos del último año los hizo quien contó;
   - en 3 de 6 ventanas el SIC nunca recogió el conteo anterior, y el teórico del WMS no siempre es el kárdex.
+
+**Agenda con la lista de la TV (03/12, idea de quien opera).** La agenda de `recepcion.html` deja de armar su propia lista: usa la de la TV del almacén (`turnos/plantillas/pantalla.html`), que sale de `turnos/citas.py`. La TV la muestra hoy y en vivo; el Centro de mando, la semana, con las mismas franjas, colores y palabras.
+- Para armarla: `cierre_semanal\.venv\Scripts\python.exe planificacion\centro-de-mando\rediseno\armar_agenda_tv.py` (después de `armar_recepcion.py`). Sin `datos_agenda_tv.js`, la página vuelve a la agenda anterior.
+- Lee lo mismo que la TV: `turnos/parametros` (sin escribir), las OC abiertas de la base del cierre como las manda el WMS, y las llegadas de Logística mientras el servicio de turnos siga en pausa.
+- Lo que encontró:
+  - la TV sabe de 19 proveedores, y solo 1 tiene día habitual (`citas.json` del 05/11);
+  - cree que cada almacén tiene 1 muelle: con una descarga de ~111 min cabe 1 camión por franja de 2 horas;
+  - «por OC» se espera todos los días hasta que llega, así que un atrasado sale «no vino» varios días seguidos;
+  - Logística guarda a veces la misma recepción dos veces y escribe «1:00» por la 1 de la tarde.
+- Para decidir: los muelles de cada almacén; «por OC» todos los días o solo el más probable; retirar la agenda anterior.
+- En serio (después del viernes, con visto bueno): el cierre arma la lista con `citas.py` y la sube al WMS con lo demás. Sin túneles; la TV sigue interna.
 
 ---
 

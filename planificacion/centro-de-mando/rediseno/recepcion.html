@@ -97,6 +97,49 @@ main { flex: 1 1 auto; min-width: 0; padding: 32px 36px 48px; }
 .cita span { display: block; color: var(--gris); font-size: 12.5px; margin: 1px 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cita .pas { font-size: 12.5px; padding: 1px 8px; }
 
+/* Agenda con la cara de la TV del almacén (turnos/plantillas/pantalla.html): mismas tarjetas, franjas, puntos y palabras */
+.tvk { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.tvk .k { background: #fff; border: 1px solid #e2e8f0; border-left-width: 5px; border-radius: 10px; padding: 9px 12px 8px; min-width: 0; }
+.tvk .et { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #64748b; }
+.tvk .n { font-size: 30px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 2px 0 1px; }
+.tvk .det { font-size: 12.5px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvk .k.morado { border-left-color: #6d28d9; } .tvk .k.morado .n { color: #6d28d9; }
+.tvk .k.verde { border-left-color: #15803d; } .tvk .k.verde .n { color: #15803d; }
+.tvk .k.rojo { border-left-color: #dc2626; } .tvk .k.rojo .n { color: #dc2626; }
+.tvk .k.ambar { border-left-color: #d97706; } .tvk .k.ambar .n { color: #d97706; }
+.tvk .k.cian { border-left-color: #0e7490; } .tvk .k.cian .n { color: #0e7490; }
+.tvk .k.semana { background: #f8fafc; }
+.tvvivo { color: #94a3b8; font-size: 13px; margin: 0 0 14px; }
+.tvag { border: 1px solid #e2e8f0; border-radius: 10px; display: grid; grid-template-columns: 104px repeat(5, minmax(0, 1fr)); overflow: hidden; }
+.tvag .th { background: #f8fafc; color: #475569; font-weight: 700; font-size: 13.5px; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
+.tvag .th.hoy { color: #2563eb; }
+.tvag .sucr { grid-column: 1 / -1; padding: 10px 12px 8px; background: #f1f5f9; border-top: 1px solid #e2e8f0; font-size: 13.5px; color: #64748b; }
+.tvag .sucr b { color: #0f172a; font-size: 15px; margin-right: 8px; }
+.tvag .fr { padding: 8px 10px; border-top: 1px solid #eef2f7; font-size: 13px; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums; }
+.tvag .cel { padding: 6px 7px; border-top: 1px solid #eef2f7; border-left: 1px solid #eef2f7; min-width: 0; min-height: 34px; }
+.tvag .cel.hoy { background: #f5f8ff; }
+.tvag .cel.actual { background: #eff6ff; box-shadow: inset 0 0 0 2px #2563eb; }
+.tvag .carga { display: block; font-size: 12px; color: #64748b; font-weight: 600; margin: 0 0 4px 2px; }
+.tvag .carga.llena { color: #dc2626; font-weight: 700; }
+.tvag .dlab { display: none; }
+.tvchip { display: grid; grid-template-columns: 9px minmax(0, 1fr); column-gap: 7px; row-gap: 2px; align-items: center; width: 100%; border: 1px solid #e2e8f0; background: #f8fafc;
+  border-radius: 10px; padding: 5px 8px; margin-bottom: 4px; cursor: pointer; text-align: left; font-size: 12.5px; font-weight: 700; color: #0f172a; min-width: 0; }
+.tvchip:hover { border-color: #2563eb; }
+.tvchip .sub { grid-column: 2; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tvchip .dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; flex: none; }
+.tvchip .dot.llego { background: #15803d; } .tvchip .dot.en_atencion { background: #2563eb; } .tvchip .dot.en_camino { background: #0e7490; }
+.tvchip .dot.no_vino, .tvchip .dot.rechazado { background: #dc2626; }
+.tvchip .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.tvchip .h { font-size: 11.5px; font-weight: 600; color: #64748b; white-space: nowrap; flex: none; }
+.tvchip .h.verde { color: #15803d; font-weight: 800; } .tvchip .h.rojo { color: #dc2626; font-weight: 800; }
+.tvpill { display: inline-block; font-size: 10px; font-weight: 700; border-radius: 5px; padding: 1px 5px; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; flex: none; }
+.tvpill.habitual { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; } .tvpill.por_oc { background: #f0fdf4; color: #15803d; }
+.tvpill.sin_cita { background: #fffbeb; color: #d97706; } .tvpill.en_camino { background: #ecfeff; color: #0e7490; } .tvpill.acordada { background: #f5f3ff; color: #6d28d9; }
+.tvley { display: flex; flex-wrap: wrap; gap: 6px 16px; color: #64748b; font-size: 12.5px; margin: 10px 0 0; align-items: center; }
+.tvley i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.tvdet { display: grid; grid-template-columns: 150px 1fr; gap: 7px 14px; font-size: 14.5px; margin: 6px 0 4px; }
+.tvdet dt { color: #64748b; font-weight: 600; } .tvdet dd { margin: 0; font-weight: 600; }
+
 /* Ajustes por aprobar + comparación, lado a lado */
 .par { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
 table.aj { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 14.5px; }
@@ -200,6 +243,16 @@ table.aj { border-collapse: collapse; width: 100%; table-layout: fixed; font-siz
   .agenda .dia .d { display: block; grid-column: 1; grid-row: 1 / span 9; font-weight: 600; font-size: 14px; color: var(--gris2); }
   .agenda .dia.hoy { padding-left: 6px; padding-right: 6px; border-radius: 8px; }
   .agenda .dia.vacio { display: none; }
+  .tvk { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tvk .n { font-size: 26px; }
+  .tvag { display: block; border: 0; }
+  .tvag .th, .tvag .fr, .tvag .cel.vacia { display: none; }
+  .tvag .sucr { border-radius: 8px; margin-top: 8px; }
+  .tvag .cel { border-left: 0; padding: 8px 2px; display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 8px; }
+  .tvag .cel > * { grid-column: 2; }
+  .tvag .cel .dlab { display: block; grid-column: 1; grid-row: 1 / span 9; font-size: 12.5px; font-weight: 700; color: #475569; line-height: 1.3; }
+  .tvag .cel.actual { box-shadow: none; border-left: 3px solid #2563eb; padding-left: 6px; }
+  .tvdet { grid-template-columns: 110px 1fr; font-size: 14px; }
   table.aj, .aj tbody { display: block; }
   .aj colgroup, .aj thead { display: none; }
   .aj tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "art dif" "fir val" "cau cau" "acc acc"; gap: 6px 10px; padding: 12px 10px; border-top: 1px solid var(--borde2); }
@@ -243,6 +296,7 @@ table.aj { border-collapse: collapse; width: 100%; table-layout: fixed; font-siz
 </div>
 <div id="velo"></div>
 <script src="datos_recepcion.js"></script>
+<script src="datos_agenda_tv.js"></script>
 <script>
 "use strict";
 var D = window.RECEPCION || null;
@@ -310,6 +364,103 @@ function agenda() {
     '<div class="linea">Las citas salen solas de las órdenes de compra abiertas y de los días habituales de cada proveedor. Ventanas de 8:00 a 11:30 y de 13:00 a 15:30.</div></div>' +
     '<span class="der">' + citas + " citas · " + sobre + (sobre === 1 ? " día" : " días") + " sobre el tope · " + sin + (sin === 1 ? " llegada" : " llegadas") + " sin cita</span></div>" + h +
     '<p class="nota">Tope: los camiones de un día cargado del último año. «Confirmada» y «Sin confirmar» salen cuando Compras confirme las citas. ' + atras + " órdenes debieron llegar antes del lunes y siguen abiertas.</p></section>";
+}
+
+/* ───────── Agenda con la lista de la TV ─────────
+   armar_agenda_tv.py la saca de turnos/citas.py, el mismo cálculo que la pantalla del almacén: la TV la muestra hoy y en
+   vivo; aquí va la semana, con las franjas, los puntos y las palabras de la TV. */
+var TV = window.AGENDA_TV || null, CHIP = [];
+var PILL = { en_camino: "en camino", acordada: "cita", por_oc: "por OC", habitual: "habitual", sin_cita: "sin cita" };
+var YA = { llego: 1, en_atencion: 1, atendido: 1, salio: 1 };
+function plural(n, uno, varios) { return n + " " + (n === 1 ? uno : varios); }
+function hm(h) { if (h === null || h === undefined) return ""; var H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H += 1; M = 0; } return (H < 10 ? "0" : "") + H + ":" + (M < 10 ? "0" : "") + M; }
+function pistaTV(e) {
+  // las palabras de la TV (estadoTexto y la pista de «Probables hoy» en pantalla.html)
+  if (e.estado === "llego") return { t: "llegó " + esc(e.hora_llegada), c: "verde" };
+  if (e.estado === "en_atencion") return { t: "● en atención", c: "" };
+  if (e.estado === "salio") return { t: "✓ salió", c: "" };
+  if (e.estado === "atendido") return { t: "✓ atendido", c: "" };
+  if (e.estado === "no_vino") return { t: "no vino", c: "rojo" };
+  var hora = e.hora_p25 != null && e.hora_p75 != null ? hm(e.hora_p25) + "–" + hm(e.hora_p75) : (e.hora != null ? "~" + hm(e.hora) : "");
+  return { t: hora || "esperado", c: "" };
+}
+function chipTV(e, d) {
+  CHIP.push({ e: e, dia: d.nombre });
+  var p = pistaTV(e), dot = e.estado === "esperado" && e.origen === "en_camino" ? "en_camino" : e.estado;
+  return '<button type="button" class="tvchip" data-chip="' + (CHIP.length - 1) + '"><span class="dot ' + esc(dot) + '"></span><span class="nom">' + prov(e.proveedor) + "</span>" +
+    '<span class="sub"><span class="h ' + p.c + '">' + p.t + '</span><span class="tvpill ' + esc(e.origen) + '">' + esc(PILL[e.origen] || e.origen) + "</span></span></button>";
+}
+function kpiTV(clase, et, n, det) { return '<div class="k ' + clase + '"><div class="et">' + et + '</div><div class="n">' + n + '</div><div class="det">' + det + "</div></div>"; }
+function agendaTV() {
+  var x0 = s(), eds = x0.suc && x0.nivel !== 4 ? [x0.suc] : ["101", "202", "203"], hoy = TV.hoy;
+  var dias = TV.edificios["101"].dias.map(function (d) { return d.dia; });
+  var k = { cita: 0, pact: 0, prob: 0, lleg: 0, llegCita: 0, sin: 0, llenas: 0, novino: 0, quien: {}, ocya: 0, ocab: 0 };
+  CHIP = [];
+  eds.forEach(function (ed) {
+    TV.edificios[ed].dias.forEach(function (d) {
+      d.franjas.forEach(function (f) {
+        if (f.llena) k.llenas++;
+        f.esperados.forEach(function (e) {
+          if (e.estado === "no_vino") { k.novino++; k.quien[e.proveedor] = 1; }
+          if (d.dia !== hoy) return;
+          if (e.origen === "sin_cita") k.sin++;
+          else { k.cita++; if (e.origen === "acordada") k.pact++; else if (e.origen === "habitual" || e.origen === "por_oc") k.prob++; if (YA[e.estado]) k.llegCita++; }
+          if (YA[e.estado]) k.lleg++;
+        });
+      });
+      if (d.dia === hoy) { k.ocya += d.oc_ya_deberian; k.ocab += d.oc_abiertas; }
+    });
+  });
+  // las tarjetas: las tres primeras son las de la TV (hoy); las otras, lo que la semana agrega
+  var kp = '<div class="tvk">' +
+    kpiTV("morado", "Con cita hoy", k.cita, plural(k.pact, "pactada", "pactadas") + " · " + plural(k.prob, "probable", "probables")) +
+    kpiTV("verde", "Llegaron hoy", k.lleg, k.lleg ? k.llegCita + " con cita · " + k.sin + " sin cita" : "nadie todavía") +
+    kpiTV("rojo", "Sin cita hoy", k.sin, k.sin ? "no estaban previstos" : "ninguno") +
+    kpiTV("cian", "Ya deberían estar", k.ocya, "de " + plural(k.ocab, "OC abierta", "OC abiertas") + " hoy") +
+    kpiTV("rojo semana", "No vinieron", k.novino, "esta semana · " + plural(Object.keys(k.quien).length, "proveedor", "proveedores")) +
+    kpiTV("ambar semana", "Franjas llenas", k.llenas, "esta semana") + "</div>" +
+    '<p class="tvvivo">En atención, en espera y en camino salen del QR de la puerta: aparecen aquí cuando el servicio de turnos esté encendido.</p>';
+  var h = '<div class="tvag"><div class="th"></div>' + dias.map(function (d) { var f = fecha(d); return '<div class="th' + (d === hoy ? " hoy" : "") + '">' + DIAC[f.getDay()] + " " + f.getDate() + (d === hoy ? " · hoy" : "") + "</div>"; }).join("");
+  eds.forEach(function (ed) {
+    var e = TV.edificios[ed], base = e.dias[0].franjas, porFranja = e.duracion ? Math.max(1, Math.floor(120 / e.duracion)) * e.muelles : null;
+    h += '<div class="sucr"><b>Suc. ' + nomEd(ed) + "</b>" + esc(e.apertura) + "–" + esc(e.cierre) + " · " + plural(e.muelles, "muelle", "muelles") +
+      (porFranja ? " · una descarga dura ~" + e.duracion + " min: " + plural(porFranja, "camión", "camiones") + " por franja" : "") + "</div>";
+    base.forEach(function (fb, j) {
+      if (fb.hasta === null && !e.dias.some(function (d) { return d.franjas[j].camiones > 0; })) return;   // «después de las 17:00», solo si alguien cae ahí
+      h += '<div class="fr">' + esc(fb.etiqueta) + "</div>";
+      e.dias.forEach(function (d) {
+        var f = d.franjas[j], fd = fecha(d.dia);
+        var carga = f.camiones ? plural(f.camiones, "camión", "camiones") + (f.capacidad ? " de " + f.capacidad : "") + (f.llena ? " · llena" : "") : "";
+        h += '<div class="cel' + (d.dia === hoy ? " hoy" : "") + (d.dia === hoy && f.actual ? " actual" : "") + (f.camiones ? "" : " vacia") + '">' +
+          '<span class="dlab">' + DIAC[fd.getDay()] + " " + fd.getDate() + "<br>" + esc(f.etiqueta) + "</span>" +
+          (carga ? '<span class="carga' + (f.llena ? " llena" : "") + '">' + carga + "</span>" : "") + f.esperados.map(function (x) { return chipTV(x, d); }).join("") + "</div>";
+      });
+    });
+  });
+  h += "</div>";
+  var ley = '<div class="tvley"><span><i style="background:#94a3b8"></i>esperado</span><span><i style="background:#15803d"></i>llegó</span><span><i style="background:#2563eb"></i>en atención</span>' +
+    '<span><i style="background:#dc2626"></i>no vino</span><span><span class="tvpill habitual">habitual</span> por costumbre</span><span><span class="tvpill por_oc">por OC</span> por el plazo de su OC</span>' +
+    '<span><span class="tvpill sin_cita">sin cita</span> llegó sin estar previsto</span></div>';
+  var lun = fecha(TV.lunes), vie = new Date(lun); vie.setDate(lun.getDate() + 4);
+  return '<section class="caja"><div class="cab"><div><h3>Agenda de recepción · semana del ' + lun.getDate() + "-" + MES[lun.getMonth()] + " al " + vie.getDate() + "-" + MES[vie.getMonth()] + "</h3>" +
+    '<div class="linea">La misma lista que la TV del almacén: allá, hoy y en vivo; aquí, la semana. Mismas franjas, colores y palabras. Toca un proveedor para ver por qué se espera.</div></div>' +
+    '<span class="der">Copia del WMS de las ' + esc(TV.ahora) + "</span></div>" + kp + h + ley +
+    '<p class="nota">Quién se espera sale de los parámetros de la TV (del ' + diaMes(TV.citas_json) + "): la costumbre de cada proveedor y el plazo de sus OC. «Por OC» se espera cada día " +
+    "entre lo rápido y lo lento de su plazo, hasta que llega. «Llegó» sale hoy de Logística del WMS; con el servicio encendido, del QR de la puerta.</p></section>";
+}
+function verChip(i) {
+  var c = CHIP[i]; if (!c) return;
+  var e = c.e, p = pistaTV(e), filas = [];
+  var tipo = { en_camino: "Avisó «voy de camino»", acordada: "Cita pactada", habitual: "Probable por costumbre", por_oc: "Probable por el plazo de su OC", sin_cita: "Llegó sin cita" }[e.origen] || e.origen;
+  filas.push(["Estado", e.estado === "esperado" ? "esperado" : p.t]);
+  if (e.origen === "habitual") filas.push(["Costumbre", (e.frecuencia ? "viene el " + Math.round(e.frecuencia * 100) + " % de los " + esc(c.dia) : "suele venir este día") + (e.hora_p25 != null ? " · entre " + hm(e.hora_p25) + " y " + hm(e.hora_p75) : "")]);
+  if (e.origen === "por_oc") filas.push(["Por qué ese día", "la OC " + esc(e.orden) + (e.dias != null ? " tiene " + e.dias + " días" : "") + (e.plazo != null ? " y este proveedor suele tardar " + nd(e.plazo) + " días" : "")]);
+  if (e.origen === "por_oc" && e.hora != null) filas.push(["Hora habitual", "~" + hm(e.hora)]);
+  if (e.fuera_de_franja) filas.push(["Ojo", "llegó fuera de su franja"]);
+  document.getElementById("velo").innerHTML = '<div class="velo" id="velo1"><div class="ventana"><div class="tope"><h2>' + prov(e.proveedor) + '</h2><button class="cerrar">×</button></div>' +
+    '<div class="linea" style="color:#64748b;margin:-4px 0 8px">' + tipo + '</div><dl class="tvdet">' + filas.map(function (f) { return "<dt>" + f[0] + "</dt><dd>" + f[1] + "</dd>"; }).join("") + "</dl>" +
+    '<p class="nota">Es la misma ventana que abre la TV al tocar un nombre.</p></div></div>';
+  document.getElementById("velo1").onclick = function (ev) { if (ev.target.id === "velo1" || ev.target.className === "cerrar") document.getElementById("velo").innerHTML = ""; };
 }
 
 /* ───────── Ajustes por aprobar ───────── */
@@ -464,8 +615,9 @@ function pintar() {
     '<span class="datos">Datos reales</span></header><nav class="tabs">' +
     (x.nivel === 2 ? "" : '<a href="maqueta.html?nivel=' + x.nivel + (Q.has("tapar") ? "&tapar=1" : "") + (Q.has("foto") ? "&foto=1" : "") + '">Portada</a>') + '<a href="#" class="on">Recepción y conteos</a></nav>';
   if (x.nivel === 2) h += asignacion() + ciego();
-  else h += agenda() + '<div class="par">' + ajustes() + comparacion() + "</div>" + asignacion() + ciego();
+  else h += (TV ? agendaTV() : agenda()) + '<div class="par">' + ajustes() + comparacion() + "</div>" + asignacion() + ciego();
   pag.innerHTML = h;
+  pag.querySelectorAll("[data-chip]").forEach(function (b) { b.onclick = function () { verChip(+b.getAttribute("data-chip")); }; });
   pag.querySelectorAll("tr[data-fila]").forEach(function (t) { t.onclick = function (ev) { if (/SELECT|OPTION|BUTTON/.test(ev.target.tagName)) return; E.fila = +t.getAttribute("data-fila"); pintar(); }; });
   pag.querySelectorAll("[data-plan]").forEach(function (b) { b.onclick = function () { verPlan(b.getAttribute("data-plan")); }; });
   var vt = document.getElementById("vertodo"); if (vt) vt.onclick = function () { E.todo = !E.todo; pintar(); };
@@ -475,6 +627,7 @@ document.querySelectorAll(".mq button[data-ses]").forEach(function (b) { b.oncli
 document.querySelectorAll(".mq button[data-tapar]").forEach(function (b) { b.onclick = function () { E.tapar = b.getAttribute("data-tapar"); pintar(); }; });
 pintar();
 if (D && Q.get("plan")) verPlan(Q.get("plan"));
+if (D && TV && Q.get("chip")) verChip(+Q.get("chip"));
 </script>
 </body>
 </html>

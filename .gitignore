@@ -94,3 +94,4 @@ WMS - CLON/Autoprueba_Sello.js
 # Datos reales de las maquetas (productos y montos): se quedan en la PC
 planificacion/**/datos_mando.js
 planificacion/**/datos_recepcion.js
+planificacion/**/datos_agenda_tv.js
