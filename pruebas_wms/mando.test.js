@@ -175,8 +175,10 @@ test('un archivo roto, de otra versión o más viejo no se carga: se queda lo ú
   };
   intentar('{"formato": 2, "casos": [', /llegó roto/, 'cortado a la mitad');
   intentar('', /llegó roto/, 'vacío');
-  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 1 } }), /otra versión de formato \(trae la 1 y este WMS entiende la 2\)/, 'de la versión anterior (contaba el rezago en los críticos vencidos)');
-  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 3 } }), /otra versión de formato \(trae la 3 y este WMS entiende la 2\)/, 'de una versión que todavía no existe');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 1 } }), /otra versión de formato \(trae la 1 y este WMS entiende la 2 y la 3\)/, 'de la versión anterior (contaba el rezago en los críticos vencidos)');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 4 } }), /otra versión de formato \(trae la 4 y este WMS entiende la 2 y la 3\)/, 'de una versión que todavía no existe');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 3, agenda_tv: 'texto' } }), /trae «agenda_tv» de una forma que no se entiende/, 'el 3 con una parte que no es lo que dice');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 3, series: { edificios: {} } } }), /12 meses sin su fecha/, 'el 3 con los 12 meses sin fecha');
   intentar(Object.assign(archivo(T0 + 30 * MIN), { kpi_edificio: undefined }), /le faltan bloques/, 'sin un bloque');
   intentar(archivo(T0 + 30 * MIN, { casos: [caso('', '203', 'Inventario')] }), /un caso sin número o sin texto/, 'con un caso sin número');
   const enorme = archivo(T0 + 30 * MIN);
@@ -190,6 +192,50 @@ test('un archivo roto, de otra versión o más viejo no se carga: se queda lo ú
   w.dejar(archivo(T0 + 60 * MIN));
   assert.strictEqual(w.cargar().nuevo, true, 'el siguiente archivo bueno se carga');
   assert.strictEqual(w.estado().falla, '');
+});
+
+/** Lo que el formato 3 trae de más (R1, 03/12/2026), de mentira. `largo`: la agenda de la TV pasa de una celda (en trozos). */
+function extras(largo) {
+  return {
+    series: { al: '2026-11-23', meses: ['2026-10', '2026-11'], edificios: { todos: { meses: { '2026-10': { exactitud: 97.1, merma_rd: -1234 } }, total: { exactitud: 96.5, merma_rd: -98765 } } } },
+    sensibles: [{ codigo: 'A1', nombre: 'PRODUCTO SENSIBLE', rd: -5000, lineas: 4 }],
+    agenda_hoy: { copia: '2026-11-25 06:00', abiertas: [{ edificio: '203', tipo: 'Recuento', tareas: 2, desde: '2026-11-24' }] },
+    agenda_tv: { hoy: '2026-11-25', edificios: { '101': { relleno: 'x'.repeat(largo ? 100000 : 10) } } },
+  };
+}
+
+test('el formato 3 entra: lo de siempre queda igual que con el 2 y lo nuevo va aparte, sin que una portada de antes lo note', () => {
+  const w = wms({ cargado: false });
+  const casos = CASOS.map((c, i) => Object.assign({}, c, { codigo: 'CAS-' + String(i + 1).padStart(4, '0') }));
+  w.dejar(archivo(T0 - 10 * MIN, { casos, cabecera: Object.assign({ formato: 3 }, extras(true)) }));
+  const r = w.cargar();
+  assert.deepStrictEqual([r.ok, r.nuevo], [true, true], r.texto);
+  const e = w.estado();
+  assert.deepStrictEqual([e.formato, e.formato_archivo, e.extra], [2, 3, ['series', 'sensibles', 'agenda_hoy', 'agenda_tv']],
+    'el estado sigue diciendo «formato 2» (la forma de las hojas): una versión publicada de antes enseña sus portadas');
+  const h = w.gas.hojas.get('WMS_Alertas');
+  assert.deepStrictEqual([h.v[0].length, h.v[0][25], h.v.find((x) => x[0] === 'a203-hoy')[25]], [26, 'Codigo', 'CAS-0001'], 'el código corto, al final de la fila');
+  assert.deepStrictEqual(h.v[0].slice(0, 25), Array.from(w.gas.ctx.MANDO_COL_CASOS).slice(0, 25), 'las 25 de siempre, en su lugar');
+  const ex = w.gas.hojas.get('WMS_Mando_Extra');
+  assert.ok(ex.v.filter((f) => f[0] === 'agenda_tv').length >= 3, 'lo largo va en trozos');
+  assert.ok(ex.v.slice(1).every((f) => String(f[2]).length <= 45001), 'ningún trozo pasa de lo que cabe en una celda');
+  const leido = w.c('_mandoLeerExtra_');
+  assert.deepStrictEqual(leido, JSON.parse(JSON.stringify(extras(true))), 'se lee entero, igual que llegó');
+  const p = w.portada('t30');
+  assert.ok(p.ok && !p.sinDatos && p.dato.viejo === false, 'la portada sale, sin aviso de dato viejo');
+  assert.strictEqual(w.c('_mandoLeerCasos_').find((c) => c.id === 'a203-hoy').codigo, 'CAS-0001');
+  // Volver al 2 (el cierre de antes): lo nuevo se vacía, para no enseñar un año o una agenda de otra revisión.
+  w.ahora += 30 * MIN;
+  w.dejar(archivo(T0 + 20 * MIN));
+  assert.strictEqual(w.cargar().nuevo, true);
+  assert.deepStrictEqual([w.estado().formato, w.estado().formato_archivo, w.c('_mandoLeerExtra_')], [2, 2, {}]);
+  assert.ok(w.filas('WMS_Mando_Extra').length === 0 && w.filas('WMS_Alertas').every((f) => f[25] === ''), 'sin extras y sin códigos');
+});
+
+test('con el formato 2 y sin hoja de extras, la hoja no se crea', () => {
+  const w = wms();
+  assert.strictEqual(w.gas.hojas.get('WMS_Mando_Extra'), undefined);
+  assert.deepStrictEqual(w.estado().extra, []);
 });
 
 test('sin carpeta o sin archivo no se cae: lo anota', () => {
@@ -707,7 +753,8 @@ test('con un dato de más de una hora, la portada lo avisa', () => {
 
 test('las hojas del Centro de mando no salen en la copia que va al cierre, y «Nivel» sí (sin la clave)', () => {
   const w = wms();
-  assert.deepStrictEqual([w.gas.ctx._expoEntra_('WMS_Alertas'), w.gas.ctx._expoEntra_('WMS_KPI_Diario'), w.gas.ctx._expoEntra_('WMS_Usuarios')], [false, false, true]);
+  assert.deepStrictEqual([w.gas.ctx._expoEntra_('WMS_Alertas'), w.gas.ctx._expoEntra_('WMS_KPI_Diario'), w.gas.ctx._expoEntra_('WMS_Mando_Extra'), w.gas.ctx._expoEntra_('WMS_Usuarios')],
+    [false, false, false, true]);
   const copia = w.c('exportarInstantanea_');
   assert.deepStrictEqual(Object.keys(copia.hojas), ['WMS_Usuarios'], 'en la copia va WMS_Usuarios y nada del Centro de mando');
   const cols = copia.hojas.WMS_Usuarios.columnas;
@@ -982,7 +1029,8 @@ test('«Repartir» enseña a quién le puso el cierre cada caso, y guarda con qu
   w.dejar(archivo(T0 - 10 * MIN, { casos, cabecera: { responsables: { estado: 'ok', generado: '2026-11-25 10:40:00', generado_ms: T0 - 20 * MIN, registro: 'ok' } } }));
   assert.strictEqual(w.cargar().nuevo, true);
   const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
-  assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23), f.slice(22)], [['Dueno', 'Seguimiento'], [true, '7', '2']], 'el dueño y el seguimiento van al final de WMS_Alertas, como texto');
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23), f.slice(22)], [['Dueno', 'Seguimiento', 'Codigo'], [true, '7', '2', '']],
+    'el dueño y el seguimiento van al final de WMS_Alertas, como texto (y después el código corto, vacío con un archivo del formato 2)');
   const r = w.portada('t1');
   assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 3, duenos: ['30', '7'] }, 'la celda dice quiénes son, por su número');
   assert.deepStrictEqual([r.celdas['Logística|203'].duenos, r.cuenta.sin_dueno, r.cuenta.celdas_sin_dueno], [[], 7, 6]);
@@ -1008,7 +1056,7 @@ test('una hoja WMS_Alertas de antes del bloque 1 (23 columnas justas) se sigue l
   assert.deepStrictEqual(Array.from(w.gas.ctx._mandoLeerCasos_(), (c) => [c.id, c.dueno, c.seguimiento]), [['viejo-1', '', '']], 'sin las dos columnas nuevas, el caso sale sin dueño');
   w.dejar(archivo(T0 - 10 * MIN));
   assert.strictEqual(w.cargar().nuevo, true, 'y la carga no se cae por escribir más ancho que la hoja');
-  assert.deepStrictEqual([vieja.maxCols, w.filas('WMS_Alertas').length], [25, 12]);
+  assert.deepStrictEqual([vieja.maxCols, w.filas('WMS_Alertas').length], [26, 12], 'le hace sitio también al código corto (R1)');
 });
 
 test('la función solo del clon: se niega fuera del clon y fuera del menú; en el clon pone niveles, usuarios de prueba y la tabla confirmada, una sola vez', () => {

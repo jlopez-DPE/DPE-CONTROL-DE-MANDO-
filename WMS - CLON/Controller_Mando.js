@@ -62,6 +62,16 @@
  */
 
 var MANDO_FORMATO = 2;             // 2 (25/11/2026): «criticos_vencidos» ya no cuenta el rezago; llegan rezago_criticos y la tanda
+// Lo que entra del cierre (03/12/2026, rediseño R1). El 3 es el 2 con más cosas: el código corto de cada caso (CAS-0142), los
+// 12 meses de cada indicador, los artículos sensibles, la agenda de hoy y la de recepción (la lista de la TV). Lo de siempre
+// se guarda igual que con el 2 y el estado sigue diciendo «formato 2»: una versión publicada de antes (la 144) lee las hojas
+// como siempre y no ve nada raro; lo nuevo va aparte (WMS_Mando_Extra y la columna Codigo, al final de WMS_Alertas).
+// Dirección, 03/12/2026: «en ningún momento puede salir el aviso de dato viejo».
+var MANDO_FORMATOS = [2, 3];
+var MANDO_HOJA_EXTRA = 'WMS_Mando_Extra';
+var MANDO_COL_EXTRA = ['Clave', 'Parte', 'Texto'];
+var MANDO_EXTRA_TROZO = 45000;     // una celda de Sheets guarda hasta 50,000 caracteres: lo largo va en trozos
+var MANDO_EXTRAS = ['series', 'sensibles', 'agenda_hoy', 'agenda_tv'];
 var MANDO_ARCHIVO = 'centro_mando.json';
 var MANDO_SUBCARPETA = 'centro_mando';
 var MANDO_PROP_CARPETA = 'MANDO_FOLDER_ID';
@@ -75,7 +85,8 @@ var MANDO_CADA_MIN = 5;            // cada cuánto mira el disparador si hay arc
 var MANDO_DISPARADOR = 'mandoCargarPublicacion';
 var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'AlmacenID', 'Area', 'Referencia', 'Producto', 'Productos', 'Diferencia',
   'Detectado', 'HorasHabiles', 'Plazo', 'VenceEn', 'Vencido', 'Rezago', 'Critico', 'Naturaleza', 'Monto', 'EnEsperaDe', 'NivelActual', 'ConResponsable',
-  'Dueno', 'Seguimiento'];           // M2, bloque 1 (02/12/2026): al final. Un archivo del cierre de antes no las trae y quedan vacías
+  'Dueno', 'Seguimiento',            // M2, bloque 1 (02/12/2026): al final. Un archivo del cierre de antes no las trae y quedan vacías
+  'Codigo'];                         // R1 (03/12/2026): el código corto (CAS-0142), que pone el cierre. Al final: la 144 lee solo las 25 primeras
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
@@ -177,10 +188,18 @@ function _mandoArchivo_(carpeta) {
 /** null si lo leído sirve; si no, por qué no. */
 function _mandoRevisar_(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return 'no trae lo que se espera';
-  if (d.formato !== MANDO_FORMATO) return 'es de otra versión de formato (trae la ' + String(d.formato).substring(0, 12) + ' y este WMS entiende la ' + MANDO_FORMATO + ')';
+  if (MANDO_FORMATOS.indexOf(d.formato) < 0) {
+    return 'es de otra versión de formato (trae la ' + String(d.formato).substring(0, 12) + ' y este WMS entiende la ' + MANDO_FORMATOS.join(' y la ') + ')';
+  }
   if (!Array.isArray(d.casos) || !d.revision || !_mandoNum_(d.revision.hora_ms) || !d.revision.hora || !d.kpi_edificio || !d.kpi_edificio.todos ||
       !d.movimiento || !Array.isArray(d.movimiento.dias) || !d.linea_base || !d.montos || !Array.isArray(d.edificios)) return 'le faltan bloques';
   for (var i = 0; i < d.casos.length; i++) if (!d.casos[i] || !d.casos[i].id || !d.casos[i].que) return 'trae un caso sin número o sin texto (el ' + (i + 1) + ')';
+  if (d.formato === 3) {
+    // Lo nuevo puede faltar (el cierre no pudo armar una parte: la portada lo dice), pero si viene tiene que ser lo que es.
+    var malo = MANDO_EXTRAS.filter(function (k) { return d[k] !== undefined && d[k] !== null && typeof d[k] !== 'object'; });
+    if (malo.length) return 'trae «' + malo[0] + '» de una forma que no se entiende';
+    if (d.series && (typeof d.series.edificios !== 'object' || !d.series.al)) return 'trae los 12 meses sin su fecha o sin sus sucursales';
+  }
   return null;
 }
 
@@ -207,7 +226,7 @@ function _mandoFilaDeCaso_(c) {
   return [_mandoT_(c.id), _mandoT_(c.regla), _mandoT_(c.tipo), _mandoT_(c.que), _mandoT_(c.edificio), _mandoN_(c.almacen), _mandoT_(c.area), _mandoT_(c.ref),
     _mandoT_(c.producto), _mandoN_(c.productos), _mandoN_(c.dif), _mandoT_(c.detectado), _mandoN_(c.horas), _mandoT_(c.plazo), _mandoN_(c.vence_en),
     c.vencido === true, c.rezago === true, c.critico === true, _mandoT_(c.naturaleza), _mandoN_(c.monto), _mandoT_(c.en_espera_de), _mandoN_(c.nivel_actual),
-    c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento)];
+    c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento), _mandoT_(String(c.codigo || '').substring(0, 16))];
 }
 
 function _mandoCasoDeFila_(r) {
@@ -215,7 +234,7 @@ function _mandoCasoDeFila_(r) {
     area: _mandoTxt_(r[6]), ref: _mandoTxt_(r[7]), producto: _mandoTxt_(r[8]), productos: _mandoNum_(r[9]) || 0, dif: _mandoNum_(r[10]), detectado: _mandoTxt_(r[11]),
     horas: _mandoNum_(r[12]) || 0, plazo: _mandoTxt_(r[13]), vence_en: _mandoNum_(r[14]) || 0, vencido: _mandoSi_(r[15]), rezago: _mandoSi_(r[16]),
     critico: _mandoSi_(r[17]), naturaleza: _mandoTxt_(r[18]), monto: _mandoNum_(r[19]) || 0, en_espera_de: _mandoTxt_(r[20]), nivel_actual: _mandoNum_(r[21]) || 0,
-    con_responsable: _mandoSi_(r[22]), dueno: _mandoTxt_(r[23]), seguimiento: _mandoTxt_(r[24]) };
+    con_responsable: _mandoSi_(r[22]), dueno: _mandoTxt_(r[23]), seguimiento: _mandoTxt_(r[24]), codigo: _mandoTxt_(r[25]) };
 }
 
 /** La foto de los indicadores como renglones de WMS_KPI_Diario: primero los de cada edificio (son la historia), después lo demás. */
@@ -281,6 +300,41 @@ function _mandoEscribirKpi_(d, filasKpi) {
   _mandoPoner_(hoja, desde, filasKpi || _mandoFilasKpi_(d), ancho);
 }
 
+/**
+ * Lo que trae de más el formato 3, en WMS_Mando_Extra: una fila por trozo (Clave, Parte, Texto). Con un archivo del formato 2
+ * la hoja se vacía (si existe): así nunca se enseña un año o una agenda de otra revisión. Devuelve las claves guardadas.
+ */
+function _mandoEscribirExtra_(d) {
+  var filas = [MANDO_COL_EXTRA.slice()], claves = [];
+  if (d.formato === 3) {
+    MANDO_EXTRAS.forEach(function (k) {
+      if (d[k] === undefined || d[k] === null) return;
+      var texto = JSON.stringify(d[k]), n = 0;
+      for (var i = 0; i < texto.length; i += MANDO_EXTRA_TROZO) filas.push([k, n++, "'" + texto.substring(i, i + MANDO_EXTRA_TROZO)]);
+      claves.push(k);
+    });
+  }
+  var ss = getWmsSheet_();
+  if (filas.length === 1 && !ss.getSheetByName(MANDO_HOJA_EXTRA)) return claves;     // formato 2 y nunca hubo hoja: nada que hacer
+  _mandoPoner_(_mandoHoja_(MANDO_HOJA_EXTRA), 1, filas, MANDO_COL_EXTRA.length);
+  return claves;
+}
+
+/** Lo guardado por _mandoEscribirExtra_: {series, sensibles, agenda_hoy, agenda_tv}; lo que no está, no viene. */
+function _mandoLeerExtra_() {
+  var h = getWmsSheet_().getSheetByName(MANDO_HOJA_EXTRA), trozos = {}, out = {};
+  if (!h || h.getLastRow() < 2) return out;
+  h.getRange(2, 1, h.getLastRow() - 1, MANDO_COL_EXTRA.length).getValues().forEach(function (r) {
+    var k = _mandoTxt_(r[0]);
+    if (MANDO_EXTRAS.indexOf(k) < 0) return;
+    (trozos[k] = trozos[k] || [])[Number(r[1]) || 0] = String(r[2] == null ? '' : r[2]);
+  });
+  Object.keys(trozos).forEach(function (k) {
+    try { out[k] = JSON.parse(trozos[k].join('')); } catch (err) { /* un trozo perdido: esa parte no se enseña */ }
+  });
+  return out;
+}
+
 function _mandoFalla_(estado, texto, ahora, archivoMs) {
   estado.falla = String(texto).substring(0, 240);
   estado.falla_ms = ahora;
@@ -319,8 +373,10 @@ function _mandoCargar_() {
   try {
     _mandoEscribirCasos_(d);
     _mandoEscribirKpi_(d, filasKpi);
+    var extra = _mandoEscribirExtra_(d);
     _mandoGuardarEstado_({
-      formato: d.formato, hora: String(d.revision.hora), hora_ms: Number(d.revision.hora_ms), ejecucion: d.revision.ejecucion, cada_min: Number(d.revision.cada_min) || 30,
+      // «formato» es la forma de las hojas, que con el 3 no cambia: una portada publicada de antes la sigue enseñando.
+      formato: MANDO_FORMATO, formato_archivo: d.formato, extra: extra, hora: String(d.revision.hora), hora_ms: Number(d.revision.hora_ms), ejecucion: d.revision.ejecucion, cada_min: Number(d.revision.cada_min) || 30,
       fecha: String(d.revision.hora).substring(0, 10), archivo_ms: leido.actualizado, cargado_ms: ahora, casos: d.casos.length,
       fecha_arranque: String(d.fecha_arranque || ''), plazo_dias: Number(d.plazo_dias) || 7, rezago_dias: Number(d.rezago_dias) || 10,
       topes: (d.montos.topes || []).map(Number), edificios: d.edificios.map(function (e) { return { id: String(e.id), nombre: String(e.nombre) }; }),
