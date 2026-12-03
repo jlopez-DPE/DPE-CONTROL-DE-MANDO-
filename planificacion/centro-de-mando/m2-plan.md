@@ -802,3 +802,43 @@ la escalera vive en la capa de prueba y el escalamiento por horas de antes no se
 8. **«Tomarlo»** (nivel 5): ¿el nivel 5 se queda como dueño, con 3 días? Si vence, se queda con él, marcado.
 9. **El rezago:** mientras no haya fecha de arranque, ¿no sube? Propuesta: no sube; es la tanda, no el día a día. Con
    fecha de arranque (en el clon, la de prueba), corre su plazo de 20 días y después sube como los demás.
+
+## Decidido por la dirección el 03/12/2026 (respuestas al informe de las 10:12 a. m.)
+
+Las palabras exactas están en la memoria del proyecto; aquí, lo que cambia en cada bloque. Se programa después del
+viernes 04/12, salvo las portadas (en la subida del 03/12).
+
+**Portadas (las cinco):** «Pérdida abierta» y «Por cerrar» son solo del día a día. El rezago va en su propia línea, con
+su dinero, debajo y aparte. La fecha de arranque se queda vacía hasta el día del original.
+
+**R29, el ajuste sin firmas** (sí al plan), con esto:
+
+- Las averías (clase 19) entran.
+- Por documento, por debajo de RD$ 200 no es caso. Pero si en un almacén esos ajustes chicos sin firmas suman más de
+  RD$ 5,000 en una semana, se abre **un solo caso por el acumulado**.
+- Crítico desde RD$ 5,000; observación por debajo.
+- Va al usuario 1; la Directiva lo recibe como información.
+
+**Las compras del 202: «decisión de política»**, una acción solo del Admin sobre el grupo, con su texto:
+
+- Al registrarla se elige **b** (salen de la espera y van a su dueño con plazo nuevo) o **c** (se cierran como aceptados
+  por política). La opción a no existe: una decisión mueve los casos.
+- El texto dice quién decidió y cuándo.
+- **La registra el usuario 1, no el 2:** quien audita no da por aceptada una pérdida.
+- Si es c, el monto aceptado sale en el resumen semanal de la Directiva.
+
+**Bloque 3, la escalera:**
+
+- Aprobar una justificación: 2 días hábiles, como una firma.
+- **Firma vencida: pasa al alterno, con 2 días**, y el Coordinador la ve como «firma vencida». Si el alterno tampoco
+  firma, se queda marcada y la Directiva se entera. **El Coordinador nunca firma.**
+- «Ajustado en el SIC»: 2 días.
+- «Tomarlo»: el nivel 5 se queda como dueño, con 3 días; si vence, se queda con él, marcado.
+- El rezago no sube sin fecha de arranque; con fecha, sus 20 días y después sube como los demás.
+
+**Las 12 decisiones del bloque 2: aprobadas**, con dos precisiones:
+
+- (4) Devolver limpia la justificación vigente; **la historia del caso la conserva.**
+- (9) El orden de las acciones lo da **la hora del servidor**, no la del navegador.
+
+**Pendiente de mandar:** las 14 decisiones del bloque 1, una línea cada una, en el próximo informe.
