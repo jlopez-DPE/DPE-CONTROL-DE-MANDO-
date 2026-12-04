@@ -1,8 +1,10 @@
 # Guion · Presentación del Centro de mando · sábado 05/12/2026
 
-**Versión del viernes 04/12/2026.** Vale con la **versión 145** del clon: las cuatro portadas con el molde de la guía.
-Está publicada en la V40 desde el jueves 03/12 a las 8:37 p. m. y pasó sus cuatro pruebas. Reemplaza al guion del
-viernes 04/12 (`guion-presentacion-2026-12-04.md`).
+**Versión del viernes 04/12/2026, al mediodía.** Vale con la **versión 146** del clon: las cuatro portadas con el molde
+de la guía, la tabla «Ajustes cerrados sin firma» y el aviso de dato viejo que solo sale si faltó una vuelta del cierre.
+Está publicada en la V40 desde el viernes 04/12 a las 10:47 a. m. Si hubiera que volver a la 145, se salta la tabla
+de ajustes y vale lo que dice «Si sale la franja amarilla». Reemplaza al guion del viernes 04/12
+(`guion-presentacion-2026-12-04.md`).
 
 - Dura 15 minutos y luego preguntas.
 - Se presenta con el clon y con tu usuario (el Admin): ves las cuatro portadas y Repartir.
@@ -11,15 +13,15 @@ viernes 04/12 (`guion-presentacion-2026-12-04.md`).
 ## Antes de empezar (5 minutos antes)
 
 1. Abre el clon con **Ctrl + Shift + R** y entra al Centro de mando. La primera vez tarda unos segundos.
-2. Mira arriba a la derecha la etiqueta **«Actualizado …»**. El sábado el cierre no corre: el dato es del **viernes a las
-   6:10 p. m.**
-   - **Si sale la franja amarilla** «… el cierre no ha publicado desde entonces», dilo al empezar: «El cierre corre de
-     lunes a viernes, cada media hora. Lo que ven es el cierre del viernes a las 6:10 p. m.» No es una falla.
-   - Si el viernes se publicó el arreglo (pregunta 1 del informe del 03/12), la franja no sale.
+2. Mira arriba a la derecha la etiqueta **«Actualizado …»**. El sábado el cierre no corre: debe decir **«Actualizado vie
+   6:11 p. m.»** (o la hora de la última vuelta del viernes), **sin franja amarilla**. El aviso solo sale si faltó una
+   vuelta del cierre que tocaba correr, y el sábado no toca ninguna.
+   - **Si sale la franja amarilla** (solo con la 145), dilo al empezar: «El cierre corre de lunes a viernes, cada media
+     hora. Lo que ven es el cierre del viernes por la tarde.» No es una falla.
 3. Ten a mano dos PDF:
    - `Centro de mando - rediseno v3 (03-12-2026)`: lo que todavía es maqueta (parte 4).
    - `Centro de mando - agenda con la TV (03-12-2026)`, por si preguntan por la agenda.
-4. Ten a mano `planificacion/fase-0/volver-la-v40-a-la-144.md`, por si las portadas nuevas no abren.
+4. Ten a mano `planificacion/fase-0/volver-la-v40-a-la-145.md`, por si la 146 no abre.
 
 ## 1. La idea, en una frase (1 minuto)
 
@@ -63,15 +65,23 @@ Arriba están los botones de las portadas. Ve en este orden.
   - Dilo así: «Es la misma lista que la TV del almacén. La TV enseña hoy, para choferes y piso; aquí se ve la semana,
     para los encargados. Una sola lista para las dos pantallas.»
   - Toca el nombre de un proveedor: sale la misma ventana que en la TV.
-  - Abajo dice que **ajustes por aprobar y asignación de conteos** llegan la semana que viene, con M2.
+  - Abajo dice que **la asignación de conteos** llega la semana que viene, con M2.
+- Más abajo, **Ajustes cerrados sin firma · últimos 30 días** (1 minuto).
+  - Dilo así: «Estos ajustes ya se cerraron: el WMS los cerró sin firma. Aquí se ve quién los habría firmado con las
+    reglas nuevas, y lo que hay que mirar antes de firmar. Aprobar y recontar llegan con M2.»
+  - **Se aprobaría con:** el Encargado de Almacén; más de RD$ 5,000, también el de Sucursal.
+  - **Señales para revisar:** «Espejo» es el mismo dinero al revés en otro artículo del mismo conteo (¿códigos
+    cruzados?); «Repetido el mismo día», la misma diferencia en otro conteo de ese día (¿contado dos veces?); «Recontó
+    quien contó» y «Sin recuento».
 - Vuelve a la pestaña **Portada**.
 
 **5 · Encargado de Sucursal (1 minuto).** Arriba a la derecha, elige la **202**. Es lo mismo que el Coordinador, de una
-sola sucursal y con su dinero.
+sola sucursal y con su dinero. En «Recepción y conteos» ve solo los ajustes que llevarían su firma.
 
 **3 · Encargado de Almacén (1 minuto).** Elige el **203**.
 
-- **Aquí no hay ni un RD$.** Dilo: «El almacén ve cantidades, no dinero. Es a propósito.»
+- **Aquí no hay ni un RD$**, tampoco en la tabla de ajustes. Dilo: «El almacén ve cantidades, no dinero. Es a
+  propósito.»
 - Su semáforo es otro: recuentos fuera de plazo y sus casos vencidos.
 
 **Admin · Repartir (1 minuto).** Sin cambios: el cuadro de área por almacén, «Quién responde» y «Mantenimiento».
@@ -80,8 +90,8 @@ sola sucursal y con su dinero.
 
 ## 4. Lo que todavía no está (2 minutos)
 
-- **Ajustes por aprobar y asignación de conteos:** enséñalos en el PDF `rediseno v3`. Escriben en el sistema y dependen
-  de M2: van la semana que viene.
+- **Aprobar y recontar ajustes, y la asignación de conteos:** enséñalos en el PDF `rediseno v3`. Escriben en el sistema
+  y dependen de M2: van la semana que viene. La tabla de ajustes de hoy es solo para mirar.
 - **M2, lo que sigue:** resolver un caso desde aquí (recontar, justificar, ajustar, firmar) y que un caso vencido suba
   solo al nivel siguiente.
   - Dilo así: «Lo de adentro ya está hecho y probado en la PC: el WMS guarda cada acción, el cierre la revisa y
@@ -99,6 +109,8 @@ sola sucursal y con su dinero.
   error, no se publica.
 - La 145 pasó todo. Una de esas pruebas encontró un error antes de subir y se arregló: el Coordinador salía sin la merma
   en RD$.
+- La 146 también. Sus pruebas encontraron un error antes de subir y se arregló: la nota de la tabla de ajustes le
+  enseñaba un RD$ al almacén.
 
 ## Preguntas que pueden salir
 
@@ -112,10 +124,12 @@ sola sucursal y con su dinero.
 | ¿La agenda y la TV pueden decir cosas distintas? | No: las dos salen de la misma lista. |
 | ¿Cuánto falta? | El plan estima 6 a 7 semanas para M2, M3 y M4. |
 | ¿Quién ve el dinero? | Del Coordinador para arriba. El almacén, no. |
-| ¿Y si la PC se apaga? | El dato se queda en la última revisión y la portada lo dice con la hora. |
+| ¿Y si la PC se apaga? | El dato se queda en la última revisión y la portada lo dice con la hora. Si faltó una vuelta que tocaba, sale la franja amarilla. |
+| ¿Por qué los ajustes no tienen botón para aprobar? | Ya están cerrados en el WMS. La tabla enseña cómo se aprobarían con las reglas nuevas; aprobar y recontar escriben en el sistema y llegan con M2. |
+| ¿Qué es un «espejo»? | El mismo dinero al revés en otro artículo del mismo conteo. Suele ser un código cruzado: la mercancía está en el código de al lado. |
 
 ## Si algo falla en vivo
 
 - **La portada nueva no abre:** sale sola la de antes, que ya conoces. Sigue con ella.
-- **Nada abre:** usa los PDF y sigue con la parte 4. Después, la media página para volver la V40 a la 144.
+- **Nada abre:** usa los PDF y sigue con la parte 4. Después, la media página para volver la V40 a la 145.
 - **Una cifra extraña:** «Lo anoto y lo reviso con el cierre de esa hora.» No la expliques en vivo.

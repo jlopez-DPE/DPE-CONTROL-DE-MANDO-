@@ -1,13 +1,13 @@
 # Ensayo de la presentación del sábado 05/12 (10 minutos, sin consola)
 
-Es el mismo camino que harás el sábado. Vale con la **versión 145** del clon, publicada el jueves 03/12 a las
-8:37 p. m. Hazlo el viernes **entre las 7:30 a. m. y las 5 p. m.**: antes no corre el cierre y después ya no se publica
+Es el mismo camino que harás el sábado. Vale con la **versión 146** del clon, publicada el viernes 04/12 a las
+10:47 a. m. (la 145 más la tabla de ajustes y el aviso que solo sale si faltó una vuelta). Hazlo el viernes **entre las 7:30 a. m. y las 5 p. m.**: antes no corre el cierre y después ya no se publica
 nada.
 
 **Antes de empezar:** recarga el clon con **Ctrl + Shift + R** y entra como **Admin**.
 
 **Si algo no sale como dice aquí:** anota el número del paso y sigue. Si las portadas nuevas no abren el sábado, usa la
-media página `volver-la-v40-a-la-144.md`.
+media página `volver-la-v40-a-la-145.md`.
 
 ---
 
@@ -37,15 +37,18 @@ media página `volver-la-v40-a-la-144.md`.
   M2**. Ciérrala.
 - Arriba, la pestaña **Recepción y conteos**: la agenda de la semana, con la misma lista que la TV del almacén.
   - Toca el nombre de un proveedor: sale la misma ventana que en la TV. Ciérrala.
-  - Abajo debe decir que **ajustes por aprobar y asignación de conteos llegan la semana que viene, con M2**.
+  - Debajo de la agenda debe decir que **la asignación de conteos llega la semana que viene, con M2**.
+  - Más abajo, **Ajustes cerrados sin firma · últimos 30 días**, con «Así se aprobarían con las reglas nuevas. Aprobar y
+    recontar llegan con M2.» y la columna **Señales para revisar**. Ningún botón para aprobar.
 - Vuelve a la pestaña **Portada**.
 
 ## 4 · Sucursal y Almacén (2 minutos)
 
 - Botón **5 · Encargado de Sucursal** → arriba a la derecha, elige la **202**. Lo mismo que el Coordinador, de una sola
-  sucursal.
+  sucursal. En «Recepción y conteos», solo los ajustes que llevarían su firma (más de RD$ 5,000).
 - Botón **3 · Encargado de Almacén** → elige el **203**.
-  - **No debe salir ni un RD$** en ninguna parte, tampoco en «Recepción y conteos».
+  - **No debe salir ni un RD$** en ninguna parte, tampoco en «Recepción y conteos» ni en la tabla de ajustes (no tiene
+    la columna Valor).
 
 ## 5 · Repartir, como antes (1 minuto)
 

@@ -14,10 +14,10 @@
   «Actualizado vie 6:11 p. m.», sin franja.
 - Lo demás, igual que en la 145.
 
-**Lo que ya se probó solo:** lo anoto aquí cuando termine (la orden de antes de subir y las pruebas S y E dentro del
-clon).
+**Lo que ya se probó solo:** la orden de antes de subir (16 pasos, con las cuatro portadas en el navegador y el archivo real del cierre con sus ajustes) y, dentro del clon, las pruebas S y E a las 10:46 a. m.: todo bien. F y G van esta noche, después de las 7 p. m. Eso no hay que repetirlo.
 
-**Publicada:** lo anoto aquí cuando se publique.
+**Publicada:** en la V40 del clon el viernes 04/12 a las 10:47 a. m. Si hay que volver atrás:
+`volver-la-v40-a-la-145.md`.
 
 **Cuándo:** el viernes, **antes de las 5 p. m.** El paso 4 es opcional y va de noche.
 
