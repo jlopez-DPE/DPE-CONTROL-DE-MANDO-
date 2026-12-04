@@ -1,7 +1,7 @@
 # Ensayo de la presentación del sábado 05/12 (10 minutos, sin consola)
 
-Es el mismo camino que harás el sábado. Vale con la **versión 145** del clon, la que se publica el viernes por la mañana
-(te aviso cuando esté). Hazlo el viernes **antes de las 5 p. m.**: después ya no se publica nada.
+Es el mismo camino que harás el sábado. Vale con la **versión 145** del clon, publicada el jueves 03/12 a las
+8:37 p. m. Hazlo el viernes **antes de las 5 p. m.**: después ya no se publica nada.
 
 **Antes de empezar:** recarga el clon con **Ctrl + Shift + R** y entra como **Admin**.
 
