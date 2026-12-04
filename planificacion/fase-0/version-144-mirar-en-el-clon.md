@@ -13,11 +13,10 @@ el mismo camino que en la presentación.
 
 **Lo que traía la 143, sin mirar todavía:** el margen del Kárdex sin ITBIS y «Quién responde».
 
-**Lo que ya se probó solo, dentro del clon:** las pruebas automáticas S y E (todo bien, 03/12 a las 3:42 p. m.); F y G
-corren esta noche. Eso no hay que repetirlo.
+**Lo que ya se probó solo, dentro del clon:** las cuatro pruebas automáticas, todo bien: S y E el 03/12 a las
+3:42 p. m.; F y G a las 8:01 p. m. Eso no hay que repetirlo.
 
-**Publicada:** en la V40 del clon el 03/12 a las 3:43 p. m., con S y E (las reglas de estos días). Si F o G salen mal
-esta noche, la V40 vuelve a la 143.
+**Publicada:** en la V40 del clon el 03/12 a las 3:43 p. m.
 
 **Si solo tienes un minuto:** haz el paso 1 y el 2. En el 2, además, mira que **arriba a la derecha** diga «Revisado a
 las …» con una hora de hace menos de media hora, y que **no salga** la franja amarilla «… el cierre no ha publicado
