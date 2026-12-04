@@ -82,6 +82,8 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
 FORMATO = 3                  # 3 (03/12/2026): el 2 con el codigo corto, los 12 meses, los sensibles y las dos agendas (mando_extra.py)
+                             # 04/12/2026, sin cambiar el numero (lo de mas es opcional y la 145 lo ignora): los ajustes cerrados sin
+                             # firma y, en «revision», la hora de la proxima vuelta (horario.py) para el aviso de dato viejo
 ARCHIVO = "centro_mando.json"
 LINEA_BASE = AQUI / "mando_linea_base.json"
 ABIERTOS = "('Abierta', 'Reabierta', 'En investigacion')"
@@ -773,14 +775,26 @@ def armar(cur, ahora=None, p=None):
     casos.sort(key=lambda c: (bool(c["en_espera_de"]), c["rezago"], c["plazo"], not c["critico"], c["id"]))
     import mando_extra as X
     mas = X.armar(cur, casos, ahora, LLAVE)          # pone el codigo corto en cada caso; lo que falle va en None, con su nota
+    # La proxima vuelta (direccion, 04/12/2026: «el cierre publica en el archivo a que hora es su proxima vuelta, y el WMS
+    # avisa solo si ya paso esa hora»). Sin el Programador de tareas no va, y el WMS se queda con la regla de antes.
+    import horario as H
+    try:
+        prox = H.proxima_vuelta(ref, ahora, H.tareas())
+    except Exception as e:      # noqa: BLE001
+        prox = None
+        mas["extra_notas"]["proxima"] = ("%s: %s" % (type(e).__name__, e))[:200]
+    revision_ = {"ejecucion": rev["ejecucion"] if rev else None, "hora": ref.strftime("%Y-%m-%d %H:%M:%S"),
+                 "hora_ms": int(ref.timestamp() * 1000), "cada_min": 30}
+    if prox:
+        revision_["proxima"] = prox.strftime("%Y-%m-%d %H:%M:%S")
+        revision_["proxima_ms"] = int(prox.timestamp() * 1000)
     edificios = [{"id": k, "nombre": n, "almacenes": list(a)} for k, n, a in EDIFICIOS]
     for extra in sorted({c["edificio"] for c in casos} - {e[0] for e in EDIFICIOS}):
         edificios.append({"id": extra, "nombre": "Sin almacén" if extra == SIN_ALMACEN else extra, "almacenes": []})
     return {
         "formato": FORMATO,
         "generado": ahora.strftime("%Y-%m-%d %H:%M:%S"), "generado_ms": int(ahora.timestamp() * 1000),
-        "revision": {"ejecucion": rev["ejecucion"] if rev else None, "hora": ref.strftime("%Y-%m-%d %H:%M:%S"),
-                     "hora_ms": int(ref.timestamp() * 1000), "cada_min": 30},
+        "revision": revision_,
         "fecha_arranque": p["fecha_arranque"].isoformat() if p["fecha_arranque"] else "",
         "plazo_dias": p["plazo_dias"], "rezago_dias": p["rezago_dias"],
         "edificios": edificios, "areas": sorted({c["area"] for c in casos}),
@@ -791,6 +805,7 @@ def armar(cur, ahora=None, p=None):
         "montos": tramos_de_monto(casos, p["topes"]),
         "linea_base": linea_base(),
         "series": mas["series"], "sensibles": mas["sensibles"], "agenda_hoy": mas["agenda_hoy"], "agenda_tv": mas["agenda_tv"],
+        "ajustes": mas.get("ajustes"),
         "extra_notas": mas["extra_notas"],
     }
 
@@ -834,7 +849,9 @@ def carpetas(texto=None):
 
 def resumen(datos):
     k = datos["kpi_edificio"]["todos"]
-    faltan = [x for x in ("series", "agenda_hoy", "agenda_tv") if datos.get("formato", 0) >= 3 and datos.get(x) is None]
+    faltan = [x for x in ("series", "agenda_hoy", "agenda_tv", "ajustes") if datos.get("formato", 0) >= 3 and datos.get(x) is None]
+    if datos.get("formato", 0) >= 3 and not (datos.get("revision") or {}).get("proxima"):
+        faltan.append("proxima vuelta")
     return ("revisión %s (ejecución %s): %d casos, %d críticos vencidos sin el rezago, %d de rezago, %d en espera de política"
             % (datos["revision"]["hora"][11:16], datos["revision"]["ejecucion"], k["abiertos"], k["criticos_vencidos"], k["rezago"], k["en_espera_casos"])
             + (" · sin " + ", ".join(faltan) if faltan else ""))

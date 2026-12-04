@@ -1,507 +1,536 @@
 <script>
 /* ===========================================================
-   CENTRO DE MANDO · las cuatro portadas con el molde de la guía
-   (rediseño R2 a R5, 03/12/2026). La forma es la de
-   planificacion/centro-de-mando/rediseno/maqueta.html y, para
-   «Recepción y conteos», la agenda de recepcion.html: casi
-   calcadas. Aquí solo se pinta lo que manda mandoGuia: el servidor
-   decide qué portada, de qué almacenes y si lleva montos.
-   Solo para mirar. Lo que todavía no funciona no se dibuja como
-   botón apagado: una línea dice en qué etapa llega.
-   Admin · Repartir sigue en JS_Mando (sin cambios).
-   =========================================================== */
+CENTRO DE MANDO · las cuatro portadas con el molde de la guía
+(rediseño R2 a R5, 03/12/2026). La forma es la de
+planificacion/centro-de-mando/rediseno/maqueta.html y, para
+«Recepción y conteos», la agenda de recepcion.html: casi
+calcadas. Aquí solo se pinta lo que manda mandoGuia: el servidor
+decide qué portada, de qué almacenes y si lleva montos.
+Solo para mirar. Lo que todavía no funciona no se dibuja como
+botón apagado: una línea dice en qué etapa llega.
+Admin · Repartir sigue en JS_Mando (sin cambios).
+=========================================================== */
 const GuiaMando = (function () {
-  let R = null, D = null;
-  let E = { suc: 'todos', filtro: 'todos', todo: false, tab: 'portada' };
-  let VISTOS = [], CHIP = [], SENS = {}, TAPA = {};
+let R = null, D = null;
+let E = { suc: 'todos', filtro: 'todos', todo: false, tab: 'portada', aj: false };
+let VISTOS = [], CHIP = [], SENS = {}, TAPA = {};
 
-  const NIVELES = {
-    directiva: { n: '6', nom: 'Directiva', montos: true, fija: false, ses: false },
-    sucursal: { n: '5', nom: 'Encargado de Sucursal', montos: true, fija: true, ses: true },
-    coordinador: { n: '4', nom: 'Coordinador de Operaciones', montos: true, fija: false, ses: true },
-    encargado: { n: '3', nom: 'Encargado de Almacén', montos: false, fija: true, ses: true }
-  };
-  const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  const DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-  const DIAC = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-  const ICONO = { fuera: '✕', aten: '!', en: '✓' };
-  const TEXTO = { fuera: 'Fuera de meta', aten: 'Atención', en: 'En meta' };
+const NIVELES = {
+directiva: { n: '6', nom: 'Directiva', montos: true, fija: false, ses: false },
+sucursal: { n: '5', nom: 'Encargado de Sucursal', montos: true, fija: true, ses: true },
+coordinador: { n: '4', nom: 'Coordinador de Operaciones', montos: true, fija: false, ses: true },
+encargado: { n: '3', nom: 'Encargado de Almacén', montos: false, fija: true, ses: true }
+};
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DIAC = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const ICONO = { fuera: '✕', aten: '!', en: '✓' };
+const TEXTO = { fuera: 'Fuera de meta', aten: 'Atención', en: 'En meta' };
 
-  function N() { return NIVELES[R.portada] || NIVELES.coordinador; }
-  function fija() { return N().fija ? R.edificio : null; }
-  function eds() { return (R.edificios || []).map((e) => e.id); }
+function N() { return NIVELES[R.portada] || NIVELES.coordinador; }
+function fija() { return N().fija ? R.edificio : null; }
+function eds() { return (R.edificios || []).map((e) => e.id); }
 
-  /* ───────── Ayudas ───────── */
-  function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-  function n0(x) { return Math.round(Number(x) || 0).toLocaleString('en-US'); }
-  function rd(x) { return 'RD$' + n0(Math.abs(Number(x) || 0)); }
-  function rdCorto(x) { const a = Math.abs(Number(x) || 0); return a >= 1e6 ? 'RD$' + (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + ' M' : 'RD$' + n0(a); }
-  function fecha(t) { t = String(t || ''); return new Date(t.length === 10 ? t + 'T00:00' : t.replace(' ', 'T')); }
-  function diaMes(t) { const d = fecha(t); return isNaN(d) ? '' : d.getDate() + '-' + MES[d.getMonth()]; }
-  function hora24(t) { return String(t || '').slice(11, 16); }
-  function hora12(t) {
-    const m = /(\d{2}):(\d{2})/.exec(String(t || '').slice(11)); if (!m) return '';
-    const h = Number(m[1]); return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' a. m.' : ' p. m.');
-  }
-  function nomEd(e) { return e === 'todos' ? (N().fija ? 'tu sucursal' : 'todas las sucursales') : (e === '101' ? '101 y 102' : e); }
-  function suc(e) { return e === 'sin' ? '—' : e; }
-  function prod(p) {
-    if (!p) return '';
-    if (!window.__mandoTapar) return esc(p);
-    if (!TAPA[p]) TAPA[p] = 'Producto ' + (Object.keys(TAPA).length + 1);
-    return TAPA[p];
-  }
-  function prov(p) {
-    if (!p) return '';
-    if (!window.__mandoTapar) return esc(p);
-    if (!TAPA['p|' + p]) TAPA['p|' + p] = 'Proveedor ' + (Object.keys(TAPA).filter((k) => k.indexOf('p|') === 0).length + 1);
-    return TAPA['p|' + p];
-  }
-  function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
-  function sensible(c) { return !!(c.producto && SENS[String(c.producto).trim().toLowerCase()]); }
+/* ───────── Ayudas ───────── */
+function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function n0(x) { return Math.round(Number(x) || 0).toLocaleString('en-US'); }
+function rd(x) { return 'RD$' + n0(Math.abs(Number(x) || 0)); }
+function rdCorto(x) { const a = Math.abs(Number(x) || 0); return a >= 1e6 ? 'RD$' + (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + ' M' : 'RD$' + n0(a); }
+function fecha(t) { t = String(t || ''); return new Date(t.length === 10 ? t + 'T00:00' : t.replace(' ', 'T')); }
+function diaMes(t) { const d = fecha(t); return isNaN(d) ? '' : d.getDate() + '-' + MES[d.getMonth()]; }
+function hora24(t) { return String(t || '').slice(11, 16); }
+function hora12(t) {
+const m = /(\d{2}):(\d{2})/.exec(String(t || '').slice(11)); if (!m) return '';
+const h = Number(m[1]); return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' a. m.' : ' p. m.');
+}
+function nomEd(e) { return e === 'todos' ? (N().fija ? 'tu sucursal' : 'todas las sucursales') : (e === '101' ? '101 y 102' : e); }
+function suc(e) { return e === 'sin' ? '—' : e; }
+function prod(p) {
+if (!p) return '';
+if (!window.__mandoTapar) return esc(p);
+if (!TAPA[p]) TAPA[p] = 'Producto ' + (Object.keys(TAPA).length + 1);
+return TAPA[p];
+}
+function prov(p) {
+if (!p) return '';
+if (!window.__mandoTapar) return esc(p);
+if (!TAPA['p|' + p]) TAPA['p|' + p] = 'Proveedor ' + (Object.keys(TAPA).filter((k) => k.indexOf('p|') === 0).length + 1);
+return TAPA['p|' + p];
+}
+function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+function sensible(c) { return !!(c.producto && SENS[String(c.producto).trim().toLowerCase()]); }
 
-  /* ───────── Los casos ───────── */
-  function casos(g) { g = g || E.suc; return D.casos.filter((c) => !c.en_espera_de && (g === 'todos' || c.edificio === g)); }
-  function delDia(g) { return casos(g).filter((c) => !c.rezago); }
-  function rezago(g) { return casos(g).filter((c) => c.rezago); }
-  function porVencer(c) { return !c.vencido && c.vence_en <= 1; }
-  function suma(l) { return l.reduce((s, c) => s + (c.monto || 0), 0); }
-  function urgencia(a, b) { return ((b.vencido ? 1 : 0) - (a.vencido ? 1 : 0)) || (a.vence_en - b.vence_en) || ((b.monto || 0) - (a.monto || 0)); }
-  /* El código corto (dirección, 03/12, respuesta 5): CAS-0142, lo pone el cierre (R1). El documento largo va en Detalle. */
-  function codigo(c) { return c.codigo ? esc(c.codigo) : 'CAS-—'; }
-  function vence(c) { if (!c.vencido && c.vence_en <= 0) return 'Hoy'; if (!c.vencido && c.vence_en === 1) return 'Mañana'; return c.plazo ? diaMes(c.plazo) : '—'; }
-  function estadoCaso(c) {
-    if (c.vencido) return '<span class="pas rojo">' + (c.critico ? 'Crítico vencido' : 'Vencido') + '</span>';
-    if (c.vence_en <= 0) return '<span class="pas rojo">Vence hoy</span>';
-    if (c.vence_en === 1) return '<span class="pas ambar">Vence mañana</span>';
-    if (c.critico) return '<span class="pas lila">Crítico</span>';
-    return '<span class="pas gris">Abierto</span>';
-  }
-  const ORIGEN = { R02: 'Traslado', R03: 'Traslado', R04: 'Recepción', R05: 'Envío de ruta', R06: 'Despacho', R07: 'Devolución', R08: 'Existencia',
-    R09: 'Existencia', R10: 'Ajuste', R11: 'Préstamo', R12: 'Conteo', R13: 'Existencia', R14: 'Existencia', R15: 'Registro', R28: 'Devolución' };
-  function origen(c) { return ORIGEN[c.regla] || 'Otro'; }
-  function detalle(c) { return [esc(c.que), esc(c.ref), prod(c.producto)].filter(Boolean).join(' · '); }
-  function montoCaso(c) { if (!c.monto) return '—'; return (c.naturaleza === 'perdida' ? '−' : '') + rd(c.monto); }
-  function pideFirma(c) { return (c.monto || 0) > 5000; }
+/* ───────── Los casos ───────── */
+function casos(g) { g = g || E.suc; return D.casos.filter((c) => !c.en_espera_de && (g === 'todos' || c.edificio === g)); }
+function delDia(g) { return casos(g).filter((c) => !c.rezago); }
+function rezago(g) { return casos(g).filter((c) => c.rezago); }
+function porVencer(c) { return !c.vencido && c.vence_en <= 1; }
+function suma(l) { return l.reduce((s, c) => s + (c.monto || 0), 0); }
+function urgencia(a, b) { return ((b.vencido ? 1 : 0) - (a.vencido ? 1 : 0)) || (a.vence_en - b.vence_en) || ((b.monto || 0) - (a.monto || 0)); }
+/* El código corto (dirección, 03/12, respuesta 5): CAS-0142, lo pone el cierre (R1). El documento largo va en Detalle. */
+function codigo(c) { return c.codigo ? esc(c.codigo) : 'CAS-—'; }
+function vence(c) { if (!c.vencido && c.vence_en <= 0) return 'Hoy'; if (!c.vencido && c.vence_en === 1) return 'Mañana'; return c.plazo ? diaMes(c.plazo) : '—'; }
+function estadoCaso(c) {
+if (c.vencido) return '<span class="pas rojo">' + (c.critico ? 'Crítico vencido' : 'Vencido') + '</span>';
+if (c.vence_en <= 0) return '<span class="pas rojo">Vence hoy</span>';
+if (c.vence_en === 1) return '<span class="pas ambar">Vence mañana</span>';
+if (c.critico) return '<span class="pas lila">Crítico</span>';
+return '<span class="pas gris">Abierto</span>';
+}
+const ORIGEN = { R02: 'Traslado', R03: 'Traslado', R04: 'Recepción', R05: 'Envío de ruta', R06: 'Despacho', R07: 'Devolución', R08: 'Existencia',
+R09: 'Existencia', R10: 'Ajuste', R11: 'Préstamo', R12: 'Conteo', R13: 'Existencia', R14: 'Existencia', R15: 'Registro', R28: 'Devolución' };
+function origen(c) { return ORIGEN[c.regla] || 'Otro'; }
+function detalle(c) { return [esc(c.que), esc(c.ref), prod(c.producto)].filter(Boolean).join(' · '); }
+function montoCaso(c) { if (!c.monto) return '—'; return (c.naturaleza === 'perdida' ? '−' : '') + rd(c.monto); }
+function pideFirma(c) { return (c.monto || 0) > 5000; }
 
-  /* ───────── Los indicadores ─────────
-     Atención: cerca de la meta sin cumplirla (márgenes: dirección, 03/12, respuesta 4: 95 / 80 / 30 / −1.0).
-     «Recuentos fuera de plazo»: Atención hasta 5 % (pregunta 4 de la tercera vuelta: recomendación, sin respuesta todavía). */
-  const IND = {
-    exactitud: { nom: 'Exactitud por valor', per: 'Primer conteo', meta: 98, aten: 95, mejor: 'alto', campo: 'exactitud', metaTxt: 'Meta 98 %',
-      def: 'Cuánto se parece lo contado a lo que dice el sistema, medido en dinero. Primer conteo de recepciones y cíclicos.',
-      dec: 'El Encargado de Almacén manda a recontar lo que más pesa en dinero.' },
-    tolerancia: { nom: 'Líneas en tolerancia', per: 'Hasta 2 % y RD$500', meta: 90, aten: 80, mejor: 'alto', campo: 'tolerancia', metaTxt: 'Meta 90 %',
-      def: 'Líneas contadas con diferencia de 2 % o menos (o media unidad) y de RD$500 o menos.',
-      dec: 'El Coordinador revisa las que se salen: casi siempre son los mismos artículos.' },
-    recuento: { nom: 'Conteos con recuento', per: 'Pidieron otro conteo', meta: 20, aten: 30, mejor: 'bajo', campo: 'con_recuento', metaTxt: 'Meta 20 % o menos',
-      def: 'Conteos de recepción y cíclicos que necesitaron por lo menos un recuento.',
-      dec: 'El Encargado de Almacén revisa cómo se cuenta: ubicación, unidad y quién cuenta.' },
-    merma: { nom: 'Pérdida neta', per: 'Sobre lo contado', meta: 0.5, aten: 1.0, mejor: 'merma', campo: 'merma_pct', metaTxt: 'Meta 0.5 % o menos',
-      def: 'Lo que faltó menos lo que sobró, sobre lo contado. Conteos finales cerrados, sin errores de captura.',
-      dec: 'El Encargado de Sucursal firma o devuelve los ajustes. Si se repite, la Directiva fija la política.' },
-    criticos: { nom: 'Críticos vencidos', per: 'Sin resolver en su plazo', meta: 0, mejor: 'vivo', metaTxt: 'Meta 0',
-      def: 'Casos críticos del día a día que pasaron su plazo sin cerrarse. El rezago va aparte.',
-      dec: 'El caso sube un nivel en la escalera. Si el titular no firma, firma el alterno.' },
-    rec_vencidos: { nom: 'Recuentos fuera de plazo', per: 'Hechos después de su fecha', meta: 0, aten: 5, mejor: 'bajo', lb: 'rec_vencidos', metaTxt: 'Meta 0 %',
-      def: 'Recuentos que se hicieron después de su fecha, sobre todos los recuentos. 12 meses juntos: por mes llega con M4.',
-      dec: 'Se cuentan hoy o se pide fecha nueva al Coordinador.' },
-    vencidos: { nom: 'Tus casos vencidos', per: 'Del día a día', meta: 0, mejor: 'vivo', metaTxt: 'Meta 0',
-      def: 'Casos del día a día de tu sucursal que pasaron su plazo. El rezago va aparte.',
-      dec: 'Se resuelven hoy o el caso dice por qué no.' }
-  };
-  const POR_NIVEL = { '6': ['exactitud', 'tolerancia', 'recuento', 'merma', 'criticos'], '5': ['exactitud', 'tolerancia', 'recuento', 'merma', 'criticos'],
-    '4': ['exactitud', 'tolerancia', 'recuento', 'merma', 'criticos'], '3': ['exactitud', 'tolerancia', 'merma', 'rec_vencidos', 'vencidos'] };
-  function alDe() { return D.series && D.series.al ? String(D.series.al) : (D.linea_base.fecha || ''); }
-  function meses() { return D.series ? (D.series.lista || []).slice(-12) : []; }
-  function tend(g) { const s = D.series && D.series.ed; return s ? (s[g] || s.todos || null) : null; }
-  function serie(k, g) {
-    const i = IND[k], t = tend(g);
-    if (!i.campo || !t) return null;
-    return meses().map((m) => { const x = (t.por_mes || {})[m] || {}; return { m: m, v: x[i.campo] === undefined ? null : x[i.campo], n: x.lineas || 0, c: x.conteos || 0 }; });
-  }
-  function valor(k, g) {
-    if (k === 'criticos') return delDia(g).filter((c) => c.vencido && c.critico).length;
-    if (k === 'vencidos') return delDia(g).filter((c) => c.vencido).length;
-    if (IND[k].lb) { const b = g === 'todos' ? D.linea_base.total : (D.linea_base.edificio || {})[g]; return b ? b[IND[k].lb] : null; }
-    const t = tend(g);
-    if (t && t.total && t.total[IND[k].campo] !== undefined) return t.total[IND[k].campo];
-    const b = g === 'todos' ? D.linea_base.total : (D.linea_base.edificio || {})[g];     // sin los 12 meses: la línea base
-    return b && b[IND[k].campo] !== undefined ? b[IND[k].campo] : null;
-  }
-  function estado(k, v) {
-    const i = IND[k];
-    if (v === null || v === undefined) return 'aten';
-    if (i.mejor === 'vivo') return v > 0 ? 'fuera' : 'en';
-    if (i.mejor === 'alto') return v >= i.meta ? 'en' : (v >= i.aten ? 'aten' : 'fuera');
-    if (i.mejor === 'bajo') return v <= i.meta ? 'en' : (v <= i.aten ? 'aten' : 'fuera');
-    return v >= -i.meta ? 'en' : (v >= -i.aten ? 'aten' : 'fuera');
-  }
-  function fmt(k, v) {
-    if (v === null || v === undefined) return '—';
-    if (k === 'merma') return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + ' %';
-    if (k === 'criticos' || k === 'vencidos') return n0(v);
-    if (k === 'rec_vencidos') return n0(v) + ' %';
-    return Number(v).toFixed(1) + ' %';
-  }
-  function linea(s, W, H) {
-    const xs = s.filter((p) => p.v !== null).map((p) => p.v);
-    if (xs.length < 2) return '';
-    let lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs);
-    if (hi === lo) { hi += 1; lo -= 1; }
-    const X = (j) => 4 + j * (W - 8) / (s.length - 1), Y = (v) => H - 5 - (v - lo) * (H - 10) / (hi - lo);
-    let d = '', pen = false, ult = null;
-    s.forEach((p, j) => { if (p.v === null) { pen = false; return; } d += (pen ? 'L' : 'M') + X(j).toFixed(1) + ' ' + Y(p.v).toFixed(1) + ' '; pen = true; ult = [X(j), Y(p.v)]; });
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><path d="' + d + '"/>' +
-      (ult ? '<circle cx="' + ult[0].toFixed(1) + '" cy="' + ult[1].toFixed(1) + '" r="3.5"/>' : '') + '</svg>';
-  }
-  function tarjeta(k) {
-    const g = E.suc, i = IND[k], v = valor(k, g), e = estado(k, v), s = serie(k, g);
-    const sl = s ? linea(s, 132, 50) : '';
-    return '<button type="button" class="ind ' + e + '" data-gm="ind" data-k="' + k + '"><span><span class="nom">' + i.nom + '</span><span class="per">' + (N().montos ? i.per : i.per.replace(' y RD$500', ', en unidades y en valor')) + '</span></span>' +
-      '<span class="est ' + e + '">' + ICONO[e] + ' ' + TEXTO[e] + '</span><span class="bajo"><span class="v num">' + fmt(k, v) + '</span><span class="meta">' + i.metaTxt + '</span></span>' +
-      (sl || '<span class="sinlinea">' + (i.lb ? '12 meses juntos' : (i.campo ? 'sin la línea de 12 meses' : 'ahora mismo')) + '</span>') + '</button>';
-  }
+/* ───────── Los indicadores ─────────
+Atención: cerca de la meta sin cumplirla (márgenes: dirección, 03/12, respuesta 4: 95 / 80 / 30 / −1.0).
+«Recuentos fuera de plazo»: Atención hasta 5 % (pregunta 4 de la tercera vuelta: recomendación, sin respuesta todavía). */
+const IND = {
+exactitud: { nom: 'Exactitud por valor', per: 'Primer conteo', meta: 98, aten: 95, mejor: 'alto', campo: 'exactitud', metaTxt: 'Meta 98 %',
+def: 'Cuánto se parece lo contado a lo que dice el sistema, medido en dinero. Primer conteo de recepciones y cíclicos.',
+dec: 'El Encargado de Almacén manda a recontar lo que más pesa en dinero.' },
+tolerancia: { nom: 'Líneas en tolerancia', per: 'Hasta 2 % y RD$500', meta: 90, aten: 80, mejor: 'alto', campo: 'tolerancia', metaTxt: 'Meta 90 %',
+def: 'Líneas contadas con diferencia de 2 % o menos (o media unidad) y de RD$500 o menos.',
+dec: 'El Coordinador revisa las que se salen: casi siempre son los mismos artículos.' },
+recuento: { nom: 'Conteos con recuento', per: 'Pidieron otro conteo', meta: 20, aten: 30, mejor: 'bajo', campo: 'con_recuento', metaTxt: 'Meta 20 % o menos',
+def: 'Conteos de recepción y cíclicos que necesitaron por lo menos un recuento.',
+dec: 'El Encargado de Almacén revisa cómo se cuenta: ubicación, unidad y quién cuenta.' },
+merma: { nom: 'Pérdida neta', per: 'Sobre lo contado', meta: 0.5, aten: 1.0, mejor: 'merma', campo: 'merma_pct', metaTxt: 'Meta 0.5 % o menos',
+def: 'Lo que faltó menos lo que sobró, sobre lo contado. Conteos finales cerrados, sin errores de captura.',
+dec: 'El Encargado de Sucursal firma o devuelve los ajustes. Si se repite, la Directiva fija la política.' },
+criticos: { nom: 'Críticos vencidos', per: 'Sin resolver en su plazo', meta: 0, mejor: 'vivo', metaTxt: 'Meta 0',
+def: 'Casos críticos del día a día que pasaron su plazo sin cerrarse. El rezago va aparte.',
+dec: 'El caso sube un nivel en la escalera. Si el titular no firma, firma el alterno.' },
+rec_vencidos: { nom: 'Recuentos fuera de plazo', per: 'Hechos después de su fecha', meta: 0, aten: 5, mejor: 'bajo', lb: 'rec_vencidos', metaTxt: 'Meta 0 %',
+def: 'Recuentos que se hicieron después de su fecha, sobre todos los recuentos. 12 meses juntos: por mes llega con M4.',
+dec: 'Se cuentan hoy o se pide fecha nueva al Coordinador.' },
+vencidos: { nom: 'Tus casos vencidos', per: 'Del día a día', meta: 0, mejor: 'vivo', metaTxt: 'Meta 0',
+def: 'Casos del día a día de tu sucursal que pasaron su plazo. El rezago va aparte.',
+dec: 'Se resuelven hoy o el caso dice por qué no.' }
+};
+const POR_NIVEL = { '6': ['exactitud', 'tolerancia', 'recuento', 'merma', 'criticos'], '5': ['exactitud', 'tolerancia', 'recuento', 'merma', 'criticos'],
+'4': ['exactitud', 'tolerancia', 'recuento', 'merma', 'criticos'], '3': ['exactitud', 'tolerancia', 'merma', 'rec_vencidos', 'vencidos'] };
+function alDe() { return D.series && D.series.al ? String(D.series.al) : (D.linea_base.fecha || ''); }
+function meses() { return D.series ? (D.series.lista || []).slice(-12) : []; }
+function tend(g) { const s = D.series && D.series.ed; return s ? (s[g] || s.todos || null) : null; }
+function serie(k, g) {
+const i = IND[k], t = tend(g);
+if (!i.campo || !t) return null;
+return meses().map((m) => { const x = (t.por_mes || {})[m] || {}; return { m: m, v: x[i.campo] === undefined ? null : x[i.campo], n: x.lineas || 0, c: x.conteos || 0 }; });
+}
+function valor(k, g) {
+if (k === 'criticos') return delDia(g).filter((c) => c.vencido && c.critico).length;
+if (k === 'vencidos') return delDia(g).filter((c) => c.vencido).length;
+if (IND[k].lb) { const b = g === 'todos' ? D.linea_base.total : (D.linea_base.edificio || {})[g]; return b ? b[IND[k].lb] : null; }
+const t = tend(g);
+if (t && t.total && t.total[IND[k].campo] !== undefined) return t.total[IND[k].campo];
+const b = g === 'todos' ? D.linea_base.total : (D.linea_base.edificio || {})[g];     // sin los 12 meses: la línea base
+return b && b[IND[k].campo] !== undefined ? b[IND[k].campo] : null;
+}
+function estado(k, v) {
+const i = IND[k];
+if (v === null || v === undefined) return 'aten';
+if (i.mejor === 'vivo') return v > 0 ? 'fuera' : 'en';
+if (i.mejor === 'alto') return v >= i.meta ? 'en' : (v >= i.aten ? 'aten' : 'fuera');
+if (i.mejor === 'bajo') return v <= i.meta ? 'en' : (v <= i.aten ? 'aten' : 'fuera');
+return v >= -i.meta ? 'en' : (v >= -i.aten ? 'aten' : 'fuera');
+}
+function fmt(k, v) {
+if (v === null || v === undefined) return '—';
+if (k === 'merma') return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + ' %';
+if (k === 'criticos' || k === 'vencidos') return n0(v);
+if (k === 'rec_vencidos') return n0(v) + ' %';
+return Number(v).toFixed(1) + ' %';
+}
+function linea(s, W, H) {
+const xs = s.filter((p) => p.v !== null).map((p) => p.v);
+if (xs.length < 2) return '';
+let lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs);
+if (hi === lo) { hi += 1; lo -= 1; }
+const X = (j) => 4 + j * (W - 8) / (s.length - 1), Y = (v) => H - 5 - (v - lo) * (H - 10) / (hi - lo);
+let d = '', pen = false, ult = null;
+s.forEach((p, j) => { if (p.v === null) { pen = false; return; } d += (pen ? 'L' : 'M') + X(j).toFixed(1) + ' ' + Y(p.v).toFixed(1) + ' '; pen = true; ult = [X(j), Y(p.v)]; });
+return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><path d="' + d + '"/>' +
+(ult ? '<circle cx="' + ult[0].toFixed(1) + '" cy="' + ult[1].toFixed(1) + '" r="3.5"/>' : '') + '</svg>';
+}
+function tarjeta(k) {
+const g = E.suc, i = IND[k], v = valor(k, g), e = estado(k, v), s = serie(k, g);
+const sl = s ? linea(s, 132, 50) : '';
+return '<button type="button" class="ind ' + e + '" data-gm="ind" data-k="' + k + '"><span><span class="nom">' + i.nom + '</span><span class="per">' + (N().montos ? i.per : i.per.replace(' y RD$500', ', en unidades y en valor')) + '</span></span>' +
+'<span class="est ' + e + '">' + ICONO[e] + ' ' + TEXTO[e] + '</span><span class="bajo"><span class="v num">' + fmt(k, v) + '</span><span class="meta">' + i.metaTxt + '</span></span>' +
+(sl || '<span class="sinlinea">' + (i.lb ? '12 meses juntos' : (i.campo ? 'sin la línea de 12 meses' : 'ahora mismo')) + '</span>') + '</button>';
+}
 
-  /* ───────── La bandeja ───────── */
-  const FILTROS = [['todos', 'Todos'], ['vencidos', 'Vencidos'], ['porvencer', 'Por vencer'], ['sensibles', 'Artículos sensibles']];
-  function filtrar(l, f) { return l.filter((c) => f === 'vencidos' ? c.vencido : f === 'porvencer' ? porVencer(c) : f === 'sensibles' ? sensible(c) : f === 'firma' ? pideFirma(c) : true); }
-  const COLS = [['cod', 'Caso', 11], ['ori', 'Origen', 11], ['suc', 'Suc.', 6], ['det', 'Detalle', 28], ['mon', 'Monto', 11], ['res', 'Responsable', 10], ['ven', 'Vence', 8], ['est', 'Estado', 15]];
-  function bandeja() {
-    const n = N(), base = delDia(), venc = base.filter((c) => c.vencido).length, firma = base.filter(pideFirma).length;
-    const lista = (E.filtro === 'rezago' ? rezago() : filtrar(base, E.filtro)).slice().sort(urgencia);
-    const ver = E.todo ? lista : lista.slice(0, 10);
-    VISTOS = ver;
-    const cols = COLS.filter((x) => !(x[0] === 'mon' && !n.montos) && !(x[0] === 'suc' && n.fija));
-    const sobra = 100 - cols.reduce((s, x) => s + x[2], 0);
-    const celda = {
-      cod: (c) => '<td class="c-cod cod">' + codigo(c) + '</td>', ori: (c) => '<td class="c-ori">' + origen(c) + '</td>',
-      suc: (c) => '<td class="c-suc">' + suc(c.edificio) + '</td>', det: (c) => '<td class="c-det" title="' + detalle(c) + '">' + detalle(c) + '</td>',
-      mon: (c) => '<td class="c-mon der num">' + montoCaso(c) + '</td>', res: (c) => '<td class="c-res">' + esc(c.area) + '</td>',
-      ven: (c) => '<td class="c-ven">' + vence(c) + '</td>', est: (c) => '<td class="c-est">' + estadoCaso(c) + '</td>' };
-    const filas = ver.map((c, i) => '<tr data-gm="caso" data-k="' + i + '">' + cols.map((x) => celda[x[0]](c)).join('') + '</tr>').join('');
-    const orden = n.montos ? 'ordenados por urgencia y monto' : 'ordenados por urgencia';
-    const lin = E.filtro === 'rezago'
-      ? n0(lista.length) + ' casos con más de ' + D.rezago_dias + ' días hábiles · ' + orden
-      : n0(base.length) + ' casos abiertos del día a día · ' + venc + ' vencidos' + (n.n === '5' ? ' · ' + firma + ' piden tu firma' : '') + ' · ' + orden;
-    const filtros = FILTROS.concat(n.n === '5' ? [['firma', 'Tu firma']] : []);
-    const nota = n.montos ? 'Cada caso nace de una regla del cierre, que revisa cada 30 minutos. Si vence, sube al Coordinador de Operaciones; si pasa de RD$5,000, lo firma el Encargado de Sucursal.'
-      : 'Cada caso nace de una regla del cierre, que revisa cada 30 minutos. Si vence, sube al Coordinador de Operaciones; los grandes llevan además la firma del Encargado de Sucursal.';
-    return '<section class="caja"><div class="cab"><div><h3>' + (E.filtro === 'rezago' ? 'El rezago' : (n.n === '3' ? 'Tu bandeja' : 'Bandeja de casos')) + '</h3><div class="linea">' + lin + '</div></div>' +
-      '<div class="filtros">' + filtros.map((x) => '<button type="button" class="' + (E.filtro === x[0] ? 'on' : '') + '" data-gm="filtro" data-k="' + x[0] + '">' + x[1] + '</button>').join('') + '</div></div>' +
-      '<div class="tabla"><table class="casos"><colgroup>' + cols.map((x) => '<col style="width:' + (x[0] === 'det' ? x[2] + sobra : x[2]) + '%">').join('') + '</colgroup>' +
-      '<thead><tr>' + cols.map((x) => '<th' + (x[0] === 'mon' ? ' class="der"' : '') + '>' + x[1] + '</th>').join('') + '</tr></thead><tbody>' +
-      (filas || '<tr><td colspan="8" class="gris">Nada aquí ahora.</td></tr>') + '</tbody></table></div>' +
-      '<p class="nota"><span>' + nota + '</span>' +
-      (lista.length > 10 ? '<button type="button" class="enlace" data-gm="todo">' + (E.todo ? 'Ver solo 10' : 'Ver los ' + n0(lista.length) + ' →') + '</button>' : '') + '</p></section>';
-  }
-  function lineaRezago() {
-    const r = rezago(), cr = r.filter((c) => c.critico).length;
-    return '<section class="caja rezago"><b>El rezago, aparte</b><span class="gris num">' + n0(r.length) + ' casos con más de ' + D.rezago_dias + ' días hábiles · ' + cr +
-      ' críticos</span>' + (N().montos ? '<span class="num">' + rdCorto(suma(r)) + ' en juego</span>' : '') + '<button type="button" class="enlace" data-gm="filtro" data-k="rezago">Ver el rezago →</button></section>';
-  }
+/* ───────── La bandeja ───────── */
+const FILTROS = [['todos', 'Todos'], ['vencidos', 'Vencidos'], ['porvencer', 'Por vencer'], ['sensibles', 'Artículos sensibles']];
+function filtrar(l, f) { return l.filter((c) => f === 'vencidos' ? c.vencido : f === 'porvencer' ? porVencer(c) : f === 'sensibles' ? sensible(c) : f === 'firma' ? pideFirma(c) : true); }
+const COLS = [['cod', 'Caso', 11], ['ori', 'Origen', 11], ['suc', 'Suc.', 6], ['det', 'Detalle', 28], ['mon', 'Monto', 11], ['res', 'Responsable', 10], ['ven', 'Vence', 8], ['est', 'Estado', 15]];
+function bandeja() {
+const n = N(), base = delDia(), venc = base.filter((c) => c.vencido).length, firma = base.filter(pideFirma).length;
+const lista = (E.filtro === 'rezago' ? rezago() : filtrar(base, E.filtro)).slice().sort(urgencia);
+const ver = E.todo ? lista : lista.slice(0, 10);
+VISTOS = ver;
+const cols = COLS.filter((x) => !(x[0] === 'mon' && !n.montos) && !(x[0] === 'suc' && n.fija));
+const sobra = 100 - cols.reduce((s, x) => s + x[2], 0);
+const celda = {
+cod: (c) => '<td class="c-cod cod">' + codigo(c) + '</td>', ori: (c) => '<td class="c-ori">' + origen(c) + '</td>',
+suc: (c) => '<td class="c-suc">' + suc(c.edificio) + '</td>', det: (c) => '<td class="c-det" title="' + detalle(c) + '">' + detalle(c) + '</td>',
+mon: (c) => '<td class="c-mon der num">' + montoCaso(c) + '</td>', res: (c) => '<td class="c-res">' + esc(c.area) + '</td>',
+ven: (c) => '<td class="c-ven">' + vence(c) + '</td>', est: (c) => '<td class="c-est">' + estadoCaso(c) + '</td>' };
+const filas = ver.map((c, i) => '<tr data-gm="caso" data-k="' + i + '">' + cols.map((x) => celda[x[0]](c)).join('') + '</tr>').join('');
+const orden = n.montos ? 'ordenados por urgencia y monto' : 'ordenados por urgencia';
+const lin = E.filtro === 'rezago'
+? n0(lista.length) + ' casos con más de ' + D.rezago_dias + ' días hábiles · ' + orden
+: n0(base.length) + ' casos abiertos del día a día · ' + venc + ' vencidos' + (n.n === '5' ? ' · ' + firma + ' piden tu firma' : '') + ' · ' + orden;
+const filtros = FILTROS.concat(n.n === '5' ? [['firma', 'Tu firma']] : []);
+const nota = n.montos ? 'Cada caso nace de una regla del cierre, que revisa cada 30 minutos. Si vence, sube al Coordinador de Operaciones; si pasa de RD$5,000, lo firma el Encargado de Sucursal.'
+: 'Cada caso nace de una regla del cierre, que revisa cada 30 minutos. Si vence, sube al Coordinador de Operaciones; los grandes llevan además la firma del Encargado de Sucursal.';
+return '<section class="caja"><div class="cab"><div><h3>' + (E.filtro === 'rezago' ? 'El rezago' : (n.n === '3' ? 'Tu bandeja' : 'Bandeja de casos')) + '</h3><div class="linea">' + lin + '</div></div>' +
+'<div class="filtros">' + filtros.map((x) => '<button type="button" class="' + (E.filtro === x[0] ? 'on' : '') + '" data-gm="filtro" data-k="' + x[0] + '">' + x[1] + '</button>').join('') + '</div></div>' +
+'<div class="tabla"><table class="casos"><colgroup>' + cols.map((x) => '<col style="width:' + (x[0] === 'det' ? x[2] + sobra : x[2]) + '%">').join('') + '</colgroup>' +
+'<thead><tr>' + cols.map((x) => '<th' + (x[0] === 'mon' ? ' class="der"' : '') + '>' + x[1] + '</th>').join('') + '</tr></thead><tbody>' +
+(filas || '<tr><td colspan="8" class="gris">Nada aquí ahora.</td></tr>') + '</tbody></table></div>' +
+'<p class="nota"><span>' + nota + '</span>' +
+(lista.length > 10 ? '<button type="button" class="enlace" data-gm="todo">' + (E.todo ? 'Ver solo 10' : 'Ver los ' + n0(lista.length) + ' →') + '</button>' : '') + '</p></section>';
+}
+function lineaRezago() {
+const r = rezago(), cr = r.filter((c) => c.critico).length;
+return '<section class="caja rezago"><b>El rezago, aparte</b><span class="gris num">' + n0(r.length) + ' casos con más de ' + D.rezago_dias + ' días hábiles · ' + cr +
+' críticos</span>' + (N().montos ? '<span class="num">' + rdCorto(suma(r)) + ' en juego</span>' : '') + '<button type="button" class="enlace" data-gm="filtro" data-k="rezago">Ver el rezago →</button></section>';
+}
 
-  /* ───────── Directiva: la comparativa por sucursal y lo que espera su decisión ───────── */
-  function porSucursal() {
-    const celda = (k, g) => { const v = valor(k, g), e = estado(k, v); return '<td data-th="' + IND[k].nom + '"><span class="v ' + e + '"><i>' + ICONO[e] + '</i>' + fmt(k, v) + '</span></td>'; };
-    const filas = eds().concat(['todos']).map((g) => {
-      const t = tend(g), b = g === 'todos' ? D.linea_base.total : (D.linea_base.edificio || {})[g], cv = valor('criticos', g);
-      const neto = t && t.total && t.total.merma_rd !== undefined ? t.total.merma_rd : (b ? b.merma_rd : undefined);
-      const pc = suma(delDia(g).filter((c) => c.naturaleza === 'por_cerrar'));
-      return '<tr class="' + (g === 'todos' ? 'tot' : '') + '"><td>' + (g === 'todos' ? 'Todas' : 'Suc. ' + nomEd(g)) + '</td>' + celda('exactitud', g) + celda('tolerancia', g) + celda('recuento', g) + celda('merma', g) +
-        '<td data-th="Neto 12 meses" class="num">' + (neto !== undefined && neto !== null ? (neto < 0 ? '−' : '+') + rdCorto(neto) : '—') + '</td>' +
-        '<td data-th="Por cerrar, día a día" class="num">' + rdCorto(pc) + '</td>' +
-        '<td data-th="Críticos vencidos"><span class="v ' + (cv ? 'fuera' : 'en') + '"><i>' + (cv ? ICONO.fuera : ICONO.en) + '</i>' + cv + '</span></td></tr>';
-    }).join('');
-    return '<section class="caja"><div class="cab"><div><h3>Por sucursal</h3><div class="linea">Indicadores: 12 meses al ' + esc(alDe()) + ' · casos: hoy, sin el rezago</div></div></div>' +
-      '<div class="tabla"><table class="ps"><thead><tr><th>Sucursal</th><th>Exactitud por valor</th><th>Líneas en tolerancia</th><th>Conteos con recuento</th><th>Pérdida neta</th><th>Neto 12 meses</th><th>Por cerrar, día a día</th><th>Críticos vencidos</th></tr></thead><tbody>' +
-      filas + '</tbody></table></div><p class="nota"><span>Toca un indicador de arriba para ver sus 12 meses y los críticos vencidos. El día a día lo lleva el Coordinador.</span></p></section>';
-  }
-  function esperan() {
-    const grupos = {};
-    D.casos.filter((c) => c.en_espera_de).forEach((c) => {
-      const x = grupos[c.en_espera_de] = grupos[c.en_espera_de] || { n: 0, rd: 0, ed: {} }; x.n += 1; x.rd += c.monto || 0; x.ed[suc(c.edificio)] = 1;
-    });
-    const h = Object.keys(grupos).map((k) => {
-      const x = grupos[k];
-      return '<div class="cosa"><div class="q"><b>' + esc(k) + '</b><span>' + x.n + ' casos · Suc. ' + Object.keys(x.ed).join(', ') + ' · falta la política (b o c); la registra el usuario 1</span></div>' +
-        '<span class="num" style="font-weight:600;white-space:nowrap">' + rdCorto(x.rd) + '</span></div>';
-    }).join('');
-    return '<section class="caja"><h3>Esperan tu decisión</h3><div class="linea" style="margin-bottom:12px">No cuentan en la bandeja ni en el rezago hasta que decidas.</div>' +
-      (h || '<p class="vacio">Nada espera por ti.</p>') + '</section>';
-  }
+/* ───────── Directiva: la comparativa por sucursal y lo que espera su decisión ───────── */
+function porSucursal() {
+const celda = (k, g) => { const v = valor(k, g), e = estado(k, v); return '<td data-th="' + IND[k].nom + '"><span class="v ' + e + '"><i>' + ICONO[e] + '</i>' + fmt(k, v) + '</span></td>'; };
+const filas = eds().concat(['todos']).map((g) => {
+const t = tend(g), b = g === 'todos' ? D.linea_base.total : (D.linea_base.edificio || {})[g], cv = valor('criticos', g);
+const neto = t && t.total && t.total.merma_rd !== undefined ? t.total.merma_rd : (b ? b.merma_rd : undefined);
+const pc = suma(delDia(g).filter((c) => c.naturaleza === 'por_cerrar'));
+return '<tr class="' + (g === 'todos' ? 'tot' : '') + '"><td>' + (g === 'todos' ? 'Todas' : 'Suc. ' + nomEd(g)) + '</td>' + celda('exactitud', g) + celda('tolerancia', g) + celda('recuento', g) + celda('merma', g) +
+'<td data-th="Neto 12 meses" class="num">' + (neto !== undefined && neto !== null ? (neto < 0 ? '−' : '+') + rdCorto(neto) : '—') + '</td>' +
+'<td data-th="Por cerrar, día a día" class="num">' + rdCorto(pc) + '</td>' +
+'<td data-th="Críticos vencidos"><span class="v ' + (cv ? 'fuera' : 'en') + '"><i>' + (cv ? ICONO.fuera : ICONO.en) + '</i>' + cv + '</span></td></tr>';
+}).join('');
+return '<section class="caja"><div class="cab"><div><h3>Por sucursal</h3><div class="linea">Indicadores: 12 meses al ' + esc(alDe()) + ' · casos: hoy, sin el rezago</div></div></div>' +
+'<div class="tabla"><table class="ps"><thead><tr><th>Sucursal</th><th>Exactitud por valor</th><th>Líneas en tolerancia</th><th>Conteos con recuento</th><th>Pérdida neta</th><th>Neto 12 meses</th><th>Por cerrar, día a día</th><th>Críticos vencidos</th></tr></thead><tbody>' +
+filas + '</tbody></table></div><p class="nota"><span>Toca un indicador de arriba para ver sus 12 meses y los críticos vencidos. El día a día lo lleva el Coordinador.</span></p></section>';
+}
+function esperan() {
+const grupos = {};
+D.casos.filter((c) => c.en_espera_de).forEach((c) => {
+const x = grupos[c.en_espera_de] = grupos[c.en_espera_de] || { n: 0, rd: 0, ed: {} }; x.n += 1; x.rd += c.monto || 0; x.ed[suc(c.edificio)] = 1;
+});
+const h = Object.keys(grupos).map((k) => {
+const x = grupos[k];
+return '<div class="cosa"><div class="q"><b>' + esc(k) + '</b><span>' + x.n + ' casos · Suc. ' + Object.keys(x.ed).join(', ') + ' · falta la política (b o c); la registra el usuario 1</span></div>' +
+'<span class="num" style="font-weight:600;white-space:nowrap">' + rdCorto(x.rd) + '</span></div>';
+}).join('');
+return '<section class="caja"><h3>Esperan tu decisión</h3><div class="linea" style="margin-bottom:12px">No cuentan en la bandeja ni en el rezago hasta que decidas.</div>' +
+(h || '<p class="vacio">Nada espera por ti.</p>') + '</section>';
+}
 
-  /* ───────── Agenda de hoy ───────── */
-  function agenda() {
-    const dd = delDia(), hoy = dd.filter((c) => !c.vencido && c.vence_en <= 0), man = dd.filter((c) => !c.vencido && c.vence_en === 1);
-    const porArea = (l, pas) => {
-      const a = {};
-      l.forEach((c) => { const x = a[c.area] = a[c.area] || { n: 0, cr: 0, ed: {} }; x.n += 1; x.cr += c.critico ? 1 : 0; x.ed[suc(c.edificio)] = 1; });
-      return Object.keys(a).sort((x, y) => a[y].n - a[x].n).slice(0, 3).map((k) => {
-        const x = a[k];
-        return '<div class="cosa"><div class="q"><b>' + esc(k) + ' · ' + x.n + (x.n === 1 ? ' caso' : ' casos') + '</b><span>Suc. ' + Object.keys(x.ed).join(', ') + (x.cr ? ' · ' + x.cr + (x.cr === 1 ? ' crítico' : ' críticos') : '') + '</span></div>' + pas + '</div>';
-      }).join('');
-    };
-    const grupo = (t, n, cuerpo, vacio) => '<div class="grupo"><b>' + t + '</b><span>' + n + '</span></div>' + (cuerpo || '<p class="vacio">' + vacio + '</p>');
-    let h = grupo('Vencen hoy', hoy.length + (hoy.length === 1 ? ' caso' : ' casos'), porArea(hoy, '<span class="pas rojo">Hoy</span>'), 'Nada vence hoy.');
-    h += grupo('Vencen mañana', man.length + (man.length === 1 ? ' caso' : ' casos'), porArea(man, '<span class="pas ambar">Mañana</span>'), 'Nada vence mañana.');
-    if (!D.agenda_hoy) h += '<p class="vacio" style="margin-top:14px">Los conteos abiertos del WMS no llegaron en esta revisión del cierre.</p>';
-    else {
-      const ab = (D.agenda_hoy.abiertas || []).filter((x) => E.suc === 'todos' || x.edificio === E.suc);
-      [['Recuento', 'Recuentos pendientes', 'recuento', 'recuentos', 'Ningún recuento abierto.'], ['Ciclico', 'Cíclicos asignados', 'cíclico', 'cíclicos', 'Ningún cíclico abierto en el WMS.'],
-        ['Recepcion', 'Recepciones abiertas', 'recepción', 'recepciones', 'Ninguna recepción abierta.']].forEach((t) => {
-        const l = ab.filter((x) => x.tipo === t[0]), n = l.reduce((s, x) => s + x.tareas, 0);
-        h += grupo(t[1], n + ' ' + (n === 1 ? 'pendiente' : 'pendientes'), l.map((x) =>
-          '<div class="cosa"><div class="q"><b>Suc. ' + suc(x.edificio) + ' · ' + x.tareas + ' ' + (x.tareas === 1 ? t[2] : t[3]) + '</b><span>Abierto desde el ' + diaMes(x.desde) +
-          '</span></div><span class="pas azul">Abierto</span></div>').join(''), t[4]);
-      });
-    }
-    return '<section class="caja"><h3>Agenda de hoy</h3>' + h + '</section>';
-  }
+/* ───────── Agenda de hoy ───────── */
+function agenda() {
+const dd = delDia(), hoy = dd.filter((c) => !c.vencido && c.vence_en <= 0), man = dd.filter((c) => !c.vencido && c.vence_en === 1);
+const porArea = (l, pas) => {
+const a = {};
+l.forEach((c) => { const x = a[c.area] = a[c.area] || { n: 0, cr: 0, ed: {} }; x.n += 1; x.cr += c.critico ? 1 : 0; x.ed[suc(c.edificio)] = 1; });
+return Object.keys(a).sort((x, y) => a[y].n - a[x].n).slice(0, 3).map((k) => {
+const x = a[k];
+return '<div class="cosa"><div class="q"><b>' + esc(k) + ' · ' + x.n + (x.n === 1 ? ' caso' : ' casos') + '</b><span>Suc. ' + Object.keys(x.ed).join(', ') + (x.cr ? ' · ' + x.cr + (x.cr === 1 ? ' crítico' : ' críticos') : '') + '</span></div>' + pas + '</div>';
+}).join('');
+};
+const grupo = (t, n, cuerpo, vacio) => '<div class="grupo"><b>' + t + '</b><span>' + n + '</span></div>' + (cuerpo || '<p class="vacio">' + vacio + '</p>');
+let h = grupo('Vencen hoy', hoy.length + (hoy.length === 1 ? ' caso' : ' casos'), porArea(hoy, '<span class="pas rojo">Hoy</span>'), 'Nada vence hoy.');
+h += grupo('Vencen mañana', man.length + (man.length === 1 ? ' caso' : ' casos'), porArea(man, '<span class="pas ambar">Mañana</span>'), 'Nada vence mañana.');
+if (!D.agenda_hoy) h += '<p class="vacio" style="margin-top:14px">Los conteos abiertos del WMS no llegaron en esta revisión del cierre.</p>';
+else {
+const ab = (D.agenda_hoy.abiertas || []).filter((x) => E.suc === 'todos' || x.edificio === E.suc);
+[['Recuento', 'Recuentos pendientes', 'recuento', 'recuentos', 'Ningún recuento abierto.'], ['Ciclico', 'Cíclicos asignados', 'cíclico', 'cíclicos', 'Ningún cíclico abierto en el WMS.'],
+['Recepcion', 'Recepciones abiertas', 'recepción', 'recepciones', 'Ninguna recepción abierta.']].forEach((t) => {
+const l = ab.filter((x) => x.tipo === t[0]), n = l.reduce((s, x) => s + x.tareas, 0);
+h += grupo(t[1], n + ' ' + (n === 1 ? 'pendiente' : 'pendientes'), l.map((x) =>
+'<div class="cosa"><div class="q"><b>Suc. ' + suc(x.edificio) + ' · ' + x.tareas + ' ' + (x.tareas === 1 ? t[2] : t[3]) + '</b><span>Abierto desde el ' + diaMes(x.desde) +
+'</span></div><span class="pas azul">Abierto</span></div>').join(''), t[4]);
+});
+}
+return '<section class="caja"><h3>Agenda de hoy</h3>' + h + '</section>';
+}
 
-  /* ───────── Lo que encontraron las reglas ───────── */
-  function diaAnterior(d) { const x = new Date(d); do { x.setDate(x.getDate() - 1); } while (x.getDay() === 0 || x.getDay() === 6); x.setHours(0, 0, 0, 0); return x; }
-  function reglas() {
-    const rev = fecha(D.revision.hora), desde = diaAnterior(rev), hoy0 = new Date(rev); hoy0.setHours(0, 0, 0, 0);
-    const g = {};
-    casos().filter((c) => c.detectado && fecha(c.detectado) >= desde).forEach((c) => {
-      const k = c.que + '|' + c.edificio, x = g[k] = g[k] || { que: c.que, ed: c.edificio, n: 0, areas: {}, ult: c.detectado };
-      x.n += 1; x.areas[c.area] = 1; if (c.detectado > x.ult) x.ult = c.detectado;
-    });
-    const l = Object.keys(g).map((k) => g[k]).sort((a, b) => a.ult < b.ult ? 1 : -1).slice(0, 6);
-    const dias = (D.movimiento.dias || []).filter((x) => fecha(x.dia) >= desde);
-    const cuenta = (o) => { o = o || {}; return E.suc === 'todos' ? Object.keys(o).filter((k) => !N().fija || k === R.edificio).reduce((s, k) => s + o[k], 0) : (o[E.suc] || 0); };
-    const nacen = dias.reduce((s, x) => s + cuenta(x.nacen), 0), cierran = dias.reduce((s, x) => s + cuenta(x.cierran), 0);
-    const items = l.map((x) => {
-      const ar = Object.keys(x.areas);
-      return '<div class="hallazgo"><span class="h num">' + (fecha(x.ult) >= hoy0 ? hora24(x.ult) : diaMes(x.ult)) + '</span><span class="t">' + esc(x.que) + ': ' + x.n + (x.n === 1 ? ' caso' : ' casos') +
-        ' de la ' + suc(x.ed) + '.</span><span class="s">' + (x.n === 1 ? 'Caso abierto' : 'Casos abiertos') + ' para ' + esc(ar.join(' y ')) + '.</span></div>';
-    }).join('');
-    return '<section class="caja"><h3>Lo que encontraron las reglas</h3><div class="linea" style="margin-bottom:12px">Desde el ' + DIA[desde.getDay()] + ' ' + desde.getDate() + ' · ' + nacen +
-      ' nuevos · ' + cierran + ' cerrados</div>' + (items || '<p class="vacio">Nada nuevo.</p>') + '</section>';
-  }
+/* ───────── Lo que encontraron las reglas ───────── */
+function diaAnterior(d) { const x = new Date(d); do { x.setDate(x.getDate() - 1); } while (x.getDay() === 0 || x.getDay() === 6); x.setHours(0, 0, 0, 0); return x; }
+function reglas() {
+const rev = fecha(D.revision.hora), desde = diaAnterior(rev), hoy0 = new Date(rev); hoy0.setHours(0, 0, 0, 0);
+const g = {};
+casos().filter((c) => c.detectado && fecha(c.detectado) >= desde).forEach((c) => {
+const k = c.que + '|' + c.edificio, x = g[k] = g[k] || { que: c.que, ed: c.edificio, n: 0, areas: {}, ult: c.detectado };
+x.n += 1; x.areas[c.area] = 1; if (c.detectado > x.ult) x.ult = c.detectado;
+});
+const l = Object.keys(g).map((k) => g[k]).sort((a, b) => a.ult < b.ult ? 1 : -1).slice(0, 6);
+const dias = (D.movimiento.dias || []).filter((x) => fecha(x.dia) >= desde);
+const cuenta = (o) => { o = o || {}; return E.suc === 'todos' ? Object.keys(o).filter((k) => !N().fija || k === R.edificio).reduce((s, k) => s + o[k], 0) : (o[E.suc] || 0); };
+const nacen = dias.reduce((s, x) => s + cuenta(x.nacen), 0), cierran = dias.reduce((s, x) => s + cuenta(x.cierran), 0);
+const items = l.map((x) => {
+const ar = Object.keys(x.areas);
+return '<div class="hallazgo"><span class="h num">' + (fecha(x.ult) >= hoy0 ? hora24(x.ult) : diaMes(x.ult)) + '</span><span class="t">' + esc(x.que) + ': ' + x.n + (x.n === 1 ? ' caso' : ' casos') +
+' de la ' + suc(x.ed) + '.</span><span class="s">' + (x.n === 1 ? 'Caso abierto' : 'Casos abiertos') + ' para ' + esc(ar.join(' y ')) + '.</span></div>';
+}).join('');
+return '<section class="caja"><h3>Lo que encontraron las reglas</h3><div class="linea" style="margin-bottom:12px">Desde el ' + DIA[desde.getDay()] + ' ' + desde.getDate() + ' · ' + nacen +
+' nuevos · ' + cierran + ' cerrados</div>' + (items || '<p class="vacio">Nada nuevo.</p>') + '</section>';
+}
 
-  /* ───────── Recepción y conteos: la agenda de la semana con la lista de la TV ───────── */
-  const PILL = { en_camino: 'en camino', acordada: 'cita', por_oc: 'por OC', habitual: 'habitual', sin_cita: 'sin cita' };
-  const YA = { llego: 1, en_atencion: 1, atendido: 1, salio: 1 };
-  function hm(h) { if (h === null || h === undefined) return ''; let H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H += 1; M = 0; } return (H < 10 ? '0' : '') + H + ':' + (M < 10 ? '0' : '') + M; }
-  function diaC(t) { const f = fecha(t); return DIAC[f.getDay()].toLowerCase() + ' ' + f.getDate(); }
-  function diaL(t) { const f = fecha(t); return DIAC[f.getDay()].toLowerCase() + ' ' + f.getDate() + '-' + MES[f.getMonth()]; }
-  function pistaTV(e) {
-    if (e.estado === 'llego') return { t: 'llegó ' + esc(e.hora_llegada), c: 'verde' };
-    if (e.estado === 'en_atencion') return { t: '● en atención', c: '' };
-    if (e.estado === 'salio') return { t: '✓ salió', c: '' };
-    if (e.estado === 'atendido') return { t: '✓ atendido', c: '' };
-    if (e.estado === 'no_vino') return { t: e.rango_hasta ? 'no vino · atrasada' : 'no vino', c: 'rojo' };
-    if (e.rango_desde) return { t: 'de ' + diaC(e.rango_desde) + ' a ' + diaC(e.rango_hasta), c: '' };
-    const hora = e.hora_p25 != null && e.hora_p75 != null ? hm(e.hora_p25) + '–' + hm(e.hora_p75) : (e.hora != null ? '~' + hm(e.hora) : '');
-    return { t: hora || 'esperado', c: '' };
-  }
-  function chipTV(e, d) {
-    CHIP.push({ e: e, dia: d.nombre });
-    const p = pistaTV(e), dot = e.estado === 'esperado' && e.origen === 'en_camino' ? 'en_camino' : e.estado;
-    return '<button type="button" class="tvchip" data-gm="chip" data-k="' + (CHIP.length - 1) + '"><span class="dot ' + esc(dot) + '"></span><span class="nom">' + prov(e.proveedor) + '</span>' +
-      '<span class="sub"><span class="h ' + p.c + '">' + p.t + '</span><span class="tvpill ' + esc(e.origen) + '">' + esc(PILL[e.origen] || e.origen) + '</span></span></button>';
-  }
-  function kpiTV(clase, et, n, det) { return '<div class="k ' + clase + '"><div class="et">' + et + '</div><div class="n">' + n + '</div><div class="det">' + det + '</div></div>'; }
-  function agendaTV() {
-    const TV = D.agenda_tv;
-    const tope = '<p class="vacio" style="margin:0 0 4px">Ajustes por aprobar y asignación de conteos llegan la semana que viene, con M2.</p>';
-    if (!TV || !TV.edificios || !Object.keys(TV.edificios).length) {
-      return '<section class="caja"><h3>Agenda de recepción</h3><p class="vacio" style="margin-top:10px">La agenda de recepción no llegó en esta revisión del cierre. Vuelve a mirar en 30 minutos.</p>' + tope + '</section>';
-    }
-    const todas = ['101', '202', '203'].filter((x) => TV.edificios[x]);
-    const lista = N().fija ? todas.filter((x) => x === R.edificio) : (E.suc === 'todos' ? todas : todas.filter((x) => x === E.suc));
-    if (!lista.length) return '<section class="caja"><h3>Agenda de recepción</h3><p class="vacio" style="margin-top:10px">Sin agenda para esta sucursal.</p></section>';
-    const hoy = TV.hoy, dias = TV.edificios[lista[0]].dias.map((d) => d.dia);
-    const k = { cita: 0, pact: 0, prob: 0, lleg: 0, llegCita: 0, sin: 0, llenas: 0, novino: 0, quien: {}, ocya: 0, ocab: 0 };
-    CHIP = [];
-    lista.forEach((ed) => {
-      TV.edificios[ed].dias.forEach((d) => {
-        d.franjas.forEach((f) => {
-          if (f.llena) k.llenas++;
-          f.esperados.forEach((e) => {
-            if (e.estado === 'no_vino') { k.novino++; k.quien[e.proveedor] = 1; }
-            if (d.dia !== hoy) return;
-            if (e.origen === 'sin_cita') k.sin++;
-            else { k.cita++; if (e.origen === 'acordada') k.pact++; else if (e.origen === 'habitual' || e.origen === 'por_oc') k.prob++; if (YA[e.estado]) k.llegCita++; }
-            if (YA[e.estado]) k.lleg++;
-          });
-        });
-        if (d.dia === hoy) { k.ocya += d.oc_ya_deberian || 0; k.ocab += d.oc_abiertas || 0; }
-      });
-    });
-    const kp = '<div class="tvk">' +
-      kpiTV('morado', 'Con cita hoy', k.cita, plural(k.pact, 'pactada', 'pactadas') + ' · ' + plural(k.prob, 'probable', 'probables')) +
-      kpiTV('verde', 'Llegaron hoy', k.lleg, k.lleg ? k.llegCita + ' con cita · ' + k.sin + ' sin cita' : 'nadie todavía') +
-      kpiTV('rojo', 'Sin cita hoy', k.sin, k.sin ? 'no estaban previstos' : 'ninguno') +
-      kpiTV('cian', 'Ya deberían estar', k.ocya, 'de ' + plural(k.ocab, 'OC abierta', 'OC abiertas') + ' hoy') +
-      kpiTV('rojo semana', 'No vinieron', k.novino, 'esta semana · ' + plural(Object.keys(k.quien).length, 'proveedor', 'proveedores')) +
-      kpiTV('ambar semana', 'Franjas llenas', k.llenas, 'esta semana') + '</div>' +
-      '<p class="tvvivo">En atención, en espera y en camino salen del QR de la puerta: aparecen aquí cuando el servicio de turnos esté encendido.</p>';
-    let h = '<div class="tvag" style="grid-template-columns:104px repeat(' + dias.length + ', minmax(0, 1fr))"><div class="th"></div>' +
-      dias.map((d) => { const f = fecha(d); return '<div class="th' + (d === hoy ? ' hoy' : '') + '">' + DIAC[f.getDay()] + ' ' + f.getDate() + (d === hoy ? ' · hoy' : '') + '</div>'; }).join('');
-    lista.forEach((ed) => {
-      const e = TV.edificios[ed], base = e.dias[0].franjas, porFranja = e.duracion ? Math.max(1, Math.floor(120 / e.duracion)) * e.muelles : null;
-      h += '<div class="sucr"><b>Suc. ' + nomEd(ed) + '</b>' + esc(e.apertura) + '–' + esc(e.cierre) + ' · ' + plural(e.muelles, 'muelle', 'muelles') +
-        (porFranja ? ' · una descarga dura ~' + e.duracion + ' min: ' + plural(porFranja, 'camión', 'camiones') + ' por franja' : '') + '</div>';
-      base.forEach((fb, j) => {
-        if (fb.hasta === null && !e.dias.some((d) => d.franjas[j] && d.franjas[j].camiones > 0)) return;
-        h += '<div class="fr">' + esc(fb.etiqueta) + '</div>';
-        e.dias.forEach((d) => {
-          const f = d.franjas[j] || { esperados: [], camiones: 0 }, fd = fecha(d.dia);
-          const carga = f.camiones ? plural(f.camiones, 'camión', 'camiones') + (f.capacidad ? ' de ' + f.capacidad : '') + (f.llena ? ' · llena' : '') : '';
-          h += '<div class="cel' + (d.dia === hoy ? ' hoy' : '') + (d.dia === hoy && f.actual ? ' actual' : '') + (f.camiones ? '' : ' vacia') + '">' +
-            '<span class="dlab">' + DIAC[fd.getDay()] + ' ' + fd.getDate() + '<br>' + esc(f.etiqueta || fb.etiqueta) + '</span>' +
-            (carga ? '<span class="carga' + (f.llena ? ' llena' : '') + '">' + carga + '</span>' : '') + f.esperados.map((x) => chipTV(x, d)).join('') + '</div>';
-        });
-      });
-    });
-    h += '</div>';
-    const ley = '<div class="tvley"><span><i style="background:#94a3b8"></i>esperado</span><span><i style="background:#15803d"></i>llegó</span><span><i style="background:#2563eb"></i>en atención</span>' +
-      '<span><i style="background:#dc2626"></i>no vino</span><span><span class="tvpill habitual">habitual</span> por costumbre</span><span><span class="tvpill por_oc">por OC</span> una vez, en su día más probable, con su rango</span>' +
-      '<span><span class="tvpill sin_cita">sin cita</span> llegó sin estar previsto</span></div>';
-    const lun = fecha(TV.lunes), vie = new Date(lun); vie.setDate(lun.getDate() + 4);
-    return '<section class="caja"><div class="cab"><div><h3>Agenda de recepción · semana del ' + lun.getDate() + '-' + MES[lun.getMonth()] + ' al ' + vie.getDate() + '-' + MES[vie.getMonth()] + '</h3>' +
-      '<div class="linea">La misma lista que la TV del almacén: allá, hoy y en vivo; aquí, la semana. Mismas franjas, colores y palabras. Toca un proveedor para ver por qué se espera.</div></div>' +
-      '<span class="der">Copia del WMS de las ' + esc(TV.ahora) + '</span></div>' + kp + h + ley +
-      '<p class="nota">Quién se espera sale de los parámetros de la TV (del ' + diaMes(TV.citas_json) + '): la costumbre de cada proveedor y el plazo de sus OC. «Por OC» sale una sola vez, en su día más probable, ' +
-      'con el rango en que puede llegar: si llega dentro del rango cuenta como cita, y «no vino» sale una sola vez, cuando el rango se acaba. La TV no cambia: allá sale «probable hoy» cada día del rango. «Llegó» sale hoy de Logística del WMS; con el servicio encendido, del QR de la puerta.</p>' +
-      tope + '</section>';
-  }
+/* ───────── Recepción y conteos: la agenda de la semana con la lista de la TV ───────── */
+const PILL = { en_camino: 'en camino', acordada: 'cita', por_oc: 'por OC', habitual: 'habitual', sin_cita: 'sin cita' };
+const YA = { llego: 1, en_atencion: 1, atendido: 1, salio: 1 };
+function hm(h) { if (h === null || h === undefined) return ''; let H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H += 1; M = 0; } return (H < 10 ? '0' : '') + H + ':' + (M < 10 ? '0' : '') + M; }
+function diaC(t) { const f = fecha(t); return DIAC[f.getDay()].toLowerCase() + ' ' + f.getDate(); }
+function diaL(t) { const f = fecha(t); return DIAC[f.getDay()].toLowerCase() + ' ' + f.getDate() + '-' + MES[f.getMonth()]; }
+function pistaTV(e) {
+if (e.estado === 'llego') return { t: 'llegó ' + esc(e.hora_llegada), c: 'verde' };
+if (e.estado === 'en_atencion') return { t: '● en atención', c: '' };
+if (e.estado === 'salio') return { t: '✓ salió', c: '' };
+if (e.estado === 'atendido') return { t: '✓ atendido', c: '' };
+if (e.estado === 'no_vino') return { t: e.rango_hasta ? 'no vino · atrasada' : 'no vino', c: 'rojo' };
+if (e.rango_desde) return { t: 'de ' + diaC(e.rango_desde) + ' a ' + diaC(e.rango_hasta), c: '' };
+const hora = e.hora_p25 != null && e.hora_p75 != null ? hm(e.hora_p25) + '–' + hm(e.hora_p75) : (e.hora != null ? '~' + hm(e.hora) : '');
+return { t: hora || 'esperado', c: '' };
+}
+function chipTV(e, d) {
+CHIP.push({ e: e, dia: d.nombre });
+const p = pistaTV(e), dot = e.estado === 'esperado' && e.origen === 'en_camino' ? 'en_camino' : e.estado;
+return '<button type="button" class="tvchip" data-gm="chip" data-k="' + (CHIP.length - 1) + '"><span class="dot ' + esc(dot) + '"></span><span class="nom">' + prov(e.proveedor) + '</span>' +
+'<span class="sub"><span class="h ' + p.c + '">' + p.t + '</span><span class="tvpill ' + esc(e.origen) + '">' + esc(PILL[e.origen] || e.origen) + '</span></span></button>';
+}
+function kpiTV(clase, et, n, det) { return '<div class="k ' + clase + '"><div class="et">' + et + '</div><div class="n">' + n + '</div><div class="det">' + det + '</div></div>'; }
+function agendaTV() {
+const TV = D.agenda_tv;
+const tope = '<p class="vacio" style="margin:0 0 4px">La asignación de conteos llega la semana que viene, con M2.</p>';
+if (!TV || !TV.edificios || !Object.keys(TV.edificios).length) {
+return '<section class="caja"><h3>Agenda de recepción</h3><p class="vacio" style="margin-top:10px">La agenda de recepción no llegó en esta revisión del cierre. Vuelve a mirar en 30 minutos.</p>' + tope + '</section>';
+}
+const todas = ['101', '202', '203'].filter((x) => TV.edificios[x]);
+const lista = N().fija ? todas.filter((x) => x === R.edificio) : (E.suc === 'todos' ? todas : todas.filter((x) => x === E.suc));
+if (!lista.length) return '<section class="caja"><h3>Agenda de recepción</h3><p class="vacio" style="margin-top:10px">Sin agenda para esta sucursal.</p></section>';
+const hoy = TV.hoy, dias = TV.edificios[lista[0]].dias.map((d) => d.dia);
+const k = { cita: 0, pact: 0, prob: 0, lleg: 0, llegCita: 0, sin: 0, llenas: 0, novino: 0, quien: {}, ocya: 0, ocab: 0 };
+CHIP = [];
+lista.forEach((ed) => {
+TV.edificios[ed].dias.forEach((d) => {
+d.franjas.forEach((f) => {
+if (f.llena) k.llenas++;
+f.esperados.forEach((e) => {
+if (e.estado === 'no_vino') { k.novino++; k.quien[e.proveedor] = 1; }
+if (d.dia !== hoy) return;
+if (e.origen === 'sin_cita') k.sin++;
+else { k.cita++; if (e.origen === 'acordada') k.pact++; else if (e.origen === 'habitual' || e.origen === 'por_oc') k.prob++; if (YA[e.estado]) k.llegCita++; }
+if (YA[e.estado]) k.lleg++;
+});
+});
+if (d.dia === hoy) { k.ocya += d.oc_ya_deberian || 0; k.ocab += d.oc_abiertas || 0; }
+});
+});
+const kp = '<div class="tvk">' +
+kpiTV('morado', 'Con cita hoy', k.cita, plural(k.pact, 'pactada', 'pactadas') + ' · ' + plural(k.prob, 'probable', 'probables')) +
+kpiTV('verde', 'Llegaron hoy', k.lleg, k.lleg ? k.llegCita + ' con cita · ' + k.sin + ' sin cita' : 'nadie todavía') +
+kpiTV('rojo', 'Sin cita hoy', k.sin, k.sin ? 'no estaban previstos' : 'ninguno') +
+kpiTV('cian', 'Ya deberían estar', k.ocya, 'de ' + plural(k.ocab, 'OC abierta', 'OC abiertas') + ' hoy') +
+kpiTV('rojo semana', 'No vinieron', k.novino, 'esta semana · ' + plural(Object.keys(k.quien).length, 'proveedor', 'proveedores')) +
+kpiTV('ambar semana', 'Franjas llenas', k.llenas, 'esta semana') + '</div>' +
+'<p class="tvvivo">En atención, en espera y en camino salen del QR de la puerta: aparecen aquí cuando el servicio de turnos esté encendido.</p>';
+let h = '<div class="tvag" style="grid-template-columns:104px repeat(' + dias.length + ', minmax(0, 1fr))"><div class="th"></div>' +
+dias.map((d) => { const f = fecha(d); return '<div class="th' + (d === hoy ? ' hoy' : '') + '">' + DIAC[f.getDay()] + ' ' + f.getDate() + (d === hoy ? ' · hoy' : '') + '</div>'; }).join('');
+lista.forEach((ed) => {
+const e = TV.edificios[ed], base = e.dias[0].franjas, porFranja = e.duracion ? Math.max(1, Math.floor(120 / e.duracion)) * e.muelles : null;
+h += '<div class="sucr"><b>Suc. ' + nomEd(ed) + '</b>' + esc(e.apertura) + '–' + esc(e.cierre) + ' · ' + plural(e.muelles, 'muelle', 'muelles') +
+(porFranja ? ' · una descarga dura ~' + e.duracion + ' min: ' + plural(porFranja, 'camión', 'camiones') + ' por franja' : '') + '</div>';
+base.forEach((fb, j) => {
+if (fb.hasta === null && !e.dias.some((d) => d.franjas[j] && d.franjas[j].camiones > 0)) return;
+h += '<div class="fr">' + esc(fb.etiqueta) + '</div>';
+e.dias.forEach((d) => {
+const f = d.franjas[j] || { esperados: [], camiones: 0 }, fd = fecha(d.dia);
+const carga = f.camiones ? plural(f.camiones, 'camión', 'camiones') + (f.capacidad ? ' de ' + f.capacidad : '') + (f.llena ? ' · llena' : '') : '';
+h += '<div class="cel' + (d.dia === hoy ? ' hoy' : '') + (d.dia === hoy && f.actual ? ' actual' : '') + (f.camiones ? '' : ' vacia') + '">' +
+'<span class="dlab">' + DIAC[fd.getDay()] + ' ' + fd.getDate() + '<br>' + esc(f.etiqueta || fb.etiqueta) + '</span>' +
+(carga ? '<span class="carga' + (f.llena ? ' llena' : '') + '">' + carga + '</span>' : '') + f.esperados.map((x) => chipTV(x, d)).join('') + '</div>';
+});
+});
+});
+h += '</div>';
+const ley = '<div class="tvley"><span><i style="background:#94a3b8"></i>esperado</span><span><i style="background:#15803d"></i>llegó</span><span><i style="background:#2563eb"></i>en atención</span>' +
+'<span><i style="background:#dc2626"></i>no vino</span><span><span class="tvpill habitual">habitual</span> por costumbre</span><span><span class="tvpill por_oc">por OC</span> una vez, en su día más probable, con su rango</span>' +
+'<span><span class="tvpill sin_cita">sin cita</span> llegó sin estar previsto</span></div>';
+const lun = fecha(TV.lunes), vie = new Date(lun); vie.setDate(lun.getDate() + 4);
+return '<section class="caja"><div class="cab"><div><h3>Agenda de recepción · semana del ' + lun.getDate() + '-' + MES[lun.getMonth()] + ' al ' + vie.getDate() + '-' + MES[vie.getMonth()] + '</h3>' +
+'<div class="linea">La misma lista que la TV del almacén: allá, hoy y en vivo; aquí, la semana. Mismas franjas, colores y palabras. Toca un proveedor para ver por qué se espera.</div></div>' +
+'<span class="der">Copia del WMS de las ' + esc(TV.ahora) + '</span></div>' + kp + h + ley +
+'<p class="nota">Quién se espera sale de los parámetros de la TV (del ' + diaMes(TV.citas_json) + '): la costumbre de cada proveedor y el plazo de sus OC. «Por OC» sale una sola vez, en su día más probable, ' +
+'con el rango en que puede llegar: si llega dentro del rango cuenta como cita, y «no vino» sale una sola vez, cuando el rango se acaba. La TV no cambia: allá sale «probable hoy» cada día del rango. «Llegó» sale hoy de Logística del WMS; con el servicio encendido, del QR de la puerta.</p>' +
+tope + '</section>';
+}
 
-  /* ───────── Las ventanas ───────── */
-  function abrir(h) {
-    const v = document.getElementById('gm-velo');
-    if (!v) return;
-    v.innerHTML = '<div class="velo" data-gm="cerrar"><div class="ventana">' + h + '</div></div>';
-  }
-  function ventanaInd(k) {
-    const i = IND[k], ms = meses(), ult = ms[ms.length - 1], n = N();
-    const conSerie = !!(i.campo && ms.length);
-    const filas = (n.fija ? [R.edificio, 'todos'] : eds().concat(['todos'])).map((g) => {
-      const v = valor(k, g), e = estado(k, v), s = serie(k, g), u = s ? s[s.length - 1] : null;
-      return '<tr><td>' + (g === 'todos' ? (n.fija ? 'Todas' : 'Todas') : 'Suc. ' + nomEd(g)) + '</td><td class="num">' + fmt(k, v) + '</td>' +
-        (conSerie ? '<td class="num">' + (u && u.v !== null ? fmt(k, u.v) + '<small>' + (i.campo === 'con_recuento' ? u.c + ' conteos' : u.n + ' líneas') + '</small>' : '—') + '</td>' : '') +
-        '<td><span class="est ' + e + '">' + ICONO[e] + '<span class="txt"> ' + TEXTO[e] + '</span></span></td>' + (conSerie ? '<td class="tend">' + (s ? linea(s, 120, 34) : '') + '</td>' : '') + '</tr>';
-    }).join('');
-    let h = '<div class="tope"><div><h2>' + i.nom + '</h2><div class="linea">' + i.metaTxt + (i.campo || i.lb ? ' · 12 meses al ' + esc(alDe()) : ' · ahora mismo') + '</div></div><button type="button" class="cerrar" data-gm="cerrar">×</button></div>';
-    h += '<section class="caja"><div class="linea" style="margin:0 0 8px">' + (n.montos ? i.def : i.def.replace(' y de RD$500 o menos', ', y en valor dentro del límite')) + '</div><b>Si está fuera:</b> ' + i.dec + ' <span class="pas gris" style="font-size:12px">borrador</span></section>';
-    h += '<section class="caja"><h3 style="margin-bottom:10px">Por sucursal</h3><table><thead><tr><th>Sucursal</th><th>' + (i.campo || i.lb ? '12 meses' : 'Ahora') + '</th>' +
-      (conSerie ? '<th>' + MES[+ult.slice(5) - 1] + ' ' + ult.slice(0, 4) + '</th>' : '') + '<th>Estado</th>' + (conSerie ? '<th class="tend"></th>' : '') + '</tr></thead><tbody>' + filas + '</tbody></table></section>';
-    const lb = D.linea_base, sens = D.sensibles || [];
-    if (k === 'merma' && !n.montos && sens.length) {
-      h += '<section class="caja"><h3>Artículos sensibles</h3><div class="linea" style="margin-bottom:8px">Los 20 que más explican el faltante en 12 meses. Se recalculan cada mes y son el filtro de la bandeja.</div><div class="lista">' +
-        sens.map((s) => '<div><b>' + prod(s.nombre) + '</b><span class="num">' + s.lineas + ' líneas</span></div>').join('') + '</div></section>';
-    }
-    if (k === 'merma' && n.montos) {
-      const lm = lb.meses || [];
-      if (lm.length) {
-        const mx = Math.max.apply(null, lm.map((m) => Math.abs(m.rd))) || 1;
-        h += '<section class="caja"><h3 style="margin-bottom:12px">Ajuste neto por mes</h3><div class="barras">' + lm.map((m) =>
-          '<div title="' + MES[+m.mes.slice(5) - 1] + ': ' + (m.rd < 0 ? '−' : '+') + rd(m.rd) + '"><i class="' + (m.rd >= 0 ? 'pos' : '') + '" style="height:' + Math.max(2, Math.round(100 * Math.abs(m.rd) / mx)) + '%"></i><small>' + MES[+m.mes.slice(5) - 1] + '</small></div>').join('') + '</div></section>';
-      }
-      if (sens.length) {
-        h += '<section class="caja"><h3>Artículos sensibles</h3><div class="linea" style="margin-bottom:8px">Los 20 que más explican el faltante en dinero en 12 meses. Se recalculan cada mes y son el filtro de la bandeja.</div><div class="lista">' +
-          sens.map((s) => '<div><b>' + prod(s.nombre) + '</b><span class="num">' + s.lineas + ' líneas · −' + rd(s.rd) + '</span></div>').join('') + '</div></section>';
-      }
-    }
-    if (k === 'exactitud' || k === 'tolerancia' || k === 'recuento') {
-      h += '<section class="caja"><h3 style="margin-bottom:8px">Los que más se repiten</h3><div class="lista">' + (lb.repiten || []).slice(0, 8).map((f) => '<div><b>' + prod(f.articulo) + '</b><span class="num">' + f.veces + ' veces</span></div>').join('') + '</div></section>';
-      h += '<section class="caja"><h3 style="margin-bottom:8px">Señales en los datos</h3><div class="lista">' + (lb.senales || []).map((s) => '<div><b style="font-weight:400">' + esc(s.texto) + '</b><span class="num">' + (s.lineas ? n0(s.lineas) + ' líneas' : '') + '</span></div>').join('') + '</div></section>';
-    }
-    if (k === 'criticos' || k === 'vencidos') {
-      const l = delDia().filter((c) => c.vencido && (k === 'vencidos' || c.critico)).sort(urgencia);
-      h += '<section class="caja"><h3 style="margin-bottom:8px">' + (k === 'criticos' ? 'Los críticos vencidos' : 'Tus casos vencidos') + '</h3><div class="lista">' + (l.map((c) =>
-        '<div><b>' + codigo(c) + ' · ' + esc(c.que) + (n.fija ? '' : ' · Suc. ' + suc(c.edificio)) + '</b><span class="num">' + (n.montos ? montoCaso(c) : vence(c)) + '</span></div>').join('') || '<div><span>Ninguno.</span></div>') + '</div></section>';
-    }
-    abrir(h);
-  }
-  function ventanaCaso(c) {
-    if (!c) return;
-    let h = '<div class="tope"><div><h2>' + esc(c.que) + '</h2><div class="linea">' + codigo(c) + ' · regla ' + esc(c.regla) + ' · ' + esc(c.tipo) + '</div></div><button type="button" class="cerrar" data-gm="cerrar">×</button></div>';
-    const dl = [['Estado', estadoCaso(c)], ['Origen', origen(c)], ['Documento', esc(c.ref) || '—'], ['Producto', prod(c.producto) || '—'], ['Diferencia', c.dif === null || c.dif === undefined ? '—' : String(c.dif)]]
-      .concat(N().montos ? [['Monto', montoCaso(c)]] : [])
-      .concat([['Sucursal', nomEd(c.edificio)], ['Responsable', esc(c.area) + ' · nivel ' + esc(c.nivel_actual)], ['Vence', vence(c)], ['Se detectó', diaMes(c.detectado) + ' a las ' + hora24(c.detectado)]]);
-    h += '<section class="caja"><dl>' + dl.map((x) => '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>').join('') + '</dl>' +
-      '<p class="vacio" style="margin:14px 0 0">Responder, pedir la firma y abrir el expediente desde aquí llegan con M2.</p></section>';
-    abrir(h);
-  }
-  function verChip(i) {
-    const c = CHIP[i]; if (!c) return;
-    const e = c.e, p = pistaTV(e), filas = [];
-    const tipo = { en_camino: 'Avisó «voy de camino»', acordada: 'Cita pactada', habitual: 'Probable por costumbre', por_oc: 'Probable por el plazo de su OC', sin_cita: 'Llegó sin cita' }[e.origen] || e.origen;
-    filas.push(['Estado', e.estado === 'esperado' ? 'esperado' : p.t]);
-    if (e.origen === 'habitual') filas.push(['Costumbre', (e.frecuencia ? 'viene el ' + Math.round(e.frecuencia * 100) + ' % de los ' + esc(c.dia) : 'suele venir este día') + (e.hora_p25 != null ? ' · entre ' + hm(e.hora_p25) + ' y ' + hm(e.hora_p75) : '')]);
-    if (e.origen === 'por_oc') filas.push(['Por qué ese día', 'la OC ' + esc(e.orden) + (e.dias != null ? ' tiene ' + e.dias + ' días' : '') + (e.plazo != null ? ' y este proveedor suele tardar ' + Math.round(e.plazo) + ' días' : '')]);
-    if (e.probable) filas.push(['Día más probable', diaL(e.probable) + (e.hora != null ? ' · ~' + hm(e.hora) : '')]);
-    if (e.rango_desde) filas.push(['Puede llegar', 'del ' + diaL(e.rango_desde) + ' al ' + diaL(e.rango_hasta) + (e.estado === 'no_vino' ? ' · ya pasó: atrasada' : '')]);
-    if (e.fuera_de_franja) filas.push(['Ojo', 'llegó fuera de su franja']);
-    abrir('<div class="tope"><div><h2>' + prov(e.proveedor) + '</h2><div class="linea">' + esc(tipo) + '</div></div><button type="button" class="cerrar" data-gm="cerrar">×</button></div>' +
-      '<section class="caja"><dl class="tvdet">' + filas.map((f) => '<dt>' + f[0] + '</dt><dd>' + f[1] + '</dd>').join('') + '</dl>' +
-      '<p class="nota">Es la misma ventana que abre la TV al tocar un nombre.</p></section>');
-  }
+/* ───────── Ajustes cerrados sin firma (04/12/2026: solo para mirar) ───────── */
+function ajustesTV() {
+const A = D.ajustes, tit = '<h3>Ajustes cerrados sin firma · últimos ' + ((A && A.dias) || 30) + ' días</h3>';
+const sub = '<div class="linea">Así se aprobarían con las reglas nuevas. Aprobar y recontar llegan con M2.</div>';
+if (!A || !Array.isArray(A.filas)) return '<section class="caja">' + tit + sub + '<p class="vacio" style="margin-top:10px">No llegaron en esta revisión del cierre. Vuelve a mirar en 30 minutos.</p></section>';
+const l = A.filas.filter((f) => N().fija ? f.edificio === R.edificio : (E.suc === 'todos' || f.edificio === E.suc)), m = N().montos;
+const ver = E.aj ? l : l.slice(0, 8), nom = (f) => prod(f.nombre) || esc(f.art);
+const filas = ver.map((f) => {
+const e = f.espejo ? A.filas.filter((g) => g.art === f.espejo && g.edificio === f.edificio)[0] : null, s = [];
+if (f.espejo) s.push('<span class="pas lila">Espejo de ' + (e ? nom(e) : esc(f.espejo)) + '</span>');
+if (f.repetido) s.push('<span class="pas ambar">Repetido el mismo día</span>');
+if (f.mismo) s.push('<span class="pas rojo">Recontó quien contó</span>');
+if (!f.recuentos) s.push('<span class="pas gris">Sin recuento</span>');
+const d = Number(f.dif) || 0;
+return '<tr><td><b>' + nom(f) + '</b><small>' + diaMes(f.desde) + ' · contó usuario ' + esc(f.conto) + (f.reconto ? ' · recontó usuario ' + esc(f.reconto) : '') + '</small></td>' +
+'<td>' + suc(f.edificio) + '</td><td class="der num">' + (d > 0 ? '+' : '') + n0dec(d) + ' ' + esc(f.umb) + '</td>' + (m ? '<td class="der num">' + (f.monto < 0 ? '−' : '') + rd(f.monto) + '</td>' : '') +
+'<td>' + (f.firma === 'sucursal' ? 'Enc. de Almacén y Enc. de Sucursal' : 'Enc. de Almacén') + '</td><td>' + (s.join(' ') || '<span class="gris">—</span>') + '</td></tr>';
+}).join('');
+const mas = l.length > 8 ? ' <button type="button" class="enlace" data-gm="ajtodo">' + (E.aj ? 'Ver solo 8' : 'Ver los ' + l.length + ' →') + '</button>' : '';
+return '<section class="caja"><div class="cab"><div>' + tit + sub + '</div><span class="der">' + plural(l.length, 'ajuste', 'ajustes') + (A.copia ? ' · copia del WMS de las ' + esc(hora24(A.copia)) : '') + '</span></div>' +
+'<div class="tabla"><table class="aj"><thead><tr><th>Artículo</th><th>Suc.</th><th class="der">Diferencia</th>' + (m ? '<th class="der">Valor</th>' : '') + '<th>Se aprobaría con</th><th>Señales para revisar</th></tr></thead><tbody>' +
+(filas || '<tr><td colspan="6" class="gris">Ningún ajuste cerró fuera de tolerancia en estos días.</td></tr>') + '</tbody></table></div>' +
+'<p class="nota">Hoy el WMS los cerró sin firma. Con las reglas nuevas: primero el visto bueno del Encargado de Almacén; ' + (m ? 'más de RD$5,000' : 'los de más valor') + ' firma además el Encargado de Sucursal. «Espejo»: el mismo dinero al revés en otro artículo del mismo conteo (¿códigos cruzados?). «Repetido»: la misma diferencia en otro conteo del mismo día (¿contado dos veces?).' + mas + '</p></section>';
+}
+function n0dec(x) { return (Math.round(Math.abs(x) * 1000) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
 
-  /* ───────── Pintar ───────── */
-  function html(r, cabezaAdmin, avisos) {
-    if (!R || R.portada !== r.portada || R.edificio !== r.edificio) E = { suc: 'todos', filtro: 'todos', todo: false, tab: E.tab || 'portada' };
-    R = r; D = r.guia; TAPA = {};
-    if (!N().ses) E.tab = 'portada';
-    if (N().fija) E.suc = R.edificio;
-    else if (E.suc !== 'todos' && eds().indexOf(E.suc) < 0) E.suc = 'todos';
-    SENS = {};
-    (D.sensibles || []).forEach((s) => { SENS[String(s.nombre).trim().toLowerCase()] = 1; });
-    const n = N(), rev = fecha(D.revision.hora);
-    let selector;
-    if (n.fija) {
-      selector = (R.edificios || []).length > 1
-        ? '<select class="sucfija" data-md="edificio" aria-label="Sucursal">' + R.edificios.map((e) => '<option value="' + esc(e.id) + '"' + (e.id === R.edificio ? ' selected' : '') + '>Suc. ' + esc(nomEd(e.id)) + '</option>').join('') + '</select>'
-        : '<span class="sucfija">Suc. ' + esc(nomEd(R.edificio)) + '</span>';
-    } else {
-      selector = '<div class="sucs">' + [['todos', 'Todas']].concat(eds().map((e) => [e, 'Suc. ' + e])).map((x) =>
-        '<button type="button" class="' + (E.suc === x[0] ? 'on' : '') + '" data-gm="suc" data-k="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
-    }
-    const dato = R.dato ? '<span class="datos' + (R.dato.viejo ? ' viejo' : '') + '">Actualizado ' + esc(hora12(R.dato.hora)) + '</span>' : '';
-    let h = '<header class="cabeza"><div class="id"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>' +
-      '<div><h1>Centro de mando</h1><div class="linea">' + DIA[rev.getDay()].charAt(0).toUpperCase() + DIA[rev.getDay()].slice(1) + ' ' + rev.getDate() + '-' + MES[rev.getMonth()] + '-' + rev.getFullYear() +
-      ' · ' + esc(n.nom) + (n.montos ? ' · con montos' : '') + '</div></div></div>' +
-      '<div class="der">' + dato + selector + '</div></header>';
-    h += cabezaAdmin || '';
-    h += avisos || '';
-    if (n.ses) h += '<nav class="tabs"><a href="#" data-gm="tab" data-k="portada" class="' + (E.tab === 'portada' ? 'on' : '') + '">Portada</a><a href="#" data-gm="tab" data-k="recepcion" class="' + (E.tab === 'recepcion' ? 'on' : '') + '">Recepción y conteos</a></nav>';
-    if (E.tab === 'recepcion') h += agendaTV();
-    else {
-      const al = alDe();
-      h += '<section><div class="sec"><h2>Semáforo de indicadores · ' + esc(nomEd(E.suc)) + '</h2><span>' + (D.series ? 'Tendencia de 12 meses al ' + esc(al) : 'Línea base del ' + esc(al) + ' (los 12 meses llegan con la próxima revisión del cierre)') + ' · metas de la dirección</span></div>' +
-        '<div class="semaforo">' + POR_NIVEL[n.n].map(tarjeta).join('') + '</div></section>';
-      if (n.n === '6') h += porSucursal() + lineaRezago() + '<div class="dos">' + esperan() + reglas() + '</div>' + (E.filtro === 'rezago' ? bandeja() : '');
-      else h += bandeja() + lineaRezago() + '<div class="dos">' + agenda() + reglas() + '</div>';
-    }
-    return '<div class="gm"><div class="pagina">' + h + '</div><div id="gm-velo"></div></div>';
-  }
+/* ───────── Las ventanas ───────── */
+function abrir(h) {
+const v = document.getElementById('gm-velo');
+if (!v) return;
+v.innerHTML = '<div class="velo" data-gm="cerrar"><div class="ventana">' + h + '</div></div>';
+}
+function ventanaInd(k) {
+const i = IND[k], ms = meses(), ult = ms[ms.length - 1], n = N();
+const conSerie = !!(i.campo && ms.length);
+const filas = (n.fija ? [R.edificio, 'todos'] : eds().concat(['todos'])).map((g) => {
+const v = valor(k, g), e = estado(k, v), s = serie(k, g), u = s ? s[s.length - 1] : null;
+return '<tr><td>' + (g === 'todos' ? (n.fija ? 'Todas' : 'Todas') : 'Suc. ' + nomEd(g)) + '</td><td class="num">' + fmt(k, v) + '</td>' +
+(conSerie ? '<td class="num">' + (u && u.v !== null ? fmt(k, u.v) + '<small>' + (i.campo === 'con_recuento' ? u.c + ' conteos' : u.n + ' líneas') + '</small>' : '—') + '</td>' : '') +
+'<td><span class="est ' + e + '">' + ICONO[e] + '<span class="txt"> ' + TEXTO[e] + '</span></span></td>' + (conSerie ? '<td class="tend">' + (s ? linea(s, 120, 34) : '') + '</td>' : '') + '</tr>';
+}).join('');
+let h = '<div class="tope"><div><h2>' + i.nom + '</h2><div class="linea">' + i.metaTxt + (i.campo || i.lb ? ' · 12 meses al ' + esc(alDe()) : ' · ahora mismo') + '</div></div><button type="button" class="cerrar" data-gm="cerrar">×</button></div>';
+h += '<section class="caja"><div class="linea" style="margin:0 0 8px">' + (n.montos ? i.def : i.def.replace(' y de RD$500 o menos', ', y en valor dentro del límite')) + '</div><b>Si está fuera:</b> ' + i.dec + ' <span class="pas gris" style="font-size:12px">borrador</span></section>';
+h += '<section class="caja"><h3 style="margin-bottom:10px">Por sucursal</h3><table><thead><tr><th>Sucursal</th><th>' + (i.campo || i.lb ? '12 meses' : 'Ahora') + '</th>' +
+(conSerie ? '<th>' + MES[+ult.slice(5) - 1] + ' ' + ult.slice(0, 4) + '</th>' : '') + '<th>Estado</th>' + (conSerie ? '<th class="tend"></th>' : '') + '</tr></thead><tbody>' + filas + '</tbody></table></section>';
+const lb = D.linea_base, sens = D.sensibles || [];
+if (k === 'merma' && !n.montos && sens.length) {
+h += '<section class="caja"><h3>Artículos sensibles</h3><div class="linea" style="margin-bottom:8px">Los 20 que más explican el faltante en 12 meses. Se recalculan cada mes y son el filtro de la bandeja.</div><div class="lista">' +
+sens.map((s) => '<div><b>' + prod(s.nombre) + '</b><span class="num">' + s.lineas + ' líneas</span></div>').join('') + '</div></section>';
+}
+if (k === 'merma' && n.montos) {
+const lm = lb.meses || [];
+if (lm.length) {
+const mx = Math.max.apply(null, lm.map((m) => Math.abs(m.rd))) || 1;
+h += '<section class="caja"><h3 style="margin-bottom:12px">Ajuste neto por mes</h3><div class="barras">' + lm.map((m) =>
+'<div title="' + MES[+m.mes.slice(5) - 1] + ': ' + (m.rd < 0 ? '−' : '+') + rd(m.rd) + '"><i class="' + (m.rd >= 0 ? 'pos' : '') + '" style="height:' + Math.max(2, Math.round(100 * Math.abs(m.rd) / mx)) + '%"></i><small>' + MES[+m.mes.slice(5) - 1] + '</small></div>').join('') + '</div></section>';
+}
+if (sens.length) {
+h += '<section class="caja"><h3>Artículos sensibles</h3><div class="linea" style="margin-bottom:8px">Los 20 que más explican el faltante en dinero en 12 meses. Se recalculan cada mes y son el filtro de la bandeja.</div><div class="lista">' +
+sens.map((s) => '<div><b>' + prod(s.nombre) + '</b><span class="num">' + s.lineas + ' líneas · −' + rd(s.rd) + '</span></div>').join('') + '</div></section>';
+}
+}
+if (k === 'exactitud' || k === 'tolerancia' || k === 'recuento') {
+h += '<section class="caja"><h3 style="margin-bottom:8px">Los que más se repiten</h3><div class="lista">' + (lb.repiten || []).slice(0, 8).map((f) => '<div><b>' + prod(f.articulo) + '</b><span class="num">' + f.veces + ' veces</span></div>').join('') + '</div></section>';
+h += '<section class="caja"><h3 style="margin-bottom:8px">Señales en los datos</h3><div class="lista">' + (lb.senales || []).map((s) => '<div><b style="font-weight:400">' + esc(s.texto) + '</b><span class="num">' + (s.lineas ? n0(s.lineas) + ' líneas' : '') + '</span></div>').join('') + '</div></section>';
+}
+if (k === 'criticos' || k === 'vencidos') {
+const l = delDia().filter((c) => c.vencido && (k === 'vencidos' || c.critico)).sort(urgencia);
+h += '<section class="caja"><h3 style="margin-bottom:8px">' + (k === 'criticos' ? 'Los críticos vencidos' : 'Tus casos vencidos') + '</h3><div class="lista">' + (l.map((c) =>
+'<div><b>' + codigo(c) + ' · ' + esc(c.que) + (n.fija ? '' : ' · Suc. ' + suc(c.edificio)) + '</b><span class="num">' + (n.montos ? montoCaso(c) : vence(c)) + '</span></div>').join('') || '<div><span>Ninguno.</span></div>') + '</div></section>';
+}
+abrir(h);
+}
+function ventanaCaso(c) {
+if (!c) return;
+let h = '<div class="tope"><div><h2>' + esc(c.que) + '</h2><div class="linea">' + codigo(c) + ' · regla ' + esc(c.regla) + ' · ' + esc(c.tipo) + '</div></div><button type="button" class="cerrar" data-gm="cerrar">×</button></div>';
+const dl = [['Estado', estadoCaso(c)], ['Origen', origen(c)], ['Documento', esc(c.ref) || '—'], ['Producto', prod(c.producto) || '—'], ['Diferencia', c.dif === null || c.dif === undefined ? '—' : String(c.dif)]]
+.concat(N().montos ? [['Monto', montoCaso(c)]] : [])
+.concat([['Sucursal', nomEd(c.edificio)], ['Responsable', esc(c.area) + ' · nivel ' + esc(c.nivel_actual)], ['Vence', vence(c)], ['Se detectó', diaMes(c.detectado) + ' a las ' + hora24(c.detectado)]]);
+h += '<section class="caja"><dl>' + dl.map((x) => '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>').join('') + '</dl>' +
+'<p class="vacio" style="margin:14px 0 0">Responder, pedir la firma y abrir el expediente desde aquí llegan con M2.</p></section>';
+abrir(h);
+}
+function verChip(i) {
+const c = CHIP[i]; if (!c) return;
+const e = c.e, p = pistaTV(e), filas = [];
+const tipo = { en_camino: 'Avisó «voy de camino»', acordada: 'Cita pactada', habitual: 'Probable por costumbre', por_oc: 'Probable por el plazo de su OC', sin_cita: 'Llegó sin cita' }[e.origen] || e.origen;
+filas.push(['Estado', e.estado === 'esperado' ? 'esperado' : p.t]);
+if (e.origen === 'habitual') filas.push(['Costumbre', (e.frecuencia ? 'viene el ' + Math.round(e.frecuencia * 100) + ' % de los ' + esc(c.dia) : 'suele venir este día') + (e.hora_p25 != null ? ' · entre ' + hm(e.hora_p25) + ' y ' + hm(e.hora_p75) : '')]);
+if (e.origen === 'por_oc') filas.push(['Por qué ese día', 'la OC ' + esc(e.orden) + (e.dias != null ? ' tiene ' + e.dias + ' días' : '') + (e.plazo != null ? ' y este proveedor suele tardar ' + Math.round(e.plazo) + ' días' : '')]);
+if (e.probable) filas.push(['Día más probable', diaL(e.probable) + (e.hora != null ? ' · ~' + hm(e.hora) : '')]);
+if (e.rango_desde) filas.push(['Puede llegar', 'del ' + diaL(e.rango_desde) + ' al ' + diaL(e.rango_hasta) + (e.estado === 'no_vino' ? ' · ya pasó: atrasada' : '')]);
+if (e.fuera_de_franja) filas.push(['Ojo', 'llegó fuera de su franja']);
+abrir('<div class="tope"><div><h2>' + prov(e.proveedor) + '</h2><div class="linea">' + esc(tipo) + '</div></div><button type="button" class="cerrar" data-gm="cerrar">×</button></div>' +
+'<section class="caja"><dl class="tvdet">' + filas.map((f) => '<dt>' + f[0] + '</dt><dd>' + f[1] + '</dd>').join('') + '</dl>' +
+'<p class="nota">Es la misma ventana que abre la TV al tocar un nombre.</p></section>');
+}
 
-  /** Lo que se toca dentro de la portada. Devuelve true si lo atendió (y si hay que volver a pintar, llama a `repintar`). */
-  function tocar(el, repintar) {
-    const a = el.getAttribute('data-gm'), k = el.getAttribute('data-k');
-    if (!a || !D) return false;
-    if (a === 'suc') { E.suc = k; E.todo = false; repintar(); }
-    else if (a === 'filtro') { E.filtro = (k === 'rezago' && E.filtro === 'rezago') ? 'todos' : k; E.todo = false; repintar(); }
-    else if (a === 'todo') { E.todo = !E.todo; repintar(); }
-    else if (a === 'tab') { E.tab = k; repintar(); }
-    else if (a === 'ind') ventanaInd(k);
-    else if (a === 'caso') ventanaCaso(VISTOS[Number(k)]);
-    else if (a === 'chip') verChip(Number(k));
-    else if (a === 'cerrar') { const v = document.getElementById('gm-velo'); if (v) v.innerHTML = ''; }
-    return true;
-  }
+/* ───────── Pintar ───────── */
+function html(r, cabezaAdmin, avisos) {
+if (!R || R.portada !== r.portada || R.edificio !== r.edificio) E = { suc: 'todos', filtro: 'todos', todo: false, tab: E.tab || 'portada', aj: false };
+R = r; D = r.guia; TAPA = {};
+if (!N().ses) E.tab = 'portada';
+if (N().fija) E.suc = R.edificio;
+else if (E.suc !== 'todos' && eds().indexOf(E.suc) < 0) E.suc = 'todos';
+SENS = {};
+(D.sensibles || []).forEach((s) => { SENS[String(s.nombre).trim().toLowerCase()] = 1; });
+const n = N(), rev = fecha(D.revision.hora);
+let selector;
+if (n.fija) {
+selector = (R.edificios || []).length > 1
+? '<select class="sucfija" data-md="edificio" aria-label="Sucursal">' + R.edificios.map((e) => '<option value="' + esc(e.id) + '"' + (e.id === R.edificio ? ' selected' : '') + '>Suc. ' + esc(nomEd(e.id)) + '</option>').join('') + '</select>'
+: '<span class="sucfija">Suc. ' + esc(nomEd(R.edificio)) + '</span>';
+} else {
+selector = '<div class="sucs">' + [['todos', 'Todas']].concat(eds().map((e) => [e, 'Suc. ' + e])).map((x) =>
+'<button type="button" class="' + (E.suc === x[0] ? 'on' : '') + '" data-gm="suc" data-k="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+}
+// Fuera de horario (04/12/2026): «Actualizado vie 6:10 p. m.»: el día, si el dato no es de hoy.
+const dd = fecha(R.dato && R.dato.hora), hoyD = new Date(), dia = isNaN(dd) || dd.toDateString() === hoyD.toDateString() ? '' : DIAC[dd.getDay()].toLowerCase() + ' ' + (hoyD - dd > 6 * 864e5 ? diaMes(R.dato.hora) + ' ' : '');
+const dato = R.dato ? '<span class="datos' + (R.dato.viejo ? ' viejo' : '') + '">Actualizado ' + dia + esc(hora12(R.dato.hora)) + '</span>' : '';
+let h = '<header class="cabeza"><div class="id"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>' +
+'<div><h1>Centro de mando</h1><div class="linea">' + DIA[rev.getDay()].charAt(0).toUpperCase() + DIA[rev.getDay()].slice(1) + ' ' + rev.getDate() + '-' + MES[rev.getMonth()] + '-' + rev.getFullYear() +
+' · ' + esc(n.nom) + (n.montos ? ' · con montos' : '') + '</div></div></div>' +
+'<div class="der">' + dato + selector + '</div></header>';
+h += cabezaAdmin || '';
+h += avisos || '';
+if (n.ses) h += '<nav class="tabs"><a href="#" data-gm="tab" data-k="portada" class="' + (E.tab === 'portada' ? 'on' : '') + '">Portada</a><a href="#" data-gm="tab" data-k="recepcion" class="' + (E.tab === 'recepcion' ? 'on' : '') + '">Recepción y conteos</a></nav>';
+if (E.tab === 'recepcion') h += agendaTV() + ajustesTV();
+else {
+const al = alDe();
+h += '<section><div class="sec"><h2>Semáforo de indicadores · ' + esc(nomEd(E.suc)) + '</h2><span>' + (D.series ? 'Tendencia de 12 meses al ' + esc(al) : 'Línea base del ' + esc(al) + ' (los 12 meses llegan con la próxima revisión del cierre)') + ' · metas de la dirección</span></div>' +
+'<div class="semaforo">' + POR_NIVEL[n.n].map(tarjeta).join('') + '</div></section>';
+if (n.n === '6') h += porSucursal() + lineaRezago() + '<div class="dos">' + esperan() + reglas() + '</div>' + (E.filtro === 'rezago' ? bandeja() : '');
+else h += bandeja() + lineaRezago() + '<div class="dos">' + agenda() + reglas() + '</div>';
+}
+return '<div class="gm"><div class="pagina">' + h + '</div><div id="gm-velo"></div></div>';
+}
 
-  function limpiar() { R = null; D = null; E = { suc: 'todos', filtro: 'todos', todo: false, tab: 'portada' }; VISTOS = []; CHIP = []; }
+/** Lo que se toca dentro de la portada. Devuelve true si lo atendió (y si hay que volver a pintar, llama a `repintar`). */
+function tocar(el, repintar) {
+const a = el.getAttribute('data-gm'), k = el.getAttribute('data-k');
+if (!a || !D) return false;
+if (a === 'suc') { E.suc = k; E.todo = false; repintar(); }
+else if (a === 'filtro') { E.filtro = (k === 'rezago' && E.filtro === 'rezago') ? 'todos' : k; E.todo = false; repintar(); }
+else if (a === 'todo') { E.todo = !E.todo; repintar(); }
+else if (a === 'tab') { E.tab = k; repintar(); }
+else if (a === 'ajtodo') { E.aj = !E.aj; repintar(); }
+else if (a === 'ind') ventanaInd(k);
+else if (a === 'caso') ventanaCaso(VISTOS[Number(k)]);
+else if (a === 'chip') verChip(Number(k));
+else if (a === 'cerrar') { const v = document.getElementById('gm-velo'); if (v) v.innerHTML = ''; }
+return true;
+}
 
-  /* Para las fotos y las pruebas: abrir una ventana como si se hubiera tocado. */
-  function abrirInd(k) { if (D && IND[k]) ventanaInd(k); }
-  function abrirCaso(i) { if (D) ventanaCaso(VISTOS[i]); }
-  function abrirChip(i) { if (D) verChip(i); }
+function limpiar() { R = null; D = null; E = { suc: 'todos', filtro: 'todos', todo: false, tab: 'portada', aj: false }; VISTOS = []; CHIP = []; }
 
-  return { html: html, tocar: tocar, limpiar: limpiar, abrirInd: abrirInd, abrirCaso: abrirCaso, abrirChip: abrirChip, ES: (p) => !!NIVELES[p] };
+/* Para las fotos y las pruebas: abrir una ventana como si se hubiera tocado. */
+function abrirInd(k) { if (D && IND[k]) ventanaInd(k); }
+function abrirCaso(i) { if (D) ventanaCaso(VISTOS[i]); }
+function abrirChip(i) { if (D) verChip(i); }
+
+return { html: html, tocar: tocar, limpiar: limpiar, abrirInd: abrirInd, abrirCaso: abrirCaso, abrirChip: abrirChip, ES: (p) => !!NIVELES[p] };
 })();
 </script>

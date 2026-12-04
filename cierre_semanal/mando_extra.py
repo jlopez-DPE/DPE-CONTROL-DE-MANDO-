@@ -284,6 +284,93 @@ def agenda_tv(cur, filas_logistica, copia, ahora):
             "citas_json": str(param.get("generado") or "")[:10], "edificios": salida}
 
 
+# ── Ajustes cerrados sin firma (04/12/2026) ─────────────────────────────────
+# Dirección, 04/12/2026: «La tabla de ajustes, solo para mirar … El título: «Ajustes cerrados sin firma · últimos 30 días».
+# No «Ajustes por aprobar»: ya están cerrados y no esperan nada.» Hoy el WMS no tiene paso de aprobación: la diferencia se
+# cierra «Cerrado con Ajuste» sin firma. Es la cuenta de la maqueta (rediseno/armar_recepcion.py, ajustes()), con la misma
+# copia del WMS: los ajustes de los últimos 30 días que cerraron fuera de tolerancia, cómo se aprobarían con D4 y sus señales.
+# El valor va en «monto»: el WMS se lo quita al nivel 3 por el nombre.
+
+AJUSTES_DIAS = 30
+TOL_PCT, TOL_UN, TOL_RD = 0.02, 0.5, 500.0          # se acepta hasta 2 % del stock (o media unidad) y RD$500
+FIRMA_RD = 5000.0                                   # más de RD$5,000 firma además el Encargado de Sucursal (D4, 30/11)
+
+
+def _num(v):
+    try:
+        x = float(str(v).replace(",", "").strip())
+        return x if x == x and abs(x) != float("inf") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _tareas_conteo(w):
+    T = {}
+    for r in w["WMS_Conteos_Header"]:
+        cid = txt(r.get("ConteoID"))
+        if not cid:
+            continue
+        T[cid] = {"id": cid, "estado": txt(r.get("Estado")), "edif": EDIF.get(txt(r.get("AlmacenID")), "sin"), "padre": txt(r.get("ConteoPadreID")),
+                  "usuario": txt(r.get("UsuarioAsignado")), "creado": momento(r.get("FechaCreacion")), "lineas": [], "hijos": []}
+    for t in T.values():
+        if t["padre"] in T:
+            T[t["padre"]]["hijos"].append(t["id"])
+    for r in w["WMS_Conteos_Detalle"]:
+        t = T.get(txt(r.get("ConteoID")))
+        if not t:
+            continue
+        stock, dif, costo = _num(r.get("Stock_Snapshot")), _num(r.get("Diferencia")), _num(r.get("Costo_Snapshot")) or 0.0
+        if stock is None or dif is None:
+            continue
+        val = dif * costo
+        if abs(dif) > 1e6 or abs(val) > 1e7:            # las líneas imposibles (errores de digitación) no entran
+            continue
+        t["lineas"].append({"art": txt(r.get("ArticuloID")), "nombre": txt(r.get("Descripcion")), "umb": txt(r.get("UMB_Principal")).lower(),
+                            "dif": dif, "val": val, "dentro": abs(dif) <= max(TOL_PCT * abs(stock), TOL_UN) and abs(val) <= TOL_RD})
+    return T
+
+
+def _cadena(T, t):
+    """Las tareas de la cadena, de la primera (la que contó) a esta."""
+    out, x, vistos = [], t, set()
+    while x and x["id"] not in vistos:
+        vistos.add(x["id"])
+        out.append(x)
+        x = T.get(x["padre"])
+    return list(reversed(out))
+
+
+def ajustes(w, copia, hoy):
+    """{copia, dias, filas: [...]}: una fila por artículo fuera de tolerancia de cada conteo «Cerrado con Ajuste» de los
+    últimos AJUSTES_DIAS días (la última tarea de su cadena). Usuarios por número."""
+    T = _tareas_conteo(w)
+    filas = []
+    for t in T.values():
+        if t["estado"] != "Cerrado con Ajuste" or t["hijos"] or not t["creado"] or t["creado"].date() < hoy - dt.timedelta(days=AJUSTES_DIAS):
+            continue
+        cad = _cadena(T, t)
+        conto, recontaron = cad[0]["usuario"], [x["usuario"] for x in cad[1:]]
+        for l in t["lineas"]:
+            if l["dentro"]:
+                continue
+            filas.append({"id": t["id"] + "|" + l["art"], "conteo": t["id"], "art": l["art"], "nombre": l["nombre"], "umb": l["umb"],
+                          "edificio": t["edif"], "dif": round(l["dif"], 3), "monto": round(l["val"]),
+                          "conto": conto, "reconto": recontaron[-1] if recontaron else "", "recuentos": len(recontaron),
+                          "mismo": bool(recontaron) and recontaron[-1] == conto,
+                          "firma": "sucursal" if abs(l["val"]) > FIRMA_RD else "almacen",
+                          "desde": t["creado"].strftime("%Y-%m-%d %H:%M")})
+    # Dos señales para quien revisa: el espejo (mismo conteo, otro artículo, el mismo dinero al revés: ¿códigos cruzados?) y
+    # el repetido (mismo artículo y misma diferencia en otro conteo del mismo día: ¿contado dos veces?).
+    for f in filas:
+        e = next((g for g in filas if g is not f and g["conteo"] == f["conteo"] and g["art"] != f["art"] and f["monto"] * g["monto"] < 0
+                  and abs(f["monto"] + g["monto"]) <= 0.1 * abs(f["monto"])), None)
+        f["espejo"] = e["art"] if e else ""
+        f["repetido"] = next((g["conteo"] for g in filas if g is not f and g["conteo"] != f["conteo"] and g["art"] == f["art"]
+                              and g["edificio"] == f["edificio"] and abs(g["dif"] - f["dif"]) < 1e-6 and g["desde"][:10] == f["desde"][:10]), "")
+    filas.sort(key=lambda f: (-abs(f["monto"]), f["id"]))
+    return {"copia": copia or None, "dias": AJUSTES_DIAS, "filas": filas}
+
+
 # ── Todo junto ──────────────────────────────────────────────────────────────
 
 def armar(cur, casos, ahora, llave_sql, series_ruta=None):
@@ -291,7 +378,7 @@ def armar(cur, casos, ahora, llave_sql, series_ruta=None):
     Pone el código corto en cada caso (en el lugar) y devuelve lo de más: {series, sensibles, agenda_hoy, agenda_tv,
     extra_notas}. Lo que falla queda en None, con su nota; nunca lanza.
     """
-    out = {"series": None, "sensibles": None, "agenda_hoy": None, "agenda_tv": None, "extra_notas": {}}
+    out = {"series": None, "sensibles": None, "agenda_hoy": None, "agenda_tv": None, "ajustes": None, "extra_notas": {}}
     t0 = time.time()
 
     def nota(parte, e):
@@ -309,7 +396,7 @@ def armar(cur, casos, ahora, llave_sql, series_ruta=None):
         nota("series", e)
     w, copia = None, ""
     try:
-        w, copia = copia_wms(("WMS_Conteos_Header", "WMS_Logistica_Historial"))
+        w, copia = copia_wms(("WMS_Conteos_Header", "WMS_Conteos_Detalle", "WMS_Logistica_Historial"))
     except Exception as e:      # noqa: BLE001
         nota("copia_wms", e)
     if w is not None:
@@ -317,6 +404,10 @@ def armar(cur, casos, ahora, llave_sql, series_ruta=None):
             out["agenda_hoy"] = agenda_hoy(w, copia)
         except Exception as e:  # noqa: BLE001
             nota("agenda_hoy", e)
+        try:
+            out["ajustes"] = ajustes(w, copia, ahora.date())
+        except Exception as e:  # noqa: BLE001
+            nota("ajustes", e)
         try:
             out["agenda_tv"] = agenda_tv(cur, w["WMS_Logistica_Historial"], copia, ahora)
         except Exception as e:  # noqa: BLE001

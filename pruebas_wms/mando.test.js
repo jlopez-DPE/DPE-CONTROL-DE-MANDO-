@@ -251,9 +251,15 @@ function extrasGuia(largo) {
     sensibles: [{ codigo: 'A1', nombre: 'PRODUCTO SENSIBLE', rd: -4004.5, lineas: 4 }],
     agenda_hoy: { copia: '2026-11-25 06:00', abiertas: [{ edificio: '203', tipo: 'Recuento', tareas: 2, desde: '2026-11-24' }, { edificio: '202', tipo: 'Cíclico', tareas: 1, desde: '2026-11-25' }] },
     agenda_tv: { hoy: '2026-11-25', lunes: '2026-11-23', ahora: '2026-11-25 10:50', copia_wms: '2026-11-25 10:40', citas_json: '2026-11-05', edificios: { '101': tv('101'), '202': tv('202'), '203': tv('203') } },
+    ajustes: { copia: '2026-11-25 10:40', dias: 30, filas: AJUSTES_GUIA },
   };
 }
-const DINERO_GUIA = [-9001.5, -1001.5, -2002.5, -3003.5, -4004.5, 9001.5, 4004.5];
+/** Los ajustes cerrados sin firma (la 146, 04/12/2026), como los arma mando_extra.ajustes(). */
+const aj = (id, edificio, monto, firma, mas) => Object.assign({ id: 'CNT-' + id + '|A' + id, conteo: 'CNT-' + id, art: 'A' + id, nombre: 'PRODUCTO AJUSTADO ' + id, umb: 'unidad',
+  edificio, dif: -2, monto, conto: '30', reconto: '', recuentos: 0, mismo: false, firma, desde: '2026-11-20 09:00', espejo: '', repetido: '' }, mas || {});
+const AJUSTES_GUIA = [aj(1, '202', -7707.5, 'sucursal'), aj(2, '202', -606.5, 'almacen'), aj(3, '203', -808.5, 'almacen', { reconto: '30', recuentos: 1, mismo: true }),
+  aj(4, '101', 909.5, 'almacen')];
+const DINERO_GUIA = [-9001.5, -1001.5, -2002.5, -3003.5, -4004.5, 9001.5, 4004.5, -7707.5, -606.5, -808.5, 909.5];
 function wmsGuia(largo) {
   const w = wms({ cargado: false });
   const casos = CASOS.map((c, i) => Object.assign({}, c, { codigo: 'CAS-' + String(i + 1).padStart(4, '0') }));
@@ -349,6 +355,69 @@ test('mandoGuia queda armada con cada carga (en trozos si es grande) y a cada qu
   w.hoja.v.find((f) => String(f[0]) === '30')[5] = false;
   w.gas.ctx._sesionInvalidar_();
   assert.throws(() => w.gas.ctx.mandoGuia('t30'), SIN_SESION_GUIA);
+});
+
+// ── La 146 (04/12/2026): los ajustes cerrados sin firma y el aviso con la próxima vuelta del cierre ────────────────────
+
+test('ajustes cerrados sin firma: cada quien los de su sucursal; el nivel 3 sin el valor; la Sucursal, los que llevarían su firma', () => {
+  const w = wmsGuia();
+  const ids = (r) => r.guia.ajustes.filas.map((f) => f.id).sort();
+  const e = w.guia('t30');
+  assert.deepStrictEqual([e.guia.ajustes.dias, e.guia.ajustes.copia, ids(e)], [30, '2026-11-25 10:40', ['CNT-3|A3']], 'el Encargado del 203: solo los del 203');
+  assert.ok(e.guia.ajustes.filas.every((f) => !('monto' in f)) && e.guia.ajustes.filas[0].mismo === true, 'sin el valor, con sus señales');
+  sinDinero(e, 'la guía del nivel 3 con los ajustes');
+  const s = w.guia('t50');
+  assert.deepStrictEqual(ids(s), ['CNT-1|A1'], 'el Encargado de Sucursal del 202: solo los que llevarían su firma');
+  assert.strictEqual(s.guia.ajustes.filas[0].monto, -7707.5, 'con su valor');
+  const c = w.guia('t40');
+  assert.deepStrictEqual(ids(c), ['CNT-1|A1', 'CNT-2|A2', 'CNT-3|A3', 'CNT-4|A4'], 'el Coordinador: todos');
+  assert.deepStrictEqual(ids(w.guia('t41')), ['CNT-1|A1', 'CNT-2|A2', 'CNT-3|A3'], 'el Coordinador de dos almacenes: los suyos');
+  assert.strictEqual(w.guia('t60').guia.ajustes, null, 'la Directiva no tiene «Recepción y conteos»');
+  assert.strictEqual(wms().c('mandoGuia', 't40').guia.ajustes, null, 'con el formato 2, no hay ajustes');
+});
+
+test('el aviso de dato viejo sale solo si ya pasó la próxima vuelta que publicó el cierre, con su margen', () => {
+  const margen = 40 * MIN;
+  const conProxima = (proxMs) => {
+    const w = wms({ cargado: false });
+    const a = archivo(T0 - 10 * MIN);
+    a.revision.proxima = 'la que toque';
+    a.revision.proxima_ms = proxMs;
+    w.dejar(a);
+    assert.strictEqual(w.cargar().ok, true);
+    return w;
+  };
+  // Un pulso a las 10:50 que dice «la próxima, a las 11:20»: a las 11:59 (69 minutos) todavía no es viejo; a las 12:01, sí.
+  const w = conProxima(T0 + 20 * MIN);
+  assert.strictEqual(w.estado().proxima_ms, T0 + 20 * MIN, 'el WMS guarda la próxima vuelta');
+  w.ahora = T0 + 20 * MIN + margen - MIN;
+  assert.deepStrictEqual([w.portada('t30').dato.viejo, w.c('mandoGuia', 't40').dato.viejo], [false, false], 'antes de la próxima vuelta más el margen: sin aviso, aunque pase de una hora');
+  w.ahora = T0 + 20 * MIN + margen + MIN;
+  assert.deepStrictEqual([w.portada('t30').dato.viejo, w.c('mandoGuia', 't40').dato.viejo], [true, true], 'pasada la próxima vuelta y el margen: avisa (faltó una vuelta)');
+  // El reporte del viernes a las 6:10 p. m. dice «la próxima, el lunes a las 7:30»: el sábado entero no avisa.
+  const vie = Date.parse('2026-12-04T22:10:00Z'), lun = Date.parse('2026-12-07T11:30:00Z');
+  const w2 = wms({ cargado: false });
+  const a2 = archivo(vie);
+  a2.revision.proxima_ms = lun;
+  w2.ahora = vie + 5 * MIN;
+  w2.dejar(a2);
+  assert.strictEqual(w2.cargar().ok, true);
+  // la sesión dura 6 horas: entre un día y otro se vuelve a entrar
+  const entrar = () => w2.gas.ctx.CacheService.getScriptCache().put('wms_tok_t40', JSON.stringify({ id: '40', verMoneda: true, verIA: false, almacenes: [] }), 21600);
+  for (const h of [Date.parse('2026-12-05T14:00:00Z'), Date.parse('2026-12-06T23:00:00Z'), lun + 30 * MIN]) {
+    w2.ahora = h;
+    entrar();
+    assert.strictEqual(w2.portada('t40').dato.viejo, false, 'fuera de horario no avisa: ' + new Date(h).toISOString());
+  }
+  w2.ahora = lun + margen + MIN;
+  entrar();
+  assert.strictEqual(w2.portada('t40').dato.viejo, true, 'el lunes, si la vuelta de las 7:30 no llegó, avisa');
+  // Un cierre que no dice su próxima vuelta: la regla de antes (más de una hora).
+  const w3 = wms();
+  w3.ahora = T0 + 49 * MIN;
+  assert.strictEqual(w3.portada('t30').dato.viejo, false);
+  w3.ahora = T0 + 51 * MIN;
+  assert.strictEqual(w3.portada('t30').dato.viejo, true, 'sin la próxima vuelta, avisa con más de una hora');
 });
 
 test('sin carpeta o sin archivo no se cae: lo anota', () => {

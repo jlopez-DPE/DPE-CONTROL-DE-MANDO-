@@ -169,7 +169,7 @@ const MIRAR = `(function () {
       prueba(p.clave + ': entra directo y ve la portada nueva', m.visible && m.guia && !m.vieja && m.h1 === 'Centro de mando', JSON.stringify([m.visible, m.guia, m.vieja, m.h1]));
       prueba(p.clave + ': una sola llamada (mandoGuia), sin pedir la de antes', m.nGuia === 1 && m.nPortada === 0, JSON.stringify([m.nGuia, m.nPortada]));
       prueba(p.clave + ': sin «Ver como» ni «Mantenimiento»', m.vercomo.length === 0 && !/Mantenimiento|Admin · solo lectura/.test(m.texto));
-      prueba(p.clave + ': dice de qué hora es el dato y no avisa de dato viejo', /Actualizado \d{1,2}:\d{2} [ap]\. m\./.test(m.texto) && !/no ha publicado desde entonces/.test(m.texto) && !m.datosViejo);
+      prueba(p.clave + ': dice de qué hora es el dato y no avisa de dato viejo', /Actualizado (?:(?:dom|lun|mar|mié|jue|vie|sáb) )?(?:\d{1,2}-[a-z]{3} )?\d{1,2}:\d{2} [ap]\. m\./.test(m.texto) && !/no ha publicado desde entonces/.test(m.texto) && !m.datosViejo);
       prueba(p.clave + ': ningún botón que escriba (eso llega con M2)', !m.botones.some((b) => ESCRIBE.test(b)), JSON.stringify(m.botones.filter((b) => ESCRIBE.test(b))));
       prueba(p.clave + ': el semáforo de indicadores' + (f3 ? ', con la tendencia de 12 meses' : ', con la línea base'), /Semáforo de indicadores/.test(m.texto) &&
         (f3 ? /Tendencia de 12 meses al \d{2}\/\d{2}\/\d{4}/.test(m.texto) : /Línea base del/.test(m.texto)));
@@ -203,8 +203,18 @@ const MIRAR = `(function () {
         await espera(250);
         m = await mirar();
         prueba(p.clave + ': «Recepción y conteos» ' + (f3 ? 'enseña la agenda de la semana con la lista de la TV' : 'dice que la agenda no llegó en esta revisión'),
-          (f3 ? /Agenda de recepción/.test(m.texto) && !/no llegó en esta revisión/.test(m.texto) : /no llegó en esta revisión/.test(m.texto)) && /llegan la semana que viene, con M2/.test(m.texto),
+          (f3 ? /Agenda de recepción/.test(m.texto) && !/no llegó en esta revisión/.test(m.texto) : /no llegó en esta revisión/.test(m.texto)) && /La asignación de conteos llega la semana que viene, con M2/.test(m.texto),
           m.texto.substring(0, 120).replace(/\s+/g, ' '));
+        // La 146 (04/12/2026): los ajustes cerrados sin firma, solo para mirar, con el título y las palabras de la dirección.
+        const conAjustes = !!(datos.ajustes && Array.isArray(datos.ajustes.filas));
+        prueba(p.clave + ': ' + (conAjustes ? '«Ajustes cerrados sin firma · últimos 30 días», con «Señales para revisar», sin botones que escriban' : 'dice que los ajustes no llegaron en esta revisión'),
+          /Ajustes cerrados sin firma · últimos 30 días/.test(m.texto) && /Así se aprobarían con las reglas nuevas\. Aprobar y recontar llegan con M2\./.test(m.texto) && !/Ajustes por aprobar/.test(m.texto) &&
+          (conAjustes ? /Señales para revisar/.test(m.texto) : /No llegaron en esta revisión/.test(m.texto)) && !m.botones.some((b) => ESCRIBE.test(b)), m.botones.filter((b) => ESCRIBE.test(b)).join(','));
+        if (conAjustes && p.portada === 'sucursal') {
+          const ed = p.almacenes.split(',')[0];
+          const suyos = datos.ajustes.filas.filter((f) => f.edificio === ed && f.firma === 'sucursal').length;
+          prueba(p.clave + ': solo los ajustes de la ' + ed + ' que llevarían su firma (' + suyos + ')', new RegExp('\\b' + suyos + ' ajustes?\\b').test(m.texto) && !/Ningún ajuste/.test(m.texto) === suyos > 0);
+        }
         prueba(p.clave + ': en la agenda tampoco se desplaza de lado', m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
         if (p.portada === 'encargado') prueba('n3: en la agenda, ni un RD$', !DINERO.test(m.texto));
         if (f3 && await clic('#mando-cuerpo [data-gm="chip"]')) {

@@ -259,6 +259,7 @@ with B.conexion(autocommit=False) as con:
 
 # ── 5 ─────────────────────────────────────────────────────────────────────────
 codigo_sic = 0
+DESDE_CATALOGO = dt.date(2025, 10, 28)
 if "--sin-sic" in sys.argv:
     print("\n-- 5. Contra el SIC de verdad: no se corre (--sin-sic) --")
 else:
@@ -267,7 +268,10 @@ else:
         casos, anuladas_n = {}, {}
         lenta = 0.0
         for emp, base_erp in AN.EMPRESAS:
-            filas, medido = AN.leer_empresa(base_erp, dt.date.today() - dt.timedelta(days=AN.DIAS))
+            # Los casos de abajo se catalogaron el 02/12/2026, con la ventana de 400 días desde el 28/10/2025. El 04/12 uno
+            # (factura del 29/10/2025) salió de la ventana de la consulta y la prueba falló: el cierre lo sigue teniendo
+            # abierto (eso lo prueba la parte 4), pero esta consulta ya no lo ve. Aquí se lee desde esa fecha fija.
+            filas, medido = AN.leer_empresa(base_erp, min(dt.date.today() - dt.timedelta(days=AN.DIAS), DESDE_CATALOGO))
             lenta = max([lenta] + [s for _, s in medido.values()])
             anuladas_n[emp] = medido["anuladas"][0]
             for f in filas:
