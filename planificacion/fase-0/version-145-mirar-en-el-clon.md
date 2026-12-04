@@ -10,10 +10,13 @@
 - Si la portada nueva fallara, sale sola la de antes: el Centro de mando nunca queda en blanco.
 
 **Lo que ya se probó solo:** la orden de antes de subir (16 pasos, con las cuatro portadas en el navegador, a lo ancho
-y en teléfono) y, dentro del clon, las pruebas S y E (todo bien, 03/12 a las 8:37 p. m.). F y G corren esta noche. Eso
+y en teléfono) y, dentro del clon, las cuatro pruebas: S y E a las 8:37 p. m.; F y G a las 8:48 p. m. Todo bien. Eso
 no hay que repetirlo.
 
 **Publicada:** en la V40 del clon el 03/12 a las 8:37 p. m.
+
+**Cuándo:** el viernes **entre las 7:30 a. m. y las 6 p. m.** De noche el cierre no corre, y la franja amarilla del paso 1
+sale aunque todo esté bien (pregunta 1 del informe del 03/12 por la noche).
 
 **Antes de empezar:** recarga el clon con **Ctrl + Shift + R** y entra como **Admin**.
 
