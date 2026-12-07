@@ -721,6 +721,33 @@ escribe la respuesta en la fila y el paso de cada caso en `WMS_Alertas`. Detalle
 11. Una vuelta de M2 que falla no deja nada a medias, y el Centro de mando se publica igual, diciéndolo.
 12. El valor congelado viaja como «monto»: a los niveles 1 a 3 no les llega.
 
+## Bloque 2, junto y con su prueba sola (07/12/2026)
+
+- **Junto:** la rama del buzón se juntó con lo de la 144 a la 146 (`d51b115`) y `login-wms` quedó ahí.
+- **La capa:** `sql/15_m2.sql` se aplicó en la base el 07/12 a las 9:16 a. m., entre dos pulsos: esquema `m2` con
+  `m2.accion`, `m2.caso` y `m2.evento`.
+- **La prueba de 5 minutos es la autoprueba M** (con visto bueno de la dirección el 07/12: «dale, haz la autoprueba M»).
+  Corre sola en el clon, con PRB1, y es ligera: corre también de día.
+  - **Ida:**
+    - Sin sesión, o sin portada, la puerta no deja pasar.
+    - Una acción que no existe, un recuento sin a quién, un caso que no está en la revisión y un caso de otro almacén
+      no entran y no dejan nada.
+    - Un recuento de PRB1 a PRB2 deja una fila en `WMS_Mando_Buzon`. Lleva el usuario de la sesión y no el que manda la
+      página, y solo el dato que lleva un recuento. Deja también su fila en `WMS_Auditoria`.
+    - `mando_buzon.json` sale con origen «prueba».
+  - **Vuelta:** se ve en la corrida siguiente de la M, después de una vuelta del cierre. Para pedirla:
+    `node pruebas_wms/autoprueba.js pedir M`.
+    - PRB1 no es dueño de ningún caso, así que el cierre tiene que rechazar su pedido y escribir el porqué en la fila.
+    - Si lo aceptara, es MAL. Si una revisión cargada 15 minutos después de la acción no la contestó, también es MAL.
+    - Mientras no se ve una respuesta con el código nuevo, la M deja un «sin dato». Con «sin dato» en código que
+      cambió no se publica.
+  - **Lo que no prueba:** que el cierre rechace el recuento pedido a quien contó la línea. Para eso habría que entrar
+    como el dueño de un caso, que es una persona, y la autoprueba solo entra como PRB1 a PRB3. Eso lo prueba esta PC
+    (`cierre_semanal/banco_m2_buzon.py`).
+  - **Para pasar la puerta,** PRB1 lleva nivel 3 solo en su sesión de prueba, que dura 2 minutos. La hoja de usuarios
+    no se toca.
+  - **Como mucho 3 acciones de la M esperan respuesta.** Con la PC apagada no se acumulan filas.
+
 ## Bloque 2, lo que falta: propuesta (02/12/2026, 6:30 p. m.; sin programar)
 
 Dos piezas que el plan pone en el bloque 2 y no están hechas. Las dos piden decisiones.

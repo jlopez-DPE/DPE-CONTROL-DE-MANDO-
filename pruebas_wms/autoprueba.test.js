@@ -645,10 +645,10 @@ test('con código nuevo (un sello distinto) corre todas las pruebas una vez; con
   assert.strictEqual(w.vuelta(), 'Probado.');
   let res = w.resultados();
   const porPrueba = (l) => l.slice().sort((a, b) => a.r.prueba.localeCompare(b.r.prueba));      // en Drive quedan por nombre de archivo: la corrida es la misma
-  assert.deepStrictEqual(porPrueba(res).map((x) => [x.r.prueba, x.r.sello, x.r.pedido, x.r.mal]), [['E', 'subida-1', '', 0], ['F', 'subida-1', '', 0], ['G', 'subida-1', '', 0], ['S', 'subida-1', '', 0]], res.map((x) => lineas(x.r)).join('\n'));
+  assert.deepStrictEqual(porPrueba(res).map((x) => [x.r.prueba, x.r.sello, x.r.pedido, x.r.mal]), [['E', 'subida-1', '', 0], ['F', 'subida-1', '', 0], ['G', 'subida-1', '', 0], ['M', 'subida-1', '', 0], ['S', 'subida-1', '', 0]], res.map((x) => lineas(x.r)).join('\n'));
   assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, 'subida-1');
   assert.strictEqual(w.vuelta(), 'Nada que probar.');
-  assert.strictEqual(w.resultados().length, 4);
+  assert.strictEqual(w.resultados().length, 5);
   // Un pedido, con el mismo código: corre lo pedido y no cambia el sello probado.
   w.gas.adelantar(2 * 60 * 1000);
   w.pedir('otra-vez', ['F', 'F', 'NO-EXISTE']);
@@ -659,7 +659,7 @@ test('con código nuevo (un sello distinto) corre todas las pruebas una vez; con
   w.gas.adelantar(2 * 60 * 1000);
   w.gas.correr("WMS_SELLO = 'subida-2'");
   w.vuelta();
-  assert.deepStrictEqual(porPrueba(w.resultados().filter((x) => x.r.sello === 'subida-2')).map((x) => x.r.prueba), ['E', 'F', 'G', 'S']);
+  assert.deepStrictEqual(porPrueba(w.resultados().filter((x) => x.r.sello === 'subida-2')).map((x) => x.r.prueba), ['E', 'F', 'G', 'M', 'S']);
 });
 
 test('una prueba larga deja la que sigue para la otra vuelta; y si otra vuelta sigue corriendo, esta no entra', () => {
@@ -670,17 +670,19 @@ test('una prueba larga deja la que sigue para la otra vuelta; y si otra vuelta s
   const hechas = () => w.resultados().map((x) => x.r.prueba).sort().join('');
   w.vuelta();
   assert.strictEqual(hechas(), 'S');
-  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).cola.map((c) => c.pendientes), [['E', 'F', 'G']]);
+  assert.deepStrictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).cola.map((c) => c.pendientes), [['E', 'M', 'F', 'G']]);
   w.gas.cache.set('autoprueba_corriendo', '1');
   assert.strictEqual(w.vuelta(), 'Otra vuelta sigue corriendo.');
   w.gas.cache.delete('autoprueba_corriendo');
   w.vuelta();
   assert.strictEqual(hechas(), 'ES');
   w.vuelta();
-  assert.strictEqual(hechas(), 'EFS');
+  assert.strictEqual(hechas(), 'EMS');
+  w.vuelta();
+  assert.strictEqual(hechas(), 'EFMS');
   assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, '', 'falta una: este código todavía no quedó probado');
   w.vuelta();
-  assert.strictEqual(hechas(), 'EFGS');
+  assert.strictEqual(hechas(), 'EFGMS');
   assert.strictEqual(JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO')).ultimo, 'subida-1');
 });
 
@@ -733,22 +735,22 @@ test('en horas de trabajo, lo pesado contra el SIC espera: una subida prueba S y
   w.deDia = true;
   w.gas.correr("WMS_SELLO = 'subida-de-dia'");
   assert.strictEqual(w.vuelta(), 'Probado.');
-  assert.strictEqual(hechas(), 'ES', 'las dos que no piden reportes pesados');
+  assert.strictEqual(hechas(), 'EMS', 'las tres que no piden reportes pesados');
   assert.strictEqual(alSic, 0, 'ni un reporte pedido al SIC');
   let e = JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO'));
   assert.deepStrictEqual([e.ultimo, e.visto, e.cola.map((c) => c.pendientes)], ['', 'subida-de-dia', [['F', 'G']]], 'ese código todavía no quedó probado entero');
   // Las vueltas siguientes, de día: nada que correr, y no vuelven a empezar la corrida.
   w.gas.escrituras.length = 0;
   for (let i = 0; i < 3; i++) assert.strictEqual(w.vuelta(), 'Lo pesado espera a que pasen las horas de trabajo.');
-  assert.deepStrictEqual([hechas(), alSic, w.gas.escrituras.length], ['ES', 0, 0]);
+  assert.deepStrictEqual([hechas(), alSic, w.gas.escrituras.length], ['EMS', 0, 0]);
   // Pasan las 7 p. m.
   w.deDia = false;
   assert.strictEqual(w.vuelta(), 'Probado.');
-  assert.strictEqual(hechas(), 'EFGS');
+  assert.strictEqual(hechas(), 'EFGMS');
   e = JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO'));
   assert.deepStrictEqual([e.ultimo, e.cola], ['subida-de-dia', []]);
   assert.ok(alSic > 0);
-  assert.deepStrictEqual(w.resultados().map((x) => x.r.mal), [0, 0, 0, 0]);
+  assert.deepStrictEqual(w.resultados().map((x) => x.r.mal), [0, 0, 0, 0, 0]);
 });
 
 test('una subida nueva mientras lo pesado esperaba: se prueba el código nuevo y lo que esperaba del anterior se deja', () => {
@@ -761,7 +763,7 @@ test('una subida nueva mientras lo pesado esperaba: se prueba el código nuevo y
   w.vuelta();
   const e = JSON.parse(w.gas.props.get('AUTOPRUEBA_ESTADO'));
   assert.deepStrictEqual([e.visto, e.cola.map((c) => [c.sello, c.pendientes])], ['subida-2', [['subida-2', ['F', 'G']]]]);
-  assert.deepStrictEqual(w.resultados().map((x) => [x.r.prueba, x.r.sello]).sort(), [['E', 'subida-1'], ['E', 'subida-2'], ['S', 'subida-1'], ['S', 'subida-2']]);
+  assert.deepStrictEqual(w.resultados().map((x) => [x.r.prueba, x.r.sello]).sort(), [['E', 'subida-1'], ['E', 'subida-2'], ['M', 'subida-1'], ['M', 'subida-2'], ['S', 'subida-1'], ['S', 'subida-2']]);
   w.deDia = false;
   w.gas.adelantar(2 * 60 * 1000);
   w.vuelta();
@@ -1000,4 +1002,115 @@ test('el menú del libro ofrece la autoprueba solo donde está su archivo', () =
   assert.ok(armar(SERVIDOR).includes('autopruebaMenu'));
   const sin = armar(SERVIDOR.filter((a) => a !== 'Autoprueba_Clon.js'));          // el sello (WMS_Sello.js) sí viaja: lo lee «Mantenimiento»
   assert.ok(!sin.includes('autopruebaMenu') && sin.includes('menuRelojMando') && sin.includes('prepararClon'));
+});
+
+// ── M · el buzón del Centro de mando (M2, bloque 2; 07/12/2026) ──────────────────────────────────────────────────────
+
+/** Lo que la M necesita del Centro de mando: la carpeta y la última revisión cargada (WMS_Alertas), con casos de dos edificios. */
+function conMando(w, opc) {
+  opc = opc || {};
+  w.mando = w.raiz.createFolder('centro_mando');
+  const cols = Array.from(w.c.MANDO_COL_CASOS);
+  const caso = (id, edificio, almacen, m2, espera) => {
+    const f = cols.map(() => '');
+    f[0] = id; f[1] = 'R12'; f[4] = edificio; f[5] = almacen; f[20] = espera || ''; f[26] = m2 || '';
+    return f;
+  };
+  const filas = opc.sinCasos101 ? [caso('c203-a', '203', 203)]
+    : [caso('c101-recuento', '101', 101, 'en_recuento'), caso('c101-espera', '101', 101, '', 'Política de compras'), caso('c101-abierto', '101', 102), caso('c203-a', '203', 203)];
+  w.gas.hoja('WMS_Alertas', [cols].concat(filas));
+  w.revision = (ms) => w.gas.props.set('MANDO_ESTADO', JSON.stringify({ hora_ms: ms }));
+  w.buzon = () => { const h = w.gas.hojas.get('WMS_Mando_Buzon'); return h ? h.v.slice(1).map((f) => Array.from(f).map(String)) : []; };
+  w.archivoBuzon = () => { const f = w.mando.archivos().find((x) => x.getName() === 'mando_buzon.json' && !x.isTrashed()); return f ? JSON.parse(f.getBlob().getDataAsString()) : null; };
+  w.esperan = () => JSON.parse(w.gas.props.get('AUTOPRUEBA_M_ACCIONES') || '[]');
+  w.responde = (id, estado, motivo) => w.c._mandoBuzonRespuestas_({ origen: 'prueba', acciones: [{ id, estado, motivo, decidida: '2026-12-07 10:00' }] });
+  let n = 0;
+  w.correrM = () => { w.gas.adelantar(60 * 1000); w.pedir('m' + (++n), ['M']); w.vuelta(); return w.resultados().filter((x) => x.r.prueba === 'M').pop().r; };
+  return w;
+}
+
+test('M · la ida: lo rechazado no deja nada; el recuento de PRB1 deja su fila, su auditoría y sale hacia el cierre de la capa de prueba', () => {
+  const w = conMando(clon());
+  w.instalar();
+  const usuarios = JSON.stringify(w.gas.hojas.get('WMS_Usuarios').v);
+  const r = w.correrM();
+  assert.deepStrictEqual([r.mal, r.sin_dato], [0, 1], lineas(r));
+  assert.match(lineas(r), /OK {3}sin sesión, la puerta del buzón dice que la sesión venció/);
+  assert.match(lineas(r), /OK {3}PRB1 tal como está en la hoja \(nivel 0\) no tiene portada/);
+  assert.match(lineas(r), /OK {3}un caso de otro almacén \(el 203\) no entra/);
+  assert.match(lineas(r), /OK {3}nada de lo rechazado dejó fila en el buzón/);
+  assert.match(lineas(r), /s\/d {2}la respuesta del cierre a esta acción se ve en la próxima corrida de la M/);
+  // Una sola fila: la de PRB1, en el caso abierto del 101 (ni el que ya está en recuento ni el que espera política).
+  const b = w.buzon();
+  assert.deepStrictEqual(b.map((f) => f.slice(2, 6).concat(f.slice(6).filter(Boolean))), [['PRB1', 'c101-abierto', 'recontar', '{"persona":"PRB2"}']]);
+  const aud = w.auditoria().filter((f) => f[2] === 'mando_accion');
+  assert.deepStrictEqual(aud.map((f) => [String(f[1]), String(f[7]), String(f[9])]), [['PRB1', b[0][0], 'c101-abierto']]);
+  const a = w.archivoBuzon();
+  assert.deepStrictEqual([a.origen, a.filas.map((f) => [f.id, f.usuario, f.caso, f.accion, f.datos])], ['prueba', [[b[0][0], 'PRB1', 'c101-abierto', 'recontar', { persona: 'PRB2' }]]]);
+  assert.deepStrictEqual(w.esperan().map((x) => x.id), [b[0][0]], 'queda esperando la respuesta del cierre');
+  assert.strictEqual(JSON.stringify(w.gas.hojas.get('WMS_Usuarios').v), usuarios, 'la hoja de usuarios no se toca: el nivel 3 vive solo en la sesión');
+  assert.deepStrictEqual(w.sesiones(), [], 'y la sesión de prueba se borró');
+  assert.doesNotMatch(JSON.stringify(w.resultados()), UUID, 'ni un token en Drive');
+});
+
+test('M · la vuelta: el rechazo del cierre es OK; sin una revisión nueva, «sin dato»; una revisión que ya la vio y sin respuesta, MAL; aceptarla, MAL', () => {
+  const w = conMando(clon());
+  w.instalar();
+  w.correrM();
+  const [id1] = w.esperan().map((x) => x.id);
+  // Todavía no pasa una vuelta del cierre: espera, y manda otra.
+  let r = w.correrM();
+  assert.deepStrictEqual([r.mal, r.sin_dato], [0, 2], lineas(r));
+  assert.match(lineas(r), /s\/d {2}vuelta: la acción de .* espera la próxima vuelta del cierre/);
+  const [, id2] = w.esperan().map((x) => x.id);
+  // El cierre pasa (20 minutos después) y contesta las dos: rechazadas. La vuelta queda probada: ningún «sin dato».
+  w.gas.adelantar(20 * 60 * 1000);
+  w.revision(w.gas.reloj());
+  w.responde(id1, 'rechazada', 'Esta acción la hace el dueño del caso, no tú.');
+  w.responde(id2, 'rechazada', 'Esta acción la hace el dueño del caso, no tú.');
+  r = w.correrM();
+  assert.deepStrictEqual([r.bien > 0, r.mal, r.sin_dato], [true, 0, 0], lineas(r));
+  assert.strictEqual((lineas(r).match(/OK {3}vuelta: el cierre rechazó el recuento que PRB1 pidió/g) || []).length, 2);
+  const [id3] = w.esperan().map((x) => x.id);
+  assert.ok(id3 && id3 !== id1 && id3 !== id2, 'las contestadas ya no esperan; la nueva, sí');
+  // Si el cierre la ACEPTARA (PRB1 no es dueño de nada), es MAL.
+  w.responde(id3, 'aceptada', '');
+  r = w.correrM();
+  assert.match(lineas(r), /MAL {2}vuelta: el cierre ACEPTÓ el recuento que pidió PRB1/);
+  // Una revisión que empezó más de 15 minutos después de la acción, y la acción sin respuesta: MAL (y sigue esperando).
+  const [id4] = w.esperan().map((x) => x.id);
+  w.gas.adelantar(16 * 60 * 1000);
+  w.revision(w.gas.reloj());
+  r = w.correrM();
+  assert.match(lineas(r), /MAL {2}vuelta: el clon ya cargó la revisión de .* y la acción de .* sigue sin respuesta/);
+  assert.ok(w.esperan().some((x) => x.id === id4));
+});
+
+test('M · con la PC apagada no se acumulan filas: con 3 esperando no manda otra; y sin un caso del 101 no manda nada', () => {
+  let w = conMando(clon());
+  w.instalar();
+  for (let i = 0; i < 3; i++) w.correrM();
+  assert.strictEqual(w.buzon().length, 3);
+  const r = w.correrM();
+  assert.strictEqual(w.buzon().length, 3, 'la cuarta no se manda');
+  assert.match(lineas(r), /s\/d {2}ya hay 3 acciones de la M esperando al cierre/);
+  assert.strictEqual(r.mal, 0, lineas(r));
+  w = conMando(clon(), { sinCasos101: true });
+  w.instalar();
+  const r2 = w.correrM();
+  assert.match(lineas(r2), /s\/d {2}no hay en la última revisión un caso abierto de los almacenes de PRB1/);
+  assert.deepStrictEqual([w.buzon(), w.esperan(), r2.mal], [[], [], 0]);
+});
+
+test('M · dice MAL cuando la puerta está rota: sin auditoría, guardando lo que la página inventa, o saliendo como «original»', () => {
+  const rota = (romper) => { const w = conMando(clon()); w.instalar(); romper(w); return w.correrM(); };
+  let r = rota((w) => { const real = w.c._auditar_; w.c._auditar_ = (u, a, d) => (a === 'mando_accion' ? 0 : real(u, a, d)); });
+  assert.match(lineas(r), /MAL {2}su fila en WMS_Auditoria/);
+  r = rota((w) => { const real = w.c._mandoAccionValidar_; w.c._mandoAccionValidar_ = (d) => { const v = real(d); if (v.datos) v.datos = d.datos; return v; }; });
+  assert.match(lineas(r), /MAL {2}y solo el dato que lleva un recuento/);
+  r = rota((w) => { w.c._mandoOrigen_ = () => 'original'; });
+  assert.match(lineas(r), /MAL {2}el archivo es de la capa de prueba/);
+  r = rota((w) => { w.c._mandoAccionValidar_ = (d) => ({ caso: String(d.caso || ''), accion: String(d.accion || ''), datos: d.datos || {} }); });
+  assert.match(lineas(r), /MAL {2}una acción que no existe no entra/);
+  assert.match(lineas(r), /MAL {2}nada de lo rechazado dejó fila en el buzón/);
 });

@@ -4,7 +4,8 @@
 // contesta, todo por la carpeta de Drive que esta PC sincroniza (la misma de la copia de cada noche). Nada sale a internet.
 //
 //   node pruebas_wms/autoprueba.js sellar              escribe WMS_Sello.js: con ese sello, la subida se prueba sola
-//   node pruebas_wms/autoprueba.js pedir S E F G       deja un pedido (sin subir código): corre esas pruebas
+//   node pruebas_wms/autoprueba.js pedir S E M F G     deja un pedido (sin subir código): corre esas pruebas
+//   node pruebas_wms/autoprueba.js pedir M             la vuelta del buzón: lo que contestó el cierre (tras una vuelta suya)
 //   node pruebas_wms/autoprueba.js pedir F G --ahora   lo pesado, en horas de trabajo: SOLO con orden de la dirección
 //   node pruebas_wms/autoprueba.js esperar             espera los resultados del sello de WMS_Sello.js
 //   node pruebas_wms/autoprueba.js esperar --pedido X  espera los resultados de ese pedido
@@ -26,7 +27,7 @@ const SELLO = path.join(CLON, 'WMS_Sello.js');
 const SELLO_VIEJO = path.join(CLON, 'Autoprueba_Sello.js');      // hasta el 01/12/2026 el sello era solo de la autoprueba
 // La misma carpeta que lee el cierre (cierre_semanal/cargar.py): la variable WMS_INSTANTANEAS, o la de siempre.
 const CARPETA = path.join(process.env.WMS_INSTANTANEAS || 'G:\\Mi unidad\\WMS instantaneas', 'autoprueba');
-const PRUEBAS = ['S', 'E', 'F', 'G'];    // las que trae Autoprueba_Clon.js (_autopruebaPruebas_), en su orden
+const PRUEBAS = ['S', 'E', 'M', 'F', 'G'];    // las que trae Autoprueba_Clon.js (_autopruebaPruebas_), en su orden
 const PESADAS = ['F', 'G'];              // las que le piden reportes pesados al SIC (AUTOPRUEBA_PESADAS)
 const deDia = () => { const h = new Date().getHours(); return h >= 7 && h < 19; };     // las horas de trabajo que dijo la dirección
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -131,6 +132,6 @@ else if (orden === 'ver') {
   const ultima = r.length ? r[r.length - 1].corrida : '';
   r.filter((x) => x.corrida === ultima).forEach(mostrar);
 } else {
-  console.log('Uso: node pruebas_wms/autoprueba.js sellar | pedir [S E F G] [--ahora] | esperar [--pedido X] [--pruebas E,F] [--minutos N] | ver');
+  console.log('Uso: node pruebas_wms/autoprueba.js sellar | pedir [S E M F G] [--ahora] | esperar [--pedido X] [--pruebas E,F] [--minutos N] | ver');
   process.exit(orden ? 1 : 0);
 }

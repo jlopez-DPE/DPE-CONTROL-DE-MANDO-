@@ -113,8 +113,11 @@ debe(j("A", "AJUSTADO TARDE", 9, 3, True, False) == ("A", "AJUSTE TARDÍO") and 
 with B.conexion() as con:
     cur = con.cursor()
     hoy = dt.date.today().isoformat()
+    # 07/12/2026: desde el 01/11/2025 eran 401 dias y el reporte del WMS no pasa de 400 (CCIERRE_MAX_DIAS): la ventana es
+    # la de los conteos (desde el 01/11/2025) pero nunca mas de 400 dias hacia atras. Las dos mitades usan la misma.
+    desde = max(dt.date(2025, 11, 1), dt.date.today() - dt.timedelta(days=400)).isoformat()
     lineas, ajustes, master = R.filas_conteos(cur)
-    mias = Q.cerrar(lineas, ajustes, master, "2025-11-01", hoy)
+    mias = Q.cerrar(lineas, ajustes, master, desde, hoy)
 
     print("\n-- Paridad con el modulo del WMS (%d filas aqui) --" % len(mias))
     libro = C.libro_wms(cur)
@@ -144,7 +147,7 @@ with B.conexion() as con:
         ent, sal = Path(tmp) / "entrada.json", Path(tmp) / "salida.json"
         ent.write_text(json.dumps({"H": {n: hojas[n]["filas"] for n in ("WMS_Conteos_Header", "WMS_Conteos_Detalle")},
                                    "ajustes": aj_js, "masters": [{"Art": a, "Master": m} for a, m in master.items()],
-                                   "filtros": {"fechaInicio": "2025-11-01", "fechaFin": hoy}, "hoy": hoy}), encoding="utf-8")
+                                   "filtros": {"fechaInicio": desde, "fechaFin": hoy}, "hoy": hoy}), encoding="utf-8")
         guion = ("const fs=require('fs');const X=JSON.parse(fs.readFileSync(%s,'utf8'));"
                  # 30/11/2026: desde la Fase 0 (bloques B y C, 26 y 30/11) las funciones internas del WMS terminan en «_»
                  # y el reporte es getReporteConteosCierre_ (la puerta con sesion la pone Controller_Reportes.js).

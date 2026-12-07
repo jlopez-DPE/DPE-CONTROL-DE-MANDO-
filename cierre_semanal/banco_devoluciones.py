@@ -114,8 +114,18 @@ with B.conexion() as con:
                         (SELECT 1 FROM mod.fct_devolucion d WHERE d.empresa = c.empresa AND d.documento_id = c.documento AND d.fecha >= ?)""",
                      k.date()).fetchone()[0] == 0,
          "ningun «sin reingreso» en una devolucion del dia del kardex (%s) o posterior: esas quedan pendientes" % k.date())
-    debe(cur.execute("SELECT COUNT(*) FROM aud.hallazgo WHERE regla_id = 'R07' AND estado = 'Desaparecida'").fetchone()[0] == 0,
-         "y no queda ningun hallazgo fantasma de una corrida con el kardex viejo")
+    # 07/12/2026: «fantasma» es el que salio con un kardex mas viejo que la devolucion (la guarda de arriba). Uno que salio
+    # con el kardex al dia y desaparecio despues es un reingreso que llego tarde: el 04/12, 3 devoluciones del 03/12 salieron
+    # a las 4:53 p. m. con el kardex de las 4:50 y su reingreso entro esa tarde. Ese caso se cuenta aparte, como dato.
+    desaparecidas = cur.execute("""
+        SELECT h.hallazgo_id,
+               (SELECT MAX(d.fecha) FROM mod.fct_devolucion d WHERE d.empresa = h.empresa AND d.documento_id = h.documento_erp),
+               (SELECT MAX(x.inicio_ts) FROM ctl.extraccion x WHERE x.tabla_origen = 'TinvMovimientosDetalle' AND x.estado = 'ok'
+                  AND x.modo IN ('incremental', 'completa') AND x.inicio_ts <= h.detectado_ts)
+        FROM aud.hallazgo h WHERE h.regla_id = 'R07' AND h.estado = 'Desaparecida'""").fetchall()
+    fantasmas = [r for r in desaparecidas if r[2] is None or r[1] is None or r[1] >= r[2].date()]
+    print("     (dato) desaparecidas con el kardex al dia (el reingreso llego despues): %d" % (len(desaparecidas) - len(fantasmas)))
+    debe(not fantasmas, "y no queda ningun hallazgo fantasma de una corrida con el kardex viejo (%d)" % len(fantasmas))
     lb = cur.execute("SELECT heredados FROM aud.linea_base WHERE regla_id = 'R07'").fetchone()
     debe(lb is not None and lb[0] == cur.execute("SELECT COUNT(*) FROM aud.hallazgo WHERE regla_id = 'R07' AND es_heredado = 1").fetchone()[0],
          "R07: linea base con %s heredados" % (lb[0] if lb else "?"))
