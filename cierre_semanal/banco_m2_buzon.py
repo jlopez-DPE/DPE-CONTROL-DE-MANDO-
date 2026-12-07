@@ -10,7 +10,7 @@ Dos partes:
      toma un buzon, lo procesa con el motor, mira quien conto y comprueba documentos de ajuste reales. Al terminar no
      queda nada: ni el esquema ni las filas. Solo lee el resto de la base. No toca el SIC, ni Drive, ni el WMS.
 
-No corre si el cierre esta corriendo (logs/ciclo.lock) ni cerca de las :15 y las :45, cuando arranca. Cada consulta
+No corre la parte 2 si el cierre esta corriendo (logs/ciclo.lock) ni a menos de 3 minutos de su proxima vuelta. Cada consulta
 tiene freno de 20 segundos. Lo que imprime: OK/MAL y cuentas; ni nombres ni numeros de usuario.
 """
 import contextlib
@@ -31,6 +31,24 @@ if sys.stdout is not None:
 AQUI = Path(__file__).resolve().parent
 FRENO_S = 20
 fallas = 0
+
+
+def cerca_de_la_vuelta(margen_s=180):
+    """
+    ¿Hay una vuelta del cierre corriendo, o la próxima arranca en menos de `margen_s`? Como antes_de_subir.js: la próxima es
+    la última completa (logs/vueltas.json) más 30, 60... minutos; los pulsos cambian de minuto de un día a otro.
+    """
+    if (AQUI / "logs" / "ciclo.lock").exists():
+        return True
+    ahora = dt.datetime.now()
+    try:
+        v = json.loads((AQUI / "logs" / "vueltas.json").read_text(encoding="utf-8"))
+        prox = dt.datetime.strptime(str(v["completa"]["inicio"])[:19].replace("T", " "), "%Y-%m-%d %H:%M:%S")
+    except (OSError, ValueError, KeyError, TypeError):
+        return ahora.minute % 30 in range(9, 21)          # sin registro: el margen de siempre
+    while prox <= ahora:
+        prox += dt.timedelta(minutes=30)
+    return (prox - ahora).total_seconds() < margen_s
 
 
 def bien(cond, msg):
@@ -76,8 +94,8 @@ with tempfile.TemporaryDirectory() as t:
 
 # ── 2. Contra la base, en una transacción que se deshace ─────────────────────
 ahora = dt.datetime.now()
-if (AQUI / "logs" / "ciclo.lock").exists() or ahora.minute % 30 in range(12, 21):
-    print("\nLa parte 2 no corre ahora: el cierre está corriendo o está por arrancar (:15 y :45). Vuelve a correrlo en unos minutos.")
+if cerca_de_la_vuelta():
+    print("\nLa parte 2 no corre ahora: el cierre está corriendo o arranca en menos de 3 minutos. Vuelve a correrlo en unos minutos.")
     print("\nFALLAS: %d" % fallas if fallas else "\nSOLO LA PARTE 1: sin fallas")
     sys.exit(1 if fallas else 2)
 
@@ -125,14 +143,15 @@ try:
     todavia = lambda caso, doc: (None, "El documento %s todavía no aparece." % doc)     # noqa: E731
     r = MB.procesar(cur, "prueba", lambda caso: c, todavia, ahora=dt.datetime(2026, 12, 2, 11, 0))
     bien(r == {"aceptadas": 3, "rechazadas": 1, "esperan": 1}, "procesar: 3 entran, 1 no entra y 1 espera su documento (%r)" % r)
-    est = dict(cur.execute("SELECT buzon_id, estado FROM m2.accion WHERE origen = 'prueba'").fetchall())
+    # solo las del banco: desde el 07/12/2026 la capa de prueba ya tiene acciones de verdad (las del clon)
+    est = dict(cur.execute("SELECT buzon_id, estado FROM m2.accion WHERE origen = 'prueba' AND buzon_id LIKE 'T_'").fetchall())
     bien(est == {"T1": "aceptada", "T2": "aceptada", "T3": "aceptada", "T4": "rechazada", "T5": "pendiente"},
          "van en el orden en que se hicieron: el recuento (10:00) antes que el ajuste (10:05), aunque llegó después")
     e = MB.estado_de(cur, "prueba", "R12|BANCO-M2")
     bien(e.estado == "ajuste_firmado" and e.valor_congelado == 1200.0, "el caso queda «ajuste firmado» con su valor congelado")
     motivo = cur.execute("SELECT motivo FROM m2.accion WHERE origen = 'prueba' AND buzon_id = 'T4'").fetchone()[0]
     bien("ya no está en ese paso" in motivo, "la rechazada guarda por qué (una firma que llega cuando el caso ya pasó de ese paso)")
-    bien(cur.execute("SELECT COUNT(*) FROM m2.evento WHERE origen = 'prueba'").fetchone()[0] == 3, "una fila de historia por acción aceptada")
+    bien(cur.execute("SELECT COUNT(*) FROM m2.evento WHERE origen = 'prueba' AND caso = 'R12|BANCO-M2'").fetchone()[0] == 3, "una fila de historia por acción aceptada")
     r = MB.procesar(cur, "prueba", lambda caso: c, todavia, ahora=dt.datetime(2026, 12, 2, 12, 0))
     bien(r == {"aceptadas": 0, "rechazadas": 0, "esperan": 1}, "la siguiente vuelta: la que espera sigue esperando y lo demás no se toca")
     cur.execute("UPDATE m2.accion SET recibida_ts = ? WHERE origen = 'prueba' AND buzon_id = 'T5'", dt.datetime(2026, 12, 1, 10, 0))
@@ -141,7 +160,8 @@ try:
     bien(r["rechazadas"] == 1 and m[0] == "rechazada" and "24 horas" in m[1], "pasadas 24 horas sin documento: no entra, y lo dice")
     bien(MB.estado_de(cur, "original", "R12|BANCO-M2").estado == "abierto", "lo hecho en «prueba» no mueve el caso en «original»")
     resp = MB.respuestas(cur, "prueba", ahora=dt.datetime.now())
-    bien(len(resp["acciones"]) == 5 and resp["casos"]["R12|BANCO-M2"]["texto"].startswith("Ajuste firmado"),
+    bien(len([a for a in resp["acciones"] if a["id"] in ("T1", "T2", "T3", "T4", "T5")]) == 5
+         and resp["casos"]["R12|BANCO-M2"]["texto"].startswith("Ajuste firmado"),
          "respuestas: las 5 acciones con su estado y el caso con su texto")
     bien(resp["casos"]["R12|BANCO-M2"].get("monto_congelado") == 1200.0 and not [k for k in resp["casos"]["R12|BANCO-M2"] if "valor" in k],
          "el valor congelado vuelve como «monto_congelado»: el WMS se lo quita a los niveles 1 a 3 por el nombre")
@@ -260,7 +280,7 @@ try:
         ids = {a["id"]: a for a in g["acciones"]}
         bien(ids.get("B11", {}).get("estado") == "aceptada" and ids.get("B12", {}).get("estado") == "rechazada" and ids["B12"]["motivo"],
              "las acciones vuelven con su estado y, la que no entra, con su porqué")
-        bien(MB.nota(out) == "M2 (original): buzón ok, 2 nuevas, 1 entran, 2 no entran, 0 esperan, 1 filas descartadas",
+        bien(MB.nota(out).startswith("M2 (original): buzón ok, 2 nuevas, 1 entran, 2 no entran, 0 esperan, 1 filas descartadas; escalera: "),
              "la línea de la salida dice cómo le fue a M2 en esa carpeta (%s)" % MB.nota(out))
         bien(con.autocommit is False and MB.estado_de(cur, "prueba", "R12|BANCO-M2").estado == "ajuste_firmado",
              "con la transacción de quien llama, atender no la cierra: lo de antes sigue ahí y la conexión sigue igual")

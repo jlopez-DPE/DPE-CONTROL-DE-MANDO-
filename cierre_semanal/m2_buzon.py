@@ -20,6 +20,7 @@ from pathlib import Path
 
 import cierre_conteos as Q
 import m2
+import m2_escalera as ME
 import mando as M
 import pareo as P
 
@@ -192,7 +193,7 @@ def contexto_de(datos, tabla, config, renglones, contaron, tope_por_omision):
         for conteo in r["conteos"]:
             quienes |= contaron.get(conteo, set())
         encargado = ((tabla.get("areas") or {}).get((M.sin_tildes("Inventario"), almacen)) or {}).get("dueno", "")
-        return m2.Caso(caso, almacen=almacen, dueno=c.get("dueno"), nivel4=cfg.get("Nivel4") or ((tabla.get("config") or {}).get(almacen) or {}).get("nivel4"),
+        return m2.Caso(caso, almacen=almacen, dueno=c.get("dueno"), nivel4=cfg.get("Nivel4") or ((tabla.get("config") or {}).get(almacen) or {}).get("nivel4"), nivel5=cfg.get("Nivel5"),
                        encargado=encargado, firma_titular=cfg.get("FirmaTitular"), firma_alterno=cfg.get("FirmaAlterno"), firma_desde=desde,
                        registra=cfg.get("RegistraSIC"), registra_alterno=cfg.get("RegistraSICAlterno"), contaron=quienes,
                        monto=c.get("monto") or 0, abierto=True, en_espera=bool(c.get("en_espera_de")), lineas=r["lineas"])
@@ -271,22 +272,24 @@ def _guardar(cur, origen, caso, accion_id, r, ahora):
                     e.valor_congelado, ahora, accion_id)
 
 
-def procesar(cur, origen, contexto_fn, comprobar_fn=None, ahora=None):
+def procesar(cur, origen, contexto_fn, comprobar_fn=None, ahora=None, escalera_fn=None):
     """
     Cada accion pendiente de ese origen, en el orden en que se hizo, pasa por el motor. Devuelve {aceptadas, rechazadas,
-    esperan}. Una que espera su documento mas de ESPERA_DOCUMENTO_H horas se rechaza.
+    esperan}. Una que espera su documento mas de ESPERA_DOCUMENTO_H horas se rechaza. escalera_fn(caso, momento): donde
+    estaba el caso en la escalera cuando la persona hizo la accion (bloque 3); sin ella, el motor decide como en el bloque 2.
     """
     ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
     cuenta = {"aceptadas": 0, "rechazadas": 0, "esperan": 0}
     pendientes = cur.execute("""
-        SELECT accion_id, usuario, caso, accion, datos, recibida_ts FROM m2.accion
+        SELECT accion_id, usuario, caso, accion, datos, recibida_ts, ts_wms FROM m2.accion
         WHERE origen = ? AND estado = 'pendiente' ORDER BY ISNULL(ts_wms, recibida_ts), accion_id""", origen).fetchall()
-    for accion_id, usuario, caso, accion, datos, recibida in pendientes:
+    for accion_id, usuario, caso, accion, datos, recibida, ts_wms in pendientes:
         try:
             d = json.loads(datos) if datos else {}
         except ValueError:
             d = {}
-        r = m2.decidir(accion, usuario, d, contexto_fn(caso), estado_de(cur, origen, caso), comprobar_fn)
+        esc = escalera_fn(caso, ts_wms or recibida) if escalera_fn else None
+        r = m2.decidir(accion, usuario, d, contexto_fn(caso), estado_de(cur, origen, caso), comprobar_fn, esc=esc)
         if r.aceptada is None:
             if ahora - recibida > dt.timedelta(hours=ESPERA_DOCUMENTO_H):
                 r.aceptada, r.motivo = False, r.motivo + " Pasaron %d horas: no entra." % ESPERA_DOCUMENTO_H
@@ -344,10 +347,13 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     """
     Lo que M2 hace en cada vuelta, para UNA carpeta de MANDO_SALIDA, con lo que se va a publicar ahi (`datos`, ya con los
     dueños de su tabla): toma las acciones nuevas de su buzon, decide las pendientes y devuelve una copia de `datos` con:
-        m2       {estado, origen, descartadas, tomadas, aceptadas, rechazadas, esperan, acciones, casos, falla}
+        m2       {estado, origen, descartadas, tomadas, aceptadas, rechazadas, esperan, acciones, casos, escalera, falla}
                  estado: ok · sin_buzon · ilegible (el archivo no se pudo leer: se contesta igual lo ya decidido) ·
                  sin_capa (falta sql/15_m2.sql) · falla (algo salio mal: no se guarda nada de esta vuelta)
         y en cada caso, m2_estado y m2_texto (vacios si en M2 sigue «abierto»).
+    La escalera (bloque 3, m2_escalera.py), si ya se corrio sql/16_m2_escalera.sql y la tabla de «Quien responde» se pudo
+    leer: m2.escalera dice cuantos casos hay en cada paso y nivel, y cada caso lleva m2_paso, m2_nivel, m2_tiene, m2_vence,
+    m2_marcado y m2_vencio (sin montos).
     Todo lo de una vuelta va en una sola transaccion: o queda entero o no queda. Si la conexion ya venia en una transaccion
     de quien llama (un banco), no se confirma aqui: si algo falla se vuelve al punto en que M2 empezo (SAVE TRANSACTION) y
     lo de quien llama queda como estaba. Nunca lanza: si M2 falla, el Centro de mando se publica igual (sin respuestas
@@ -356,7 +362,9 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
     buzon = buzon if buzon is not None else leer_buzon(carpeta)
     m = {"estado": buzon.get("estado", "sin_buzon"), "origen": _origen_de(buzon, tabla), "descartadas": buzon.get("descartadas", 0),
-         "tomadas": 0, "aceptadas": 0, "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "falla": ""}
+         "tomadas": 0, "aceptadas": 0, "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "escalera": {"estado": "sin_capa"},
+         "falla": ""}
+    posiciones = {}
     out = dict(datos)
     con, antes, punto = None, None, False
     try:
@@ -371,14 +379,34 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
                 cur.execute("SAVE TRANSACTION m2_vuelta")
                 punto = True
             m["tomadas"] = tomar(cur, buzon)
-            if cur.execute("SELECT COUNT(*) FROM m2.accion WHERE origen = ? AND estado = 'pendiente'", m["origen"]).fetchone()[0]:
+            pendientes = {_txt(r[0]) for r in cur.execute(
+                "SELECT DISTINCT caso FROM m2.accion WHERE origen = ? AND estado = 'pendiente'", m["origen"]).fetchall()}
+            capa3 = ME.hay_capa(cur)
+            if capa3 and (datos.get("responsables") or {}).get("estado", "ok") != "ok":
+                m["escalera"], capa3 = {"estado": "sin_tabla"}, False        # sin dueños no se sabe a quien sube nada
+            ctx = esc_fn = None
+            if pendientes or capa3:
                 renglones = renglones_de_los_casos(cur)
+                # quien conto solo lo necesitan las acciones de esta vuelta y los casos que esperan una firma o su registro
+                necesitan = pendientes | {_txt(r[0]) for r in cur.execute(
+                    "SELECT caso FROM m2.caso WHERE origen = ? AND estado IN ('ajuste_segunda_firma', 'ajuste_firmado')", m["origen"]).fetchall()}
                 conteos = set()
-                for r in renglones.values():
-                    conteos |= r["conteos"]
+                for k in necesitan:
+                    conteos |= (renglones.get(k) or {}).get("conteos", set())
                 topes = (datos.get("montos") or {}).get("topes") or [5000]
                 ctx = contexto_de(datos, tabla or {}, config_de(carpeta), renglones, quien_conto(cur, conteos), topes[0])
-                m.update(procesar(cur, m["origen"], ctx, comprobador(cur), ahora))
+            if capa3:
+                pe, habil, ini = ME.parametros(cur, m["origen"]), M.calendario(cur), ME.inicios(cur)
+                pub = {c["id"]: c for c in datos.get("casos") or []}
+                esc_fn = lambda caso, cuando: ME.posicion_de(pub.get(caso), ctx(caso),          # noqa: E731
+                                                             ME.historias(cur, m["origen"], caso).get(caso, []), cuando, habil, pe,
+                                                             ini.get(caso))
+            if pendientes:
+                m.update(procesar(cur, m["origen"], ctx, comprobador(cur), ahora, esc_fn))
+            if capa3:
+                e = ME.escalar(cur, m["origen"], datos.get("casos") or [], ctx, ahora, habil, pe, ini)
+                posiciones = e["casos"]
+                m["escalera"] = dict(ME.resumen(e), estado="ok", arranque=pe["fecha_arranque"].isoformat() if pe["fecha_arranque"] else "")
             m.update(respuestas(cur, m["origen"], ahora))
             if antes:
                 con.commit()
@@ -391,12 +419,15 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
                     con.rollback()
             except Exception:   # noqa: BLE001
                 pass
-        m.update(estado="falla", falla=str(e)[:200], tomadas=0, aceptadas=0, rechazadas=0, esperan=0, acciones=[], casos={})
+        m.update(estado="falla", falla=str(e)[:200], tomadas=0, aceptadas=0, rechazadas=0, esperan=0, acciones=[], casos={},
+                 escalera={"estado": "falla"})
+        posiciones = {}
     finally:
         if con is not None and antes:
             con.autocommit = True
     por_caso = m["casos"]
-    out["casos"] = [dict(c, m2_estado=(por_caso.get(c["id"]) or {}).get("estado", ""), m2_texto=(por_caso.get(c["id"]) or {}).get("texto", ""))
+    out["casos"] = [dict(c, m2_estado=(por_caso.get(c["id"]) or {}).get("estado", ""), m2_texto=(por_caso.get(c["id"]) or {}).get("texto", ""),
+                         **(posiciones[c["id"]].publico() if c["id"] in posiciones else {}))
                     for c in datos.get("casos") or []]
     out["m2"] = m
     return out
@@ -409,6 +440,15 @@ def nota(datos):
         return "M2: no corrió"
     if m["estado"] in ("sin_capa", "falla"):
         return "M2: %s%s" % ("falta la capa (sql/15_m2.sql)" if m["estado"] == "sin_capa" else "falló", (": " + m["falla"]) if m["falla"] else "")
-    return "M2 (%s): buzón %s, %d nuevas, %d entran, %d no entran, %d esperan%s" % (
+    e = m.get("escalera") or {}
+    if e.get("estado") == "ok":
+        escalera = "; escalera: %d con su dueño, %d subieron, %d marcados%s" % (
+            e["por_paso"].get("dueno", 0), e["por_paso"].get("nivel", 0), e["marcados"],
+            " (en esta vuelta: %d suben, %d al alterno, %d se marcan)" % (e["suben"], e["al_alterno"], e["nuevos_marcados"])
+            if e["suben"] or e["al_alterno"] or e["nuevos_marcados"] else "")
+    else:
+        escalera = "; escalera: %s" % {"sin_capa": "falta la capa (sql/16_m2_escalera.sql)", "sin_tabla": "sin la tabla de «Quién responde»",
+                                       "falla": "falló"}.get(e.get("estado"), "no corrió")
+    return "M2 (%s): buzón %s, %d nuevas, %d entran, %d no entran, %d esperan%s%s" % (
         m["origen"], m["estado"], m["tomadas"], m["aceptadas"], m["rechazadas"], m["esperan"],
-        ", %d filas descartadas" % m["descartadas"] if m["descartadas"] else "")
+        ", %d filas descartadas" % m["descartadas"] if m["descartadas"] else "", escalera)

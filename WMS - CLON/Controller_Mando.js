@@ -1551,10 +1551,11 @@ var MANDO_BUZON_DIAS = 14;                        // las acciones de cuántos d�
 var MANDO_BUZON_LEER = 3000;                      // los últimos renglones de la hoja que se leen para el archivo
 // Lo que lleva cada acción: `pide` (sin eso no se guarda) y `puede` (si viene, se guarda). Lo demás que mande la página, no.
 // Los nombres son los de cierre_semanal/m2.py (ACCIONES), y los datos, los que lee m2.decidir.
+// tomar y devolver_plazo son de la escalera (M2, bloque 3, 07/12/2026): el cierre decide si el caso ya subió a quien las pide.
 var MANDO_ACCIONES = {
   recontar: { pide: ['persona'] }, justificar: { pide: ['causa'], puede: ['texto'] }, aprobar: {}, ajustar: {}, visto_bueno: {}, firmar: {},
   devolver: { pide: ['motivo'] }, ajustado_sic: { pide: ['documento'] }, investigar: {}, causa_encontrada: { pide: ['causa'], puede: ['texto'] },
-  perdida_confirmada: {}
+  perdida_confirmada: {}, tomar: {}, devolver_plazo: { pide: ['motivo'] }
 };
 var MANDO_DATO_LARGO = { persona: 20, causa: 120, texto: 300, motivo: 300, documento: 15 };
 var MANDO_DATO_FALTA = { persona: 'Falta a quién se le pide el recuento.', causa: 'Falta la causa.', motivo: 'Falta el motivo.',

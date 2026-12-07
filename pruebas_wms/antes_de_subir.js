@@ -52,6 +52,11 @@ const PASOS = [
   // Desde el 02/12/2026: la R28 (facturas anuladas con movimiento en el kárdex). También le pregunta al SIC, directo a la
   // base y con freno de 20 s: si se corta, termina con el código 4 y la subida va con esa salvedad.
   { grupo: 'base', nombre: 'Banco del cierre · R28 (facturas anuladas)', cmd: PYTHON, args: [path.join(CIERRE, 'banco_r28.py')], cwd: RAIZ, minutos: 5, corte: true },
+  // Desde el 07/12/2026 (M2, bloque 3): el motor de M2, su buzón y la escalera. Los dos últimos crean la capa de M2 dentro de
+  // una transacción que se deshace; no le preguntan al SIC.
+  { grupo: 'base', nombre: 'Banco del cierre · M2, el motor', cmd: PYTHON, args: [path.join(CIERRE, 'banco_m2.py')], cwd: RAIZ, minutos: 3 },
+  { grupo: 'base', nombre: 'Banco del cierre · M2, el buzón', cmd: PYTHON, args: [path.join(CIERRE, 'banco_m2_buzon.py')], cwd: RAIZ, minutos: 3 },
+  { grupo: 'base', nombre: 'Banco del cierre · M2, la escalera', cmd: PYTHON, args: [path.join(CIERRE, 'banco_m2_escalera.py')], cwd: RAIZ, minutos: 3 },
   { grupo: 'base', nombre: 'Quién responde · ida y vuelta (WMS → cierre → WMS)', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'ida_y_vuelta.js')], cwd: RAIZ, minutos: 6 },
   { grupo: 'sic', nombre: 'Banco en vivo · Packing', cmd: process.execPath, args: [path.join(__dirname, 'banco_packing.js')], cwd: RAIZ, minutos: 8 },
   { grupo: 'sic', nombre: 'Banco en vivo · Expediente', cmd: process.execPath, args: [path.join(__dirname, 'banco_expediente.js')], cwd: RAIZ, minutos: 10 },

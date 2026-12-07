@@ -869,3 +869,48 @@ su dinero, debajo y aparte. La fecha de arranque se queda vacía hasta el día d
 - (9) El orden de las acciones lo da **la hora del servidor**, no la del navegador.
 
 **Pendiente de mandar:** las 14 decisiones del bloque 1, una línea cada una, en el próximo informe.
+
+## Bloque 3, la escalera: programado (07/12/2026)
+
+Con lo decidido el 01/12 y el 03/12. Todo en la capa de prueba: no toca `aud.hallazgo`, ni M1, ni el escalamiento por
+horas de antes.
+
+**Qué quedó:**
+
+| Dónde | Qué |
+|---|---|
+| `cierre_semanal/m2_escalera.py` (nuevo) | Saca en cada vuelta dónde está cada caso: el paso, el nivel, quién lo tiene, hasta cuándo, si está marcado y si su firma venció. Lo saca desde el principio, con la historia del caso y el calendario: da lo mismo aunque el cierre se salte vueltas |
+| `cierre_semanal/sql/16_m2_escalera.sql` (nuevo) | `m2.escalera` (dónde quedó cada caso), `m2.parametro` (la fecha de arranque de cada capa) y `m2.evento` con eventos del cierre. **Corrido en la base el 07/12 a las 11:26 a. m.** |
+| `cierre_semanal/m2.py` | Dos acciones nuevas: «tomar» (nivel 5) y «devolver con plazo nuevo». Con la escalera: quien tiene el caso después de subir puede hacer lo del dueño, y el alterno puede firmar o registrar cuando el plazo del titular ya pasó |
+| `cierre_semanal/m2_buzon.py` | En cada vuelta, después del buzón, corre la escalera. Cada caso de `centro_mando.json` lleva `m2_paso`, `m2_nivel`, `m2_tiene`, `m2_vence`, `m2_marcado` y `m2_vencio`, sin montos; el bloque `m2` lleva `escalera` con las cuentas |
+| `WMS - CLON/Controller_Mando.js` | La lista de acciones que acepta la puerta suma `tomar` y `devolver_plazo` (con motivo). **Llega al clon en la próxima subida** |
+| Bancos | `banco_m2_escalera.py` (nuevo, 77 pruebas); `banco_m2_buzon.py` ya no se confunde con las acciones de verdad de la capa de prueba. Los tres bancos de M2 entran en `antes_de_subir.js` |
+
+**La primera vuelta de verdad** (07/12, 11:43 a. m., código 0 en todos sus pasos): 356 casos con su fila; 59 con su
+dueño, 19 subieron (15 al nivel 4, que es el usuario 2; 4 al nivel 5, en el 202 y el 203), 0 marcados; 260 en el rezago
+(no suben: la capa no tiene fecha de arranque) y 17 esperan política. Las 19 subidas quedaron en `m2.evento` a la hora en
+que vencieron (del 03/12 al 04/12). `centro_mando.json` pasó de 248 a 282 KB. Para mirarlo:
+`.venv\Scripts\python.exe m2_escalera.py --mostrar` (solo lee).
+
+**El reloj arranca donde arranca el de M1:** en la detección o, si el caso se reabrió, en la reapertura. Así los vencidos
+de la escalera son los mismos 19 que M1 ve vencidos fuera del rezago.
+
+**Lo que decidí al programar** (va al informe para confirmar o cambiar; está en `m2_escalera.DECIDIDO`):
+
+1. Cuando el caso sube, el dueño sigue pudiendo moverlo, y también quien lo tiene ahora. Si el nivel 5 lo toma, solo él.
+2. El visto bueno y la aprobación de la justificación no tienen alterno en la configuración: si vencen, se quedan con
+   quien los tiene, marcados. El visto bueno vencido también sale como «firma vencida».
+3. «Ajustado en el SIC» que vence pasa al alterno de quien registra, con 2 días más, como la firma.
+4. Cuando la firma o el registro pasan al alterno, el titular todavía puede hacerlo: lo hace el primero de los dos.
+5. La investigación del Coordinador: 3 días; si vence, se queda con él, marcada.
+6. Cuando un paso le devuelve el caso al dueño (devolver, causa encontrada), su reloj sigue con lo que le quedaba. Solo
+   «devolver con plazo nuevo» le da 3 días desde ese momento.
+7. Los plazos cuentan desde la hora en que la persona hizo la acción en el WMS (la del servidor).
+8. Un caso sin dueño en «Quién responde» no sube.
+9. Sin fecha de arranque en la capa, un caso que cumple los 10 días del rezago pasa al rezago y deja de subir.
+10. «Devolver con plazo nuevo» y «tomarlo» piden que el caso esté en manos de su dueño o de quien subió, no a mitad de
+    una firma. Devolver pide motivo.
+11. Un caso reabierto empieza la escalera de nuevo; lo que subió antes queda en su historia.
+
+**Visto de paso (de antes, no se tocó):** 20 casos de la R13 se cierran y se reabren seguido (88 reaperturas en 7
+días). Su reloj vuelve a cero cada vez: nunca vencen, ni en M1 ni en la escalera.

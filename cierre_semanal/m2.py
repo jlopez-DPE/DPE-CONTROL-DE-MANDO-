@@ -31,13 +31,18 @@ LAS ACCIONES Y QUIEN LAS HACE
     investigar          el Coordinador
     causa_encontrada    el Coordinador · el caso vuelve al dueño
     perdida_confirmada  el Coordinador · pasa a ajuste, con sus firmas
+    tomar               el nivel 5, cuando el caso le llego por la escalera: se queda como dueño (bloque 3)
+    devolver_plazo      quien tiene el caso despues de subir · con motivo · vuelve al dueño con plazo nuevo (bloque 3)
+
+LA ESCALERA (bloque 3, m2_escalera.py) le dice al motor, en el momento de cada accion, quien mas puede moverlo: quien lo
+tiene despues de subir (lo del dueño), y el alterno de la firma o del registro cuando su plazo ya le paso al titular.
 """
 
 ESTADOS = ("abierto", "en_recuento", "justificacion", "ajuste_visto_bueno", "ajuste_segunda_firma", "ajuste_firmado",
            "en_investigacion", "justificado", "ajustado")
 TERMINADOS = ("justificado", "ajustado")
 ACCIONES = ("recontar", "justificar", "aprobar", "ajustar", "visto_bueno", "firmar", "devolver", "ajustado_sic",
-            "investigar", "causa_encontrada", "perdida_confirmada")
+            "investigar", "causa_encontrada", "perdida_confirmada", "tomar", "devolver_plazo")
 ADMINS = ("1", "2")              # los usuarios 1 y 2 son los Admin (encargo, seccion 2)
 DEL_DUENO = ("abierto", "en_recuento")
 
@@ -47,6 +52,10 @@ TEXTO_ESTADO = {
     "ajuste_firmado": "Ajuste firmado: falta registrarlo en el SIC", "en_investigacion": "En investigación",
     "justificado": "Justificado", "ajustado": "Ajustado en el SIC",
 }
+
+
+NO_SUBIO = {"dueno": "El caso no ha subido: sigue con su dueño.", "tomado": "El nivel 5 lo tomó: ahora es su dueño.",
+            "rezago": "El rezago no sube: sigue con su dueño.", "sin_dueno": "El caso no tiene dueño en «Quién responde»."}
 
 
 def _id(v):
@@ -70,12 +79,13 @@ class Caso:
 
     def __init__(self, caso, almacen="", dueno="", nivel4="", encargado="", firma_titular="", firma_alterno="",
                  firma_desde=None, registra="", registra_alterno="", contaron=(), monto=0.0, abierto=True, en_espera=False,
-                 lineas=()):
+                 lineas=(), nivel5=""):
         # lineas: [(articulo, almacen, diferencia)] de sus renglones abiertos: contra eso se mira el documento del SIC
         self.lineas = [(str(a).strip(), int(al) if al is not None else None, float(d or 0)) for a, al, d in lineas]
         self.caso = _txt(caso)
         self.almacen = _id(almacen)
         self.dueno, self.nivel4, self.encargado = _id(dueno), _id(nivel4), _id(encargado)
+        self.nivel5 = _id(nivel5)
         self.firma_titular, self.firma_alterno = _id(firma_titular), _id(firma_alterno)
         self.firma_desde = firma_desde
         self.registra, self.registra_alterno = _id(registra), _id(registra_alterno)
@@ -140,11 +150,14 @@ def quien_aprueba(c, e):
     return (c.nivel4,) if c.nivel4 else ()
 
 
-def decidir(accion, usuario, datos, c, e, comprobar_documento=None):
+def decidir(accion, usuario, datos, c, e, comprobar_documento=None, esc=None):
     """
     Decide una accion. accion: una de ACCIONES; usuario: quien la hizo (numero del WMS); datos: {persona, causa, texto,
     motivo, documento}; c: Caso; e: Estado; comprobar_documento(caso, documento) -> (bien, motivo): mira en el SIC que el
     documento sea de ese producto, de ese almacen y por esa cantidad (solo lo pide «ajustado_sic»). Devuelve Resultado.
+    esc: donde estaba el caso en la escalera cuando la persona hizo la accion (m2_escalera.Posicion). Sin ella (como antes
+    del bloque 3), lo del dueño solo lo hace el dueño, la firma y el registro no pasan al alterno por vencidos, y «tomar» y
+    «devolver_plazo» no entran.
     """
     accion, usuario, datos = _txt(accion), _id(usuario), datos or {}
     no = lambda motivo: Resultado(False, e, e, motivo)      # noqa: E731
@@ -172,10 +185,15 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None):
     def mal_estado():
         return no("El caso ya no está en ese paso: ahora está «%s»." % TEXTO_ESTADO[e.estado])
 
+    alterno = esc.alterno if esc is not None else ""
+    duenos = tuple(x for x in (esc.actuan if esc is not None else (c.dueno,)) if x)
+    firman = tuple(x for x in (quien_firma(c), alterno if esc is not None and esc.paso == "firma" else "") if x)
+    registran = tuple(x for x in (quien_registra(c), alterno if esc is not None and esc.paso == "registrar" else "") if x)
+
     if accion in ("recontar", "justificar", "ajustar"):
         if not en(*DEL_DUENO):
             return mal_estado()
-        falta = solo(c.dueno, "el dueño del caso")
+        falta = solo(duenos, "el dueño del caso")
         if falta:
             return no(falta)
         if accion == "recontar":
@@ -218,7 +236,7 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None):
             return no("Nunca se firma el ajuste de una línea que uno contó o recontó.")
         if usuario == c.nivel4:
             return no("El Coordinador no firma ajustes.")
-        falta = solo(quien_firma(c), "la segunda firma")
+        falta = solo(firman, "la segunda firma")
         return no(falta) if falta else Resultado(True, e, e.copia(estado="ajuste_firmado", valor_congelado=round(c.monto, 2)))
 
     if accion == "devolver":
@@ -227,7 +245,7 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None):
             return no("Falta el motivo para devolverlo.")
         quien = {"justificacion": (quien_aprueba(c, e), "quien aprueba la justificación"),
                  "ajuste_visto_bueno": (c.encargado, "el Encargado de Almacén"),
-                 "ajuste_segunda_firma": (quien_firma(c), "la segunda firma")}.get(e.estado)
+                 "ajuste_segunda_firma": (firman, "la segunda firma")}.get(e.estado)
         if not quien:
             return mal_estado()
         falta = solo(quien[0], quien[1])
@@ -236,7 +254,7 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None):
     if accion == "ajustado_sic":
         if not en("ajuste_firmado"):
             return mal_estado() if e.estado.startswith("ajuste") else no("El ajuste todavía no tiene sus firmas.")
-        falta = solo(quien_registra(c), "quien registra en el SIC")
+        falta = solo(registran, "quien registra en el SIC")
         if falta:
             return no(falta)
         documento = _txt(datos.get("documento"))
@@ -248,6 +266,28 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None):
         if bien is None:            # el documento todavia no llego a la revision: la accion espera, no se rechaza
             return Resultado(None, e, e, motivo)
         return Resultado(True, e, e.copia(estado="ajustado"), detalle=documento) if bien else no(motivo)
+
+    if accion in ("tomar", "devolver_plazo"):           # bloque 3: solo con la escalera, y con el caso en manos de su cadena
+        if esc is None:
+            return no("La escalera todavía no corre en este caso.")
+        if not en(*DEL_DUENO):
+            return mal_estado()
+        if accion == "devolver_plazo":
+            motivo = _txt(datos.get("motivo"))
+            if not motivo:
+                return no("Falta el motivo para devolverlo.")
+            if esc.paso != "nivel":
+                return no(NO_SUBIO.get(esc.paso, "El caso no ha subido."))
+            falta = solo(esc.tiene, "quien tiene el caso ahora")
+            return no(falta) if falta else Resultado(True, e, e.copia(), detalle=motivo)
+        falta = solo(c.nivel5, "el nivel 5")
+        if falta:
+            return no(falta)
+        if esc.paso == "tomado":
+            return no("El caso ya lo tomó el nivel 5.")
+        if esc.paso != "nivel" or esc.nivel != 5:
+            return no("El caso todavía no ha llegado al nivel 5.")
+        return Resultado(True, e, e.copia(), detalle="se queda como dueño")
 
     # investigar, causa_encontrada, perdida_confirmada: el Coordinador
     falta = solo(c.nivel4, "el Coordinador")
