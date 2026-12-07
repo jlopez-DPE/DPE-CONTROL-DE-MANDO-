@@ -120,6 +120,8 @@ regresa al dueño con 3 días, y que un almacén sin nivel 5 se lo salta.
 
 **Prueba de 5 minutos:** el caso de punta a punta del punto 9 del encargo, en el clon.
 
+**Plan detallado (07/12/2026, sin programar):** `m2-bloque4-plan.md`.
+
 **Entre bloques,** como está decidido: D, G, H, C9 y C11 de la Fase 0.
 
 ## 2. Las dos propuestas de la dirección

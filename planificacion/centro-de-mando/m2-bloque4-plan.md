@@ -1,0 +1,181 @@
+# M2 · Bloque 4, las pantallas — plan corto
+
+**Fecha:** 07/12/2026. **Sin programar:** programo cuando tenga visto bueno.
+
+**Contesta:** el encargo del 01/12 (sección 4, «Pantallas», y sección 9, «Cómo sé que terminaste M2»), el bloque 4 de
+`m2-plan.md` y el rediseño del 03/12 (R3: «la bandeja … es donde después caen los botones de M2»).
+
+## Resumen
+
+- **Lo que falta para terminar M2 es casi todo pantalla.** El buzón (bloque 2) y la escalera (bloque 3) ya corren, pero
+  nadie puede actuar sobre un caso sin consola.
+- **Primero hay que hacer sitio.** La página principal pesa 599 KB y el tope es 600 KB. Antes de dibujar un botón, el
+  Centro de mando pasa a cargarse al abrirlo, como el Monitor.
+- **Propongo que el cierre publique, por caso, quién puede hacer qué.** Así las reglas viven en un solo sitio (`m2.py`)
+  y la pantalla solo enseña los botones de quien entró. El cierre las sigue comprobando al recibir la acción.
+- **Seis subidas, una por día,** cada una con su prueba de 5 minutos. Al final, el caso de punta a punta del encargo.
+- **Antes de dibujar, una maqueta** de la ventana del caso y de las bandejas, con datos reales.
+- Hay 7 preguntas al final.
+
+## 1. Lo que ya está
+
+| Pieza | Dónde | Cómo está |
+|---|---|---|
+| El cargador | `Main.js` (`MODULOS`, `cargarModulo`) y `Global_JS.html` (`cargarModuloDeVista`) | Funciona desde la 139, solo con el Monitor. Pide sesión y sirve una lista fija |
+| El Centro de mando en la página principal | `View_Mando.html` con su estilo, `View_Mando_Guia_CSS.html`, `JS_Mando_Guia.html` y `JS_Mando.html` | **157 KB.** Fuera de la página principal, esta baja de 599 KB a unos 442 KB |
+| Las cuatro portadas (niveles 3 a 6) | `GuiaMando`, en `JS_Mando_Guia.html` | La bandeja en tabla y **la ventana del caso** (`ventanaCaso`): ahí van los botones |
+| Admin · Repartir | `JS_Mando.html` (el dibujo de antes) | «Quién responde» completo. Dice que «mover un caso de dueño, asignar en bloque y repartir la tanda del rezago» llegan con M2 |
+| La puerta del buzón | `mandoAccion`, en `Controller_Mando.js` | Probada (147 y 148). **Ninguna pantalla la llama todavía** |
+| Lo que llega de cada caso a la página | `MANDO_GUIA_CAMPOS` | No lleva el dueño ni nada de M2: ni el paso, ni quién lo tiene, ni hasta cuándo |
+| Recuento y ajuste del conteo | `Controller_Inventario.js`: `cerrarConRecuento`, `cerrarConAjuste`, `guardarReferenciaSIC` | Solo piden sesión: cualquiera que entró puede llamarlas, de cualquier almacén |
+
+- **El nivel 2 (Asistente) no tiene portada.** M2 no se la da.
+- **Al entrar, los niveles 3 a 6 caen directo en el Centro de mando,** y el WMS lo pinta sin esperar. Con el cargador hay
+  que esperar a que llegue el módulo: son tres sitios en `Index.html` y `Global_JS.html`, más la prueba en local.
+
+**Con los datos de hoy** (capa de prueba, vuelta de las 12:13 p. m.):
+
+| Bandeja | Quién | Casos |
+|---|---|---|
+| Sus casos, con su dueño y en plazo | 9 dueños de nivel 3 (uno es la cuenta de prueba de Facturación del 101) | 35 |
+| Sus casos de Saldos y Sistemas | Usuario 2 | 23 |
+| «Te subieron por vencidos» | Usuario 2 (nivel 4) | 16 |
+| «Subieron por vencidos» | Nivel 5: 2034 (203) y A11 (202) | 3 y 1 |
+| Esperan una política | Nadie: el Admin registra la decisión | 17 |
+| Sin dueño en «Quién responde» | — | 1 |
+| Rezago (sin fecha de arranque, no suben) | Sus dueños | 260 |
+
+- Vencen hoy 9 y mañana 6.
+- Todavía nadie ha hecho una acción de verdad: no hay casos en visto bueno, firma ni registro en el SIC.
+
+## 2. Las piezas, en orden
+
+### 4.1 · El Centro de mando se carga al abrirlo
+
+- **Qué:** sus cuatro archivos salen de la página principal y entran a la lista fija del cargador, como el Monitor.
+  - La página principal baja de 599 KB a unos 442 KB. El tope de 600 KB se queda.
+  - Los tres sitios que pintan el Centro de mando sin esperar pasan a esperar al cargador.
+  - Las pruebas que dicen que el único módulo es el Monitor pasan a decir «Monitor y Centro de mando».
+- **Se ve:** nada nuevo. Al abrir el Centro de mando la primera vez tarda un poco más.
+- **Por qué primero:** sin esto no cabe ni un botón.
+- **El riesgo:** un nivel 3 a 6 que entra cae directo ahí. Si el módulo no carga, ve «No se pudo cargar esta pantalla» con
+  «Intentar de nuevo», como el Monitor. El recorrido lo prueba con las cuatro portadas.
+- **Prueba de 5 minutos:** abrir el Centro de mando en las cuatro portadas y en Repartir; ver que todo está como ayer.
+
+### 4.2 · El cierre publica quién puede qué
+
+- **Qué:** por cada caso, el cierre publica las acciones que se pueden hacer ahora y quién puede hacer cada una, por
+  número de usuario. Ejemplo: «recontar, justificar, ajustar: el 6», o «devolver con plazo nuevo: el 2».
+  - Lo saca con las mismas reglas de `m2.decidir`. Una prueba comprueba que cada acción publicada la aceptaría el motor.
+  - Sin montos: solo acciones y números de usuario.
+- **En el WMS:** se guarda en `WMS_Alertas` con el paso, quién lo tiene y hasta cuándo (columnas nuevas; esa hoja el
+  cierre no la lee). A cada persona el servidor le manda solo sus acciones, y el dueño y el paso de cada caso.
+- **También le llega a cada persona** lo que mandó en los últimos 14 días, con su respuesta, para que el caso diga
+  «Enviado» o «No entró».
+- **Se ve:** nada todavía.
+- **Prueba de 5 minutos:** la autoprueba M comprueba que a PRB1 no le llega ninguna acción y que a nadie de nivel 1 a 3
+  le llega un monto.
+
+### 4.3 · La ventana del caso con sus botones
+
+- **Qué:** la ventana que ya se abre al tocar un caso gana sus botones, solo los de quien entró.
+  - Los que piden un dato abren un cuadro chico: a quién se le pide el recuento, la causa, el motivo o el número del
+    documento del SIC.
+  - Antes de mandar, una confirmación de una línea.
+- **Después de mandar:** el caso dice «Enviado · se confirma en la revisión de las 1:13 p. m.». La hora es la próxima
+  vuelta que publica el cierre.
+  - Si el cierre la rechaza: «No entró: …», con el porqué.
+  - La pantalla no cambia el estado del caso hasta que el cierre lo confirma.
+- **Prueba de 5 minutos:** la que quedó pendiente hoy. Devuelves con plazo nuevo uno de tus casos que subieron y, en la
+  vuelta siguiente, lo ves volver a su dueño con 3 días.
+
+### 4.4 · Las bandejas por próxima acción
+
+En cada portada, arriba de la bandeja de hoy, lo que espera a esa persona. Cada grupo sale solo si tiene casos.
+
+| Portada | Grupos |
+|---|---|
+| Encargado de Almacén (3) | «Esperan tu visto bueno» (sin RD$; dice «tu visto bueno basta» o «lleva segunda firma») · «Por resolver» · «Salieron de tus manos» · «En comprobación» |
+| Coordinador (4) | «Te subieron por vencidos» · «Investigaciones» · «Por aprobar» (justificaciones) · Saldos · «Firmas vencidas» (solo mirar: el Coordinador no firma) · seguimiento de Logística |
+| Encargado de Sucursal (5) | «Subieron por vencidos» (tomarlo o devolver con plazo) |
+| Cualquier portada | «Esperan tu firma» (con RD$ y por qué le llegó) · «Esperan su registro en el SIC», si le toca a esa persona |
+| Directiva | Lo que se venció arriba, marcado. Sin botones |
+
+- **Rojo** solo para lo que vence hoy o ya venció; **ámbar** para mañana.
+- **Los filtros de la bandeja** ganan los de acción, como dejó pendiente el rediseño.
+- **Prueba de 5 minutos:** entrar como tú y ver tus 16 casos en «Te subieron por vencidos»; entrar con una cuenta de
+  prueba de nivel 3 y no ver ni un monto.
+
+### 4.5 · Admin · Repartir completo
+
+- **La tanda del rezago:** la fecha de arranque de la capa de prueba se pone en Repartir y viaja al cierre con la tabla
+  de «Quién responde». Hoy solo se puede poner desde esta PC.
+- **La decisión de política** de las compras del 202 (decidido el 03/12): solo el usuario 1, sobre el grupo entero,
+  con su texto, eligiendo b (vuelven a su dueño con plazo nuevo) o c (se cierran como aceptadas). Necesita su parte en
+  el cierre.
+- **Prueba de 5 minutos:** poner la fecha y ver en la vuelta siguiente cuántos casos de rezago empiezan su tanda.
+
+### 4.6 · Recontar y el ajuste, con el conteo del WMS
+
+- **«Recontar»** crea la tarea de recuento del WMS (una «RCT»), asignada a quien eligió el dueño, y deja su acción en
+  el buzón.
+  - Hoy el WMS solo crea un recuento al cerrar un conteo abierto. Un caso casi siempre sale de un conteo ya cerrado:
+    crear el recuento desde ahí es un camino nuevo.
+- **«Ajustado en el SIC»** usa la referencia del SIC del conteo. Sin las firmas completas, tampoco en la pantalla del
+  conteo se puede escribir.
+  - Hoy cualquiera que entró puede cerrar con ajuste o escribir la referencia de cualquier almacén. Con M2 eso pasa a
+    pedir las firmas.
+- **Es la pieza más delicada:** toca pantallas que el almacén ya usa todos los días (Inventario).
+- **Antes de programarla hay que mirar una cosa:** si los conteos del clon son los mismos que los del original. Los
+  casos salen del original; si el clon no tiene ese conteo, la tarea no se puede crear ahí.
+- **Prueba de 5 minutos:** pedir un recuento desde un caso y ver la tarea en Inventario, asignada a esa persona.
+
+### Al final · El caso de punta a punta (sección 9 del encargo)
+
+- Nace, tiene dueño, otra persona lo recuenta, se pide el ajuste, el Encargado da el visto bueno, se pone la segunda
+  firma, se registra «Ajustado en el SIC» con su documento, y el cierre lo comprueba y lo cierra.
+- **Hace falta poner, solo en el clon y por un rato:** las cuentas de prueba PRB1 a PRB3 con su nivel, y en
+  «Quién responde» como dueño, Encargado y segunda firma de un almacén. Los niveles los pones tú.
+- Hoja de 15 minutos.
+
+### El calendario, si todo sale bien
+
+Una subida por día hábil, y solo si la del día anterior pasó su hoja:
+
+| Día | Subida |
+|---|---|
+| Martes 08/12 | La 148 (ya lista: la puerta conoce «tomarlo» y «devolver con plazo nuevo») |
+| Miércoles 09/12 | 4.1 |
+| Jueves 10/12 | 4.2 |
+| Viernes 11/12 | 4.3, con tu prueba de «devolver con plazo nuevo» |
+| Lunes 14/12 | 4.4 |
+| Martes 15/12 | 4.5 |
+| Miércoles 16/12 | 4.6 |
+| Jueves 17/12 | El punta a punta |
+
+La maqueta de 4.3 y 4.4 la hago mientras suben 4.1 y 4.2, y tiene que tener visto bueno antes del viernes 11/12.
+
+## 3. Lo que cambia de M1
+
+- El cuadro «Quién firma qué» sale de «Quién responde», que ya existe.
+- La Directiva no tiene «Esperan tu decisión» ni botones (pregunta 4).
+- «Esperan a la Directiva» pasa a decir «Esperan una decisión de política».
+
+## 4. Lo que no cambia
+
+- Cada acción entra por la puerta del buzón, que ya existe y ya está probada (147 y 148).
+- El cierre decide todo. La pantalla no cierra nada a mano.
+- A los niveles 1 a 3 no les llega RD$, topes ni casos de Saldos.
+- A 390 px de ancho no hay desplazamiento de lado. Lo que no funciona todavía no se dibuja como botón apagado.
+
+## 5. Preguntas (una por línea)
+
+1. ¿Visto bueno al orden: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6 y al final el punta a punta?
+2. ¿El cierre publica quién puede qué, para que las reglas vivan en un solo sitio? Recomiendo que sí.
+3. **La lista de causas para «Justificar» y «Causa encontrada» no existe.** ¿La defines tú o propongo una?
+4. **Directiva:** el encargo dice «sin "Esperan tu decisión"»; el rediseño la puso arriba. Con la decisión del 03/12
+   (la registra el usuario 1), propongo que la Directiva la vea solo para mirar y el botón viva en Repartir.
+5. ¿Una maqueta primero, de la ventana del caso y de las bandejas, mientras subo 4.1 y 4.2, que no se ven?
+6. ¿Para el punta a punta, PRB1 a PRB3 con nivel y en «Quién responde» del clon, por un rato?
+7. **«Mover un caso de dueño» y «asignar en bloque»** (Repartir los anuncia): con «Quién responde», cada caso ya tiene
+   su dueño por área y almacén. Propongo dejarlos fuera de M2: para cambiar de dueño, se cambia la tabla. ¿De acuerdo?
