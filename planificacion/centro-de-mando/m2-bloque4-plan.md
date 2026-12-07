@@ -287,3 +287,28 @@ de conteo. Con 4.6, «Cerrar con ajuste» podría pedir esta misma lista. No est
 1. ¿Las 8 causas y «Otra», con su tipo?
 2. ¿«Otra» cuenta como física?
 3. ¿«Cerrar con ajuste», en la pantalla del conteo, pide también la causa de esta lista (en 4.6)?
+
+## La maqueta de 4.3 y 4.4 (07/12/2026; visto bueno de quien opera antes del viernes 11/12)
+
+`m2-maqueta/maqueta.html`, en el molde de la guía. Se abre con doble clic; los datos los arma
+`m2-maqueta/armar_datos_m2.py` en esta PC (`datos_m2.js`, fuera de GitHub). Solo lee archivos: el último
+`centro_mando.json` de la capa de prueba y «Quién responde».
+
+- **Arriba, «Entrar como»:** Encargado de Almacén 101 (6), Coordinador (2), Encargado de Sucursal 202 (A11) y 203 (2034)
+  y Directiva. Cada uno ve solo sus bandejas y sus botones.
+- **Las bandejas por próxima acción (4.4)** van arriba de la bandeja de hoy. Cada grupo sale solo si tiene casos.
+  Rojo: vence hoy o ya venció. Ámbar: mañana.
+- **La ventana del caso (4.3):** «Dónde va», los datos, la comparación con el conteo anterior (en el visto bueno y en
+  la firma), «Qué puedes hacer» con un cuadro chico y una confirmación de una línea. Al mandar, «Enviado · se confirma
+  en la revisión de las …».
+- **Los casos «Ejemplo»** están simulados: hoy ningún caso está en visto bueno, firma ni registro. Salen de los ajustes
+  reales de la maqueta del 03/12, con su comparación.
+- **Comprobado en el panel:** 82 casos abiertos uno por uno en las cinco personas, cada botón con su cuadro, sin errores;
+  a 390 px sin desplazamiento de lado; el nivel 3 no ve un solo RD$.
+
+**Lo nuevo que trae la maqueta y no estaba escrito:**
+
+1. Un grupo «En comprobación» con lo que la persona mandó y todavía no confirma el cierre (o «No entró» y por qué).
+2. El Coordinador tiene «Investigar» también en los casos que le subieron.
+3. El nivel 5, además de «Tomarlo» y «Devolver con plazo nuevo», tiene los botones del dueño (el motor ya se lo permite).
+4. «Pedir recuento» ofrece la gente del almacén sin quienes contaron la línea; eso lo tiene que publicar el cierre en 4.2.

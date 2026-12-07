@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centro de mando · M2, bloque 4: bandejas y ventana del caso (maqueta, sin código)</title>
+<style>
+/* Maqueta de M2, bloque 4 (07/12/2026): las bandejas por próxima acción (4.4) y la ventana del caso con sus botones (4.3),
+   en el molde de la guía (la del rediseño, tercera vuelta). No es el WMS: una página sola, sin servidor y sin buzón.
+   Los datos vienen de datos_m2.js (lo arma armar_datos_m2.py en esta PC; no va a GitHub): los casos de la última revisión
+   de la capa de prueba, con su escalera, y quién es quién por almacén. Hoy ningún caso está en visto bueno, firma ni
+   registro: esos salen de los ajustes reales de la maqueta del 03/12 y llevan la marca «Ejemplo».
+   ?u=6|2|A11|2034|dir elige quién entra · ?tapar=1 tapa los productos · ?foto=1 esconde la barra de la maqueta
+   · ?caso=N abre el caso N de la primera bandeja · ?ej=N abre el ejemplo N. */
+:root {
+  --fondo: #f3f4f6; --caja: #fff; --borde: #e5e7eb; --borde2: #eef0f3; --tinta: #111827; --gris: #6b7280; --gris2: #4b5563;
+  --azul: #1d5fc4; --azul-t: #1e4fa8; --azul-f: #e8effc;
+  --rojo-t: #b42318; --rojo-f: #fdecea; --ambar-t: #9a5b00; --ambar-f: #fdf1dc; --verde-t: #1a7f37; --verde-f: #e3f5e9;
+  --lila-t: #5b3cc4; --lila-f: #efeafe;
+  --titulo: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --texto: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--texto); color: var(--tinta); font-size: 15px; line-height: 1.4; background: var(--fondo); }
+button, select, input, textarea { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+/* La barra de la maqueta: no es parte del diseño */
+.mq { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 16px; background: #fffbeb;
+  border-bottom: 1px dashed #d97706; font-size: 13px; color: #78350f; }
+.mq .grupo { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.mq button { border: 1px solid #d6b56d; background: #fff; border-radius: 6px; padding: 2px 9px; cursor: pointer; color: #78350f; }
+.mq button.on { background: #78350f; color: #fff; border-color: #78350f; }
+body.foto .mq { display: none; }
+
+/* La barra lateral de hoy (el WMS) */
+.app { display: flex; min-height: 100vh; }
+.lado { width: 256px; flex: 0 0 256px; background: #0f172a; color: #94a3b8; display: flex; flex-direction: column; }
+.lado .logo { display: flex; align-items: center; gap: 12px; padding: 22px 24px; border-bottom: 1px solid #1e293b; }
+.lado .logo i { width: 36px; height: 36px; border-radius: 9px; background: #2563eb; display: block; position: relative; }
+.lado .logo i:after { content: ""; position: absolute; left: 10px; top: 11px; width: 16px; height: 13px; border: 3px solid #fff; border-radius: 2px; }
+.lado .logo b { display: block; color: #fff; font-size: 18px; }
+.lado .logo small { display: block; font-family: Consolas, monospace; font-size: 10px; }
+.lado .tit { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; padding: 18px 24px 6px; }
+.lado nav { padding: 0 8px; }
+.lado nav a { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-radius: 8px; font-size: 14px; color: #94a3b8; text-decoration: none; margin: 2px 0; border-left: 3px solid transparent; }
+.lado nav a i { width: 16px; height: 16px; border-radius: 4px; background: #475569; display: block; }
+.lado nav a.on { background: #1e293b; color: #fff; border-left-color: #2563eb; }
+.lado nav a.on i { background: #2563eb; }
+.lado .yo { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 16px; border-top: 1px solid #1e293b; }
+.lado .yo span { width: 32px; height: 32px; border-radius: 50%; background: #2563eb; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.lado .yo b { color: #fff; font-size: 13px; display: block; }
+.lado .yo small { font-size: 10px; }
+.tel { display: none; }
+main { flex: 1 1 auto; min-width: 0; padding: 32px 36px 48px; }
+.pagina { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+
+/* Cabeza */
+.cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.cabeza .id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.cabeza .ico { width: 44px; height: 44px; border-radius: 10px; background: var(--azul); display: grid; place-items: center; flex: 0 0 44px; }
+.cabeza h1 { font-family: var(--titulo); font-size: 26px; font-weight: 600; margin: 0; line-height: 1.15; letter-spacing: -.01em; }
+.cabeza .linea { color: var(--gris); font-size: 15px; margin-top: 2px; }
+.cabeza .der { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.datos { font-size: 14px; font-weight: 600; padding: 5px 14px; border-radius: 999px; color: var(--verde-t); background: var(--verde-f); border: 1px solid #bfe6cb; white-space: nowrap; }
+.sucfija { font-size: 15px; font-weight: 600; padding: 9px 18px; border-radius: 12px; background: #fff; border: 1px solid var(--borde); white-space: nowrap; }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--borde); margin-top: -8px; }
+.tabs a { padding: 10px 14px; color: var(--gris2); text-decoration: none; font-size: 15px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.tabs a.on { color: var(--azul); border-bottom-color: var(--azul); font-weight: 600; }
+
+/* Títulos de sección */
+.sec { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; margin: 0 0 -8px; }
+.sec h2 { font-family: var(--titulo); font-size: 20px; font-weight: 600; margin: 0; }
+.sec span { color: var(--gris); font-size: 14px; }
+
+/* Lo que no cambia: una franja gris */
+.igual { border: 1px dashed #d1d5db; border-radius: 14px; padding: 14px 20px; color: var(--gris); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; }
+.igual b { color: var(--gris2); font-weight: 600; }
+
+/* Cajas */
+.caja { background: var(--caja); border: 1px solid var(--borde); border-radius: 14px; padding: 20px 22px 16px; }
+.caja .cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 20px; margin-bottom: 14px; }
+.caja h3 { font-family: var(--titulo); font-size: 19px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.caja h3 .cuenta { font-family: var(--texto); font-size: 14px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #f1f3f5; color: var(--gris2); }
+.caja h3 .cuenta.rojo { background: var(--rojo-f); color: var(--rojo-t); }
+.caja h3 .cuenta.ambar { background: var(--ambar-f); color: var(--ambar-t); }
+.caja .linea { color: var(--gris); font-size: 15px; margin-top: 3px; }
+.mirar { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #f1f3f5; color: var(--gris2); }
+
+/* Una bandeja: una línea por caso */
+.tabla { border: 1px solid var(--borde2); border-radius: 10px; overflow: hidden; }
+table.casos { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 15px; }
+.casos th { background: #f7f8fa; color: var(--gris2); font-weight: 600; font-size: 14px; text-align: left; padding: 12px 12px; white-space: nowrap; }
+.casos td { padding: 13px 12px; border-top: 1px solid var(--borde2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.casos th:first-child, .casos td:first-child { padding-left: 18px; }
+.casos th:last-child, .casos td:last-child { padding-right: 18px; }
+.casos tbody tr { cursor: pointer; }
+.casos tbody tr:hover { background: #fafbfc; }
+.casos .der { text-align: right; }
+.casos .cod { color: var(--azul); font-weight: 600; }
+.casos .gris { color: var(--gris); }
+.pas { display: inline-block; font-size: 14px; font-weight: 600; padding: 3px 11px; border-radius: 999px; white-space: nowrap; }
+.pas.rojo { color: var(--rojo-t); background: var(--rojo-f); }
+.pas.ambar { color: var(--ambar-t); background: var(--ambar-f); }
+.pas.lila { color: var(--lila-t); background: var(--lila-f); }
+.pas.gris { color: var(--gris2); background: #f1f3f5; }
+.pas.azul { color: var(--azul-t); background: var(--azul-f); }
+.pas.verde { color: var(--verde-t); background: var(--verde-f); }
+.ej { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--lila-t); background: var(--lila-f); border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 1px; }
+.nota { color: var(--gris); font-size: 14px; margin: 12px 0 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; }
+.enlace { color: var(--azul); font-weight: 600; background: none; border: 0; padding: 0; cursor: pointer; font-size: 15px; white-space: nowrap; }
+.vacio { color: var(--gris); font-size: 15px; margin: 0; }
+.dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+
+/* La ventana que se abre al tocar */
+.velo { position: fixed; inset: 0; background: rgba(17, 24, 39, .42); display: flex; justify-content: flex-end; z-index: 20; }
+.ventana { width: min(760px, 100%); height: 100%; overflow-y: auto; background: var(--fondo); padding: 24px 26px 36px; display: flex; flex-direction: column; gap: 16px; }
+.ventana .tope { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.ventana h2 { font-family: var(--titulo); font-size: 24px; font-weight: 600; margin: 0; line-height: 1.2; }
+.ventana .linea { color: var(--gris); font-size: 15px; margin-top: 3px; }
+.ventana .cerrar { border: 1px solid var(--borde); background: #fff; border-radius: 10px; width: 38px; height: 38px; cursor: pointer; font-size: 18px; flex: 0 0 38px; }
+.ventana .caja { padding: 18px 20px; }
+.ventana h3 { font-size: 17px; margin-bottom: 10px; }
+.ventana dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; font-size: 15px; }
+.ventana dt { color: var(--gris); }
+.ventana dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Dónde va el caso */
+.pasos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; padding: 0; list-style: none; }
+.pasos li { font-size: 14px; padding: 5px 11px; border-radius: 999px; background: #f1f3f5; color: var(--gris); white-space: nowrap; }
+.pasos li.hecho { background: var(--verde-f); color: var(--verde-t); }
+.pasos li.aqui { background: var(--azul); color: #fff; font-weight: 600; }
+.pasos li.flecha { background: none; padding: 0 2px; color: #9ca3af; }
+
+/* Aviso de lo enviado */
+.aviso { border-radius: 12px; padding: 13px 16px; font-size: 15px; }
+.aviso b { display: block; }
+.aviso span { display: block; font-size: 14px; margin-top: 2px; }
+.aviso.enviado { background: var(--azul-f); color: var(--azul-t); border: 1px solid #c9d8f5; }
+.aviso.no { background: var(--rojo-f); color: var(--rojo-t); border: 1px solid #f5c6c0; }
+.aviso.espera { background: var(--ambar-f); color: var(--ambar-t); border: 1px solid #f2d6a2; }
+.aviso.mira { background: #fff; color: var(--gris2); border: 1px solid var(--borde); }
+
+/* Los botones del caso */
+.botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.botones button { border: 1px solid #d1d5db; background: #fff; border-radius: 10px; padding: 9px 15px; font-weight: 600; cursor: pointer; }
+.botones button.pri { background: var(--azul); border-color: var(--azul); color: #fff; }
+.botones button:hover { border-color: #9ca3af; }
+.botones button.pri:hover { background: #174fa6; }
+.cuadro { border-top: 1px solid var(--borde2); margin-top: 14px; padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.cuadro label { font-size: 14px; color: var(--gris2); font-weight: 600; display: flex; flex-direction: column; gap: 5px; }
+.cuadro select, .cuadro input, .cuadro textarea { border: 1px solid #d1d5db; border-radius: 9px; padding: 8px 10px; background: #fff; font-weight: 400; font-size: 15px; width: 100%; max-width: 460px; }
+.cuadro textarea { min-height: 64px; resize: vertical; }
+.cuadro .peq { font-size: 13px; color: var(--gris); font-weight: 400; }
+.cuadro .falta { color: var(--rojo-t); font-size: 14px; font-weight: 600; }
+.cuadro .confirma { font-size: 15.5px; font-weight: 600; }
+.tipo { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
+.tipo.reg { background: var(--azul-f); color: var(--azul-t); }
+.tipo.fis { background: var(--rojo-f); color: var(--rojo-t); }
+
+/* La comparación con el conteo anterior (de «Recepción y conteos», 03/12) */
+.cmp table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14.5px; border: 1px solid var(--borde2); border-radius: 10px; overflow: hidden; }
+.cmp td { padding: 9px 12px; border-top: 1px solid var(--borde2); }
+.cmp tr:first-child td { border-top: 0; }
+.cmp td:last-child { text-align: right; white-space: nowrap; }
+.cmp tr.deb td { background: #f7f8fa; font-weight: 600; }
+.cmp tr.dif td { color: var(--rojo-t); font-weight: 600; }
+.cmp tr.dif.cero td { color: var(--verde-t); }
+.cmp .gr { font-size: 13px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--gris2); margin: 16px 0 8px; }
+.cmp .doc { border: 1px solid var(--borde); border-radius: 9px; padding: 8px 11px; margin-bottom: 7px; display: flex; justify-content: space-between; gap: 10px; }
+.cmp .doc b { font-weight: 600; font-size: 14px; display: block; }
+.cmp .doc span { color: var(--gris); font-size: 13px; }
+.cmp .doc.marca { background: #fff8eb; border-color: #f2cf8e; }
+.cmp .concl { font-size: 14.5px; color: var(--tinta); margin: 10px 0 0; }
+.cmp .concl.gris { color: var(--gris); font-size: 14px; }
+.leida { font-size: 13px; color: var(--gris); }
+
+/* La escalera de hoy (Directiva) */
+.escalera { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.escalera div { border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; }
+.escalera b { display: block; font-family: var(--titulo); font-size: 26px; font-weight: 600; }
+.escalera span { color: var(--gris); font-size: 14px; }
+
+@media (max-width: 1100px) { .dos { grid-template-columns: minmax(0, 1fr); } .escalera { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .lado { display: none; }
+  .tel { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #fff; border-bottom: 1px solid var(--borde); }
+  .tel b { font-size: 16px; }
+  .tel i { width: 20px; height: 14px; border-top: 2px solid #334155; border-bottom: 2px solid #334155; position: relative; display: block; }
+  .tel i:after { content: ""; position: absolute; left: 0; right: 0; top: 4px; border-top: 2px solid #334155; }
+  .app { display: block; }
+  main { padding: 18px 12px 32px; }
+  .pagina { gap: 18px; }
+  .cabeza .ico { width: 38px; height: 38px; flex-basis: 38px; }
+  .cabeza h1 { font-size: 22px; }
+  .cabeza .linea { font-size: 13px; }
+  .cabeza .der { width: 100%; }
+  .sec span { font-size: 13px; }
+  .caja { padding: 16px 14px 14px; }
+  .caja h3 { font-size: 17px; }
+  .caja .linea { font-size: 14px; }
+  .tabla { border: 0; border-radius: 0; }
+  table.casos, .casos tbody { display: block; }
+  .casos colgroup, .casos thead { display: none; }
+  .casos tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "cod ori est" "det det ven"; gap: 4px 10px;
+    align-items: center; padding: 11px 2px; border-top: 1px solid var(--borde2); }
+  .casos td, .casos td:first-child, .casos td:last-child { padding: 0; border: 0; }
+  .casos td.c-cod { grid-area: cod; } .casos td.c-ori { grid-area: ori; color: var(--gris2); font-size: 14px; } .casos td.c-est { grid-area: est; }
+  .casos td.c-det { grid-area: det; color: var(--gris); font-size: 14px; } .casos td.c-ven { grid-area: ven; text-align: right; font-size: 14px; color: var(--gris2); }
+  .casos td.c-mon { display: none; }
+  .pas { font-size: 13px; padding: 2px 9px; }
+  .ventana { padding: 16px 12px 28px; }
+  .ventana dl { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 6px 12px; font-size: 14.5px; }
+  .botones button { flex: 1 1 auto; }
+  .escalera { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .igual { padding: 12px 14px; }
+}
+</style>
+</head>
+<body>
+<div class="mq">
+  <b>Maqueta</b><span>La forma de la guía. No es el WMS: nada se manda.</span>
+  <span class="grupo">Entrar como: <button data-u="6">Enc. de Almacén 101 (6)</button><button data-u="2">Coordinador (2)</button><button data-u="A11">Enc. de Sucursal 202 (A11)</button><button data-u="2034">Enc. de Sucursal 203 (2034)</button><button data-u="dir">Directiva</button></span>
+  <span class="grupo">Productos: <button data-tapar="no">Ver</button><button data-tapar="si">Tapar</button></span>
+  <span class="grupo"><button id="reiniciar">Borrar lo enviado</button></span>
+</div>
+<div class="tel"><b>WMS Mobile</b><i></i></div>
+<div class="app">
+  <aside class="lado">
+    <div class="logo"><i></i><div><b>WMS DPE</b><small>UNIFIED V15.3</small></div></div>
+    <div class="tit">Análisis</div>
+    <nav><a href="#"><i></i>Dashboard</a><a href="#" class="on"><i></i>Centro de mando</a></nav>
+    <div class="tit">Operaciones</div>
+    <nav><a href="#"><i></i>Inventario</a><a href="#"><i></i>Recepción</a><a href="#"><i></i>Reportes</a></nav>
+    <div class="yo" id="yo"></div>
+  </aside>
+  <main><div class="pagina" id="pagina"></div></main>
+</div>
+<div id="velo"></div>
+<script src="datos_m2.js"></script>
+<script>
+"use strict";
+var D = window.M2 || null;
+var Q = new URLSearchParams(location.search);
+var E = { u: Q.get("u") || "6", tapar: Q.has("tapar") ? "si" : "no", pestana: "portada", acc: null, abierto: null };
+if (Q.has("foto")) document.body.classList.add("foto");
+
+/* Quién entra. En el WMS, el usuario de la sesión; aquí, cinco de «Quién responde» de la capa de prueba. */
+var PERSONAS = {
+  "6": { nom: "Encargado de Almacén", suc: "101", nivel: 3, montos: false, letra: "E" },
+  "2": { nom: "Coordinador de Operaciones", suc: null, nivel: 4, montos: true, letra: "C" },
+  "A11": { nom: "Encargado de Sucursal", suc: "202", nivel: 5, montos: true, letra: "E" },
+  "2034": { nom: "Encargado de Sucursal", suc: "203", nivel: 5, montos: true, letra: "E" },
+  "dir": { nom: "Directiva", suc: null, nivel: 6, montos: true, letra: "D" }
+};
+function P() { return PERSONAS[E.u] || PERSONAS["6"]; }
+
+/* La lista de causas propuesta el 07/12 (espera visto bueno de la dirección, pregunta 5 del informe de las 12:55). */
+var CAUSAS = [
+  ["Error de conteo: el recuento lo corrigió", "reg"], ["Está en el código hermano (cruce de códigos)", "reg"],
+  ["Error de captura: dígito, unidad, empaque o factor", "reg"], ["Documento sin registrar: compra, devolución o traslado", "reg"],
+  ["Facturado y todavía en el piso", "reg"], ["Despachado sin factura, o sobreventa", "fis"], ["Avería, merma o vencido", "fis"],
+  ["Faltante del proveedor", "fis"], ["Otra", "fis"]
+];
+var TEXTO_ESTADO = { abierto: "Abierto", en_recuento: "En recuento", justificacion: "Justificación por aprobar",
+  ajuste_visto_bueno: "Ajuste: espera el visto bueno", ajuste_segunda_firma: "Ajuste: espera la segunda firma",
+  ajuste_firmado: "Ajuste firmado: falta registrarlo en el SIC", en_investigacion: "En investigación" };
+
+var MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+var DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/* ───────── Ayudas ───────── */
+function esc(s) { return String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
+function n0(x) { return Math.round(x).toLocaleString("en-US"); }
+function nd(x) { var r = Math.round(x * 100) / 100; return (Math.abs(r - Math.round(r)) < 1e-9 ? n0(r) : r.toLocaleString("en-US", { maximumFractionDigits: 2 })); }
+function firm(x) { return (x > 0 ? "+" : (x < 0 ? "−" : "")) + nd(Math.abs(x)); }
+function rd(x) { return "RD$" + n0(Math.abs(x)); }
+function rdCorto(x) { var a = Math.abs(x); return a >= 1e6 ? "RD$" + (a / 1e6).toFixed(2) + " M" : "RD$" + n0(a); }
+function fecha(t) { t = String(t); return new Date(t.length === 10 ? t + "T00:00" : t.replace(" ", "T")); }
+function diaMes(t) { var d = fecha(t); return d.getDate() + "-" + MES[d.getMonth()]; }
+function h12(t) { var d = fecha(t), h = d.getHours(), m = ("0" + d.getMinutes()).slice(-2); return (h % 12 || 12) + ":" + m + (h < 12 ? " a. m." : " p. m."); }
+function dia0(d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function habilSiguiente(d) { var x = dia0(d); do { x.setDate(x.getDate() + 1); } while (x.getDay() === 0 || x.getDay() === 6); return x; }
+function masDias(base, n, hhmm) { var x = dia0(base); var k = 0; while (k < Math.abs(n)) { x.setDate(x.getDate() + (n < 0 ? -1 : 1)); if (x.getDay() !== 0 && x.getDay() !== 6) k++; }
+  var y = x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2) + "-" + ("0" + x.getDate()).slice(-2); return y + " " + hhmm; }
+function cuando(t) { return (dia0(fecha(t)).getTime() === dia0(fecha(D.revision.hora)).getTime() ? "hoy" : diaMes(t)) + " a las " + h12(t); }
+function nomEd(e) { return e === "101" ? "101 y 102" : e; }
+function unidad(u, n) { u = (u || "und.").replace(/\s+/g, " ").trim(); if (Math.abs(n) === 1 || /s$/.test(u) || u === "und.") return u; return u + (/[aeiou]$/.test(u) ? "s" : "es"); }
+var TAPA = {};
+function prod(p) { if (!p) return ""; if (E.tapar !== "si") return esc(p); if (!TAPA[p]) TAPA[p] = "Producto " + (Object.keys(TAPA).length + 1); return TAPA[p]; }
+function usuario(x) { return x ? "usuario " + esc(x) : "—"; }
+
+/* ───────── Quién es quién (de «Quién responde», capa de prueba) ───────── */
+function QA(alm) { return D.quien[String(alm)] || {}; }
+function contaron(c) { return c.contaron || []; }
+function llevaSegunda(c) {
+  var q = QA(c.almacen);
+  if (q.encargado && contaron(c).indexOf(q.encargado) >= 0) return "el Encargado de Almacén contó la línea";
+  if (q.firma_desde && (c.monto || 0) >= q.firma_desde) return P().montos ? "pasa del tope de " + rd(q.firma_desde) : "pasa del tope de su almacén";
+  return "";
+}
+function quienFirma(c) { var q = QA(c.almacen); return q.firma && contaron(c).indexOf(q.firma) >= 0 ? q.firma_alterno : q.firma; }
+function firman(c) { return [quienFirma(c)].concat(c.alterno ? [c.alterno] : []).filter(Boolean); }
+function quienRegistra(c) { var q = QA(c.almacen); return q.registra && contaron(c).indexOf(q.registra) >= 0 ? q.registra_alterno : q.registra; }
+function aprueban(c) { var q = QA(c.almacen); return c.justifico && c.justifico === q.nivel4 ? ["1", "2"].filter(function (a) { return a !== c.justifico; }) : [q.nivel4]; }
+function estado(c) { return c.estado || "abierto"; }
+function delDueno(c) { return estado(c) === "abierto" || estado(c) === "en_recuento"; }
+
+/* ───────── Los casos de ejemplo ─────────
+   Hoy nadie ha mandado una acción de verdad: no hay casos en visto bueno, firma ni registro. Salen de los ajustes reales
+   de la maqueta del 03/12 (con su comparación con el conteo anterior) y de dos casos vivos, y llevan la marca «Ejemplo». */
+var EJ = [], CLON = {};
+function ejemplos() {
+  var A = D.recepcion.ajustes, rev = D.revision.hora, L = [];
+  function aj(a, o) {
+    var x = { id: "EJ-" + (L.length + 1), ej: true, aj: a, codigo: "CAS-EJ" + (L.length + 1), regla: "R12", que: "Ajuste de conteo", edificio: a.edificio,
+      area: "Inventario", ref: a.id.split("|")[0], producto: a.nombre, dif: a.dif, umb: a.umb, monto: Math.abs(a.val), signo: a.val < 0 ? -1 : 1,
+      contaron: [a.conto, a.reconto].filter(Boolean), m2_paso: "dueno", detectado: (function (m) { return m ? m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + ":" + m[5] : masDias(rev, -2, "10:05"); })(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(a.id)) };
+    Object.keys(o).forEach(function (k) { x[k] = o[k]; });
+    x.dueno = x.dueno || QA(x.almacen).encargado;
+    L.push(x); return x;
+  }
+  function vivo(c, o) { CLON[c.id] = 1; var x = {}; Object.keys(c).forEach(function (k) { x[k] = c[k]; }); x.ej = true; x.codigo = c.codigo; Object.keys(o).forEach(function (k) { x[k] = o[k]; }); x.id = "EJ-" + (L.length + 1); L.push(x); return x; }
+  if (A.length < 12) return L;
+  // 1. La segunda firma de la 202: visto bueno dado, pasa del tope y el Encargado recontó
+  aj(A[0], { almacen: "202", estado: "ajuste_segunda_firma", tiene: "A11", m2_vence: masDias(rev, 1, "11:20"), visto: ["2021", masDias(rev, 0, "11:20")] });
+  // 2. El visto bueno del Encargado de la 101: contó y recontó la misma persona
+  aj(A[1], { almacen: "101", estado: "ajuste_visto_bueno", tiene: "6", m2_vence: masDias(rev, 0, "17:00"), mismo: true });
+  // 3. Una justificación por aprobar: el par espejo de la 101
+  aj(A[2], { almacen: "101", estado: "justificacion", tiene: "2", justifico: "6", causa: 1, texto: "El +2 del artículo de al lado es el mismo dinero al revés.", m2_vence: masDias(rev, 1, "09:40") });
+  // 4. Firmado: falta registrarlo en el SIC
+  aj(A[9], { almacen: "202", estado: "ajuste_firmado", tiene: "2", m2_vence: masDias(rev, 1, "16:00"), visto: ["2021", masDias(rev, 0, "09:10")], firmo: ["A11", masDias(rev, 0, "10:30")] });
+  // 5. Registrado: el documento todavía no llega a la revisión
+  aj(A[5], { almacen: "202", estado: "ajuste_firmado", tiene: "2", m2_vence: masDias(rev, 1, "16:00"), visto: ["2021", masDias(rev, 0, "09:12")], firmo: ["A11", masDias(rev, 0, "10:31")],
+    enviado: { accion: "ajustado_sic", quien: "2", detalle: "documento 4512 (de ejemplo)", espera: true } });
+  // 6. En investigación con el Coordinador
+  aj(A[6], { almacen: "101", estado: "en_investigacion", tiene: "2", m2_vence: masDias(rev, 3, "12:00") });
+  // 7. Firma vencida: pasó también al alterno
+  aj(A[4], { almacen: "202", estado: "ajuste_segunda_firma", tiene: "A11", alterno: "10", m2_vence: masDias(rev, -1, "16:00"), vencida: true, visto: ["2021", masDias(rev, -2, "15:00")] });
+  // 8. Un caso vivo del rezago del 6, con el recuento pedido al 7
+  var r6 = D.casos.filter(function (c) { return c.dueno === "6" && c.m2_paso === "rezago"; })[0];
+  if (r6) vivo(r6, { estado: "en_recuento", recuento_a: "7", tiene: "7" });
+  // 9. Lo que no entró: el Coordinador pidió un recuento en un caso que solo sigue (como la acción rechazada de las 10:15)
+  var s2 = D.casos.filter(function (c) { return c.seguimiento === "2" && c.m2_paso === "dueno" && c.dueno !== "2"; })[0];
+  if (s2) vivo(s2, { noEntro: { accion: "recontar", quien: "2", motivo: "Esta acción la hace el dueño del caso, no tú.", hora: masDias(rev, 0, "10:15") } });
+  return L;
+}
+function todos() { return D.casos.filter(function (c) { return !CLON[c.id]; }).map(function (c) { return SESION[c.id] ? mezcla(c, SESION[c.id]) : c; }).concat(EJ.map(function (c) { return SESION[c.id] ? mezcla(c, SESION[c.id]) : c; })); }
+function mezcla(c, o) { var x = {}; Object.keys(c).forEach(function (k) { x[k] = c[k]; }); Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; }
+var SESION = {};      // lo que se «manda» en la maqueta: solo en esta página
+
+/* ───────── Cuándo vence ───────── */
+function urg(c) {
+  if (!c.m2_vence) return "gris";
+  var v = fecha(c.m2_vence), rev = fecha(D.revision.hora);
+  if (c.vencida || v < rev) return "rojo";
+  if (dia0(v).getTime() === dia0(rev).getTime()) return "rojo";
+  if (dia0(v).getTime() === habilSiguiente(rev).getTime()) return "ambar";
+  return "gris";
+}
+function venceTxt(c) {
+  if (!c.m2_vence) return "—";
+  var v = fecha(c.m2_vence), rev = fecha(D.revision.hora), u = urg(c);
+  if (c.vencida || v < rev) return "Venció " + diaMes(c.m2_vence);
+  if (u === "rojo") return "Hoy " + h12(c.m2_vence);
+  if (u === "ambar") return "Mañana " + h12(c.m2_vence);
+  return diaMes(c.m2_vence);
+}
+function pastilla(c) {
+  if (c.enviado) return c.enviado.espera ? '<span class="pas ambar">Por comprobar</span>' : '<span class="pas azul">Enviado</span>';
+  if (c.noEntro) return '<span class="pas rojo">No entró</span>';
+  if (c.m2_paso === "rezago") return '<span class="pas gris">Rezago</span>';
+  var u = urg(c);
+  if (u === "rojo") return '<span class="pas rojo">' + (c.vencida || fecha(c.m2_vence) < fecha(D.revision.hora) ? "Vencido" : "Vence hoy") + "</span>";
+  if (u === "ambar") return '<span class="pas ambar">Vence mañana</span>';
+  return '<span class="pas gris">En plazo</span>';
+}
+function orden(a, b) { var r = { rojo: 0, ambar: 1, gris: 2 }; return (r[urg(a)] - r[urg(b)]) || String(a.m2_vence || "9").localeCompare(String(b.m2_vence || "9")); }
+
+/* ───────── Qué puede hacer quien entró en cada caso (en el WMS lo publica el cierre: pieza 4.2) ───────── */
+function acciones(c, u) {
+  if (P().nivel === 6 || c.enviado) return [];
+  if (c.m2_paso === "espera" || c.m2_paso === "sin_dueno") return [];
+  var q = QA(c.almacen), est = estado(c), out = [];
+  var actuan = c.m2_paso === "nivel" ? [c.dueno, c.m2_tiene] : [c.dueno];
+  if (delDueno(c) && c.m2_paso === "nivel" && c.m2_nivel === 5 && q.nivel5 === u) out.push("tomar");
+  if (delDueno(c) && c.m2_paso === "nivel" && c.m2_tiene === u) out.push("devolver_plazo");
+  if (delDueno(c) && actuan.indexOf(u) >= 0) out.push("recontar", "justificar", "ajustar");
+  if (delDueno(c) && q.nivel4 === u && P().nivel === 4) out.push("investigar");
+  if (est === "en_investigacion" && q.nivel4 === u) out.push("causa_encontrada", "perdida_confirmada");
+  if (est === "justificacion" && aprueban(c).indexOf(u) >= 0 && u !== c.justifico) out.push("aprobar", "devolver");
+  if (est === "ajuste_visto_bueno" && q.encargado === u) out.push("visto_bueno", "devolver");
+  if (est === "ajuste_segunda_firma" && firman(c).indexOf(u) >= 0 && contaron(c).indexOf(u) < 0 && u !== q.nivel4) out.push("firmar", "devolver");
+  if (est === "ajuste_firmado" && quienRegistra(c) === u) out.push("ajustado_sic");
+  return out;
+}
+/* Cada acción: su botón, lo que pide, la línea de confirmación y lo que dirá el caso. Los textos de «falta» son los de la puerta. */
+var ACC = {
+  recontar: { boton: "Pedir recuento", pide: "persona", conf: function (c, d) { return "¿Pedir el recuento de " + c.codigo + " al usuario " + esc(d.persona) + "?"; } },
+  justificar: { boton: "Justificar", pide: "causa", conf: function (c, d) { return "¿Mandar la justificación «" + esc(causaTxt(d)) + "» al Coordinador?"; } },
+  ajustar: { boton: "Pedir el ajuste", conf: function () { return "¿Pedir el ajuste? Primero lo firma el Encargado de Almacén."; } },
+  investigar: { boton: "Investigar", conf: function (c) { return "¿Pasar " + c.codigo + " a investigación? Se queda contigo."; } },
+  causa_encontrada: { boton: "Causa encontrada", pide: "causa", conf: function (c, d) { return "¿Causa «" + esc(causaTxt(d)) + "»? El caso vuelve a su dueño."; } },
+  perdida_confirmada: { boton: "Pérdida confirmada", conf: function () { return "¿Pérdida confirmada? Pasa al visto bueno como ajuste."; } },
+  aprobar: { boton: "Aprobar la justificación", conf: function (c) { return "¿Aprobar la justificación de " + c.codigo + "? El caso se cierra como justificado."; } },
+  devolver: { boton: "Devolver", pide: "motivo", conf: function () { return "¿Devolver? El caso vuelve a su dueño con tu motivo."; } },
+  visto_bueno: { boton: "Dar el visto bueno", conf: function (c) { var s = llevaSegunda(c); return s ? "¿Dar el visto bueno? Lleva segunda firma: " + s + "." : "¿Dar el visto bueno? Tu visto bueno basta: queda listo para el SIC."; } },
+  firmar: { boton: "Firmar el ajuste", conf: function (c) { return "¿Firmar el ajuste de " + c.codigo + (P().montos ? " por " + (c.signo < 0 ? "−" : "+") + rd(c.monto) : "") + "?"; } },
+  ajustado_sic: { boton: "Ajustado en el SIC", pide: "documento", conf: function (c, d) { return "¿El documento " + esc(d.documento) + " es el ajuste de " + c.codigo + "? El cierre lo comprueba en el SIC."; } },
+  tomar: { boton: "Tomarlo", conf: function (c) { return "¿Tomar " + c.codigo + "? Te quedas como su dueño."; } },
+  devolver_plazo: { boton: "Devolver con plazo nuevo", pide: "motivo", conf: function (c) { return "¿Devolver " + c.codigo + " a su dueño (" + usuario(c.dueno) + ") con 3 días hábiles?"; } }
+};
+function causaTxt(d) { var k = CAUSAS[+d.causa]; return !k ? "" : (k[0] === "Otra" ? "Otra: " + d.texto : k[0]); }
+function faltaDato(k, d) {
+  var p = ACC[k].pide;
+  if (p === "persona" && !d.persona) return "Falta a quién se le pide el recuento.";
+  if (p === "causa" && (d.causa === undefined || d.causa === "")) return "Falta la causa.";
+  if (p === "causa" && CAUSAS[+d.causa][0] === "Otra" && String(d.texto || "").trim().length < 10) return "«Otra» lleva un texto de 10 letras o más.";
+  if (p === "motivo" && !String(d.motivo || "").trim()) return "Falta el motivo.";
+  if (p === "documento" && !String(d.documento || "").trim()) return "Falta el número del documento del SIC.";
+  return "";
+}
+
+/* ───────── Las bandejas por próxima acción (pieza 4.4) ───────── */
+function grupos(u) {
+  var L = todos(), p = P(), G = [];
+  function g(id, titulo, que, lista, por, mira) { if (lista.length) G.push({ id: id, titulo: titulo, que: que, lista: lista.sort(orden), por: por, mira: !!mira }); }
+  var mand = L.filter(function (c) { return (c.enviado && c.enviado.quien === u) || (c.noEntro && c.noEntro.quien === u); });
+  var mios = function (c) { return !c.enviado && !c.noEntro; };
+  if (p.nivel === 3) {
+    g("vb", "Esperan tu visto bueno", "Mira la comparación con el conteo anterior y da el visto bueno o devuélvelo.",
+      L.filter(function (c) { return mios(c) && estado(c) === "ajuste_visto_bueno" && QA(c.almacen).encargado === u; }),
+      function (c) { var s = llevaSegunda(c); return s ? "Lleva segunda firma" : "Tu visto bueno basta"; });
+    g("res", "Por resolver", "Tus casos en plazo: pide un recuento a otra persona, justifícalo o pide el ajuste.",
+      L.filter(function (c) { return mios(c) && c.m2_paso === "dueno" && delDueno(c) && estado(c) === "abierto" && c.m2_tiene === u; }),
+      function (c) { return esc(c.area); });
+    g("fuera", "Salieron de tus manos", "Los tiene otra persona. Aquí ves quién y hasta cuándo.",
+      L.filter(function (c) { return mios(c) && c.dueno === u && (c.m2_paso === "nivel" || ["en_recuento", "justificacion", "ajuste_segunda_firma", "ajuste_firmado", "en_investigacion"].indexOf(estado(c)) >= 0); }),
+      function (c) { var e = estado(c), t = usuario(c.tiene || c.m2_tiene);
+        return e === "en_recuento" ? "Recuento pedido al " + usuario(c.recuento_a) : e === "justificacion" ? "La aprueba el " + t : e === "en_investigacion" ? "La investiga el " + t :
+          e === "ajuste_segunda_firma" ? "Firma el " + t : e === "ajuste_firmado" ? "Lo registra el " + t : "Subió al " + t; }, true);
+  }
+  if (p.nivel === 4) {
+    g("sub", "Te subieron por vencidos", "Vencieron con su dueño. Resuélvelos o devuélvelos con plazo nuevo.",
+      L.filter(function (c) { return mios(c) && c.m2_paso === "nivel" && c.m2_nivel === 4 && c.m2_tiene === u; }),
+      function (c) { return "Venció con el " + usuario(c.dueno); });
+    g("sic", "Esperan tu registro en el SIC", "Ya tienen sus firmas. Haz el ajuste en el SIC y escribe aquí su número.",
+      L.filter(function (c) { return mios(c) && estado(c) === "ajuste_firmado" && quienRegistra(c) === u; }),
+      function (c) { return "Firmado por el " + usuario((c.firmo || c.visto || [])[0]); });
+    g("apr", "Por aprobar", "Justificaciones de los dueños. Apruébalas o devuélvelas con tu motivo.",
+      L.filter(function (c) { return mios(c) && estado(c) === "justificacion" && aprueban(c).indexOf(u) >= 0; }),
+      function (c) { return esc(CAUSAS[c.causa][0]); });
+    g("inv", "Investigaciones", "Las que pasaste a investigación. Cierra con la causa o con pérdida confirmada.",
+      L.filter(function (c) { return mios(c) && estado(c) === "en_investigacion" && QA(c.almacen).nivel4 === u; }),
+      function () { return "En investigación"; });
+    g("tuyos", "Tus casos de Saldos y Sistemas", "Eres el dueño: los mismos botones que cualquier dueño.",
+      L.filter(function (c) { return mios(c) && c.m2_paso === "dueno" && c.m2_tiene === u; }),
+      function (c) { return esc(c.area); });
+    g("fv", "Firmas vencidas", "Pasaron también a su alterno. Tú no firmas: solo miras.",
+      L.filter(function (c) { return estado(c) === "ajuste_segunda_firma" && c.vencida; }),
+      function (c) { return "Titular " + esc(quienFirma(c)) + " · alterno " + esc(c.alterno); }, true);
+    g("seg", "Seguimiento de Logística y Facturación", "Los lleva su dueño; tú los sigues. Solo mirar.",
+      L.filter(function (c) { return mios(c) && c.seguimiento === u && c.m2_tiene !== u && (c.m2_paso === "dueno" || c.m2_paso === "nivel"); }),
+      function (c) { return "Lo tiene el " + usuario(c.m2_tiene); }, true);
+  }
+  if (p.nivel === 5) {
+    g("fir", "Esperan tu firma", "El Encargado de Almacén ya dio su visto bueno. Mira la comparación y firma o devuélvelo.",
+      L.filter(function (c) { return mios(c) && estado(c) === "ajuste_segunda_firma" && firman(c).indexOf(u) >= 0; }),
+      function (c) { var s = llevaSegunda(c); return s.charAt(0).toUpperCase() + s.slice(1); });
+    g("sub5", "Subieron por vencidos", "Vencieron también con el Coordinador. Tómalo o devuélvelo con plazo nuevo.",
+      L.filter(function (c) { return mios(c) && c.m2_paso === "nivel" && c.m2_nivel === 5 && c.m2_tiene === u; }),
+      function () { return "Venció con el Coordinador"; });
+  }
+  if (p.nivel !== 6) g("comp", "En comprobación", "Lo que mandaste. El cierre lo confirma en su próxima revisión.", mand,
+    function (c) { return c.noEntro ? esc(ACC[c.noEntro.accion].boton) : esc(ACC[c.enviado.accion].boton); }, true);
+  return G;
+}
+var VISTOS = {};
+function bandeja(gr) {
+  var p = P(), conMonto = p.montos;
+  var cols = [["cod", "Caso", 17], ["det", "Detalle", 0], ["mon", "Monto", 11], ["ori", "Por qué", 21], ["ven", "Vence", 13], ["est", "Estado", 13]]
+    .filter(function (x) { return x[0] !== "mon" || conMonto; });
+  var resto = 100 - cols.reduce(function (s, x) { return s + x[2]; }, 0);
+  var ver = gr.lista.slice(0, gr.todo ? 999 : 8);
+  VISTOS[gr.id] = ver;
+  var filas = ver.map(function (c, i) {
+    var det = [esc(c.que), prod(c.producto)].filter(Boolean).join(" · ");
+    var mon = c.monto ? ((c.signo || (c.naturaleza === "perdida" ? -1 : 1)) < 0 ? "−" : "") + rd(c.monto) : "—";
+    var celda = { cod: '<td class="c-cod cod">' + esc(c.codigo) + (c.ej ? '<span class="ej">Ejemplo</span>' : "") + "</td>",
+      det: '<td class="c-det" title="' + det + '">' + det + "</td>", mon: '<td class="c-mon der num">' + mon + "</td>",
+      ori: '<td class="c-ori">' + gr.por(c) + "</td>", ven: '<td class="c-ven">' + venceTxt(c) + "</td>", est: '<td class="c-est">' + pastilla(c) + "</td>" };
+    return '<tr data-g="' + gr.id + '" data-i="' + i + '">' + cols.map(function (x) { return celda[x[0]]; }).join("") + "</tr>";
+  }).join("");
+  var hoy = gr.lista.filter(function (c) { return urg(c) === "rojo"; }).length, man = gr.lista.filter(function (c) { return urg(c) === "ambar"; }).length;
+  var cuenta = '<span class="cuenta' + (hoy && !gr.mira ? " rojo" : (man && !gr.mira ? " ambar" : "")) + '">' + gr.lista.length + "</span>";
+  return '<section class="caja"><div class="cab"><div><h3>' + gr.titulo + cuenta + (gr.mira && gr.id !== "comp" ? '<span class="mirar">Solo mirar</span>' : "") + '</h3><div class="linea">' + gr.que + "</div></div></div>" +
+    '<div class="tabla"><table class="casos"><colgroup>' + cols.map(function (x) { return '<col style="width:' + (x[2] || resto) + '%">'; }).join("") + "</colgroup>" +
+    "<thead><tr>" + cols.map(function (x) { return "<th" + (x[0] === "mon" ? ' class="der"' : "") + ">" + x[1] + "</th>"; }).join("") + "</tr></thead><tbody>" + filas + "</tbody></table></div>" +
+    (gr.lista.length > 8 ? '<p class="nota"><span></span><button class="enlace" data-todo="' + gr.id + '">' + (gr.todo ? "Ver solo 8" : "Ver los " + gr.lista.length + " →") + "</button></p>" : "") + "</section>";
+}
+
+/* ───────── Directiva: solo mira ───────── */
+function directiva() {
+  var L = todos(), rev = fecha(D.revision.hora), h = "";
+  var marc = L.filter(function (c) { return c.m2_marcado; });
+  var pronto = L.filter(function (c) { return c.m2_paso === "nivel" && c.m2_nivel === 5 && urg(c) === "rojo"; });
+  var cuenta = function (f) { return D.casos.filter(f).length; };
+  h += '<section class="caja"><div class="cab"><div><h3>La escalera hoy<span class="mirar">Solo mirar</span></h3><div class="linea">Dónde están los casos abiertos de las tres sucursales · revisión de las ' + h12(D.revision.hora) + "</div></div></div>" +
+    '<div class="escalera">' + [[cuenta(function (c) { return c.m2_paso === "dueno"; }), "con su dueño, en plazo"], [cuenta(function (c) { return c.m2_paso === "nivel" && c.m2_nivel === 4; }), "subieron al Coordinador"],
+      [cuenta(function (c) { return c.m2_paso === "nivel" && c.m2_nivel === 5; }), "subieron al Enc. de Sucursal"], [marc.length, "marcados para ti"],
+      [cuenta(function (c) { return c.m2_paso === "rezago"; }), "en el rezago (no suben)"]].map(function (x) { return "<div><b class=\"num\">" + n0(x[0]) + "</b><span>" + x[1] + "</span></div>"; }).join("") + "</div></section>";
+  var gm = { id: "marc", titulo: "Se vencieron arriba", que: marc.length ? "Vencieron también con el Encargado de Sucursal. Se marcan para ti; el caso sigue con él." :
+    "Nada marcado hoy. Si un caso vence también con el Encargado de Sucursal, sale aquí marcado. Lo primero que puede llegar:", lista: (marc.length ? marc : pronto).sort(orden),
+    por: function (c) { return "Lo tiene el " + usuario(c.m2_tiene); }, mira: true };
+  h += marc.length || pronto.length ? bandeja(gm) : '<section class="caja"><h3>Se vencieron arriba<span class="mirar">Solo mirar</span></h3><p class="vacio">Nada marcado hoy.</p></section>';
+  var esp = L.filter(function (c) { return !c.ej && c.m2_paso === "espera"; }), porGrupo = {};
+  esp.forEach(function (c) { var x = porGrupo[c.en_espera_de] = porGrupo[c.en_espera_de] || { n: 0, rd: 0 }; x.n += 1; x.rd += c.monto || 0; });
+  h += '<section class="caja"><div class="cab"><div><h3>Esperan una decisión de política<span class="mirar">Solo mirar</span></h3><div class="linea">La decisión la registra el usuario 1 en Repartir. No suben ni cuentan en el rezago mientras esperan.</div></div></div>' +
+    Object.keys(porGrupo).map(function (k) { return '<div class="aviso mira"><b>' + esc(k) + '</b><span class="num">' + porGrupo[k].n + " casos · " + rdCorto(porGrupo[k].rd) + "</span></div>"; }).join("") + "</section>";
+  VISTOS.marc = gm.lista.slice(0, 8);
+  return h;
+}
+
+/* ───────── La ventana del caso (pieza 4.3) ───────── */
+function abrirVelo(h) {
+  document.getElementById("velo").innerHTML = '<div class="velo" id="velo1"><div class="ventana" id="ventana">' + h + "</div></div>";
+  document.getElementById("velo1").onclick = function (e) { if (e.target.id === "velo1" || e.target.className === "cerrar") cerrarVentana(); };
+}
+function cerrarVentana() { document.getElementById("velo").innerHTML = ""; E.abierto = null; E.acc = null; pintar(); }
+function rol(u, c) {
+  var q = QA(c.almacen);
+  if (u === q.encargado) return "Enc. de Almacén";
+  if (u === q.nivel4) return "Coordinador";
+  if (u === q.firma || u === q.nivel5) return "Enc. de Sucursal";
+  if (u === q.firma_alterno || u === c.alterno) return "alterno de la firma";
+  if (u === q.registra_alterno) return "alterno del registro";
+  return "";
+}
+function quienTxt(u, c) { var r = rol(u, c); return (u && u === E.u ? "Tú · " : "") + usuario(u) + (r ? " (" + r + ")" : ""); }
+function pasos(c) {
+  var est = estado(c), q = QA(c.almacen), L, i;
+  if (est.indexOf("ajuste_") === 0) {
+    var dos = !!llevaSegunda(c);
+    L = ["Pidió el ajuste: " + usuario(c.dueno), "Visto bueno: " + usuario(q.encargado)].concat(dos ? ["Segunda firma: " + usuario(quienFirma(c))] : [])
+      .concat(["Registro en el SIC: " + usuario(quienRegistra(c)), "Lo comprueba el cierre"]);
+    i = est === "ajuste_visto_bueno" ? 1 : est === "ajuste_segunda_firma" ? 2 : (dos ? 3 : 2);
+    if (c.enviado && c.enviado.accion === "ajustado_sic") i = L.length - 1;
+  } else if (est === "justificacion") { L = ["Justificó: " + usuario(c.justifico), "Aprueba: " + usuario(aprueban(c)[0]), "Justificado"]; i = 1; }
+  else if (est === "en_investigacion") { L = ["Abierto", "En investigación: " + usuario(q.nivel4), "Causa encontrada o pérdida confirmada"]; i = 1; }
+  else if (c.m2_paso === "rezago") { L = ["Rezago: sigue con " + usuario(c.dueno) + ", no sube"]; i = 0; }
+  else if (c.m2_paso === "espera") { L = ["Espera la decisión de política (usuario 1)"]; i = 0; }
+  else {
+    L = ["Dueño: " + usuario(c.dueno), "Coordinador: " + usuario(q.nivel4), "Enc. de Sucursal: " + usuario(q.nivel5), "Directiva: marcado"];
+    i = c.m2_paso === "nivel" ? (c.m2_nivel === 5 ? 2 : 1) : 0;
+    if (c.m2_marcado) i = 3;
+  }
+  return '<ul class="pasos">' + L.map(function (t, j) { return (j ? '<li class="flecha">→</li>' : "") + '<li class="' + (j < i ? "hecho" : (j === i ? "aqui" : "")) + '">' + esc(t) + "</li>"; }).join("") + "</ul>";
+}
+function comparacion(c) {
+  var a = c.aj, cmp = a && D.recepcion.comparacion[a.id];
+  var h = '<section class="caja cmp"><div class="cab" style="margin-bottom:10px"><div><h3 style="margin:0">Comparación con el conteo anterior</h3><div class="leida">Leída del SIC al abrir esta ventana · ' + h12(D.revision.hora) +
+    " · en la maqueta, la del 03/12</div></div></div>";
+  if (!cmp) return h + '<p class="concl gris">En la maqueta no hay comparación de este ajuste (se leyeron solo 6). En el WMS se lee siempre al abrir; si el producto no tiene un conteo anterior validado, lo dice así.</p></section>';
+  var u = function (n) { return unidad(a.umb, n); }, dv = cmp.dif_ventana;
+  h += "<table><tr><td>Conteo anterior validado · " + diaMes(cmp.anterior.fecha) + '</td><td class="num">' + nd(cmp.anterior.cantidad) + "</td></tr>" +
+    "<tr><td>+ Entradas" + (cmp.que_entra ? " (" + esc(cmp.que_entra) + ")" : "") + '</td><td class="num">' + firm(cmp.entradas) + "</td></tr>" +
+    "<tr><td>− Salidas" + (cmp.que_sale ? " (" + esc(cmp.que_sale) + ")" : "") + '</td><td class="num">' + firm(-cmp.salidas) + "</td></tr>" +
+    '<tr class="deb"><td>= Debería haber</td><td class="num">' + nd(cmp.deberia) + "</td></tr>" +
+    "<tr><td>Conteo actual · " + diaMes(cmp.actual.fecha) + '</td><td class="num">' + nd(cmp.actual.cantidad) + "</td></tr>" +
+    '<tr class="dif' + (Math.abs(dv) < 0.005 ? " cero" : "") + '"><td>Diferencia de la ventana</td><td class="num">' + firm(dv) + " " + esc(u(dv)) + "</td></tr></table>";
+  if (cmp.docs.length) {
+    h += '<div class="gr">Documentos de la ventana</div>' + cmp.docs.slice(0, 4).map(function (d, i) {
+      return '<div class="doc' + (i === cmp.marca ? " marca" : "") + '"><div><b>' + esc(d.texto) + "</b><span>" + esc(d.sub) + '</span></div><b class="num">' + firm(d.q) + "</b></div>";
+    }).join("") + (cmp.docs.length > 4 || cmp.mas_docs ? '<p class="concl gris">Y ' + ((cmp.docs.length - 4 > 0 ? cmp.docs.length - 4 : 0) + (cmp.mas_docs || 0)) + " documentos más en el expediente.</p>" : "");
+  }
+  var tol = function (x) { return Math.max(0.5, 0.02 * Math.abs(x)); }, concl;
+  if (cmp.marca !== null && cmp.marca !== undefined) concl = "«" + esc(cmp.docs[cmp.marca].texto) + "» mueve casi lo mismo que la diferencia (" + firm(dv) + " " + esc(u(dv)) + "): revisarlo antes de firmar.";
+  else if (Math.abs(dv) < 0.005) concl = "La ventana cuadra: lo que hoy falta o sobra ya venía del conteo anterior.";
+  else if (Math.abs(cmp.sin_reflejo) > tol(cmp.anterior.kardex)) concl = "El SIC nunca recogió el conteo del " + diaMes(cmp.anterior.fecha) + ": contaron " + nd(cmp.anterior.cantidad) + " y el kárdex siguió en " + nd(cmp.anterior.kardex) +
+    ". Esa parte (" + firm(cmp.sin_reflejo) + ") no es de esta ventana. " + (Math.abs(cmp.hoy_vs_sic) <= tol(cmp.actual.kardex) ? "Contra el kárdex de hoy, cuadra." : "Contra el kárdex de hoy " + (cmp.hoy_vs_sic < 0 ? "faltan " : "sobran ") + nd(Math.abs(cmp.hoy_vs_sic)) + " y nada en la ventana lo explica.");
+  else concl = "Nada en la ventana explica la diferencia. Si no aparece, la causa la busca el Coordinador.";
+  return h + '<p class="concl">' + concl + "</p></section>";
+}
+function cuadro(c, k) {
+  var a = ACC[k], d = E.acc.datos, h = '<div class="cuadro">';
+  if (E.acc.paso === "datos") {
+    if (a.pide === "persona") {
+      var alm = String(c.almacen), gente = D.recepcion.usuarios_almacen.filter(function (x) { return x.almacenes.indexOf(alm) >= 0; }).map(function (x) { return x.id; });
+      var no = contaron(c), si = gente.filter(function (x) { return no.indexOf(x) < 0; });
+      h += '<label>¿A quién se le pide el recuento?<select data-dato="persona"><option value="">Elegir…</option>' + si.map(function (x) { return '<option value="' + esc(x) + '"' + (d.persona === x ? " selected" : "") + ">Usuario " + esc(x) + "</option>"; }).join("") +
+        "</select>" + (no.length ? '<span class="peq">No salen quienes contaron la línea (' + no.map(usuario).join(" y ") + "): el recuento lo hace otra persona.</span>" : '<span class="peq">No salen quienes contaron la línea: el recuento lo hace otra persona.</span>') + "</label>";
+    }
+    if (a.pide === "causa") {
+      h += '<label>Causa<select data-dato="causa"><option value="">Elegir…</option>' + CAUSAS.map(function (x, i) { return '<option value="' + i + '"' + (String(d.causa) === String(i) ? " selected" : "") + ">" + esc(x[0]) + (x[1] === "reg" ? " · de registro" : " · física") + "</option>"; }).join("") +
+        '</select><span class="peq">De registro: no se perdió nada, falta o sobra un papel. Física: la mercancía sí se perdió. La lista es la propuesta del 07/12.</span></label>';
+      if (d.causa !== undefined && d.causa !== "" && CAUSAS[+d.causa][0] === "Otra") h += '<label>¿Cuál?<textarea data-dato="texto" placeholder="10 letras o más">' + esc(d.texto || "") + "</textarea></label>";
+    }
+    if (a.pide === "motivo") h += '<label>Motivo<textarea data-dato="motivo" placeholder="Por qué lo devuelves">' + esc(d.motivo || "") + "</textarea></label>";
+    if (a.pide === "documento") h += '<label>Número del documento del SIC<input data-dato="documento" value="' + esc(d.documento || "") + '" inputmode="numeric"><span class="peq">El cierre mira que sea de este producto, de este almacén y por esta cantidad.</span></label>';
+    h += (E.acc.falta ? '<span class="falta">' + esc(E.acc.falta) + "</span>" : "") + '<div class="botones"><button class="pri" data-paso="seguir">Seguir</button><button data-paso="cancelar">Cancelar</button></div>';
+  } else {
+    h += '<span class="confirma">' + a.conf(c, d) + '</span><div class="botones"><button class="pri" data-paso="mandar">Sí, mandar</button><button data-paso="cancelar">No</button></div>';
+  }
+  return h + "</div>";
+}
+function ventanaCaso(c) {
+  var v0 = document.getElementById("ventana"), arriba = v0 && E.abierto === c.id ? v0.scrollTop : 0;
+  E.abierto = c.id;
+  var p = P(), u = E.u, q = QA(c.almacen), est = estado(c), acc = acciones(c, u);
+  var h = '<div class="tope"><div><h2>' + esc(c.que) + (c.ej ? '<span class="ej">Ejemplo</span>' : "") + '</h2><div class="linea">' + esc(c.codigo) + " · Suc. " + nomEd(c.edificio) + (c.almacen ? " · almacén " + esc(c.almacen) : "") + " · regla " + esc(c.regla) +
+    '</div></div><button class="cerrar">×</button></div>';
+  if (c.enviado) h += c.enviado.espera
+    ? '<div class="aviso espera"><b>Por comprobar: ' + esc(ACC[c.enviado.accion].boton) + " · " + esc(c.enviado.detalle) + '</b><span>El documento todavía no llega a la revisión. Se vuelve a mirar en la de las ' + h12(D.proxima) + ". No hace falta mandarlo otra vez.</span></div>"
+    : '<div class="aviso enviado"><b>Enviado · se confirma en la revisión de las ' + h12(D.proxima) + "</b><span>" + esc(ACC[c.enviado.accion].boton) + (c.enviado.detalle ? ": " + esc(c.enviado.detalle) : "") +
+      ". El caso no cambia hasta que el cierre lo confirma. Si no entra, aquí dirá «No entró» y por qué.</span></div>";
+  if (c.noEntro) h += '<div class="aviso no"><b>No entró: ' + esc(c.noEntro.motivo) + "</b><span>Mandaste «" + esc(ACC[c.noEntro.accion].boton) + "» a las " + h12(c.noEntro.hora) + ". El caso sigue igual.</span></div>";
+  h += '<section class="caja"><h3>Dónde va</h3>' + pasos(c) + "</section>";
+  var tiene = c.tiene || c.m2_tiene;
+  var dl = [["Paso", esc(TEXTO_ESTADO[est] || est) + (c.m2_paso === "nivel" && delDueno(c) ? " · subió al nivel " + c.m2_nivel + " por vencido" : "") + (c.m2_paso === "rezago" ? " · rezago, no sube" : "")], ["Lo tiene", quienTxt(tiene, c)], ["Vence", venceTxt(c) + (c.vencida && c.alterno ? " · también lo puede firmar el alterno (" + usuario(c.alterno) + ")" : "")]];
+  if (est === "ajuste_visto_bueno" || est === "ajuste_segunda_firma") dl.push(["Por qué te llega", (function () { var s = llevaSegunda(c); return est === "ajuste_visto_bueno" ? (s ? "Lleva segunda firma: " + s : "Tu visto bueno basta") : s.charAt(0).toUpperCase() + s.slice(1); })()]);
+  if (c.visto) dl.push(["Visto bueno", usuario(c.visto[0]) + " · " + cuando(c.visto[1])]);
+  if (c.firmo) dl.push(["Segunda firma", usuario(c.firmo[0]) + " · " + cuando(c.firmo[1])]);
+  if (est === "justificacion") dl.push(["Causa", esc(CAUSAS[c.causa][0]) + '<span class="tipo ' + CAUSAS[c.causa][1] + '">' + (CAUSAS[c.causa][1] === "reg" ? "de registro" : "física") + "</span>"], ["Escribió", "«" + esc(c.texto) + "»"]);
+  if (est === "en_recuento") dl.push(["Recuento", "pedido al " + usuario(c.recuento_a)]);
+  dl.push(["Producto", prod(c.producto) || "—"]);
+  if (c.dif !== null && c.dif !== undefined) dl.push(["Diferencia", firm(c.dif) + (c.umb ? " " + esc(unidad(c.umb, c.dif)) : "")]);
+  if (p.montos) dl.push(["Monto", c.monto ? ((c.signo || (c.naturaleza === "perdida" ? -1 : 1)) < 0 ? "−" : "") + rd(c.monto) : "—"]);
+  if (c.aj) dl.push(["Contó", usuario(c.aj.conto) + (c.aj.reconto ? " · recontó " + usuario(c.aj.reconto) : " · sin recuento") + (c.aj.conto === c.aj.reconto ? ' <span class="pas ambar" style="font-size:12px">La misma persona</span>' : "")]);
+  dl.push(["Documento", esc(c.ref) || "—"], ["Dueño", quienTxt(c.dueno, c) + (c.area ? " · " + esc(c.area) : "")]);
+  if (c.detectado) dl.push(["Se detectó", diaMes(c.detectado) + " a las " + h12(c.detectado)]);
+  h += '<section class="caja"><dl>' + dl.map(function (x) { return "<dt>" + x[0] + "</dt><dd>" + x[1] + "</dd>"; }).join("") + "</dl></section>";
+  if (est === "ajuste_visto_bueno" || est === "ajuste_segunda_firma") h += comparacion(c);
+  if (acc.length) {
+    h += '<section class="caja"><h3>Qué puedes hacer</h3><div class="botones">' + acc.map(function (k, i) {
+      return '<button class="' + (i === 0 || (k === "devolver_plazo" && acc[0] === "tomar") ? "pri" : "") + '" data-acc="' + k + '">' + ACC[k].boton + "</button>"; }).join("") + "</div>" +
+      (E.acc && acc.indexOf(E.acc.k) >= 0 ? cuadro(c, E.acc.k) : "") + "</section>";
+  } else if (!c.enviado && !c.noEntro) {
+    h += '<div class="aviso mira"><b>' + (p.nivel === 6 ? "La Directiva solo mira." : "Aquí no te toca ningún paso.") + "</b><span>" +
+      (c.m2_paso === "espera" ? "Espera la decisión de política: la registra el usuario 1 en Repartir." : "Lo tiene el " + quienTxt(tiene, c) + ".") + "</span></div>";
+  }
+  abrirVelo(h);
+  var v = document.getElementById("ventana");
+  v.scrollTop = arriba;
+  v.querySelectorAll("[data-acc]").forEach(function (b) { b.onclick = function () { E.acc = { k: b.getAttribute("data-acc"), paso: ACC[b.getAttribute("data-acc")].pide ? "datos" : "confirmar", datos: {} }; ventanaCaso(c); }; });
+  v.querySelectorAll("[data-dato]").forEach(function (x) {
+    x.oninput = x.onchange = function () { E.acc.datos[x.getAttribute("data-dato")] = x.value; if (x.getAttribute("data-dato") === "causa") ventanaCaso(c); };
+  });
+  v.querySelectorAll("[data-paso]").forEach(function (b) {
+    b.onclick = function () {
+      var paso = b.getAttribute("data-paso");
+      if (paso === "cancelar") { E.acc = null; return ventanaCaso(c); }
+      if (paso === "seguir") { var f = faltaDato(E.acc.k, E.acc.datos); E.acc.falta = f; if (!f) E.acc.paso = "confirmar"; return ventanaCaso(c); }
+      var d = E.acc.datos, k = E.acc.k;
+      var det = ACC[k].pide === "persona" ? "al usuario " + d.persona : ACC[k].pide === "causa" ? causaTxt(d) : ACC[k].pide === "motivo" ? d.motivo : ACC[k].pide === "documento" ? "documento " + d.documento : "";
+      SESION[c.id] = { enviado: { accion: k, quien: E.u, detalle: det } };
+      E.acc = null;
+      ventanaCaso(mezcla(c, SESION[c.id]));
+    };
+  });
+}
+
+/* ───────── Pintar ───────── */
+function pintar() {
+  var pag = document.getElementById("pagina");
+  document.querySelectorAll(".mq button[data-u]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-u") === E.u); });
+  document.querySelectorAll(".mq button[data-tapar]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tapar") === E.tapar); });
+  if (!D) { pag.innerHTML = '<section class="caja"><h3>Falta datos_m2.js</h3><p class="linea">Se arma en esta PC con armar_datos_m2.py (no va a GitHub).</p></section>'; window.__lista = true; return; }
+  var p = P(), rev = fecha(D.revision.hora);
+  document.getElementById("yo").innerHTML = "<span>" + p.letra + "</span><div><b>" + p.nom + "</b><small>" + (E.u === "dir" ? "NIVEL 6" : "USUARIO " + esc(E.u) + " · NIVEL " + p.nivel) + " · " + (p.montos ? "CON MONTOS" : "SIN MONTOS") + "</small></div>";
+  var h = '<header class="cabeza"><div class="id"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>' +
+    '<div><h1>Centro de mando</h1><div class="linea">' + DIA[rev.getDay()].charAt(0).toUpperCase() + DIA[rev.getDay()].slice(1) + " " + rev.getDate() + "-" + MES[rev.getMonth()] + "-" + rev.getFullYear() +
+    " · revisión de las " + h12(D.revision.hora) + " · la próxima, " + h12(D.proxima) + "</div></div></div>" +
+    '<div class="der"><span class="datos">Datos reales</span>' + (p.suc ? '<span class="sucfija">Suc. ' + nomEd(p.suc) + "</span>" : "") + "</div></header>";
+  if (p.nivel >= 3 && p.nivel <= 5) h += '<nav class="tabs"><a data-pes="portada" class="' + (E.pestana === "portada" ? "on" : "") + '">Portada</a><a data-pes="recepcion" class="' + (E.pestana === "recepcion" ? "on" : "") + '">Recepción y conteos</a></nav>';
+  if (E.pestana === "recepcion" && p.nivel <= 5) {
+    h += '<section class="caja"><h3>Recepción y conteos · historia de lo cerrado</h3><div class="linea" style="margin-bottom:12px">Los ajustes ya cerrados, para mirar. Lo que espera tu visto bueno o tu firma se aprueba en un solo lugar: tu bandeja.</div>' +
+      '<button class="enlace" data-pes="portada">Ir a tu bandeja →</button></section><div class="igual"><span><b>La tabla de abajo</b> sigue como la del sábado, sin botones de aprobar.</span></div>';
+  } else {
+    h += '<div class="igual"><span><b>Semáforo de indicadores</b> · igual que hoy, arriba de todo.</span><span>Sin cambios en M2</span></div>';
+    if (p.nivel === 6) h += directiva();
+    else {
+      var G = grupos(E.u), n = G.filter(function (g) { return !g.mira; }).reduce(function (s, g) { return s + g.lista.length; }, 0);
+      var hoy = G.filter(function (g) { return !g.mira; }).reduce(function (s, g) { return s + g.lista.filter(function (c) { return urg(c) === "rojo"; }).length; }, 0);
+      h += '<div class="sec"><h2>Lo que espera por ti</h2><span>' + n + (n === 1 ? " caso" : " casos") + (hoy ? " · " + hoy + (hoy === 1 ? " vence hoy o ya venció" : " vencen hoy o ya vencieron") : "") + " · lo más urgente arriba</span></div>";
+      G.forEach(function (g) { g.todo = !!TODO[g.id]; h += bandeja(g); });
+      if (!G.length) h += '<section class="caja"><p class="vacio">Nada espera por ti ahora.</p></section>';
+    }
+    var rez = D.casos.filter(function (c) { return c.m2_paso === "rezago" && (p.nivel === 6 || c.m2_tiene === E.u); }).length;
+    h += '<div class="igual"><span><b>Bandeja de hoy, agenda y lo que encontraron las reglas</b> · igual que hoy, debajo.</span><span>' + (rez ? "Rezago aparte: " + n0(rez) + (p.nivel === 6 ? " casos" : " tuyos") + ", no suben" : "Sin rezago") + "</span></div>";
+  }
+  pag.innerHTML = h;
+  pag.querySelectorAll("[data-pes]").forEach(function (x) { x.onclick = function () { E.pestana = x.getAttribute("data-pes"); pintar(); }; });
+  pag.querySelectorAll("tr[data-g]").forEach(function (x) { x.onclick = function () { E.acc = null; ventanaCaso(VISTOS[x.getAttribute("data-g")][+x.getAttribute("data-i")]); }; });
+  pag.querySelectorAll("[data-todo]").forEach(function (x) { x.onclick = function () { TODO[x.getAttribute("data-todo")] = !TODO[x.getAttribute("data-todo")]; pintar(); }; });
+  window.__lista = true;
+}
+var TODO = {};
+document.querySelectorAll(".mq button[data-u]").forEach(function (b) { b.onclick = function () { E.u = b.getAttribute("data-u"); E.pestana = "portada"; TODO = {}; document.getElementById("velo").innerHTML = ""; pintar(); }; });
+document.querySelectorAll(".mq button[data-tapar]").forEach(function (b) { b.onclick = function () { E.tapar = b.getAttribute("data-tapar"); TAPA = {}; pintar(); }; });
+document.getElementById("reiniciar").onclick = function () { SESION = {}; document.getElementById("velo").innerHTML = ""; pintar(); };
+if (D) EJ = ejemplos();
+pintar();
+if (D && Q.get("caso")) { var g0 = Object.keys(VISTOS)[0]; if (g0 && VISTOS[g0][+Q.get("caso") - 1]) ventanaCaso(VISTOS[g0][+Q.get("caso") - 1]); }
+if (D && Q.get("ej") && EJ[+Q.get("ej") - 1]) ventanaCaso(EJ[+Q.get("ej") - 1]);
+</script>
+</body>
+</html>
