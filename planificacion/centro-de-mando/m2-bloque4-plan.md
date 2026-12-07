@@ -179,3 +179,65 @@ La maqueta de 4.3 y 4.4 la hago mientras suben 4.1 y 4.2, y tiene que tener vist
 6. ¿Para el punta a punta, PRB1 a PRB3 con nivel y en «Quién responde» del clon, por un rato?
 7. **«Mover un caso de dueño» y «asignar en bloque»** (Repartir los anuncia): con «Quién responde», cada caso ya tiene
    su dueño por área y almacén. Propongo dejarlos fuera de M2: para cambiar de dueño, se cambia la tabla. ¿De acuerdo?
+
+## Decidido por la dirección el 07/12/2026 (respuestas a este plan)
+
+Palabra por palabra; el nombre de quien opera va como «quien opera».
+
+1. «Orden: sí. 4.1 → 4.2 → 4.3 → 4.4 → 4.5 → 4.6 → asignación de conteos → punta a punta. Falta en el plan la
+   asignación de conteos del Asistente (nivel 2), decidida el 3/12: el plan de cíclicos del día y los recuentos,
+   asignados desde el WMS, y el recuento siempre a otra persona. Va después de 4.6, que crea las tareas de recuento.»
+2. «El cierre publica quién puede qué: sí. La puerta del WMS rechaza lo que no puede ser, y el cierre vuelve a
+   comprobar todo al recibir la acción.»
+3. «Causas: propónmelas tú. Fuentes: los 6 motivos de la maqueta, la lista del paquete de entrega y los motivos que la
+   gente escribió en los conteos «Cerrado con Ajuste» de los últimos 12 meses, agrupados. Unas 8, más «Otra» con texto
+   obligatorio. Para cada causa, si es de registro (no se perdió nada) o física (sí se perdió). Va antes de 4.3.»
+4. «Directiva: solo mira. La decisión de política se registra en Repartir (usuario 1).»
+5. «Maqueta de la ventana del caso y de las bandejas: sí, con el molde de la guía, mientras suben 4.1 y 4.2. La
+   ventana de quien firma lleva la comparación con el conteo anterior, leída al abrirla. [Quien opera] tiene que
+   aprobarla antes del viernes 11/12.»
+6. «PRB1 a PRB3 con nivel y en «Quién responde» del clon, por un rato: sí. Al terminar, se deja todo como estaba.»
+7. «"Mover un caso de dueño" y "asignar en bloque": fuera de M2. Si en las primeras semanas llegan casos mal, se agrega
+   para el Admin, con motivo.»
+
+Además:
+
+- «Se aprueba en un solo lugar: las bandejas (4.4). La tabla de «Recepción y conteos» del sábado queda como historia de
+  lo cerrado, con un enlace a la bandeja.»
+- «4.6: cerrarConAjuste, cerrarConRecuento y guardarReferenciaSIC piden además que el almacén sea de quien entró. Para
+  el día del original, anota que desde ahí ningún ajuste se registra en el SIC sin sus firmas: los gerentes tienen que
+  estar firmando desde el primer día.»
+- «4.6 en el clon: si el conteo de un caso no existe en el clon, el punta a punta se hace con un conteo AUTOPRUEBA,
+  marcado como prueba. Dímelo antes de programarlo.»
+
+### Lo que cambia en el plan
+
+| Pieza | Cambio |
+|---|---|
+| Antes de 4.3 | **La lista de causas:** unas 8 más «Otra» con texto obligatorio, cada una marcada «de registro» o «física». La propongo con las tres fuentes |
+| La maqueta | Con el molde de la guía. La ventana de quien firma trae la comparación con el conteo anterior, leída al abrirla. Visto bueno de quien opera antes del viernes 11/12 |
+| 4.4 | Las bandejas son el único lugar donde se aprueba. La tabla de «Recepción y conteos» queda como historia de lo cerrado, con un enlace a la bandeja |
+| 4.5 | La Directiva solo mira. La decisión de política, en Repartir, solo el usuario 1 |
+| 4.6 | Las tres funciones de Inventario piden además que el almacén sea de quien entró. Si el conteo del caso no existe en el clon, se avisa antes de programar y el punta a punta va con un conteo AUTOPRUEBA |
+| **4.7 (nueva)** | **La asignación de conteos del Asistente (nivel 2):** el plan de cíclicos del día y los recuentos, asignados desde el WMS; el recuento siempre a otra persona. Va después de 4.6 |
+| Punta a punta | Con PRB1 a PRB3 con nivel y en «Quién responde» del clon. Al terminar, todo queda como estaba |
+| Fuera de M2 | Mover un caso de dueño y asignar en bloque. Si en las primeras semanas llegan casos mal, se agrega para el Admin, con motivo |
+
+### Para el día del original
+
+- Desde que suba 4.6, **ningún ajuste se registra en el SIC sin sus firmas.** Los gerentes tienen que estar firmando
+  desde el primer día: el entrenamiento de los usuarios 10, A2, A11, 2034 y 1 va antes de encender M2 en el original.
+
+### El calendario, al día
+
+| Día | Subida |
+|---|---|
+| Martes 08/12 | La 148, sola |
+| Miércoles 09/12 | 4.1 (se programa el 08/12, después de subir la 148, para no mezclar las dos) |
+| Jueves 10/12 | 4.2 |
+| Viernes 11/12 | 4.3, si la maqueta y la lista de causas tienen visto bueno |
+| Lunes 14/12 | 4.4 |
+| Martes 15/12 | 4.5 |
+| Miércoles 16/12 | 4.6 |
+| Jueves 17/12 | 4.7, la asignación de conteos |
+| Viernes 18/12 | El punta a punta |
