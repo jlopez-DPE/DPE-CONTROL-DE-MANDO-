@@ -1062,9 +1062,16 @@ function _autopruebaS_(R) {
 //   - Que el cierre rechace el recuento pedido a quien contó la línea no se prueba aquí: pediría entrar como el dueño de
 //     un caso, que es una persona. Eso lo prueba esta PC (cierre_semanal/banco_m2_buzon.py).
 //   - Como mucho AUTOPRUEBA_M_TOPE acciones esperan respuesta: con la PC apagada no se acumulan filas.
+// Bloque 3 (la escalera, 07/12/2026): la puerta conoce «tomar» y «devolver_plazo», y PRB1 manda además un «devolver con
+// plazo nuevo» en el mismo caso. PRB1 no tiene ningún caso que haya subido: el cierre también tiene que RECHAZARLO (el caso
+// no ha subido, o lo tiene otra persona). Que la escalera suba y devuelva de verdad lo prueba esta PC
+// (cierre_semanal/banco_m2_escalera.py).
 
-var AUTOPRUEBA_PROP_M = 'AUTOPRUEBA_M_ACCIONES';     // [{id, ms}]: las acciones de la M que esperan la respuesta del cierre
-var AUTOPRUEBA_M_TOPE = 3;
+var AUTOPRUEBA_PROP_M = 'AUTOPRUEBA_M_ACCIONES';     // [{id, ms, accion}]: las acciones de la M que esperan la respuesta del cierre
+var AUTOPRUEBA_M_TOPE = 4;                           // dos por corrida: el recuento y la devolución con plazo nuevo
+var AUTOPRUEBA_M_POR_CORRIDA = 2;
+var AUTOPRUEBA_M_MOTIVO = 'autoprueba M';
+var AUTOPRUEBA_M_QUE = { recontar: 'el recuento que pidió PRB1', devolver_plazo: 'la devolución con plazo nuevo que mandó PRB1' };
 var AUTOPRUEBA_M_NIVEL = 3;                          // el nivel con que PRB1 pasa la puerta, solo en su sesión de prueba
 var AUTOPRUEBA_M_MARGEN_MS = 15 * 60000;             // una revisión del cierre de 15 minutos después ya la tuvo que ver
 var AUTOPRUEBA_M_OLVIDAR_MS = 14 * 86400000;         // lo que el WMS manda al cierre: las acciones de 14 días (MANDO_BUZON_DIAS)
@@ -1112,15 +1119,15 @@ function _autopruebaMVuelta_(R) {
   var b = _autopruebaBuzon_(), rev = Number(_mandoEstado_().hora_ms) || 0, ahora = _accesoAhora_();
   R.dato('vuelta: la última revisión del cierre que cargó el clon es de ' + (rev ? _autopruebaHora_(rev) : '(ninguna)'));
   lista.forEach(function (a) {
-    var f = b.por[a.id], cuando = _autopruebaHora_(Number(a.ms) || 0);
+    var f = b.por[a.id], cuando = _autopruebaHora_(Number(a.ms) || 0), que = AUTOPRUEBA_M_QUE[a.accion] || AUTOPRUEBA_M_QUE.recontar;
     if (!f) { R.ok(false, 'vuelta: la acción de ' + cuando + ' ya no está en WMS_Mando_Buzon (el buzón solo agrega filas)'); return; }
     var est = _mandoTxt_(f.Estado), mot = _mandoTxt_(f.Motivo), dec = _mandoTxt_(f.Decidida);
     if (est === 'rechazada') {
-      if (R.ok(mot !== '' && dec !== '', 'vuelta: el cierre rechazó el recuento que PRB1 pidió el ' + cuando + ' y lo contestó en su fila del buzón («' +
+      if (R.ok(mot !== '' && dec !== '', 'vuelta: el cierre rechazó ' + que + ' el ' + cuando + ' y lo contestó en su fila del buzón («' +
                  mot.substring(0, 70) + '»' + (dec ? ', decidido ' + dec : ', sin la hora') + ')')) contestadas++;
       return;
     }
-    if (est === 'aceptada') { R.ok(false, 'vuelta: el cierre ACEPTÓ el recuento que pidió PRB1 el ' + cuando + ', y PRB1 no es dueño de ningún caso'); return; }
+    if (est === 'aceptada') { R.ok(false, 'vuelta: el cierre ACEPTÓ ' + que + ' el ' + cuando + ', y PRB1 no es dueño de ningún caso ni tiene uno que haya subido'); return; }
     if (ahora - (Number(a.ms) || 0) > AUTOPRUEBA_M_OLVIDAR_MS) { R.ok(false, 'vuelta: la acción de ' + cuando + ' pasó 14 días sin respuesta del cierre: se deja de esperar'); return; }
     quedan.push(a);
     if (rev > (Number(a.ms) || 0) + AUTOPRUEBA_M_MARGEN_MS) {
@@ -1163,11 +1170,13 @@ function _autopruebaM_(R) {
   R.ok(no({ caso: 'AUTOPRUEBA-NO-EXISTE', accion: 'recontar', datos: { persona: 'PRB2' } }, /no está en la última revisión/), 'un caso que no está en la última revisión no entra');
   if (ajeno) R.ok(no({ caso: ajeno.id, accion: 'recontar', datos: { persona: 'PRB2' } }, /no es de tus almacenes/), 'un caso de otro almacén (el ' + ajeno.edificio + ') no entra');
   else R.dato('no hay en la última revisión un caso de otro almacén: «no es de tus almacenes» no se prueba esta vez');
+  R.ok(no({ caso: caso.id, accion: 'devolver_plazo', datos: {} }, /^Falta el motivo\.$/), 'devolver con plazo nuevo sin motivo no entra (la puerta ya conoce las acciones de la escalera)');
+  R.ok(no({ caso: 'AUTOPRUEBA-NO-EXISTE', accion: 'tomar' }, /no está en la última revisión/), '«tomarlo» un caso que no está en la última revisión no entra');
   R.ok(_autopruebaBuzon_().n === filas0 && _mandoSalidaEstado_(MANDO_PROP_BUZON).pendiente === pend0, 'nada de lo rechazado dejó fila en el buzón ni quedó por salir hacia el cierre');
 
   var esperan = _autopruebaMLeer_();
-  if (esperan.length >= AUTOPRUEBA_M_TOPE) {
-    R.nada('ya hay ' + esperan.length + ' acciones de la M esperando al cierre (¿la PC está apagada?): no se manda otra hasta que contesten');
+  if (esperan.length + AUTOPRUEBA_M_POR_CORRIDA > AUTOPRUEBA_M_TOPE) {
+    R.nada('ya hay ' + esperan.length + ' acciones de la M esperando al cierre (¿la PC está apagada?): no se mandan más hasta que contesten');
     return;
   }
   var filas1 = _autopruebaBuzon_().n, aud1 = _autopruebaAuditoriaFilas_(), pend1 = _mandoSalidaEstado_(MANDO_PROP_BUZON).pendiente;
@@ -1186,7 +1195,17 @@ function _autopruebaM_(R) {
     .filter(function (x) { return String(x[2]) === 'mando_accion' && String(x[7]).trim() === r.id; });
   R.ok(aud.length === 1 && String(aud[0][1]).trim() === 'PRB1' && String(aud[0][9]).trim() === caso.id, 'su fila en WMS_Auditoria: quién, el número de la acción y el caso');
   R.ok(_mandoSalidaEstado_(MANDO_PROP_BUZON).pendiente === pend1 + 1, 'y queda anotada para salir hacia el cierre');
-  _autopruebaMGuardar_(_autopruebaMLeer_().concat([{ id: r.id, ms: _accesoAhora_() }]));
+  var nuevas = [{ id: r.id, ms: _accesoAhora_(), accion: 'recontar' }];
+  // La escalera (bloque 3): en el mismo caso, «devolver con plazo nuevo» con su motivo y un dato que no lleva.
+  var r2 = llamar({ caso: caso.id, accion: 'devolver_plazo', datos: { motivo: AUTOPRUEBA_M_MOTIVO, persona: 'PRB3' } });
+  if (R.ok(r2.ok === true && /^Recibido\./.test(String(r2.texto || '')) && !!r2.id,
+           'PRB1 devuelve con plazo nuevo el mismo caso y la puerta dice «Recibido»' + (r2.ok ? '' : ' → ' + _autopruebaLimpio_(r2.error)))) {
+    var f2 = _autopruebaBuzon_().por[r2.id] || {};
+    R.ok(_mandoTxt_(f2.UsuarioID) === 'PRB1' && _mandoTxt_(f2.Accion) === 'devolver_plazo' && _mandoTxt_(f2.Datos) === JSON.stringify({ motivo: AUTOPRUEBA_M_MOTIVO }),
+         'su fila dice PRB1, «devolver_plazo» y solo el motivo');
+    nuevas.push({ id: r2.id, ms: _accesoAhora_(), accion: 'devolver_plazo' });
+  }
+  _autopruebaMGuardar_(_autopruebaMLeer_().concat(nuevas));
 
   var s = _mandoBuzonSacar_(false);
   R.ok(s.ok && s.nuevo, 'mando_buzon.json sale hacia el cierre' + (s.ok ? ' (' + s.filas + ' acciones de los últimos ' + MANDO_BUZON_DIAS + ' días)' : ' → ' + _autopruebaLimpio_(s.texto)));
@@ -1196,6 +1215,10 @@ function _autopruebaM_(R) {
   R.ok(!!arch && arch.formato === MANDO_BUZON_FORMATO && arch.origen === 'prueba', 'el archivo es de la capa de prueba (origen «prueba»: en el clon nada cuenta como original)');
   R.ok(!!fila && fila.usuario === 'PRB1' && fila.caso === caso.id && fila.accion === 'recontar' && !!fila.datos && fila.datos.persona === 'PRB2',
        'y trae la acción de PRB1 como la lee el cierre');
+  if (nuevas.length > 1) {
+    var fila2 = (arch && Array.isArray(arch.filas)) ? arch.filas.filter(function (x) { return x && x.id === nuevas[1].id; })[0] : null;
+    R.ok(!!fila2 && fila2.accion === 'devolver_plazo' && !!fila2.datos && fila2.datos.motivo === AUTOPRUEBA_M_MOTIVO, 'y la devolución con plazo nuevo, con su motivo');
+  }
   R.ok(_mandoSalidaEstado_(MANDO_PROP_BUZON).enviado >= pend1 + 1, 'y la deja como salida');
   if (!contestadas) R.nada('la respuesta del cierre a esta acción se ve en la próxima corrida de la M, después de la próxima vuelta del cierre (node pruebas_wms/autoprueba.js pedir M)');
   _autopruebaSalir_(S);

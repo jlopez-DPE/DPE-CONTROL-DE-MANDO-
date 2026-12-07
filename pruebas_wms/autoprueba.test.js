@@ -1038,16 +1038,23 @@ test('M · la ida: lo rechazado no deja nada; el recuento de PRB1 deja su fila, 
   assert.match(lineas(r), /OK {3}sin sesión, la puerta del buzón dice que la sesión venció/);
   assert.match(lineas(r), /OK {3}PRB1 tal como está en la hoja \(nivel 0\) no tiene portada/);
   assert.match(lineas(r), /OK {3}un caso de otro almacén \(el 203\) no entra/);
+  assert.match(lineas(r), /OK {3}devolver con plazo nuevo sin motivo no entra/);
+  assert.match(lineas(r), /OK {3}«tomarlo» un caso que no está en la última revisión no entra/);
   assert.match(lineas(r), /OK {3}nada de lo rechazado dejó fila en el buzón/);
+  assert.match(lineas(r), /OK {3}PRB1 devuelve con plazo nuevo el mismo caso y la puerta dice «Recibido»/);
+  assert.match(lineas(r), /OK {3}y la devolución con plazo nuevo, con su motivo/);
   assert.match(lineas(r), /s\/d {2}la respuesta del cierre a esta acción se ve en la próxima corrida de la M/);
-  // Una sola fila: la de PRB1, en el caso abierto del 101 (ni el que ya está en recuento ni el que espera política).
+  // Dos filas, las de PRB1, en el caso abierto del 101 (ni el que ya está en recuento ni el que espera política): el recuento
+  // y la devolución con plazo nuevo (la escalera, bloque 3), cada una con solo su dato.
   const b = w.buzon();
-  assert.deepStrictEqual(b.map((f) => f.slice(2, 6).concat(f.slice(6).filter(Boolean))), [['PRB1', 'c101-abierto', 'recontar', '{"persona":"PRB2"}']]);
+  assert.deepStrictEqual(b.map((f) => f.slice(2, 6).concat(f.slice(6).filter(Boolean))),
+    [['PRB1', 'c101-abierto', 'recontar', '{"persona":"PRB2"}'], ['PRB1', 'c101-abierto', 'devolver_plazo', '{"motivo":"autoprueba M"}']]);
   const aud = w.auditoria().filter((f) => f[2] === 'mando_accion');
-  assert.deepStrictEqual(aud.map((f) => [String(f[1]), String(f[7]), String(f[9])]), [['PRB1', b[0][0], 'c101-abierto']]);
+  assert.deepStrictEqual(aud.map((f) => [String(f[1]), String(f[7]), String(f[9])]), [['PRB1', b[0][0], 'c101-abierto'], ['PRB1', b[1][0], 'c101-abierto']]);
   const a = w.archivoBuzon();
-  assert.deepStrictEqual([a.origen, a.filas.map((f) => [f.id, f.usuario, f.caso, f.accion, f.datos])], ['prueba', [[b[0][0], 'PRB1', 'c101-abierto', 'recontar', { persona: 'PRB2' }]]]);
-  assert.deepStrictEqual(w.esperan().map((x) => x.id), [b[0][0]], 'queda esperando la respuesta del cierre');
+  assert.deepStrictEqual([a.origen, a.filas.map((f) => [f.id, f.usuario, f.caso, f.accion, f.datos])],
+    ['prueba', [[b[0][0], 'PRB1', 'c101-abierto', 'recontar', { persona: 'PRB2' }], [b[1][0], 'PRB1', 'c101-abierto', 'devolver_plazo', { motivo: 'autoprueba M' }]]]);
+  assert.deepStrictEqual(w.esperan().map((x) => [x.id, x.accion]), [[b[0][0], 'recontar'], [b[1][0], 'devolver_plazo']], 'las dos quedan esperando la respuesta del cierre');
   assert.strictEqual(JSON.stringify(w.gas.hojas.get('WMS_Usuarios').v), usuarios, 'la hoja de usuarios no se toca: el nivel 3 vive solo en la sesión');
   assert.deepStrictEqual(w.sesiones(), [], 'y la sesión de prueba se borró');
   assert.doesNotMatch(JSON.stringify(w.resultados()), UUID, 'ni un token en Drive');
@@ -1057,26 +1064,29 @@ test('M · la vuelta: el rechazo del cierre es OK; sin una revisión nueva, «si
   const w = conMando(clon());
   w.instalar();
   w.correrM();
-  const [id1] = w.esperan().map((x) => x.id);
-  // Todavía no pasa una vuelta del cierre: espera, y manda otra.
+  const primeras = w.esperan().map((x) => x.id);
+  // Todavía no pasa una vuelta del cierre: las dos esperan, y manda otras dos.
   let r = w.correrM();
-  assert.deepStrictEqual([r.mal, r.sin_dato], [0, 2], lineas(r));
-  assert.match(lineas(r), /s\/d {2}vuelta: la acción de .* espera la próxima vuelta del cierre/);
-  const [, id2] = w.esperan().map((x) => x.id);
-  // El cierre pasa (20 minutos después) y contesta las dos: rechazadas. La vuelta queda probada: ningún «sin dato».
+  assert.deepStrictEqual([r.mal, r.sin_dato], [0, 3], lineas(r));
+  assert.strictEqual((lineas(r).match(/s\/d {2}vuelta: la acción de .* espera la próxima vuelta del cierre/g) || []).length, 2);
+  const cuatro = w.esperan().map((x) => x.id);
+  assert.deepStrictEqual([cuatro.length, cuatro.slice(0, 2)], [4, primeras]);
+  // El cierre pasa (20 minutos después) y contesta las cuatro: rechazadas. La vuelta queda probada: ningún «sin dato».
   w.gas.adelantar(20 * 60 * 1000);
   w.revision(w.gas.reloj());
-  w.responde(id1, 'rechazada', 'Esta acción la hace el dueño del caso, no tú.');
-  w.responde(id2, 'rechazada', 'Esta acción la hace el dueño del caso, no tú.');
+  cuatro.forEach((id) => w.responde(id, 'rechazada', 'El caso no ha subido: sigue con su dueño.'));
   r = w.correrM();
   assert.deepStrictEqual([r.bien > 0, r.mal, r.sin_dato], [true, 0, 0], lineas(r));
-  assert.strictEqual((lineas(r).match(/OK {3}vuelta: el cierre rechazó el recuento que PRB1 pidió/g) || []).length, 2);
-  const [id3] = w.esperan().map((x) => x.id);
-  assert.ok(id3 && id3 !== id1 && id3 !== id2, 'las contestadas ya no esperan; la nueva, sí');
-  // Si el cierre la ACEPTARA (PRB1 no es dueño de nada), es MAL.
+  assert.strictEqual((lineas(r).match(/OK {3}vuelta: el cierre rechazó el recuento que pidió PRB1 el /g) || []).length, 2);
+  assert.strictEqual((lineas(r).match(/OK {3}vuelta: el cierre rechazó la devolución con plazo nuevo que mandó PRB1 el /g) || []).length, 2);
+  const [id3, id3b] = w.esperan().map((x) => x.id);
+  assert.ok(id3 && id3b && !cuatro.includes(id3) && !cuatro.includes(id3b), 'las contestadas ya no esperan; las nuevas, sí');
+  // Si el cierre ACEPTARA cualquiera de las dos (PRB1 no es dueño de nada ni tiene un caso que haya subido), es MAL.
   w.responde(id3, 'aceptada', '');
+  w.responde(id3b, 'aceptada', '');
   r = w.correrM();
   assert.match(lineas(r), /MAL {2}vuelta: el cierre ACEPTÓ el recuento que pidió PRB1/);
+  assert.match(lineas(r), /MAL {2}vuelta: el cierre ACEPTÓ la devolución con plazo nuevo que mandó PRB1/);
   // Una revisión que empezó más de 15 minutos después de la acción, y la acción sin respuesta: MAL (y sigue esperando).
   const [id4] = w.esperan().map((x) => x.id);
   w.gas.adelantar(16 * 60 * 1000);
@@ -1086,14 +1096,14 @@ test('M · la vuelta: el rechazo del cierre es OK; sin una revisión nueva, «si
   assert.ok(w.esperan().some((x) => x.id === id4));
 });
 
-test('M · con la PC apagada no se acumulan filas: con 3 esperando no manda otra; y sin un caso del 101 no manda nada', () => {
+test('M · con la PC apagada no se acumulan filas: con 4 esperando no manda más; y sin un caso del 101 no manda nada', () => {
   let w = conMando(clon());
   w.instalar();
-  for (let i = 0; i < 3; i++) w.correrM();
-  assert.strictEqual(w.buzon().length, 3);
+  for (let i = 0; i < 2; i++) w.correrM();
+  assert.strictEqual(w.buzon().length, 4);
   const r = w.correrM();
-  assert.strictEqual(w.buzon().length, 3, 'la cuarta no se manda');
-  assert.match(lineas(r), /s\/d {2}ya hay 3 acciones de la M esperando al cierre/);
+  assert.strictEqual(w.buzon().length, 4, 'la tercera corrida no manda nada');
+  assert.match(lineas(r), /s\/d {2}ya hay 4 acciones de la M esperando al cierre/);
   assert.strictEqual(r.mal, 0, lineas(r));
   w = conMando(clon(), { sinCasos101: true });
   w.instalar();
@@ -1112,5 +1122,12 @@ test('M · dice MAL cuando la puerta está rota: sin auditoría, guardando lo qu
   assert.match(lineas(r), /MAL {2}el archivo es de la capa de prueba/);
   r = rota((w) => { w.c._mandoAccionValidar_ = (d) => ({ caso: String(d.caso || ''), accion: String(d.accion || ''), datos: d.datos || {} }); });
   assert.match(lineas(r), /MAL {2}una acción que no existe no entra/);
+  assert.match(lineas(r), /MAL {2}devolver con plazo nuevo sin motivo no entra/);
   assert.match(lineas(r), /MAL {2}nada de lo rechazado dejó fila en el buzón/);
+  // La puerta de la 147, que no conoce las acciones de la escalera: la M de la 148 lo dice.
+  r = rota((w) => { delete w.c.MANDO_ACCIONES.tomar; delete w.c.MANDO_ACCIONES.devolver_plazo; });
+  assert.match(lineas(r), /MAL {2}devolver con plazo nuevo sin motivo no entra/);
+  assert.match(lineas(r), /MAL {2}«tomarlo» un caso que no está en la última revisión no entra/);
+  assert.match(lineas(r), /MAL {2}PRB1 devuelve con plazo nuevo el mismo caso y la puerta dice «Recibido» → No conozco esa acción\./);
+  assert.match(lineas(r), /OK {3}PRB1 pide un recuento a PRB2/, 'el recuento sigue entrando');
 });
