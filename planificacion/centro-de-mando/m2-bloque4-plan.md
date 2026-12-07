@@ -241,3 +241,49 @@ Además:
 | Miércoles 16/12 | 4.6 |
 | Jueves 17/12 | 4.7, la asignación de conteos |
 | Viernes 18/12 | El punta a punta |
+
+## La lista de causas: propuesta (07/12/2026; va antes de 4.3)
+
+Para «Justificar» (el dueño) y «Causa encontrada» (el Coordinador). La misma lista en los dos.
+
+### Las tres fuentes
+
+| Fuente | Qué trae |
+|---|---|
+| Las maquetas | 6 motivos en la del 24/11 (dígito ya corregido, otro código, unidad o empaque, documento en trámite, avería o merma, otro) y 6 en la de «Recepción y conteos» del 03/12 (conteo, captura o unidad, documento, despacho sin factura o sobreventa, avería o merma, faltante del proveedor), más «Sin explicación» |
+| El paquete de recepción | 12 motivos (`turnos/sql/005_diferencias.sql`), con «exige investigación» y «Otro» con texto obligatorio |
+| Lo que la gente escribió en los conteos «Cerrado con Ajuste» | **Nada.** Los 318 de la copia del WMS dicen «Decisión Usuario»: la pantalla manda ese texto fijo. Solo 14 líneas traen un comentario, y es la marca «extra manual» del sistema |
+
+**Lo que sí escribe la gente es la observación de los ajustes manuales del SIC.** La usé en lugar de la tercera fuente:
+285 documentos de clase 17, 18 y 19 en los últimos 12 meses, agrupados con las 24 familias que ya usa la Cartera del WMS
+(`CARTERA_MOTIVOS`). 283 traen observación.
+
+### La propuesta: 8 causas y «Otra»
+
+| # | Causa | Tipo | De dónde sale | En el SIC, 12 meses |
+|---|---|---|---|---|
+| 1 | Error de conteo: el recuento lo corrigió | De registro | Las dos maquetas y el paquete | 13 documentos («resultado de conteo») |
+| 2 | Está en el código hermano (cruce de códigos) | De registro | Maqueta del 24/11 y paquete | **110 documentos, RD$ 2.18 M: la causa número uno** |
+| 3 | Error de captura: dígito, unidad, empaque o factor | De registro | Las dos maquetas y el paquete | 18 (dígito 5; corrige otro ajuste 13) |
+| 4 | Documento sin registrar: compra, devolución o traslado | De registro | Maqueta del 24/11 («documento en trámite») y 4 del paquete | 54 (entrada provisional 10, aparece en almacén 26, fuera de inventario 5, entrada para facturar 5, traslado 4, devolución 4) |
+| 5 | Facturado y todavía en el piso | De registro | Paquete | — |
+| 6 | Despachado sin factura, o sobreventa | Física | Maqueta del 03/12 | — |
+| 7 | Avería, merma o vencido | Física | Las dos maquetas y el paquete | 7 (casi todos de clase 19) |
+| 8 | Faltante del proveedor | Física | Maqueta del 03/12 | — |
+| — | **Otra** (texto obligatorio, 10 letras o más) | **Física**, hasta que el Coordinador diga otra cosa | Las dos maquetas y el paquete | 83 no caben en las 8 (sin clasificar 58, error de factura 8, promoción 6, no encontrado 5, cambio 4, sin observación 2) |
+
+- **«De registro»:** no se perdió nada; falta o sobra un papel. **«Física»:** la mercancía sí se perdió.
+- **«Otra» cuenta como física:** mejor contar de más una pérdida que esconderla. Es la misma regla de la Cartera.
+- **«Sin explicación» no es una causa.** Un caso sin explicación no se justifica: el Coordinador lo investiga y, si no
+  aparece, «Pérdida confirmada».
+- **La lista vive en dos sitios** (la puerta del WMS y `m2.py`), con una prueba que exige que sean iguales, como las
+  acciones.
+
+**Visto de paso:** como «Cerrar con ajuste» manda siempre «Decisión Usuario», hoy no se sabe la causa de ningún ajuste
+de conteo. Con 4.6, «Cerrar con ajuste» podría pedir esta misma lista. No está pedido: va como pregunta.
+
+### Preguntas sobre la lista
+
+1. ¿Las 8 causas y «Otra», con su tipo?
+2. ¿«Otra» cuenta como física?
+3. ¿«Cerrar con ajuste», en la pantalla del conteo, pide también la causa de esta lista (en 4.6)?
