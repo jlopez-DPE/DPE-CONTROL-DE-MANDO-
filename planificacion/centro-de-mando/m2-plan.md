@@ -914,3 +914,7 @@ de la escalera son los mismos 19 que M1 ve vencidos fuera del rezago.
 
 **Visto de paso (de antes, no se tocó):** 20 casos de la R13 se cierran y se reabren seguido (88 reaperturas en 7
 días). Su reloj vuelve a cero cada vez: nunca vencen, ni en M1 ni en la escalera.
+
+**La prueba de verdad de la escalera (07/12, decisión de quien opera):** que quien tiene un caso que subió lo
+devuelva con plazo nuevo y lo vea volver a su dueño con 3 días. Se hace con los botones del bloque 4, no con la consola.
+Hasta entonces, la 148 prueba solo la puerta y el rechazo del cierre a PRB1 (autoprueba M).
