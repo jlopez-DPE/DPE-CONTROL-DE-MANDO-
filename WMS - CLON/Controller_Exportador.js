@@ -38,8 +38,11 @@ var EXPORT_PREFIJO = 'WMS_';
 // WMS_Diferencias y WMS_OC_Enlaces (26/11/2026): las llena el módulo de turnos con lo que le manda el servicio de recepción; el
 // WMS solo las enseña. El cierre ya lee esos datos del servicio, que es su dueño, y los enlaces de entrada de cada orden de
 // compra no tienen por qué salir del libro. El cierre las ignora desde el 25/11; desde hoy tampoco viajan en la copia.
+// WMS_Mando_Extra (03/12/2026, rediseño R1): lo que el formato 3 del cierre trae de más (12 meses, agendas). También es salida
+// del cierre: se excluye en el mismo cambio en que se crea.
 var EXPORT_HOJAS_FUERA = { 'WMS_Dashboard_Cache': true, 'WMS_Log_Accesos': true, 'WMS_Capacitacion': true, 'WMS_Usuarios_Cambios': true,
-                           'WMS_Alertas': true, 'WMS_KPI_Diario': true, 'WMS_Diferencias': true, 'WMS_OC_Enlaces': true };
+                           'WMS_Alertas': true, 'WMS_KPI_Diario': true, 'WMS_Diferencias': true, 'WMS_OC_Enlaces': true,
+                           'WMS_Mando_Extra': true };
 // Lo que el motor local publica en el libro (indicadores, productos, UOM,
 // calibracion, bitacora) no es dato del WMS: es su propia salida. Copiarlo de
 // vuelta seria darle la vuelta al circulo, y ademas ninguna regla lo lee.

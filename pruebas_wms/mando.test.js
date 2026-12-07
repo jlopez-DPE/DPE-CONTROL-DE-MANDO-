@@ -175,8 +175,10 @@ test('un archivo roto, de otra versión o más viejo no se carga: se queda lo ú
   };
   intentar('{"formato": 2, "casos": [', /llegó roto/, 'cortado a la mitad');
   intentar('', /llegó roto/, 'vacío');
-  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 1 } }), /otra versión de formato \(trae la 1 y este WMS entiende la 2\)/, 'de la versión anterior (contaba el rezago en los críticos vencidos)');
-  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 3 } }), /otra versión de formato \(trae la 3 y este WMS entiende la 2\)/, 'de una versión que todavía no existe');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 1 } }), /otra versión de formato \(trae la 1 y este WMS entiende la 2 y la 3\)/, 'de la versión anterior (contaba el rezago en los críticos vencidos)');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 4 } }), /otra versión de formato \(trae la 4 y este WMS entiende la 2 y la 3\)/, 'de una versión que todavía no existe');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 3, agenda_tv: 'texto' } }), /trae «agenda_tv» de una forma que no se entiende/, 'el 3 con una parte que no es lo que dice');
+  intentar(archivo(T0 + 30 * MIN, { cabecera: { formato: 3, series: { edificios: {} } } }), /12 meses sin su fecha/, 'el 3 con los 12 meses sin fecha');
   intentar(Object.assign(archivo(T0 + 30 * MIN), { kpi_edificio: undefined }), /le faltan bloques/, 'sin un bloque');
   intentar(archivo(T0 + 30 * MIN, { casos: [caso('', '203', 'Inventario')] }), /un caso sin número o sin texto/, 'con un caso sin número');
   const enorme = archivo(T0 + 30 * MIN);
@@ -190,6 +192,232 @@ test('un archivo roto, de otra versión o más viejo no se carga: se queda lo ú
   w.dejar(archivo(T0 + 60 * MIN));
   assert.strictEqual(w.cargar().nuevo, true, 'el siguiente archivo bueno se carga');
   assert.strictEqual(w.estado().falla, '');
+});
+
+/** Lo que el formato 3 trae de más (R1, 03/12/2026), de mentira. `largo`: la agenda de la TV pasa de una celda (en trozos). */
+function extras(largo) {
+  return {
+    series: { al: '2026-11-23', meses: ['2026-10', '2026-11'], edificios: { todos: { meses: { '2026-10': { exactitud: 97.1, merma_rd: -1234 } }, total: { exactitud: 96.5, merma_rd: -98765 } } } },
+    sensibles: [{ codigo: 'A1', nombre: 'PRODUCTO SENSIBLE', rd: -5000, lineas: 4 }],
+    agenda_hoy: { copia: '2026-11-25 06:00', abiertas: [{ edificio: '203', tipo: 'Recuento', tareas: 2, desde: '2026-11-24' }] },
+    agenda_tv: { hoy: '2026-11-25', edificios: { '101': { relleno: 'x'.repeat(largo ? 100000 : 10) } } },
+  };
+}
+
+test('el formato 3 entra: lo de siempre queda igual que con el 2 y lo nuevo va aparte, sin que una portada de antes lo note', () => {
+  const w = wms({ cargado: false });
+  const casos = CASOS.map((c, i) => Object.assign({}, c, { codigo: 'CAS-' + String(i + 1).padStart(4, '0') }));
+  w.dejar(archivo(T0 - 10 * MIN, { casos, cabecera: Object.assign({ formato: 3 }, extras(true)) }));
+  const r = w.cargar();
+  assert.deepStrictEqual([r.ok, r.nuevo], [true, true], r.texto);
+  const e = w.estado();
+  assert.deepStrictEqual([e.formato, e.formato_archivo, e.extra], [2, 3, ['series', 'sensibles', 'agenda_hoy', 'agenda_tv']],
+    'el estado sigue diciendo «formato 2» (la forma de las hojas): una versión publicada de antes enseña sus portadas');
+  const h = w.gas.hojas.get('WMS_Alertas');
+  assert.deepStrictEqual([h.v[0].length, h.v[0][25], h.v.find((x) => x[0] === 'a203-hoy')[25]], [28, 'Codigo', 'CAS-0001'], 'el código corto, al final de la fila');
+  assert.deepStrictEqual(h.v[0].slice(0, 25), Array.from(w.gas.ctx.MANDO_COL_CASOS).slice(0, 25), 'las 25 de siempre, en su lugar');
+  const ex = w.gas.hojas.get('WMS_Mando_Extra');
+  assert.ok(ex.v.filter((f) => f[0] === 'agenda_tv').length >= 3, 'lo largo va en trozos');
+  assert.ok(ex.v.slice(1).every((f) => String(f[2]).length <= 45001), 'ningún trozo pasa de lo que cabe en una celda');
+  const leido = w.c('_mandoLeerExtra_');
+  assert.deepStrictEqual(leido, JSON.parse(JSON.stringify(extras(true))), 'se lee entero, igual que llegó');
+  const p = w.portada('t30');
+  assert.ok(p.ok && !p.sinDatos && p.dato.viejo === false, 'la portada sale, sin aviso de dato viejo');
+  assert.strictEqual(w.c('_mandoLeerCasos_').find((c) => c.id === 'a203-hoy').codigo, 'CAS-0001');
+  // Volver al 2 (el cierre de antes): lo nuevo se vacía, para no enseñar un año o una agenda de otra revisión.
+  w.ahora += 30 * MIN;
+  w.dejar(archivo(T0 + 20 * MIN));
+  assert.strictEqual(w.cargar().nuevo, true);
+  assert.deepStrictEqual([w.estado().formato, w.estado().formato_archivo, w.c('_mandoLeerExtra_')], [2, 2, {}]);
+  assert.ok(w.filas('WMS_Mando_Extra').length === 0 && w.filas('WMS_Alertas').every((f) => f[25] === ''), 'sin extras y sin códigos');
+});
+
+test('con el formato 2 y sin hoja de extras, la hoja no se crea', () => {
+  const w = wms();
+  assert.strictEqual(w.gas.hojas.get('WMS_Mando_Extra'), undefined);
+  assert.deepStrictEqual(w.estado().extra, []);
+});
+
+// ── Las cuatro portadas con el molde de la guía (mandoGuia, rediseño R2 a R5, 03/12/2026) ──────────────────────────
+
+/** Lo nuevo del formato 3 con los tres edificios, como lo arma mando_extra.py (en pequeño). */
+function extrasGuia(largo) {
+  const mes = (x, rd) => ({ lineas: 10, exactitud: x, tolerancia: 40, merma_pct: -0.5, merma_rd: rd, conteos: 3, con_recuento: 20 });
+  const ed = (x, rd) => ({ meses: { '2026-10': mes(x, rd), '2026-11': mes(x + 1, rd) }, total: { exactitud: x, merma_rd: rd * 12, lineas: 120 } });
+  const tv = (e) => ({ apertura: '07:30', cierre: '16:00', muelles: 1, duracion: 45, dias: [{ dia: '2026-11-25', esperados: 1, sin_cita: 0, no_vinieron: 0, fichas: [{ proveedor: 'PROVEEDOR ' + e, estado: 'esperado' }] }],
+    relleno: largo ? 'x'.repeat(60000) : '' });
+  return {
+    series: { al: '23/11/2026', meses: ['2026-10', '2026-11'], edificios: { todos: ed(95, -9001.5), '101': ed(96, -1001.5), '202': ed(94, -2002.5), '203': ed(93, -3003.5) } },
+    sensibles: [{ codigo: 'A1', nombre: 'PRODUCTO SENSIBLE', rd: -4004.5, lineas: 4 }],
+    agenda_hoy: { copia: '2026-11-25 06:00', abiertas: [{ edificio: '203', tipo: 'Recuento', tareas: 2, desde: '2026-11-24' }, { edificio: '202', tipo: 'Cíclico', tareas: 1, desde: '2026-11-25' }] },
+    agenda_tv: { hoy: '2026-11-25', lunes: '2026-11-23', ahora: '2026-11-25 10:50', copia_wms: '2026-11-25 10:40', citas_json: '2026-11-05', edificios: { '101': tv('101'), '202': tv('202'), '203': tv('203') } },
+    ajustes: { copia: '2026-11-25 10:40', dias: 30, filas: AJUSTES_GUIA },
+  };
+}
+/** Los ajustes cerrados sin firma (la 146, 04/12/2026), como los arma mando_extra.ajustes(). */
+const aj = (id, edificio, monto, firma, mas) => Object.assign({ id: 'CNT-' + id + '|A' + id, conteo: 'CNT-' + id, art: 'A' + id, nombre: 'PRODUCTO AJUSTADO ' + id, umb: 'unidad',
+  edificio, dif: -2, monto, conto: '30', reconto: '', recuentos: 0, mismo: false, firma, desde: '2026-11-20 09:00', espejo: '', repetido: '' }, mas || {});
+const AJUSTES_GUIA = [aj(1, '202', -7707.5, 'sucursal'), aj(2, '202', -606.5, 'almacen'), aj(3, '203', -808.5, 'almacen', { reconto: '30', recuentos: 1, mismo: true }),
+  aj(4, '101', 909.5, 'almacen')];
+const DINERO_GUIA = [-9001.5, -1001.5, -2002.5, -3003.5, -4004.5, 9001.5, 4004.5, -7707.5, -606.5, -808.5, 909.5];
+function wmsGuia(largo) {
+  const w = wms({ cargado: false });
+  const casos = CASOS.map((c, i) => Object.assign({}, c, { codigo: 'CAS-' + String(i + 1).padStart(4, '0') }));
+  w.dejar(archivo(T0 - 10 * MIN, { casos, cabecera: Object.assign({ formato: 3 }, extrasGuia(largo)) }));
+  assert.strictEqual(w.cargar().ok, true);
+  w.guia = (tok, vista, edificio) => w.c('mandoGuia', tok, vista, edificio);
+  return w;
+}
+
+test('mandoGuia: sin sesión no contesta; Repartir sigue en la portada de antes; cada quien la de su nivel', () => {
+  const w = wmsGuia();
+  for (const tok of [undefined, null, '', 'nada', 't999', 't71']) assert.throws(() => w.gas.ctx.mandoGuia(tok, 'directiva', '203'), SIN_SESION_GUIA, 'con el token ' + JSON.stringify(tok));
+  const a = w.guia('t1');
+  assert.deepStrictEqual([a.ok, a.portada, a.usar, a.guia], [true, 'repartir', 'portada', undefined], 'el Admin cae en Repartir, que se pinta como antes');
+  assert.strictEqual(w.guia('t1', 'directiva').portada, 'directiva', 'y abre las otras en lectura');
+  assert.deepStrictEqual(w.guia('t70'), { ok: false, motivo: 'sin_nivel' });
+  assert.deepStrictEqual(w.guia('t10', 'directiva'), { ok: false, motivo: 'sin_portada' });
+  const e = w.guia('t30', 'directiva', '101');
+  assert.deepStrictEqual([e.portada, e.edificio, e.nivel], ['encargado', '203', 3], 'pedir otra portada u otro almacén no sirve');
+  assert.ok(e.guia.casos.length > 0 && e.guia.casos.every((c) => c.edificio === '203'), 'solo los casos de su almacén');
+  assert.ok(e.guia.casos.every((c) => /^CAS-\d{4}$/.test(c.codigo)), 'cada caso con su código corto');
+  assert.ok(e.guia.casos.every((c) => !('dueno' in c)), 'el dueño no viaja (es de M2)');
+  assert.deepStrictEqual([e.dato.viejo, e.dato.formato], [false, 3], 'sin aviso de dato viejo, y dice que el dato es del formato 3');
+});
+const SIN_SESION_GUIA = { message: 'Tu sesión venció. Vuelve a entrar.' };
+
+test('mandoGuia al nivel 3: ni un monto en todo el objeto; los 12 meses llegan sin la merma en RD$', () => {
+  const w = wmsGuia();
+  for (const [tok, v, ed] of [['t30'], ['t31'], ['t1', 'encargado', '202'], ['t1', 'encargado', '101']]) {
+    const r = w.guia(tok, v, ed);
+    assert.strictEqual(r.portada, 'encargado');
+    sinDinero(r, 'la guía del nivel 3 (' + tok + ' ' + (ed || '') + ')');
+    const texto = JSON.stringify(r);
+    DINERO_GUIA.forEach((m) => assert.ok(texto.indexOf(String(m)) < 0, 'trae el monto ' + m));
+    const s = r.guia.series.ed[r.edificio];
+    assert.deepStrictEqual([s.por_mes['2026-11'].exactitud, s.por_mes['2026-11'].merma_pct, s.por_mes['2026-11'].merma_rd], [r.edificio === '101' ? 97 : r.edificio === '202' ? 95 : 94, -0.5, undefined],
+      'los 12 meses llegan (en «por_mes») con la exactitud y el porcentaje, sin la merma en RD$');
+    assert.deepStrictEqual(Object.keys(r.guia.series.ed).sort(), [r.edificio, 'todos'].sort(), 'solo su almacén y el total');
+    assert.deepStrictEqual(Object.keys(r.guia.agenda_tv.edificios), [r.edificio], 'la agenda de recepción, solo la de su almacén');
+    assert.ok(r.guia.agenda_hoy.abiertas.every((x) => x.edificio === r.edificio), 'la agenda de hoy, solo la de su almacén');
+    assert.ok(r.guia.sensibles.every((x) => !('rd' in x)), 'los sensibles, sin su monto');
+  }
+});
+
+test('mandoGuia del nivel 4 en adelante: con montos, cada quien sus edificios, y la Directiva sin agenda de recepción', () => {
+  const w = wmsGuia();
+  const c = w.guia('t40');
+  assert.strictEqual(c.portada, 'coordinador');
+  assert.ok(c.guia.casos.some((x) => typeof x.monto === 'number') && c.guia.series.ed.todos.por_mes['2026-11'].merma_rd === -9001.5, 'con montos');
+  assert.deepStrictEqual(Object.keys(c.guia.agenda_tv.edificios).sort(), ['101', '202', '203']);
+  const c2 = w.guia('t41');
+  assert.ok(c2.guia.casos.every((x) => x.edificio === '202' || x.edificio === '203'), 'el Coordinador de dos almacenes: solo los suyos');
+  assert.deepStrictEqual([Object.keys(c2.guia.series.ed).sort(), Object.keys(c2.guia.agenda_tv.edificios).sort()], [['202', '203', 'todos'], ['202', '203']]);
+  assert.ok(c2.guia.agenda_hoy.abiertas.every((x) => x.edificio !== '101'));
+  const s = w.guia('t50', '', '203');
+  assert.deepStrictEqual([s.portada, s.edificio], ['sucursal', '202'], 'la Sucursal no abre otra');
+  assert.ok(s.guia.casos.every((x) => x.edificio === '202') && s.guia.sensibles[0].rd === -4004.5);
+  const d = w.guia('t60');
+  assert.strictEqual(d.portada, 'directiva');
+  assert.ok(d.guia.casos.some((x) => x.edificio === 'sin') && d.guia.casos.some((x) => x.edificio === '101') && d.guia.casos.some((x) => x.edificio === '203'), 'la Directiva ve todo, también lo sin almacén');
+  assert.strictEqual(d.guia.agenda_tv, null, 'la agenda de recepción no es de la Directiva');
+  assert.deepStrictEqual(Object.keys(d.guia.series.ed).sort(), ['101', '202', '203', 'todos']);
+});
+
+test('mandoGuia con el formato 2: sin los 12 meses ni las agendas, y la portada sale igual con la línea base', () => {
+  const w = wms();
+  const r = w.c('mandoGuia', 't40');
+  assert.deepStrictEqual([r.ok, r.guia.series, r.guia.agenda_tv, r.guia.agenda_hoy, r.guia.sensibles, r.dato.formato], [true, null, null, null, [], 2]);
+  assert.ok(r.guia.linea_base.fecha && Object.keys(r.guia.linea_base.total).length > 0, 'la línea base, sí');
+  assert.ok(r.guia.casos.every((c) => c.codigo === ''), 'sin código corto: el cierre de antes no lo manda');
+});
+
+test('mandoGuia queda armada con cada carga (en trozos si es grande) y a cada quien le sigue llegando solo lo suyo', () => {
+  const w = wmsGuia(true);
+  const llaves = () => Array.from(w.gas.cache.keys()).filter((k) => k.indexOf('mandog_') === 0 && /#n$/.test(k));
+  assert.strictEqual(llaves().length, 8, 'al cargar quedan armadas la 3 y la 5 de cada edificio, la 4 y la 6');
+  const grande = llaves().find((k) => /_coordinador_/.test(k));
+  assert.ok(Number(w.gas.cache.get(grande)) >= 2, 'la del Coordinador, con las tres agendas largas, va en trozos');
+  assert.deepStrictEqual([w.guia('t1', 'coordinador').ya_armada, w.guia('t1', 'encargado', '203').ya_armada], [true, true]);
+  assert.strictEqual(w.guia('t40').ya_armada, undefined, 'eso solo se le dice al Admin');
+  const quienes = () => JSON.stringify(['t30', 't31', 't40', 't50', 't60'].map((t) => Object.assign(w.guia(t), { ms: 0 })));
+  const antes = quienes();
+  w.gas.hojas.get('WMS_Alertas').v.length = 1;
+  w.gas.hojas.get('WMS_Mando_Extra').v.length = 1;
+  assert.strictEqual(quienes(), antes, 'idénticas, sin leer las hojas');
+  // Lo guardado del nivel 3 ya va sin dinero.
+  const de203 = llaves().find((k) => /_encargado_203#n$/.test(k)).replace(/#n$/, '');
+  sinDinero(JSON.parse(w.c('_mandoCacheLeer_', w.gas.ctx.CacheService.getScriptCache(), de203)), 'lo guardado de la guía del nivel 3');
+  // Si falta un trozo, se arma otra vez (no sale cortada).
+  w.gas.cache.delete(grande.replace(/#n$/, '#1'));
+  assert.strictEqual(w.guia('t1', 'coordinador').ya_armada, false);
+  // Quién recibe qué se decide en cada llamada: al desactivarlo deja de ver, aunque su guía siga guardada.
+  w.hoja.v.find((f) => String(f[0]) === '30')[5] = false;
+  w.gas.ctx._sesionInvalidar_();
+  assert.throws(() => w.gas.ctx.mandoGuia('t30'), SIN_SESION_GUIA);
+});
+
+// ── La 146 (04/12/2026): los ajustes cerrados sin firma y el aviso con la próxima vuelta del cierre ────────────────────
+
+test('ajustes cerrados sin firma: cada quien los de su sucursal; el nivel 3 sin el valor; la Sucursal, los que llevarían su firma', () => {
+  const w = wmsGuia();
+  const ids = (r) => r.guia.ajustes.filas.map((f) => f.id).sort();
+  const e = w.guia('t30');
+  assert.deepStrictEqual([e.guia.ajustes.dias, e.guia.ajustes.copia, ids(e)], [30, '2026-11-25 10:40', ['CNT-3|A3']], 'el Encargado del 203: solo los del 203');
+  assert.ok(e.guia.ajustes.filas.every((f) => !('monto' in f)) && e.guia.ajustes.filas[0].mismo === true, 'sin el valor, con sus señales');
+  sinDinero(e, 'la guía del nivel 3 con los ajustes');
+  const s = w.guia('t50');
+  assert.deepStrictEqual(ids(s), ['CNT-1|A1'], 'el Encargado de Sucursal del 202: solo los que llevarían su firma');
+  assert.strictEqual(s.guia.ajustes.filas[0].monto, -7707.5, 'con su valor');
+  const c = w.guia('t40');
+  assert.deepStrictEqual(ids(c), ['CNT-1|A1', 'CNT-2|A2', 'CNT-3|A3', 'CNT-4|A4'], 'el Coordinador: todos');
+  assert.deepStrictEqual(ids(w.guia('t41')), ['CNT-1|A1', 'CNT-2|A2', 'CNT-3|A3'], 'el Coordinador de dos almacenes: los suyos');
+  assert.strictEqual(w.guia('t60').guia.ajustes, null, 'la Directiva no tiene «Recepción y conteos»');
+  assert.strictEqual(wms().c('mandoGuia', 't40').guia.ajustes, null, 'con el formato 2, no hay ajustes');
+});
+
+test('el aviso de dato viejo sale solo si ya pasó la próxima vuelta que publicó el cierre, con su margen', () => {
+  const margen = 40 * MIN;
+  const conProxima = (proxMs) => {
+    const w = wms({ cargado: false });
+    const a = archivo(T0 - 10 * MIN);
+    a.revision.proxima = 'la que toque';
+    a.revision.proxima_ms = proxMs;
+    w.dejar(a);
+    assert.strictEqual(w.cargar().ok, true);
+    return w;
+  };
+  // Un pulso a las 10:50 que dice «la próxima, a las 11:20»: a las 11:59 (69 minutos) todavía no es viejo; a las 12:01, sí.
+  const w = conProxima(T0 + 20 * MIN);
+  assert.strictEqual(w.estado().proxima_ms, T0 + 20 * MIN, 'el WMS guarda la próxima vuelta');
+  w.ahora = T0 + 20 * MIN + margen - MIN;
+  assert.deepStrictEqual([w.portada('t30').dato.viejo, w.c('mandoGuia', 't40').dato.viejo], [false, false], 'antes de la próxima vuelta más el margen: sin aviso, aunque pase de una hora');
+  w.ahora = T0 + 20 * MIN + margen + MIN;
+  assert.deepStrictEqual([w.portada('t30').dato.viejo, w.c('mandoGuia', 't40').dato.viejo], [true, true], 'pasada la próxima vuelta y el margen: avisa (faltó una vuelta)');
+  // El reporte del viernes a las 6:10 p. m. dice «la próxima, el lunes a las 7:30»: el sábado entero no avisa.
+  const vie = Date.parse('2026-12-04T22:10:00Z'), lun = Date.parse('2026-12-07T11:30:00Z');
+  const w2 = wms({ cargado: false });
+  const a2 = archivo(vie);
+  a2.revision.proxima_ms = lun;
+  w2.ahora = vie + 5 * MIN;
+  w2.dejar(a2);
+  assert.strictEqual(w2.cargar().ok, true);
+  // la sesión dura 6 horas: entre un día y otro se vuelve a entrar
+  const entrar = () => w2.gas.ctx.CacheService.getScriptCache().put('wms_tok_t40', JSON.stringify({ id: '40', verMoneda: true, verIA: false, almacenes: [] }), 21600);
+  for (const h of [Date.parse('2026-12-05T14:00:00Z'), Date.parse('2026-12-06T23:00:00Z'), lun + 30 * MIN]) {
+    w2.ahora = h;
+    entrar();
+    assert.strictEqual(w2.portada('t40').dato.viejo, false, 'fuera de horario no avisa: ' + new Date(h).toISOString());
+  }
+  w2.ahora = lun + margen + MIN;
+  entrar();
+  assert.strictEqual(w2.portada('t40').dato.viejo, true, 'el lunes, si la vuelta de las 7:30 no llegó, avisa');
+  // Un cierre que no dice su próxima vuelta: la regla de antes (más de una hora).
+  const w3 = wms();
+  w3.ahora = T0 + 49 * MIN;
+  assert.strictEqual(w3.portada('t30').dato.viejo, false);
+  w3.ahora = T0 + 51 * MIN;
+  assert.strictEqual(w3.portada('t30').dato.viejo, true, 'sin la próxima vuelta, avisa con más de una hora');
 });
 
 test('sin carpeta o sin archivo no se cae: lo anota', () => {
@@ -344,8 +572,9 @@ test('sin token válido, ninguna función mando* devuelve nada', () => {
   const publicas = Object.keys(w.gas.ctx).filter((k) => /^mando/.test(k) && typeof w.gas.ctx[k] === 'function');
   // M2, bloque 1 (02/12/2026): dos puertas más, las de «Quién responde». Esas piden la sesión con _sesion_ y, sin ella, lanzan.
   // M2, bloque 2 (02/12/2026): una más, la del buzón (mandoAccion), igual.
-  const PUERTAS = ['mandoAccion', 'mandoTablaGuardar', 'mandoTablas'];
-  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoPortada'].concat(PUERTAS).sort(), 'las seis funciones públicas del Centro de mando');
+  // Rediseño R2 a R5 (03/12/2026): una más, mandoGuia (las cuatro portadas con el molde de la guía), también puerta.
+  const PUERTAS = ['mandoAccion', 'mandoGuia', 'mandoTablaGuardar', 'mandoTablas'];
+  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoPortada'].concat(PUERTAS).sort(), 'las siete funciones públicas del Centro de mando');
   const privadas = Object.keys(w.gas.ctx).filter((k) => /^_mando/.test(k) && typeof w.gas.ctx[k] === 'function');
   assert.ok(privadas.length > 20 && privadas.every((k) => /_$/.test(k)), 'todo lo demás termina en «_»: no se puede llamar desde el navegador');
   for (const tok of [undefined, null, '', 'nada', 't999', 't71', {}, 0]) {
@@ -472,15 +701,20 @@ test('del nivel 4 en adelante sí llegan los montos, con la pérdida y lo que es
   assert.deepStrictEqual(suc.espera, [{ de: 'Compras del 202 sin recepción en el WMS', casos: 2, dias: 54, desde: '2026-10-02', edificios: ['202'], rd: Math.round((MONTOS[4] + 100) * 100) / 100 }],
     'lo que espera política va junto: una sola decisión, con su total y los días de la más vieja');
   assert.deepStrictEqual(suc.meta.con_responsable, [0, 100]);
-  assert.deepStrictEqual([suc.cuenta, suc.rezago], [{ criticos_vencidos: 1, por_resolver: 2, vencidos: 1, rezago: 0 }, { total: 0, criticos: 0, tanda: 0, cerrados: 0 }]);
+  assert.deepStrictEqual([suc.cuenta, suc.rezago], [{ criticos_vencidos: 1, por_resolver: 2, vencidos: 1, rezago: 0 },
+    { total: 0, criticos: 0, tanda: 0, cerrados: 0, perdida_rd: 0, perdida_casos: 0, por_cerrar_rd: 0, por_cerrar_casos: 0 }]);
   const dir = w.portada('t60');
   const T = kpiDe(CASOS);
-  assert.deepStrictEqual([dir.dinero.perdida_rd, dir.dinero.perdida_casos, dir.dinero.por_cerrar_rd, dir.dinero.por_cerrar_casos], [T.perdida_rd, T.perdida_casos, T.por_cerrar_rd, T.por_cerrar_casos]);
+  // Desde el 03/12/2026, arriba solo el día a día: sin a203-rez (pérdida) ni z-sin (por cerrar), que van en la línea del rezago.
+  assert.deepStrictEqual([dir.dinero.perdida_rd, dir.dinero.perdida_casos, dir.dinero.por_cerrar_rd, dir.dinero.por_cerrar_casos],
+    [Math.round((T.perdida_rd - MONTOS[8]) * 100) / 100, T.perdida_casos - 1, Math.round((T.por_cerrar_rd - MONTOS[6]) * 100) / 100, T.por_cerrar_casos - 1]);
   assert.deepStrictEqual([dir.dinero.merma_rd, dir.dinero.faltantes_rd, dir.dinero.sobrantes_rd, dir.dinero.fecha], [-2618402, -4703267, 2084865, '23/11/2026']);
   assert.deepStrictEqual(dir.decisiones.map((d) => [d.casos, d.rd]), [[2, Math.round((MONTOS[4] + 100) * 100) / 100]], 'las compras del 202 son una sola decisión');
   assert.deepStrictEqual(dir.sucursales.map((s) => [s.edificio, s.merma_pct, s.exactitud, s.tolerancia, s.criticos_vencidos, s.rezago]),
     [['101', 0.22, 91.8, 58.1, 1, 0], ['202', -6.31, 92.9, 45.1, 1, 0], ['203', -7.91, 81.1, 46.9, 0, 2]], 'por sucursal: los críticos vencidos sin el rezago, y el rezago en su columna');
-  assert.deepStrictEqual([dir.cuenta, dir.rezago], [{ criticos_vencidos: 2 }, Object.assign({ total: 2, criticos: 1, tanda: 0, cerrados: 0 }, REZAGO_RD)]);
+  assert.deepStrictEqual([dir.cuenta, dir.rezago], [{ criticos_vencidos: 2 },
+    Object.assign({ total: 2, criticos: 1, tanda: 0, cerrados: 0 }, REZAGO_RD, { por_cerrar_rd: MONTOS[6], por_cerrar_casos: 1 })],
+    'la cuenta del rezago es de las tres sucursales; su dinero lleva también el caso sin almacén (03/12/2026)');
   assert.deepStrictEqual([dir.faltantes.length, dir.faltantes[0].rd, dir.faltantes[0].lineas, dir.meses.length, dir.meses[2], dir.top20_pct], [5, -566390, 8, 12, { mes: '2026-02', rd: -1195326 }, 65]);
   assert.deepStrictEqual(dir.metas, LINEA_BASE.metas);
 });
@@ -498,14 +732,48 @@ test('el rezago llega con su dinero al Coordinador y a la Directiva (pérdida y 
   assert.deepStrictEqual(dinero(w.portada('t40').rezago), [3, MONTOS[8], 1, 4321.09, 1],
     'Coordinador de todo: la pérdida del 203 y lo por cerrar del 101; lo que espera política no cuenta, y el caso «otro» no es dinero');
   assert.deepStrictEqual(dinero(w.portada('t41').rezago), [2, MONTOS[8], 1, 0, 0], 'Coordinador de la 202 y el 203: solo lo de sus almacenes');
-  assert.deepStrictEqual(dinero(w.portada('t60').rezago), [3, MONTOS[8], 1, 4321.09, 1],
-    'Directiva: las tres sucursales; el caso sin almacén queda fuera, igual que en la cuenta del rezago');
+  assert.deepStrictEqual(dinero(w.portada('t60').rezago), [3, MONTOS[8], 1, Math.round((4321.09 + MONTOS[6]) * 100) / 100, 2],
+    'Directiva: la cuenta es de las tres sucursales; el dinero lleva también el caso sin almacén, que desde el 03/12/2026 ya no está arriba');
   const enc = w.portada('t31');
   assert.strictEqual(enc.rezago.total, 1, 'el Encargado del 101 sí ve que tiene rezago');
   sinDinero(enc, 'el rezago del Encargado de Almacén');
   assert.ok(JSON.stringify(enc).indexOf('4321') < 0 && JSON.stringify(enc).indexOf('777') < 0, 'ni el dinero de su rezago');
-  // La Sucursal, todavía no: la dirección decide si va en las cinco portadas (informe del 02/12/2026, 4:25 p. m.).
-  assert.strictEqual(w.portada('t1', 'sucursal', '101').rezago.perdida_rd, undefined);
+  // La Sucursal también, desde el 03/12/2026 («Portadas: sí, en las cinco»).
+  assert.deepStrictEqual(dinero(w.portada('t1', 'sucursal', '101').rezago), [1, 0, 0, 4321.09, 1], 'Sucursal del 101: su rezago, sin lo que espera política');
+});
+
+test('arriba, la pérdida y lo por cerrar son solo del día a día; el rezago va en su propia línea, con su dinero (las cinco portadas)', () => {
+  // Dirección, 03/12/2026: «Portadas: sí, en las cinco. «Pérdida abierta» y «Por cerrar» son solo del día a día. El rezago
+  // va en su propia línea, con su dinero, debajo y aparte.»
+  const w = wms();
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const dia = (l) => {
+    const v = l.filter((c) => !c.en_espera_de && !c.rezago), s = (x) => r2(x.reduce((a, c) => a + c.monto, 0));
+    const p = v.filter((c) => c.naturaleza === 'perdida'), q = v.filter((c) => c.naturaleza === 'por_cerrar');
+    return { perdida_rd: s(p), perdida_casos: p.length, por_cerrar_rd: s(q), por_cerrar_casos: q.length };
+  };
+  const cuatro = (z) => ({ perdida_rd: z.perdida_rd, perdida_casos: z.perdida_casos, por_cerrar_rd: z.por_cerrar_rd, por_cerrar_casos: z.por_cerrar_casos });
+  const dir = w.portada('t60'), T = kpiDe(CASOS);
+  assert.deepStrictEqual(cuatro(dir.dinero), dia(CASOS), 'Directiva: arriba, solo el día a día');
+  assert.deepStrictEqual(cuatro(dir.rezago), { perdida_rd: MONTOS[8], perdida_casos: 1, por_cerrar_rd: MONTOS[6], por_cerrar_casos: 1 },
+    'Directiva: la línea del rezago lleva también el caso sin almacén (z-sin), para que no se pierda de ningún lado');
+  assert.deepStrictEqual([r2(dir.dinero.perdida_rd + dir.rezago.perdida_rd), dir.dinero.perdida_casos + dir.rezago.perdida_casos,
+    r2(dir.dinero.por_cerrar_rd + dir.rezago.por_cerrar_rd), dir.dinero.por_cerrar_casos + dir.rezago.por_cerrar_casos],
+    [T.perdida_rd, T.perdida_casos, T.por_cerrar_rd, T.por_cerrar_casos], 'el día a día más el rezago es lo que se veía arriba antes');
+  assert.deepStrictEqual(dir.sucursales.map((s) => [s.edificio, s.perdida_rd, s.por_cerrar_rd]),
+    ['101', '202', '203'].map((e) => { const d = dia(CASOS.filter((c) => c.edificio === e)); return [e, d.perdida_rd, d.por_cerrar_rd]; }),
+    'por sucursal: también solo el día a día (el 203 deja fuera su rezago)');
+  const suc = w.portada('t1', 'sucursal', '203');
+  assert.deepStrictEqual(cuatro(suc.dinero), dia(CASOS.filter((c) => c.edificio === '203')), 'Sucursal del 203: arriba, solo el día a día');
+  assert.deepStrictEqual(cuatro(suc.rezago), { perdida_rd: MONTOS[8], perdida_casos: 1, por_cerrar_rd: 0, por_cerrar_casos: 0 }, 'y su rezago, con su dinero');
+  assert.deepStrictEqual(cuatro(w.portada('t50').rezago), { perdida_rd: 0, perdida_casos: 0, por_cerrar_rd: 0, por_cerrar_casos: 0 }, 'la 202 no tiene rezago: su línea va en cero');
+  assert.deepStrictEqual(cuatro(w.portada('t40').rezago), REZAGO_RD, 'el Coordinador sigue igual: el rezago de sus almacenes');
+  sinDinero(w.portada('t30'), 'el Encargado de Almacén sigue sin montos');
+  sinDinero(w.portada('t1', 'encargado', '203'), 'tampoco cuando el Admin la mira');
+  // Las cifras del cotejo dicen lo mismo que las portadas.
+  const c = w.c('mandoAdmin', 't1', 'cifras').cifras;
+  assert.deepStrictEqual([cuatro(c.directiva.dinero), cuatro(c.directiva.rezago), cuatro(c.porEdificio['203'].sucursal.dinero), cuatro(c.porEdificio['203'].sucursal.rezago)],
+    [cuatro(dir.dinero), cuatro(dir.rezago), cuatro(suc.dinero), cuatro(suc.rezago)]);
 });
 
 test('Repartir: el cuadro área × edificio, el rezago por celda y cómo se mueven los casos', () => {
@@ -527,9 +795,11 @@ test('con fecha de arranque en el cierre, cada portada trae el avance de la tand
   w.dejar(archivo(T0 - 10 * MIN, { tanda: { '203': 3, '202': 4, sin: 1 } }));      // ya se cerraron 3 del 203, 4 de la 202 y 1 sin almacén
   w.cargar();
   assert.deepStrictEqual(w.portada('t30').rezago, { total: 2, criticos: 1, tanda: 5, cerrados: 3, areas: [['Inventario', 1], ['Sistemas', 1]] }, 'Encargado del 203: quedan 2 de 5');
-  assert.deepStrictEqual(w.portada('t50').rezago, { total: 0, criticos: 0, tanda: 4, cerrados: 4 }, 'Sucursal 202: la tanda entera resuelta');
+  assert.deepStrictEqual(w.portada('t50').rezago, { total: 0, criticos: 0, tanda: 4, cerrados: 4, perdida_rd: 0, perdida_casos: 0, por_cerrar_rd: 0, por_cerrar_casos: 0 },
+    'Sucursal 202: la tanda entera resuelta (y su rezago, sin dinero)');
   assert.deepStrictEqual(w.portada('t41').rezago, Object.assign({ total: 2, criticos: 1, tanda: 9, cerrados: 7 }, REZAGO_RD), 'Coordinador de la 202 y el 203: la suma de sus dos almacenes');
-  assert.deepStrictEqual(w.portada('t60').rezago, Object.assign({ total: 2, criticos: 1, tanda: 9, cerrados: 7 }, REZAGO_RD), 'Directiva: las tres sucursales');
+  assert.deepStrictEqual(w.portada('t60').rezago, Object.assign({ total: 2, criticos: 1, tanda: 9, cerrados: 7 }, REZAGO_RD, { por_cerrar_rd: MONTOS[6], por_cerrar_casos: 1 }),
+    'Directiva: las tres sucursales (el dinero, también con el caso sin almacén)');
   assert.deepStrictEqual(w.portada('t1', 'repartir').tanda, { total: 11, cerrados: 8, criticos: 1 }, 'Repartir: todo, con lo que no tiene almacén');
   assert.deepStrictEqual([w.portada('t40').cuenta.criticos_vencidos, w.portada('t30').meta.criticos_vencidos], [2, [0, 0]], 'y la tanda no cambia los críticos vencidos');
   sinDinero(w.portada('t30'), 'el rezago y su tanda no traen dinero');
@@ -667,7 +937,8 @@ test('con un dato de más de una hora, la portada lo avisa', () => {
 
 test('las hojas del Centro de mando no salen en la copia que va al cierre, y «Nivel» sí (sin la clave)', () => {
   const w = wms();
-  assert.deepStrictEqual([w.gas.ctx._expoEntra_('WMS_Alertas'), w.gas.ctx._expoEntra_('WMS_KPI_Diario'), w.gas.ctx._expoEntra_('WMS_Usuarios')], [false, false, true]);
+  assert.deepStrictEqual([w.gas.ctx._expoEntra_('WMS_Alertas'), w.gas.ctx._expoEntra_('WMS_KPI_Diario'), w.gas.ctx._expoEntra_('WMS_Mando_Extra'), w.gas.ctx._expoEntra_('WMS_Usuarios')],
+    [false, false, false, true]);
   const copia = w.c('exportarInstantanea_');
   assert.deepStrictEqual(Object.keys(copia.hojas), ['WMS_Usuarios'], 'en la copia va WMS_Usuarios y nada del Centro de mando');
   const cols = copia.hojas.WMS_Usuarios.columnas;
@@ -942,7 +1213,9 @@ test('«Repartir» enseña a quién le puso el cierre cada caso, y guarda con qu
   w.dejar(archivo(T0 - 10 * MIN, { casos, cabecera: { responsables: { estado: 'ok', generado: '2026-11-25 10:40:00', generado_ms: T0 - 20 * MIN, registro: 'ok' } } }));
   assert.strictEqual(w.cargar().nuevo, true);
   const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
-  assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23, 25), f.slice(22, 25)], [['Dueno', 'Seguimiento'], [true, '7', '2']], 'el dueño y el seguimiento van después de las 23 de M1, como texto');
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23), f.slice(22)],
+    [['Dueno', 'Seguimiento', 'Codigo', 'M2Estado', 'M2Texto'], [true, '7', '2', '', '', '']],
+    'el dueño y el seguimiento van al final de WMS_Alertas, como texto (y después el código corto y el paso de M2, vacíos con un archivo del formato 2)');
   const r = w.portada('t1');
   assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 3, duenos: ['30', '7'] }, 'la celda dice quiénes son, por su número');
   assert.deepStrictEqual([r.celdas['Logística|203'].duenos, r.cuenta.sin_dueno, r.cuenta.celdas_sin_dueno], [[], 7, 6]);
@@ -968,7 +1241,7 @@ test('una hoja WMS_Alertas de antes del bloque 1 (23 columnas justas) se sigue l
   assert.deepStrictEqual(Array.from(w.gas.ctx._mandoLeerCasos_(), (c) => [c.id, c.dueno, c.seguimiento]), [['viejo-1', '', '']], 'sin las dos columnas nuevas, el caso sale sin dueño');
   w.dejar(archivo(T0 - 10 * MIN));
   assert.strictEqual(w.cargar().nuevo, true, 'y la carga no se cae por escribir más ancho que la hoja');
-  assert.deepStrictEqual([vieja.maxCols, w.filas('WMS_Alertas').length], [w.gas.ctx.MANDO_COL_CASOS.length, 12]);
+  assert.deepStrictEqual([vieja.maxCols, w.filas('WMS_Alertas').length], [w.gas.ctx.MANDO_COL_CASOS.length, 12], 'le hace sitio también al código corto (R1) y al paso de M2');
 });
 
 test('la función solo del clon: se niega fuera del clon y fuera del menú; en el clon pone niveles, usuarios de prueba y la tabla confirmada, una sola vez', () => {

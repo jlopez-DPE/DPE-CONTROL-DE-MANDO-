@@ -635,6 +635,111 @@ with tempfile.TemporaryDirectory() as tmp:
     debe(all(not ({"tercero", "responsable", "proveedor", "cliente", "usuario", "nombre"} & set(c)) for c in d["casos"]) and '"tercero"' not in cuerpo7,
          "el archivo con dueños sigue sin nombres ni terceros: el dueño y el seguimiento van por número de usuario")
 
+print("\n-- 8. Formato 3 (rediseño R1, 03/12/2026): el código corto, los 12 meses y las dos agendas (solo lee) --")
+import mando_extra as X  # noqa: E402
+if M.FORMATO < 3:
+    print("  (mando.py publica el formato %d: sin lo de más)" % M.FORMATO)
+else:
+    import re  # noqa: E402
+    cods = [c.get("codigo", "") for c in datos["casos"]]
+    debe(all(re.match(r"^CAS-\d{4,}$", x) for x in cods) and len(set(cods)) == len(cods),
+         "cada caso lleva su código corto, sin repetir (%d casos, de %s a %s)" % (len(cods), min(cods or ["—"]), max(cods or ["—"])))
+    with B.conexion() as con:
+        cur = con.cursor()
+        m1, m2 = X.codigos(cur, M.LLAVE), X.codigos(cur, M.LLAVE)
+    debe(m1 == m2 and all(X.codigo_de(k, m1) == X.codigo_de("X" + k, m1) for k in list(m1)[:50]),
+         "el código no cambia de una revisión a otra ni cuando el caso se aísla (la X de lo aislado no cuenta)")
+    orden = sorted(m1.values(), key=lambda x: int(x[4:]))
+    debe(orden == ["CAS-%04d" % (i + 1) for i in range(len(orden))], "los códigos van seguidos desde CAS-0001 (%d llaves en la historia)" % len(orden))
+    s = datos.get("series") or {}
+    lb = M.linea_base()
+    debe(bool(s.get("al")) and len(s.get("meses") or []) == 12 and {"todos", "101", "202", "203"} <= set(s.get("edificios") or {})
+         and s["edificios"]["todos"]["total"].get("exactitud") == (lb.get("total") or {}).get("exactitud"),
+         "los 12 meses (%s a %s, al %s) cuadran con la línea base: exactitud %s" % ((s.get("meses") or ["—"])[0], (s.get("meses") or ["—"])[-1], s.get("al"),
+                                                                                 s.get("edificios", {}).get("todos", {}).get("total", {}).get("exactitud")))
+    debe(isinstance(datos.get("sensibles"), list) and len(datos["sensibles"]) == 20, "los 20 artículos sensibles")
+    ah = datos.get("agenda_hoy") or {}
+    debe(isinstance(ah.get("abiertas"), list) and all({"edificio", "tipo", "tareas", "desde"} <= set(a) for a in ah["abiertas"]),
+         "la agenda de hoy: %d grupos de conteos abiertos en la copia del WMS de las %s" % (len(ah.get("abiertas") or []), (ah.get("copia") or "—")[11:16]))
+    at = datos.get("agenda_tv") or {}
+    eds = at.get("edificios") or {}
+    debe(set(eds) == {"101", "202", "203"} and all(1 <= len(e["dias"]) <= 5 and all(d["franjas"] for d in e["dias"]) for e in eds.values()),
+         "la agenda de la semana con la lista de la TV: tres almacenes, de lunes a viernes, por franjas")
+    fichas = [(ed, e2.get("proveedor"), e2.get("orden")) for ed, e in eds.items() for d in e["dias"] for f in d["franjas"] for e2 in f["esperados"] if e2.get("origen") == "por_oc"]
+    debe(len(fichas) == len(set(fichas)) and all(e2.get("rango_desde") and e2.get("rango_hasta") for e in eds.values() for d in e["dias"] for f in d["franjas"]
+                                                  for e2 in f["esperados"] if e2.get("origen") == "por_oc"),
+         "«por OC» sale una sola vez en la semana, con su rango (opción C): %d fichas" % len(fichas))
+    debe(not datos.get("extra_notas", {}).get("codigos") and set(datos.get("extra_notas", {})) <= {"segundos"},
+         "nada de lo de más falló (%s s)" % datos.get("extra_notas", {}).get("segundos"))
+    # Lo que falle se queda fuera y lo dice; la publicación sale igual.
+    with B.conexion() as con:
+        cur = con.cursor()
+        original = X._turnos
+        X._turnos = lambda: (_ for _ in ()).throw(ImportError("turnos de mentira, roto"))
+        try:
+            roto = X.armar(cur, [{"id": "X|nada"}], dt.datetime.now(), M.LLAVE, series_ruta=AQUI / "no-existe.json")
+        finally:
+            X._turnos = original
+    debe(roto["series"] is None and roto["agenda_tv"] is None and "series" in roto["extra_notas"] and "turnos de mentira" in roto["extra_notas"].get("agenda_tv", "")
+         and roto["agenda_hoy"] is not None,
+         "si una parte falla (los 12 meses sin archivo, la TV sin turnos), va en None con su nota y lo demás sale")
+    debe("sin series, agenda_tv" in M.resumen(dict(datos, series=None, agenda_tv=None)), "y el resumen de la vuelta dice qué no salió")
+
+print("\n-- 9. La 146 (04/12/2026): la próxima vuelta y los ajustes cerrados sin firma --")
+import horario as H  # noqa: E402
+# El horario de esta PC: pulsos de lunes a viernes desde las 7:30 por 10 h 45 min, reporte a las 6:10 p. m.
+T9 = H.leer_texto("Cierre semanal - pulso|2026-12-07 07:30:00|2026-10-05T07:30:00-04:00|PT10H45M|62|Ready\n"
+                  "Cierre semanal - reporte del dia|2026-12-07 18:10:00|2026-10-05T18:10:00-04:00||62|Ready")
+debe(T9[H.PULSO]["dura_min"] == 645 and T9[H.PULSO]["arranque"] == dt.time(7, 30) and T9[H.REPORTE]["dias"] == 62,
+     "lee lo que dice el Programador de tareas (ventana de 645 minutos desde las 7:30, de lunes a viernes)")
+vie = D(2026, 12, 4)
+debe(H.proxima_vuelta(vie.replace(hour=18, minute=10), vie.replace(hour=18, minute=12), T9) == D(2026, 12, 7, 7, 30),
+     "después del reporte del viernes, la próxima vuelta es el lunes a las 7:30 (el sábado no se espera ninguna)")
+T9b = H.leer_texto("Cierre semanal - pulso|2026-12-04 10:00:00|2026-10-05T07:30:00-04:00|PT10H45M|62|Ready\n"
+                   "Cierre semanal - reporte del dia|2026-12-04 18:10:00|2026-10-05T18:10:00-04:00||62|Ready")
+debe(H.proxima_vuelta(vie.replace(hour=9, minute=20), vie.replace(hour=9, minute=22), T9b) == vie.replace(hour=9, minute=50),
+     "con los pulsos corridos de minuto (9:20) la próxima es 9:50, aunque el Programador diga las 10:00")
+debe(H.proxima_vuelta(vie.replace(hour=10, minute=22), vie.replace(hour=10, minute=24),
+                      dict(T9b, **{H.PULSO: dict(T9b[H.PULSO], proxima=vie.replace(hour=10, minute=30))})) == vie.replace(hour=10, minute=52),
+     "mientras quedan pulsos hoy manda esta vuelta + 30: el 04/12 el Programador decía 10:30 y el pulso corrió a las 10:50")
+debe(H.proxima_vuelta(vie.replace(hour=17, minute=50), vie.replace(hour=17, minute=52),
+                      dict(T9b, **{H.PULSO: dict(T9b[H.PULSO], proxima=D(2026, 12, 7, 7, 30))})) == vie.replace(hour=18, minute=10),
+     "el último pulso del día espera al reporte de las 6:10 p. m.")
+debe(H.proxima_vuelta(vie.replace(hour=9), vie.replace(hour=9, minute=2), {}) is None,
+     "sin el Programador de tareas no hay próxima vuelta (el WMS usa la regla de antes)")
+debe(H.proxima_vuelta(vie.replace(hour=18, minute=10), vie.replace(hour=18, minute=12),
+                      {H.PULSO: dict(T9[H.PULSO], estado="Disabled"), H.REPORTE: T9[H.REPORTE]}) == D(2026, 12, 7, 18, 10),
+     "una tarea deshabilitada no cuenta como próxima vuelta")
+debe(bool(H.tareas()), "el Programador de tareas de esta PC contesta")
+rv = datos.get("revision") or {}
+debe(bool(rv.get("proxima")) and rv.get("proxima_ms", 0) > rv.get("hora_ms", 0),
+     "el archivo dice su próxima vuelta: %s (revisión de las %s)" % (rv.get("proxima"), (rv.get("hora") or "")[11:16]))
+aj = datos.get("ajustes") or {}
+filas9 = aj.get("filas") or []
+debe(isinstance(aj.get("filas"), list) and aj.get("dias") == 30 and bool(aj.get("copia")),
+     "los ajustes cerrados sin firma de los últimos 30 días: %d, de la copia del WMS de las %s" % (len(filas9), (aj.get("copia") or "—")[11:16]))
+debe(all({"id", "art", "edificio", "dif", "monto", "conto", "reconto", "firma", "espejo", "repetido", "mismo", "recuentos"} <= set(f) for f in filas9)
+     and all(f["firma"] in ("almacen", "sucursal") and (f["firma"] == "sucursal") == (abs(f["monto"]) > X.FIRMA_RD) for f in filas9),
+     "cada uno con su valor en «monto» (el WMS se lo quita al nivel 3) y quién lo firmaría: más de RD$ 5,000, el de Sucursal")
+debe(all(str(f["conto"] or "0").isdigit() and str(f["reconto"] or "0").isdigit() for f in filas9),
+     "quién contó y quién recontó van por número de usuario")
+w9 = {"WMS_Conteos_Header": [
+    {"ConteoID": "C1", "Estado": "Cerrado con Ajuste", "AlmacenID": "202", "UsuarioAsignado": "7", "FechaCreacion": "2026-12-01 09:00"},
+    {"ConteoID": "C2", "Estado": "Cerrado con Ajuste", "AlmacenID": "202", "ConteoPadreID": "C1", "UsuarioAsignado": "7", "FechaCreacion": "2026-12-01 10:00"},
+    {"ConteoID": "C3", "Estado": "Cerrado con Ajuste", "AlmacenID": "203", "UsuarioAsignado": "8", "FechaCreacion": "2026-10-01 10:00"}],
+    "WMS_Conteos_Detalle": [
+    {"ConteoID": "C2", "ArticuloID": "A", "Stock_Snapshot": "100", "Diferencia": "-10", "Costo_Snapshot": "600"},
+    {"ConteoID": "C2", "ArticuloID": "B", "Stock_Snapshot": "100", "Diferencia": "10", "Costo_Snapshot": "590"},
+    {"ConteoID": "C2", "ArticuloID": "C", "Stock_Snapshot": "100", "Diferencia": "1", "Costo_Snapshot": "10"},
+    {"ConteoID": "C2", "ArticuloID": "D", "Stock_Snapshot": "100", "Diferencia": "-5", "Costo_Snapshot": "200"},
+    {"ConteoID": "C3", "ArticuloID": "A", "Stock_Snapshot": "100", "Diferencia": "-50", "Costo_Snapshot": "600"}]}
+a9 = {f["art"]: f for f in X.ajustes(w9, "2026-12-04 09:00", dt.date(2026, 12, 4))["filas"]}
+# A (-6,000) y B (+5,900) pasan de RD$ 5,000: los dos llevan la firma de Sucursal; D (-1,000), solo la de Almacén.
+debe(set(a9) == {"A", "B", "D"} and a9["A"]["firma"] == "sucursal" and a9["B"]["firma"] == "sucursal" and a9["D"]["firma"] == "almacen"
+     and a9["A"]["espejo"] == "B" and a9["B"]["espejo"] == "A" and not a9["D"]["espejo"]
+     and a9["A"]["mismo"] and a9["A"]["recuentos"] == 1 and a9["A"]["conto"] == "7",
+     "con un WMS de mentira: dentro de tolerancia no sale, lo de hace más de 30 días tampoco; el espejo, «recontó quien contó» y la segunda firma")
+
 if fallas:
     print("\n%d FALLA(S)" % fallas)
     sys.exit(1)

@@ -68,6 +68,16 @@
  */
 
 var MANDO_FORMATO = 2;             // 2 (25/11/2026): «criticos_vencidos» ya no cuenta el rezago; llegan rezago_criticos y la tanda
+// Lo que entra del cierre (03/12/2026, rediseño R1). El 3 es el 2 con más cosas: el código corto de cada caso (CAS-0142), los
+// 12 meses de cada indicador, los artículos sensibles, la agenda de hoy y la de recepción (la lista de la TV). Lo de siempre
+// se guarda igual que con el 2 y el estado sigue diciendo «formato 2»: una versión publicada de antes (la 144) lee las hojas
+// como siempre y no ve nada raro; lo nuevo va aparte (WMS_Mando_Extra y la columna Codigo, al final de WMS_Alertas).
+// Dirección, 03/12/2026: «en ningún momento puede salir el aviso de dato viejo».
+var MANDO_FORMATOS = [2, 3];
+var MANDO_HOJA_EXTRA = 'WMS_Mando_Extra';
+var MANDO_COL_EXTRA = ['Clave', 'Parte', 'Texto'];
+var MANDO_EXTRA_TROZO = 45000;     // una celda de Sheets guarda hasta 50,000 caracteres: lo largo va en trozos
+var MANDO_EXTRAS = ['series', 'sensibles', 'agenda_hoy', 'agenda_tv', 'ajustes'];   // 'ajustes': la 146 (04/12/2026)
 var MANDO_ARCHIVO = 'centro_mando.json';
 var MANDO_SUBCARPETA = 'centro_mando';
 var MANDO_PROP_CARPETA = 'MANDO_FOLDER_ID';
@@ -76,18 +86,24 @@ var MANDO_CONFIRMA_QUITAR = 'QUITAR';       // lo que la página manda cuando el
 var MANDO_PROP_DISPARO = 'MANDO_DISPARO';   // cuándo corrió el disparador por última vez y con qué código (aparte del estado: lo escribe otra ejecución)
 var MANDO_HOJA_CASOS = 'WMS_Alertas';
 var MANDO_HOJA_KPI = 'WMS_KPI_Diario';
-var MANDO_VIEJO_MIN = 60;          // con el dato más viejo que esto, la portada avisa
+var MANDO_VIEJO_MIN = 60;          // con el dato más viejo que esto, la portada avisa (si el cierre no dice su próxima vuelta)
+// Dirección, 04/12/2026: «el cierre publica en el archivo a qué hora es su próxima vuelta, y el WMS avisa solo si ya pasó
+// esa hora (con un margen). Fuera de horario: «Actualizado vie 6:10 p. m.», sin franja.» El margen cubre lo que tarda la
+// vuelta en publicar, los 5 minutos del reloj que la carga y un pulso corrido de minuto.
+var MANDO_MARGEN_MIN = 40;
 var MANDO_CADA_MIN = 5;            // cada cuánto mira el disparador si hay archivo nuevo
 var MANDO_DISPARADOR = 'mandoCargarPublicacion';
 var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'AlmacenID', 'Area', 'Referencia', 'Producto', 'Productos', 'Diferencia',
   'Detectado', 'HorasHabiles', 'Plazo', 'VenceEn', 'Vencido', 'Rezago', 'Critico', 'Naturaleza', 'Monto', 'EnEsperaDe', 'NivelActual', 'ConResponsable',
   'Dueno', 'Seguimiento',            // M2, bloque 1 (02/12/2026): al final. Un archivo del cierre de antes no las trae y quedan vacías
-  'M2Estado', 'M2Texto'];            // M2, bloque 2: en qué paso va el caso, como lo contestó el cierre (vacías mientras siga «abierto»)
+  'Codigo',                          // R1 (03/12/2026): el código corto (CAS-0142), que pone el cierre. Al final: la 144 lee solo las 25 primeras
+  'M2Estado', 'M2Texto'];            // M2, bloque 2: en qué paso va el caso, como lo contestó el cierre (vacías mientras siga «abierto»). Después del código: la 146 lee 26
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
 // lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
-var MANDO_CACHE_SAL = 'p3';        // p3 (02/12/2026): el rezago del Coordinador y de la Directiva lleva su dinero
+var MANDO_CACHE_SAL = 'p6';        // p6 (04/12/2026, la 146: los ajustes en la guía); p5: las cuatro portadas con el molde de la guía (mandoGuia) también se guardan aquí, en trozos
+// p4 (03/12/2026): arriba, solo el día a día; el rezago de la Sucursal también lleva su dinero
 var MANDO_CACHE_SEG = 21600;
 var MANDO_CACHE_MAX = 80000;       // la caché no guarda textos de más de 100 KB: una portada más grande se arma cada vez
 var MANDO_INDICADORES = [['abiertos', 'Casos abiertos'], ['criticos', 'Críticos'], ['vencidos', 'Vencidos'], ['criticos_vencidos', 'Críticos vencidos, sin el rezago'],
@@ -143,6 +159,10 @@ function _mandoSesion_(token, pasos) {
   // pasos (opcional): se llena con lo que tardó cada parte de leer la sesión; lo usa la llamada vacía ('eco') para medir.
   var s = _sesionLeer_(token, pasos);
   if (!s) return null;
+  return _mandoQuien_(s);
+}
+/** Lo que el Centro de mando necesita de una sesión ya leída. */
+function _mandoQuien_(s) {
   return { id: s.id, nivel: s.nivel || 0, admin: _mandoEsAdmin_(s), almacenes: s.almacenes, edificios: _mandoEdificios_(s.almacenes) };
 }
 
@@ -184,10 +204,18 @@ function _mandoArchivo_(carpeta) {
 /** null si lo leído sirve; si no, por qué no. */
 function _mandoRevisar_(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return 'no trae lo que se espera';
-  if (d.formato !== MANDO_FORMATO) return 'es de otra versión de formato (trae la ' + String(d.formato).substring(0, 12) + ' y este WMS entiende la ' + MANDO_FORMATO + ')';
+  if (MANDO_FORMATOS.indexOf(d.formato) < 0) {
+    return 'es de otra versión de formato (trae la ' + String(d.formato).substring(0, 12) + ' y este WMS entiende la ' + MANDO_FORMATOS.join(' y la ') + ')';
+  }
   if (!Array.isArray(d.casos) || !d.revision || !_mandoNum_(d.revision.hora_ms) || !d.revision.hora || !d.kpi_edificio || !d.kpi_edificio.todos ||
       !d.movimiento || !Array.isArray(d.movimiento.dias) || !d.linea_base || !d.montos || !Array.isArray(d.edificios)) return 'le faltan bloques';
   for (var i = 0; i < d.casos.length; i++) if (!d.casos[i] || !d.casos[i].id || !d.casos[i].que) return 'trae un caso sin número o sin texto (el ' + (i + 1) + ')';
+  if (d.formato === 3) {
+    // Lo nuevo puede faltar (el cierre no pudo armar una parte: la portada lo dice), pero si viene tiene que ser lo que es.
+    var malo = MANDO_EXTRAS.filter(function (k) { return d[k] !== undefined && d[k] !== null && typeof d[k] !== 'object'; });
+    if (malo.length) return 'trae «' + malo[0] + '» de una forma que no se entiende';
+    if (d.series && (typeof d.series.edificios !== 'object' || !d.series.al)) return 'trae los 12 meses sin su fecha o sin sus sucursales';
+  }
   return null;
 }
 
@@ -214,7 +242,8 @@ function _mandoFilaDeCaso_(c) {
   return [_mandoT_(c.id), _mandoT_(c.regla), _mandoT_(c.tipo), _mandoT_(c.que), _mandoT_(c.edificio), _mandoN_(c.almacen), _mandoT_(c.area), _mandoT_(c.ref),
     _mandoT_(c.producto), _mandoN_(c.productos), _mandoN_(c.dif), _mandoT_(c.detectado), _mandoN_(c.horas), _mandoT_(c.plazo), _mandoN_(c.vence_en),
     c.vencido === true, c.rezago === true, c.critico === true, _mandoT_(c.naturaleza), _mandoN_(c.monto), _mandoT_(c.en_espera_de), _mandoN_(c.nivel_actual),
-    c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento), _mandoT_(c.m2_estado), _mandoT_(c.m2_texto)];
+    c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento), _mandoT_(String(c.codigo || '').substring(0, 16)),
+    _mandoT_(c.m2_estado), _mandoT_(c.m2_texto)];
 }
 
 function _mandoCasoDeFila_(r) {
@@ -222,7 +251,8 @@ function _mandoCasoDeFila_(r) {
     area: _mandoTxt_(r[6]), ref: _mandoTxt_(r[7]), producto: _mandoTxt_(r[8]), productos: _mandoNum_(r[9]) || 0, dif: _mandoNum_(r[10]), detectado: _mandoTxt_(r[11]),
     horas: _mandoNum_(r[12]) || 0, plazo: _mandoTxt_(r[13]), vence_en: _mandoNum_(r[14]) || 0, vencido: _mandoSi_(r[15]), rezago: _mandoSi_(r[16]),
     critico: _mandoSi_(r[17]), naturaleza: _mandoTxt_(r[18]), monto: _mandoNum_(r[19]) || 0, en_espera_de: _mandoTxt_(r[20]), nivel_actual: _mandoNum_(r[21]) || 0,
-    con_responsable: _mandoSi_(r[22]), dueno: _mandoTxt_(r[23]), seguimiento: _mandoTxt_(r[24]), m2_estado: _mandoTxt_(r[25]), m2_texto: _mandoTxt_(r[26]) };
+    con_responsable: _mandoSi_(r[22]), dueno: _mandoTxt_(r[23]), seguimiento: _mandoTxt_(r[24]), codigo: _mandoTxt_(r[25]),
+    m2_estado: _mandoTxt_(r[26]), m2_texto: _mandoTxt_(r[27]) };
 }
 
 /** La foto de los indicadores como renglones de WMS_KPI_Diario: primero los de cada edificio (son la historia), después lo demás. */
@@ -288,6 +318,48 @@ function _mandoEscribirKpi_(d, filasKpi) {
   _mandoPoner_(hoja, desde, filasKpi || _mandoFilasKpi_(d), ancho);
 }
 
+/**
+ * Lo que trae de más el formato 3, en WMS_Mando_Extra: una fila por trozo (Clave, Parte, Texto). Con un archivo del formato 2
+ * la hoja se vacía (si existe): así nunca se enseña un año o una agenda de otra revisión. Devuelve las claves guardadas.
+ */
+function _mandoEscribirExtra_(d) {
+  var filas = [MANDO_COL_EXTRA.slice()], claves = [];
+  if (d.formato === 3) {
+    MANDO_EXTRAS.forEach(function (k) {
+      if (d[k] === undefined || d[k] === null) return;
+      var texto = JSON.stringify(d[k]), n = 0;
+      for (var i = 0; i < texto.length; i += MANDO_EXTRA_TROZO) filas.push([k, n++, "'" + texto.substring(i, i + MANDO_EXTRA_TROZO)]);
+      claves.push(k);
+    });
+  }
+  var ss = getWmsSheet_();
+  if (filas.length === 1 && !ss.getSheetByName(MANDO_HOJA_EXTRA)) return claves;     // formato 2 y nunca hubo hoja: nada que hacer
+  _mandoPoner_(_mandoHoja_(MANDO_HOJA_EXTRA), 1, filas, MANDO_COL_EXTRA.length);
+  return claves;
+}
+
+/** Lo guardado por _mandoEscribirExtra_: {series, sensibles, agenda_hoy, agenda_tv}; lo que no está, no viene. */
+function _mandoLeerExtra_() {
+  var h = getWmsSheet_().getSheetByName(MANDO_HOJA_EXTRA), trozos = {}, out = {};
+  if (!h || h.getLastRow() < 2) return out;
+  h.getRange(2, 1, h.getLastRow() - 1, MANDO_COL_EXTRA.length).getValues().forEach(function (r) {
+    var k = _mandoTxt_(r[0]);
+    if (MANDO_EXTRAS.indexOf(k) < 0) return;
+    (trozos[k] = trozos[k] || [])[Number(r[1]) || 0] = String(r[2] == null ? '' : r[2]);
+  });
+  Object.keys(trozos).forEach(function (k) {
+    try { out[k] = JSON.parse(trozos[k].join('')); } catch (err) { /* un trozo perdido: esa parte no se enseña */ }
+  });
+  return out;
+}
+
+/** ¿El dato es viejo? Con la próxima vuelta que publicó el cierre: si ya pasó, más el margen. Sin ella: más de una hora. */
+function _mandoViejo_(estado, ahora) {
+  var px = Number(estado && estado.proxima_ms) || 0;
+  if (px > 0) return ahora > px + MANDO_MARGEN_MIN * 60000;
+  return Math.round((ahora - Number(estado && estado.hora_ms || 0)) / 60000) > MANDO_VIEJO_MIN;
+}
+
 function _mandoFalla_(estado, texto, ahora, archivoMs) {
   estado.falla = String(texto).substring(0, 240);
   estado.falla_ms = ahora;
@@ -326,12 +398,15 @@ function _mandoCargar_() {
   try {
     _mandoEscribirCasos_(d);
     _mandoEscribirKpi_(d, filasKpi);
+    var extra = _mandoEscribirExtra_(d);
     // M2, bloque 2: lo que el cierre decidió de cada acción va a su fila del buzón. Si eso falla, la carga sigue: las
     // respuestas vuelven a venir en el archivo siguiente (el cierre contesta las de 14 días en cada vuelta).
     try { _mandoBuzonRespuestas_(d.m2); } catch (errM2) { Logger.log('[Centro de mando] respuestas del buzón: ' + String(errM2 && errM2.message || errM2).substring(0, 120)); }
     _mandoGuardarEstado_({
-      formato: d.formato, hora: String(d.revision.hora), hora_ms: Number(d.revision.hora_ms), ejecucion: d.revision.ejecucion, cada_min: Number(d.revision.cada_min) || 30,
+      // «formato» es la forma de las hojas, que con el 3 no cambia: una portada publicada de antes la sigue enseñando.
+      formato: MANDO_FORMATO, formato_archivo: d.formato, extra: extra, hora: String(d.revision.hora), hora_ms: Number(d.revision.hora_ms), ejecucion: d.revision.ejecucion, cada_min: Number(d.revision.cada_min) || 30,
       fecha: String(d.revision.hora).substring(0, 10), archivo_ms: leido.actualizado, cargado_ms: ahora, casos: d.casos.length,
+      proxima: String(d.revision.proxima || ''), proxima_ms: Number(d.revision.proxima_ms) || 0,
       fecha_arranque: String(d.fecha_arranque || ''), plazo_dias: Number(d.plazo_dias) || 7, rezago_dias: Number(d.rezago_dias) || 10,
       topes: (d.montos.topes || []).map(Number), edificios: d.edificios.map(function (e) { return { id: String(e.id), nombre: String(e.nombre) }; }),
       linea_base: String((d.linea_base || {}).fecha || ''),
@@ -538,11 +613,13 @@ function _mandoMovimiento_(mv, edificios) {
 /**
  * El rezago de uno o varios edificios, aparte de lo del día a día: cuántos casos, cuántos críticos y cómo va su tanda
  * (tanda = los que había el día del arranque; cerrados = los de esa tanda que ya se cerraron; los dos en 0 si no hay tanda).
- * `casos` (solo lo pasan las portadas que llevan montos: Coordinador y Directiva): además, su dinero, con la pérdida y lo
- * que está por cerrar por separado (dirección, 02/12/2026: «el rezago sale con su monto, aparte de lo del día»). Se suma
- * de los casos de esos mismos edificios, sin lo que espera política: los mismos que cuenta `total`.
+ * `casos` (solo lo pasan las portadas que llevan montos: Coordinador, Sucursal y Directiva): además, su dinero, con la
+ * pérdida y lo que está por cerrar por separado (dirección, 02/12/2026: «el rezago sale con su monto, aparte de lo del
+ * día»; 03/12/2026: en su propia línea, debajo y aparte, en las cinco portadas). Se suma de los casos de esos mismos
+ * edificios, sin lo que espera política: los mismos que cuenta `total`. `conSinAlmacen` (la Directiva, que lo ve todo):
+ * también los casos sin almacén, que ya no cuentan arriba (ahí va solo el día a día) y si no se perderían de los dos lados.
  */
-function _mandoRezago_(D, edificios, casos) {
+function _mandoRezago_(D, edificios, casos, conSinAlmacen) {
   var r = { total: 0, criticos: 0, tanda: 0, cerrados: 0 };
   edificios.forEach(function (ed) {
     var k = D.kpi[ed] || {};
@@ -550,17 +627,26 @@ function _mandoRezago_(D, edificios, casos) {
     r.tanda += Number(k.tanda_total) || 0; r.cerrados += Number(k.tanda_cerrados) || 0;
   });
   if (casos) {
-    var per = 0, cer = 0;
-    r.perdida_casos = 0; r.por_cerrar_casos = 0;
-    casos.forEach(function (c) {
-      if (!c.rezago || c.en_espera_de || edificios.indexOf(c.edificio) < 0) return;
-      if (c.naturaleza === 'perdida') { per += Number(c.monto) || 0; r.perdida_casos++; }
-      else if (c.naturaleza === 'por_cerrar') { cer += Number(c.monto) || 0; r.por_cerrar_casos++; }
-    });
-    r.perdida_rd = Math.round(per * 100) / 100;
-    r.por_cerrar_rd = Math.round(cer * 100) / 100;
+    var din = _mandoDinero_(casos.filter(function (c) { return conSinAlmacen || edificios.indexOf(c.edificio) >= 0; }), true);
+    Object.keys(din).forEach(function (k) { r[k] = din[k]; });
   }
   return r;
+}
+/**
+ * El dinero de unos casos, con la pérdida y lo que está por cerrar por separado, sin lo que espera política (no es de nadie
+ * hasta que se decida). `rezago`: true, solo el rezago; false, solo el día a día. Dirección, 03/12/2026: «Pérdida abierta»
+ * y «Por cerrar» son solo del día a día; el rezago va en su propia línea, con su dinero.
+ */
+function _mandoDinero_(casos, rezago) {
+  var per = 0, cer = 0, o = { perdida_rd: 0, perdida_casos: 0, por_cerrar_rd: 0, por_cerrar_casos: 0 };
+  casos.forEach(function (c) {
+    if (c.en_espera_de || !c.rezago !== !rezago) return;
+    if (c.naturaleza === 'perdida') { per += Number(c.monto) || 0; o.perdida_casos++; }
+    else if (c.naturaleza === 'por_cerrar') { cer += Number(c.monto) || 0; o.por_cerrar_casos++; }
+  });
+  o.perdida_rd = Math.round(per * 100) / 100;
+  o.por_cerrar_rd = Math.round(cer * 100) / 100;
+  return o;
 }
 function _mandoMetaEdificio_(D, ed) {
   var lb = D.lineaBase, e = (lb.edificio || {})[ed] || {}, k = D.kpi[ed] || {}, m = lb.metas || {};
@@ -615,11 +701,12 @@ function _mandoPortadaCoordinador_(D, edificios, casos) {
 
 function _mandoPortadaSucursal_(D, ed, casos) {
   var k = D.kpi[ed] || {};
-  var dia = casos.filter(function (c) { return c.edificio === ed && !c.en_espera_de && !c.rezago; }).sort(_mandoPorPlazo_);
+  var suyos = casos.filter(function (c) { return c.edificio === ed; });
+  var dia = suyos.filter(function (c) { return !c.en_espera_de && !c.rezago; }).sort(_mandoPorPlazo_);
   return {
-    dinero: { perdida_rd: k.perdida_rd || 0, perdida_casos: k.perdida_casos || 0, por_cerrar_rd: k.por_cerrar_rd || 0, por_cerrar_casos: k.por_cerrar_casos || 0 },
+    dinero: _mandoDinero_(suyos, false),             // solo el día a día (03/12/2026); el rezago, con su dinero, en `rezago`
     cuenta: { criticos_vencidos: k.criticos_vencidos || 0, por_resolver: dia.length, vencidos: dia.filter(function (c) { return c.vencido; }).length, rezago: k.rezago || 0 },
-    rezago: _mandoRezago_(D, [ed]),
+    rezago: _mandoRezago_(D, [ed], suyos),
     casos: dia.map(function (c) { return _mandoCasoLista_(c, true); }),
     espera: _mandoEspera_(casos.filter(function (c) { return c.edificio === ed; }), D.estado.fecha, true),
     meta: _mandoMetaEdificio_(D, ed),
@@ -628,21 +715,23 @@ function _mandoPortadaSucursal_(D, ed, casos) {
 }
 
 function _mandoPortadaDirectiva_(D, edificios, casos) {
-  var lb = D.lineaBase, t = D.kpi.todos || {}, tot = lb.total || {}, criticos = 0;
+  // Arriba y por sucursal, la pérdida y lo por cerrar son solo del día a día (dirección, 03/12/2026); el rezago va en su
+  // propia línea, con su dinero, y con los casos sin almacén: lo de arriba más el rezago es lo que se veía antes.
+  var lb = D.lineaBase, tot = lb.total || {}, criticos = 0, dia = _mandoDinero_(casos, false);
   var sucursales = edificios.map(function (ed) {
-    var k = D.kpi[ed] || {}, e = (lb.edificio || {})[ed] || {};
+    var k = D.kpi[ed] || {}, e = (lb.edificio || {})[ed] || {}, d = _mandoDinero_(casos.filter(function (c) { return c.edificio === ed; }), false);
     criticos += k.criticos_vencidos || 0;
-    return { edificio: ed, merma_pct: e.merma_pct, exactitud: e.exactitud, tolerancia: e.tolerancia, perdida_rd: k.perdida_rd || 0, por_cerrar_rd: k.por_cerrar_rd || 0,
+    return { edificio: ed, merma_pct: e.merma_pct, exactitud: e.exactitud, tolerancia: e.tolerancia, perdida_rd: d.perdida_rd, por_cerrar_rd: d.por_cerrar_rd,
       criticos_vencidos: k.criticos_vencidos || 0, rezago: k.rezago || 0, abiertos: k.abiertos || 0,
       con_responsable: k.abiertos ? Math.round((k.con_responsable || 0) * 100 / k.abiertos) : 0 };
   });
   return {
-    dinero: { perdida_rd: t.perdida_rd || 0, perdida_casos: t.perdida_casos || 0, por_cerrar_rd: t.por_cerrar_rd || 0, por_cerrar_casos: t.por_cerrar_casos || 0,
+    dinero: { perdida_rd: dia.perdida_rd, perdida_casos: dia.perdida_casos, por_cerrar_rd: dia.por_cerrar_rd, por_cerrar_casos: dia.por_cerrar_casos,
       merma_rd: tot.merma_rd, faltantes_rd: tot.faltantes_rd, sobrantes_rd: tot.sobrantes_rd, nota_merma: lb.nota_merma || '', fecha: lb.fecha || '', periodo: lb.periodo || '' },
     decisiones: _mandoEspera_(casos, D.estado.fecha, true),
     sucursales: sucursales,
     cuenta: { criticos_vencidos: criticos },
-    rezago: _mandoRezago_(D, edificios, casos),
+    rezago: _mandoRezago_(D, edificios, casos, true),
     metas: lb.metas || {},
     faltantes: (lb.faltantes || []).slice(0, 5), top20_pct: tot.top20_pct, meses: lb.meses || []
   };
@@ -717,7 +806,7 @@ function mandoPortada(token, vista, edificio) {
   var ed = permitidos.indexOf(String(edificio == null ? '' : edificio)) >= 0 ? String(edificio) : (permitidos[0] || '');
   r.edificios = permitidos.map(function (e) { return { id: e, nombre: nombres[e] || e }; });
   var ahora = _accesoAhora_(), min = Math.round((ahora - estado.hora_ms) / 60000);
-  r.dato = { hora: estado.hora, hora_ms: estado.hora_ms, ejecucion: estado.ejecucion, cada_min: estado.cada_min || 30, minutos: min, viejo: min > MANDO_VIEJO_MIN,
+  r.dato = { hora: estado.hora, hora_ms: estado.hora_ms, ejecucion: estado.ejecucion, cada_min: estado.cada_min || 30, minutos: min, viejo: _mandoViejo_(estado, ahora),
     linea_base: estado.linea_base || '' };
   if (s.admin && estado.falla) r.dato.falla = estado.falla;
   var deUno = portada === 'encargado' || portada === 'sucursal';
@@ -769,6 +858,149 @@ function _mandoCuerpoDe_(estado, portada, edificios, D) {
   return { cuerpo: cuerpo, ya_armada: false };
 }
 
+// ══ Rediseño R2 a R5 · las cuatro portadas con el molde de la guía (03/12/2026) ═════════════════════════════════════════
+//
+// Plan: planificacion/centro-de-mando/rediseno/propuesta.md, sección 8. La forma: maqueta.html y recepcion.html de esa
+// carpeta (la guía visual del 23/11, casi calcada). Dirección, 03/12/2026: «R2 a R5: las cuatro portadas con el molde de la
+// guía. Admin · Repartir sin cambios.» y «La agenda de recepción de la semana, con la lista de la TV, solo para mirar.»
+//
+// mandoGuia es otra puerta, al lado de mandoPortada (que sigue igual: la usan Repartir y el cotejo con el cierre). Devuelve
+// lo que la página necesita para pintar la portada como la maqueta: los casos de sus edificios (con su código corto), la
+// línea base, el movimiento, los 12 meses, los sensibles, la agenda de hoy y, para los niveles 3 a 5, la agenda de
+// recepción de la semana. Las mismas reglas de siempre:
+//   - es una PUERTA (va en la lista del envoltorio, WMS_CON_TOKEN): sin sesión no pasa de la primera línea; quién es y qué
+//     le toca lo decide el servidor (_mandoCualPortada_);
+//   - cada quien recibe solo sus edificios (la Directiva y el Admin, todo);
+//   - al nivel 3 no le llega ningún monto: se arma sin ellos y _mandoSinDinero_ pasa por encima. Por eso los 12 meses van en
+//     «por_mes» y no en «meses» (la red de seguridad borra toda llave «meses»: la de la línea base es dinero).
+
+var MANDO_GUIA_CAMPOS = ['id', 'codigo', 'regla', 'tipo', 'que', 'edificio', 'area', 'ref', 'producto', 'productos', 'dif', 'monto', 'detectado',
+  'plazo', 'vence_en', 'vencido', 'rezago', 'critico', 'naturaleza', 'en_espera_de', 'nivel_actual'];
+var MANDO_GUIA_PORTADAS = ['encargado', 'coordinador', 'sucursal', 'directiva'];
+var MANDO_TROZO_CACHE = 90000;    // la caché guarda hasta 100 KB por llave: lo grande va en trozos
+
+/** Las cuatro portadas: lo que pinta la página. Repartir no pasa por aquí (contesta {usar: 'portada'}). */
+function mandoGuia(token, vista, edificio) {
+  var s = _mandoQuien_(_sesion_(token)), t0 = Date.now();
+  var portada = _mandoCualPortada_(s, vista);
+  if (!portada) return { ok: false, motivo: s.nivel ? 'sin_portada' : 'sin_nivel' };
+  var r = { ok: true, portada: portada, nivel: MANDO_NIVEL_DE[portada], admin: s.admin, vistas: s.admin ? MANDO_PORTADAS.slice() : [portada] };
+  if (MANDO_GUIA_PORTADAS.indexOf(portada) < 0) { r.usar = 'portada'; return r; }
+  var estado = _mandoEstado_();
+  if (!_mandoHayDatos_(estado)) { r.sinDatos = true; return JSON.parse(JSON.stringify(r)); }
+  var todos = _mandoEdificios_((estado.edificios || []).map(function (e) { return e.id; }).filter(function (e) { return e !== 'sin'; }));
+  var permitidos = (s.admin || s.nivel === 6) ? todos : todos.filter(function (e) { return s.edificios.indexOf(e) >= 0; });
+  var nombres = {};
+  (estado.edificios || []).forEach(function (e) { nombres[e.id] = e.nombre; });
+  var deUno = portada === 'encargado' || portada === 'sucursal';
+  var ed = permitidos.indexOf(String(edificio == null ? '' : edificio)) >= 0 ? String(edificio) : (permitidos[0] || '');
+  r.edificios = permitidos.map(function (e) { return { id: e, nombre: nombres[e] || e }; });
+  var ahoraG = _accesoAhora_(), min = Math.round((ahoraG - estado.hora_ms) / 60000);
+  r.dato = { hora: estado.hora, hora_ms: estado.hora_ms, ejecucion: estado.ejecucion, cada_min: estado.cada_min || 30, minutos: min, viejo: _mandoViejo_(estado, ahoraG),
+    linea_base: estado.linea_base || '', formato: estado.formato_archivo || estado.formato };
+  if (s.admin && estado.falla) r.dato.falla = estado.falla;
+  if (deUno) {
+    r.edificio = ed;
+    if (!ed) { r.sinEdificio = true; return JSON.parse(JSON.stringify(r)); }
+  }
+  var g = _mandoGuiaDe_(estado, portada, deUno ? [ed] : (portada === 'directiva' ? todos : permitidos), null);
+  r.guia = g.guia;
+  if (!(r.nivel >= 4)) _mandoSinDinero_(r);
+  r.ms = Date.now() - t0;
+  if (s.admin) r.ya_armada = g.ya_armada;
+  return JSON.parse(JSON.stringify(r));
+}
+
+/** Lo de una portada, ya armado (de la caché, en trozos) o armado ahora y guardado. {guia, ya_armada}. */
+function _mandoGuiaDe_(estado, portada, edificios, D, extra) {
+  var clave = 'mandog_' + MANDO_CACHE_SAL + '_' + estado.hora_ms + '_' + (estado.archivo_ms || 0) + '_' + portada + '_' + edificios.join('.');
+  var cache = CacheService.getScriptCache();
+  if (!D) {
+    var texto = _mandoCacheLeer_(cache, clave);
+    if (texto) { try { return { guia: JSON.parse(texto), ya_armada: true }; } catch (err) { /* se arma otra vez */ } }
+    D = _mandoDatos_();
+  }
+  // Copia ANTES de quitar el dinero: lo armado comparte objetos con D y con los extras, y _mandoCalentar_ arma la del
+  // nivel 3 antes que la del Coordinador con los mismos (03/12/2026: sin la copia, la del 4 salía sin la merma en RD$).
+  var g = JSON.parse(JSON.stringify(_mandoGuiaArmar_(D, portada, edificios, extra || _mandoLeerExtra_())));
+  if (!(MANDO_NIVEL_DE[portada] >= 4)) _mandoSinDinero_(g);
+  try { _mandoCacheGuardar_(cache, clave, JSON.stringify(g)); } catch (err2) { /* sin caché sigue funcionando: solo tarda más */ }
+  return { guia: g, ya_armada: false };
+}
+
+function _mandoCacheGuardar_(cache, clave, texto) {
+  var o = {}, n = Math.ceil(texto.length / MANDO_TROZO_CACHE);
+  if (n > 8) return;                                   // más de 720 KB: no se guarda
+  for (var i = 0; i < n; i++) o[clave + '#' + i] = texto.substring(i * MANDO_TROZO_CACHE, (i + 1) * MANDO_TROZO_CACHE);
+  o[clave + '#n'] = String(n);
+  cache.putAll(o, MANDO_CACHE_SEG);
+}
+function _mandoCacheLeer_(cache, clave) {
+  var n = 0;
+  try { n = Number(cache.get(clave + '#n')) || 0; } catch (err) { return null; }
+  if (!n) return null;
+  var llaves = [];
+  for (var i = 0; i < n; i++) llaves.push(clave + '#' + i);
+  var t = cache.getAll(llaves), partes = [];
+  for (var j = 0; j < n; j++) { if (typeof t[llaves[j]] !== 'string') return null; partes.push(t[llaves[j]]); }
+  return partes.join('');
+}
+
+/**
+ * Lo que pinta una portada con el molde de la guía. `edificios`: los suyos (la Directiva, todos; sus casos sin almacén
+ * también). Los 12 meses y la línea base, solo de sus edificios y del total. La agenda de recepción, solo a los niveles 3 a 5.
+ */
+function _mandoGuiaArmar_(D, portada, edificios, extra) {
+  var todo = portada === 'directiva', lb = D.lineaBase || {}, ex = extra || {};
+  var casos = D.casos.filter(function (c) { return todo || edificios.indexOf(c.edificio) >= 0; }).map(function (c) {
+    var o = {};
+    MANDO_GUIA_CAMPOS.forEach(function (k) { o[k] = c[k] === undefined ? null : c[k]; });
+    return o;
+  });
+  var suyos = function (obj) {
+    var o = {};
+    Object.keys(obj || {}).forEach(function (k) { if (todo || k === 'todos' || edificios.indexOf(k) >= 0) o[k] = obj[k]; });
+    return o;
+  };
+  var series = null;
+  if (ex.series && ex.series.edificios) {
+    var eds = {};
+    Object.keys(suyos(ex.series.edificios)).forEach(function (k) {
+      var x = ex.series.edificios[k] || {};
+      eds[k] = { por_mes: x.meses || {}, total: x.total || {} };
+    });
+    series = { al: ex.series.al, lista: ex.series.meses || [], ed: eds };
+  }
+  var agendaTv = null;
+  if (portada !== 'directiva' && ex.agenda_tv && ex.agenda_tv.edificios) {
+    agendaTv = JSON.parse(JSON.stringify(ex.agenda_tv));
+    agendaTv.edificios = suyos(agendaTv.edificios);
+    delete agendaTv.edificios.todos;
+  }
+  var ah = ex.agenda_hoy || null;
+  // Los ajustes cerrados sin firma (04/12/2026, solo para mirar): cada quien los de sus sucursales; el Encargado de Sucursal,
+  // solo los que llevarían su firma; la Directiva no los ve (no tiene «Recepción y conteos»). El valor va en «monto».
+  var ajustes = null;
+  if (portada !== 'directiva' && ex.ajustes && Array.isArray(ex.ajustes.filas)) {
+    ajustes = { copia: ex.ajustes.copia || '', dias: Number(ex.ajustes.dias) || 30, filas: ex.ajustes.filas.filter(function (f) {
+      return edificios.indexOf(String(f.edificio)) >= 0 && (portada !== 'sucursal' || f.firma === 'sucursal');
+    }) };
+  }
+  return {
+    revision: { hora: D.estado.hora, ejecucion: D.estado.ejecucion },
+    plazo_dias: D.estado.plazo_dias, rezago_dias: D.estado.rezago_dias,
+    casos: casos,
+    linea_base: { fecha: lb.fecha || '', periodo: lb.periodo || '', metas: lb.metas || {}, total: lb.total || {}, edificio: suyos(lb.edificio),
+      faltantes: lb.faltantes || [], repiten: lb.repiten || [], senales: lb.senales || [], meses: lb.meses || [] },
+    movimiento: D.movimiento,
+    series: series,
+    sensibles: ex.sensibles || [],
+    agenda_hoy: ah ? { copia: ah.copia || '', abiertas: (ah.abiertas || []).filter(function (a) { return todo || edificios.indexOf(a.edificio) >= 0; }) } : null,
+    agenda_tv: agendaTv,
+    ajustes: ajustes
+  };
+}
+
 /**
  * Después de una carga: deja armadas las portadas de siempre (la 3 y la 5 de cada edificio, y la 4, la 6 y Repartir con
  * todos), para que la primera persona que abra no espere a que se lean las hojas. Devuelve cuántas dejó. Nunca lanza.
@@ -781,6 +1013,9 @@ function _mandoCalentar_() {
     var todos = _mandoEdificios_((estado.edificios || []).map(function (e) { return e.id; }).filter(function (e) { return e !== 'sin'; }));
     todos.forEach(function (ed) { _mandoCuerpoDe_(estado, 'encargado', [ed], D); _mandoCuerpoDe_(estado, 'sucursal', [ed], D); n += 2; });
     ['coordinador', 'directiva', 'repartir'].forEach(function (p) { _mandoCuerpoDe_(estado, p, todos, D); n++; });
+    var extra = _mandoLeerExtra_();      // las cuatro portadas con el molde de la guía (R2 a R5)
+    todos.forEach(function (ed) { _mandoGuiaDe_(estado, 'encargado', [ed], D, extra); _mandoGuiaDe_(estado, 'sucursal', [ed], D, extra); n += 2; });
+    _mandoGuiaDe_(estado, 'coordinador', todos, D, extra); _mandoGuiaDe_(estado, 'directiva', todos, D, extra); n += 2;
     return n;
   } catch (err) { return -1; }
 }
@@ -800,9 +1035,9 @@ function _mandoCifras_() {
       return (k === 'faltantes' || k === 'repiten' || k === 'senales') ? undefined : v;   // nada con nombres de productos
     }));
   };
-  var min = Math.round((_accesoAhora_() - D.estado.hora_ms) / 60000);
+  var ahoraC = _accesoAhora_(), min = Math.round((ahoraC - D.estado.hora_ms) / 60000);
   var out = { origen: 'wms', revision: { ejecucion: D.estado.ejecucion, hora: D.estado.hora, formato: D.estado.formato },
-    dato: { minutos: min, viejo: min > MANDO_VIEJO_MIN, falla: D.estado.falla || '' }, porEdificio: {} };
+    dato: { minutos: min, viejo: _mandoViejo_(D.estado, ahoraC), falla: D.estado.falla || '' }, porEdificio: {} };
   out.repartir = contar(_mandoPortadaRepartir_(D, todos, D.casos));
   out.coordinador = contar(_mandoPortadaCoordinador_(D, todos, D.casos));
   out.directiva = contar(_mandoPortadaDirectiva_(D, todos, D.casos));

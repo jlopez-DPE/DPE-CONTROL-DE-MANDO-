@@ -1,6 +1,7 @@
 # Guion · Presentación del Centro de mando · viernes 04/12/2026
 
-**Borrador del 02/12/2026.** Se termina el jueves 03/12, cuando esté publicada la versión de ese día.
+**Versión del jueves 03/12/2026.** Vale con la versión 144 del clon (se publica esta noche si pasan sus pruebas). Si no
+se publica, la 143 enseña los montos de arriba con el rezago dentro: ver «Si algo falla en vivo».
 
 - Dura 15 minutos y luego preguntas.
 - Se presenta con el clon, con tu usuario (el Admin): ves las cinco portadas.
@@ -33,10 +34,12 @@ Arriba están los botones de las cinco portadas. Ve en este orden:
 
 - La frase de arriba: cuánto pierde cada sucursal de lo que cuenta.
 - Los tres montos: pérdida abierta, por cerrar y merma de 12 meses.
+  - **La pérdida abierta y lo por cerrar son solo del día a día.** Dilo así: «Arriba está lo de hoy. Lo viejo no tapa
+    lo nuevo.»
+- Justo debajo, en su propia línea: **«El rezago, aparte»**, con su dinero. Dilo así: «Esto es lo viejo, lo de más de
+  10 días hábiles. Se reparte en una sola tanda.»
 - «Esperan tu decisión»: cada política es una sola decisión, tenga los casos que tenga.
-- «Por sucursal»: la tabla con las metas.
-- Debajo de la tabla: el rezago y su dinero. (Lo que diga la dirección sobre su pregunta 2 puede mover esto a la parte
-  de arriba; se ajusta el jueves.)
+- «Por sucursal»: la tabla con las metas. La pérdida y lo por cerrar de cada sucursal también son solo del día a día.
 
 **4 · Coordinador (2 minutos).** Audita, no firma.
 
@@ -44,7 +47,8 @@ Arriba están los botones de las cinco portadas. Ve en este orden:
 - «El rezago, aparte»: cuántos, cuántos críticos y su dinero.
 - «Los que más se repiten»: los artículos con diferencia 3 veces o más.
 
-**5 · Encargado de Sucursal (1 minuto).** Lo mismo que la Directiva, de una sola sucursal, y «Quién firma qué».
+**5 · Encargado de Sucursal (1 minuto).** Lo mismo que la Directiva, de una sola sucursal: arriba lo del día a día,
+debajo su rezago con su dinero, y «Quién firma qué».
 
 **3 · Encargado de Almacén (1 minuto).** Lo que tiene que resolver hoy, por plazo.
 
@@ -61,6 +65,12 @@ Cada portada lo dice abajo, en el recuadro «Todavía no». En resumen:
 
 - **M2, lo que sigue:** resolver un caso desde aquí (recontar, justificar, ajustar, firmar) y que un caso vencido
   suba solo al nivel siguiente.
+  - Dilo así: «Lo de adentro ya está hecho y probado en la PC: el WMS guarda cada acción, el cierre la revisa (quién
+    contó, quién firma, si el documento del SIC cuadra) y contesta en menos de 40 minutos. Falta la pantalla con los
+    botones.» (Es el bloque 2 de M2: no está en el clon todavía, a propósito.)
+  - Las reglas ya están decididas (03/12): cada paso tiene su plazo en días hábiles; una firma que vence pasa al
+    alterno, y si tampoco firma, la Directiva se entera. **El Coordinador nunca firma.**
+  - Un ajuste manual del SIC sin sus firmas también será un caso (la regla R29).
 - **M3:** el bot avisa a cada persona.
 - **M4:** los indicadores con meta e historia.
 - **El WMS de todos los días:** todo junto, al final, cuando estén M1 a M4. Lo publica el dueño del WMS.
@@ -76,6 +86,7 @@ Cada portada lo dice abajo, en el recuadro «Todavía no». En resumen:
 |---|---|
 | ¿Por qué no está en el WMS de todos? | Se sube todo junto cuando esté completo. Subirlo a medias es enseñar casos que nadie puede resolver todavía. |
 | ¿Qué es el rezago? | Los casos de más de 10 días hábiles. Van aparte para que no tapen lo de hoy, y se reparten en una sola tanda. |
+| ¿Por qué la pérdida de arriba es tan chica? | Arriba es solo lo del día a día. Lo viejo está justo debajo, en «El rezago, aparte», con su dinero. Las dos juntas son el total. |
 | ¿Y los casos de antes de octubre? | Son los «heredados»: se marcaron cuando arrancó cada regla. Entran a la tanda del rezago el día del arranque. El 02/12 se repasaron las reglas que no los volvían a mirar: 28 ya no se cumplían y se cerraron solos. |
 | ¿Cuánto falta? | El plan estima 6 a 7 semanas para M2, M3 y M4. |
 | ¿Quién ve el dinero? | Del Coordinador para arriba. El almacén, no. |
@@ -85,3 +96,7 @@ Cada portada lo dice abajo, en el recuadro «Todavía no». En resumen:
 
 - **La portada no abre:** usa el PDF «donde estamos» y sigue con la parte 4.
 - **Una cifra extraña:** «Lo anoto y lo reviso con el cierre de esa hora.» No la expliques en vivo.
+- **Si la 144 no se publicó** (te aviso el viernes temprano): la Directiva y la Sucursal enseñan arriba el total, con el
+  rezago dentro, y el rezago no dice su dinero en ninguna portada. Dilo así: «Desde la versión siguiente, arriba queda
+  solo lo del día y el rezago va en su propia línea, con su dinero.» El PDF «Centro de mando - antes y despues
+  (03-12-2026)» lo enseña con las dos versiones.

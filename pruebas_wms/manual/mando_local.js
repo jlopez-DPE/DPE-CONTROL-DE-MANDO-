@@ -4,6 +4,10 @@
 // usuarios son inventados. Los casos son los del archivo que dejó el cierre (centro_mando.json en MANDO_SALIDA), o los de
 // --archivo. La página es el Index.html de verdad (simulador.js), en un Edge sin ventana.
 //
+// Desde el 03/12/2026 (rediseño R2 a R5) las cuatro portadas se pintan con el molde de la guía (mandoGuia; las revisa
+// mando_guia_local.js). Aquí mandoGuia no contesta, como si fallara: se revisa la portada de antes, que es la que se
+// enseña entonces (y la de Repartir, que no cambió).
+//
 // OJO: las páginas y las fotos llevan datos reales (pérdidas caso por caso). Las páginas se escriben en manual/salida/ y
 // las fotos donde diga --fotos; las dos carpetas están fuera de git. Aquí no se imprime ningún caso: solo cuentas.
 //
@@ -92,6 +96,7 @@ function paginaDe(s, p, o) {
   o = o || {};
   const admin = s.pedir('usuariosAdmPuedo', 't' + p.id) === true;
   const extra = 'const TABLA = ' + JSON.stringify(tabla(s, p, admin)) + ';\n' +
+    'RESPUESTAS.mandoGuia = null;\n' +           // la portada nueva no contesta: la página enseña la de antes
     'RESPUESTAS.mandoPortada = function (tok, v, e) { window.__pedidos = (window.__pedidos || 0) + 1; const k = (v || "") + "|" + (e || ""); return k in TABLA ? TABLA[k] : TABLA[(v || "") + "|"]; };\n' +
     // «Mantenimiento» pide el estado del cargador al abrirse: se contesta con lo que dice el servidor de verdad (null si no es Admin).
     'const ESTADO = ' + JSON.stringify(admin ? s.pedir('mandoAdmin', 't' + p.id, 'estado') : null) + ';\n' +
@@ -241,6 +246,11 @@ const MIRAR = `(function () {
         prueba('n5: críticos vencidos sin el rezago (' + k5.criticos_vencidos + ', meta 0) y el rezago de la sucursal aparte (' + z5.total + ')',
           new RegExp('Críticos vencidos\\s*' + k5.criticos_vencidos + '\\s*sin el rezago · meta 0').test(m.texto) && new RegExp('Rezago de antes del arranque\\s*' + z5.total + '\\b').test(m.texto) &&
           /el rezago va aparte/.test(m.texto) && /La tanda todavía no arranca: se arma el día del arranque\./.test(m.texto), (m.texto.match(/Críticos vencidos[\s\S]{0,60}/) || [''])[0].replace(/\s+/g, ' '));
+        // Dirección, 03/12/2026: arriba, solo el día a día; el rezago, con su dinero, en su propia línea (si tiene dinero).
+        const hay5 = !!(Number(z5.perdida_casos) || Number(z5.por_cerrar_casos));
+        prueba('n5: arriba solo el día a día; ' + (hay5 ? 'el rezago, con su dinero, en su propia línea' : 'su rezago no tiene dinero: no hay línea'),
+          /de pérdida abierta del día a día/.test(m.texto) && /· del día a día/.test(m.texto) && (m.texto.indexOf('El rezago, aparte: pérdida ') >= 0) === hay5,
+          (m.texto.match(/El rezago, aparte:[\s\S]{0,120}/) || ['(sin línea)'])[0].replace(/\s+/g, ' '));
       }
       if (p.portada === 'directiva') {
         const z6 = R.directiva.rezago, cv6 = R.directiva.cuenta.criticos_vencidos;
@@ -249,6 +259,15 @@ const MIRAR = `(function () {
           /La tanda todavía no arranca: se arma el día del arranque\./.test(m.texto), (m.texto.match(/Críticos vencidos: [\s\S]{0,160}/) || [''])[0].replace(/\s+/g, ' '));
         prueba('n6: la frase, los tres montos por separado, por sucursal, dónde se va el dinero y el ajuste por mes', m.h2.length > 20 && /Pérdida abierta/.test(m.texto) && /Por cerrar · no es pérdida/.test(m.texto) &&
           /Merma neta · últimos 12 meses/.test(m.texto) && /Por sucursal/.test(m.texto) && /Dónde se va el dinero/.test(m.texto) && /Ajuste neto por mes/.test(m.texto), m.h2);
+        // Dirección, 03/12/2026: arriba, solo el día a día; el rezago, con su dinero, en su propia línea. Las dos juntas son
+        // lo que se veía arriba antes (todo lo que no espera política, también lo sin almacén), contado aquí caso por caso.
+        const vivos = datos.casos.filter((c) => !c.en_espera_de), d6 = R.directiva.dinero;
+        const suma = (nat) => vivos.filter((c) => c.naturaleza === nat).reduce((a, c) => a + c.monto, 0), cuantos = (nat) => vivos.filter((c) => c.naturaleza === nat).length;
+        prueba('n6: arriba solo el día a día (' + d6.perdida_casos + ' de pérdida, ' + d6.por_cerrar_casos + ' por cerrar); el rezago, con su dinero, en su propia línea; las dos suman lo de antes',
+          /casos? abiertos? del día a día/.test(m.texto) && m.texto.indexOf('El rezago, aparte: pérdida ') >= 0 && /No está en los montos de arriba/.test(m.texto) &&
+          Math.abs(d6.perdida_rd + z6.perdida_rd - suma('perdida')) < 0.05 && Math.abs(d6.por_cerrar_rd + z6.por_cerrar_rd - suma('por_cerrar')) < 0.05 &&
+          d6.perdida_casos + z6.perdida_casos === cuantos('perdida') && d6.por_cerrar_casos + z6.por_cerrar_casos === cuantos('por_cerrar'),
+          (m.texto.match(/El rezago, aparte:[\s\S]{0,140}/) || ['(sin línea)'])[0].replace(/\s+/g, ' '));
         const dec = R.directiva.decisiones || [];
         prueba('n6: lo que espera política sale como decisiones, no caso por caso (' + dec.length + ' decisión/es, ' + dec.reduce((a, d) => a + d.casos, 0) + ' casos)', dec.length >= 1 && /Esperan tu decisión/.test(m.texto) && /una sola decisión de política/.test(m.texto));
       }

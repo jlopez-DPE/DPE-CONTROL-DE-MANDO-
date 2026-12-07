@@ -1,191 +1,193 @@
 <section id="view-mando" class="view-section hidden-view">
-    <!--
-      CENTRO DE MANDO · M1 «Ver» (25/11/2026). Solo para mirar: nadie toma, firma ni resuelve nada todavía (eso es M2).
-      Diseño: planificacion/centro-de-mando/maqueta.html (v2). Todo va con el prefijo md- y dentro de #view-mando, para no
-      chocar con los estilos del WMS. La letra es la del WMS (Segoe UI). El rojo es solo para lo que vence hoy o ya venció.
-    -->
-    <style>
-        #view-mando { --s900:#0f172a; --s800:#1e293b; --s700:#334155; --s600:#475569; --s500:#64748b; --s400:#94a3b8; --s300:#cbd5e1; --s200:#e2e8f0; --s100:#f1f5f9; --s50:#f8fafc;
-                      --azul:#2563eb; --azul7:#1d4ed8; --azul1:#dbeafe; --rojo:#b91c1c; --rojo1:#fee2e2; --ambar:#92400e; --ambar1:#fef3c7; --verde:#15803d; --verde1:#dcfce7; --perdida:#b4451f;
-                      color: var(--s800); font-size: 15px; line-height: 1.45; }
-        #view-mando .md-pagina { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; padding-bottom: 32px; }
-        #view-mando .md-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
-        #view-mando .md-mut { color: var(--s500); }
-        #view-mando .md-chico { font-size: 13px; }
-        #view-mando .md-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
-        #view-mando .md-cabeza h1 { font-size: 24px; font-weight: 700; margin: 0; }
-        #view-mando .md-cabeza .md-der { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-size: 14px; color: var(--s500); }
-        #view-mando .md-cabeza .md-der b { color: var(--s800); }
-        #view-mando .md-campo { min-height: 38px; padding: 0 10px; border: 1px solid var(--s300); border-radius: 8px; background: #fff; color: var(--s800); font-size: 14px; }
-        #view-mando .md-vercomo { display: flex; align-items: center; gap: 4px; overflow-x: auto; background: #fff; border: 1px solid var(--s200); border-radius: 12px; padding: 0 12px; }
-        #view-mando .md-vercomo span { font-size: 12px; color: var(--s500); white-space: nowrap; padding-right: 8px; }
-        #view-mando .md-vercomo button { min-height: 42px; padding: 0 12px; font-size: 14px; white-space: nowrap; font-weight: 500; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--s800); cursor: pointer; }
-        #view-mando .md-vercomo button.on { font-weight: 700; border-bottom-color: var(--azul); color: var(--azul7); }
-        #view-mando .md-banda { border-radius: 12px; padding: 12px 16px; font-size: 14px; display: flex; gap: 10px; align-items: flex-start; }
-        #view-mando .md-banda.viejo { background: var(--ambar1); color: var(--ambar); font-weight: 600; }
-        #view-mando .md-banda.nota { background: var(--azul1); color: var(--s800); }
-        #view-mando .md-titular { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: flex-end; justify-content: space-between; }
-        #view-mando .md-titular .md-frase { flex: 1 1 360px; min-width: 0; }
-        #view-mando .md-titular h2 { font-size: 30px; font-weight: 700; line-height: 1.2; margin: 4px 0 0; max-width: 860px; }
-        #view-mando .md-tres { display: flex; flex-wrap: wrap; background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
-        #view-mando .md-tres > div { padding: 14px 24px; min-width: 150px; border-left: 1px solid var(--s200); flex: 1 1 150px; }
-        #view-mando .md-tres > div:first-child { border-left: 0; }
-        #view-mando .md-tres .md-v { font-size: 30px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-        #view-mando .md-tres .md-r, #view-mando .md-tres .md-s { font-size: 13px; color: var(--s500); }
-        #view-mando .md-c-azul { color: var(--azul7); } #view-mando .md-c-rojo { color: var(--rojo); } #view-mando .md-c-perdida { color: var(--perdida); } #view-mando .md-c-verde { color: var(--verde); }
-        #view-mando .md-dos { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-        #view-mando .md-col-a { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
-        #view-mando .md-col-b { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
-        #view-mando .md-caja { background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
-        #view-mando .md-caja.punteada { background: none; border: 1px dashed var(--s400); }
-        #view-mando .md-caja.pad { padding: 16px 20px; }
-        #view-mando .md-tit { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 16px 20px 12px; }
-        #view-mando .md-caja h3 { font-size: 18px; font-weight: 700; margin: 0; }
-        #view-mando .md-sub { padding: 0 20px 12px; font-size: 13px; color: var(--s500); margin: -6px 0 0; }
-        #view-mando .md-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 20px; border-top: 1px solid var(--s200); }
-        #view-mando .md-fila.simple { justify-content: space-between; flex-wrap: nowrap; }
-        #view-mando .md-que { flex: 1 1 220px; min-width: 0; }
-        #view-mando .md-que b { font-weight: 600; }
-        #view-mando .md-det { font-size: 13px; color: var(--s500); overflow-wrap: anywhere; }
-        #view-mando .md-plazo { flex: 0 0 auto; min-width: 128px; text-align: center; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
-        #view-mando .md-t-rojo { color: var(--rojo); background: var(--rojo1); }
-        #view-mando .md-t-ambar { color: var(--ambar); background: var(--ambar1); }
-        #view-mando .md-t-neutro { color: var(--s600); background: var(--s100); }
-        #view-mando .md-t-verde { color: var(--verde); background: var(--verde1); }
-        #view-mando .md-dd { display: flex; flex-direction: column; align-items: flex-end; min-width: 88px; }
-        #view-mando .md-dif { text-align: right; font-weight: 700; font-size: 14px; white-space: nowrap; }
-        #view-mando .md-area { font-size: 13px; color: var(--s600); white-space: nowrap; }
-        #view-mando .md-monto { min-width: 118px; text-align: right; font-weight: 700; font-size: 16px; white-space: nowrap; }
-        #view-mando .md-enlace { font-size: 14px; font-weight: 600; color: var(--azul7); background: none; border: 0; padding: 0; cursor: pointer; }
-        #view-mando .md-btn { min-height: 38px; padding: 0 12px; border: 1px solid var(--s300); background: #fff; color: var(--s800); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        #view-mando .md-btn:disabled { opacity: .45; cursor: not-allowed; }
-        #view-mando .md-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--s200); }
-        #view-mando .md-meta .md-v { font-size: 20px; font-weight: 700; }
-        #view-mando .md-meta .md-lado { display: flex; flex-direction: column; align-items: flex-end; flex: 0 0 auto; text-align: right; line-height: 1.2; }
-        #view-mando .md-escalera { list-style: none; margin: 0; padding: 0 12px 10px; }
-        #view-mando .md-escalera li { display: flex; align-items: baseline; gap: 12px; padding: 7px 10px; margin: 2px 0; border-radius: 8px; }
-        #view-mando .md-escalera li.yo { background: var(--azul1); font-weight: 600; }
-        #view-mando .md-escalera .md-n { width: 16px; font-weight: 700; }
-        #view-mando .md-escalera .md-rol { flex: 1 1 auto; font-size: 14px; }
-        #view-mando .md-escalera .md-f { display: block; font-size: 13px; color: var(--s500); font-weight: 400; }
-        #view-mando .md-rueda { overflow-x: auto; container-type: inline-size; }
-        #view-mando table.md-tabla { border-collapse: collapse; width: 100%; font-size: 14px; }
-        #view-mando table.md-tabla.md-apila { min-width: 640px; }
-        #view-mando .md-tabla th, #view-mando .md-tabla td { padding: 12px 8px; border-top: 1px solid var(--s200); text-align: right; white-space: nowrap; }
-        #view-mando .md-tabla thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; font-size: 13px; color: var(--s500); font-weight: 600; }
-        #view-mando .md-tabla th:first-child, #view-mando .md-tabla td:first-child { text-align: left; padding-left: 20px; }
-        #view-mando .md-tabla th:last-child, #view-mando .md-tabla td:last-child { padding-right: 20px; }
-        #view-mando .md-tabla tbody th { font-weight: 600; }
-        #view-mando .md-tabla tr.pie td, #view-mando .md-tabla tr.pie th { background: var(--s50); color: var(--s500); }
-        #view-mando .md-flujo { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 4px 20px 16px; }
-        #view-mando .md-flujo div b { display: block; font-size: 22px; font-weight: 700; line-height: 1.2; }
-        #view-mando .md-flujo div span { font-size: 13px; color: var(--s500); }
-        #view-mando .md-dias { display: flex; gap: 6px; align-items: flex-end; padding: 0 20px 14px; height: 118px; }
-        #view-mando .md-dias .md-d { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-        #view-mando .md-dias .md-par { display: flex; gap: 2px; align-items: flex-end; height: 78px; width: 100%; justify-content: center; }
-        #view-mando .md-dias .md-par i { display: block; width: 40%; max-width: 14px; border-radius: 2px 2px 0 0; }
-        #view-mando .md-dias .md-par .a { background: var(--s400); } #view-mando .md-dias .md-par .b { background: var(--azul); }
-        #view-mando .md-dias small { font-size: 11px; color: var(--s500); margin-top: 4px; }
-        #view-mando .md-leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 20px 14px; font-size: 12px; color: var(--s500); }
-        #view-mando .md-leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-        #view-mando .md-pie { font-size: 13px; color: var(--s500); margin: 0; }
-        /* «Mantenimiento»: solo el Admin, abajo y cerrada. Lo que cuida el cargador no va en la portada. */
-        #view-mando .md-mant, #view-mando .md-quienes { background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
-        #view-mando .md-mant > summary, #view-mando .md-quienes > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 20px; font-size: 15px; }
-        #view-mando .md-mant > summary::-webkit-details-marker, #view-mando .md-quienes > summary::-webkit-details-marker { display: none; }
-        #view-mando .md-mant > summary::before, #view-mando .md-quienes > summary::before { content: '▸'; color: var(--s500); }
-        #view-mando .md-mant[open] > summary::before, #view-mando .md-quienes[open] > summary::before { content: '▾'; }
-        #view-mando .md-mant > summary:focus-visible, #view-mando .md-quienes > summary:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 12px; }
-        #view-mando .md-mant .md-pie, #view-mando .md-quienes .md-pie { padding: 0 20px 12px; }
-        /* «Quién responde» (M2, bloque 1): solo el Admin, en «Repartir». Un almacén a la vez; cada área con su dueño y su seguimiento. */
-        #view-mando fieldset.md-resp { border: 0; margin: 0; padding: 0; min-width: 0; }
-        #view-mando fieldset.md-resp:disabled { opacity: .55; }
-        #view-mando .md-resp-h { margin: 0; padding: 16px 20px 8px; border-top: 1px solid var(--s200); font-size: 15px; font-weight: 700; }
-        #view-mando .md-resp-h span { font-size: 13px; font-weight: 400; color: var(--s500); }
-        #view-mando .md-resp-f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px; border-top: 1px solid var(--s200); }
-        #view-mando .md-resp-f > b { flex: 1 1 120px; min-width: 110px; font-weight: 600; font-size: 14px; }
-        #view-mando .md-resp-f label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--s600); }
-        #view-mando .md-resp-c { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 20px; border-top: 1px solid var(--s200); font-size: 14px; }
-        #view-mando .md-resp-c small { display: block; font-size: 12px; color: var(--s500); }
-        #view-mando .md-quien { min-width: 150px; max-width: 100%; }
-        #view-mando .md-resp-ojo { color: var(--ambar); font-weight: 600; font-size: 14px; }
-        #view-mando .md-btn.on { background: var(--azul1); border-color: var(--azul); color: var(--azul7); }
-        #view-mando .md-cifras { display: block; width: 100%; box-sizing: border-box; font: 12px/1.4 Consolas, 'Courier New', monospace; color: var(--s700); background: var(--s50);
-                                 border: 1px solid var(--s300); border-radius: 8px; padding: 8px; resize: vertical; overflow-wrap: anywhere; }
-        #view-mando .md-montos { display: flex; flex-wrap: wrap; background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
-        #view-mando .md-montos > div { flex: 1 1 260px; padding: 20px 24px; border-left: 1px solid var(--s200); }
-        #view-mando .md-montos > div:first-child { border-left: 0; }
-        #view-mando .md-montos .md-r { font-size: 14px; font-weight: 600; }
-        #view-mando .md-montos .md-v { font-size: 38px; font-weight: 700; line-height: 1.15; margin-top: 4px; }
-        #view-mando .md-montos .md-s { font-size: 14px; color: var(--s500); }
-        #view-mando .md-dinero { padding: 10px 20px; }
-        #view-mando .md-dinero .md-l { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; font-weight: 600; }
-        #view-mando .md-dinero .md-b { height: 8px; background: var(--s100); border-radius: 4px; margin-top: 6px; }
-        #view-mando .md-dinero .md-b i { display: block; height: 8px; background: var(--perdida); border-radius: 4px; }
-        #view-mando .md-dinero small { font-size: 12px; color: var(--s500); display: block; margin-top: 4px; }
-        #view-mando .md-meses { display: flex; gap: 4px; padding: 8px 16px 16px; }
-        #view-mando .md-meses .md-m { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
-        #view-mando .md-meses .md-pos { height: 24px; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
-        #view-mando .md-meses .md-neg { height: 150px; width: 100%; display: flex; align-items: flex-start; justify-content: center; }
-        #view-mando .md-meses .md-pos i { display: block; width: 70%; background: var(--verde); }
-        #view-mando .md-meses .md-neg i { display: block; width: 70%; background: var(--perdida); }
-        #view-mando .md-meses .md-eje { height: 1px; width: 100%; background: var(--s800); }
-        #view-mando .md-meses .md-e { font-size: 11px; font-weight: 600; color: var(--s700); height: 14px; white-space: nowrap; }
-        #view-mando .md-meses .md-nm { font-size: 12px; color: var(--s500); }
-        #view-mando .md-cuadro { display: grid; grid-template-columns: minmax(150px, 1.1fr) repeat(var(--md-cols, 3), minmax(170px, 1fr)); min-width: 720px; }
-        #view-mando .md-cuadro > div { border-top: 1px solid var(--s200); border-left: 1px solid var(--s200); padding: 12px 14px; }
-        #view-mando .md-cuadro > .md-pri { border-left: 0; padding-left: 20px; }
-        #view-mando .md-cuadro .md-h { font-size: 13px; color: var(--s500); font-weight: 600; border-top: 0; }
-        #view-mando .md-cuadro .md-pri b { display: block; }
-        #view-mando .md-cuadro .md-c { font-size: 24px; font-weight: 700; line-height: 1.1; }
-        #view-mando .md-cuadro .md-c small { font-size: 13px; font-weight: 400; color: var(--s500); }
-        #view-mando .md-cuadro .md-vi { font-size: 12px; color: var(--s500); }
-        #view-mando .md-cuadro .md-du { font-size: 12px; margin-top: 6px; display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--s100); color: var(--s600); font-weight: 600; }
-        #view-mando .md-cuadro .md-du.con { background: var(--verde1); color: var(--verde); }
-        #view-mando .md-cuadro .md-ed { display: none; font-size: 12px; font-weight: 600; color: var(--s500); }
-        #view-mando .md-cargando { padding: 48px 0; text-align: center; color: var(--s500); }
-        /* En una caja angosta nada se desplaza de lado: la tabla «Por sucursal» se apila (una sucursal, un bloque) y el cuadro de
-           Repartir pone cada área encima de sus almacenes. Se mide la caja y no la ventana, porque el menú del WMS ocupa lo suyo. */
-        @container (max-width: 660px) {
-            #view-mando table.md-tabla.md-apila { display: block; min-width: 0; }
-            #view-mando .md-apila thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-            #view-mando .md-apila tbody, #view-mando .md-apila tr { display: block; }
-            #view-mando .md-apila tr { padding: 10px 16px 12px; border-top: 1px solid var(--s200); }
-            #view-mando .md-apila tr.pie { background: var(--s50); }
-            #view-mando .md-apila tbody th, #view-mando .md-apila tbody th:first-child { display: block; padding: 0 0 4px; border: 0; font-size: 15px; font-weight: 700; text-align: left; }
-            #view-mando .md-apila td, #view-mando .md-apila td:first-child, #view-mando .md-apila td:last-child { display: flex; justify-content: space-between; gap: 12px;
-                padding: 3px 0; border: 0; white-space: normal; text-align: right; }
-            #view-mando .md-apila td::before { content: attr(data-th); color: var(--s500); font-weight: 400; text-align: left; }
-            #view-mando .md-cuadro { min-width: 0; grid-template-columns: repeat(var(--md-cols, 3), minmax(0, 1fr)); }
-            #view-mando .md-cuadro > div { padding: 10px 10px; border-left: 0; }
-            #view-mando .md-cuadro > .md-pri { grid-column: 1 / -1; padding: 8px 16px; background: var(--s50); }
-            #view-mando .md-cuadro > .md-h.md-pri { display: none; }
-            #view-mando .md-cuadro .md-h { padding-left: 10px; }
-            #view-mando .md-cuadro .md-c { font-size: 20px; }
-            #view-mando .md-cuadro .md-ed { display: block; }
-        }
-        @media (max-width: 900px) {
-            #view-mando .md-vercomo { flex-wrap: wrap; overflow-x: visible; padding: 6px 8px; }
-            #view-mando .md-vercomo span { flex: 1 1 100%; padding: 2px 4px; }
-            #view-mando .md-vercomo button { min-height: 38px; padding: 0 8px; }
-            #view-mando .md-pagina { gap: 16px; }
-            #view-mando .md-titular h2 { font-size: 24px; }
-            #view-mando .md-tres > div { border-left: 0; border-top: 1px solid var(--s200); flex: 1 1 100%; }
-            #view-mando .md-tres > div:first-child { border-top: 0; }
-            #view-mando .md-montos > div { border-left: 0; border-top: 1px solid var(--s200); }
-            #view-mando .md-montos > div:first-child { border-top: 0; }
-            #view-mando .md-montos .md-v { font-size: 30px; }
-            #view-mando .md-fila { padding: 14px 16px; }
-            #view-mando .md-resp-f, #view-mando .md-resp-c, #view-mando .md-resp-h { padding-left: 16px; padding-right: 16px; }
-            #view-mando .md-resp-f > b { flex: 1 1 100%; }
-            #view-mando .md-resp-f label { flex: 1 1 100%; justify-content: space-between; }
-            #view-mando .md-dd { align-items: flex-start; min-width: 0; }
-            #view-mando .md-dif, #view-mando .md-monto { text-align: left; min-width: 0; }
-            #view-mando .md-tit { padding: 14px 16px 10px; }
-            #view-mando .md-sub { padding: 0 16px 10px; }
-        }
-    </style>
+<!--
+CENTRO DE MANDO · M1 «Ver» (25/11/2026). Solo para mirar: nadie toma, firma ni resuelve nada todavía (eso es M2).
+Diseño: planificacion/centro-de-mando/maqueta.html (v2). Todo va con el prefijo md- y dentro de #view-mando, para no
+chocar con los estilos del WMS. La letra es la del WMS (Segoe UI). El rojo es solo para lo que vence hoy o ya venció.
+-->
+<style>
+#view-mando { --s900:#0f172a; --s800:#1e293b; --s700:#334155; --s600:#475569; --s500:#64748b; --s400:#94a3b8; --s300:#cbd5e1; --s200:#e2e8f0; --s100:#f1f5f9; --s50:#f8fafc;
+--azul:#2563eb; --azul7:#1d4ed8; --azul1:#dbeafe; --rojo:#b91c1c; --rojo1:#fee2e2; --ambar:#92400e; --ambar1:#fef3c7; --verde:#15803d; --verde1:#dcfce7; --perdida:#b4451f;
+color: var(--s800); font-size: 15px; line-height: 1.45; }
+#view-mando .md-pagina { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; padding-bottom: 32px; }
+#view-mando .md-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+#view-mando .md-mut { color: var(--s500); }
+#view-mando .md-chico { font-size: 13px; }
+#view-mando .md-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+#view-mando .md-cabeza h1 { font-size: 24px; font-weight: 700; margin: 0; }
+#view-mando .md-cabeza .md-der { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-size: 14px; color: var(--s500); }
+#view-mando .md-cabeza .md-der b { color: var(--s800); }
+#view-mando .md-campo { min-height: 38px; padding: 0 10px; border: 1px solid var(--s300); border-radius: 8px; background: #fff; color: var(--s800); font-size: 14px; }
+#view-mando .md-vercomo { display: flex; align-items: center; gap: 4px; overflow-x: auto; background: #fff; border: 1px solid var(--s200); border-radius: 12px; padding: 0 12px; }
+#view-mando .md-vercomo span { font-size: 12px; color: var(--s500); white-space: nowrap; padding-right: 8px; }
+#view-mando .md-vercomo button { min-height: 42px; padding: 0 12px; font-size: 14px; white-space: nowrap; font-weight: 500; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--s800); cursor: pointer; }
+#view-mando .md-vercomo button.on { font-weight: 700; border-bottom-color: var(--azul); color: var(--azul7); }
+#view-mando .md-banda { border-radius: 12px; padding: 12px 16px; font-size: 14px; display: flex; gap: 10px; align-items: flex-start; }
+#view-mando .md-banda.viejo { background: var(--ambar1); color: var(--ambar); font-weight: 600; }
+#view-mando .md-banda.nota { background: var(--azul1); color: var(--s800); }
+#view-mando .md-titular { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: flex-end; justify-content: space-between; }
+#view-mando .md-titular .md-frase { flex: 1 1 360px; min-width: 0; }
+#view-mando .md-titular h2 { font-size: 30px; font-weight: 700; line-height: 1.2; margin: 4px 0 0; max-width: 860px; }
+#view-mando .md-tres { display: flex; flex-wrap: wrap; background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
+#view-mando .md-tres > div { padding: 14px 24px; min-width: 150px; border-left: 1px solid var(--s200); flex: 1 1 150px; }
+#view-mando .md-tres > div:first-child { border-left: 0; }
+#view-mando .md-tres .md-v { font-size: 30px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+#view-mando .md-tres .md-r, #view-mando .md-tres .md-s { font-size: 13px; color: var(--s500); }
+#view-mando .md-c-azul { color: var(--azul7); } #view-mando .md-c-rojo { color: var(--rojo); } #view-mando .md-c-perdida { color: var(--perdida); } #view-mando .md-c-verde { color: var(--verde); }
+#view-mando .md-dos { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+#view-mando .md-col-a { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+#view-mando .md-col-b { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+#view-mando .md-caja { background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
+#view-mando .md-caja.punteada { background: none; border: 1px dashed var(--s400); }
+#view-mando .md-caja.pad { padding: 16px 20px; }
+#view-mando .md-tit { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 16px 20px 12px; }
+#view-mando .md-caja h3 { font-size: 18px; font-weight: 700; margin: 0; }
+#view-mando .md-sub { padding: 0 20px 12px; font-size: 13px; color: var(--s500); margin: -6px 0 0; }
+#view-mando .md-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 20px; border-top: 1px solid var(--s200); }
+#view-mando .md-fila.simple { justify-content: space-between; flex-wrap: nowrap; }
+#view-mando .md-que { flex: 1 1 220px; min-width: 0; }
+#view-mando .md-que b { font-weight: 600; }
+#view-mando .md-det { font-size: 13px; color: var(--s500); overflow-wrap: anywhere; }
+#view-mando .md-plazo { flex: 0 0 auto; min-width: 128px; text-align: center; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+#view-mando .md-t-rojo { color: var(--rojo); background: var(--rojo1); }
+#view-mando .md-t-ambar { color: var(--ambar); background: var(--ambar1); }
+#view-mando .md-t-neutro { color: var(--s600); background: var(--s100); }
+#view-mando .md-t-verde { color: var(--verde); background: var(--verde1); }
+#view-mando .md-dd { display: flex; flex-direction: column; align-items: flex-end; min-width: 88px; }
+#view-mando .md-dif { text-align: right; font-weight: 700; font-size: 14px; white-space: nowrap; }
+#view-mando .md-area { font-size: 13px; color: var(--s600); white-space: nowrap; }
+#view-mando .md-monto { min-width: 118px; text-align: right; font-weight: 700; font-size: 16px; white-space: nowrap; }
+#view-mando .md-enlace { font-size: 14px; font-weight: 600; color: var(--azul7); background: none; border: 0; padding: 0; cursor: pointer; }
+#view-mando .md-btn { min-height: 38px; padding: 0 12px; border: 1px solid var(--s300); background: #fff; color: var(--s800); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+#view-mando .md-btn:disabled { opacity: .45; cursor: not-allowed; }
+#view-mando .md-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--s200); }
+#view-mando .md-meta .md-v { font-size: 20px; font-weight: 700; }
+#view-mando .md-meta .md-lado { display: flex; flex-direction: column; align-items: flex-end; flex: 0 0 auto; text-align: right; line-height: 1.2; }
+#view-mando .md-escalera { list-style: none; margin: 0; padding: 0 12px 10px; }
+#view-mando .md-escalera li { display: flex; align-items: baseline; gap: 12px; padding: 7px 10px; margin: 2px 0; border-radius: 8px; }
+#view-mando .md-escalera li.yo { background: var(--azul1); font-weight: 600; }
+#view-mando .md-escalera .md-n { width: 16px; font-weight: 700; }
+#view-mando .md-escalera .md-rol { flex: 1 1 auto; font-size: 14px; }
+#view-mando .md-escalera .md-f { display: block; font-size: 13px; color: var(--s500); font-weight: 400; }
+#view-mando .md-rueda { overflow-x: auto; container-type: inline-size; }
+#view-mando table.md-tabla { border-collapse: collapse; width: 100%; font-size: 14px; }
+#view-mando table.md-tabla.md-apila { min-width: 640px; }
+#view-mando .md-tabla th, #view-mando .md-tabla td { padding: 12px 8px; border-top: 1px solid var(--s200); text-align: right; white-space: nowrap; }
+#view-mando .md-tabla thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; font-size: 13px; color: var(--s500); font-weight: 600; }
+#view-mando .md-tabla th:first-child, #view-mando .md-tabla td:first-child { text-align: left; padding-left: 20px; }
+#view-mando .md-tabla th:last-child, #view-mando .md-tabla td:last-child { padding-right: 20px; }
+#view-mando .md-tabla tbody th { font-weight: 600; }
+#view-mando .md-tabla tr.pie td, #view-mando .md-tabla tr.pie th { background: var(--s50); color: var(--s500); }
+#view-mando .md-flujo { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 4px 20px 16px; }
+#view-mando .md-flujo div b { display: block; font-size: 22px; font-weight: 700; line-height: 1.2; }
+#view-mando .md-flujo div span { font-size: 13px; color: var(--s500); }
+#view-mando .md-dias { display: flex; gap: 6px; align-items: flex-end; padding: 0 20px 14px; height: 118px; }
+#view-mando .md-dias .md-d { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+#view-mando .md-dias .md-par { display: flex; gap: 2px; align-items: flex-end; height: 78px; width: 100%; justify-content: center; }
+#view-mando .md-dias .md-par i { display: block; width: 40%; max-width: 14px; border-radius: 2px 2px 0 0; }
+#view-mando .md-dias .md-par .a { background: var(--s400); } #view-mando .md-dias .md-par .b { background: var(--azul); }
+#view-mando .md-dias small { font-size: 11px; color: var(--s500); margin-top: 4px; }
+#view-mando .md-leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 20px 14px; font-size: 12px; color: var(--s500); }
+#view-mando .md-leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+#view-mando .md-pie { font-size: 13px; color: var(--s500); margin: 0; }
+/* «Mantenimiento»: solo el Admin, abajo y cerrada. Lo que cuida el cargador no va en la portada. */
+#view-mando .md-mant, #view-mando .md-quienes { background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
+#view-mando .md-mant > summary, #view-mando .md-quienes > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 20px; font-size: 15px; }
+#view-mando .md-mant > summary::-webkit-details-marker, #view-mando .md-quienes > summary::-webkit-details-marker { display: none; }
+#view-mando .md-mant > summary::before, #view-mando .md-quienes > summary::before { content: '▸'; color: var(--s500); }
+#view-mando .md-mant[open] > summary::before, #view-mando .md-quienes[open] > summary::before { content: '▾'; }
+#view-mando .md-mant > summary:focus-visible, #view-mando .md-quienes > summary:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 12px; }
+#view-mando .md-mant .md-pie, #view-mando .md-quienes .md-pie { padding: 0 20px 12px; }
+/* «Quién responde» (M2, bloque 1): solo el Admin, en «Repartir». Un almacén a la vez; cada área con su dueño y su seguimiento. */
+#view-mando fieldset.md-resp { border: 0; margin: 0; padding: 0; min-width: 0; }
+#view-mando fieldset.md-resp:disabled { opacity: .55; }
+#view-mando .md-resp-h { margin: 0; padding: 16px 20px 8px; border-top: 1px solid var(--s200); font-size: 15px; font-weight: 700; }
+#view-mando .md-resp-h span { font-size: 13px; font-weight: 400; color: var(--s500); }
+#view-mando .md-resp-f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px; border-top: 1px solid var(--s200); }
+#view-mando .md-resp-f > b { flex: 1 1 120px; min-width: 110px; font-weight: 600; font-size: 14px; }
+#view-mando .md-resp-f label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--s600); }
+#view-mando .md-resp-c { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 20px; border-top: 1px solid var(--s200); font-size: 14px; }
+#view-mando .md-resp-c small { display: block; font-size: 12px; color: var(--s500); }
+#view-mando .md-quien { min-width: 150px; max-width: 100%; }
+#view-mando .md-resp-ojo { color: var(--ambar); font-weight: 600; font-size: 14px; }
+#view-mando .md-btn.on { background: var(--azul1); border-color: var(--azul); color: var(--azul7); }
+#view-mando .md-cifras { display: block; width: 100%; box-sizing: border-box; font: 12px/1.4 Consolas, 'Courier New', monospace; color: var(--s700); background: var(--s50);
+border: 1px solid var(--s300); border-radius: 8px; padding: 8px; resize: vertical; overflow-wrap: anywhere; }
+#view-mando .md-montos { display: flex; flex-wrap: wrap; background: #fff; border: 1px solid var(--s200); border-radius: 12px; }
+#view-mando .md-montos > div { flex: 1 1 260px; padding: 20px 24px; border-left: 1px solid var(--s200); }
+#view-mando .md-montos > div:first-child { border-left: 0; }
+#view-mando .md-montos .md-r { font-size: 14px; font-weight: 600; }
+#view-mando .md-montos .md-v { font-size: 38px; font-weight: 700; line-height: 1.15; margin-top: 4px; }
+#view-mando .md-montos .md-s { font-size: 14px; color: var(--s500); }
+#view-mando .md-dinero { padding: 10px 20px; }
+#view-mando .md-dinero .md-l { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; font-weight: 600; }
+#view-mando .md-dinero .md-b { height: 8px; background: var(--s100); border-radius: 4px; margin-top: 6px; }
+#view-mando .md-dinero .md-b i { display: block; height: 8px; background: var(--perdida); border-radius: 4px; }
+#view-mando .md-dinero small { font-size: 12px; color: var(--s500); display: block; margin-top: 4px; }
+#view-mando .md-meses { display: flex; gap: 4px; padding: 8px 16px 16px; }
+#view-mando .md-meses .md-m { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+#view-mando .md-meses .md-pos { height: 24px; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+#view-mando .md-meses .md-neg { height: 150px; width: 100%; display: flex; align-items: flex-start; justify-content: center; }
+#view-mando .md-meses .md-pos i { display: block; width: 70%; background: var(--verde); }
+#view-mando .md-meses .md-neg i { display: block; width: 70%; background: var(--perdida); }
+#view-mando .md-meses .md-eje { height: 1px; width: 100%; background: var(--s800); }
+#view-mando .md-meses .md-e { font-size: 11px; font-weight: 600; color: var(--s700); height: 14px; white-space: nowrap; }
+#view-mando .md-meses .md-nm { font-size: 12px; color: var(--s500); }
+#view-mando .md-cuadro { display: grid; grid-template-columns: minmax(150px, 1.1fr) repeat(var(--md-cols, 3), minmax(170px, 1fr)); min-width: 720px; }
+#view-mando .md-cuadro > div { border-top: 1px solid var(--s200); border-left: 1px solid var(--s200); padding: 12px 14px; }
+#view-mando .md-cuadro > .md-pri { border-left: 0; padding-left: 20px; }
+#view-mando .md-cuadro .md-h { font-size: 13px; color: var(--s500); font-weight: 600; border-top: 0; }
+#view-mando .md-cuadro .md-pri b { display: block; }
+#view-mando .md-cuadro .md-c { font-size: 24px; font-weight: 700; line-height: 1.1; }
+#view-mando .md-cuadro .md-c small { font-size: 13px; font-weight: 400; color: var(--s500); }
+#view-mando .md-cuadro .md-vi { font-size: 12px; color: var(--s500); }
+#view-mando .md-cuadro .md-du { font-size: 12px; margin-top: 6px; display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--s100); color: var(--s600); font-weight: 600; }
+#view-mando .md-cuadro .md-du.con { background: var(--verde1); color: var(--verde); }
+#view-mando .md-cuadro .md-ed { display: none; font-size: 12px; font-weight: 600; color: var(--s500); }
+#view-mando .md-cargando { padding: 48px 0; text-align: center; color: var(--s500); }
+/* En una caja angosta nada se desplaza de lado: la tabla «Por sucursal» se apila (una sucursal, un bloque) y el cuadro de
+Repartir pone cada área encima de sus almacenes. Se mide la caja y no la ventana, porque el menú del WMS ocupa lo suyo. */
+@container (max-width: 660px) {
+#view-mando table.md-tabla.md-apila { display: block; min-width: 0; }
+#view-mando .md-apila thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+#view-mando .md-apila tbody, #view-mando .md-apila tr { display: block; }
+#view-mando .md-apila tr { padding: 10px 16px 12px; border-top: 1px solid var(--s200); }
+#view-mando .md-apila tr.pie { background: var(--s50); }
+#view-mando .md-apila tbody th, #view-mando .md-apila tbody th:first-child { display: block; padding: 0 0 4px; border: 0; font-size: 15px; font-weight: 700; text-align: left; }
+#view-mando .md-apila td, #view-mando .md-apila td:first-child, #view-mando .md-apila td:last-child { display: flex; justify-content: space-between; gap: 12px;
+padding: 3px 0; border: 0; white-space: normal; text-align: right; }
+#view-mando .md-apila td::before { content: attr(data-th); color: var(--s500); font-weight: 400; text-align: left; }
+#view-mando .md-cuadro { min-width: 0; grid-template-columns: repeat(var(--md-cols, 3), minmax(0, 1fr)); }
+#view-mando .md-cuadro > div { padding: 10px 10px; border-left: 0; }
+#view-mando .md-cuadro > .md-pri { grid-column: 1 / -1; padding: 8px 16px; background: var(--s50); }
+#view-mando .md-cuadro > .md-h.md-pri { display: none; }
+#view-mando .md-cuadro .md-h { padding-left: 10px; }
+#view-mando .md-cuadro .md-c { font-size: 20px; }
+#view-mando .md-cuadro .md-ed { display: block; }
+}
+@media (max-width: 900px) {
+#view-mando .md-vercomo { flex-wrap: wrap; overflow-x: visible; padding: 6px 8px; }
+#view-mando .md-vercomo span { flex: 1 1 100%; padding: 2px 4px; }
+#view-mando .md-vercomo button { min-height: 38px; padding: 0 8px; }
+#view-mando .md-pagina { gap: 16px; }
+#view-mando .md-titular h2 { font-size: 24px; }
+#view-mando .md-tres > div { border-left: 0; border-top: 1px solid var(--s200); flex: 1 1 100%; }
+#view-mando .md-tres > div:first-child { border-top: 0; }
+#view-mando .md-montos > div { border-left: 0; border-top: 1px solid var(--s200); }
+#view-mando .md-montos > div:first-child { border-top: 0; }
+#view-mando .md-montos .md-v { font-size: 30px; }
+#view-mando .md-fila { padding: 14px 16px; }
+#view-mando .md-resp-f, #view-mando .md-resp-c, #view-mando .md-resp-h { padding-left: 16px; padding-right: 16px; }
+#view-mando .md-resp-f > b { flex: 1 1 100%; }
+#view-mando .md-resp-f label { flex: 1 1 100%; justify-content: space-between; }
+#view-mando .md-dd { align-items: flex-start; min-width: 0; }
+#view-mando .md-dif, #view-mando .md-monto { text-align: left; min-width: 0; }
+#view-mando .md-tit { padding: 14px 16px 10px; }
+#view-mando .md-sub { padding: 0 16px 10px; }
+}
+</style>
 
-    <div id="mando-cuerpo" class="md-pagina"></div>
+<div id="mando-cuerpo" class="md-pagina"></div>
 </section>
+<?!= include('View_Mando_Guia_CSS'); ?>
+<?!= include('JS_Mando_Guia'); ?>
 <?!= include('JS_Mando'); ?>

@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centro de mando · Recepción y conteos (maqueta, sin código)</title>
+<style>
+/* Maqueta de la pestaña «Recepción y conteos» del Centro de mando, con la forma de la guía del 23/11 (páginas 2 y 3).
+   El Centro de mando asigna y mide; lo operativo se hace con las herramientas que ya existen (contar, a ciegas, en la mini
+   app de Telegram del servicio de recepción; hasta que exista, en la pantalla de hoy). No es el WMS: una sola página, sin
+   servidor. Los datos reales vienen de datos_recepcion.js (lo arma armar_recepcion.py en esta PC; no va a GitHub).
+   ?ses=3|4|5|2 elige la sesión · ?tapar=1 tapa productos y proveedores · ?foto=1 esconde la barra de la maqueta · ?fila=N elige el ajuste. */
+:root {
+  --fondo: #f3f4f6; --caja: #fff; --borde: #e5e7eb; --borde2: #eef0f3; --tinta: #111827; --gris: #6b7280; --gris2: #4b5563;
+  --azul: #1d5fc4; --azul-t: #1e4fa8; --azul-f: #e8effc; --azul-b: #f4f7fd;
+  --rojo-t: #b42318; --rojo-f: #fdecea; --ambar-t: #9a5b00; --ambar-f: #fdf1dc; --verde-t: #1a7f37; --verde-f: #e3f5e9;
+  --rojo-l: #c0392b; --ambar-l: #c27c0e;
+  --titulo: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --texto: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--texto); color: var(--tinta); font-size: 15px; line-height: 1.4; background: var(--fondo); }
+button, select { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+.mq { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 16px; background: #fffbeb;
+  border-bottom: 1px dashed #d97706; font-size: 13px; color: #78350f; }
+.mq .grupo { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.mq button { border: 1px solid #d6b56d; background: #fff; border-radius: 6px; padding: 2px 9px; cursor: pointer; color: #78350f; }
+.mq button.on { background: #78350f; color: #fff; border-color: #78350f; }
+body.foto .mq { display: none; }
+
+.app { display: flex; min-height: 100vh; }
+.lado { width: 256px; flex: 0 0 256px; background: #0f172a; color: #94a3b8; display: flex; flex-direction: column; }
+.lado .logo { display: flex; align-items: center; gap: 12px; padding: 22px 24px; border-bottom: 1px solid #1e293b; }
+.lado .logo i { width: 36px; height: 36px; border-radius: 9px; background: #2563eb; display: block; position: relative; }
+.lado .logo i:after { content: ""; position: absolute; left: 10px; top: 11px; width: 16px; height: 13px; border: 3px solid #fff; border-radius: 2px; }
+.lado .logo b { display: block; color: #fff; font-size: 18px; }
+.lado .logo small { display: block; font-family: Consolas, monospace; font-size: 10px; }
+.lado .tit { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; padding: 18px 24px 6px; }
+.lado nav { padding: 0 8px; }
+.lado nav a { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-radius: 8px; font-size: 14px; color: #94a3b8; text-decoration: none; margin: 2px 0; border-left: 3px solid transparent; }
+.lado nav a i { width: 16px; height: 16px; border-radius: 4px; background: #475569; display: block; }
+.lado nav a.on { background: #1e293b; color: #fff; border-left-color: #2563eb; }
+.lado nav a.on i { background: #2563eb; }
+.lado .yo { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 16px; border-top: 1px solid #1e293b; }
+.lado .yo span { width: 32px; height: 32px; border-radius: 50%; background: #2563eb; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.lado .yo b { color: #fff; font-size: 13px; display: block; }
+.lado .yo small { font-size: 10px; }
+.tel { display: none; }
+main { flex: 1 1 auto; min-width: 0; padding: 32px 36px 48px; }
+.pagina { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+
+.cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.cabeza .id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.cabeza .ico { width: 44px; height: 44px; border-radius: 10px; background: var(--azul); display: grid; place-items: center; flex: 0 0 44px; }
+.cabeza h1 { font-family: var(--titulo); font-size: 26px; font-weight: 600; margin: 0; line-height: 1.15; letter-spacing: -.01em; }
+.cabeza .linea { color: var(--gris); font-size: 15px; margin-top: 2px; }
+.datos { font-size: 14px; font-weight: 600; padding: 5px 14px; border-radius: 999px; color: var(--verde-t); background: var(--verde-f); border: 1px solid #bfe6cb; white-space: nowrap; }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--borde); margin-top: -6px; }
+.tabs a { padding: 10px 14px; color: var(--gris2); text-decoration: none; font-size: 15px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a.on { color: var(--azul); border-bottom-color: var(--azul); font-weight: 600; }
+
+.caja { background: var(--caja); border: 1px solid var(--borde); border-radius: 14px; padding: 20px 20px 18px; min-width: 0; }
+.caja .cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 6px 20px; margin-bottom: 14px; }
+.caja h3 { font-family: var(--titulo); font-size: 20px; font-weight: 600; margin: 0; }
+.caja .linea { color: var(--gris); font-size: 14.5px; margin-top: 3px; }
+.caja .der { color: var(--gris); font-size: 14px; }
+.nota { color: var(--gris); font-size: 14px; margin: 12px 0 0; }
+.pas { display: inline-block; font-size: 13.5px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.pas.verde { color: var(--verde-t); background: var(--verde-f); }
+.pas.azul { color: var(--azul-t); background: var(--azul-f); }
+.pas.gris { color: var(--gris2); background: #f1f3f5; }
+.pas.ambar { color: var(--ambar-t); background: var(--ambar-f); }
+.pas.rojo { color: var(--rojo-t); background: var(--rojo-f); }
+
+/* Agenda de recepción: sucursal por día, como la guía */
+.agenda { border: 1px solid var(--borde2); border-radius: 10px; display: grid; grid-template-columns: 130px repeat(5, minmax(0, 1fr)); }
+.agenda .th { background: #f7f8fa; color: var(--gris2); font-weight: 600; font-size: 14px; padding: 11px 12px; }
+.agenda .th.hoy { color: var(--azul-t); }
+.agenda .suc { padding: 14px 12px; border-top: 1px solid var(--borde2); }
+.agenda .suc b { display: block; font-size: 15.5px; }
+.agenda .suc span { color: var(--gris); font-size: 13.5px; }
+.agenda .dia { padding: 12px 10px 12px; border-top: 1px solid var(--borde2); border-left: 1px solid var(--borde2); min-width: 0; }
+.agenda .dia.hoy { background: var(--azul-b); }
+.agenda .dia .d { display: none; }
+.carga { font-size: 13.5px; font-weight: 600; }
+.carga.sobre { color: var(--rojo-t); }
+.carga.vacia { color: var(--gris); font-weight: 400; }
+.barra { height: 5px; border-radius: 3px; background: #e9ecf1; margin: 5px 0 9px; overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--azul); border-radius: 3px; }
+.barra i.casi { background: var(--ambar-l); }
+.barra i.sobre { background: var(--rojo-l); }
+.cita { border: 1px solid var(--borde); border-radius: 9px; padding: 8px 9px; margin-bottom: 7px; background: #fff; }
+.cita b { display: block; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cita span { display: block; color: var(--gris); font-size: 12.5px; margin: 1px 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cita .pas { font-size: 12.5px; padding: 1px 8px; }
+
+/* Agenda con la cara de la TV del almacén (turnos/plantillas/pantalla.html): mismas tarjetas, franjas, puntos y palabras */
+.tvk { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.tvk .k { background: #fff; border: 1px solid #e2e8f0; border-left-width: 5px; border-radius: 10px; padding: 9px 12px 8px; min-width: 0; }
+.tvk .et { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #64748b; }
+.tvk .n { font-size: 30px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 2px 0 1px; }
+.tvk .det { font-size: 12.5px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvk .k.morado { border-left-color: #6d28d9; } .tvk .k.morado .n { color: #6d28d9; }
+.tvk .k.verde { border-left-color: #15803d; } .tvk .k.verde .n { color: #15803d; }
+.tvk .k.rojo { border-left-color: #dc2626; } .tvk .k.rojo .n { color: #dc2626; }
+.tvk .k.ambar { border-left-color: #d97706; } .tvk .k.ambar .n { color: #d97706; }
+.tvk .k.cian { border-left-color: #0e7490; } .tvk .k.cian .n { color: #0e7490; }
+.tvk .k.semana { background: #f8fafc; }
+.tvvivo { color: #94a3b8; font-size: 13px; margin: 0 0 14px; }
+.tvag { border: 1px solid #e2e8f0; border-radius: 10px; display: grid; grid-template-columns: 104px repeat(5, minmax(0, 1fr)); overflow: hidden; }
+.tvag .th { background: #f8fafc; color: #475569; font-weight: 700; font-size: 13.5px; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
+.tvag .th.hoy { color: #2563eb; }
+.tvag .sucr { grid-column: 1 / -1; padding: 10px 12px 8px; background: #f1f5f9; border-top: 1px solid #e2e8f0; font-size: 13.5px; color: #64748b; }
+.tvag .sucr b { color: #0f172a; font-size: 15px; margin-right: 8px; }
+.tvag .fr { padding: 8px 10px; border-top: 1px solid #eef2f7; font-size: 13px; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums; }
+.tvag .cel { padding: 6px 7px; border-top: 1px solid #eef2f7; border-left: 1px solid #eef2f7; min-width: 0; min-height: 34px; }
+.tvag .cel.hoy { background: #f5f8ff; }
+.tvag .cel.actual { background: #eff6ff; box-shadow: inset 0 0 0 2px #2563eb; }
+.tvag .carga { display: block; font-size: 12px; color: #64748b; font-weight: 600; margin: 0 0 4px 2px; }
+.tvag .carga.llena { color: #dc2626; font-weight: 700; }
+.tvag .dlab { display: none; }
+.tvchip { display: grid; grid-template-columns: 9px minmax(0, 1fr); column-gap: 7px; row-gap: 2px; align-items: center; width: 100%; border: 1px solid #e2e8f0; background: #f8fafc;
+  border-radius: 10px; padding: 5px 8px; margin-bottom: 4px; cursor: pointer; text-align: left; font-size: 12.5px; font-weight: 700; color: #0f172a; min-width: 0; }
+.tvchip:hover { border-color: #2563eb; }
+.tvchip .sub { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.tvchip .dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; flex: none; }
+.tvchip .dot.llego { background: #15803d; } .tvchip .dot.en_atencion { background: #2563eb; } .tvchip .dot.en_camino { background: #0e7490; }
+.tvchip .dot.no_vino, .tvchip .dot.rechazado { background: #dc2626; }
+.tvchip .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.tvchip .h { font-size: 11.5px; font-weight: 600; color: #64748b; white-space: nowrap; flex: none; }
+.tvchip .h.verde { color: #15803d; font-weight: 800; } .tvchip .h.rojo { color: #dc2626; font-weight: 800; }
+.tvpill { display: inline-block; font-size: 10px; font-weight: 700; border-radius: 5px; padding: 1px 5px; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; flex: none; }
+.tvpill.habitual { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; } .tvpill.por_oc { background: #f0fdf4; color: #15803d; }
+.tvpill.sin_cita { background: #fffbeb; color: #d97706; } .tvpill.en_camino { background: #ecfeff; color: #0e7490; } .tvpill.acordada { background: #f5f3ff; color: #6d28d9; }
+.tvley { display: flex; flex-wrap: wrap; gap: 6px 16px; color: #64748b; font-size: 12.5px; margin: 10px 0 0; align-items: center; }
+.tvley i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.tvdet { display: grid; grid-template-columns: 150px 1fr; gap: 7px 14px; font-size: 14.5px; margin: 6px 0 4px; }
+.tvdet dt { color: #64748b; font-weight: 600; } .tvdet dd { margin: 0; font-weight: 600; }
+
+/* Ajustes por aprobar + comparación, lado a lado */
+.par { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+table.aj { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 14.5px; }
+.aj th { background: #f7f8fa; color: var(--gris2); font-weight: 600; font-size: 13.5px; text-align: left; padding: 11px 8px; }
+.aj td { padding: 12px 8px; border-top: 1px solid var(--borde2); vertical-align: middle; }
+.aj th:first-child, .aj td:first-child { padding-left: 14px; }
+.aj .der { text-align: right; }
+.aj tbody tr { cursor: pointer; }
+.aj tbody tr.sel { background: var(--azul-b); }
+.aj .art b { display: block; color: var(--azul); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aj .art span { display: block; color: var(--gris); font-size: 13px; }
+.aj .art span.ojo { color: var(--ambar-t); }
+.aj .art span.senal { display: inline-block; margin-top: 4px; color: var(--ambar-t); background: var(--ambar-f); border-radius: 6px; padding: 1px 7px; font-size: 12.5px; }
+.aj select { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; padding: 7px 8px; background: #fff; font-size: 14px; }
+.aj .peq { display: block; color: var(--gris); font-size: 12.5px; margin-bottom: 4px; }
+.aj .acc button { display: block; width: 100%; border: 1px solid #d1d5db; background: #fff; border-radius: 8px; padding: 5px 8px; font-weight: 600; font-size: 13.5px; margin-bottom: 5px; cursor: pointer; }
+.aj .acc button[disabled] { color: #9ca3af; cursor: default; }
+.aj .acc small { display: block; color: var(--gris); font-size: 12.5px; line-height: 1.3; }
+.aj .firma { font-size: 14px; }
+.aj td.c-val { white-space: nowrap; font-size: 14px; }
+.tabla { border: 1px solid var(--borde2); border-radius: 10px; overflow: hidden; }
+.mas { color: var(--azul); font-weight: 600; background: none; border: 0; padding: 0; cursor: pointer; font-size: 15px; }
+
+.cmp table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14.5px; border: 1px solid var(--borde2); border-radius: 10px; overflow: hidden; }
+.cmp td { padding: 9px 12px; border-top: 1px solid var(--borde2); }
+.cmp tr:first-child td { border-top: 0; }
+.cmp td:last-child { text-align: right; white-space: nowrap; }
+.cmp tr.deb td { background: #f7f8fa; font-weight: 600; }
+.cmp tr.dif td { color: var(--rojo-t); font-weight: 600; }
+.cmp tr.dif.cero td { color: var(--verde-t); }
+.cmp .grupo { font-size: 13px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--gris2); margin: 16px 0 8px; }
+.cmp .doc { border: 1px solid var(--borde); border-radius: 9px; padding: 8px 11px; margin-bottom: 7px; display: flex; justify-content: space-between; gap: 10px; }
+.cmp .doc b { font-weight: 600; font-size: 14px; display: block; }
+.cmp .doc span { color: var(--gris); font-size: 13px; }
+.cmp .doc.marca { background: #fff8eb; border-color: #f2cf8e; }
+.cmp .concl { font-size: 14px; color: var(--tinta); margin: 10px 0 0; }
+.cmp .concl.gris { color: var(--gris); }
+
+/* Asignación de conteos */
+.tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.plan { border: 1px solid var(--borde); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.plan .t { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.plan .t b { font-size: 16px; }
+.plan .v { font-family: var(--titulo); font-size: 30px; font-weight: 600; line-height: 1; }
+.plan .v small { font-family: var(--texto); font-size: 14px; font-weight: 400; color: var(--gris); margin-left: 6px; }
+.plan ul { list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--gris2); }
+.plan li { padding: 3px 0; display: flex; justify-content: space-between; gap: 8px; }
+.plan li span:last-child { color: var(--gris); }
+.plan select { border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 8px; background: #fafafa; color: #9ca3af; width: 100%; }
+.grupo2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 18px 0 8px; }
+.grupo2 b { font-size: 13px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--gris2); }
+.grupo2 span { font-size: 14px; color: var(--gris); }
+.cosa { border: 1px solid var(--borde); border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 8px; }
+.cosa .q { min-width: 0; }
+.cosa .q b { display: block; font-size: 15px; font-weight: 600; }
+.cosa .q span { display: block; color: var(--gris); font-size: 13.5px; }
+.cosa .pas { padding: 6px 13px; }
+
+/* Conteo ciego: lo que ve cada rol */
+.ciego { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.rol { border: 1px solid var(--borde); border-radius: 12px; padding: 14px 16px; }
+.rol h4 { font-family: var(--titulo); font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+.linc { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borde2); }
+.linc b { display: block; font-size: 14.5px; font-weight: 600; }
+.linc span { color: var(--gris); font-size: 13px; }
+.linc .caja2 { border: 1px solid #d1d5db; border-radius: 9px; padding: 7px 12px; min-width: 96px; text-align: right; font-weight: 600; }
+.rol table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.rol th { text-align: right; color: var(--gris2); font-weight: 600; font-size: 13px; padding: 6px 4px; border-bottom: 1px solid var(--borde2); }
+.rol td { text-align: right; padding: 8px 4px; border-bottom: 1px solid var(--borde2); white-space: nowrap; }
+.rol th:first-child, .rol td:first-child { text-align: left; white-space: normal; }
+.rol th:last-child, .rol td:last-child { text-align: left; padding-left: 10px; }
+
+.velo { position: fixed; inset: 0; background: rgba(17, 24, 39, .42); display: flex; justify-content: flex-end; z-index: 20; }
+.ventana { width: min(560px, 100%); height: 100%; overflow-y: auto; background: var(--fondo); padding: 22px 22px 32px; }
+.ventana .tope { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.ventana h2 { font-family: var(--titulo); font-size: 22px; font-weight: 600; margin: 0; }
+.ventana .cerrar { border: 1px solid var(--borde); background: #fff; border-radius: 10px; width: 38px; height: 38px; font-size: 18px; cursor: pointer; }
+.ventana .lista div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--borde2); font-size: 14.5px; }
+.ventana .lista span { color: var(--gris); white-space: nowrap; }
+
+@media (max-width: 1180px) { .par { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .lado { display: none; }
+  .tel { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #fff; border-bottom: 1px solid var(--borde); }
+  .tel b { font-size: 16px; }
+  .tel i { width: 20px; height: 14px; border-top: 2px solid #334155; border-bottom: 2px solid #334155; position: relative; display: block; }
+  .tel i:after { content: ""; position: absolute; left: 0; right: 0; top: 4px; border-top: 2px solid #334155; }
+  .app { display: block; }
+  main { padding: 18px 12px 32px; }
+  .pagina { gap: 18px; }
+  .cabeza .ico { width: 38px; height: 38px; flex-basis: 38px; }
+  .cabeza h1 { font-size: 22px; }
+  .cabeza .linea { font-size: 13px; }
+  .caja { padding: 16px 14px 14px; }
+  .caja .linea { font-size: 13.5px; }
+  .agenda { grid-template-columns: minmax(0, 1fr); border: 0; }
+  .agenda .th { display: none; }
+  .agenda .suc { border-top: 0; padding: 14px 0 6px; }
+  .agenda .dia { border-left: 0; padding: 10px 0; display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 10px; }
+  .agenda .dia > * { grid-column: 2; }
+  .agenda .dia .d { display: block; grid-column: 1; grid-row: 1 / span 9; font-weight: 600; font-size: 14px; color: var(--gris2); }
+  .agenda .dia.hoy { padding-left: 6px; padding-right: 6px; border-radius: 8px; }
+  .agenda .dia.vacio { display: none; }
+  .tvk { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tvk .n { font-size: 26px; }
+  .tvag { display: block; border: 0; }
+  .tvag .th, .tvag .fr, .tvag .cel.vacia { display: none; }
+  .tvag .sucr { border-radius: 8px; margin-top: 8px; }
+  .tvag .cel { border-left: 0; padding: 8px 2px; display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 8px; }
+  .tvag .cel > * { grid-column: 2; }
+  .tvag .cel .dlab { display: block; grid-column: 1; grid-row: 1 / span 9; font-size: 12.5px; font-weight: 700; color: #475569; line-height: 1.3; }
+  .tvag .cel.actual { box-shadow: none; border-left: 3px solid #2563eb; padding-left: 6px; }
+  .tvdet { grid-template-columns: 110px 1fr; font-size: 14px; }
+  table.aj, .aj tbody { display: block; }
+  .aj colgroup, .aj thead { display: none; }
+  .aj tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "art dif" "fir val" "cau cau" "acc acc"; gap: 6px 10px; padding: 12px 10px; border-top: 1px solid var(--borde2); }
+  .aj td, .aj th:first-child, .aj td:first-child { padding: 0; border: 0; }
+  .aj td.c-art { grid-area: art; } .aj td.c-dif { grid-area: dif; } .aj td.c-val { grid-area: val; } .aj td.c-fir { grid-area: fir; }
+  .aj td.c-cau { grid-area: cau; } .aj td.c-acc { grid-area: acc; } .aj td.c-suc { display: none; }
+  .aj .acc { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .aj .acc button { width: auto; margin: 0; padding: 5px 14px; }
+  .aj .acc small { flex: 1 1 100%; }
+  .tabla { border: 0; }
+  .tres { grid-template-columns: minmax(0, 1fr); }
+  .ciego { grid-template-columns: minmax(0, 1fr); }
+  .cosa { flex-wrap: wrap; }
+  .cosa .q { flex: 1 1 100%; }
+  .rol { padding: 12px 12px; }
+  .rol table { font-size: 13px; table-layout: fixed; }
+  .rol th, .rol td { padding: 7px 3px; }
+  .rol th:last-child, .rol td:last-child { width: 34%; padding-left: 6px; }
+  .rol td:last-child .pas { white-space: normal; font-size: 12.5px; line-height: 1.25; padding: 3px 8px; }
+  .ventana { padding: 16px 12px 28px; }
+}
+</style>
+</head>
+<body>
+<div class="mq">
+  <b>Maqueta</b><span>Pestaña «Recepción y conteos». No es el WMS.</span>
+  <span class="grupo">Sesión: <button data-ses="3">Enc. de Almacén 101 (3)</button><button data-ses="5">Enc. de Sucursal 202 (5)</button><button data-ses="4">Coordinador (4)</button><button data-ses="2">Asistente 203 (2)</button></span>
+  <span class="grupo">Productos y proveedores: <button data-tapar="no">Ver</button><button data-tapar="si">Tapar</button></span>
+</div>
+<div class="tel"><b>WMS Mobile</b><i></i></div>
+<div class="app">
+  <aside class="lado">
+    <div class="logo"><i></i><div><b>WMS DPE</b><small>UNIFIED V15.3</small></div></div>
+    <div class="tit">Análisis</div>
+    <nav><a href="#"><i></i>Dashboard</a><a href="#" class="on"><i></i>Centro de mando</a></nav>
+    <div class="tit">Operaciones</div>
+    <nav><a href="#"><i></i>Inventario</a><a href="#"><i></i>Recepción</a><a href="#"><i></i>Reportes</a></nav>
+    <div class="yo"><span id="yo-ini">E</span><div><b id="yo-rol">Encargado de Almacén</b><small id="yo-niv">NIVEL 3 · SIN MONTOS</small></div></div>
+  </aside>
+  <main><div class="pagina" id="pagina"></div></main>
+</div>
+<div id="velo"></div>
+<script src="datos_recepcion.js"></script>
+<script src="datos_agenda_tv.js"></script>
+<script>
+"use strict";
+var D = window.RECEPCION || null;
+var Q = new URLSearchParams(location.search);
+var E = { ses: Q.get("ses") || "3", tapar: Q.has("tapar") ? "si" : "no", fila: +(Q.get("fila") || 0), todo: false };
+if (Q.has("foto")) document.body.classList.add("foto");
+
+/* Las sesiones de la maqueta. El número de usuario del Encargado de Almacén de la 101 es de ejemplo: la hoja de usuarios no
+   distingue al Encargado del Asistente (D4, 30/11: «6 o 7»). */
+var SES = {
+  "3": { rol: "Encargado de Almacén", suc: "101", usuario: "7", nivel: 3, montos: false, texto: "Encargado de Almacén 101 (usuario 7, de ejemplo)" },
+  "5": { rol: "Encargado de Sucursal", suc: "202", usuario: null, nivel: 5, montos: true, texto: "Encargado de Sucursal 202" },
+  "4": { rol: "Coordinador de Operaciones", suc: null, usuario: "2", nivel: 4, montos: true, texto: "Coordinador de Operaciones" },
+  "2": { rol: "Asistente de Almacén", suc: "203", usuario: null, nivel: 2, montos: false, texto: "Asistente de Almacén 203" }
+};
+var CAUSAS = ["Error de conteo", "Error de captura o de unidad", "Error de documento", "Despacho sin factura o sobreventa", "Avería o merma", "Faltante del proveedor", "Sin explicación"];
+var MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+var DIAC = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+function esc(s) { return String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
+function n0(x) { return Math.round(x).toLocaleString("en-US"); }
+function nd(x) { var r = Math.round(x * 100) / 100; return (Math.abs(r - Math.round(r)) < 1e-9 ? n0(r) : r.toLocaleString("en-US", { maximumFractionDigits: 2 })); }
+function firm(x) { return (x > 0 ? "+" : (x < 0 ? "−" : "")) + nd(Math.abs(x)); }
+function rd(x) { return (x < 0 ? "−" : "+") + "RD$" + n0(Math.abs(x)); }
+function fecha(t) { t = String(t); return new Date(t.length === 10 ? t + "T00:00" : t.replace(" ", "T")); }
+function diaMes(t) { var d = fecha(t); return d.getDate() + "-" + MES[d.getMonth()]; }
+function unidad(u, n) { u = (u || "und.").replace(/\s+/g, " ").trim(); if (Math.abs(n) === 1 || /s$/.test(u) || u === "und.") return u; return u + (/[aeiou]$/.test(u) ? "s" : "es"); }
+function nomEd(e) { return e === "101" ? "101 y 102" : e; }
+var TAPA = {}, TAPAP = {};
+function prod(p) { if (!p) return ""; if (E.tapar !== "si") return esc(p); if (!TAPA[p]) TAPA[p] = "Producto " + (Object.keys(TAPA).length + 1); return TAPA[p]; }
+function prov(p) { if (!p) return ""; if (E.tapar !== "si") return esc(p); if (!TAPAP[p]) TAPAP[p] = "Proveedor " + (Object.keys(TAPAP).length + 1); return TAPAP[p]; }
+function s() { return SES[E.ses]; }
+
+/* ───────── Agenda de recepción ───────── */
+var ESTADO = { llego: ["verde", "Llegó"], programada: ["gris", "Programada"], sin_cita: ["rojo", "Sin cita"], no_llego: ["ambar", "No llegó"] };
+function agenda() {
+  var x0 = s(), A = D.agenda, eds = x0.suc && x0.nivel !== 4 ? [x0.suc] : ["101", "202", "203"], hoy = A.hoy;
+  var dias = A.edificios["101"].dias.map(function (d) { return d.dia; });
+  var citas = 0, sobre = 0, sin = 0, atras = 0;
+  eds.forEach(function (ed) {
+    var e = A.edificios[ed]; atras += e.atrasadas;
+    e.dias.forEach(function (d) { citas += d.items.filter(function (x) { return x.estado !== "sin_cita"; }).length; sin += d.items.filter(function (x) { return x.estado === "sin_cita"; }).length; if (d.camiones > e.tope.camiones) sobre += 1; });
+  });
+  var h = '<div class="agenda"><div class="th">Sucursal</div>' + dias.map(function (d) { var f = fecha(d); return '<div class="th' + (d === hoy ? " hoy" : "") + '">' + DIAC[f.getDay()] + " " + f.getDate() + (d === hoy ? " · hoy" : "") + "</div>"; }).join("");
+  eds.forEach(function (ed) {
+    var e = A.edificios[ed], tope = e.tope.camiones;
+    h += '<div class="suc"><b>Suc. ' + ed + "</b><span>Tope " + tope + " camiones</span></div>";
+    e.dias.forEach(function (d) {
+      var f = fecha(d.dia), pct = Math.min(100, Math.round(100 * d.camiones / tope)), cls = d.camiones > tope ? "sobre" : (d.camiones === tope ? "casi" : "");
+      h += '<div class="dia' + (d.dia === hoy ? " hoy" : "") + (d.items.length ? "" : " vacio") + '"><span class="d">' + DIAC[f.getDay()] + " " + f.getDate() + "</span>";
+      if (!d.items.length) { h += '<div class="carga vacia">Sin citas</div><div class="barra"><i style="width:0"></i></div></div>'; return; }
+      h += '<div class="carga ' + cls + '">' + d.camiones + " de " + tope + " camiones" + (d.camiones > tope ? " · sobre el tope" : "") + '</div><div class="barra"><i class="' + cls + '" style="width:' + pct + '%"></i></div>';
+      d.items.forEach(function (x) {
+        var es = ESTADO[x.estado], sub = x.llego ? "llegó " + esc(x.llego) : esc(x.ventana);
+        sub += x.unidades ? " · " + n0(x.unidades) + " unid." : "";
+        sub += x.ordenes && x.ordenes.length ? " · OC " + esc(x.ordenes[0]) + (x.ordenes.length > 1 ? " y " + (x.ordenes.length - 1) + " más" : "") : (x.origen === "habitual" ? " · día habitual" : "");
+        h += '<div class="cita"><b>' + prov(x.prov) + "</b><span>" + sub + '</span><span class="pas ' + es[0] + '">' + es[1] + "</span></div>";
+      });
+      h += "</div>";
+    });
+  });
+  h += "</div>";
+  var lun = fecha(A.lunes), vie = new Date(lun); vie.setDate(lun.getDate() + 4);
+  return '<section class="caja"><div class="cab"><div><h3>Agenda de recepción · semana del ' + lun.getDate() + "-" + MES[lun.getMonth()] + " al " + vie.getDate() + "-" + MES[vie.getMonth()] + "</h3>" +
+    '<div class="linea">Las citas salen solas de las órdenes de compra abiertas y de los días habituales de cada proveedor. Ventanas de 8:00 a 11:30 y de 13:00 a 15:30.</div></div>' +
+    '<span class="der">' + citas + " citas · " + sobre + (sobre === 1 ? " día" : " días") + " sobre el tope · " + sin + (sin === 1 ? " llegada" : " llegadas") + " sin cita</span></div>" + h +
+    '<p class="nota">Tope: los camiones de un día cargado del último año. «Confirmada» y «Sin confirmar» salen cuando Compras confirme las citas. ' + atras + " órdenes debieron llegar antes del lunes y siguen abiertas.</p></section>";
+}
+
+/* ───────── Agenda con la lista de la TV ─────────
+   armar_agenda_tv.py la saca de turnos/citas.py, el mismo cálculo que la pantalla del almacén: la TV la muestra hoy y en
+   vivo; aquí va la semana, con las franjas, los puntos y las palabras de la TV. */
+var TV = window.AGENDA_TV || null, CHIP = [];
+var PILL = { en_camino: "en camino", acordada: "cita", por_oc: "por OC", habitual: "habitual", sin_cita: "sin cita" };
+var YA = { llego: 1, en_atencion: 1, atendido: 1, salio: 1 };
+function plural(n, uno, varios) { return n + " " + (n === 1 ? uno : varios); }
+function hm(h) { if (h === null || h === undefined) return ""; var H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H += 1; M = 0; } return (H < 10 ? "0" : "") + H + ":" + (M < 10 ? "0" : "") + M; }
+function pistaTV(e) {
+  // las palabras de la TV (estadoTexto y la pista de «Probables hoy» en pantalla.html)
+  if (e.estado === "llego") return { t: "llegó " + esc(e.hora_llegada), c: "verde" };
+  if (e.estado === "en_atencion") return { t: "● en atención", c: "" };
+  if (e.estado === "salio") return { t: "✓ salió", c: "" };
+  if (e.estado === "atendido") return { t: "✓ atendido", c: "" };
+  if (e.estado === "no_vino") return { t: e.rango_hasta ? "no vino · atrasada" : "no vino", c: "rojo" };
+  if (e.rango_desde) return { t: "de " + diaC(e.rango_desde) + " a " + diaC(e.rango_hasta), c: "" };      // opción C: una ficha con su rango
+  var hora = e.hora_p25 != null && e.hora_p75 != null ? hm(e.hora_p25) + "–" + hm(e.hora_p75) : (e.hora != null ? "~" + hm(e.hora) : "");
+  return { t: hora || "esperado", c: "" };
+}
+function diaC(t) { var f = fecha(t); return DIAC[f.getDay()].toLowerCase() + " " + f.getDate(); }
+function diaL(t) { var f = fecha(t); return DIAC[f.getDay()].toLowerCase() + " " + f.getDate() + "-" + MES[f.getMonth()]; }
+function chipTV(e, d) {
+  CHIP.push({ e: e, dia: d.nombre });
+  var p = pistaTV(e), dot = e.estado === "esperado" && e.origen === "en_camino" ? "en_camino" : e.estado;
+  return '<button type="button" class="tvchip" data-chip="' + (CHIP.length - 1) + '"><span class="dot ' + esc(dot) + '"></span><span class="nom">' + prov(e.proveedor) + "</span>" +
+    '<span class="sub"><span class="h ' + p.c + '">' + p.t + '</span><span class="tvpill ' + esc(e.origen) + '">' + esc(PILL[e.origen] || e.origen) + "</span></span></button>";
+}
+function kpiTV(clase, et, n, det) { return '<div class="k ' + clase + '"><div class="et">' + et + '</div><div class="n">' + n + '</div><div class="det">' + det + "</div></div>"; }
+function agendaTV() {
+  var x0 = s(), eds = x0.suc && x0.nivel !== 4 ? [x0.suc] : ["101", "202", "203"], hoy = TV.hoy;
+  var dias = TV.edificios["101"].dias.map(function (d) { return d.dia; });
+  var k = { cita: 0, pact: 0, prob: 0, lleg: 0, llegCita: 0, sin: 0, llenas: 0, novino: 0, quien: {}, ocya: 0, ocab: 0 };
+  CHIP = [];
+  eds.forEach(function (ed) {
+    TV.edificios[ed].dias.forEach(function (d) {
+      d.franjas.forEach(function (f) {
+        if (f.llena) k.llenas++;
+        f.esperados.forEach(function (e) {
+          if (e.estado === "no_vino") { k.novino++; k.quien[e.proveedor] = 1; }
+          if (d.dia !== hoy) return;
+          if (e.origen === "sin_cita") k.sin++;
+          else { k.cita++; if (e.origen === "acordada") k.pact++; else if (e.origen === "habitual" || e.origen === "por_oc") k.prob++; if (YA[e.estado]) k.llegCita++; }
+          if (YA[e.estado]) k.lleg++;
+        });
+      });
+      if (d.dia === hoy) { k.ocya += d.oc_ya_deberian; k.ocab += d.oc_abiertas; }
+    });
+  });
+  // las tarjetas: las tres primeras son las de la TV (hoy); las otras, lo que la semana agrega
+  var kp = '<div class="tvk">' +
+    kpiTV("morado", "Con cita hoy", k.cita, plural(k.pact, "pactada", "pactadas") + " · " + plural(k.prob, "probable", "probables")) +
+    kpiTV("verde", "Llegaron hoy", k.lleg, k.lleg ? k.llegCita + " con cita · " + k.sin + " sin cita" : "nadie todavía") +
+    kpiTV("rojo", "Sin cita hoy", k.sin, k.sin ? "no estaban previstos" : "ninguno") +
+    kpiTV("cian", "Ya deberían estar", k.ocya, "de " + plural(k.ocab, "OC abierta", "OC abiertas") + " hoy") +
+    kpiTV("rojo semana", "No vinieron", k.novino, "esta semana · " + plural(Object.keys(k.quien).length, "proveedor", "proveedores")) +
+    kpiTV("ambar semana", "Franjas llenas", k.llenas, "esta semana") + "</div>" +
+    '<p class="tvvivo">En atención, en espera y en camino salen del QR de la puerta: aparecen aquí cuando el servicio de turnos esté encendido.</p>';
+  var h = '<div class="tvag"><div class="th"></div>' + dias.map(function (d) { var f = fecha(d); return '<div class="th' + (d === hoy ? " hoy" : "") + '">' + DIAC[f.getDay()] + " " + f.getDate() + (d === hoy ? " · hoy" : "") + "</div>"; }).join("");
+  eds.forEach(function (ed) {
+    var e = TV.edificios[ed], base = e.dias[0].franjas, porFranja = e.duracion ? Math.max(1, Math.floor(120 / e.duracion)) * e.muelles : null;
+    h += '<div class="sucr"><b>Suc. ' + nomEd(ed) + "</b>" + esc(e.apertura) + "–" + esc(e.cierre) + " · " + plural(e.muelles, "muelle", "muelles") +
+      (porFranja ? " · una descarga dura ~" + e.duracion + " min: " + plural(porFranja, "camión", "camiones") + " por franja" : "") + "</div>";
+    base.forEach(function (fb, j) {
+      if (fb.hasta === null && !e.dias.some(function (d) { return d.franjas[j].camiones > 0; })) return;   // «después de las 17:00», solo si alguien cae ahí
+      h += '<div class="fr">' + esc(fb.etiqueta) + "</div>";
+      e.dias.forEach(function (d) {
+        var f = d.franjas[j], fd = fecha(d.dia);
+        var carga = f.camiones ? plural(f.camiones, "camión", "camiones") + (f.capacidad ? " de " + f.capacidad : "") + (f.llena ? " · llena" : "") : "";
+        h += '<div class="cel' + (d.dia === hoy ? " hoy" : "") + (d.dia === hoy && f.actual ? " actual" : "") + (f.camiones ? "" : " vacia") + '">' +
+          '<span class="dlab">' + DIAC[fd.getDay()] + " " + fd.getDate() + "<br>" + esc(f.etiqueta) + "</span>" +
+          (carga ? '<span class="carga' + (f.llena ? " llena" : "") + '">' + carga + "</span>" : "") + f.esperados.map(function (x) { return chipTV(x, d); }).join("") + "</div>";
+      });
+    });
+  });
+  h += "</div>";
+  var ley = '<div class="tvley"><span><i style="background:#94a3b8"></i>esperado</span><span><i style="background:#15803d"></i>llegó</span><span><i style="background:#2563eb"></i>en atención</span>' +
+    '<span><i style="background:#dc2626"></i>no vino</span><span><span class="tvpill habitual">habitual</span> por costumbre</span><span><span class="tvpill por_oc">por OC</span> una vez, en su día más probable, con su rango</span>' +
+    '<span><span class="tvpill sin_cita">sin cita</span> llegó sin estar previsto</span></div>';
+  var lun = fecha(TV.lunes), vie = new Date(lun); vie.setDate(lun.getDate() + 4);
+  return '<section class="caja"><div class="cab"><div><h3>Agenda de recepción · semana del ' + lun.getDate() + "-" + MES[lun.getMonth()] + " al " + vie.getDate() + "-" + MES[vie.getMonth()] + "</h3>" +
+    '<div class="linea">La misma lista que la TV del almacén: allá, hoy y en vivo; aquí, la semana. Mismas franjas, colores y palabras. Toca un proveedor para ver por qué se espera.</div></div>' +
+    '<span class="der">Copia del WMS de las ' + esc(TV.ahora) + "</span></div>" + kp + h + ley +
+    '<p class="nota">Quién se espera sale de los parámetros de la TV (del ' + diaMes(TV.citas_json) + "): la costumbre de cada proveedor y el plazo de sus OC. «Por OC» sale una sola vez, en su día más probable, " +
+    "con el rango en que puede llegar: si llega dentro del rango cuenta como cita, y «no vino» sale una sola vez, cuando el rango se acaba. La TV no cambia: allá sale «probable hoy» cada día del rango. «Llegó» sale hoy de Logística del WMS; con el servicio encendido, del QR de la puerta.</p></section>";
+}
+function verChip(i) {
+  var c = CHIP[i]; if (!c) return;
+  var e = c.e, p = pistaTV(e), filas = [];
+  var tipo = { en_camino: "Avisó «voy de camino»", acordada: "Cita pactada", habitual: "Probable por costumbre", por_oc: "Probable por el plazo de su OC", sin_cita: "Llegó sin cita" }[e.origen] || e.origen;
+  filas.push(["Estado", e.estado === "esperado" ? "esperado" : p.t]);
+  if (e.origen === "habitual") filas.push(["Costumbre", (e.frecuencia ? "viene el " + Math.round(e.frecuencia * 100) + " % de los " + esc(c.dia) : "suele venir este día") + (e.hora_p25 != null ? " · entre " + hm(e.hora_p25) + " y " + hm(e.hora_p75) : "")]);
+  if (e.origen === "por_oc") filas.push(["Por qué ese día", "la OC " + esc(e.orden) + (e.dias != null ? " tiene " + e.dias + " días" : "") + (e.plazo != null ? " y este proveedor suele tardar " + nd(e.plazo) + " días" : "")]);
+  if (e.probable) filas.push(["Día más probable", diaL(e.probable) + (e.hora != null ? " · ~" + hm(e.hora) : "")]);
+  if (e.rango_desde) filas.push(["Puede llegar", "del " + diaL(e.rango_desde) + " al " + diaL(e.rango_hasta) + (e.estado === "esperado" ? "" : (e.estado === "no_vino" ? " · ya pasó: atrasada" : ""))]);
+  if (e.origen === "por_oc" && e.hora != null && !e.probable) filas.push(["Hora habitual", "~" + hm(e.hora)]);
+  if (e.fuera_de_franja) filas.push(["Ojo", "llegó fuera de su franja"]);
+  document.getElementById("velo").innerHTML = '<div class="velo" id="velo1"><div class="ventana"><div class="tope"><h2>' + prov(e.proveedor) + '</h2><button class="cerrar">×</button></div>' +
+    '<div class="linea" style="color:#64748b;margin:-4px 0 8px">' + tipo + '</div><dl class="tvdet">' + filas.map(function (f) { return "<dt>" + f[0] + "</dt><dd>" + f[1] + "</dd>"; }).join("") + "</dl>" +
+    '<p class="nota">Es la misma ventana que abre la TV al tocar un nombre.</p></div></div>';
+  document.getElementById("velo1").onclick = function (ev) { if (ev.target.id === "velo1" || ev.target.className === "cerrar") document.getElementById("velo").innerHTML = ""; };
+}
+
+/* ───────── Ajustes por aprobar ───────── */
+function quienes(f) { return [f.conto].concat(f.reconto ? [f.reconto] : []); }
+function lista() {
+  var x = s();
+  return D.ajustes.filter(function (f) {
+    if (x.nivel === 3) return f.edificio === x.suc;
+    if (x.nivel === 5) return f.edificio === x.suc && f.firma === "sucursal";
+    return true;
+  });
+}
+function accion(f) {
+  var x = s(), yo = x.usuario && quienes(f).indexOf(x.usuario) >= 0;
+  if (x.nivel === 4) return '<span class="pas gris" style="white-space:normal">' + (f.firma === "sucursal" ? "Espera 2 firmas" : "Espera 1 firma") + "</span>";
+  var aprobar = '<button disabled>Aprobar</button>', recontar = "<button>Recontar</button>", nota;
+  if (!f.recuentos) nota = "Sin recuento: primero recuenta otra persona.";
+  else if (f.mismo) nota = "Recontó quien contó: recuenta otra persona.";
+  else if (yo) nota = (f.conto === x.usuario ? "Contaste tú" : "Recontaste tú") + ": aprueba el Encargado de Sucursal.";
+  else nota = "Elige la causa para aprobar.";
+  if (yo) aprobar = "";
+  return aprobar + recontar + "<small>" + nota + "</small>";
+}
+function aprueba(f) {
+  // «si contó el Encargado» solo se sabe en la sesión del Encargado; para el Coordinador cuenta solo el monto
+  var x = s(), yo = x.nivel === 3 && x.usuario && quienes(f).indexOf(x.usuario) >= 0, dos = f.firma === "sucursal" || yo;
+  if (x.nivel === 3) return dos ? "Lleva segunda firma" : "Tu visto bueno basta";
+  if (x.nivel === 5) return "Tu firma, después del visto bueno";
+  return dos ? "Enc. de Almacén y Enc. de Sucursal" : "Enc. de Almacén";
+}
+function ajustes() {
+  var x = s(), l = lista(), ver = E.todo ? l : l.slice(0, 6), conMonto = x.montos;
+  if (E.fila >= l.length) E.fila = 0;
+  var filas = ver.map(function (f, i) {
+    var quien = "Contó usuario " + esc(f.conto) + (f.reconto ? " · recontó usuario " + esc(f.reconto) : " · sin recuento");
+    var otro = f.espejo ? D.ajustes.filter(function (g) { return g.id === f.espejo; })[0] : null;
+    var senal = otro ? ["Espejo de " + prod(otro.nombre), "El mismo dinero al revés en otro artículo del mismo conteo: ¿códigos cruzados?"] :
+      (f.repetido ? ["Repetido el mismo día", "La misma diferencia en " + esc(f.repetido) + ": ¿contado dos veces?"] : null);
+    return '<tr data-fila="' + i + '" class="' + (i === E.fila ? "sel" : "") + '"><td class="c-art art"><b title="' + prod(f.nombre) + '">' + prod(f.nombre) + "</b><span" + (f.mismo ? ' class="ojo"' : "") + ">" + quien + "</span>" +
+      (senal ? '<span class="senal" title="' + senal[1] + '">' + senal[0] + "</span>" : "") + "</td>" +
+      '<td class="c-suc">' + f.edificio + '</td><td class="c-dif der num">' + firm(f.dif) + " " + esc(unidad(f.umb, f.dif)) + "</td>" +
+      (conMonto ? '<td class="c-val der num">' + rd(f.val) + "</td>" : "") + '<td class="c-fir firma">' + aprueba(f) + "</td>" +
+      '<td class="c-cau"><span class="peq">Causa de la diferencia</span><select' + (x.nivel === 4 ? " disabled" : "") + '><option>Elegir causa…</option>' + CAUSAS.map(function (c) { return "<option>" + c + "</option>"; }).join("") + "</select></td>" +
+      '<td class="c-acc acc">' + accion(f) + "</td></tr>";
+  }).join("");
+  var col = conMonto ? ["20%", "5%", "11%", "14%", "14%", "19%", "17%"] : ["28%", "6%", "12%", "16%", "21%", "17%"];
+  var esp = l.length === 1 ? " espera" : " esperan";
+  var lin = l.length + (l.length === 1 ? " ajuste" : " ajustes") + (x.nivel === 3 ? " de la " + x.suc + esp + " tu visto bueno" : (x.nivel === 5 ? esp + " tu firma" : " · tú no apruebas: ves quién falta")) +
+    " · los de los últimos " + D.ventana_ajustes + " días, como habrían esperado firma: hoy el WMS los cierra sin aprobar";
+  return '<section class="caja"><div class="cab"><div><h3>Ajustes por aprobar</h3><div class="linea">' + lin + "</div></div></div>" +
+    '<div class="tabla"><table class="aj"><colgroup>' + col.map(function (c) { return '<col style="width:' + c + '">'; }).join("") + "</colgroup>" +
+    '<thead><tr><th>Artículo</th><th>Suc.</th><th class="der">Diferencia</th>' + (conMonto ? '<th class="der">Valor</th>' : "") + "<th>Aprueba</th><th>Causa</th><th>Acción</th></tr></thead><tbody>" +
+    (filas || '<tr><td colspan="7" style="color:var(--gris)">Nada espera tu firma ahora.</td></tr>') + "</tbody></table></div>" +
+    '<p class="nota">Primero el visto bueno del Encargado de Almacén; más de RD$5,000, o si contó él, firma además el Encargado de Sucursal. Quien contó o recontó no aprueba, y sin causa no se aprueba. «Recontar» lo asigna a otra persona. Cada acción va por el buzón: «Enviado» hasta que se confirma.' +
+    (l.some(function (f) { return f.espejo || f.repetido; }) ? " «Espejo»: el mismo dinero al revés en otro artículo del mismo conteo (¿códigos cruzados?). «Repetido»: la misma diferencia en otro conteo del mismo día (¿contado dos veces?)." : "") +
+    (l.length > 6 ? ' <button class="mas" id="vertodo">' + (E.todo ? "Ver solo 6" : "Ver los " + l.length + " →") + "</button>" : "") + "</p></section>";
+}
+
+/* ───────── Comparación con el conteo anterior ───────── */
+function comparacion() {
+  var l = lista(), f = l[E.fila];
+  if (!f) return '<section class="caja cmp"><h3>Comparación con el conteo anterior</h3><p class="concl gris">Toca un ajuste para ver su ventana.</p></section>';
+  var c = D.comparacion[f.id], u = function (n) { return unidad(f.umb, n); };
+  var h = '<section class="caja cmp"><div class="cab"><div><h3>Comparación con el conteo anterior</h3><div class="linea">' + prod(f.nombre) + " · sucursal " + nomEd(f.edificio) + "</div></div></div>";
+  if (!c) return h + '<p class="concl gris">La ventana se arma con el kárdex del SIC desde el último conteo validado. En la maqueta salen las de los primeros ajustes; este no tiene conteo anterior validado o no se leyó.</p></section>';
+  var dv = c.dif_ventana;
+  h += "<table><tr><td>Conteo anterior validado · " + diaMes(c.anterior.fecha) + '</td><td class="num">' + nd(c.anterior.cantidad) + "</td></tr>" +
+    "<tr><td>+ Entradas" + (c.que_entra ? " (" + c.que_entra + ")" : "") + '</td><td class="num">' + firm(c.entradas) + "</td></tr>" +
+    "<tr><td>− Salidas" + (c.que_sale ? " (" + c.que_sale + ")" : "") + '</td><td class="num">' + firm(-c.salidas) + "</td></tr>" +
+    '<tr class="deb"><td>= Debería haber</td><td class="num">' + nd(c.deberia) + "</td></tr>" +
+    "<tr><td>Conteo actual · " + diaMes(c.actual.fecha) + '</td><td class="num">' + nd(c.actual.cantidad) + "</td></tr>" +
+    '<tr class="dif' + (Math.abs(dv) < 0.005 ? " cero" : "") + '"><td>Diferencia de la ventana</td><td class="num">' + firm(dv) + "</td></tr></table>";
+  if (c.docs.length) {
+    h += '<div class="grupo">Documentos de la ventana</div>' + c.docs.map(function (d, i) {
+      return '<div class="doc' + (i === c.marca ? " marca" : "") + '"><div><b>' + esc(d.texto) + "</b><span>" + esc(d.sub) + '</span></div><b class="num">' + firm(d.q) + "</b></div>";
+    }).join("") + (c.mas_docs ? '<p class="concl gris">Y ' + c.mas_docs + " documentos más en el expediente.</p>" : "");
+  }
+  // dif_ventana = hoy_vs_sic − sin_reflejo (lo que el SIC nunca recogió del conteo anterior)
+  var tol = function (x) { return Math.max(0.5, 0.02 * Math.abs(x)); };
+  var sinRef = Math.abs(c.sin_reflejo) > tol(c.anterior.kardex), hoy = c.hoy_vs_sic;
+  var concl;
+  if (c.marca !== null && c.marca !== undefined) concl = "«" + esc(c.docs[c.marca].texto) + "» mueve casi lo mismo que la diferencia (" + firm(dv) + " " + u(dv) + "): revisarlo antes de aprobar.";
+  else if (Math.abs(dv) < 0.005) concl = "La ventana cuadra: lo que hoy falta o sobra ya venía del conteo anterior.";
+  else if (sinRef) concl = "El SIC nunca recogió el conteo del " + diaMes(c.anterior.fecha) + ": contaron " + nd(c.anterior.cantidad) + " y el kárdex siguió en " + nd(c.anterior.kardex) +
+    ". Esa parte (" + firm(c.sin_reflejo) + ") no es de esta ventana. " + (Math.abs(hoy) <= tol(c.actual.kardex) ? "Contra el kárdex de hoy, cuadra." : "Contra el kárdex de hoy " + (hoy < 0 ? "faltan " : "sobran ") + nd(Math.abs(hoy)) + " y nada en la ventana lo explica.");
+  else concl = "Nada en la ventana explica la diferencia. Si se aprueba, la causa es «Sin explicación» y abre un caso para Auditoría.";
+  // el teórico que tomó el WMS no siempre es el kárdex del SIC: se dice, porque cambia el número que pide el WMS
+  var ojo = [];
+  if (Math.abs(c.anterior.foto_wms - c.anterior.kardex) > tol(c.anterior.kardex)) ojo.push("el " + diaMes(c.anterior.fecha) + " tomó " + nd(c.anterior.foto_wms) + " (kárdex " + nd(c.anterior.kardex) + ")");
+  if (Math.abs(c.actual.sistema - c.actual.kardex) > tol(c.actual.kardex)) ojo.push("el " + diaMes(c.actual.fecha) + " tomó " + nd(c.actual.sistema) + " (kárdex " + nd(c.actual.kardex) + ")");
+  return h + '<p class="concl">' + concl + "</p>" + (ojo.length ? '<p class="concl gris">Ojo, el teórico del WMS no es el kárdex: ' + ojo.join(" y ") + ".</p>" : "") + "</section>";
+}
+
+/* ───────── Asignación de conteos ───────── */
+var TOPE_DIA = 20;
+function asignacion() {
+  var x = s(), eds = x.suc && x.nivel !== 4 ? [x.suc] : ["101", "202", "203"];
+  var tarjetas = eds.map(function (ed) {
+    var p = D.plan[ed], n = Math.min(TOPE_DIA, p.lista.length), pasa = Math.max(0, p.lista.length - TOPE_DIA);
+    var al = p.lista.filter(function (y) { return y.motivo === "alerta"; }).length, se = p.lista.filter(function (y) { return y.motivo === "sensible"; }).length, a = p.lista.filter(function (y) { return y.motivo === "clase_a"; }).length;
+    var gente = D.usuarios_almacen.filter(function (u) { return u.almacenes.replace(/\D/g, "").indexOf(ed) >= 0; }).map(function (u) { return "usuario " + esc(u.id); });
+    return '<div class="plan"><div class="t"><b>Suc. ' + nomEd(ed) + '</b><span class="pas ambar">0 de ' + n + " contados · sin asignar</span></div>" +
+      '<div class="v num">' + n + "<small>artículos hoy" + (pasa ? " · " + pasa + " pasan a mañana" : "") + "</small></div>" +
+      "<ul><li><span>Con alerta</span><span>" + al + "</span></li><li><span>Sensibles · cada semana</span><span>" + se + " de " + p.sensibles + "</span></li>" +
+      "<li><span>Clase A · todos en un mes</span><span>" + a + " de " + p.a_total + "</span></li></ul>" +
+      '<select disabled><option>Asignar a… (' + (gente.join(", ") || "sin personal") + ")</option></select>" +
+      '<button class="mas" data-plan="' + ed + '" style="text-align:left">Ver la lista →</button></div>';
+  }).join("");
+  var rec = D.recuentos.filter(function (r) { return eds.indexOf(r.edificio) >= 0; });
+  var recs = rec.map(function (r) {
+    return '<div class="cosa"><div class="q"><b>Suc. ' + nomEd(r.edificio) + " · " + esc(r.conteo) + "</b><span>Asignado a usuario " + esc(r.asignado) + " desde el " + diaMes(r.desde) + " · lo contó usuario " + esc(r.conto) + "</span></div>" +
+      (r.mismo ? '<span class="pas rojo">Misma persona: el servidor no lo deja</span>' : '<span class="pas azul">Pendiente</span>') + "</div>";
+  }).join("");
+  var m = D.recuentos_mismo;
+  return '<section class="caja"><div class="cab"><div><h3>Asignación de conteos de hoy</h3><div class="linea">Lo propone el sistema; el Asistente lo asigna a una persona y ve el avance. Se cuenta en la mini app; mientras tanto, en la pantalla de hoy.</div></div></div>' +
+    '<div class="tres">' + tarjetas + "</div>" +
+    '<div class="grupo2"><b>Recuentos pendientes</b><span>' + rec.length + (rec.length === 1 ? " pendiente" : " pendientes") + "</span></div>" + (recs || '<p class="nota" style="margin:0 0 6px">Ningún recuento abierto.</p>') +
+    '<p class="nota">El recuento siempre va a otra persona que no contó. En el último año, ' + m.mismo + " de " + m.total + " recuentos los hizo la misma persona que contó.</p></section>";
+}
+
+/* ───────── Conteo ciego: lo que ve cada rol ───────── */
+var RES = { cuadra: ["verde", "Cuadra"], tolerancia: ["verde", "En tolerancia"], recuento: ["ambar", "Recuento: otra persona"] };
+function ciego() {
+  var c = D.ciego;
+  if (!c) return "";
+  var cont = c.lineas.map(function (l) { return '<div class="linc"><div><b>' + prod(l.nombre) + "</b><span>Unidad: " + esc(l.umb || "unid.") + '</span></div><span class="caja2 num">' + nd(l.contado) + "</span></div>"; }).join("");
+  var apr = c.lineas.map(function (l) { var r = RES[l.resultado]; return "<tr><td>" + prod(l.nombre) + '</td><td class="num">' + nd(l.teorico) + '</td><td class="num">' + nd(l.contado) + '</td><td class="num">' + firm(l.dif) + '</td><td><span class="pas ' + r[0] + '">' + r[1] + "</span></td></tr>"; }).join("");
+  return '<section class="caja"><div class="cab"><div><h3>Conteo ciego: lo que ve cada rol</h3><div class="linea">El servidor no envía el teórico a quien cuenta. Al finalizar, el conteo se bloquea y la diferencia queda congelada.</div></div></div>' +
+    '<div class="ciego"><div class="rol"><h4>Quien cuenta · ' + esc(c.conteo) + "</h4>" + cont + '<p class="nota">En la mini app de Telegram. No ve teórico, diferencia ni costo. Una línea vacía no se puede finalizar, y un cero pide confirmación y foto.</p></div>' +
+    '<div class="rol"><h4>Quien aprueba · el mismo conteo</h4><table><thead><tr><th>Artículo</th><th>Teórico</th><th>Contado</th><th>Dif.</th><th>Resultado</th></tr></thead><tbody>' + apr + "</tbody></table>" +
+    '<p class="nota">En el WMS. Dentro de la tolerancia se acepta. Por encima, el recuento se asigna a otra persona.</p></div></div></section>';
+}
+
+function verPlan(ed) {
+  var p = D.plan[ed], DET = { alerta: "Alerta", sensible: "Sensible", clase_a: "Clase A" };
+  document.getElementById("velo").innerHTML = '<div class="velo" id="velo1"><div class="ventana"><div class="tope"><h2>Plan de cíclicos · Suc. ' + nomEd(ed) + '</h2><button class="cerrar">×</button></div><div class="lista">' +
+    p.lista.map(function (y, i) { return "<div><b style=\"font-weight:" + (i < TOPE_DIA ? 600 : 400) + '">' + prod(y.nombre) + "</b><span>" + esc(y.detalle) + (i >= TOPE_DIA ? " · mañana" : "") + "</span></div>"; }).join("") + "</div></div></div>";
+  document.getElementById("velo1").onclick = function (e) { if (e.target.id === "velo1" || e.target.className === "cerrar") document.getElementById("velo").innerHTML = ""; };
+}
+
+function pintar() {
+  document.querySelectorAll(".mq button[data-ses]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-ses") === E.ses); });
+  document.querySelectorAll(".mq button[data-tapar]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tapar") === E.tapar); });
+  var pag = document.getElementById("pagina"), x = s();
+  document.getElementById("yo-rol").textContent = x.rol;
+  document.getElementById("yo-ini").textContent = x.rol.charAt(0);
+  document.getElementById("yo-niv").textContent = "NIVEL " + x.nivel + (x.montos ? " · CON MONTOS" : " · SIN MONTOS");
+  if (!D) { pag.innerHTML = '<section class="caja"><h3>Falta datos_recepcion.js</h3><p class="linea">Se arma en esta PC con armar_recepcion.py (no va a GitHub).</p></section>'; window.__lista = true; return; }
+  TAPA = {}; TAPAP = {};
+  var h = '<header class="cabeza"><div class="id"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>' +
+    '<div><h1>Recepción y conteos</h1><div class="linea">Citas de proveedores, ajustes por aprobar y asignación de conteos · sesión: ' + x.texto + "</div></div></div>" +
+    '<span class="datos">Datos reales</span></header><nav class="tabs">' +
+    (x.nivel === 2 ? "" : '<a href="maqueta.html?nivel=' + x.nivel + (Q.has("tapar") ? "&tapar=1" : "") + (Q.has("foto") ? "&foto=1" : "") + '">Portada</a>') + '<a href="#" class="on">Recepción y conteos</a></nav>';
+  if (x.nivel === 2) h += asignacion() + ciego();
+  else h += (TV ? agendaTV() : agenda()) + '<div class="par">' + ajustes() + comparacion() + "</div>" + asignacion() + ciego();
+  pag.innerHTML = h;
+  pag.querySelectorAll("[data-chip]").forEach(function (b) { b.onclick = function () { verChip(+b.getAttribute("data-chip")); }; });
+  pag.querySelectorAll("tr[data-fila]").forEach(function (t) { t.onclick = function (ev) { if (/SELECT|OPTION|BUTTON/.test(ev.target.tagName)) return; E.fila = +t.getAttribute("data-fila"); pintar(); }; });
+  pag.querySelectorAll("[data-plan]").forEach(function (b) { b.onclick = function () { verPlan(b.getAttribute("data-plan")); }; });
+  var vt = document.getElementById("vertodo"); if (vt) vt.onclick = function () { E.todo = !E.todo; pintar(); };
+  window.__lista = true;
+}
+document.querySelectorAll(".mq button[data-ses]").forEach(function (b) { b.onclick = function () { E.ses = b.getAttribute("data-ses"); E.fila = 0; E.todo = false; pintar(); }; });
+document.querySelectorAll(".mq button[data-tapar]").forEach(function (b) { b.onclick = function () { E.tapar = b.getAttribute("data-tapar"); pintar(); }; });
+pintar();
+if (D && Q.get("plan")) verPlan(Q.get("plan"));
+if (D && TV && Q.get("chip")) verChip(+Q.get("chip"));
+</script>
+</body>
+</html>

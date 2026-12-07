@@ -691,3 +691,154 @@ prueba: `m2-bloque1-prueba-en-el-clon.md`.
 - `mando_local.js`: la sección en la página, a 1440 y a 390 de ancho, como Admin y como alguien que no lo es.
 - `banco_mando.py`, secciones 7 y 7b: el dueño de cada caso, con un SIC de mentira y con el de verdad.
 - `manual/ida_y_vuelta.js`: el WMS deja la tabla, el cierre la lee, y el mismo WMS carga lo publicado.
+
+## Bloque 2, el buzón: programado y sin juntar (02/12/2026)
+
+**Dónde está:** en esta PC, en la rama `m2-buzon-wms` (commits `27aa4b6` y `606cb9a`; el motor y el buzón del cierre,
+`b0e0276` y `b522f0d`, ya están en `login-wms` sin conectar). **No se junta ni sube hasta después del viernes 04/12:**
+la subida del 03/12 no lo lleva. La capa `m2` (`sql/15_m2.sql`) no está aplicada en la base; se aplica al juntar.
+
+**El camino de una acción:** la puerta `mandoAccion` deja una fila en `WMS_Mando_Buzon` → el reloj de 5 minutos deja
+`mando_buzon.json` → en su vuelta, el cierre la toma, la decide (`m2.py`) y contesta en `centro_mando.json` → el WMS
+escribe la respuesta en la fila y el paso de cada caso en `WMS_Alertas`. Detalle: `DICCIONARIO_DATOS.md`, sección 23.
+
+**Lo que decidí al programar** (`m2.DECIDIDO`; para que la dirección lo confirme o lo cambie):
+
+1. El Encargado de Almacén del visto bueno es el dueño del área Inventario de ese almacén (en el 101 y el 102, el de su
+   empresa).
+2. El visto bueno del Encargado que contó la línea vale, pero el ajuste pasa a la segunda firma, en todos los almacenes
+   (la decisión del 01/12 hablaba del 202).
+3. «Quién contó la línea» son los asignados a los conteos del caso y a todos sus recuentos.
+4. Devolver deja el caso «abierto» con el dueño y borra quién justificó.
+5. Investigar, causa encontrada y pérdida confirmada: solo el Coordinador del almacén. «Tomarlo» y «devolver con plazo»
+   van con la escalera (bloque 3).
+6. Una acción sobre un caso que ya no está abierto, que espera política o que M2 ya terminó, no entra, y dice por qué.
+7. «Ajustado en el SIC» no entra sin mirar el documento en el SIC.
+8. El documento se compara como la R12: producto y edificio, con su margen, y de una clase de ajuste. Si la revisión
+   todavía no lo ve, espera; a las 24 horas sin aparecer, no entra.
+9. Las acciones se deciden en el orden en que la gente las hizo, no en el que llegan al cierre.
+10. Un almacén sin su propio tope de segunda firma usa el primero del cierre (RD$ 5,000).
+11. Una vuelta de M2 que falla no deja nada a medias, y el Centro de mando se publica igual, diciéndolo.
+12. El valor congelado viaja como «monto»: a los niveles 1 a 3 no les llega.
+
+## Bloque 2, lo que falta: propuesta (02/12/2026, 6:30 p. m.; sin programar)
+
+Dos piezas que el plan pone en el bloque 2 y no están hechas. Las dos piden decisiones.
+
+### La regla del ajuste sin firmas
+
+Lo decidido el 01/12: «todo documento de ajuste manual del SIC que no corresponda a un caso con sus firmas completas
+abre un caso. Va al usuario 1, y la Directiva lo recibe como información.»
+
+**La medición** (base del cierre, 91 días hasta hoy, solo lectura):
+
+| | |
+|---|---|
+| Documentos de ajuste manual | 74, unos 6 por semana; RD$ 1.0 millón |
+| Por clase | 17 (positivo) 43 · 18 (negativo) 30 · 19 (averías) 1 |
+| De más de RD$ 5,000 | 23 |
+| Por almacén | 101: 37 · 202: 14 · 203: 23 |
+| Tomas físicas (8 y 9) | ninguna |
+| Del mismo producto y almacén que un renglón de conteo (R12) | 26 |
+
+**Lo que propongo:**
+
+- Es la **R29** (la R27 está apartada para la cobertura de conteo y la R28 es la de las anuladas).
+- **Qué es caso:** un documento de clase 17, 18 o 19 que no es el «Ajustado en el SIC» aceptado de un caso con sus
+  firmas completas. Uno por documento, con la llave entera (empresa y documento).
+- **Desde cuándo:** solo los documentos con fecha desde el arranque de M2 en esa capa. Si no, los 74 de estos tres
+  meses serían casos el primer día.
+- **Dónde vive:** en la capa de M2, no en `aud.hallazgo`. Así se prueba en el clon sin que los reportes de gerencia lo
+  lean. El día del original se enciende con datos reales.
+- **En el clon va a salir casi todo:** nadie firma en el clon todavía, así que cada ajuste real de la semana (unos 6) es
+  un caso de prueba. Sirve para ver la regla, no para medirla.
+
+**Preguntas:**
+
+1. ¿Las averías (clase 19) entran? Son manuales, pero no son un conteo.
+2. ¿Hay un tope? Por ejemplo, solo los de más de RD$ 200, como el nivel BAJO de las diferencias de conteo.
+3. ¿Crítico desde RD$ 5,000 y observación por debajo?
+
+### La decisión de las 16 compras del 202
+
+Lo decidido el 01/12: «una sola decisión, fuera de los botones. El Admin la registra como un evento.» Hoy son 17 casos
+en espera de política.
+
+**Lo que propongo:** una acción solo del Admin, «decisión de política», sobre un grupo entero (el texto de «en espera
+de»), con el texto de la decisión. M2 deja un evento por caso del grupo, con el mismo número de acción.
+
+**Pregunta 4:** ¿qué pasa con los casos después de la decisión?
+
+- a) Solo queda anotada. Los casos siguen en espera hasta que el dato los cierre.
+- b) Salen de la espera y van a su dueño con plazo nuevo.
+- c) Se cierran como aceptados por política.
+
+## Bloque 3, la escalera: cómo lo programo (propuesta, 02/12/2026; sin programar)
+
+Lo que ya está decidido (encargo y 01/12): días hábiles; 7 desde que se detecta; 3 en cada nivel al que sube; 2 para
+cada firma; 20 para la tanda del rezago; el recuento no para el plazo; dueño → Coordinador → nivel 5 (si hay) → la
+Directiva se entera; lo que vence en el último se queda con él, marcado; si el dueño es el nivel 4, sube directo al 5;
+la escalera vive en la capa de prueba y el escalamiento por horas de antes no se toca hasta el original.
+
+**Cómo lo haría:**
+
+- **Lo calcula el cierre en cada vuelta,** en la capa de M2, con el mismo calendario de días hábiles que ya usa el
+  Centro de mando. Cada subida deja un evento («subió al nivel 4», con la hora), así queda la historia.
+- **Los campos de M1 no cambian** (plazo, vencido, nivel). Los de M2 van aparte en cada caso: en qué nivel está, quién lo
+  tiene, hasta cuándo, y si está marcado. Las pantallas los enseñan en el bloque 4.
+- **El reloj del dueño corre** mientras el caso está «abierto» o «en recuento». Se para mientras espera a otra persona
+  (una aprobación, una firma, el SIC o una investigación): ahí corre el plazo de esa persona.
+- **«Devolver con plazo nuevo»:** el caso vuelve al dueño con 3 días desde ese momento. Si vuelve a vencer, sube otra
+  vez.
+- **Un almacén sin nivel 5:** lo que vence en el Coordinador se queda con él, marcado.
+- **Lo que espera política no corre.**
+
+**Preguntas:**
+
+5. **Aprobar una justificación:** ¿2 días, como una firma?
+6. **Una firma que vence** (visto bueno o segunda firma): ¿sube? Propuesta: le aparece al Coordinador como «firma
+   vencida». Él no firma: puede devolver el caso o pedirle a quien firma que lo haga.
+7. **«Ajustado en el SIC»** (registrar el documento después de las firmas): ¿2 días?
+8. **«Tomarlo»** (nivel 5): ¿el nivel 5 se queda como dueño, con 3 días? Si vence, se queda con él, marcado.
+9. **El rezago:** mientras no haya fecha de arranque, ¿no sube? Propuesta: no sube; es la tanda, no el día a día. Con
+   fecha de arranque (en el clon, la de prueba), corre su plazo de 20 días y después sube como los demás.
+
+## Decidido por la dirección el 03/12/2026 (respuestas al informe de las 10:12 a. m.)
+
+Las palabras exactas están en la memoria del proyecto; aquí, lo que cambia en cada bloque. Se programa después del
+viernes 04/12, salvo las portadas (en la subida del 03/12).
+
+**Portadas (las cinco):** «Pérdida abierta» y «Por cerrar» son solo del día a día. El rezago va en su propia línea, con
+su dinero, debajo y aparte. La fecha de arranque se queda vacía hasta el día del original.
+
+**R29, el ajuste sin firmas** (sí al plan), con esto:
+
+- Las averías (clase 19) entran.
+- Por documento, por debajo de RD$ 200 no es caso. Pero si en un almacén esos ajustes chicos sin firmas suman más de
+  RD$ 5,000 en una semana, se abre **un solo caso por el acumulado**.
+- Crítico desde RD$ 5,000; observación por debajo.
+- Va al usuario 1; la Directiva lo recibe como información.
+
+**Las compras del 202: «decisión de política»**, una acción solo del Admin sobre el grupo, con su texto:
+
+- Al registrarla se elige **b** (salen de la espera y van a su dueño con plazo nuevo) o **c** (se cierran como aceptados
+  por política). La opción a no existe: una decisión mueve los casos.
+- El texto dice quién decidió y cuándo.
+- **La registra el usuario 1, no el 2:** quien audita no da por aceptada una pérdida.
+- Si es c, el monto aceptado sale en el resumen semanal de la Directiva.
+
+**Bloque 3, la escalera:**
+
+- Aprobar una justificación: 2 días hábiles, como una firma.
+- **Firma vencida: pasa al alterno, con 2 días**, y el Coordinador la ve como «firma vencida». Si el alterno tampoco
+  firma, se queda marcada y la Directiva se entera. **El Coordinador nunca firma.**
+- «Ajustado en el SIC»: 2 días.
+- «Tomarlo»: el nivel 5 se queda como dueño, con 3 días; si vence, se queda con él, marcado.
+- El rezago no sube sin fecha de arranque; con fecha, sus 20 días y después sube como los demás.
+
+**Las 12 decisiones del bloque 2: aprobadas**, con dos precisiones:
+
+- (4) Devolver limpia la justificación vigente; **la historia del caso la conserva.**
+- (9) El orden de las acciones lo da **la hora del servidor**, no la del navegador.
+
+**Pendiente de mandar:** las 14 decisiones del bloque 1, una línea cada una, en el próximo informe.
