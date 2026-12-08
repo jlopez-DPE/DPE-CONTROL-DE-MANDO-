@@ -386,3 +386,81 @@ verdad y posiciones de prueba para los cuatro niveles) y `banco_m2_buzon.py` (se
 código de antes.
 
 **Lo que falta de la ventana:** la comparación con el conteo anterior, antes de 4.6.
+
+## La comparación con el conteo anterior: plan corto (08/12/2026, sin programar)
+
+**Lo que ya tiene visto bueno** (la maqueta, 08/12 8:51 a. m.): en el visto bueno y en la firma, la ventana del caso
+trae «Conteo anterior validado · + Entradas · − Salidas · = Debería haber · Conteo actual · Diferencia de la ventana».
+Debajo, los documentos de ese tramo, con el que mueve casi lo mismo que la diferencia marcado, y una conclusión de una
+línea. Solo cantidades, sin RD$: el nivel 3 también la ve. **Lo que falta decidir es de dónde se lee.**
+
+### Lo medido hoy (solo lectura; el SIC directo, con freno, entre pulsos)
+
+- **Los casos que llegarán al visto bueno y a la firma son los de conteo (R12).** Hoy son 115, cada uno de un solo
+  producto, con el número de su conteo.
+- **El clon no tiene esos conteos.** Solo 6 de los 115 están en el clon: su copia del original se quedó atrás. El cierre
+  sí los tiene todos, porque lee la copia del original cada 30 minutos.
+- **El cierre ya guarda el kárdex del SIC** desde 2019 (DPE) y 2020 (OPT), ventas incluidas, con fecha y hora. Lo lee
+  cada 30 minutos para las reglas.
+- **Leída del SIC o armada con lo que guarda el cierre, da lo mismo.** Se compararon 112 casos; en 3 el caso no tiene
+  producto en la base.
+
+  | | Casos |
+  |---|---|
+  | Iguales en todo | 107 (en 13 de ellos, ninguno de los dos caminos encuentra un conteo anterior) |
+  | Distintos | 5, solo en el saldo de referencia del kárdex (de 0.02 a 5 unidades). El tramo y la conclusión son iguales |
+
+  Directo al SIC tarda unos 4 s por caso (10 consultas). Con lo que guarda el cierre, 0.24 s, sin preguntarle nada al
+  SIC.
+- **Lo que diría hoy la ventana en esos 112 casos:**
+
+  | Conclusión | Casos |
+  |---|---|
+  | Nada en el tramo explica la diferencia | 45 |
+  | El SIC nunca recogió el conteo anterior | 33 |
+  | Un documento mueve casi lo mismo que la diferencia | 13 |
+  | No hay un conteo anterior validado | 13 |
+  | El tramo cuadra: la diferencia ya venía del conteo anterior | 8 |
+
+  Entre un conteo y el anterior pasan 97 días de mediana (el más largo, 287). En el tramo hay 2 documentos de mediana
+  (el que más, 23).
+- **Facturas anuladas:** en ninguno de los 112 tramos aparece una, así que no cambian nada. Se cuentan como las tiene el
+  SIC y, si aparece una, se marca «anulada». Es la regla del Kárdex (dirección, 02/12: no esconder nada).
+
+### La propuesta: el cierre la arma y la ventana la dibuja
+
+En cada revisión, el cierre arma la comparación de los casos que la llevan y la publica con el caso. La ventana la
+dibuja tal cual y dice «Leída del SIC en la revisión de las 12:13».
+
+| | El cierre la arma (propuesta) | El WMS la lee del SIC al abrir la ventana |
+|---|---|---|
+| En el clon | Funciona con los casos de verdad | Sin los conteos en el clon: casi siempre «no hay conteo anterior» |
+| El SIC | Nada nuevo: usa lo que ya lee | Una o dos llamadas al servicio web por cada ventana abierta, de día |
+| Frescura | La de la última revisión (30 minutos) | Al segundo |
+| Cómo se prueba | Banco en esta PC, de día | Dentro del clon: F y G, después de las 7 p. m. |
+
+La dirección pidió «leída al abrirla» (07/12). En la práctica no se pierde nada: el tramo va de un conteo a otro, los dos
+ya pasados, y no cambia entre una revisión y la siguiente. Lo que se gana es no cargar de día el servicio web lento, y
+que funcione en el clon con los casos de verdad.
+
+**Cómo iría:**
+- **Cierre (`m2_buzon`):** la comparación de cada caso se arma una vez y se guarda. Se rehace solo si cambia su conteo.
+  Va en el caso publicado (`m2_cmp`), sin montos ni nombres.
+- **WMS:** una columna más en `WMS_Alertas`, y la ventana la dibuja como la maqueta.
+- **Pruebas:** un banco del cierre que la coteja con el SIC en unos casos (como la medición de hoy), `mando.test.js` y
+  `mando_guia_local.js`. Las nuevas fallan contra el código de antes.
+- **Subida:** la 151, después de la 150.
+
+### Para 4.6 (la dirección pidió «dímelo antes de programarlo»)
+
+109 de los 115 conteos de los casos de hoy no existen en el clon. El punta a punta de 4.6 en el clon irá con un conteo
+AUTOPRUEBA, marcado como prueba, como dijo la dirección el 07/12.
+
+### Preguntas
+
+1. ¿El cierre arma la comparación y la publica (propuesta), o el WMS la lee del SIC al abrir la ventana?
+2. ¿Dónde sale?
+   - **(a)** Solo en el visto bueno y en la firma, como la maqueta. Hoy ningún caso llega ahí: la prueba de 5 minutos
+     espera a 4.6.
+   - **(b)** Además, en la ventana de todo caso de conteo, para quien lo tenga. Al dueño le sirve para decidir entre
+     recuento, justificar o pedir el ajuste, y se puede probar en el clon antes de 4.6.
