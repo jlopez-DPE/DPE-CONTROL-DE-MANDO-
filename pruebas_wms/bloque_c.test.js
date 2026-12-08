@@ -569,7 +569,7 @@ test('C8 · filtros y proveedores: sin sesión no contestan; con sesión dan lo 
   assert.deepStrictEqual(plano(w.c.getProveedoresCache(t7)), { que: 'proveedores', datos: [] });
   // La página: dentro de initData (que corre al entrar), por el envoltorio y ya no directo.
   ['getFiltrosDisponibles', 'getProveedoresCache'].forEach((n) => vaPorElEnvoltorio(n, 'Global_JS.html'));
-  const initData = /function initData\(\) \{[\s\S]*?\n    \}\n/.exec(PAGINA)[0];
+  const initData = /function initData\(\) \{[\s\S]*?\r?\n    \}\r?\n/.exec(PAGINA)[0];
   assert.match(initData, /runGoogleScript\('getProveedoresCache'\)/);
   assert.match(initData, /runGoogleScript\('getFiltrosDisponibles'\)/);
   // El servidor, por dentro, llama a los trabajos.

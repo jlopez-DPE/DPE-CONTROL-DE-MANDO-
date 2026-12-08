@@ -93,7 +93,7 @@ test('la página principal ya no trae el Monitor: solo su sitio', (t) => {
 
 test('la consola de la hoja de prueba nombra cosas que existen y no imprime lo que el servidor devuelve', () => {
   const hoja = fs.readFileSync(path.join(WMS, '..', 'planificacion', 'fase-0', 'monitor-al-abrirlo-prueba-en-el-clon.md'), 'utf8');
-  const m = /```js\n([\s\S]*?)\n```/.exec(hoja);
+  const m = /```js\r?\n([\s\S]*?)\r?\n```/.exec(hoja);
   assert.ok(m, 'la hoja trae su consola');
   const consola = m[1];
   assert.doesNotThrow(() => new vm.Script(consola), 'la consola es JavaScript válido');
@@ -113,7 +113,7 @@ test('la página pide el módulo al abrirlo, una sola vez, y avisa cuando ya est
   const global = leer('Global_JS.html');
   assert.match(global, /cargarModulo: 1/, 'cargarModulo va en la lista del envoltorio: lleva el token');
   assert.match(global, /const carga = cargarModuloDeVista\(viewId\)\.catch\(\(\) => false\);/, 'nav() espera la carga…');
-  assert.match(global, /\n\s*return carga;\n\s*\}/, '…y devuelve su promesa');
+  assert.match(global, /\n\s*return carga;\r?\n\s*\}/, '…y devuelve su promesa');
   assert.match(global, /if \(modulosCargados\[nombre\]\) return modulosCargados\[nombre\];/, 'dos llamadas esperan la misma carga');
   assert.match(global, /delete modulosCargados\[nombre\];/, 'si la carga falla, se puede volver a pedir');
   assert.match(global, /runGoogleScript\('cargarModulo', nombre\)/, 'se pide por el envoltorio, con el nombre que trae el sitio');

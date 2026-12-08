@@ -231,7 +231,7 @@ test('sin nadie dentro (la página recién cargada), una llamada que pide sesió
 
 test('«Recepción» no pide las sucursales antes de que alguien entre; las pide initData, ya con la persona dentro', async () => {
   const recepcion = fs.readFileSync(path.join(WMS, 'JS_Recepcion.html'), 'utf8');
-  const funcion = /function initRecepcion\(\) \{[\s\S]*?\n    \}\n/.exec(recepcion);
+  const funcion = /function initRecepcion\(\) \{[\s\S]*?\r?\n    \}\r?\n/.exec(recepcion);
   assert.ok(funcion, 'JS_Recepcion.html trae initRecepcion');
   const pedidas = [];
   const caja = { runGoogleScript: (nombre) => { pedidas.push(nombre); return Promise.resolve([{ id: '101', nombre: 'Sucursal de prueba' }]); },
