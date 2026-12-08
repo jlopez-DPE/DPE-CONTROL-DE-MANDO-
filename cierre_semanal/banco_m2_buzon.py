@@ -123,6 +123,16 @@ with tempfile.TemporaryDirectory() as t:
          "; escalera: falta la capa (sql/16_m2_escalera.sql)", "la línea del cierre dice cuántas copias había: " + linea)
     bien("copias" not in MB.nota({"m2": dict(m, copias=1)}), "con una sola copia, la línea es la de siempre")
 
+print("== 1c. Si el ajuste lleva segunda firma (pieza 4.4, sin base)")
+_c = lambda monto, contaron=(): m2.Caso("X", almacen="202", dueno="2021", encargado="2021", firma_titular="A11", firma_alterno="10",   # noqa: E731
+                                       firma_desde=5000, contaron=contaron, monto=monto)
+bien([MB.segunda_de(_c(1200), m2.Estado("ajuste_visto_bueno")), MB.segunda_de(_c(9000), m2.Estado("ajuste_visto_bueno")),
+      MB.segunda_de(_c(1200, ["2021"]), m2.Estado("ajuste_visto_bueno")), MB.segunda_de(_c(9000, ["2021"]), m2.Estado("ajuste_segunda_firma"))]
+     == ["no", "tope", "conto", "conto"], "en el visto bueno: no, tope o conto, con la regla del motor; si el Encargado contó, eso primero")
+bien([MB.segunda_de(_c(9000), m2.Estado(x)) for x in ("abierto", "en_recuento", "justificacion", "ajuste_firmado", "en_investigacion")] == [""] * 5
+     and MB.segunda_de(_c(1200), m2.Estado("ajuste_segunda_firma")) == "",
+     "en los demás pasos, vacío; y en la segunda firma no se dice «no» (si el motor ya no la pide, la pantalla no adivina)")
+
 # ── 2. Contra la base, en una transacción que se deshace ─────────────────────
 ahora = dt.datetime.now()
 if cerca_de_la_vuelta():
@@ -312,6 +322,8 @@ try:
         bien(por["R12|BANCO-M2G"]["m2_puede"] == {"2021": ["recontar", "justificar", "ajustar"], "2": ["investigar"]}
              and por["R12|BANCO-M2G"]["m2_contaron"] == [] and g["puede"] == {"casos": 2, "acciones": 8} and "m2_puede" not in datos_g["casos"][0],
              "cada caso lleva quién puede qué y quién contó, sin montos (%r, %r)" % (por["R12|BANCO-M2G"].get("m2_puede"), g.get("puede")))
+        bien(all(c.get("m2_segunda") == "" for c in out["casos"]) and "m2_segunda" not in datos_g["casos"][0],
+             "y si el ajuste lleva segunda firma: vacío en los que no están en el visto bueno ni en la firma (pieza 4.4)")
         ids = {a["id"]: a for a in g["acciones"]}
         bien(ids.get("B11", {}).get("estado") == "aceptada" and ids.get("B12", {}).get("estado") == "rechazada" and ids["B12"]["motivo"],
              "las acciones vuelven con su estado y, la que no entra, con su porqué")

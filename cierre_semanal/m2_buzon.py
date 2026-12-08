@@ -359,11 +359,12 @@ def respuestas(cur, origen, ahora=None, dias=DIAS_RESPUESTA):
     return {"acciones": acciones, "casos": casos}
 
 
-def quien_puede(cur, origen, casos, ctx, posiciones=None):
+def quien_puede(cur, origen, casos, ctx, posiciones=None, segunda=None):
     """
     Bloque 4, pieza 4.2 (08/12/2026): {caso: ({usuario: [acciones]}, [quienes contaron])} de los casos que se publican, con
     las reglas del motor (m2.puede) y donde esta cada caso en M2 y en la escalera (posiciones: {caso: Posicion}; None si la
     escalera no corre). Sin montos. Quienes contaron va para «Pedir recuento»: a ellos no se les pide.
+    Pieza 4.4: si `segunda` es un dict, se llena con {caso: segunda_de(...)} (si el ajuste lleva segunda firma).
     """
     estados = {_txt(r[0]): m2.Estado(_txt(r[1]), r[2], None if r[3] is None else float(r[3]), r[4]) for r in cur.execute(
         "SELECT caso, estado, justifico, valor_congelado, recuento_a FROM m2.caso WHERE origen = ?", origen).fetchall()}
@@ -375,7 +376,28 @@ def quien_puede(cur, origen, casos, ctx, posiciones=None):
         x = ctx(k)
         esc = (posiciones or {}).get(k) if posiciones is not None else None
         out[k] = (m2.puede(x, estados.get(k) or m2.Estado(), esc), sorted(x.contaron))
+        if segunda is not None:
+            segunda[k] = segunda_de(x, estados.get(k) or m2.Estado())
     return out
+
+
+# ── Bloque 4, pieza 4.4 (08/12/2026): si el ajuste lleva segunda firma ──────
+
+SEGUNDA_PUBLICA = ("ajuste_visto_bueno", "ajuste_segunda_firma")
+
+
+def segunda_de(c, e):
+    """
+    Para la pantalla, sin montos: «no», «tope» (pasa del tope del almacen) o «conto» (el Encargado de Almacen conto la
+    linea), con la regla del motor (m2.necesita_segunda_firma). Solo en los casos que esperan el visto bueno o la segunda
+    firma; en los demas, vacio (la pantalla no adivina). Al nivel 3 el WMS le cambia el porque por «si»: el tope es dinero.
+    """
+    if e.estado not in SEGUNDA_PUBLICA:
+        return ""
+    lleva, _ = m2.necesita_segunda_firma(c)
+    if not lleva:
+        return "no" if e.estado == "ajuste_visto_bueno" else ""
+    return "conto" if c.encargado and c.encargado in c.contaron else "tope"
 
 
 # ── En cada vuelta del cierre (mando.py) ─────────────────────────────────────
@@ -406,6 +428,7 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     m2_marcado y m2_vencio (sin montos).
     Los botones (bloque 4, pieza 4.2, 08/12/2026): cada caso lleva m2_puede ({usuario: [acciones]}, de m2.puede) y
     m2_contaron (quienes contaron sus lineas); m2.puede cuenta cuantos casos tienen alguna accion. Sin montos.
+    Pieza 4.4 (08/12/2026): y m2_segunda (segunda_de: no · tope · conto, o vacio).
     Todo lo de una vuelta va en una sola transaccion: o queda entero o no queda. Si la conexion ya venia en una transaccion
     de quien llama (un banco), no se confirma aqui: si algo falla se vuelve al punto en que M2 empezo (SAVE TRANSACTION) y
     lo de quien llama queda como estaba. Nunca lanza: si M2 falla, el Centro de mando se publica igual (sin respuestas
@@ -416,7 +439,7 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     m = {"estado": buzon.get("estado", "sin_buzon"), "origen": _origen_de(buzon, tabla), "descartadas": buzon.get("descartadas", 0),
          "copias": buzon.get("copias", 0), "tomadas": 0, "aceptadas": 0, "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "escalera": {"estado": "sin_capa"},
          "puede": {"casos": 0, "acciones": 0}, "falla": ""}
-    posiciones, botones = {}, {}
+    posiciones, botones, segundas = {}, {}, {}
     out = dict(datos)
     con, antes, punto = None, None, False
     try:
@@ -461,7 +484,7 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
                 posiciones = e["casos"]
                 m["escalera"] = dict(ME.resumen(e), estado="ok", arranque=pe["fecha_arranque"].isoformat() if pe["fecha_arranque"] else "")
             m.update(respuestas(cur, m["origen"], ahora))
-            botones = quien_puede(cur, m["origen"], datos.get("casos") or [], ctx, posiciones if capa3 else None)
+            botones = quien_puede(cur, m["origen"], datos.get("casos") or [], ctx, posiciones if capa3 else None, segundas)
             m["puede"] = {"casos": sum(1 for x in botones.values() if x[0]), "acciones": sum(len(v) for x in botones.values() for v in x[0].values())}
             if antes:
                 con.commit()
@@ -476,13 +499,14 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
                 pass
         m.update(estado="falla", falla=str(e)[:200], tomadas=0, aceptadas=0, rechazadas=0, esperan=0, acciones=[], casos={},
                  escalera={"estado": "falla"}, puede={"casos": 0, "acciones": 0})
-        posiciones, botones = {}, {}
+        posiciones, botones, segundas = {}, {}, {}
     finally:
         if con is not None and antes:
             con.autocommit = True
     por_caso = m["casos"]
     out["casos"] = [dict(c, m2_estado=(por_caso.get(c["id"]) or {}).get("estado", ""), m2_texto=(por_caso.get(c["id"]) or {}).get("texto", ""),
                          m2_puede=(botones.get(c["id"]) or ({}, []))[0], m2_contaron=(botones.get(c["id"]) or ({}, []))[1],
+                         m2_segunda=segundas.get(c["id"], ""),
                          **(posiciones[c["id"]].publico() if c["id"] in posiciones else {}))
                     for c in datos.get("casos") or []]
     out["m2"] = m
