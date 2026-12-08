@@ -303,4 +303,22 @@ el scratchpad de esa sesión): el mismo CSS con el prefijo «#view-mando .gm», 
 #view-mando .gm .escalera span { color: var(--gris); font-size: 14px; }
 @media (max-width: 1100px) { #view-mando .gm .escalera { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) { #view-mando .gm .escalera { grid-template-columns: repeat(2, minmax(0, 1fr)); } #view-mando .gm .escalera b { font-size: 22px; } }
+/* M2, bloque 4 (08/12/2026): la comparación con el conteo anterior, en la ventana de los casos de conteo */
+#view-mando .gm .cmp .leida { font-size: 13px; color: var(--gris); margin: -6px 0 12px; }
+#view-mando .gm .cmp table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14.5px; border: 1px solid var(--borde2); border-radius: 10px; overflow: hidden; }
+#view-mando .gm .cmp td { padding: 9px 12px; border-top: 1px solid var(--borde2); }
+#view-mando .gm .cmp tr:first-child td { border-top: 0; }
+#view-mando .gm .cmp td:first-child { text-align: left; white-space: normal; }
+#view-mando .gm .cmp td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#view-mando .gm .cmp tr.deb td { background: #f7f8fa; font-weight: 600; }
+#view-mando .gm .cmp tr.dif td { color: var(--rojo-t); font-weight: 600; }
+#view-mando .gm .cmp tr.dif.cero td { color: var(--verde-t); }
+#view-mando .gm .cmp .gr { font-size: 13px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--gris2); margin: 16px 0 8px; }
+#view-mando .gm .cmp .doc { border: 1px solid var(--borde); border-radius: 9px; padding: 8px 11px; margin-bottom: 7px; display: flex; justify-content: space-between; gap: 10px; }
+#view-mando .gm .cmp .doc b { font-weight: 600; font-size: 14px; display: block; }
+#view-mando .gm .cmp .doc span { color: var(--gris); font-size: 13px; }
+#view-mando .gm .cmp .doc > b.num { white-space: nowrap; }
+#view-mando .gm .cmp .doc.marca { background: #fff8eb; border-color: #f2cf8e; }
+#view-mando .gm .cmp .concl { font-size: 14.5px; color: var(--tinta); margin: 10px 0 0; }
+#view-mando .gm .cmp .concl.gris { color: var(--gris); font-size: 14px; }
 </style>

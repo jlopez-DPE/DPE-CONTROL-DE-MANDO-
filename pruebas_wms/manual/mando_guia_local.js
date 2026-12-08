@@ -508,6 +508,118 @@ const MIRAR = `(function () {
       prueba('4.4: la consola de la página de la Directiva, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
     }
 
+    console.log('== La comparación con el conteo anterior (M2, bloque 4)');
+    // El archivo de verdad sin la comparación que traiga, y siete casos del día a día del 203 con una de mentira: una por
+    // cada conclusión (marca, cuadra, sin reflejo que cuadra, sin reflejo que no, nada), una sin conteo anterior y uno sin
+    // comparación. El 30 y el 40 «pueden» en esos siete y en ningún otro: «Te toca» deja solo esos.
+    const dc = JSON.parse(texto);
+    dc.casos.forEach((c) => { delete c.m2_cmp; c.m2_puede = {}; });
+    const c203 = dc.casos.filter((c) => c.edificio === '203' && !c.en_espera_de && !c.rezago);
+    const elegidos = c203.filter((c) => c.regla === 'R12').concat(c203.filter((c) => c.regla !== 'R12')).slice(0, 7);
+    const doc = (t, sub, q) => ({ texto: t, sub, q, anulada: false });
+    const cmp = (o) => Object.assign({ v: 1, umb: 'fardos', anterior: { fecha: '2026-09-01', cantidad: 10, kardex: 10 }, actual: { fecha: '2026-12-01', cantidad: 8, kardex: 11 },
+      entradas: 6, salidas: 5, que_entra: '1 compra', que_sale: '2 facturas', deberia: 11, dif_ventana: -3, sin_reflejo: 0, hoy_vs_sic: -3,
+      docs: [doc('Compra 701', '05-oct · almacén 203', 6), doc('Ventas: 2 facturas', '01-oct al 20-nov', -5)], mas_docs: 0, marca: null }, o);
+    const CMP = {
+      marca: cmp({ actual: { fecha: '2026-12-01', cantidad: 5, kardex: 11 }, dif_ventana: -6, hoy_vs_sic: -6, marca: 0, mas_docs: 3 }),
+      cuadra: cmp({ anterior: { fecha: '2026-09-01', cantidad: 10, kardex: 12 }, actual: { fecha: '2026-12-01', cantidad: 11, kardex: 13 }, dif_ventana: 0, sin_reflejo: -2, hoy_vs_sic: -2 }),
+      reflejo: cmp({ anterior: { fecha: '2026-09-01', cantidad: 10, kardex: 14 }, actual: { fecha: '2026-12-01', cantidad: 15, kardex: 15 }, dif_ventana: 4, sin_reflejo: -4, hoy_vs_sic: 0 }),
+      faltan: cmp({ anterior: { fecha: '2026-09-01', cantidad: 10, kardex: 14 }, actual: { fecha: '2026-12-01', cantidad: 12, kardex: 15 }, dif_ventana: 1, sin_reflejo: -4, hoy_vs_sic: -3 }),
+      nada: cmp({}),
+      sin: { v: 1, umb: 'cajas', actual: { fecha: '2026-12-02', cantidad: 4 }, sin_anterior: true },
+      ninguna: null,
+    };
+    const CONCL = {
+      marca: /«Compra 701» mueve casi lo mismo que la diferencia \(−6 fardos\): revisarlo antes de decidir\./,
+      cuadra: /El tramo cuadra: lo que hoy falta o sobra ya venía del conteo anterior\./,
+      reflejo: /El SIC nunca recogió el conteo del 1-sep: contaron 10 y el kárdex siguió en 14\. Esa parte \(−4\) no es de este tramo\. Contra el kárdex del 1-dic, cuadra\./,
+      faltan: /El SIC nunca recogió el conteo del 1-sep: contaron 10 y el kárdex siguió en 14\. Esa parte \(−4\) no es de este tramo\. Contra el kárdex del 1-dic faltan 3 fardos y nada en el tramo lo explica\./,
+      nada: /Nada en el tramo explica la diferencia\. Si no aparece, la causa la busca el Coordinador\./,
+      sin: /Este producto no tiene un conteo anterior validado en esta sucursal: no hay con qué comparar\. Contaron 4 cajas el 2-dic\./,
+    };
+    const tipos = Object.keys(CMP);
+    if (elegidos.length < 7) prueba('comparación: hay 7 casos del día a día en el 203 para probar', false, String(elegidos.length));
+    else {
+      elegidos.forEach((c, i) => { c.m2_puede = { 30: ['recontar', 'justificar', 'ajustar'], 40: ['recontar', 'justificar', 'ajustar'] }; if (CMP[tipos[i]]) c.m2_cmp = CMP[tipos[i]]; });
+      const sc = servidor(JSON.stringify(dc), datos.revision.hora_ms + 12 * MIN);
+      prueba('comparación: el cargador lo carga', sc.carga.ok === true, sc.carga.texto);
+      const SECCION = '(function () { var s = document.querySelector("#gm-velo .cmp"); return s ? { texto: s.innerText, marca: Array.prototype.map.call(s.querySelectorAll(".doc.marca"), function (d) { return d.innerText; }),' +
+        ' docs: s.querySelectorAll(".doc").length, cero: !!s.querySelector("tr.dif.cero"), filas: Array.prototype.map.call(s.querySelectorAll("tr"), function (t) { return t.cells[0].innerText; }) } : null; })()';
+      // Abre, una por una, las filas que deja «Te toca» y dice qué comparación trae cada ventana (por su conclusión).
+      const recorrer = async () => {
+        await clic('#mando-cuerpo [data-gm="filtro"][data-k="tetoca"]');
+        await espera(250);
+        const n = await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]").length'), vistas = {};
+        for (let i = 0; i < n; i++) {
+          await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]")[' + i + '].click()');
+          await espera(250);
+          const v = await mirar(), sec = await edge.evaluar(SECCION);
+          const k = sec ? (tipos.find((t) => CONCL[t] && CONCL[t].test(sec.texto)) || 'otra') : 'ninguna';
+          vistas[k] = { fila: i, v, sec, veces: ((vistas[k] || {}).veces || 0) + 1 };
+          await clic('#gm-velo .cerrar');
+          await espera(100);
+        }
+        return { n, vistas };
+      };
+      const abrirFila = async (i) => { await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]")[' + i + '].click()'); await espera(250); return mirar(); };
+      const [q3, q4] = [PERSONAS[1], PERSONAS[2]];
+
+      // Nivel 3: el Encargado del 203.
+      desde = edge.consola.length;
+      m = await abrir('n3_cmp', paginaDe(sc, q3, { tapar }), 1440, 900);
+      let R = await recorrer();
+      prueba('comparación: «Te toca» deja los 7 casos de la prueba', R.n === 7, String(R.n));
+      prueba('comparación: cada conclusión sale en su caso, una vez, y el caso sin comparación no trae la sección',
+        tipos.every((t) => R.vistas[t] && R.vistas[t].veces === 1) && !R.vistas.otra, JSON.stringify(Object.keys(R.vistas).map((k) => k + ':' + R.vistas[k].veces)));
+      const vm = R.vistas.marca;
+      if (vm) {
+        prueba('comparación: el título y «Leída del SIC en la revisión de las …»', /Comparación con el conteo anterior/.test(vm.sec.texto) &&
+          /Leída del SIC en la revisión de las \d{1,2}:\d{2} [ap]\. m\./.test(vm.sec.texto), vm.sec.texto.substring(0, 120));
+        prueba('comparación: la tabla, en su orden: anterior, entradas, salidas, debería, actual, diferencia', vm.sec.filas.length === 6 &&
+          /^Conteo anterior validado · 1-sep$/.test(vm.sec.filas[0]) && vm.sec.filas[1] === '+ Entradas (1 compra)' && vm.sec.filas[2] === '− Salidas (2 facturas)' &&
+          vm.sec.filas[3] === '= Debería haber' && /^Conteo actual · 1-dic$/.test(vm.sec.filas[4]) && vm.sec.filas[5] === 'Diferencia del tramo', JSON.stringify(vm.sec.filas));
+        prueba('comparación: los números de la tabla (10, +6, −5, 11, 5, −6 fardos)', /Conteo anterior validado · 1-sep\s+10\s+\+ Entradas \(1 compra\)\s+\+6\s+− Salidas \(2 facturas\)\s+−5\s+= Debería haber\s+11\s+Conteo actual · 1-dic\s+5\s+Diferencia del tramo\s+−6 fardos/.test(vm.sec.texto),
+          vm.sec.texto.replace(/\s+/g, ' ').substring(0, 300));
+        prueba('comparación: el documento que mueve casi lo mismo, resaltado; los demás no', vm.sec.docs === 2 && vm.sec.marca.length === 1 && /Compra 701/.test(vm.sec.marca[0]), JSON.stringify(vm.sec.marca));
+        prueba('comparación: «Y 3 documentos más en el kárdex de ese tramo.»', /Y 3 documentos más en el kárdex de ese tramo\./.test(vm.sec.texto));
+        prueba('comparación: va debajo de los datos del caso y arriba de «Qué puedes hacer»', vm.v.ventanaTexto.indexOf('Se detectó') < vm.v.ventanaTexto.indexOf('Comparación con el conteo anterior') &&
+          vm.v.ventanaTexto.indexOf('Comparación con el conteo anterior') < vm.v.ventanaTexto.indexOf('Qué puedes hacer'));
+      }
+      prueba('comparación: cuando cuadra, la diferencia del tramo sale en 0 y marcada como cero', !!R.vistas.cuadra && R.vistas.cuadra.sec.cero && /Diferencia del tramo\s+0 fardos/.test(R.vistas.cuadra.sec.texto));
+      prueba('comparación: sin conteo anterior, solo la frase, sin tabla', !!R.vistas.sin && R.vistas.sin.sec.filas.length === 0 && R.vistas.sin.sec.docs === 0);
+      prueba('comparación: ni un RD$ en ninguna ventana del nivel 3', Object.keys(R.vistas).every((k) => !DINERO.test(R.vistas[k].v.ventanaTexto)));
+      if (vm) {
+        await abrirFila(vm.fila);
+        await foto('m2_cmp_ventana', 1440);
+        await clic('#gm-velo .cerrar');
+        await espera(100);
+      }
+      prueba('comparación: la consola de la página del nivel 3, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+      // A 390 px la ventana con la comparación no se sale.
+      m = await abrir('n3_cmp_390', paginaDe(sc, q3, { tapar }), 390, 844, true);
+      R = await recorrer();
+      if (R.vistas.marca && R.vistas.faltan) {
+        await clic('#mando-cuerpo [data-gm="filtro"][data-k="tetoca"]');
+        await espera(250);
+        m = await abrirFila(R.vistas.faltan.fila);
+        prueba('comparación a 390 px: la ventana con la conclusión más larga no se desplaza de lado', m.ventana && m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
+        await clic('#gm-velo .cerrar');
+        await espera(100);
+        m = await abrirFila(R.vistas.marca.fila);
+        prueba('comparación a 390 px: la ventana con la tabla y los documentos tampoco', m.ventana && m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
+        await foto('m2_cmp_ventana_390', 390, true);
+        await clic('#gm-velo .cerrar');
+      } else prueba('comparación a 390 px: encuentra los casos', false, JSON.stringify(Object.keys(R.vistas)));
+
+      // Nivel 4: el Coordinador la ve igual (no solo quien da el visto bueno o firma), y la sección no lleva montos.
+      desde = edge.consola.length;
+      m = await abrir('n4_cmp', paginaDe(sc, q4, { tapar }), 1440, 900);
+      R = await recorrer();
+      prueba('comparación: el Coordinador la ve en los mismos casos', R.n === 7 && tipos.every((t) => R.vistas[t] && R.vistas[t].veces === 1), JSON.stringify(Object.keys(R.vistas)));
+      prueba('comparación: la del Coordinador tampoco lleva montos', !!R.vistas.marca && !DINERO.test(R.vistas.marca.sec.texto));
+      prueba('comparación: la consola de la página del Coordinador, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+    }
+
     console.log('== El Admin: Repartir como antes; las otras cuatro, nuevas');
     const admin = PERSONAS[0];
     desde = edge.consola.length; m = await abrir('admin', paginaDe(s, admin, { tapar }), 1440, 900);

@@ -1216,7 +1216,7 @@ test('«Repartir» enseña a quién le puso el cierre cada caso, y guarda con qu
   assert.strictEqual(w.cargar().nuevo, true);
   const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
   assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23, 28), f.slice(22, 28), f.slice(28)],
-    [['Dueno', 'Seguimiento', 'Codigo', 'M2Estado', 'M2Texto'], [true, '7', '2', '', '', ''], ['', '', '', '', false, false, '', '', '']],
+    [['Dueno', 'Seguimiento', 'Codigo', 'M2Estado', 'M2Texto'], [true, '7', '2', '', '', ''], ['', '', '', '', false, false, '', '', '', '']],
     'el dueño y el seguimiento van después de las 23 de siempre, como texto (y después el código corto y lo de M2, vacíos con un archivo del formato 2)');
   const r = w.portada('t1');
   assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 3, duenos: ['30', '7'] }, 'la celda dice quiénes son, por su número');
@@ -1746,7 +1746,7 @@ const CASOS_44 = CASOS_42.map((c) => Object.assign({}, c,
 test('4.4: la carga guarda si el ajuste lleva segunda firma, limpio y al final de WMS_Alertas; una hoja de antes se sigue leyendo', () => {
   const w = wms42(CASOS_44);
   const h = w.gas.hojas.get('WMS_Alertas'), cab = Array.from(h.v[0]);
-  assert.deepStrictEqual([cab.length, cab[36]], [37, 'M2Segunda'], 'una columna nueva, al final: la 150 lee 36');
+  assert.deepStrictEqual([cab.length, cab[36]], [38, 'M2Segunda'], 'una columna nueva después de las 36: la 150 lee 36 (la siguiente es la de la 151)');
   const fila = (id) => h.v.find((x) => x[0] === id);
   assert.deepStrictEqual(['a203-hoy', 'a203-venc', 'c202-venc', 'b101-dia'].map((id) => fila(id)[36]), ['tope', 'conto', 'no', ''],
     'solo no, tope o conto; lo demás queda vacío');
@@ -1770,5 +1770,60 @@ test('4.4: al nivel 3 le llega solo si lleva segunda firma; a los niveles 4 y 5,
       'el Coordinador ve por qué (' + (vez ? 'de la caché' : 'recién armada') + ')');
     assert.strictEqual(k['c202-venc'].seguimiento, '40', 'y quién da seguimiento: el grupo «Seguimiento de Logística y Facturación»');
     assert.strictEqual(porId(w.guia('t50'))['c202-venc'].m2_segunda, 'no', 'la Sucursal también');
+  }
+});
+
+// ── M2, bloque 4 (08/12/2026): la comparación con el conteo anterior ───────────────────────────────────────────────────
+// La arma el cierre (cierre_semanal/m2_comparar.py) y la publica en cada caso de conteo (m2_cmp). El WMS la guarda en una
+// columna más de WMS_Alertas, limpia campo por campo, y la manda en la guía a quien vea el caso. Solo cantidades.
+const CMP_BIEN = {
+  v: 1, umb: 'fardos', anterior: { fecha: '2026-09-01', cantidad: 10, kardex: 10 }, actual: { fecha: '2026-12-01', cantidad: 5, kardex: 5 },
+  entradas: 6, salidas: 5, que_entra: '1 compra', que_sale: '2 facturas', deberia: 11, dif_ventana: -6, sin_reflejo: 0, hoy_vs_sic: 0,
+  docs: [{ texto: 'Compra 777', sub: '05-10 · almacén 203', q: 6, anulada: false }, { texto: 'Ventas: 2 facturas', sub: '01-10 al 01-11 · 1 anulada', q: -5, anulada: true }],
+  mas_docs: 0, marca: 0,
+};
+const CMP_SIN = { v: 1, umb: 'cajas', actual: { fecha: '2026-12-02', cantidad: 4 }, sin_anterior: true };
+const muchos = Array.from({ length: 7 }, (_, i) => ({ texto: 'Traslado que sale ' + i, sub: '0' + (i + 1) + '-11 · almacén 101', q: -0.5 }));
+const plano = (x) => (x === null || x === undefined ? x : JSON.parse(JSON.stringify(x)));
+const CASOS_CMP = CASOS_42.map((c) => Object.assign({}, c,
+  c.id === 'a203-hoy' ? { m2_cmp: Object.assign({ costo: 123.45, monto: 9000 }, CMP_BIEN) } : {},
+  c.id === 'a203-venc' ? { m2_cmp: CMP_SIN } : {},
+  c.id === 'c202-venc' ? { m2_cmp: Object.assign({}, CMP_BIEN, { v: 2 }) } : {},
+  c.id === 'b101-dia' ? { m2_cmp: Object.assign({}, CMP_BIEN, { docs: muchos, marca: 6, mas_docs: 'muchos' }) } : {}));
+
+test('comparación: la carga la guarda limpia, al final de WMS_Alertas; sin la forma esperada no se guarda; una hoja de antes se sigue leyendo', () => {
+  const w = wms42(CASOS_CMP);
+  const h = w.gas.hojas.get('WMS_Alertas'), cab = Array.from(h.v[0]);
+  assert.deepStrictEqual([cab.length, cab[36], cab[37]], [38, 'M2Segunda', 'M2Cmp'], 'una columna nueva, al final: la 151 lee 37');
+  const fila = (id) => h.v.find((x) => x[0] === id);
+  assert.deepStrictEqual(JSON.parse(String(fila('a203-hoy')[37]).replace(/^'/, '')), CMP_BIEN, 'como la publicó el cierre, sin lo que huele a dinero');
+  assert.strictEqual(fila('c202-venc')[37], '', 'otra versión del formato: no se guarda');
+  const leidos = Object.fromEntries(Array.from(w.gas.ctx._mandoLeerCasos_()).map((c) => [c.id, plano(c.m2_cmp)]));
+  assert.deepStrictEqual(leidos['a203-hoy'], CMP_BIEN);
+  assert.deepStrictEqual(leidos['a203-venc'], CMP_SIN, 'el producto sin conteo anterior lo dice así');
+  assert.strictEqual(leidos['c202-venc'], null);
+  const b = leidos['b101-dia'];
+  assert.deepStrictEqual([b.docs.length, b.marca, b.mas_docs, b.docs[4].texto], [5, null, 0, 'Traslado que sale 4'],
+    'hasta 5 documentos; una marca que no está entre ellos no se pinta; «muchos» no es un número');
+  const L = (x) => plano(w.gas.ctx._mandoCmpLimpia_(x));
+  assert.strictEqual(L(Object.assign({}, CMP_BIEN, { entradas: 'seis' })), null, 'sin un número que hace falta, no hay comparación');
+  assert.strictEqual(L(Object.assign({}, CMP_BIEN, { anterior: { fecha: '01/09/2026', cantidad: 10, kardex: 10 } })), null, 'la fecha va como la escribe el cierre');
+  assert.strictEqual(L(Object.assign({}, CMP_SIN, { actual: { fecha: '2026-12-02' } })), null, 'sin lo contado, nada');
+  assert.deepStrictEqual(L(Object.assign({}, CMP_BIEN, { docs: [{ texto: '<b>x</b>'.repeat(30), q: 'n' }] })).docs[0], { texto: '<b>x</b>'.repeat(30).substring(0, 80), sub: '', q: 0, anulada: false },
+    'cada texto, cortado; la página lo escapa al pintarlo');
+  h.v.forEach((r) => { r.length = 37; });
+  h.maxCols = 37;
+  assert.ok(Array.from(w.gas.ctx._mandoLeerCasos_()).every((c) => c.m2_cmp === null), 'la hoja que dejó la 150: sin el dato, null');
+});
+
+test('comparación: la guía la lleva a todos los niveles, también al 3 (solo cantidades), y desde la caché', () => {
+  const w = wms42(CASOS_CMP);
+  for (let vez = 0; vez < 2; vez++) {
+    const e = w.guia('t30');
+    assert.deepStrictEqual(plano(porId(e)['a203-hoy'].m2_cmp), CMP_BIEN, 'el Encargado la ve (' + (vez ? 'de la caché' : 'recién armada') + ')');
+    assert.deepStrictEqual(plano(porId(e)['a203-venc'].m2_cmp), CMP_SIN);
+    sinDinero(e, 'la guía del nivel 3 con la comparación');
+    assert.deepStrictEqual(plano(porId(w.guia('t40'))['a203-hoy'].m2_cmp), CMP_BIEN, 'el Coordinador');
+    assert.strictEqual(porId(w.guia('t40'))['c202-venc'].m2_cmp, null, 'sin comparación: null');
   }
 });

@@ -559,6 +559,41 @@ function detalleDe(k, d) {
 const p = ACC[k].pide;
 return p === 'persona' ? 'al usuario ' + d.persona : p === 'causa' ? causaTxt(d) : p === 'motivo' ? String(d.motivo || '').trim() : p === 'documento' ? 'documento ' + d.documento : '';
 }
+/* La comparación con el conteo anterior (M2, bloque 4, 08/12/2026). La arma el cierre en cada revisión
+   (cierre_semanal/m2_comparar.py) y aquí solo se dibuja, en todo caso de conteo que la traiga. Solo cantidades: la ve
+   también el nivel 3. */
+function cantidad(x) { x = Number(x) || 0; return (x < 0 ? '−' : '') + n0dec(x); }
+function firmado(x) { x = Math.round((Number(x) || 0) * 1000) / 1000; return (x > 0 ? '+' : x < 0 ? '−' : '') + n0dec(x); }
+function conclusionCmp(m) {
+const dv = m.dif_ventana, u = esc(m.umb), tol = (x) => Math.max(0.5, 0.02 * Math.abs(Number(x) || 0));
+if (m.marca !== null && m.marca !== undefined && m.docs[m.marca]) return '«' + esc(m.docs[m.marca].texto) + '» mueve casi lo mismo que la diferencia (' + firmado(dv) + ' ' + u + '): revisarlo antes de decidir.';
+if (Math.abs(dv) < 0.005) return 'El tramo cuadra: lo que hoy falta o sobra ya venía del conteo anterior.';
+if (Math.abs(m.sin_reflejo) > tol(m.anterior.kardex)) {
+return 'El SIC nunca recogió el conteo del ' + diaMes(m.anterior.fecha) + ': contaron ' + cantidad(m.anterior.cantidad) + ' y el kárdex siguió en ' + cantidad(m.anterior.kardex) +
+'. Esa parte (' + firmado(m.sin_reflejo) + ') no es de este tramo. ' + (Math.abs(m.hoy_vs_sic) <= tol(m.actual.kardex) ? 'Contra el kárdex del ' + diaMes(m.actual.fecha) + ', cuadra.' :
+'Contra el kárdex del ' + diaMes(m.actual.fecha) + ' ' + (m.hoy_vs_sic < 0 ? 'faltan ' : 'sobran ') + n0dec(m.hoy_vs_sic) + ' ' + u + ' y nada en el tramo lo explica.');
+}
+return 'Nada en el tramo explica la diferencia. Si no aparece, la causa la busca el Coordinador.';
+}
+function comparacion(c) {
+const m = c.m2_cmp;
+if (!m || !m.actual) return '';
+let h = '<section class="caja cmp"><h3>Comparación con el conteo anterior</h3><div class="leida">Leída del SIC en la revisión de las ' + hora12(D.revision && D.revision.hora) + '</div>';
+if (m.sin_anterior) return h + '<p class="concl gris">Este producto no tiene un conteo anterior validado en esta sucursal: no hay con qué comparar. Contaron ' + cantidad(m.actual.cantidad) + ' ' + esc(m.umb) + ' el ' + diaMes(m.actual.fecha) + '.</p></section>';
+const dv = m.dif_ventana;
+h += '<table>' +
+'<tr><td>Conteo anterior validado · ' + diaMes(m.anterior.fecha) + '</td><td>' + cantidad(m.anterior.cantidad) + '</td></tr>' +
+'<tr><td>+ Entradas' + (m.que_entra ? ' (' + esc(m.que_entra) + ')' : '') + '</td><td>' + firmado(m.entradas) + '</td></tr>' +
+'<tr><td>− Salidas' + (m.que_sale ? ' (' + esc(m.que_sale) + ')' : '') + '</td><td>' + firmado(-m.salidas) + '</td></tr>' +
+'<tr class="deb"><td>= Debería haber</td><td>' + cantidad(m.deberia) + '</td></tr>' +
+'<tr><td>Conteo actual · ' + diaMes(m.actual.fecha) + '</td><td>' + cantidad(m.actual.cantidad) + '</td></tr>' +
+'<tr class="dif' + (Math.abs(dv) < 0.005 ? ' cero' : '') + '"><td>Diferencia del tramo</td><td>' + firmado(dv) + ' ' + esc(m.umb) + '</td></tr></table>';
+if (m.docs && m.docs.length) {
+h += '<div class="gr">Documentos del tramo</div>' + m.docs.map((d, i) => '<div class="doc' + (i === m.marca ? ' marca' : '') + '"><div><b>' + esc(d.texto) + '</b><span>' + esc(d.sub) + '</span></div><b class="num">' + firmado(d.q) + '</b></div>').join('') +
+(m.mas_docs ? '<p class="concl gris">Y ' + plural(m.mas_docs, 'documento más', 'documentos más') + ' en el kárdex de ese tramo.</p>' : '');
+}
+return h + '<p class="concl">' + conclusionCmp(m) + '</p></section>';
+}
 function ventanaCaso(c) {
 if (!c) return;
 const v0 = document.querySelector('#gm-velo .ventana'), arriba = v0 && CASO && CASO.id === c.id ? v0.scrollTop : 0;
@@ -578,6 +613,7 @@ const dl = [['Paso', esc(c.m2_texto || 'Abierto') + subio], ['Lo tiene', quien(c
 .concat(n.montos ? [['Monto', montoCaso(c)]] : [])
 .concat([['Documento', esc(c.ref) || '—'], ['Dueño', quien(c.dueno) + (c.area ? ' · ' + esc(c.area) : '')], ['Se detectó', diaMes(c.detectado) + ' a las ' + hora24(c.detectado)]]);
 h += '<section class="caja"><dl>' + dl.map((x) => '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>').join('') + '</dl></section>';
+h += comparacion(c);
 if (acc.length) {
 const pri = acc[0] === 'tomar' ? 'devolver_plazo' : acc[0];
 h += '<section class="caja"><h3>Qué puedes hacer</h3><div class="botones">' + acc.map((k) => '<button type="button" class="' + (k === pri || k === acc[0] ? 'pri' : '') + (ACCION && ACCION.k === k ? ' on' : '') + '" data-gm="acc" data-k="' + k + '">' + ACC[k].boton + '</button>').join('') + '</div>' +

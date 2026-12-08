@@ -103,12 +103,16 @@ var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'Almace
   'M2Paso', 'M2Nivel', 'M2Tiene', 'M2Vence', 'M2Marcado', 'M2Vencio', 'M2Puede', 'M2Contaron',
   // M2, pieza 4.4 (08/12/2026): si el ajuste lleva segunda firma (no · tope · conto), como lo publica el cierre en los
   // casos de ajuste. Al final: la 150 lee 36. Sin montos.
-  'M2Segunda'];
+  'M2Segunda',
+  // M2, bloque 4 (08/12/2026): la comparación con el conteo anterior de los casos de conteo, como la arma el cierre (JSON,
+  // solo cantidades). Al final: la 151 lee 37.
+  'M2Cmp'];
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
 // lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
-var MANDO_CACHE_SAL = 'p9';        // p9 (08/12/2026, M2 pieza 4.4: el seguimiento y la segunda firma en la guía)
+var MANDO_CACHE_SAL = 'q1';        // q1 (08/12/2026, M2 bloque 4: la comparación con el conteo anterior en la guía)
+// p9 (08/12/2026, M2 pieza 4.4: el seguimiento y la segunda firma en la guía)
 // p8 (08/12/2026, M2 pieza 4.3: el almacén de cada caso en la guía; p7, pieza 4.2: el dueño, el paso y quién puede qué)
 // p6 (04/12/2026, la 146: los ajustes en la guía); p5: las cuatro portadas con el molde de la guía (mandoGuia) también se guardan aquí, en trozos
 // p4 (03/12/2026): arriba, solo el día a día; el rezago de la Sucursal también lleva su dinero
@@ -253,7 +257,8 @@ function _mandoFilaDeCaso_(c) {
     c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento), _mandoT_(String(c.codigo || '').substring(0, 16)),
     _mandoT_(c.m2_estado), _mandoT_(c.m2_texto),
     _mandoT_(c.m2_paso), _mandoN_(c.m2_nivel), _mandoT_(c.m2_tiene), _mandoT_(c.m2_vence), c.m2_marcado === true, c.m2_vencio === true,
-    _mandoT_(_mandoPuedeTexto_(c.m2_puede)), _mandoT_(_mandoGenteLimpia_(c.m2_contaron).join(',')), _mandoSegundaLimpia_(c.m2_segunda)];
+    _mandoT_(_mandoPuedeTexto_(c.m2_puede)), _mandoT_(_mandoGenteLimpia_(c.m2_contaron).join(',')), _mandoSegundaLimpia_(c.m2_segunda),
+    _mandoT_(_mandoCmpTexto_(c.m2_cmp))];
 }
 
 function _mandoCasoDeFila_(r) {
@@ -265,7 +270,7 @@ function _mandoCasoDeFila_(r) {
     m2_estado: _mandoTxt_(r[26]), m2_texto: _mandoTxt_(r[27]),
     m2_paso: _mandoTxt_(r[28]), m2_nivel: _mandoNum_(r[29]) || 0, m2_tiene: _mandoTxt_(r[30]), m2_vence: _mandoTxt_(r[31]), m2_marcado: _mandoSi_(r[32]),
     m2_vencio: _mandoSi_(r[33]), m2_puede: _mandoPuedeDe_(r[34]), m2_contaron: _mandoGenteLimpia_(_mandoTxt_(r[35]).split(',')),
-    m2_segunda: _mandoSegundaLimpia_(r[36]) };
+    m2_segunda: _mandoSegundaLimpia_(r[36]), m2_cmp: _mandoCmpDe_(r[37]) };
 }
 
 /**
@@ -278,6 +283,51 @@ function _mandoSegundaLimpia_(v) {
   var s = _mandoTxt_(v).toLowerCase();
   return MANDO_SEGUNDA.indexOf(s) >= 0 ? s : '';
 }
+/**
+ * M2, bloque 4 (08/12/2026): la comparación con el conteo anterior de un caso de conteo, como la arma el cierre
+ * (cierre_semanal/m2_comparar.py): el conteo anterior, entradas, salidas, lo que debería haber, el conteo actual, hasta 5
+ * documentos del tramo y cuál mueve casi lo mismo que la diferencia. Solo cantidades, fechas y números de documento: la
+ * pantalla no calcula nada. Se limpia campo por campo; si no tiene la forma esperada, null (y la ventana no la enseña).
+ */
+var MANDO_CMP_LARGO = 4000;
+var MANDO_CMP_DOCS = 5;
+function _mandoCmpLimpia_(c) {
+  if (!c || typeof c !== 'object' || c.v !== 1) return null;
+  var n = function (x) { var v = _mandoNum_(x); return v === null ? null : Math.round(v * 100) / 100; };
+  var t = function (x, largo) { return _mandoTxt_(x).substring(0, largo || 80); };
+  var f = function (x) { var s = _mandoTxt_(x); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; };
+  var act = c.actual || {}, ant = c.anterior || {};
+  var o = { v: 1, umb: t(c.umb, 20), actual: { fecha: f(act.fecha), cantidad: n(act.cantidad) } };
+  if (!o.actual.fecha || o.actual.cantidad === null) return null;
+  if (c.sin_anterior === true) { o.sin_anterior = true; return o; }
+  o.anterior = { fecha: f(ant.fecha), cantidad: n(ant.cantidad), kardex: n(ant.kardex) };
+  o.actual.kardex = n(act.kardex);
+  ['entradas', 'salidas', 'deberia', 'dif_ventana', 'sin_reflejo', 'hoy_vs_sic'].forEach(function (k) { o[k] = n(c[k]); });
+  var faltan = [o.anterior.cantidad, o.anterior.kardex, o.actual.kardex, o.entradas, o.salidas, o.deberia, o.dif_ventana, o.sin_reflejo, o.hoy_vs_sic];
+  if (!o.anterior.fecha || faltan.some(function (x) { return x === null; })) return null;
+  o.que_entra = t(c.que_entra, 120);
+  o.que_sale = t(c.que_sale, 120);
+  o.docs = (Array.isArray(c.docs) ? c.docs : []).slice(0, MANDO_CMP_DOCS).map(function (d) {
+    d = (d && typeof d === 'object') ? d : {};
+    return { texto: t(d.texto), sub: t(d.sub), q: n(d.q) || 0, anulada: d.anulada === true };
+  });
+  o.mas_docs = Math.max(0, Math.round(_mandoNum_(c.mas_docs) || 0));
+  var m = _mandoNum_(c.marca);
+  o.marca = (m !== null && m === Math.floor(m) && m >= 0 && m < o.docs.length) ? m : null;
+  return o;
+}
+function _mandoCmpTexto_(c) {
+  var o = _mandoCmpLimpia_(c);
+  if (!o) return '';
+  var s = JSON.stringify(o);
+  return s.length <= MANDO_CMP_LARGO ? s : '';
+}
+function _mandoCmpDe_(celda) {
+  var s = _mandoTxt_(celda);
+  if (!s) return null;
+  try { return _mandoCmpLimpia_(JSON.parse(s)); } catch (e) { return null; }
+}
+
 function _mandoSegundaSinPorque_(g) {
   ((g && Array.isArray(g.casos)) ? g.casos : []).forEach(function (c) { if (c.m2_segunda === 'tope' || c.m2_segunda === 'conto') c.m2_segunda = 'si'; });
   return g;
@@ -943,7 +993,9 @@ var MANDO_GUIA_CAMPOS = ['id', 'codigo', 'regla', 'tipo', 'que', 'edificio', 'al
   // armada pero NUNCA salen así: mandoGuia los cambia por lo de quien abre (_mandoGuiaDePersona_).
   'dueno', 'm2_estado', 'm2_texto', 'm2_paso', 'm2_nivel', 'm2_tiene', 'm2_vence', 'm2_marcado', 'm2_vencio', 'm2_puede', 'm2_contaron',
   // M2, pieza 4.4 (08/12/2026): quién da seguimiento (el grupo del Coordinador) y si el ajuste lleva segunda firma.
-  'seguimiento', 'm2_segunda'];
+  'seguimiento', 'm2_segunda',
+  // M2, bloque 4 (08/12/2026): la comparación con el conteo anterior (solo cantidades: la ve también el nivel 3).
+  'm2_cmp'];
 var MANDO_GUIA_PORTADAS = ['encargado', 'coordinador', 'sucursal', 'directiva'];
 var MANDO_TROZO_CACHE = 90000;    // la caché guarda hasta 100 KB por llave: lo grande va en trozos
 
