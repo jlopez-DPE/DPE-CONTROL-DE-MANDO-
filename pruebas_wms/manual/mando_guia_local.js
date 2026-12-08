@@ -253,7 +253,7 @@ const MIRAR = `(function () {
       hb.v[1][6] = 'rechazada'; hb.v[1][7] = 'El caso ya no está en ese paso.'; hb.v[1][8] = '2026-12-08 10:43';
       const n3 = PERSONAS[1], quien = PERSONAS[4];
       desde = edge.consola.length;
-      m = await abrir('n3_botones', paginaDe(s43, n3, {}), 1440, 900);
+      m = await abrir('n3_botones', paginaDe(s43, n3, { tapar }), 1440, 900);
       const valor = (sel, v, ev) => edge.evaluar('(function () { var x = document.querySelector(' + JSON.stringify(sel) + '); if (!x) return false; x.value = ' + JSON.stringify(v) +
         '; x.dispatchEvent(new Event(' + JSON.stringify(ev) + ', { bubbles: true })); return true; })()');
       const opciones = (sel) => edge.evaluar('Array.prototype.map.call(document.querySelectorAll(' + JSON.stringify(sel + ' option') + '), function (o) { return o.value; })');
@@ -283,6 +283,7 @@ const MIRAR = `(function () {
         prueba('4.3: la ventana dice «Dónde va» y «Qué puedes hacer» con los tres botones del dueño', /Dónde va/.test(m.ventanaTexto) && /Qué puedes hacer/.test(m.ventanaTexto) &&
           ['Pedir recuento', 'Justificar', 'Pedir el ajuste'].every((b) => m.botones.indexOf(b) >= 0) && !m.botones.some((b) => /Firmar|Aprobar|Investigar|Tomarlo/.test(b)), m.botones.join(','));
         prueba('4.3: la ventana del nivel 3, sin un RD$', !DINERO.test(m.ventanaTexto));
+        await foto('m2_43_ventana', 1440);
         // Justificar: sin causa no sigue; «Otra» pide texto; la confirmación es de una línea; al mandar, «Enviado».
         await clic('#gm-velo [data-gm="acc"][data-k="justificar"]');
         m = await ventana();
@@ -300,6 +301,7 @@ const MIRAR = `(function () {
         await valor('#gm-velo textarea[data-dato="texto"]', 'Se mojó en el techo del almacén', 'input');
         await clic('#gm-velo [data-gm="paso"][data-k="seguir"]');
         m = await ventana();
+        await foto('m2_43_confirmar', 1440);
         prueba('4.3: la confirmación de una línea', /¿Mandar la justificación «Otra: Se mojó en el techo del almacén» al Coordinador\?/.test(m.ventanaTexto) && m.botones.indexOf('Sí, mandar') >= 0);
         await clic('#gm-velo [data-gm="paso"][data-k="mandar"]');
         await espera(400);
@@ -344,7 +346,7 @@ const MIRAR = `(function () {
       prueba('4.3: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
       // Si la puerta lo rechaza, el cuadro lo dice y no queda «Enviado».
       const s43b = servidor(JSON.stringify(d43), datos.revision.hora_ms + 12 * MIN);       // sin nada mandado todavía
-      m = await abrir('n3_botones_no', paginaDe(s43b, n3, { accionFalla: 'Eso no te toca en este caso ahora.' }), 1440, 900);
+      m = await abrir('n3_botones_no', paginaDe(s43b, n3, { tapar, accionFalla: 'Eso no te toca en este caso ahora.' }), 1440, 900);
       await clic('#mando-cuerpo [data-gm="caso"]');
       await ventana();
       if (await clic('#gm-velo [data-gm="acc"][data-k="ajustar"]')) {
@@ -355,7 +357,7 @@ const MIRAR = `(function () {
         prueba('4.3: si la puerta no lo deja, el cuadro dice por qué y el caso no queda «Enviado»', /Eso no te toca en este caso ahora\./.test(m.ventanaTexto) && !/Enviado · se confirma/.test(m.ventanaTexto), m.ventanaTexto.substring(0, 160));
       } else prueba('4.3: el primer caso trae «Pedir el ajuste»', false);
       // A 390 px el cuadro no se sale.
-      m = await abrir('n3_botones_390', paginaDe(s43b, n3, {}), 390, 844, true);
+      m = await abrir('n3_botones_390', paginaDe(s43b, n3, { tapar }), 390, 844, true);
       await clic('#mando-cuerpo [data-gm="caso"]');
       await ventana();
       await clic('#gm-velo [data-gm="acc"][data-k="justificar"]');
