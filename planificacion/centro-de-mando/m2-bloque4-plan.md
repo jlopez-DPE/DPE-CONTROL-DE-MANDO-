@@ -316,3 +316,15 @@ de conteo. Con 4.6, «Cerrar con ajuste» podría pedir esta misma lista. No est
 **Visto bueno de quien opera, tal cual: martes 08/12/2026, 8:51 a. m.** Lo revisó en el PDF «Centro de mando - botones
 para revisar (07-12-2026).pdf» (7 páginas, se queda en la PC). Quedan aprobados también los cuatro puntos nuevos de
 arriba: 4.3 y 4.4 se programan como está la maqueta.
+
+## Decidido por quien opera el 08/12/2026, 11:00 a. m.
+
+1. **La 149 (09/12) lleva 4.1, el arreglo del buzón y 4.2 juntas** (opción b). 4.2 no cambia nada a la vista y la
+   autoprueba M la revisa; así se gana un día. Si sale mal, la vuelta atrás a la 148 ya está escrita.
+2. **La puerta de 4.3** (la dirección, 07/12: «La puerta del WMS rechaza lo que no puede ser»): rechaza a todos lo que
+   no está entre sus acciones publicadas, **salvo PRB1 a PRB3 y solo en el clon** (opción a). Esas tres cuentas pasan
+   al cierre, que las rechaza: así la autoprueba M sigue probando el camino entero del buzón (fue la que encontró el
+   buzón partido el 08/12). En el original el archivo de la autoprueba no existe y la excepción no corre nunca.
+
+**Cómo se ordena el trabajo:** 4.3 se programa en una rama local aparte (`m2-botones`) para que la 149 suba solo lo
+elegido. Se junta con `login-wms` después de publicar la 149.
