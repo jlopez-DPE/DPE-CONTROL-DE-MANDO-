@@ -24,7 +24,8 @@ LOS PLAZOS (dias habiles; un dia habil son sus 24 horas, como en el resto del Ce
     la firma que vence      pasa al alterno con 2 mas; si tampoco, se queda marcada
     la investigacion        3
     la tanda del rezago     20 desde la fecha de arranque de esa capa; sin fecha, el rezago no sube
-    lo que espera politica  no corre
+    lo que espera politica  no corre; con la decision «b», 7 desde la decision, como un caso nuevo (pieza 4.5); con
+                            «c», el caso termina (aceptado por politica)
 
     Lo que vence en el ultimo escalon se queda con quien lo tiene, MARCADO: la Directiva se entera (lo avisa M3).
 
@@ -228,7 +229,12 @@ def posicion(c, inicio, historia, ahora, habil, p, rezago=False, en_espera=False
         return Posicion("sin_dueno")
     arranque = p.get("fecha_arranque")
     presupuesto = p["dias_dueno"] * H
-    if arranque:
+    politica = next((h[0] for h in historia if h[1] == m2.ACCION_POLITICA), None)
+    if politica is not None:
+        # Pieza 4.5 (quien opera, 08/12/2026, respuesta 2a): salio de la espera por una decision «b»: 7 dias habiles desde
+        # la decision, como un caso nuevo. No entra a la tanda aunque se haya detectado antes de la fecha de arranque.
+        inicio = max(inicio, politica)
+    elif arranque:
         if detectado.date() < arranque:          # la tanda del rezago: 20 dias desde el arranque de esta capa
             inicio, presupuesto = max(inicio, dt.datetime.combine(arranque, dt.time())), p["dias_tanda"] * H
     elif rezago:

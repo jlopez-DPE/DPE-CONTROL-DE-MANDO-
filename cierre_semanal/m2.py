@@ -17,6 +17,7 @@ LOS ESTADOS DE UN CASO EN M2 (aparte del estado del hallazgo, que sigue siendo d
     ajuste_firmado        tiene sus firmas: espera «Ajustado en el SIC» con el numero del documento
     en_investigacion      el Coordinador lo esta investigando
     justificado · ajustado    terminados por M2 (el hallazgo lo cierra la revision cuando ya no se cumple)
+    aceptado              terminado por una decision de politica «c» (pieza 4.5): el monto queda guardado para la Directiva
 
 LAS ACCIONES Y QUIEN LAS HACE
 
@@ -33,14 +34,16 @@ LAS ACCIONES Y QUIEN LAS HACE
     perdida_confirmada  el Coordinador · pasa a ajuste, con sus firmas
     tomar               el nivel 5, cuando el caso le llego por la escalera: se queda como dueño (bloque 3)
     devolver_plazo      quien tiene el caso despues de subir · con motivo · vuelve al dueño con plazo nuevo (bloque 3)
+    politica            el usuario 1 (en el clon, tambien PRB1 a PRB3) · sobre un grupo que espera politica · b o c, con
+                        su texto (pieza 4.5: decidir_politica, al final)
 
 LA ESCALERA (bloque 3, m2_escalera.py) le dice al motor, en el momento de cada accion, quien mas puede moverlo: quien lo
 tiene despues de subir (lo del dueño), y el alterno de la firma o del registro cuando su plazo ya le paso al titular.
 """
 
 ESTADOS = ("abierto", "en_recuento", "justificacion", "ajuste_visto_bueno", "ajuste_segunda_firma", "ajuste_firmado",
-           "en_investigacion", "justificado", "ajustado")
-TERMINADOS = ("justificado", "ajustado")
+           "en_investigacion", "justificado", "ajustado", "aceptado")
+TERMINADOS = ("justificado", "ajustado", "aceptado")     # aceptado: por una decision de politica «c» (pieza 4.5)
 ACCIONES = ("recontar", "justificar", "aprobar", "ajustar", "visto_bueno", "firmar", "devolver", "ajustado_sic",
             "investigar", "causa_encontrada", "perdida_confirmada", "tomar", "devolver_plazo")
 ADMINS = ("1", "2")              # los usuarios 1 y 2 son los Admin (encargo, seccion 2)
@@ -50,7 +53,7 @@ TEXTO_ESTADO = {
     "abierto": "Abierto", "en_recuento": "En recuento", "justificacion": "Justificación por aprobar",
     "ajuste_visto_bueno": "Ajuste: espera el visto bueno", "ajuste_segunda_firma": "Ajuste: espera la segunda firma",
     "ajuste_firmado": "Ajuste firmado: falta registrarlo en el SIC", "en_investigacion": "En investigación",
-    "justificado": "Justificado", "ajustado": "Ajustado en el SIC",
+    "justificado": "Justificado", "ajustado": "Ajustado en el SIC", "aceptado": "Aceptado por política",
 }
 
 
@@ -338,6 +341,51 @@ def puede(c, e, esc=None):
     return out
 
 
+# ── La decision de politica (bloque 4, pieza 4.5, 08/12/2026) ────────────────
+#
+# Lo que espera politica es un grupo: los casos que aparta una misma excepcion (ctl.excepcion). Direccion, 03/12/2026: la
+# decision la registra el usuario 1, sobre el grupo entero, con su texto, eligiendo b o c. Quien opera, 08/12/2026: «b» da
+# 7 dias habiles desde la decision, como un caso nuevo (respuesta 2a); en el clon, PRB1 a PRB3 tambien pueden registrarla,
+# como en la puerta de 4.3 (respuesta 3b).
+#     b   cada caso sale de la espera y va al dueño de su area y almacen, con 7 dias desde la decision
+#     c   cada caso termina en M2 como «aceptado por politica»; su monto queda guardado para el resumen de la Directiva
+
+ACCION_POLITICA = "politica"     # la accion del buzon; no esta en ACCIONES: no es sobre un caso, sino sobre un grupo
+QUIEN_DECIDE_POLITICA = "1"
+PRUEBAS = ("PRB1", "PRB2", "PRB3")   # solo en la capa de prueba (el clon)
+OPCIONES_POLITICA = {"b": "abierto", "c": "aceptado"}      # la opcion y el estado en que deja cada caso
+TEXTO_POLITICA_MIN = 10
+PREFIJO_GRUPO = "politica|"      # el «caso» de la accion: politica|<numero de la excepcion>
+
+
+def grupo_de_accion(caso):
+    """El numero del grupo de una accion de politica («politica|7» → «7»), o «» si no es de ese formato."""
+    t = _txt(caso)
+    g = t[len(PREFIJO_GRUPO):] if t.lower().startswith(PREFIJO_GRUPO) else ""
+    return g if g.isdigit() else ""
+
+
+def decidir_politica(usuario, datos, origen, esperan):
+    """
+    Decide una decision de politica. usuario: quien la registro (numero del WMS); datos: {opcion, texto}; origen: la capa
+    («prueba» u «original»); esperan: los casos del grupo que todavia esperan una decision en esa capa. Devuelve
+    (aceptada, motivo, opcion, texto). Funcion pura: quien llama aplica la decision a cada caso.
+    """
+    usuario, datos = _id(usuario), datos or {}
+    opcion, texto = _txt(datos.get("opcion")).lower(), _txt(datos.get("texto"))
+    if not usuario:
+        return False, "La decisión no dice quién la registró.", opcion, texto
+    if usuario != QUIEN_DECIDE_POLITICA and not (origen == "prueba" and usuario in PRUEBAS):
+        return False, "La decisión de política la registra el usuario %s." % QUIEN_DECIDE_POLITICA, opcion, texto
+    if opcion not in OPCIONES_POLITICA:
+        return False, "La decisión es b (van a su dueño) o c (se aceptan por política).", opcion, texto
+    if len(texto) < TEXTO_POLITICA_MIN:
+        return False, "La decisión lleva un texto de %d letras o más." % TEXTO_POLITICA_MIN, opcion, texto
+    if not esperan:
+        return False, "Ese grupo ya no tiene casos que esperen una decisión.", opcion, texto
+    return True, "", opcion, texto
+
+
 DECIDIDO = """
 Lo que decidi al escribir el motor y no estaba escrito (va al informe para que la direccion lo confirme o lo cambie):
 1. El Encargado de Almacen del visto bueno es el dueño del area Inventario de ese almacen (en el 101 y el 102, el de su
@@ -355,4 +403,10 @@ Lo que decidi al escribir el motor y no estaba escrito (va al informe para que l
    espera; a las 24 horas sin aparecer, no entra.
 9. Las acciones se deciden en el orden en que la gente las hizo (la hora del WMS), no en el que llegan al cierre.
 10. Un almacen sin su propio tope de segunda firma usa el primer tope de firma del cierre (RD$ 5,000).
+11. La decision de politica cubre los casos del grupo que esperaban cuando se registro (los detectados antes de esa hora).
+    Lo que la excepcion aparte despues vuelve a formar el grupo y espera su propia decision.
+12. Con «c», el caso deja de publicarse: sale de las portadas y de lo que espera politica. Su monto del momento de la
+    decision queda en m2.caso (valor_congelado) para el resumen semanal de la Directiva (M3).
+13. «b» no entra a la tanda del rezago aunque se haya detectado antes de la fecha de arranque: sus 7 dias cuentan desde
+    la decision.
 """

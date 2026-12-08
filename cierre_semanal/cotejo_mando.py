@@ -33,32 +33,49 @@ EDIFICIOS = [e[0] for e in M.EDIFICIOS]
 NOMBRE = {e[0]: e[1] for e in M.EDIFICIOS}
 
 
-def de_la_base(cur, p):
-    """{edificio: {indicador: valor}} contado directo en aud.vw_caso. Los edificios: 101 y 102 juntos, 202, 203 y «sin»."""
+def _en(lista):
+    """«c.caso IN (?, ?...)» y sus valores; sin casos, una condicion que nunca se cumple."""
+    return ("c.caso IN (%s)" % ",".join("?" * len(lista)), list(lista)) if lista else ("1 = 0", [])
+
+
+def de_la_base(cur, p, politica=None):
+    """
+    {edificio: {indicador: valor}} contado directo en aud.vw_caso. Los edificios: 101 y 102 juntos, 202, 203 y «sin».
+    p["fecha_arranque"]: la fecha con que se armo el archivo (desde la pieza 4.5, la de la capa de esa carpeta).
+    politica (pieza 4.5): {caso: {opcion, vencido}} de las decisiones de politica de esa capa (politica_de). «b» cuenta como
+    vivo, sin rezago y con su propio vencido (7 dias desde la decision); «c» ya no cuenta en nada.
+    """
+    politica = politica or {}
+    b, ab = _en(sorted(k for k, x in politica.items() if x["opcion"] == "b"))
+    c_, ac = _en(sorted(k for k, x in politica.items() if x["opcion"] == "c"))
+    bv, abv = _en(sorted(k for k, x in politica.items() if x["opcion"] == "b" and x.get("vencido")))
     plazo, rezago_h = p["plazo_dias"] * 24.0, p["rezago_dias"] * 24.0
     if p["fecha_arranque"]:
         es_rezago, args_rezago = "CAST(c.detectado_ts AS date) < ?", [p["fecha_arranque"]]
     else:
         es_rezago, args_rezago = "c.horas_habiles >= ?", [rezago_h]
-    vivo = "c.aislado_por IS NULL"
+    es_rezago, args_rezago = "(" + es_rezago + " AND NOT " + b + ")", args_rezago + ab
+    vence, args_vence = "((NOT " + b + " AND c.horas_habiles >= ?) OR " + bv + ")", ab + [plazo] + abv
+    vivo, av = "(c.aislado_por IS NULL OR " + b + ")", ab
+    espera, ae = "(c.aislado_por IS NOT NULL AND NOT " + b + " AND NOT " + c_ + ")", ab + ac
     columnas = [
-        ("abiertos", vivo, []),
-        ("vencidos", vivo + " AND c.horas_habiles >= ?", [plazo]),
-        ("criticos_vencidos", vivo + " AND c.horas_habiles >= ? AND RTRIM(c.severidad) = 'B' AND NOT (" + es_rezago + ")", [plazo] + args_rezago),
-        ("rezago_criticos", vivo + " AND RTRIM(c.severidad) = 'B' AND " + es_rezago, args_rezago),
-        ("rezago", vivo + " AND " + es_rezago, args_rezago),
-        ("del_dia", vivo + " AND NOT (" + es_rezago + ")", args_rezago),
-        ("vencidos_dia", vivo + " AND NOT (" + es_rezago + ") AND c.horas_habiles >= ?", args_rezago + [plazo]),
-        ("perdida_casos", vivo + " AND c.naturaleza = 'perdida'", []),
-        ("por_cerrar_casos", vivo + " AND c.naturaleza = 'vigilar'", []),
-        ("espera_casos", "c.aislado_por IS NOT NULL", []),
-        ("rezago_perdida_casos", vivo + " AND c.naturaleza = 'perdida' AND " + es_rezago, args_rezago),
-        ("rezago_por_cerrar_casos", vivo + " AND c.naturaleza = 'vigilar' AND " + es_rezago, args_rezago),
+        ("abiertos", vivo, av),
+        ("vencidos", vivo + " AND " + vence, av + args_vence),
+        ("criticos_vencidos", vivo + " AND " + vence + " AND RTRIM(c.severidad) = 'B' AND NOT (" + es_rezago + ")", av + args_vence + args_rezago),
+        ("rezago_criticos", vivo + " AND RTRIM(c.severidad) = 'B' AND " + es_rezago, av + args_rezago),
+        ("rezago", vivo + " AND " + es_rezago, av + args_rezago),
+        ("del_dia", vivo + " AND NOT (" + es_rezago + ")", av + args_rezago),
+        ("vencidos_dia", vivo + " AND NOT (" + es_rezago + ") AND " + vence, av + args_rezago + args_vence),
+        ("perdida_casos", vivo + " AND c.naturaleza = 'perdida'", av),
+        ("por_cerrar_casos", vivo + " AND c.naturaleza = 'vigilar'", av),
+        ("espera_casos", espera, ae),
+        ("rezago_perdida_casos", vivo + " AND c.naturaleza = 'perdida' AND " + es_rezago, av + args_rezago),
+        ("rezago_por_cerrar_casos", vivo + " AND c.naturaleza = 'vigilar' AND " + es_rezago, av + args_rezago),
     ]
-    sumas = [("perdida_rd", vivo + " AND c.naturaleza = 'perdida'", []), ("por_cerrar_rd", vivo + " AND c.naturaleza = 'vigilar'", []),
-             ("espera_rd", "c.aislado_por IS NOT NULL", []),
-             ("rezago_perdida_rd", vivo + " AND c.naturaleza = 'perdida' AND " + es_rezago, args_rezago),        # 02/12/2026: el rezago
-             ("rezago_por_cerrar_rd", vivo + " AND c.naturaleza = 'vigilar' AND " + es_rezago, args_rezago)]     # con su dinero
+    sumas = [("perdida_rd", vivo + " AND c.naturaleza = 'perdida'", av), ("por_cerrar_rd", vivo + " AND c.naturaleza = 'vigilar'", av),
+             ("espera_rd", espera, ae),
+             ("rezago_perdida_rd", vivo + " AND c.naturaleza = 'perdida' AND " + es_rezago, av + args_rezago),        # 02/12/2026: el rezago
+             ("rezago_por_cerrar_rd", vivo + " AND c.naturaleza = 'vigilar' AND " + es_rezago, av + args_rezago)]     # con su dinero
     edificio = "CASE WHEN c.almacen_id IN (101, 102) THEN '101' WHEN c.almacen_id = 202 THEN '202' WHEN c.almacen_id = 203 THEN '203' ELSE 'sin' END"
     sql = "SELECT " + edificio + " AS edificio"
     args = []
@@ -86,6 +103,22 @@ def de_la_base(cur, p):
         c = 0 if cerrados is None else (sum(cerrados.values()) if e == "todos" else cerrados.get(e, 0))
         out[e]["tanda_cerrados"] = c
         out[e]["tanda_total"] = 0 if cerrados is None else out[e]["rezago"] + c
+    return out
+
+
+def politica_de(cur, origen, p, ref):
+    """
+    Pieza 4.5: {caso: {opcion, vencido}} de las decisiones de politica de esa capa, si ya esta la capa de M2. vencido (solo
+    en «b»): la revision `ref` ya paso los mando.plazo_dias habiles desde la decision.
+    """
+    import m2_buzon as MB
+    if not origen or not MB.hay_capa(cur):
+        return {}
+    habil = M.calendario(cur)
+    out = {}
+    for caso, x in MB.decisiones_de(cur, origen).items():
+        vencido = x["opcion"] == "b" and ref is not None and ref >= M.mover_habiles(x["ts"], p["plazo_dias"] * 24.0, habil)
+        out[caso] = {"opcion": x["opcion"], "vencido": vencido}
     return out
 
 
@@ -278,13 +311,14 @@ def main(argv=None):
     with B.conexion() as con:
         cur = con.cursor()
         rev = M.revision(cur)
-        p = M.parametros(cur)
+        # Pieza 4.5: la fecha con que se armo el archivo (la de la capa de esa carpeta) y sus decisiones de politica.
+        p = dict(M.parametros(cur), fecha_arranque=M.fecha_de(datos.get("fecha_arranque")))
         ejecuciones = (cifras["revision"]["ejecucion"], datos["revision"]["ejecucion"], rev["ejecucion"] if rev else None)
         if len(set(ejecuciones)) != 1:
             print("NO SE PUEDE COTEJAR: las cifras son de la ejecución %s, el archivo de la %s y la base va por la %s. "
                   "Saca las cifras otra vez, justo después de una vuelta del cierre." % ejecuciones)
             return 2
-        base = de_la_base(cur, p)
+        base = de_la_base(cur, p, politica_de(cur, (datos.get("m2") or {}).get("origen"), p, rev["inicio"] if rev else None))
     filas = cotejar(cifras, base, del_archivo(datos), M.linea_base())
     t = tabla(filas)
     malas = [f for f in filas if not f[5]]

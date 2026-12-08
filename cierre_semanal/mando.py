@@ -376,6 +376,37 @@ def tramos_de_monto(casos, topes):
                             todos=cuenta([c for c in vivos if c["naturaleza"] == "perdida"]))}
 
 
+def es_rezago(c, fecha, rezago_dias):
+    """
+    Si un caso publicado es de la tanda del rezago, con la fecha de arranque de su capa (o, sin ella, por edad). Lo que espera
+    politica no; lo que salio de la espera por una decision «b» tampoco (lleva sus 7 dias desde la decision; pieza 4.5).
+    """
+    if c.get("en_espera_de") or c.get("politica"):
+        return False
+    if fecha:
+        try:
+            return dt.datetime.strptime(_txt(c.get("detectado"))[:10], "%Y-%m-%d").date() < fecha
+        except ValueError:
+            return False
+    return float(c.get("horas") or 0) >= float(rezago_dias) * 24.0
+
+
+def con_fecha(datos, fecha, tanda):
+    """
+    M2, pieza 4.5 (quien opera, 08/12/2026, respuesta 1a: «una sola fecha por capa»): una copia de `datos` con la fecha de
+    arranque de la capa de esa carpeta. Rehace lo que depende de ella: el rezago de cada caso, los indicadores por edificio
+    (con la tanda: `tanda` = leer_tanda(cur, fecha)), el cuadro de Repartir, los tramos de monto y el orden. La fecha de M1
+    (mando.fecha_arranque) deja de mandar donde esto corre. Funcion pura.
+    """
+    out = dict(datos)
+    casos = [dict(c, rezago=es_rezago(c, fecha, datos.get("rezago_dias") or 10)) for c in datos.get("casos") or []]
+    casos.sort(key=lambda c: (bool(c["en_espera_de"]), c["rezago"], c["plazo"], not c["critico"], c["id"]))
+    topes = ((datos.get("montos") or {}).get("topes")) or [5000.0, 25000.0]
+    out.update(casos=casos, fecha_arranque=fecha.isoformat() if fecha else "", kpi_edificio=kpi_edificio(casos, tanda),
+               repartir=cuadro_repartir(casos), montos=tramos_de_monto(casos, topes))
+    return out
+
+
 def armar_movimiento(filas, dias):
     """
     filas: [(nace, severidad, almacen, renglones abiertos, cierra)] de cada caso (sin lo que espera politica); dias: las
@@ -413,7 +444,8 @@ def _id(v):
 
 
 def tabla_vacia(estado):
-    return {"estado": estado, "generado": "", "generado_ms": 0, "origen": "", "areas": {}, "config": {}, "sic": []}
+    return {"estado": estado, "generado": "", "generado_ms": 0, "origen": "", "areas": {}, "config": {}, "sic": [],
+            "trae_fecha": False, "fecha_arranque": None}
 
 
 def leer_tabla(carpeta, nombre=ARCHIVO_WMS):
@@ -424,6 +456,9 @@ def leer_tabla(carpeta, nombre=ARCHIVO_WMS):
         areas     {(area sin tildes, almacen): {dueno, sin_recepcion, seguimiento}}
         config    {almacen: {nivel4}}
         sic       [{usuario, empresa, sic, hasta}]: que usuario del SIC es cada persona; `hasta` es su fecha de fin o None
+        trae_fecha, fecha_arranque   (M2, pieza 4.5, 08/12/2026) la fecha de la tanda que el Admin puso en Repartir para
+                  esa capa: el archivo la trae en «capa» (fecha_arranque: «AAAA-MM-DD» o vacia). Un WMS de antes no la
+                  trae (trae_fecha False): la capa sigue con la ultima que llego. Mal escrita, como si no viniera.
     Nunca lanza: sin tabla los casos salen sin dueño y el archivo se publica igual.
     """
     ruta = Path(carpeta) / nombre
@@ -442,6 +477,11 @@ def leer_tabla(carpeta, nombre=ARCHIVO_WMS):
             hojas[clave] = [dict(zip(cols, f)) for f in h["filas"]]
         out = tabla_vacia("ok")
         out.update(generado=_txt(d.get("generado"))[:19], generado_ms=int(d.get("generado_ms") or 0), origen=_txt(d.get("origen"))[:20])
+        capa = d.get("capa")
+        if isinstance(capa, dict) and "fecha_arranque" in capa:
+            texto = _txt(capa.get("fecha_arranque"))[:10]
+            if not texto or fecha_de(texto):
+                out.update(trae_fecha=True, fecha_arranque=fecha_de(texto) if texto else None)
         for f in hojas["areas"]:
             if _txt(f["Area"]) and _id(f["AlmacenID"]):
                 out["areas"][(sin_tildes(f["Area"]), _id(f["AlmacenID"]))] = {
@@ -869,13 +909,16 @@ def que_hacer(prendido, salida, destinos):
     return ("publicar", list(destinos)) if destinos else ("falta", [])
 
 
-def por_carpeta(cur, datos, destinos, registro_fn=None, m2_fn=None):
+def por_carpeta(cur, datos, destinos, registro_fn=None, m2_fn=None, m2_pre=None):
     """
     [(carpeta, los datos como van a esa carpeta)]: cada una con los dueños de la tabla que dejo su WMS. Al SIC solo se le
     pregunta quien registro las entradas si alguna tabla trae el cruce de usuarios; si esa pregunta falla, cada caso se
     queda con el dueño de su regla y se dice.
     m2_fn (M2, bloque 2): m2_buzon.atender, que toma el buzon de esa carpeta, decide y agrega las respuestas. Sin ella
     (los bancos, --mostrar) no se toca el buzon.
+    m2_pre (M2, pieza 4.5, 08/12/2026): m2_buzon.antes, lo que va ANTES de poner los dueños: la fecha de arranque de la capa
+    de esa carpeta y las decisiones de politica (un caso que sale de la espera tiene que recibir su dueño en esta misma
+    vuelta). Devuelve {datos, ...}; m2_fn lo recibe como `previo`. Si falla, esa carpeta sigue como si no estuviera.
     """
     tablas = [leer_tabla(c) for c in destinos]
     registros, estado = {}, ""
@@ -886,19 +929,26 @@ def por_carpeta(cur, datos, destinos, registro_fn=None, m2_fn=None):
             registros, estado = {}, "sin_sic"
     out = []
     for c, t in zip(destinos, tablas):
-        d = con_responsables(datos, t, registros, estado)
-        out.append((c, m2_fn(cur, c, d, t) if m2_fn else d))
+        previo = None
+        if m2_pre:
+            try:
+                previo = m2_pre(cur, c, datos, t)
+            except Exception:   # noqa: BLE001  (m2_buzon.antes no lanza; si algo se le escapa, la carpeta va sin el)
+                previo = None
+        d = con_responsables(previo["datos"] if previo else datos, t, registros, estado)
+        out.append((c, (m2_fn(cur, c, d, t, previo=previo) if previo is not None else m2_fn(cur, c, d, t)) if m2_fn else d))
     return out
 
 
-def publicar(cur, destinos, ahora=None, armar_fn=armar, escribir_fn=escribir, registro_fn=None, m2_fn=None):
+def publicar(cur, destinos, ahora=None, armar_fn=armar, escribir_fn=escribir, registro_fn=None, m2_fn=None, m2_pre=None):
     """
-    Arma y escribe en cada carpeta, cada una con los dueños de su tabla (y, con m2_fn, las respuestas de su buzon).
-    Devuelve (datos, [(ruta, bytes)], [nota de cada carpeta]). Si una carpeta falla, lanza: no se da por publicado.
+    Arma y escribe en cada carpeta, cada una con los dueños de su tabla (y, con m2_fn, las respuestas de su buzon; con
+    m2_pre, la fecha de su capa y sus decisiones de politica). Devuelve (datos, [(ruta, bytes)], [nota de cada carpeta]).
+    Si una carpeta falla, lanza: no se da por publicado.
     """
     datos = armar_fn(cur, ahora)
     hechos, notas = [], []
-    for carpeta, d in por_carpeta(cur, datos, destinos, registro_fn, m2_fn):
+    for carpeta, d in por_carpeta(cur, datos, destinos, registro_fn, m2_fn, m2_pre):
         hechos.append(escribir_fn(d, carpeta))
         notas.append(nota_responsables(d) + (" · " + _nota_m2(d) if m2_fn else ""))
     return datos, hechos, notas
@@ -939,7 +989,7 @@ def main(argv=None):
                 CFG.exigir("mando", programa="la publicación del Centro de mando")       # termina con 78 y dice qué falta
                 CFG.morir(CFG.faltantes("mando", entorno={}), "la publicación del Centro de mando")   # MANDO_SALIDA con solo «;»
             import m2_buzon as MB       # M2, bloque 2: el buzon de cada carpeta (aqui, no arriba: m2_buzon importa mando)
-            datos, hechos, notas = publicar(cur, destinos, m2_fn=MB.atender)
+            datos, hechos, notas = publicar(cur, destinos, m2_fn=MB.atender, m2_pre=MB.antes)
     except CFG.FaltaConfiguracion:
         raise
     except Exception as e:      # noqa: BLE001  (lo que sea que falle: se dice y la vuelta termina con error)

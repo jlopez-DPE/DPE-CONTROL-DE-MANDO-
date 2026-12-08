@@ -6,6 +6,8 @@ m2_buzon.py — M2 «Actuar», bloque 2 (02/12/2026): el buzon del WMS, del arch
     tomar(cur, buzon)              las filas nuevas pasan a m2.accion como «pendiente» (una sola vez por origen y numero)
     procesar(cur, origen, ...)     cada pendiente, en el orden en que se hizo, pasa por el motor (m2.decidir)
     respuestas(cur, origen)        lo que vuelve al WMS: cada accion con su estado y su motivo, y donde esta cada caso
+    antes(cur, carpeta, ...)       (pieza 4.5) antes de poner los dueños: la fecha de arranque de la capa y las decisiones de
+                                   politica (b: el caso sale de la espera con 7 dias; c: termina aceptado por politica)
 
     contexto_de(...)               quien es quien en cada caso (dueño, Encargado, firmas, quien registra, quien conto)
     quien_conto(cur, conteos)      los usuarios asignados a cada conteo y a su cadena de recuentos (copia del WMS)
@@ -307,14 +309,15 @@ def _guardar(cur, origen, caso, accion_id, r, ahora):
 def procesar(cur, origen, contexto_fn, comprobar_fn=None, ahora=None, escalera_fn=None):
     """
     Cada accion pendiente de ese origen, en el orden en que se hizo, pasa por el motor. Devuelve {aceptadas, rechazadas,
-    esperan}. Una que espera su documento mas de ESPERA_DOCUMENTO_H horas se rechaza. escalera_fn(caso, momento): donde
+    esperan}. Las de politica no: las decide antes() (pieza 4.5), que corre primero. Una que espera su documento mas de ESPERA_DOCUMENTO_H horas se rechaza. escalera_fn(caso, momento): donde
     estaba el caso en la escalera cuando la persona hizo la accion (bloque 3); sin ella, el motor decide como en el bloque 2.
     """
     ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
     cuenta = {"aceptadas": 0, "rechazadas": 0, "esperan": 0}
     pendientes = cur.execute("""
         SELECT accion_id, usuario, caso, accion, datos, recibida_ts, ts_wms FROM m2.accion
-        WHERE origen = ? AND estado = 'pendiente' ORDER BY ISNULL(ts_wms, recibida_ts), accion_id""", origen).fetchall()
+        WHERE origen = ? AND estado = 'pendiente' AND accion <> ?
+        ORDER BY ISNULL(ts_wms, recibida_ts), accion_id""", origen, m2.ACCION_POLITICA).fetchall()
     for accion_id, usuario, caso, accion, datos, recibida, ts_wms in pendientes:
         try:
             d = json.loads(datos) if datos else {}
@@ -416,7 +419,7 @@ def _origen_de(buzon, tabla):
     return o if o in ORIGENES else "prueba"
 
 
-def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
+def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None, previo=None):
     """
     Lo que M2 hace en cada vuelta, para UNA carpeta de MANDO_SALIDA, con lo que se va a publicar ahi (`datos`, ya con los
     dueños de su tabla): toma las acciones nuevas de su buzon, decide las pendientes y devuelve una copia de `datos` con:
@@ -432,6 +435,8 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     Pieza 4.4 (08/12/2026): y m2_segunda (segunda_de: no · tope · conto, o vacio).
     Bloque 4 (08/12/2026): y m2_cmp, la comparacion con el conteo anterior de los casos de conteo (m2_comparar.py; None en
     los demas). Solo lee, fuera de la transaccion de M2: si falla, los casos salen sin ella y m2.comparacion lo dice.
+    Pieza 4.5 (08/12/2026): `previo` es lo que devolvio antes() para esta carpeta: su buzon (no se lee dos veces), la fecha
+    de arranque de la capa (la escalera usa esa, la misma de las portadas) y lo de politica; van en m2.fecha y m2.politica.
     Todo lo de una vuelta va en una sola transaccion: o queda entero o no queda. Si la conexion ya venia en una transaccion
     de quien llama (un banco), no se confirma aqui: si algo falla se vuelve al punto en que M2 empezo (SAVE TRANSACTION) y
     lo de quien llama queda como estaba. Nunca lanza: si M2 falla, el Centro de mando se publica igual (sin respuestas
@@ -440,10 +445,14 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
     # La vuelta de verdad llega con la conexion en autocommit; un banco, con su transaccion (que deshace al final).
     propia = bool(getattr(getattr(cur, "connection", None), "autocommit", False))
+    if buzon is None and previo is not None:
+        buzon = previo.get("buzon")
     buzon = buzon if buzon is not None else leer_buzon(carpeta)
     m = {"estado": buzon.get("estado", "sin_buzon"), "origen": _origen_de(buzon, tabla), "descartadas": buzon.get("descartadas", 0),
          "copias": buzon.get("copias", 0), "tomadas": 0, "aceptadas": 0, "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "escalera": {"estado": "sin_capa"},
          "puede": {"casos": 0, "acciones": 0}, "falla": ""}
+    if previo is not None:
+        m["fecha"], m["politica"] = publica_fecha(previo.get("fecha")), previo.get("politica") or {"estado": "no_corrio"}
     posiciones, botones, segundas = {}, {}, {}
     renglones = None
     out = dict(datos)
@@ -459,7 +468,7 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
             elif cur.execute("SELECT @@TRANCOUNT").fetchone()[0]:
                 cur.execute("SAVE TRANSACTION m2_vuelta")
                 punto = True
-            m["tomadas"] = tomar(cur, buzon)
+            m["tomadas"] = tomar(cur, buzon) + int((previo or {}).get("tomadas") or 0)
             pendientes = {_txt(r[0]) for r in cur.execute(
                 "SELECT DISTINCT caso FROM m2.accion WHERE origen = ? AND estado = 'pendiente'", m["origen"]).fetchall()}
             capa3 = ME.hay_capa(cur)
@@ -479,6 +488,8 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
             ctx = contexto_de(datos, tabla or {}, config_de(carpeta), renglones, quien_conto(cur, conteos), topes[0])
             if capa3:
                 pe, habil, ini = ME.parametros(cur, m["origen"]), M.calendario(cur), ME.inicios(cur)
+                if previo is not None and (previo.get("fecha") or {}).get("fuente") in ("tabla", "guardada", "ninguna"):
+                    pe["fecha_arranque"] = previo["fecha"]["valor"]       # la misma fecha con que se armaron las portadas
                 pub = {c["id"]: c for c in datos.get("casos") or []}
                 esc_fn = lambda caso, cuando: ME.posicion_de(pub.get(caso), ctx(caso),          # noqa: E731
                                                              ME.historias(cur, m["origen"], caso).get(caso, []), cuando, habil, pe,
@@ -503,7 +514,7 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
                     con.rollback()
             except Exception:   # noqa: BLE001
                 pass
-        m.update(estado="falla", falla=str(e)[:200], tomadas=0, aceptadas=0, rechazadas=0, esperan=0, acciones=[], casos={},
+        m.update(estado="falla", falla=str(e)[:200], tomadas=int((previo or {}).get("tomadas") or 0), aceptadas=0, rechazadas=0, esperan=0, acciones=[], casos={},
                  escalera={"estado": "falla"}, puede={"casos": 0, "acciones": 0})
         posiciones, botones, segundas = {}, {}, {}
     finally:
@@ -528,6 +539,303 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     return out
 
 
+# ── Bloque 4, pieza 4.5 (08/12/2026): la fecha de la capa y la decision de politica ──
+#
+# Respuestas de quien opera del 08/12/2026 («a, a, b»): (1a) una sola fecha por capa: la que el Admin pone en Repartir
+# manda en la escalera y en las portadas (la de M1, mando.fecha_arranque, deja de usarse); (2a) «b» da 7 dias habiles desde
+# la decision, como un caso nuevo; (3b) en el clon, PRB1 a PRB3 tambien registran la decision.
+#
+# Esto corre ANTES de poner los dueños (mando.por_carpeta, m2_pre): un caso que sale de la espera por «b» recibe su dueño en
+# esta misma vuelta, y las portadas de esa carpeta salen con la fecha de su capa. Nada de esto toca aud.hallazgo ni la
+# excepcion que aparta los casos: todo queda en la capa de M2 (m2.parametro, m2.accion, m2.caso, m2.evento).
+
+DECIDIDAS_PUBLICA = 10           # cuantas decisiones ya tomadas vuelven al WMS (las mas nuevas)
+
+
+class _Transaccion:
+    """
+    La transaccion de antes(), como la de atender(): propia si la conexion venia en autocommit (la vuelta de verdad); si ya
+    venia en una (un banco), un SAVE TRANSACTION, y lo de quien llama queda como estaba si algo falla.
+    """
+
+    def __init__(self, cur, punto="m2_antes"):
+        self.cur, self.nombre, self.con, self.antes, self.punto = cur, punto, None, None, False
+
+    def __enter__(self):
+        self.con = self.cur.connection
+        self.antes = self.con.autocommit
+        if self.antes:
+            self.con.autocommit = False
+        elif self.cur.execute("SELECT @@TRANCOUNT").fetchone()[0]:
+            self.cur.execute("SAVE TRANSACTION " + self.nombre)
+            self.punto = True
+        return self
+
+    def __exit__(self, tipo, valor, rastro):
+        try:
+            if tipo is None:
+                if self.antes:
+                    self.con.commit()
+            else:
+                try:
+                    if self.punto:
+                        self.cur.execute("ROLLBACK TRANSACTION " + self.nombre)
+                    else:
+                        self.con.rollback()
+                except Exception:   # noqa: BLE001
+                    pass
+        finally:
+            if self.antes:
+                self.con.autocommit = True
+        return False
+
+
+def leer_fecha(cur, origen):
+    """La fecha de arranque guardada para esa capa (m2.parametro), o None."""
+    f = cur.execute("SELECT valor FROM m2.parametro WHERE origen = ? AND clave = 'fecha_arranque'", origen).fetchone()
+    return M.fecha_de(f[0]) if f and f[0] is not None else None
+
+
+def guardar_fecha(cur, origen, fecha):
+    """Deja la fecha que llego del WMS como la de esa capa (vacia: se borra la fila). True si cambio."""
+    if leer_fecha(cur, origen) == fecha:
+        return False
+    cur.execute("DELETE FROM m2.parametro WHERE origen = ? AND clave = 'fecha_arranque'", origen)
+    if fecha:
+        cur.execute("INSERT INTO m2.parametro (origen, clave, valor, cambiado_ts) VALUES (?, 'fecha_arranque', ?, SYSDATETIME())",
+                    origen, fecha.isoformat())
+    return True
+
+
+def grupos_en_espera(cur, casos):
+    """
+    {grupo: {"nombre", "casos": [casos publicados]}}: lo que espera politica, por la excepcion que lo aparta (su numero en
+    ctl.excepcion). Solo los casos publicados que esperan (en_espera_de); el numero de la excepcion se lee de aud.vw_caso.
+    """
+    de = {_txt(k): _txt(g) for k, g in cur.execute(
+        "SELECT caso, aislado_por FROM aud.vw_caso WHERE aislado_por IS NOT NULL").fetchall() if g is not None}
+    out = {}
+    for c in casos:
+        g = de.get(_txt(c.get("id"))) if c.get("en_espera_de") else None
+        if g:
+            out.setdefault(g, {"nombre": _txt(c.get("en_espera_de")), "casos": []})["casos"].append(c)
+    return out
+
+
+def decisiones_de(cur, origen):
+    """{caso: {opcion, ts, usuario, texto, accion_id, grupo}}: cada caso que ya tiene una decision de politica en esa capa."""
+    out = {}
+    for caso, despues, ts, usuario, detalle, accion_id, grupo in cur.execute("""
+            SELECT e.caso, e.despues, COALESCE(a.ts_wms, e.ts), e.usuario, e.detalle, e.accion_id, a.caso
+            FROM m2.evento e JOIN m2.accion a ON a.accion_id = e.accion_id
+            WHERE e.origen = ? AND e.accion = ? ORDER BY e.evento_id""", origen, m2.ACCION_POLITICA).fetchall():
+        opcion = next((k for k, v in m2.OPCIONES_POLITICA.items() if v == _txt(despues)), "")
+        out[_txt(caso)] = {"opcion": opcion, "ts": ts, "usuario": _txt(usuario), "texto": _txt(detalle), "accion_id": int(accion_id),
+                           "grupo": m2.grupo_de_accion(grupo)}
+    return out
+
+
+def procesar_politica(cur, origen, grupos, ya, ahora):
+    """
+    Las decisiones de politica pendientes de esa capa, en el orden en que se hicieron. Cada una cubre los casos de su grupo
+    que todavia esperan y que ya estaban cuando se registro (detectados antes de esa hora; m2.DECIDIDO 11). `ya`: decisiones_de.
+    b: el caso sigue «abierto» en M2 y sale de la espera; c: queda «aceptado», con su monto congelado (para M3).
+    Devuelve {aceptadas, rechazadas, casos}.
+    """
+    cuenta = {"aceptadas": 0, "rechazadas": 0, "casos": 0}
+    pendientes = cur.execute("""
+        SELECT accion_id, usuario, caso, datos, recibida_ts, ts_wms FROM m2.accion
+        WHERE origen = ? AND estado = 'pendiente' AND accion = ?
+        ORDER BY ISNULL(ts_wms, recibida_ts), accion_id""", origen, m2.ACCION_POLITICA).fetchall()
+    decididos = set(ya)
+    for accion_id, usuario, caso, datos, recibida, ts_wms in pendientes:
+        try:
+            d = json.loads(datos) if datos else {}
+        except ValueError:
+            d = {}
+        cuando = ts_wms or recibida
+        g = grupos.get(m2.grupo_de_accion(caso)) or {"casos": []}
+        esperan = [c for c in g["casos"] if _txt(c.get("id")) not in decididos
+                   and (ME.detectado_de(c) is None or ME.detectado_de(c) <= cuando)]
+        bien, motivo, opcion, texto = m2.decidir_politica(usuario, d if isinstance(d, dict) else {}, origen, esperan)
+        if not bien:
+            cur.execute("UPDATE m2.accion SET estado = 'rechazada', motivo = ?, decidida_ts = ? WHERE accion_id = ?",
+                        motivo[:400], ahora, accion_id)
+            cuenta["rechazadas"] += 1
+            continue
+        despues = m2.OPCIONES_POLITICA[opcion]
+        for c in esperan:
+            k = _txt(c["id"])
+            e = estado_de(cur, origen, k)
+            r = m2.Resultado(True, e, e.copia(estado=despues, valor_congelado=round(abs(float(c.get("monto") or 0)), 2) if opcion == "c" else e.valor_congelado))
+            _guardar(cur, origen, k, accion_id, r, ahora)
+            cur.execute("""INSERT INTO m2.evento (origen, caso, ts, accion, usuario, antes, despues, detalle, accion_id)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""", origen, k, ahora, m2.ACCION_POLITICA, m2._id(usuario), e.estado,
+                        despues, texto[:400], accion_id)
+            if opcion == "c" and ME.hay_capa(cur):
+                cur.execute("UPDATE m2.escalera SET paso = 'terminado', tiene = NULL, vence_ts = NULL, actualizado_ts = ? WHERE origen = ? AND caso = ?",
+                            ahora, origen, k)
+            decididos.add(k)
+        cur.execute("UPDATE m2.accion SET estado = 'aceptada', motivo = ?, decidida_ts = ? WHERE accion_id = ?",
+                    ("%d casos" % len(esperan))[:400], ahora, accion_id)
+        cuenta["aceptadas"] += 1
+        cuenta["casos"] += len(esperan)
+    return cuenta
+
+
+def _hora_revision(datos):
+    try:
+        return dt.datetime.strptime(_txt((datos.get("revision") or {}).get("hora"))[:19], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def aplicar_politica(datos, decisiones, habil):
+    """
+    Una copia de `datos` con las decisiones de politica. b: el caso deja de esperar (en_espera_de vacio), lleva politica «b»
+    y su plazo es de mando.plazo_dias habiles desde la decision (plazo, vence_en y vencido, contra la hora de la revision).
+    c: el caso no se publica (m2.DECIDIDO 12). Funcion pura.
+    """
+    ref = _hora_revision(datos) or dt.datetime.now().replace(microsecond=0)
+    plazo_h = float(datos.get("plazo_dias") or 7) * 24.0
+    casos = []
+    for c in datos.get("casos") or []:
+        x = decisiones.get(_txt(c.get("id")))
+        if not x or not c.get("en_espera_de"):
+            casos.append(c)
+            continue
+        if x["opcion"] == "c":
+            continue
+        plazo = M.mover_habiles(x["ts"], plazo_h, habil)
+        casos.append(dict(c, en_espera_de="", politica="b", rezago=False, plazo=plazo.strftime("%Y-%m-%d %H:%M"),
+                          vence_en=M.dias_habiles(ref.date(), plazo.date(), habil), vencido=ref >= plazo))
+    return dict(datos, casos=casos)
+
+
+def resumen_politica(cur, origen, grupos, decisiones, casos_pub, cuenta=None):
+    """
+    Lo que vuelve al WMS en m2.politica (lo ve solo el Admin, en Repartir; lleva montos):
+        esperan    [{grupo, nombre, casos, monto, desde, edificios}]: cada grupo con casos que todavia esperan una decision
+        decididas  [{grupo, nombre, opcion, usuario, cuando, texto, casos, monto}]: las ultimas DECIDIDAS_PUBLICA
+        nuevas     {aceptadas, rechazadas, casos}: lo que se decidio en esta vuelta
+    El monto de una decidida: en c, el congelado al decidir; en b, lo que suman hoy sus casos que siguen abiertos.
+    """
+    nombres = {_txt(k): _txt(n) for k, n in cur.execute("SELECT excepcion_id, nombre FROM ctl.excepcion").fetchall()}
+    esperan = []
+    for g, x in sorted(grupos.items(), key=lambda kv: int(kv[0]) if kv[0].isdigit() else 0):
+        quedan = [c for c in x["casos"] if _txt(c.get("id")) not in decisiones]
+        if not quedan:
+            continue
+        esperan.append({"grupo": g, "nombre": x["nombre"] or nombres.get(g, ""), "casos": len(quedan),
+                        "monto": round(sum(abs(float(c.get("monto") or 0)) for c in quedan), 2),
+                        "desde": min(_txt(c.get("detectado"))[:10] for c in quedan),
+                        "edificios": sorted({_txt(c.get("edificio")) for c in quedan})})
+    hoy = {_txt(c.get("id")): c for c in casos_pub}
+    congelado = {_txt(k): float(v) for k, v in cur.execute(
+        "SELECT caso, valor_congelado FROM m2.caso WHERE origen = ? AND estado = 'aceptado' AND valor_congelado IS NOT NULL", origen).fetchall()}
+    por = {}
+    for k, x in decisiones.items():
+        d = por.setdefault(x["accion_id"], {"grupo": x["grupo"], "nombre": nombres.get(x["grupo"], ""), "opcion": x["opcion"],
+                                            "usuario": x["usuario"], "cuando": x["ts"].strftime("%Y-%m-%d %H:%M") if x["ts"] else "",
+                                            "texto": x["texto"][:300], "casos": 0, "monto": 0.0})
+        d["casos"] += 1
+        d["monto"] += congelado.get(k, 0.0) if x["opcion"] == "c" else abs(float((hoy.get(k) or {}).get("monto") or 0))
+    decididas = sorted(por.values(), key=lambda d: d["cuando"], reverse=True)[:DECIDIDAS_PUBLICA]
+    for d in decididas:
+        d["monto"] = round(d["monto"], 2)
+    return {"estado": "ok", "esperan": esperan, "decididas": decididas, "nuevas": cuenta or {"aceptadas": 0, "rechazadas": 0, "casos": 0}}
+
+
+def publica_fecha(f):
+    """La fecha de la capa como va en centro_mando.json (sin el objeto fecha)."""
+    f = f or {}
+    return {"fecha": f.get("texto", ""), "fuente": f.get("fuente", ""), "cambio": bool(f.get("cambio")),
+            "tanda_casos": int(f.get("tanda_casos") or 0), "tanda_vence": f.get("tanda_vence", "")}
+
+
+def antes(cur, carpeta, datos, tabla, ahora=None, buzon=None):
+    """
+    Pieza 4.5: lo que M2 hace en UNA carpeta antes de que se pongan los dueños. Devuelve
+        {datos, buzon, origen, tomadas, fecha, politica, estado, falla}
+    datos   una copia con las decisiones de politica aplicadas (aplicar_politica) y la fecha de la capa (mando.con_fecha)
+    fecha   {valor, texto, fuente, cambio, tanda_casos, tanda_vence}. fuente: «tabla» (la trajo la tabla de «Quien
+            responde» del WMS de esa carpeta; si es otra que la guardada, se guarda en m2.parametro), «guardada» (la tabla no
+            la trae: la ultima que llego) o «ninguna» (sin capa de M2 y sin fecha en la tabla: la de M1)
+    Las decisiones nuevas se toman del buzon (solo las filas de politica: las demas las toma atender) y se deciden aqui,
+    en su propia transaccion. Nunca lanza: si algo falla, `estado` lo dice y los datos siguen con lo que se sepa.
+    """
+    ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
+    buzon = buzon if buzon is not None else leer_buzon(carpeta)
+    origen = _origen_de(buzon, tabla)
+    tabla = tabla or {}
+    trae = tabla.get("estado") == "ok" and bool(tabla.get("trae_fecha"))
+    fecha = {"valor": tabla.get("fecha_arranque") if trae else None, "fuente": "tabla" if trae else "ninguna", "cambio": False}
+    out = {"buzon": buzon, "origen": origen, "tomadas": 0, "estado": "ok", "falla": "", "politica": {"estado": "sin_capa"}}
+    decisiones, grupos, cuenta, d = {}, {}, None, datos
+    try:
+        if not (hay_capa(cur) and ME.hay_capa(cur)):
+            out["estado"] = "sin_capa"
+        else:
+            with _Transaccion(cur):
+                if trae:
+                    fecha["cambio"] = guardar_fecha(cur, origen, fecha["valor"])
+                else:
+                    guardada = leer_fecha(cur, origen)
+                    fecha.update(valor=guardada, fuente="guardada")
+                politicas = [f for f in buzon.get("filas") or [] if f.get("accion") == m2.ACCION_POLITICA]
+                out["tomadas"] = tomar(cur, dict(buzon, filas=politicas))
+                grupos = grupos_en_espera(cur, datos.get("casos") or [])
+                cuenta = procesar_politica(cur, origen, grupos, decisiones_de(cur, origen), ahora)
+                decisiones = decisiones_de(cur, origen)
+            habil = M.calendario(cur)
+            d = aplicar_politica(datos, decisiones, habil)
+            out["politica"] = resumen_politica(cur, origen, grupos, decisiones, d.get("casos") or [], cuenta)
+    except Exception as e:      # noqa: BLE001  (antes() no tumba la publicacion: la carpeta sigue con lo que se sepa)
+        out.update(estado="falla", falla=str(e)[:200], tomadas=0, politica={"estado": "falla"})
+        decisiones, d = {}, datos
+        if not trae:
+            fecha.update(valor=None, fuente="ninguna")
+    try:
+        if fecha["fuente"] == "ninguna" and out["estado"] != "ok":
+            valor = M.fecha_de(datos.get("fecha_arranque"))      # sin capa ni tabla: la de M1, como antes
+            fecha.update(valor=valor)
+        tanda = M.leer_tanda(cur, fecha["valor"])
+        d = M.con_fecha(d, fecha["valor"], tanda)
+        fecha["texto"] = fecha["valor"].isoformat() if fecha["valor"] else ""
+        k = (d.get("kpi_edificio") or {}).get("todos") or {}
+        fecha["tanda_casos"] = int(k.get("rezago") or 0) if fecha["valor"] else 0
+        fecha["tanda_vence"] = ""
+        if fecha["valor"]:
+            dias = ME.parametros(cur, origen)["dias_tanda"] if ME.hay_capa(cur) else ME.DEFECTOS["dias_tanda"]
+            fecha["tanda_vence"] = M.mover_habiles(dt.datetime.combine(fecha["valor"], dt.time()), dias * ME.H, M.calendario(cur)).strftime("%Y-%m-%d")
+    except Exception as e:      # noqa: BLE001
+        out.update(estado="falla", falla=(out["falla"] + " · " if out["falla"] else "") + str(e)[:200])
+        d = datos
+        fecha.update(valor=M.fecha_de(datos.get("fecha_arranque")), fuente="ninguna", texto=_txt(datos.get("fecha_arranque")),
+                     tanda_casos=0, tanda_vence="")
+    out["datos"], out["fecha"] = d, fecha
+    return out
+
+
+def nota_45(m):
+    """Lo de la pieza 4.5 en la nota de la carpeta: la fecha de la capa y las decisiones de politica nuevas."""
+    f, p = m.get("fecha"), m.get("politica") or {}
+    if f is None:
+        return ""
+    fuente = {"tabla": "de la tabla", "guardada": "la guardada", "ninguna": "la de M1"}.get(f.get("fuente"), f.get("fuente", ""))
+    texto = "; fecha de la capa: %s (%s%s)" % (f["fecha"] or "sin fecha", fuente, ", cambió" if f.get("cambio") else "")
+    if f["fecha"]:
+        texto += ", %d en la tanda, vence el %s" % (f["tanda_casos"], f["tanda_vence"])
+    n = p.get("nuevas") or {}
+    if p.get("estado") == "ok":
+        texto += "; política: %d esperan" % sum(g["casos"] for g in p.get("esperan") or [])
+        if n.get("aceptadas") or n.get("rechazadas"):
+            texto += " (en esta vuelta: %d decisiones entran con %d casos, %d no entran)" % (n["aceptadas"], n["casos"], n["rechazadas"])
+    elif p.get("estado") == "falla":
+        texto += "; política: falló"
+    return texto
+
+
 def nota(datos):
     """Una linea para la salida de mando.py: como le fue a M2 en esa carpeta."""
     m = datos.get("m2")
@@ -544,8 +852,9 @@ def nota(datos):
     else:
         escalera = "; escalera: %s" % {"sin_capa": "falta la capa (sql/16_m2_escalera.sql)", "sin_tabla": "sin la tabla de «Quién responde»",
                                        "falla": "falló"}.get(e.get("estado"), "no corrió")
-    return "M2 (%s): buzón %s, %d nuevas, %d entran, %d no entran, %d esperan%s%s" % (
+    return "M2 (%s): buzón %s, %d nuevas, %d entran, %d no entran, %d esperan%s%s%s" % (
         m["origen"], m["estado"], m["tomadas"], m["aceptadas"], m["rechazadas"], m["esperan"],
         (", %d filas descartadas" % m["descartadas"] if m["descartadas"] else "")
-        + (" (%d copias del buzón en la carpeta: se leyó la más nueva)" % m["copias"] if m.get("copias", 0) > 1 else ""), escalera) + (
+        + (" (%d copias del buzón en la carpeta: se leyó la más nueva)" % m["copias"] if m.get("copias", 0) > 1 else ""), escalera,
+        nota_45(m)) + (
         "; comparación: falló (%s)" % (m.get("comparacion") or {}).get("falla", "") if (m.get("comparacion") or {}).get("estado") == "falla" else "")
