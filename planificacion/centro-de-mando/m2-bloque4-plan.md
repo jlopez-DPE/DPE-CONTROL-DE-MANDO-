@@ -351,3 +351,38 @@ elegido. Se junta con `login-wms` después de publicar la 149.
    bueno». Hasta entonces, la confirmación dice las dos cosas.
 2. **La comparación con el conteo anterior**, leída al abrir la ventana en el visto bueno y en la firma. Hace falta una
    puerta que lea el SIC. Hoy ningún caso llega a esos pasos (llegan con 4.6), así que va antes de 4.6.
+
+## 4.4, programada el 08/12/2026 (rama local `m2-botones`, sin subir)
+
+- **«Lo que espera por ti»**, debajo del semáforo y arriba de la bandeja de hoy, en las portadas de los niveles 3 a 5. Cada
+  grupo sale solo si tiene casos, con lo más urgente arriba. Rojo: vence hoy o ya venció. Ámbar: el día hábil siguiente.
+  - **Nivel 3:** Esperan tu visto bueno («Tu visto bueno basta» o «Lleva segunda firma») · Por resolver · Salieron de tus
+    manos (solo mirar) · En comprobación.
+  - **Nivel 4:** Te subieron por vencidos · Esperan tu registro en el SIC · Por aprobar · Investigaciones · Tus casos como
+    dueño · Firmas vencidas (solo mirar) · Seguimiento de Logística y Facturación (solo mirar) · En comprobación.
+  - **Nivel 5:** Esperan tu firma (con RD$ y por qué le llegó) · Subieron por vencidos · Los que tomaste · En comprobación.
+  - A quien le toque un visto bueno, una firma o un registro en el SIC, le sale el grupo aunque no sea de su nivel.
+- **Los grupos salen de lo que publica el cierre:** el paso, quién lo tiene y las acciones de esa persona. La pantalla no
+  decide nada.
+- **La Directiva**, solo para mirar: «La escalera hoy» (cuántos casos hay en cada escalón), «Se vencieron arriba» (los
+  marcados; si no hay, lo primero que puede llegar) y «Esperan una decisión de política» (la registra el usuario 1).
+- **«Recepción y conteos»** queda como historia de lo cerrado, con «Ir a tu bandeja →». Se aprueba solo en la bandeja.
+- **Los filtros de la bandeja:** «Te toca» (niveles 3 a 5). «Tu firma» (nivel 5) cuenta solo la firma que de verdad le
+  espera; antes contaba todo lo de más de RD$ 5,000.
+- **El cierre publica `m2_segunda`** («no», «tope» o «conto») en los casos que esperan el visto bueno o la segunda firma,
+  con la regla del motor. Al nivel 3 el WMS le manda solo «sí» o «no»: el tope es dinero.
+
+**Lo que decidí yo y no estaba en la maqueta:**
+
+1. Lo que el cierre no dejó entrar se queda un día en «En comprobación», contado desde que contestó. Lo enviado sin
+   respuesta se queda ahí hasta que conteste.
+2. El nivel 5 tiene «Los que tomaste»: en la maqueta no había dónde ver un caso después de tomarlo.
+3. «Tus casos de Saldos y Sistemas» se llama «Tus casos como dueño»: sale todo lo que el Coordinador tenga como dueño.
+4. Un caso en recuento va a «Salieron de tus manos», como en la maqueta, aunque desde su ventana el dueño todavía puede
+   justificarlo o pedir el ajuste.
+
+**Pruebas:** `mando.test.js` (2 nuevas), `mando_guia_local.js` (32 comprobaciones de 4.4 en Edge, con el archivo de
+verdad y posiciones de prueba para los cuatro niveles) y `banco_m2_buzon.py` (sección 1c). Las nuevas fallan contra el
+código de antes.
+
+**Lo que falta de la ventana:** la comparación con el conteo anterior, antes de 4.6.
