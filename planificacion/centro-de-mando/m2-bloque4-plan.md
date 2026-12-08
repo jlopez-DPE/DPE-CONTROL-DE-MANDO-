@@ -312,3 +312,7 @@ de conteo. Con 4.6, «Cerrar con ajuste» podría pedir esta misma lista. No est
 2. El Coordinador tiene «Investigar» también en los casos que le subieron.
 3. El nivel 5, además de «Tomarlo» y «Devolver con plazo nuevo», tiene los botones del dueño (el motor ya se lo permite).
 4. «Pedir recuento» ofrece la gente del almacén sin quienes contaron la línea; eso lo tiene que publicar el cierre en 4.2.
+
+**Visto bueno de quien opera, tal cual: martes 08/12/2026, 8:51 a. m.** Lo revisó en el PDF «Centro de mando - botones
+para revisar (07-12-2026).pdf» (7 páginas, se queda en la PC). Quedan aprobados también los cuatro puntos nuevos de
+arriba: 4.3 y 4.4 se programan como está la maqueta.
