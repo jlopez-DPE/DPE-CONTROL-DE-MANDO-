@@ -569,3 +569,62 @@ de la 150 (devolver uno de esos casos).
    - **(b)** En el clon, PRB1 a PRB3 también pueden, como en la puerta de 4.3. La pruebas tú con una de ellas,
      eligiendo b. *Recomendada.*
    - **(c)** Solo con las pruebas de esta PC. Se estrena en el original.
+
+### Respuestas de quien opera (08/12/2026, 1:50 p. m.): «a, a, b»
+
+1. **(a)** Una sola fecha por capa: la de Repartir manda en la escalera y en las portadas (el rezago aparte y el avance
+   de la tanda). La de M1 (`mando.fecha_arranque`) deja de usarse. En el original sigue vacía hasta ese día.
+2. **(a)** La política «b» da 7 días hábiles desde la decisión, como un caso nuevo.
+3. **(b)** En el clon, PRB1 a PRB3 también pueden registrar la decisión, como en la puerta de 4.3. La prueba quien
+   opera con una de ellas, eligiendo b.
+
+## 4.5, programada el 08/12/2026 (la 152; el cierre, en vivo desde las 2:20 p. m.)
+
+**Cierre (en `login-wms`, `191d9f7` y `3840bab`; la primera revisión con 4.5 fue la de las 2:43 p. m.):**
+- `m2_buzon.antes()` corre en cada carpeta antes de poner los dueños:
+  - Si la tabla de «Quién responde» trae la fecha de la tanda (`capa.fecha_arranque`), la guarda en `m2.parametro`
+    para esa capa. Si no la trae (un WMS de antes), usa la última que llegó.
+  - Toma del buzón las decisiones de política, las decide (`m2.decidir_politica`) y las aplica a los casos.
+  - Publica `m2.fecha` (la fecha que usó, cuántos casos entraron a la tanda y cuándo vencen) y `m2.politica` (los
+    grupos que esperan y las decisiones de 14 días).
+- La fecha de la capa manda en la escalera y en las portadas (`mando.con_fecha`). La de M1 (`mando.fecha_arranque`)
+  solo cuenta donde no hay capa de M2.
+- El cierre vuelve a comprobar que decida el usuario 1 (en la capa de prueba, también PRB1 a PRB3), que el grupo siga
+  esperando y que no tenga ya una decisión.
+- «b»: cada caso va al dueño de su área y almacén con 7 días hábiles desde la decisión. «c»: termina como «aceptado
+  por política» y su monto queda para el resumen semanal.
+- La revisión de las 2:43 p. m. ya lo publica: la capa de prueba sin fecha, y un grupo esperando (17 casos).
+- `banco_m2_repartir.py`: los escenarios sin base y, contra la base dentro de una transacción que se deshace, la fecha
+  que llega, una «b», una «c» y las que no entran. También corre en `antes_de_subir`.
+
+**WMS (en `m2-repartir`, sin subir):**
+- En «Repartir», arriba de «Quién responde», la sección **«Tanda y política»** (solo para el Admin; cerrada; pide lo
+  suyo al abrirla):
+  - **Fecha de la tanda:** un campo con «Guardar» y «Quitar la fecha». Pregunta antes de guardar. Se guarda en una
+    propiedad del script (no en una hoja), deja su fila en `WMS_Auditoria` y sale al cierre con la tabla de «Quién
+    responde» en la vuelta siguiente del reloj. Debajo: «La revisión de las … usó el …: N casos en la tanda, que vencen
+    el …».
+  - **Esperan una decisión de política:** cada grupo con sus casos, su monto y su caso más viejo. «Registrar la
+    decisión» abre b o c y el porqué (10 a 300 letras), y se confirma en una línea. Entra por el buzón; la respuesta
+    llega en la revisión siguiente.
+  - **Decisiones:** las de 14 días, con quién, cuándo, casos, monto y porqué; y las mandadas que todavía esperan.
+- Puertas nuevas: `mandoPoliticas`, `mandoArranqueGuardar` (solo el Admin) y `mandoPolitica` (el usuario 1; en el clon,
+  también PRB1 a PRB3).
+- En el menú del libro del clon: «Política: registrar «b» como PRB2», para tu prueba.
+- Pruebas: `mando.test.js` (6 nuevas), `publicas.test.js`, `autoprueba.test.js` y la página local (`mando_local.js`,
+  19 comprobaciones nuevas, también a 390 px). Las nuevas fallan contra el código de antes.
+
+**Decisiones mías:**
+1. **El monto solo por la puerta del Admin** (y nivel 4 o más). Si algún día otra persona registra, no lo ve.
+2. **La prueba con PRB2 va por el menú del libro**, no por la página: así no hace falta entrar como PRB2.
+3. **El vencimiento de la tanda, como en la ventana del caso:** «vencen el martes 12 de enero».
+4. **`ida_y_vuelta.js` lee la tabla sin la fecha.** Corre el cierre de verdad contra la base: con la fecha vacía del WMS
+   de mentira le borraría al clon la que pusiste.
+5. **Cuatro pruebas viejas aceptan CRLF** (`d11baf1`, en `login-wms`). Con `core.autocrlf=true`, git reescribe los
+   archivos con CRLF y esas cuatro daban «NO SUBIR» mañana con la 149.
+
+**La prueba de 5 minutos (la 152), después de la de la 150:**
+1. En «Repartir» → «Tanda y política», poner la fecha y guardar. En la revisión siguiente (menos de 40 minutos), ver
+   cuántos casos entraron a la tanda y cuándo vencen.
+2. En el menú del libro del clon, «Política: registrar «b» como PRB2». En la revisión siguiente, el grupo deja de
+   esperar y sus casos salen con su dueño y 7 días hábiles.

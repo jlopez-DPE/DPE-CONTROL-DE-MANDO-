@@ -31,6 +31,9 @@ const VistaMando = (function () {
   let aperturas = [];      // cuánto tardó cada portada que abrió el Admin en esta sesión (las últimas 12): van con las cifras para el cotejo
   // «Quién responde» (solo el Admin, en «Repartir»): cerrada; al abrirla se le piden las tres tablas al servidor.
   let resp = { abierto: false, datos: null, falla: '', almacen: '', nota: '', error: '' };
+  // «Tanda y política» (M2, pieza 4.5; en «Repartir»): cerrada; al abrirla se le pide lo suyo al servidor (mandoPoliticas).
+  // grupo/opcion/texto: la decisión que se está escribiendo; confirmar: ya se pulsó «Seguir» y falta el «Sí».
+  let pol = { abierto: false, datos: null, falla: '', nota: '', error: '', grupo: '', opcion: '', texto: '', confirmar: false };
 
   const NIVELES = ['Operarios', 'Asistente', 'Encargado de Almacén', 'Coordinador', 'Encargado de Sucursal', 'Directiva'];
   const NOMBRE = { repartir: 'Admin · Repartir', encargado: '3 · Encargado de Almacén', coordinador: '4 · Coordinador', sucursal: '5 · Encargado de Sucursal', directiva: '6 · Directiva' };
@@ -40,7 +43,7 @@ const VistaMando = (function () {
     coordinador: 'Todavía no: las investigaciones y los casos que te suben por vencidos llegan en la etapa M2; las muestras de casos cerrados, en la M4.',
     sucursal: 'Todavía no: las firmas y los casos que te suben por vencidos llegan en la etapa M2.',
     directiva: 'Todavía no: decidir y firmar desde aquí llega en las etapas M2 y M4.',
-    repartir: 'Los dueños se ponen en «Quién responde», aquí abajo. Todavía no: mover un caso de dueño, asignar en bloque y repartir la tanda del rezago llegan en los bloques siguientes de la etapa M2.'
+    repartir: 'Aquí abajo: la fecha de la tanda y las decisiones de política, en «Tanda y política»; los dueños, en «Quién responde».'
   };
   const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -470,6 +473,84 @@ const VistaMando = (function () {
       '<span class="md-chico md-mut">Solo para el Admin · dueños, escalera, segunda firma y usuarios del SIC</span></summary>' + dentro + '</details>';
   }
 
+  // ── «Tanda y política» (M2, pieza 4.5) ─────────────────────────────────
+  // La fecha de la tanda de esta capa (solo el Admin la cambia) y los grupos que esperan una decisión de política (la
+  // registra el usuario 1). El servidor decide quién puede qué: aquí solo se pinta lo que contesta mandoPoliticas.
+  const OPCION = { b: 'b · Que los vea su dueño, con 7 días hábiles desde la decisión', c: 'c · Aceptarlos por política: se cierran y su monto va al resumen de la Directiva' };
+  function polVoz() {
+    return pol.error ? '<div class="md-fila" role="alert"><span class="md-resp-ojo">' + esc(pol.error) + '</span></div>'
+      : pol.nota ? '<div class="md-fila" role="status"><span class="md-chico" style="color:var(--verde);font-weight:600">' + esc(pol.nota) + '</span></div>' : '';
+  }
+  /** La fecha: la guardada (con Guardar, solo el Admin) y la que usó la última revisión. */
+  function polFecha(P) {
+    const a = P.arranque || {}, u = a.usada || null;
+    const usada = !u ? 'La última revisión cargada todavía no dice qué fecha usó.'
+      : (P.revision ? 'La revisión de las ' + hora12(P.revision) : 'La última revisión') + (u.fecha
+        ? ' usó el ' + fechaCorta(u.fecha) + ': ' + plural(u.tanda_casos, 'caso', 'casos') + ' en la tanda, que vencen el ' + fechaLarga(u.tanda_vence).toLowerCase() + '.'
+        : ' no tenía fecha: sin tanda.');
+    const igual = u && a.valor === u.fecha;
+    const sale = igual ? '' : a.falla ? ' La fecha no pudo salir para el cierre (' + a.falla + '): se vuelve a intentar en la próxima vuelta del reloj.'
+      : a.pendiente ? ' La fecha guardada sale para el cierre en la próxima vuelta del reloj (cada 5 minutos) y la usa la revisión siguiente.'
+      : ' La fecha guardada la usa la revisión siguiente.';
+    const campo = '<input class="md-campo" type="date" data-md-arr="1" min="' + esc(a.min) + '" max="' + esc(a.max) + '" value="' + esc(a.valor) + '" aria-label="Fecha de la tanda del rezago"' + (a.puede ? '' : ' disabled') + '>';
+    return '<p class="md-resp-h">Fecha de la tanda</p><div class="md-resp-f"><label><span>Desde</span>' + campo + '</label>' +
+      (a.puede ? '<button type="button" class="md-btn" data-md="arr-guardar">Guardar</button>' + (a.valor ? '<button type="button" class="md-enlace" data-md="arr-quitar">Quitar la fecha</button>' : '') : '') + '</div>' +
+      '<p class="md-pie" style="padding-top:10px">Lo que se detectó antes de esa fecha y sigue abierto entra a la tanda, con 20 días hábiles desde ella. Vacía: sin tanda.</p>' +
+      '<p class="md-pie">' + esc(usada + sale) + '</p>';
+  }
+  /** Un grupo que espera: sus casos (y su monto, al Admin) y, a quien registra, el botón y el formulario. */
+  function polGrupo(P, g) {
+    const nombre = g.nombre || 'Grupo ' + g.grupo, mandada = (P.mandadas || []).find((x) => x.grupo === g.grupo && (!x.estado || x.estado === 'pendiente'));
+    const dato = plural(g.casos, 'caso', 'casos') + (g.monto !== undefined ? ' · ' + rdCorto(g.monto) : '') + (g.desde ? ' · el más viejo, del ' + fechaCorta(g.desde) : '') +
+      (g.edificios && g.edificios.length ? ' · ' + enLista(g.edificios.map(nombreEd)) : '');
+    let abajo = '';
+    if (mandada) abajo = '<p class="md-chico md-mut" style="margin:6px 0 0">Decisión «' + esc(mandada.opcion) + '» mandada el ' + esc(fechaCorta(mandada.fecha) + ' a las ' + hora12(mandada.fecha)) + ': se confirma en la revisión siguiente.</p>';
+    else if (!P.puede) abajo = '<p class="md-chico md-mut" style="margin:6px 0 0">La registra el usuario ' + esc(P.quien) + '.</p>';
+    else if (pol.grupo !== g.grupo) abajo = '<p style="margin:8px 0 0"><button type="button" class="md-btn" data-md="pol-abrir" data-k="' + esc(g.grupo) + '">Registrar la decisión</button></p>';
+    else if (pol.confirmar) {
+      const cuantos = Number(g.casos) === 1 ? 'el caso' : 'los ' + entero(g.casos) + ' casos';
+      abajo = '<div role="group" aria-label="Confirmar la decisión" style="margin-top:8px"><p style="margin:0;font-size:14px;font-weight:600">¿Registrar «' + esc(pol.opcion) + '» para ' + esc(cuantos) + ' de ' + esc(nombre) + '?</p>' +
+        '<p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="md-btn on" data-md="pol-si">Sí, mandar</button><button type="button" class="md-btn" data-md="pol-no">No</button></p></div>';
+    } else {
+      const t = P.texto || [10, 300];
+      abajo = '<fieldset class="md-resp" data-md-polform="1" style="margin-top:8px"><legend class="md-chico md-mut" style="padding:0">La decisión, para todo el grupo</legend>' +
+        (P.opciones || ['b', 'c']).map((o) => '<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:14px;color:var(--s800)"><input type="radio" name="md-pol-op" value="' + esc(o) + '" data-md-polop="1"' + (pol.opcion === o ? ' checked' : '') + '> <span>' + esc(OPCION[o] || o) + '</span></label>').join('') +
+        '<label style="display:block;margin-top:8px;font-size:13px;color:var(--s600)">Por qué (de ' + t[0] + ' a ' + t[1] + ' letras; lo lee la Directiva)<textarea class="md-campo" data-md-poltexto="1" maxlength="' + t[1] + '" rows="3" style="display:block;width:100%;margin-top:4px;padding:8px 10px">' + esc(pol.texto) + '</textarea></label>' +
+        '<p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="md-btn" data-md="pol-seguir">Seguir</button><button type="button" class="md-enlace" data-md="pol-no">Cancelar</button></p></fieldset>';
+    }
+    return '<div class="md-fila" style="display:block"><b style="font-size:14px">' + esc(nombre) + '</b><br><span class="md-chico md-mut md-num">' + esc(dato) + '</span>' + abajo + '</div>';
+  }
+  /** Lo que ya decidió el cierre y lo mandado desde aquí que todavía no entra (o no entró). */
+  function polDecididas(P) {
+    const p = P.politica || {}, cuando = (t) => fechaCorta(t) + ' a las ' + hora12(t);
+    const mandadas = (P.mandadas || []).filter((x) => x.estado !== 'aceptada').map((x) => '<div class="md-fila simple"><span style="font-size:14px">«' + esc(x.opcion) + '» · grupo ' + esc(x.grupo) +
+      '<br><span class="md-chico md-mut md-num">' + esc(cuando(x.fecha) + ' · usuario ' + x.usuario) + '</span></span><span class="md-chico' + (x.estado === 'rechazada' ? ' md-resp-ojo' : ' md-mut') + '" style="text-align:right">' +
+      esc(x.estado === 'rechazada' ? 'No entró: ' + (x.motivo || 'el cierre no dijo por qué') : 'Mandada · espera al cierre') + '</span></div>').join('');
+    const hechas = (p.decididas || []).map((x) => '<div class="md-fila" style="display:block;font-size:14px"><b>«' + esc(x.opcion) + '»</b> · ' + esc(x.nombre || 'grupo ' + x.grupo) +
+      '<br><span class="md-chico md-mut md-num">' + esc(cuando(x.cuando) + ' · usuario ' + x.usuario + ' · ' + plural(x.casos, 'caso', 'casos') + (x.monto !== undefined ? ' · ' + rdCorto(x.monto) : '')) + '</span>' +
+      (x.texto ? '<br><span class="md-chico">' + esc(x.texto) + '</span>' : '') + '</div>').join('');
+    return mandadas + hechas || '<div class="md-fila md-mut">Ninguna todavía.</div>';
+  }
+  function polCuerpo(P) {
+    const p = P.politica;
+    const esperan = !p ? '<div class="md-fila md-mut">La última revisión cargada todavía no trae la política.</div>'
+      : p.estado !== 'ok' ? '<div class="md-fila md-mut">' + (p.estado === 'sin_capa' ? 'El cierre todavía no tiene la capa de M2 de este WMS.' : 'En la última revisión el cierre no pudo leer la política.') + '</div>'
+      : (p.esperan || []).length ? p.esperan.map((g) => polGrupo(P, g)).join('') : '<div class="md-fila md-mut">Nada espera una decisión.</div>';
+    return '<div data-md-polcuerpo="1">' + polVoz() + polFecha(P) + '<p class="md-resp-h">Esperan una decisión de política <span>cada grupo es una sola decisión</span></p>' + esperan +
+      '<p class="md-resp-h">Decisiones <span>las de 14 días; van en el resumen semanal de la Directiva</span></p>' + polDecididas(P) +
+      (P.origen === 'prueba' ? '<p class="md-pie" style="padding-top:12px">Este WMS es de prueba: lo que se hace aquí viaja marcado como prueba.</p>' : '') + '</div>';
+  }
+  function tandaPolitica() {
+    if (!R || !R.ok || !R.admin || R.portada !== 'repartir') return '';
+    let dentro = '';
+    if (pol.abierto) {
+      dentro = pol.datos ? polCuerpo(pol.datos)
+        : '<div class="md-fila md-mut">' + (pol.falla ? esc(pol.falla) + ' Cierra esta sección y vuelve a abrirla.' : '<i class="fa-solid fa-spinner fa-spin"></i> Leyendo…') + '</div>';
+    }
+    return '<details class="md-quienes" data-md-pol="1"' + (pol.abierto ? ' open' : '') + '><summary><b>Tanda y política</b>' +
+      '<span class="md-chico md-mut">Solo para el Admin · la fecha de la tanda del rezago y lo que espera una decisión de política</span></summary>' + dentro + '</details>';
+  }
+
   function portadaRepartir() {
     const k = R.cuenta, eds = R.edificios, mv = R.movimiento, tope = Math.max.apply(null, mv.dias.map((x) => Math.max(x.nacen, x.cierran)).concat([1]));
     const cuadro = '<div class="md-h md-pri">Área</div>' + eds.map((e) => '<div class="md-h">' + esc(e.nombre) + ' <span class="md-num">· ' + entero((R.porEdificio[e.id] || {}).casos || 0) + '</span></div>').join('') +
@@ -543,7 +624,7 @@ const VistaMando = (function () {
     if (!R.ok) { c.innerHTML = '<div class="md-cargando">Tu usuario no tiene portada en el Centro de mando.</div>'; return; }
     if (R.guia && typeof GuiaMando !== 'undefined') {
       // Las cuatro portadas con el molde de la guía: el Admin ve arriba su «Ver como»; las bandas de dato viejo y de falla, debajo.
-      c.innerHTML = GuiaMando.html(R, verComo(), bandaViejo() + bandaFalla()) + quienResponde() + mantenimiento();
+      c.innerHTML = GuiaMando.html(R, verComo(), bandaViejo() + bandaFalla()) + tandaPolitica() + quienResponde() + mantenimiento();
       return;
     }
     let h = cabeza();
@@ -551,7 +632,47 @@ const VistaMando = (function () {
       (R.admin ? ' Abre «Mantenimiento», aquí abajo, y pulsa «Cargar ahora».' : '') + '</span></div>';
     else if (R.sinEdificio) h += '<div class="md-banda nota"><i class="fa-solid fa-circle-info" style="margin-top:3px"></i><span>Tu usuario no tiene ningún almacén: pide que te lo pongan en «Usuarios y roles».</span></div>';
     else h += bandaViejo() + bandaFalla() + PORTADAS[R.portada]();
-    c.innerHTML = h + quienResponde() + mantenimiento();
+    c.innerHTML = h + tandaPolitica() + quienResponde() + mantenimiento();
+  }
+
+  /** Al abrir «Tanda y política»: la fecha, los grupos que esperan y las decisiones. Contesta al Admin y a quien registra. */
+  async function consultarPol() {
+    pol.falla = '';
+    try {
+      const r = await runGoogleScript('mandoPoliticas');
+      pol.datos = (r && r.ok) ? r : null;
+      if (!pol.datos) pol.falla = 'No se pudo leer.';
+    } catch (err) { pol.datos = null; pol.falla = String((err && err.message) || 'No se pudo leer.'); }
+    if (pol.abierto && R) pintar();
+  }
+
+  /** Lo que vuelve de una puerta de «Tanda y política»: los datos como quedaron, y el aviso o el error. */
+  async function polLlamar(nombre, args, bien) {
+    const c = $('mando-cuerpo'), cuerpo = c && c.querySelector('[data-md-polcuerpo]');
+    if (cuerpo) cuerpo.querySelectorAll('button, input, textarea').forEach((x) => { x.disabled = true; });
+    pol.nota = ''; pol.error = '';
+    try {
+      const r = await runGoogleScript.apply(null, [nombre].concat(args));
+      if (r && r.arranque) pol.datos = r;
+      if (r && r.ok) { pol.nota = bien(r); return true; }
+      pol.error = (r && r.error) || 'No se guardó. Intenta de nuevo.';
+    } catch (err) {
+      pol.error = 'El servidor lo rechazó: ' + String((err && err.message) || err);
+      if (typeof console !== 'undefined' && console.warn) console.warn('[Centro de mando] ' + pol.error);
+    }
+    return false;
+  }
+  async function guardarArranque(valor) {
+    const antes = (pol.datos && pol.datos.arranque && pol.datos.arranque.valor) || '';
+    await polLlamar('mandoArranqueGuardar', [valor, antes], (r) => (r.guardado ? (valor ? 'Guardada la fecha: ' + fechaCorta(valor) + '.' : 'Quitada la fecha: sin tanda.') : ''));
+    pintar();
+  }
+  async function mandarPolitica() {
+    const d = { grupo: pol.grupo, opcion: pol.opcion, texto: pol.texto };
+    const bien = await polLlamar('mandoPolitica', [d], (r) => r.texto || 'Recibida.');
+    if (bien) { pol.grupo = ''; pol.opcion = ''; pol.texto = ''; }
+    pol.confirmar = false;
+    pintar();
   }
 
   /** Al abrir «Quién responde»: las tres tablas, los avisos y los cambios de la semana. Solo contesta si la sesión es del Admin. */
@@ -678,6 +799,7 @@ const VistaMando = (function () {
     pedido++; R = null; vista = ''; edificio = ''; abierto = {}; tiempos = null; mant = { abierto: false, cargador: null, falla: false, cifras: '' }; aperturas = [];
     if (typeof GuiaMando !== 'undefined') GuiaMando.limpiar();
     resp = { abierto: false, datos: null, falla: '', almacen: '', nota: '', error: '' };
+    pol = { abierto: false, datos: null, falla: '', nota: '', error: '', grupo: '', opcion: '', texto: '', confirmar: false };
     const c = $('mando-cuerpo');
     if (c) c.innerHTML = '';
   }
@@ -714,6 +836,25 @@ const VistaMando = (function () {
         try { bien = document.execCommand('copy'); } catch (err) { bien = false; }
         if (aviso) aviso.textContent = bien ? 'Copiado.' : 'Ya está seleccionado: cópialo con Ctrl+C.';
       }
+      // «Tanda y política» (pieza 4.5)
+      else if (a === 'arr-guardar' || a === 'arr-quitar') {
+        const campo = c.querySelector('input[data-md-arr]'), valor = a === 'arr-quitar' ? '' : String(campo ? campo.value : '').trim();
+        if (a === 'arr-guardar' && !valor) { pol.nota = ''; pol.error = 'Elige la fecha (o pulsa «Quitar la fecha»).'; pintar(); return; }
+        const pregunta = valor ? '¿Poner el ' + fechaCorta(valor) + ' como fecha de la tanda?\n\nLo que se detectó antes de esa fecha y sigue abierto entra a la tanda, con 20 días hábiles desde ella. La revisión siguiente lo aplica.'
+          : '¿Quitar la fecha de la tanda?\n\nSin fecha no hay tanda: el rezago vuelve a contarse por edad.';
+        if (!(typeof confirm === 'function' && confirm(pregunta))) return;
+        guardarArranque(valor);
+      }
+      else if (a === 'pol-abrir') { pol.grupo = k; pol.opcion = ''; pol.texto = ''; pol.confirmar = false; pol.nota = ''; pol.error = ''; pintar(); }
+      else if (a === 'pol-no') { if (pol.confirmar) pol.confirmar = false; else pol.grupo = ''; pol.error = ''; pintar(); }
+      else if (a === 'pol-seguir') {
+        const t = (pol.datos && pol.datos.texto) || [10, 300];
+        pol.nota = '';
+        pol.error = !pol.opcion ? 'Elige b o c.' : pol.texto.trim().length < t[0] ? 'El texto lleva ' + t[0] + ' letras o más: di por qué.' : '';
+        if (!pol.error) pol.confirmar = true;
+        pintar();
+      }
+      else if (a === 'pol-si') { el.disabled = true; mandarPolitica(); }
       else if (a === 'resp-alm') { resp.almacen = k; resp.nota = ''; resp.error = ''; pintar(); }
       else if (a === 'resp-cruzar') {
         // Cruzar a una persona con su usuario del SIC: nace la fila, vigente (sin fecha de fin).
@@ -726,6 +867,12 @@ const VistaMando = (function () {
       const el = ev.target;
       if (el.getAttribute && el.getAttribute('data-md') === 'edificio') { abierto = {}; cargar(undefined, el.value); }
       else if (el.getAttribute && el.getAttribute('data-md') === 'resp') guardarResp(cambioDe(el));      // cada campo de «Quién responde» se guarda al cambiarlo
+      else if (el.getAttribute && el.getAttribute('data-md-polop')) { pol.opcion = el.value; pol.error = ''; }
+    });
+    // Lo que se escribe en el porqué de una decisión se guarda al vuelo: si la página se vuelve a pintar, no se pierde.
+    c.addEventListener('input', (ev) => {
+      const el = ev.target;
+      if (el.getAttribute && el.getAttribute('data-md-poltexto')) pol.texto = String(el.value || '').slice(0, 300);
     });
     // «Mantenimiento» se abre y se cierra sola (es un <details>). «toggle» no sube por el árbol: se escucha en la bajada.
     // Cada vez que se pinta, la sección nace como estaba; ese «toggle» no cambia nada y se deja pasar.
@@ -737,6 +884,13 @@ const VistaMando = (function () {
         if (el.open === resp.abierto) return;
         resp.abierto = el.open; resp.nota = ''; resp.error = '';
         if (resp.abierto) { pintar(); consultarResp(); }
+        return;
+      }
+      if (el.getAttribute('data-md-pol')) {
+        // «Tanda y política», igual: cada vez que se abre, vuelve a pedir lo suyo.
+        if (el.open === pol.abierto) return;
+        pol.abierto = el.open; pol.nota = ''; pol.error = '';
+        if (pol.abierto) { pintar(); consultarPol(); }
         return;
       }
       if (!el.getAttribute('data-md-mant') || el.open === mant.abierto) return;

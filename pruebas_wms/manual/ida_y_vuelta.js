@@ -91,7 +91,13 @@ async function sinVuelta() {
     const cuerpo = archivo ? archivo.getBlob().getDataAsString() : '';
     const mandado = cuerpo ? JSON.parse(cuerpo) : {};
     ver(!/Persona de prueba|clave-de-prueba/.test(cuerpo), 'el archivo no lleva nombres ni claves: las personas van por su número');
-    fs.writeFileSync(path.join(tmp, 'mando_wms.json'), cuerpo, 'utf8');
+    // Desde la 4.5 (08/12/2026) el archivo lleva la fecha de la tanda de su capa («capa»), y el cierre la guarda en su base
+    // (m2.parametro, capa «prueba»). La copia que lee aquí va sin ella, como la de un WMS de antes: así esta prueba no le
+    // borra al clon la fecha que puso el Admin.
+    ver(!!mandado.capa && mandado.capa.fecha_arranque === '', 'lleva la fecha de la tanda de su capa (este WMS de mentira no tiene ninguna)', JSON.stringify(mandado.capa));
+    const sinCapa = Object.assign({}, mandado);
+    delete sinCapa.capa;
+    fs.writeFileSync(path.join(tmp, 'mando_wms.json'), JSON.stringify(sinCapa), 'utf8');
 
     // ── 2. El cierre la lee y publica ──
     console.log('== 2. El cierre la lee y le pone dueño a cada caso ==');

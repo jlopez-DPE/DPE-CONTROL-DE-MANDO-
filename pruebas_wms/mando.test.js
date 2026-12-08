@@ -575,8 +575,9 @@ test('sin token válido, ninguna función mando* devuelve nada', () => {
   // M2, bloque 1 (02/12/2026): dos puertas más, las de «Quién responde». Esas piden la sesión con _sesion_ y, sin ella, lanzan.
   // M2, bloque 2 (02/12/2026): una más, la del buzón (mandoAccion), igual.
   // Rediseño R2 a R5 (03/12/2026): una más, mandoGuia (las cuatro portadas con el molde de la guía), también puerta.
-  const PUERTAS = ['mandoAccion', 'mandoGuia', 'mandoTablaGuardar', 'mandoTablas'];
-  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoPortada'].concat(PUERTAS).sort(), 'las siete funciones públicas del Centro de mando');
+  // M2, pieza 4.5 (08/12/2026): tres más, las de «Tanda y política» (mandoPoliticas, mandoArranqueGuardar y mandoPolitica).
+  const PUERTAS = ['mandoAccion', 'mandoArranqueGuardar', 'mandoGuia', 'mandoPolitica', 'mandoPoliticas', 'mandoTablaGuardar', 'mandoTablas'];
+  assert.deepStrictEqual(publicas.sort(), ['mandoAdmin', 'mandoCargarPublicacion', 'mandoPortada'].concat(PUERTAS).sort(), 'las diez funciones públicas del Centro de mando');
   const privadas = Object.keys(w.gas.ctx).filter((k) => /^_mando/.test(k) && typeof w.gas.ctx[k] === 'function');
   assert.ok(privadas.length > 20 && privadas.every((k) => /_$/.test(k)), 'todo lo demás termina en «_»: no se puede llamar desde el navegador');
   for (const tok of [undefined, null, '', 'nada', 't999', 't71', {}, 0]) {
@@ -1826,4 +1827,187 @@ test('comparación: la guía la lleva a todos los niveles, también al 3 (solo c
     assert.deepStrictEqual(plano(porId(w.guia('t40'))['a203-hoy'].m2_cmp), CMP_BIEN, 'el Coordinador');
     assert.strictEqual(porId(w.guia('t40'))['c202-venc'].m2_cmp, null, 'sin comparación: null');
   }
+});
+
+// ── M2, pieza 4.5 · «Tanda y política» (08/12/2026) ─────────────────────────
+//
+// Quien opera, 08/12/2026: «a, a, b». Qué cuidan:
+//   - las tres puertas: sin sesión no contestan; la fecha, solo el Admin; la decisión, el usuario 1 (en el clon, PRB1 a PRB3);
+//   - la fecha: se revisa, se guarda en su propiedad, deja su fila en WMS_Auditoria y viaja al cierre con la tabla («capa»);
+//   - lo que contestó el cierre (m2.fecha y m2.politica) se guarda con los extras, limpio y solo si es de este origen;
+//   - la decisión entra por el buzón con la forma que lee el cierre, y no dos a la vez sobre el mismo grupo;
+//   - el contrato con cierre_semanal (m2.py, mando.py y m2_buzon.py).
+
+const ESPERAN_45 = [{ grupo: '7', nombre: 'Compras del 202 sin recepción en el WMS', casos: 2, monto: MONTOS[4], desde: '2026-10-02', edificios: ['202'] }];
+const M2_45 = (mas) => Object.assign({ estado: 'ok', origen: 'prueba', tomadas: 0, acciones: [],
+  fecha: { fecha: '2026-12-10', fuente: 'tabla', cambio: true, tanda_casos: 336, tanda_vence: '2027-01-12' },
+  politica: { estado: 'ok', esperan: ESPERAN_45, decididas: [], nuevas: { aceptadas: 0, rechazadas: 0, casos: 0 } } }, mas || {});
+const DECIDE_B = { grupo: '7', opcion: 'b', texto: 'Que las vea Logística del 202.' };
+function wms45(m2) {
+  const w = wms({ cargado: false });
+  w.dejar(archivo(T0 - 10 * MIN, { cabecera: { formato: 3, m2: m2 === undefined ? M2_45() : m2 } }));
+  assert.strictEqual(w.cargar().ok, true);
+  w.pol = (tok) => w.c('mandoPoliticas', tok);
+  w.fecha = (tok, f, antes) => w.c('mandoArranqueGuardar', tok, f, antes);
+  w.decide = (tok, d) => w.c('mandoPolitica', tok, d);
+  w.contesta = (minuto, m2b) => { w.ahora = T0 + (minuto + 5) * MIN; w.dejar(archivo(T0 + minuto * MIN, { cabecera: { formato: 3, m2: m2b } })); return w.cargar(); };
+  return w;
+}
+
+test('4.5: las puertas de «Tanda y política»: sin sesión no contestan; la fecha, solo el Admin; la decisión, solo el usuario 1', () => {
+  const w = wms45();
+  for (const f of ['mandoPoliticas', 'mandoArranqueGuardar', 'mandoPolitica']) {
+    assert.throws(() => w.gas.ctx[f]('nada', DECIDE_B), SIN_SESION, f + ' sin sesión');
+    for (const tok of ['t30', 't40', 't50', 't60']) assert.throws(() => w.gas.ctx[f](tok, '2026-12-10'), SIN_PERMISO, f + ' con ' + tok);
+  }
+  const p = w.pol('t2');
+  assert.deepStrictEqual([p.ok, p.puede, p.arranque.puede, p.arranque.valor, p.quien], [true, false, true, '', '1'], 'el usuario 2 (Admin) mira y pone la fecha; la decisión, no');
+  assert.strictEqual(w.decide('t2', DECIDE_B).error, 'La decisión de política la registra el usuario 1.');
+  assert.deepStrictEqual([w.pol('t1').puede, w.pol('t1').arranque.puede], [true, true], 'el usuario 1, las dos');
+  assert.deepStrictEqual(buzonDe(w), [], 'nada se escribió');
+  assert.ok(!w.gas.props.get('MANDO_FECHA_ARRANQUE'));
+});
+
+test('4.5: la fecha de la tanda se revisa, se guarda en su propiedad, deja su fila en WMS_Auditoria y viaja al cierre con la tabla', () => {
+  const w = wms45();
+  const mal = (f) => w.fecha('t1', f).error;
+  assert.strictEqual(mal('10/12/2026'), 'La fecha va como 2026-12-10.');
+  assert.strictEqual(mal('2026-02-30'), 'La fecha va como 2026-12-10.');
+  assert.strictEqual(mal('2026-09-29'), 'La fecha no puede ser antes del 30/09/2026.');
+  assert.strictEqual(mal('2026-12-26'), 'La fecha no puede ser más de 30 días hacia adelante.', 'hoy es el 25/11');
+  assert.ok(!w.gas.props.get('MANDO_FECHA_ARRANQUE'), 'nada se guardó');
+  const r = w.fecha('t1', '2026-12-25', '');
+  assert.deepStrictEqual([r.ok, r.guardado, r.arranque.valor, r.arranque.pendiente, r.arranque.max], [true, true, '2026-12-25', true, '2026-12-25'], '30 días justos, sí');
+  assert.strictEqual(w.gas.props.get('MANDO_FECHA_ARRANQUE'), '2026-12-25');
+  assert.strictEqual(w.fecha('t2', '2026-12-10', '2026-11-30').error, 'Otra persona cambió la fecha mientras la tenías abierta. Aquí está como quedó.');
+  assert.strictEqual(w.fecha('t2', '2026-12-25', '2026-12-25').guardado, false, 'la misma: no es un cambio');
+  assert.strictEqual(w.fecha('t2', '2026-12-10', '2026-12-25').guardado, true);
+  assert.deepStrictEqual(auditoriaDe(w).filter((f) => f[1] === 'mando_arranque'),
+    [['1', 'mando_arranque', 'Fecha de la tanda', 'sin fecha', '2026-12-25'], ['2', 'mando_arranque', 'Fecha de la tanda', '2026-12-25', '2026-12-10']]);
+  assert.deepStrictEqual(w.c('mandoTablas', 't1').cambios.slice(0, 2).map((x) => [x.campo, x.antes, x.despues]),
+    [['Fecha de la tanda', '2026-12-25', '2026-12-10'], ['Fecha de la tanda', 'sin fecha', '2026-12-25']], 'y en los cambios de la semana de «Quién responde»');
+  // El reloj la lleva al cierre con la tabla de «Quién responde».
+  w.gas.ctx._mandoInstalarDisparador_();
+  const reloj = () => w.gas.ctx.mandoCargarPublicacion({ triggerUid: w.gas.disparadores[0].uid, authMode: w.gas.ctx.ScriptApp.AuthMode.FULL });
+  const leer = () => JSON.parse(w.carpeta.archivos().find((f) => f.getName() === 'mando_wms.json').getBlob().getDataAsString());
+  w.ahora = T0 + 3 * MIN;
+  reloj();
+  assert.deepStrictEqual(leer().capa, { fecha_arranque: '2026-12-10' });
+  assert.strictEqual(w.pol('t1').arranque.pendiente, false);
+  // Quitarla es sin tanda: viaja vacía y el cierre la borra de su capa.
+  assert.strictEqual(w.fecha('t1', '', '2026-12-10').guardado, true);
+  assert.ok(!w.gas.props.get('MANDO_FECHA_ARRANQUE'));
+  w.ahora = T0 + 8 * MIN;
+  reloj();
+  assert.deepStrictEqual(leer().capa, { fecha_arranque: '' });
+  // Lo que no sea una fecha en la propiedad (escrito a mano): como si estuviera vacía.
+  w.gas.props.set('MANDO_FECHA_ARRANQUE', '10/12/2026');
+  assert.strictEqual(w.pol('t1').arranque.valor, '');
+});
+
+test('4.5: la carga guarda lo que contestó el cierre (la fecha y la política), limpio y solo si es de este origen', () => {
+  const sucio = M2_45({ fecha: { fecha: '2026-12-10', fuente: 'tabla', cambio: 'sí', tanda_casos: '336', tanda_vence: '2027-01-12', otra: 1 },
+    politica: { estado: 'ok', esperan: [Object.assign({}, ESPERAN_45[0], { nombre: 'n'.repeat(200), otra: 'x' }), 'no es un grupo'],
+      decididas: [{ grupo: '6', nombre: 'Otra política', opcion: 'z', usuario: ' 1 ', cuando: '2026-11-24 10:00', texto: 'Se aceptan por política.', casos: 3, monto: MONTOS[1] }],
+      nuevas: { aceptadas: 1, rechazadas: 0, casos: 3 } } });
+  const w = wms45(sucio);
+  assert.ok(w.estado().extra.indexOf('m2_repartir') >= 0, 'va con los extras');
+  const g = w.c('_mandoLeerExtra_').m2_repartir;
+  assert.deepStrictEqual(g.fecha, { fecha: '2026-12-10', fuente: 'tabla', cambio: false, tanda_casos: 336, tanda_vence: '2027-01-12' }, 'solo lo que se conoce; «cambio» es true o nada');
+  assert.deepStrictEqual(g.politica.esperan.map((x) => [x.grupo, x.nombre.length, x.otra, x.monto]), [['7', 120, undefined, MONTOS[4]]], 'lo que no es un grupo no entra; el nombre, cortado');
+  assert.deepStrictEqual([g.politica.decididas[0].opcion, g.politica.decididas[0].usuario, g.politica.nuevas], ['', '1', { aceptadas: 1, rechazadas: 0, casos: 3 }]);
+  // Lo que ve el Admin: la revisión, la fecha que usó y los montos.
+  const p = w.pol('t1');
+  assert.deepStrictEqual([p.revision, p.arranque.usada.fecha, p.arranque.usada.tanda_casos, p.politica.esperan[0].monto, p.politica.decididas[0].monto],
+    [archivo(T0 - 10 * MIN).revision.hora, '2026-12-10', 336, MONTOS[4], MONTOS[1]]);
+  // De otro origen no se guarda: lo que el cierre decidió para el original no se enseña en el clon, ni al revés.
+  const w2 = wms45(M2_45({ origen: 'original' }));
+  assert.strictEqual(w2.c('_mandoLeerExtra_').m2_repartir, undefined);
+  assert.deepStrictEqual([w2.pol('t1').politica, w2.pol('t1').arranque.usada], [null, null], 'y «Tanda y política» dice que la revisión todavía no la trae');
+  // Un cierre de antes (sin fecha ni política), tampoco.
+  assert.strictEqual(wms45({ estado: 'ok', origen: 'prueba', tomadas: 0, acciones: [] }).c('_mandoLeerExtra_').m2_repartir, undefined);
+});
+
+test('4.5: la decisión de política entra por el buzón con la forma que lee el cierre, y no dos a la vez sobre el mismo grupo', () => {
+  const w = wms45();
+  const no = (d) => w.decide('t1', d).error;
+  assert.strictEqual(no(null), 'No llegó la decisión.');
+  assert.strictEqual(no({ opcion: 'b', texto: DECIDE_B.texto }), 'Falta el grupo.');
+  assert.strictEqual(no(Object.assign({}, DECIDE_B, { opcion: 'a' })), 'Elige b o c.');
+  assert.strictEqual(no(Object.assign({}, DECIDE_B, { texto: '  corto   ' })), 'El texto lleva 10 letras o más: di por qué.');
+  assert.strictEqual(no(Object.assign({}, DECIDE_B, { texto: 'x'.repeat(301) })), 'Demasiado largo: hasta 300 letras.');
+  assert.strictEqual(no(Object.assign({}, DECIDE_B, { grupo: '8' })), 'Ese grupo ya no tiene casos que esperen una decisión.');
+  assert.deepStrictEqual(buzonDe(w), [], 'nada se escribió');
+  // La página manda además un usuario y un caso: no cuentan.
+  const r = w.decide('t1', Object.assign({}, DECIDE_B, { opcion: ' B ', texto: 'Que las vea\nLogística del 202.', usuario: '2', caso: 'a203-hoy' }));
+  assert.deepStrictEqual([r.ok, r.texto, r.mandadas.length], [true, 'Recibida. El cierre la revisa en su próxima vuelta: la respuesta llega en menos de 40 minutos.', 1]);
+  const texto = 'Que las vea Logística del 202.';
+  assert.deepStrictEqual(buzonDe(w).map((f) => f.slice(0, 6)), [[r.id, '2026-11-25 11:00:00', '1', 'politica|7', 'politica', JSON.stringify({ opcion: 'b', texto })]]);
+  assert.deepStrictEqual(auditoriaDe(w).filter((f) => f[1] === 'mando_politica'), [['1', 'mando_politica', 'Decisión de política · Compras del 202 sin recepción en el WMS', '', 'b · 2 casos']]);
+  assert.strictEqual(JSON.parse(w.gas.props.get('MANDO_BUZON')).pendiente, 1, 'sale al cierre con el reloj del buzón');
+  w.gas.ctx._mandoBuzonSacar_(false);
+  assert.deepStrictEqual(archivoBuzon(w).filas, [{ id: r.id, ts: '2026-11-25 11:00:00', usuario: '1', caso: 'politica|7', accion: 'politica', datos: { opcion: 'b', texto } }],
+    'la fila que toma m2_buzon.antes');
+  // Mientras el cierre no la vea, otra sobre el mismo grupo no entra.
+  w.ahora += MIN;
+  assert.strictEqual(no(Object.assign({}, DECIDE_B, { opcion: 'c' })), 'Ese grupo ya tiene una decisión mandada: el cierre la revisa en su próxima vuelta.');
+  // El cierre la rechaza (por ejemplo, el grupo cambió): se puede volver a mandar.
+  assert.strictEqual(w.contesta(15, M2_45({ acciones: [{ id: r.id, estado: 'rechazada', motivo: 'Ese grupo ya no tiene casos que esperen una decisión.', decidida: '2026-11-25 11:15' }] })).nuevo, true);
+  const m = w.pol('t1').mandadas[0];
+  assert.deepStrictEqual([m.grupo, m.opcion, m.estado, m.motivo], ['7', 'b', 'rechazada', 'Ese grupo ya no tiene casos que esperen una decisión.']);
+  assert.strictEqual(w.decide('t1', Object.assign({}, DECIDE_B, { opcion: 'c' })).ok, true);
+  // Y cuando entra, el grupo deja de esperar: ya no se puede mandar otra.
+  const id2 = buzonDe(w)[1][0];
+  const hecha = { grupo: '7', nombre: ESPERAN_45[0].nombre, opcion: 'c', usuario: '1', cuando: '2026-11-25 11:16', texto: 'Se aceptan por política.', casos: 2, monto: MONTOS[4] };
+  w.contesta(45, M2_45({ acciones: [{ id: id2, estado: 'aceptada', motivo: '2 casos', decidida: '2026-11-25 11:45' }],
+    politica: { estado: 'ok', esperan: [], decididas: [hecha], nuevas: { aceptadas: 1, rechazadas: 0, casos: 2 } } }));
+  const p = w.pol('t1');
+  assert.deepStrictEqual([p.politica.esperan.length, p.politica.decididas[0].opcion, p.mandadas[0].estado], [0, 'c', 'aceptada']);
+  assert.strictEqual(no(DECIDE_B), 'Ese grupo ya no tiene casos que esperen una decisión.');
+});
+
+test('4.5: en el clon, PRB1 a PRB3 también registran la decisión (sin montos); en el original, no', () => {
+  const w = wms45();
+  const u = (id) => [id, 'Usuario de prueba ' + id, 'clave-de-prueba-' + id, '202', 'ALMACEN', true, 'conteo', '', '', '', 3];
+  w.hoja.v.push(u('PRB2'));
+  w.gas.ctx.CacheService.getScriptCache().put('wms_tok_tPRB2', JSON.stringify({ id: 'PRB2', verMoneda: false, verIA: false, almacenes: [] }), 21600);
+  // Como en el original: el archivo de la autoprueba no está.
+  assert.throws(() => w.gas.ctx.mandoPoliticas('tPRB2'), SIN_PERMISO, 'sin el archivo de la autoprueba, PRB2 es un nivel 3 más');
+  w.gas.correr("var AUTOPRUEBA_USUARIOS = ['PRB1', 'PRB2', 'PRB3']; var __esClon = false; _autopruebaEsElClon_ = function () { return __esClon; };");
+  assert.throws(() => w.gas.ctx.mandoPolitica('tPRB2', DECIDE_B), SIN_PERMISO, 'con el archivo, pero en otro libro: tampoco');
+  w.gas.correr('__esClon = true;');
+  const p = w.pol('tPRB2');
+  assert.deepStrictEqual([p.puede, p.arranque.puede], [true, false], 'en el clon registra la decisión; la fecha, no (es del Admin)');
+  sinDinero(p, '«Tanda y política» de PRB2');
+  assert.throws(() => w.gas.ctx.mandoArranqueGuardar('tPRB2', '2026-12-10'), SIN_PERMISO);
+  const r = w.decide('tPRB2', DECIDE_B);
+  assert.strictEqual(r.ok, true);
+  sinDinero(r, 'lo que vuelve a PRB2');
+  assert.deepStrictEqual(buzonDe(w).map((f) => [f[2], f[3], f[4]]), [['PRB2', 'politica|7', 'politica']], 'una fila, de PRB2: el cierre la acepta solo en la capa de prueba');
+  assert.throws(() => w.gas.ctx.mandoPoliticas('t30'), SIN_PERMISO, 'en el clon, los demás siguen sin permiso');
+});
+
+test('4.5: el contrato con el cierre: los nombres, quién decide, lo que lee la decisión, la fecha que viaja y lo que vuelve', () => {
+  const w = wms45();
+  const py = (f) => fs.readFileSync(path.resolve(__dirname, '..', 'cierre_semanal', f), 'utf8');
+  const m2 = py('m2.py'), mando = py('mando.py'), buzon = py('m2_buzon.py'), C = w.gas.ctx;
+  const cte = (n) => { const x = new RegExp('^' + n + ' = (.+?)\\s*(#.*)?$', 'm').exec(m2); return x ? x[1].trim() : null; };
+  assert.strictEqual(cte('ACCION_POLITICA'), JSON.stringify(C.MANDO_ACCION_POLITICA));
+  assert.strictEqual(cte('PREFIJO_GRUPO'), JSON.stringify(C.MANDO_PREFIJO_POLITICA));
+  assert.strictEqual(cte('QUIEN_DECIDE_POLITICA'), JSON.stringify(C.MANDO_POLITICA_QUIEN));
+  assert.strictEqual(Number(cte('TEXTO_POLITICA_MIN')), C.MANDO_POLITICA_MIN);
+  assert.deepStrictEqual(Array.from(cte('OPCIONES_POLITICA').matchAll(/"(\w)":/g), (x) => x[1]), Array.from(C.MANDO_POLITICA_OPCIONES));
+  const auto = fs.readFileSync(path.resolve(__dirname, '..', 'WMS - CLON', 'Autoprueba_Clon.js'), 'utf8');
+  assert.deepStrictEqual(Array.from(cte('PRUEBAS').matchAll(/"(\w+)"/g), (x) => x[1]), JSON.parse((/^var AUTOPRUEBA_USUARIOS = (\[[^\]]*\]);/m.exec(auto) || [])[1].replace(/'/g, '"')),
+    'las cuentas de prueba son las mismas de los dos lados');
+  const decide = (/^def decidir_politica[\s\S]*?(?=^\S)/m.exec(m2) || [''])[0];
+  assert.deepStrictEqual(Array.from(decide.matchAll(/datos\.get\("(\w+)"\)/g), (x) => x[1]).sort(), Array.from(C.MANDO_POLITICA_DATOS).sort(), 'lo que lee decidir_politica es lo que manda la puerta');
+  assert.ok(Array.from(C.MANDO_ACCIONES ? Object.keys(C.MANDO_ACCIONES) : []).indexOf(C.MANDO_ACCION_POLITICA) < 0, 'la política no es una acción de caso');
+  assert.ok(/capa = d\.get\("capa"\)/.test(mando) && /"fecha_arranque" in capa/.test(mando), 'el cierre lee la fecha de «capa» en mando_wms.json');
+  const publica = (/^def publica_fecha[\s\S]*?(?=^\S)/m.exec(buzon) || [''])[0];
+  ['fecha', 'fuente', 'cambio', 'tanda_casos', 'tanda_vence'].forEach((k) => assert.ok(publica.indexOf('"' + k + '":') >= 0, 'el cierre publica «' + k + '» de la fecha'));
+  const resumen = (/^def resumen_politica[\s\S]*?(?=^\S)/m.exec(buzon) || [''])[0];
+  ['grupo', 'nombre', 'casos', 'monto', 'desde', 'edificios', 'opcion', 'usuario', 'cuando', 'texto', 'esperan', 'decididas', 'nuevas'].forEach((k) =>
+    assert.ok(resumen.indexOf('"' + k + '"') >= 0, 'el cierre publica «' + k + '» de la política'));
+  assert.ok(/m\["fecha"\], m\["politica"\] = /.test(buzon), 'y los pone en el bloque «m2»');
 });

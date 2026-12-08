@@ -1397,6 +1397,41 @@ function autopruebaVencerPRB3() {
   ui.alert('Probar el reingreso', texto, ui.ButtonSet.OK);
 }
 
+// ── M2, pieza 4.5: la decisión de política, como PRB2 ───────────────────────────────────────────────────────────────
+//
+// Quien opera, 08/12/2026 (respuesta 3, «b»): «En el clon, PRB1 a PRB3 también pueden registrar la decisión, como en la
+// puerta de 4.3. La prueba quien opera con una de ellas, eligiendo b.» PRB2 no tiene clave: entra como entra la
+// autoprueba (_autopruebaEntrar_), solo en el clon y solo desde el menú del libro, y pasa por las mismas puertas que la
+// página (mandoPoliticas y mandoPolitica). La fila del buzón es la misma: el cierre la decide en su vuelta siguiente, en la
+// capa de prueba. No hace nada sin el «Sí» de quien la corre.
+
+var AUTOPRUEBA_POLITICA_QUIEN = 'PRB2';
+
+/** Pública porque el menú la busca por su nombre. Solo corre desde el menú del libro, y solo en el clon. */
+function autopruebaPoliticaB() {
+  if (!_esMenuDelLibro_()) throw new Error('Solo desde el menú del libro.');
+  var ui = SpreadsheetApp.getUi(), titulo = 'Política: registrar «b» como ' + AUTOPRUEBA_POLITICA_QUIEN;
+  if (!_autopruebaEsElClon_()) { ui.alert(AUTOPRUEBA_NO_ES_EL_CLON); return; }
+  var texto = '', S = null;
+  try {
+    S = _autopruebaEntrar_(AUTOPRUEBA_POLITICA_QUIEN);
+    var P = _autopruebaLlamar_(S, 'mandoPoliticas', []), g = P && P.politica && (P.politica.esperan || [])[0];
+    if (!g) texto = 'Nada espera una decisión de política en la última revisión cargada del clon.';
+    else if (ui.alert(titulo, '¿Registrar «b» para los ' + g.casos + ' casos de «' + g.nombre + '», como ' + AUTOPRUEBA_POLITICA_QUIEN + '?\n\n' +
+        'Van a su dueño con 7 días hábiles desde la decisión. Es una decisión de verdad en la capa de prueba del clon: el original no se toca.',
+        ui.ButtonSet.YES_NO) === ui.Button.YES) {
+      var r = _autopruebaLlamar_(S, 'mandoPolitica', [{ grupo: g.grupo, opcion: 'b', texto: 'Prueba de la 152: que los vea su dueño (registrada como ' + AUTOPRUEBA_POLITICA_QUIEN + ').' }]);
+      texto = r && r.ok ? r.texto + '\n\nSe ve en Centro de mando → Repartir → «Tanda y política».' : 'No entró: ' + ((r && r.error) || 'sin respuesta') + '.';
+    }
+  } catch (e) {
+    texto = 'No se pudo: ' + _autopruebaLimpio_(e);
+  } finally {
+    if (S) _autopruebaSalir_(S);
+    _autopruebaBarrer_();
+  }
+  if (texto) ui.alert(titulo, texto, ui.ButtonSet.OK);
+}
+
 // ── El correo del clon no sale ───────────────────────────────────────────────────────────────────────────────────────
 //
 // Dirección, 01/12/2026: «Correos de aviso en el clon: no se mandan a nadie. Se anotan (para quién y asunto) donde la

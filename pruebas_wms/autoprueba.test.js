@@ -192,9 +192,11 @@ test('el trabajo del reloj no corre si no lo llama su reloj', () => {
   }
   assert.deepStrictEqual(w.gas.escrituras, []);
   assert.deepStrictEqual(w.resultados(), []);
-  // Es privada, y de todo el archivo solo el menú es público.
+  // Es privada, y de todo el archivo solo lo del menú es público. autopruebaPoliticaB: M2, pieza 4.5 (quien opera, 08/12/2026).
   const texto = fs.readFileSync(path.join(WMS, 'Autoprueba_Clon.js'), 'utf8');
-  assert.deepStrictEqual(Array.from(texto.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm), (m) => m[1]).filter((n) => !/_$/.test(n)), ['autopruebaMenu', 'autopruebaVencerPRB3'], 'las dos, con su guardia de menú');
+  const publicas = Array.from(texto.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm), (m) => m[1]).filter((n) => !/_$/.test(n));
+  assert.deepStrictEqual(publicas, ['autopruebaMenu', 'autopruebaVencerPRB3', 'autopruebaPoliticaB'], 'las tres, con su guardia de menú');
+  publicas.forEach((n) => assert.ok(new RegExp('function ' + n + '\\(\\) \\{\\r?\\n  if \\(!_esMenuDelLibro_\\(\\)\\) throw').test(texto), n + ': lo primero es la guardia del menú'));
 });
 
 test('el reloj en vacío (sin sello nuevo ni pedido) no lee ninguna hoja, no escribe nada y no deja sesiones', () => {

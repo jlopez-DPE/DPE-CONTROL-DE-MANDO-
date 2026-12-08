@@ -77,7 +77,7 @@ var MANDO_FORMATOS = [2, 3];
 var MANDO_HOJA_EXTRA = 'WMS_Mando_Extra';
 var MANDO_COL_EXTRA = ['Clave', 'Parte', 'Texto'];
 var MANDO_EXTRA_TROZO = 45000;     // una celda de Sheets guarda hasta 50,000 caracteres: lo largo va en trozos
-var MANDO_EXTRAS = ['series', 'sensibles', 'agenda_hoy', 'agenda_tv', 'ajustes'];   // 'ajustes': la 146 (04/12/2026)
+var MANDO_EXTRAS = ['series', 'sensibles', 'agenda_hoy', 'agenda_tv', 'ajustes', 'm2_repartir'];   // 'ajustes': la 146 (04/12/2026); 'm2_repartir': pieza 4.5
 var MANDO_ARCHIVO = 'centro_mando.json';
 var MANDO_SUBCARPETA = 'centro_mando';
 var MANDO_PROP_CARPETA = 'MANDO_FOLDER_ID';
@@ -439,8 +439,9 @@ function _mandoEscribirExtra_(d) {
   var filas = [MANDO_COL_EXTRA.slice()], claves = [];
   if (d.formato === 3) {
     MANDO_EXTRAS.forEach(function (k) {
-      if (d[k] === undefined || d[k] === null) return;
-      var texto = JSON.stringify(d[k]), n = 0;
+      var x = k === MANDO_EXTRA_REPARTIR ? _mandoRepartirDe_(d.m2) : d[k];     // pieza 4.5: va dentro del bloque «m2»
+      if (x === undefined || x === null) return;
+      var texto = JSON.stringify(x), n = 0;
       for (var i = 0; i < texto.length; i += MANDO_EXTRA_TROZO) filas.push([k, n++, "'" + texto.substring(i, i + MANDO_EXTRA_TROZO)]);
       claves.push(k);
     });
@@ -451,7 +452,7 @@ function _mandoEscribirExtra_(d) {
   return claves;
 }
 
-/** Lo guardado por _mandoEscribirExtra_: {series, sensibles, agenda_hoy, agenda_tv}; lo que no está, no viene. */
+/** Lo guardado por _mandoEscribirExtra_: {series, sensibles, agenda_hoy, agenda_tv, ajustes, m2_repartir}; lo que no está, no viene. */
 function _mandoLeerExtra_() {
   var h = getWmsSheet_().getSheetByName(MANDO_HOJA_EXTRA), trozos = {}, out = {};
   if (!h || h.getLastRow() < 2) return out;
@@ -1484,6 +1485,7 @@ function _mandoCambios_() {
   if (!h || h.getLastRow() < 2) return out;
   var n = Math.min(h.getLastRow() - 1, MANDO_CAMBIOS_LEER), v = h.getRange(h.getLastRow() - n + 1, 1, n, AUDITORIA_COLUMNAS.length).getValues();
   var desde = _accesoAhora_() - MANDO_CAMBIOS_DIAS * 86400000, acciones = Object.keys(MANDO_TABLAS).map(function (k) { return MANDO_TABLAS[k].accion; });
+  acciones.push('mando_arranque', 'mando_politica');      // pieza 4.5: la fecha de la tanda y las decisiones de política también
   for (var i = v.length - 1; i >= 0 && out.length < MANDO_CAMBIOS_TOPE; i--) {
     if (acciones.indexOf(String(v[i][2])) < 0) continue;
     var ms = v[i][0] instanceof Date ? v[i][0].getTime() : Date.parse(String(v[i][0]));
@@ -1526,8 +1528,11 @@ function _mandoWmsSacar_(forzar) {
       var filas = T[k].map(function (r) { return cols.map(function (c) { return r[c]; }); });
       hojas[MANDO_TABLAS[k].hoja] = { columnas: cols, filas: filas, total: filas.length };
     });
+    // Pieza 4.5: con la tabla viaja la fecha de la tanda de esta capa ('' = sin tanda). El cierre la guarda en su capa
+    // (cierre_semanal/mando.py, leer_tabla; m2_buzon.antes).
     var cuerpo = JSON.stringify({ formato: MANDO_WMS_FORMATO, origen: _mandoOrigen_(),
-      generado: Utilities.formatDate(new Date(ahora), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'), generado_ms: ahora, hojas: hojas });
+      generado: Utilities.formatDate(new Date(ahora), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'), generado_ms: ahora, hojas: hojas,
+      capa: { fecha_arranque: _mandoArranque_() } });
     _mandoDejarArchivo_(MANDO_WMS_ARCHIVO, cuerpo);       // sobre todos los que se llamen así; uno nuevo, solo si no hay (08/12/2026)
     // El estado se mueve dentro del candado: un guardado que llegó mientras tanto no se pierde (queda pendiente).
     var r = _conCandado_(function () { var x = _mandoWmsEstado_(); x.enviado = visto; x.enviado_ms = ahora; x.falla = ''; _mandoWmsGuardar_(x); return { success: true }; });
@@ -1995,4 +2000,244 @@ function _mandoBuzonRespuestas_(m) {
   }
   if (cambian) h.getRange(desde, cEst + 1, n, 3).setValues(nuevo);
   return cambian;
+}
+
+// ══ M2 «Actuar», pieza 4.5 · Repartir completo: la fecha de la tanda y la decisión de política (08/12/2026) ══════════════
+//
+// Plan: planificacion/centro-de-mando/m2-bloque4-plan.md, «4.5». Quien opera, 08/12/2026: «a, a, b».
+//   1. Una sola fecha por capa. La que se pone aquí manda en todo lo de esa capa: la escalera y las portadas (el rezago
+//      aparte y el avance de la tanda). Vive en la propiedad MANDO_FECHA_ARRANQUE de este libro y viaja al cierre con la
+//      tabla de «Quién responde» (mando_wms.json, «capa»). La de M1 (mando.fecha_arranque) deja de usarse. En el original
+//      sigue vacía hasta ese día.
+//   2. La decisión de política, sobre el grupo entero, con su texto: «b» los manda a su dueño con 7 días hábiles desde la
+//      decisión, como un caso nuevo; «c» los acepta y su monto queda congelado para el resumen de la Directiva. La
+//      registra el usuario 1; en el clon, también PRB1 a PRB3 (como en la puerta de 4.3). Entra por el buzón (acción
+//      «politica», caso «politica|<grupo>») y la decide el cierre (cierre_semanal/m2_buzon.py, antes), que vuelve a
+//      comprobar quién es, que el grupo siga esperando en esa capa y que no tenga ya una decisión.
+// Lo que contestó el cierre (m2.fecha y m2.politica de centro_mando.json) lo guarda la carga con los extras (m2_repartir).
+// Tres puertas: mandoPoliticas (leer), mandoArranqueGuardar (la fecha; solo el Admin) y mandoPolitica (la decisión).
+
+var MANDO_PROP_ARRANQUE = 'MANDO_FECHA_ARRANQUE';
+var MANDO_ARRANQUE_MIN = '2026-09-30';            // no antes de la línea base
+var MANDO_ARRANQUE_DIAS = 30;                     // ni más de 30 días hacia adelante
+var MANDO_EXTRA_REPARTIR = 'm2_repartir';
+// El contrato con el cierre (cierre_semanal/m2.py): ACCION_POLITICA, PREFIJO_GRUPO, QUIEN_DECIDE_POLITICA, OPCIONES_POLITICA,
+// TEXTO_POLITICA_MIN y lo que lee decidir_politica. Lo comprueba pruebas_wms/mando.test.js.
+var MANDO_ACCION_POLITICA = 'politica';
+var MANDO_PREFIJO_POLITICA = 'politica|';
+var MANDO_POLITICA_QUIEN = '1';
+var MANDO_POLITICA_OPCIONES = ['b', 'c'];
+var MANDO_POLITICA_DATOS = ['opcion', 'texto'];
+var MANDO_POLITICA_MIN = 10;
+var MANDO_POLITICA_MAX = 300;                     // como cualquier texto del buzón (MANDO_DATO_LARGO)
+var MANDO_POLITICA_FILAS = 20;                    // cuántas decisiones mandadas (las de 14 días) enseña Repartir
+
+/** ¿Es una fecha de verdad, «AAAA-MM-DD»? */
+function _mandoFechaValida_(v) {
+  var p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v == null ? '' : v).trim());
+  if (!p) return false;
+  var f = new Date(Date.UTC(Number(p[1]), Number(p[2]) - 1, Number(p[3])));
+  return f.getUTCFullYear() === Number(p[1]) && f.getUTCMonth() === Number(p[2]) - 1 && f.getUTCDate() === Number(p[3]);
+}
+/** «AAAA-MM-DD» más n días de calendario. */
+function _mandoMasDias_(dia, n) {
+  var p = String(dia).split('-');
+  return new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + n)).toISOString().substring(0, 10);
+}
+
+/** La fecha de la tanda de esta capa: «AAAA-MM-DD», o '' (sin tanda). Lo que no sea una fecha cuenta como vacío. */
+function _mandoArranque_() {
+  var v = '';
+  try { v = String(PropertiesService.getScriptProperties().getProperty(MANDO_PROP_ARRANQUE) || '').trim(); } catch (e) { v = ''; }
+  return _mandoFechaValida_(v) ? v : '';
+}
+
+/** Revisa la fecha que llega de la página: '' (sin tanda) o una fecha de verdad entre el 30/09/2026 y 30 días después de `hoy`. {valor} o {error}. Pura. */
+function _mandoArranqueValidar_(v, hoy) {
+  var s = String(v == null ? '' : v).trim();
+  if (s === '') return { valor: '' };
+  if (!_mandoFechaValida_(s)) return { error: 'La fecha va como 2026-12-10.' };
+  if (s < MANDO_ARRANQUE_MIN) return { error: 'La fecha no puede ser antes del 30/09/2026.' };
+  if (s > _mandoMasDias_(hoy, MANDO_ARRANQUE_DIAS)) return { error: 'La fecha no puede ser más de ' + MANDO_ARRANQUE_DIAS + ' días hacia adelante.' };
+  return { valor: s };
+}
+
+/**
+ * Lo que la carga guarda de la pieza 4.5, del bloque «m2» de centro_mando.json: {fecha, politica}, limpio y corto. Solo si
+ * es de este origen, como las respuestas del buzón. null si no trae nada (un cierre de antes): entonces no se guarda.
+ */
+function _mandoRepartirDe_(m) {
+  if (!m || typeof m !== 'object' || String(m.origen || '') !== _mandoOrigen_()) return null;
+  var f = m.fecha && typeof m.fecha === 'object' ? m.fecha : null, p = m.politica && typeof m.politica === 'object' ? m.politica : null;
+  if (!f && !p) return null;
+  var txt = function (x, n) { return _mandoTxt_(x).substring(0, n); };
+  var num = function (x) { var v = Number(x); return isFinite(v) ? v : 0; };
+  var rd = function (x) { return Math.round(num(x) * 100) / 100; };
+  var lista = function (l, n) { return (Array.isArray(l) ? l : []).filter(function (x) { return x && typeof x === 'object'; }).slice(0, n); };
+  var out = { fecha: null, politica: null };
+  if (f) {
+    out.fecha = { fecha: _mandoFechaValida_(f.fecha) ? String(f.fecha) : '', fuente: txt(f.fuente, 20), cambio: f.cambio === true,
+      tanda_casos: Math.max(0, Math.round(num(f.tanda_casos))), tanda_vence: txt(f.tanda_vence, 16) };
+  }
+  if (p) {
+    var n = p.nuevas && typeof p.nuevas === 'object' ? p.nuevas : {};
+    out.politica = { estado: txt(p.estado, 20),
+      esperan: lista(p.esperan, 40).map(function (x) {
+        return { grupo: txt(x.grupo, 40), nombre: txt(x.nombre, 120), casos: Math.max(0, Math.round(num(x.casos))), monto: rd(x.monto), desde: txt(x.desde, 10),
+          edificios: (Array.isArray(x.edificios) ? x.edificios : []).slice(0, 10).map(function (e) { return txt(e, 10); }) };
+      }),
+      decididas: lista(p.decididas, 10).map(function (x) {
+        return { grupo: txt(x.grupo, 40), nombre: txt(x.nombre, 120), opcion: MANDO_POLITICA_OPCIONES.indexOf(txt(x.opcion, 1)) >= 0 ? txt(x.opcion, 1) : '',
+          usuario: _mandoId_(x.usuario).substring(0, 20), cuando: txt(x.cuando, 16), texto: txt(x.texto, MANDO_POLITICA_MAX),
+          casos: Math.max(0, Math.round(num(x.casos))), monto: rd(x.monto) };
+      }),
+      nuevas: { aceptadas: Math.round(num(n.aceptadas)), rechazadas: Math.round(num(n.rechazadas)), casos: Math.round(num(n.casos)) } };
+  }
+  return out;
+}
+
+/** ¿Esta persona registra decisiones de política? El usuario 1; en el clon, también PRB1 a PRB3 (_mandoPruebaDelClon_). */
+function _mandoDecidePolitica_(s) {
+  return !!s && (_mandoId_(s.id) === MANDO_POLITICA_QUIEN || _mandoPruebaDelClon_(s));
+}
+
+/**
+ * Las decisiones de política que se mandaron desde aquí en MANDO_BUZON_DIAS días, la más nueva primero:
+ * [{id, fecha, usuario, grupo, opcion, texto, estado, motivo, decidida}]. Estado '' es que el cierre todavía no la vio.
+ */
+function _mandoPoliticaFilas_(ahora) {
+  var h = getWmsSheet_().getSheetByName(MANDO_HOJA_BUZON), out = [];
+  if (!h || h.getLastRow() < 2) return out;
+  var ancho = Math.max(h.getLastColumn(), 1), enc = h.getRange(1, 1, 1, ancho).getValues()[0].map(function (x) { return String(x).trim(); });
+  var col = {};
+  MANDO_BUZON_COLS.forEach(function (k) { col[k] = enc.indexOf(k); });
+  if (col.AccionID < 0 || col.Accion < 0 || col.CasoID < 0) return out;
+  var n = Math.min(h.getLastRow() - 1, MANDO_BUZON_LEER), v = h.getRange(h.getLastRow() - n + 1, 1, n, ancho).getValues();
+  var desde = Utilities.formatDate(new Date((ahora || _accesoAhora_()) - MANDO_BUZON_DIAS * 86400000), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+  var de = function (r, k) { return col[k] < 0 ? '' : r[col[k]]; };
+  for (var i = v.length - 1; i >= 0 && out.length < MANDO_POLITICA_FILAS; i--) {
+    var r = v[i], caso = _mandoTxt_(de(r, 'CasoID')), f = de(r, 'Fecha');
+    if (_mandoTxt_(de(r, 'Accion')) !== MANDO_ACCION_POLITICA || caso.indexOf(MANDO_PREFIJO_POLITICA) !== 0) continue;
+    var ts = f instanceof Date ? Utilities.formatDate(f, SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : _mandoTxt_(f).substring(0, 19);
+    if (ts < desde) continue;
+    var d = {};
+    try { d = JSON.parse(_mandoTxt_(de(r, 'Datos')) || '{}') || {}; } catch (e) { d = {}; }
+    var est = _mandoTxt_(de(r, 'Estado'));
+    out.push({ id: _mandoTxt_(de(r, 'AccionID')), fecha: ts.substring(0, 16), usuario: _mandoId_(de(r, 'UsuarioID')), grupo: caso.substring(MANDO_PREFIJO_POLITICA.length),
+      opcion: MANDO_POLITICA_OPCIONES.indexOf(String(d.opcion)) >= 0 ? String(d.opcion) : '', texto: _mandoTxt_(d.texto).substring(0, MANDO_POLITICA_MAX),
+      estado: Object.prototype.hasOwnProperty.call(MANDO_BUZON_ESTADOS, est) ? est : '', motivo: _mandoTxt_(de(r, 'Motivo')).substring(0, 400),
+      decidida: _mandoTxt_(de(r, 'Decidida')).substring(0, 16) });
+  }
+  return out;
+}
+
+/**
+ * Lo que enseña «Tanda y política» en Repartir: la fecha guardada y la que usó la última revisión, los grupos que esperan
+ * una decisión, las decisiones que el cierre ya aplicó y las mandadas desde aquí. Con montos solo para el Admin (o un nivel
+ * 4 a 6); a los demás (PRB1 a PRB3 en el clon), sin ellos.
+ */
+function _mandoPoliticasTodo_(s) {
+  var estado = _mandoEstado_(), rep = _mandoLeerExtra_()[MANDO_EXTRA_REPARTIR] || {}, w = _mandoWmsEstado_(), hoy = _mandoHoy_();
+  var admin = _mandoEsAdmin_(s), pol = rep.politica || null, fecha = rep.fecha || null;
+  var out = {
+    ok: true, origen: _mandoOrigen_(), revision: _mandoHayDatos_(estado) ? String(estado.hora || '') : '',
+    arranque: { valor: _mandoArranque_(), puede: admin, min: MANDO_ARRANQUE_MIN, max: _mandoMasDias_(hoy, MANDO_ARRANQUE_DIAS),
+      pendiente: w.pendiente > w.enviado, falla: w.falla, usada: fecha },
+    politica: pol ? { estado: pol.estado, esperan: pol.esperan || [], decididas: pol.decididas || [] } : null,
+    mandadas: _mandoPoliticaFilas_(),
+    puede: _mandoDecidePolitica_(s), quien: MANDO_POLITICA_QUIEN, opciones: MANDO_POLITICA_OPCIONES.slice(), texto: [MANDO_POLITICA_MIN, MANDO_POLITICA_MAX]
+  };
+  if (!(admin || Number(s.nivel) >= 4)) _mandoSinDinero_(out);
+  return JSON.parse(JSON.stringify(out));
+}
+
+/**
+ * PUERTA. Lo de «Tanda y política» (Repartir). Para el Admin y para quien registra las decisiones de política
+ * (_mandoDecidePolitica_). Sin sesión, «Tu sesión venció»; a los demás, «No tienes permiso».
+ */
+function mandoPoliticas(token) {
+  var s = _sesion_(token);
+  if (!_mandoEsAdmin_(s) && !_mandoDecidePolitica_(s)) throw new Error(SESION_SIN_PERMISO);
+  return _mandoPoliticasTodo_(s);
+}
+
+/**
+ * PUERTA. Guarda la fecha de la tanda de esta capa (solo el Admin). `fecha`: «AAAA-MM-DD» o '' (sin tanda). `antes`: la
+ * que la pantalla enseñaba; si ya no es esa, no se guarda. Deja su fila en WMS_Auditoria y la tabla de «Quién responde»
+ * queda pendiente de salir: el reloj de 5 minutos la lleva al cierre con la fecha. Devuelve lo de mandoPoliticas más
+ * {guardado}, o {ok: false, error}.
+ */
+function mandoArranqueGuardar(token, fecha, antes) {
+  var s = _sesion_(token);
+  if (!_mandoEsAdmin_(s)) throw new Error(SESION_SIN_PERMISO);
+  var falla = function (texto) { var t = _mandoPoliticasTodo_(s); t.ok = false; t.error = texto; return t; };
+  var v = _mandoArranqueValidar_(fecha, _mandoHoy_());
+  if (v.error) return falla(v.error);
+  var r = _conCandado_(function () {
+    var habia = _mandoArranque_();
+    if (antes !== undefined && antes !== null && String(antes).trim() !== habia) return { success: false, error: 'Otra persona cambió la fecha mientras la tenías abierta. Aquí está como quedó.' };
+    if (habia === v.valor) return { success: true, igual: true };
+    var p = PropertiesService.getScriptProperties();
+    if (v.valor) p.setProperty(MANDO_PROP_ARRANQUE, v.valor); else p.deleteProperty(MANDO_PROP_ARRANQUE);
+    _auditar_(s, 'mando_arranque', { campo: 'Fecha de la tanda', antes: habia || 'sin fecha', despues: v.valor || 'sin fecha' });
+    _mandoWmsPendiente_();
+    return { success: true };
+  });
+  if (!r || r.ocupado) return falla((r && r.msg) || CANDADO_OCUPADO);
+  if (!r.success) return falla(r.error);
+  var todo = _mandoPoliticasTodo_(s);
+  todo.guardado = !r.igual;
+  return todo;
+}
+
+/**
+ * Revisa la decisión que llega de la página: {grupo, opcion, texto}. `esperan`: los grupos que la última revisión publicó
+ * esperando una decisión. Devuelve {grupo, opcion, texto, casos, nombre} o {error}. Pura.
+ */
+function _mandoPoliticaValidar_(d, esperan) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { error: 'No llegó la decisión.' };
+  var grupo = typeof d.grupo === 'string' || typeof d.grupo === 'number' ? String(d.grupo).trim() : '';
+  if (!grupo || grupo.length > 40) return { error: 'Falta el grupo.' };
+  var opcion = String(d.opcion == null ? '' : d.opcion).trim().toLowerCase();
+  if (MANDO_POLITICA_OPCIONES.indexOf(opcion) < 0) return { error: 'Elige b o c.' };
+  var texto = typeof d.texto === 'string' ? d.texto.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim() : '';
+  if (texto.length < MANDO_POLITICA_MIN) return { error: 'El texto lleva ' + MANDO_POLITICA_MIN + ' letras o más: di por qué.' };
+  if (texto.length > MANDO_POLITICA_MAX) return { error: 'Demasiado largo: hasta ' + MANDO_POLITICA_MAX + ' letras.' };
+  var g = (Array.isArray(esperan) ? esperan : []).filter(function (x) { return x && String(x.grupo) === grupo; })[0];
+  if (!g || !(Number(g.casos) > 0)) return { error: 'Ese grupo ya no tiene casos que esperen una decisión.' };
+  return { grupo: grupo, opcion: opcion, texto: texto, casos: Number(g.casos), nombre: String(g.nombre || '') };
+}
+
+/**
+ * PUERTA. La decisión de política sobre un grupo entero: d = {grupo, opcion: 'b'|'c', texto}. La registra el usuario 1 (en
+ * el clon, también PRB1 a PRB3); el grupo tiene que estar esperando en la última revisión cargada y sin otra decisión
+ * mandada que el cierre todavía no haya visto. Deja su fila en WMS_Mando_Buzon y otra en WMS_Auditoria. Devuelve lo de
+ * mandoPoliticas más {id, texto}, o {ok: false, error}.
+ */
+function mandoPolitica(token, d) {
+  var s = _sesion_(token);
+  if (!_mandoEsAdmin_(s) && !_mandoDecidePolitica_(s)) throw new Error(SESION_SIN_PERMISO);
+  var falla = function (texto) { var t = _mandoPoliticasTodo_(s); t.ok = false; t.error = texto; return t; };
+  if (!_mandoDecidePolitica_(s)) return falla('La decisión de política la registra el usuario ' + MANDO_POLITICA_QUIEN + '.');
+  var pol = (_mandoLeerExtra_()[MANDO_EXTRA_REPARTIR] || {}).politica || {};
+  var v = _mandoPoliticaValidar_(d, pol.esperan);
+  if (v.error) return falla(v.error);
+  var ahora = _accesoAhora_(), fecha = Utilities.formatDate(new Date(ahora), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+  var r = _conCandado_(function () {
+    var espera = _mandoPoliticaFilas_(ahora).filter(function (x) { return x.grupo === v.grupo && (x.estado === '' || x.estado === 'pendiente'); });
+    if (espera.length) return { success: false, error: 'Ese grupo ya tiene una decisión mandada: el cierre la revisa en su próxima vuelta.' };
+    var h = _mandoBuzonHoja_(), id = String(ahora) + '-' + h.getLastRow();
+    h.appendRow([_mandoT_(id), _mandoT_(fecha), _mandoT_(s.id), _mandoT_(MANDO_PREFIJO_POLITICA + v.grupo), _mandoT_(MANDO_ACCION_POLITICA),
+      _mandoT_(JSON.stringify({ opcion: v.opcion, texto: v.texto }))]);
+    _auditar_(s, 'mando_politica', { campo: 'Decisión de política · ' + (v.nombre || 'grupo ' + v.grupo), casoId: MANDO_PREFIJO_POLITICA + v.grupo,
+      despues: v.opcion + ' · ' + v.casos + (v.casos === 1 ? ' caso' : ' casos') });
+    _mandoBuzonPendiente_();
+    return { success: true, id: id };
+  });
+  if (!r || r.ocupado) return falla((r && r.msg) || CANDADO_OCUPADO);
+  if (!r.success) return falla(r.error);
+  var todo = _mandoPoliticasTodo_(s);
+  todo.id = r.id;
+  todo.texto = 'Recibida. El cierre la revisa en su próxima vuelta: la respuesta llega en menos de 40 minutos.';
+  return todo;
 }

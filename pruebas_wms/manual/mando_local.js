@@ -432,14 +432,14 @@ const MIRAR = `(function () {
         'RESPUESTAS.mandoTablas = function (tok) { window.__tablas = (window.__tablas || 0) + 1; return window.__tablasAhora || TABLAS; };\n' +
         'RESPUESTAS.mandoTablaGuardar = function (tok, d) { window.__guardados = (window.__guardados || []).concat([d]); const k = JSON.stringify([d.tabla, d.llave, d.campo, String(d.valor)]); ' +
         'const r = k in GUARDAR ? GUARDAR[k] : { ok: false, error: "Página local: ese cambio no está preparado." }; if (r.areas) window.__tablasAhora = r; return r; };';
-      const QR = '(function () { var c = document.getElementById("mando-cuerpo"), d = c.querySelector("details.md-quienes"), m = c.querySelector("details.md-mant"); if (!d) return null; ' +
+      const QR = '(function () { var c = document.getElementById("mando-cuerpo"), d = c.querySelector("details.md-quienes[data-md-resp]"), m = c.querySelector("details.md-mant"); if (!d) return null; ' +
         'var val = function (sel) { var x = d.querySelector(sel); return x ? x.value : null; }; var av = d.querySelector("[data-md-avisos]"); ' +
         'return { abierta: d.open, antesDeMant: !!m && d.nextElementSibling === m, tablas: window.__tablas || 0, guardados: window.__guardados || [], avisos: av ? Number(av.getAttribute("data-md-avisos")) : 0, ' +
         'almacenes: Array.prototype.map.call(d.querySelectorAll("[data-md=resp-alm]"), function (b) { return b.getAttribute("data-k") + (b.classList.contains("on") ? "*" : ""); }).join(","), ' +
         'inventario: val("select[data-t=areas][data-c=Dueno][data-area=Inventario]"), almacen: val("select[data-t=areas][data-c=Dueno][data-area=Almacén]"), titular: val("select[data-t=config][data-c=FirmaTitular]"), ' +
         'desde: val("input[data-t=config][data-c=FirmaDesde]"), apagado: !!(d.querySelector("fieldset[data-md-campos]") || {}).disabled, voz: (d.querySelector("[role=alert], [role=status]") || { textContent: "" }).textContent, texto: d.innerText }; })()';
       const cambiar = async (sel, valor) => {
-        await edge.evaluar('(function () { var x = document.querySelector("#mando-cuerpo details.md-quienes " + ' + JSON.stringify(sel) + '); x.value = ' + JSON.stringify(valor) + '; x.dispatchEvent(new Event("change", { bubbles: true })); return true; })()');
+        await edge.evaluar('(function () { var x = document.querySelector("#mando-cuerpo details.md-quienes[data-md-resp] " + ' + JSON.stringify(sel) + '); x.value = ' + JSON.stringify(valor) + '; x.dispatchEvent(new Event("change", { bubbles: true })); return true; })()');
         await espera(350);
         return edge.evaluar(QR);
       };
@@ -448,7 +448,7 @@ const MIRAR = `(function () {
       let q = await edge.evaluar(QR);
       prueba('admin: «Quién responde» está en «Repartir», cerrada, antes de «Mantenimiento», y al entrar no se le pide nada al servidor', !!q && !q.abierta && q.antesDeMant && q.tablas === 0 &&
         /Quién responde\s*Solo para el Admin/.test(m.texto) && !/Dueños del|Escalera y firmas|Usuarios del SIC/.test(m.texto) && m.botones.every((b) => b === 'ver') && m.enlaces === 0 && m.seleccion.length === 0, JSON.stringify(q && [q.abierta, q.antesDeMant, q.tablas]));
-      await clic('#mando-cuerpo details.md-quienes > summary');
+      await clic('#mando-cuerpo details.md-quienes[data-md-resp] > summary');
       await espera(450);
       q = await edge.evaluar(QR);
       prueba('admin: al abrirla pide las tablas una sola vez y enseña los cuatro avisos, que no impiden guardar', q.abierta && q.tablas === 1 && q.avisos === 4 && /4 avisos · no impiden guardar/.test(q.texto) &&
@@ -471,7 +471,7 @@ const MIRAR = `(function () {
       await espera(250);
       q = await edge.evaluar(QR);
       prueba('admin: «Cruzar» sin datos no le pide nada al servidor y dice qué falta', q.guardados.length === 2 && /hacen falta su usuario del WMS y su número de usuario en el SIC/.test(q.voz), q.voz);
-      await edge.evaluar('(function () { var d = document.querySelector("#mando-cuerpo details.md-quienes"); d.querySelector("[data-md-sic=u]").value = "60"; d.querySelector("[data-md-sic=emp]").value = "DPE"; d.querySelector("[data-md-sic=n]").value = "33"; return true; })()');
+      await edge.evaluar('(function () { var d = document.querySelector("#mando-cuerpo details.md-quienes[data-md-resp]"); d.querySelector("[data-md-sic=u]").value = "60"; d.querySelector("[data-md-sic=emp]").value = "DPE"; d.querySelector("[data-md-sic=n]").value = "33"; return true; })()');
       await clic('#mando-cuerpo [data-md="resp-cruzar"]');
       await espera(350);
       q = await edge.evaluar(QR);
@@ -479,11 +479,11 @@ const MIRAR = `(function () {
         /Usuario 60\s*DPE · usuario 33 del SIC/.test(q.texto), JSON.stringify([q.guardados[2], q.voz]));
       m = await edge.evaluar(MIRAR);
       prueba('admin: con «Quién responde» abierta, la página no se desplaza de lado a 1440 px', m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
-      await clic('#mando-cuerpo details.md-quienes > summary');
+      await clic('#mando-cuerpo details.md-quienes[data-md-resp] > summary');
       await espera(250);
       q = await edge.evaluar(QR);
       const cerrada = !q.abierta && q.tablas === 1;
-      await clic('#mando-cuerpo details.md-quienes > summary');
+      await clic('#mando-cuerpo details.md-quienes[data-md-resp] > summary');
       await espera(450);
       q = await edge.evaluar(QR);
       prueba('admin: se cierra con un toque, y al volver a abrirla pide las tablas otra vez (pueden haber cambiado)', cerrada && q.abierta && q.tablas === 2 && q.almacen === '30', JSON.stringify([cerrada, q.abierta, q.tablas]));
@@ -495,7 +495,7 @@ const MIRAR = `(function () {
 
       // En un teléfono: abierta y en el 203.
       const abre = 'await new Promise(function (r) { setTimeout(r, 350); }); await nav("mando"); await new Promise(function (r) { setTimeout(r, 500); }); ' +
-        'document.querySelector("#mando-cuerpo details.md-quienes > summary").click(); await new Promise(function (r) { setTimeout(r, 400); }); ' +
+        'document.querySelector("#mando-cuerpo details.md-quienes[data-md-resp] > summary").click(); await new Promise(function (r) { setTimeout(r, 400); }); ' +
         'document.querySelector("#mando-cuerpo [data-md=resp-alm][data-k=\\"203\\"]").click(); await new Promise(function (r) { setTimeout(r, 250); });';
       desde = edge.consola.length;
       m = await abrir('admin_resp_390', paginaDe(sq, admin, { extra, arranque: abre }), 390, 844, true);
@@ -516,6 +516,133 @@ const MIRAR = `(function () {
       const dijo = await edge.evaluar('(window.__dijo || []).join(" | ")');
       prueba('n3: no ve «Quién responde», y si lo pide por la consola, la consola dice que el servidor lo rechazó', !/Quién responde|Dueños del/.test(m.texto) && (await edge.evaluar(QR)) === null &&
         dijo === 'RECHAZADO: No tienes permiso para esto. | RECHAZADO: No tienes permiso para esto.', dijo);
+    }
+
+    console.log('== El Admin: «Tanda y política» (M2, pieza 4.5)');
+    {
+      // Otro servidor, con la publicación de verdad y, de mentira, lo que el cierre manda desde la 4.5: la fecha que usó
+      // (ninguna todavía) y un grupo que espera una decisión de política.
+      const ESPERA = { grupo: '7', nombre: 'Compras sin recepción en el WMS', casos: 2, monto: 12500, desde: '2026-10-02', edificios: ['202'] };
+      const con45 = (fecha) => { const d = JSON.parse(texto); d.m2 = Object.assign({}, d.m2 || {}, { origen: 'prueba', fecha,
+        politica: { estado: 'ok', esperan: [ESPERA], decididas: [], nuevas: { aceptadas: 0, rechazadas: 0, casos: 0 } } }); return JSON.stringify(d); };
+      const sp = servidor(con45({ fecha: '', fuente: 'sin_fecha', cambio: false, tanda_casos: 0, tanda_vence: '' }), datos.revision.hora_ms + 12 * MIN);
+      const POL0 = sp.pedir('mandoPoliticas', 't1');
+      prueba('el servidor de verdad: sin fecha guardada, con el grupo que espera, y el usuario 1 puede registrar', POL0.ok === true && POL0.arranque.valor === '' && POL0.arranque.puede === true &&
+        POL0.politica && POL0.politica.esperan.length === 1 && POL0.puede === true && POL0.origen === 'prueba', JSON.stringify([POL0.arranque, POL0.puede, POL0.politica && POL0.politica.esperan.length]));
+      const ARR = sp.pedir('mandoArranqueGuardar', 't1', '2026-12-10', '');
+      const LEJOS = sp.pedir('mandoArranqueGuardar', 't1', '2027-03-01', '2026-12-10');
+      const DECIDE = { grupo: '7', opcion: 'b', texto: 'Que las vea Logística del 202, con su plazo.' };
+      const DEC = sp.pedir('mandoPolitica', 't1', DECIDE);
+      prueba('el servidor de verdad: guarda la fecha, no acepta una a más de 30 días y recibe la decisión «b»', ARR.ok === true && ARR.guardado === true && ARR.arranque.valor === '2026-12-10' &&
+        LEJOS.ok === false && /30 días/.test(LEJOS.error) && DEC.ok === true && (DEC.mandadas || []).length === 1, JSON.stringify([ARR.error || 'ok', LEJOS.error, DEC.error || 'ok']));
+      const rechazo = (tok, nombre, ...a) => { try { sp.gas.ctx[nombre](tok, ...a); return ''; } catch (e) { return e.message; } };
+      prueba('el servidor de verdad rechaza a quien no es Admin ni registra (y a quien no trae sesión), para leer, para la fecha y para la decisión',
+        ['t30', 't40', 't60'].every((t) => rechazo(t, 'mandoPoliticas') === 'No tienes permiso para esto.' && rechazo(t, 'mandoArranqueGuardar', '2026-12-10', '') === 'No tienes permiso para esto.' &&
+          rechazo(t, 'mandoPolitica', DECIDE) === 'No tienes permiso para esto.') && /sesión venció/.test(rechazo('zzz', 'mandoPoliticas')));
+      const filasAud = sp.gas.hojas.get('WMS_Auditoria').v.slice(1);
+      prueba('la fecha y la decisión dejaron su fila en WMS_Auditoria, con quién y qué', filasAud.some((f) => f[2] === 'mando_arranque' && String(f[1]) === '1' && String(f[7]) === '2026-12-10') &&
+        filasAud.some((f) => f[2] === 'mando_politica' && String(f[1]) === '1'), JSON.stringify(filasAud.map((f) => [f[2], f[7]])));
+      const extra = 'const POL0 = ' + JSON.stringify(POL0) + ';\nconst ARR = ' + JSON.stringify(ARR) + ';\nconst DEC = ' + JSON.stringify(DEC) + ';\n' +
+        'RESPUESTAS.mandoPoliticas = function (tok) { window.__pol = (window.__pol || 0) + 1; return window.__polAhora || POL0; };\n' +
+        'RESPUESTAS.mandoArranqueGuardar = function (tok, f, antes) { window.__fechas = (window.__fechas || []).concat([[f, antes]]); if (f !== "2026-12-10") return { ok: false, error: "Página local: esa fecha no está preparada." }; window.__polAhora = ARR; return ARR; };\n' +
+        'RESPUESTAS.mandoPolitica = function (tok, d) { window.__decisiones = (window.__decisiones || []).concat([d]); window.__polAhora = DEC; return DEC; };\n' +
+        'RESPUESTAS.mandoTablas = function () { window.__tablas = (window.__tablas || 0) + 1; return { ok: false }; };';
+      const QP = '(function () { var c = document.getElementById("mando-cuerpo"), d = c.querySelector("details[data-md-pol]"), r = c.querySelector("details[data-md-resp]"); if (!d) return null; ' +
+        'var voz = d.querySelector("[role=alert], [role=status]"), f = d.querySelector("input[data-md-arr]"), t = d.querySelector("textarea[data-md-poltexto]"); ' +
+        'return { abierta: d.open, antesDeResp: !!r && d.nextElementSibling === r, pol: window.__pol || 0, tablas: window.__tablas || 0, fechas: window.__fechas || [], decisiones: window.__decisiones || [], ' +
+        'fecha: f ? f.value : null, apagada: f ? f.disabled : null, form: !!d.querySelector("[data-md-polform]"), texto_escrito: t ? t.value : null, ' +
+        'botones: Array.prototype.map.call(d.querySelectorAll("button[data-md]"), function (b) { return b.getAttribute("data-md"); }).join(","), voz: voz ? voz.textContent : "", texto: d.innerText }; })()';
+      const escribir = (sel, valor, evento) => edge.evaluar('(function () { var x = document.querySelector("#mando-cuerpo details[data-md-pol] " + ' + JSON.stringify(sel) + '); if (!x) return false; ' +
+        (sel.indexOf('radio') >= 0 || sel.indexOf('polop') >= 0 ? 'x.checked = true; ' : 'x.value = ' + JSON.stringify(valor) + '; ') + 'x.dispatchEvent(new Event(' + JSON.stringify(evento) + ', { bubbles: true })); return true; })()');
+      desde = edge.consola.length;
+      m = await abrir('admin_pol', paginaDe(sp, admin, { extra }), 1440, 900);
+      let q = await edge.evaluar(QP);
+      prueba('admin: «Tanda y política» está en «Repartir», cerrada, justo antes de «Quién responde», y al entrar no se le pide nada al servidor', !!q && !q.abierta && q.antesDeResp && q.pol === 0 && q.tablas === 0 &&
+        /Tanda y política\s*Solo para el Admin/.test(m.texto) && !/Fecha de la tanda|Esperan una decisión/.test(m.texto), JSON.stringify(q && [q.abierta, q.antesDeResp, q.pol]));
+      await clic('#mando-cuerpo details[data-md-pol] > summary');
+      await espera(450);
+      q = await edge.evaluar(QP);
+      prueba('admin: al abrirla pide lo suyo una sola vez (no las tablas de «Quién responde») y enseña la fecha vacía, el grupo que espera y que no hay decisiones', q.abierta && q.pol === 1 && q.tablas === 0 &&
+        q.fecha === '' && q.apagada === false && /Fecha de la tanda/.test(q.texto) && /no tenía fecha: sin tanda/.test(q.texto) && /Compras sin recepción en el WMS/.test(q.texto) && /2 casos/.test(q.texto) &&
+        /del 2\/10/.test(q.texto) && /Ninguna todavía\./.test(q.texto) && /Este WMS es de prueba/.test(q.texto) && q.botones === 'arr-guardar,pol-abrir', JSON.stringify([q.pol, q.tablas, q.fecha, q.botones, q.texto.replace(/\s+/g, ' ').substring(0, 500)]));
+      await clic('#mando-cuerpo [data-md="arr-guardar"]');
+      await espera(200);
+      q = await edge.evaluar(QP);
+      prueba('admin: «Guardar» sin fecha no le pide nada al servidor y dice qué hacer', q.fechas.length === 0 && /Elige la fecha/.test(q.voz), q.voz);
+      await edge.evaluar('(function () { window.__preguntas = []; window.confirm = function (t) { window.__preguntas.push(String(t)); return false; }; return true; })()');
+      await escribir('input[data-md-arr]', '2026-12-10', 'change');
+      await clic('#mando-cuerpo [data-md="arr-guardar"]');
+      await espera(200);
+      q = await edge.evaluar(QP);
+      const pregunta = await edge.evaluar('(window.__preguntas || []).join(" | ")');
+      prueba('admin: antes de guardar pregunta (qué entra a la tanda y con cuántos días); si dice que no, no se manda nada', q.fechas.length === 0 && /¿Poner el 10\/12 como fecha de la tanda\?/.test(pregunta) && /20 días hábiles/.test(pregunta), pregunta);
+      await edge.evaluar('(function () { window.confirm = function () { return true; }; return true; })()');
+      await clic('#mando-cuerpo [data-md="arr-guardar"]');
+      await espera(400);
+      q = await edge.evaluar(QP);
+      prueba('admin: con «sí» la guarda: viaja con la que la pantalla tenía antes, vuelve «Guardada la fecha: 10/12.» y avisa que sale en la próxima vuelta del reloj', q.fechas.length === 1 &&
+        JSON.stringify(q.fechas[0]) === JSON.stringify(['2026-12-10', '']) && /Guardada la fecha: 10\/12\./.test(q.voz) && q.fecha === '2026-12-10' && /próxima vuelta del reloj/.test(q.texto) &&
+        /arr-quitar/.test(q.botones), JSON.stringify([q.fechas, q.voz, q.fecha, q.botones]));
+      await clic('#mando-cuerpo [data-md="pol-abrir"][data-k="7"]');
+      await espera(200);
+      q = await edge.evaluar(QP);
+      prueba('admin: «Registrar la decisión» abre el formulario del grupo (b o c y el porqué), sin pedirle nada al servidor', q.form && /Que los vea su dueño, con 7 días hábiles/.test(q.texto) && /Aceptarlos por política/.test(q.texto) &&
+        q.decisiones.length === 0 && /pol-seguir/.test(q.botones), q.botones);
+      await clic('#mando-cuerpo [data-md="pol-seguir"]');
+      await espera(150);
+      const sinOpcion = (await edge.evaluar(QP)).voz;
+      await escribir('input[data-md-polop][value="b"]', '', 'change');
+      await escribir('textarea[data-md-poltexto]', 'corto', 'input');
+      await clic('#mando-cuerpo [data-md="pol-seguir"]');
+      await espera(150);
+      q = await edge.evaluar(QP);
+      prueba('admin: «Seguir» sin opción pide b o c; con un porqué corto pide 10 letras o más; y no se pierde lo escrito', sinOpcion === 'Elige b o c.' && /10 letras o más/.test(q.voz) && q.texto_escrito === 'corto' &&
+        q.decisiones.length === 0, JSON.stringify([sinOpcion, q.voz, q.texto_escrito]));
+      await escribir('textarea[data-md-poltexto]', DECIDE.texto, 'input');
+      await clic('#mando-cuerpo [data-md="pol-seguir"]');
+      await espera(150);
+      q = await edge.evaluar(QP);
+      const confirma = /¿Registrar «b» para los 2 casos de Compras sin recepción en el WMS\?/.test(q.texto) && /pol-si/.test(q.botones);
+      await clic('#mando-cuerpo [data-md="pol-no"]');
+      await espera(150);
+      q = await edge.evaluar(QP);
+      prueba('admin: «Seguir» pide confirmar con los casos del grupo; «No» vuelve al formulario con lo escrito', confirma && q.form && q.texto_escrito === DECIDE.texto && q.decisiones.length === 0, JSON.stringify([confirma, q.form, q.texto_escrito]));
+      await clic('#mando-cuerpo [data-md="pol-seguir"]');
+      await espera(150);
+      await clic('#mando-cuerpo [data-md="pol-si"]');
+      await espera(400);
+      q = await edge.evaluar(QP);
+      prueba('admin: «Sí, mandar» la manda una vez, dice que el cierre la revisa en su próxima vuelta y la enseña como mandada', q.decisiones.length === 1 && JSON.stringify(q.decisiones[0]) === JSON.stringify(DECIDE) &&
+        /el cierre la revisa en su próxima vuelta/i.test(q.voz) && /Decisión «b» mandada el 8\/12/.test(q.texto) && /Mandada · espera al cierre/.test(q.texto) && !/pol-abrir/.test(q.botones),
+        JSON.stringify([q.decisiones.length, q.voz, q.botones, q.texto.replace(/\s+/g, ' ').substring(0, 600)]));
+      m = await edge.evaluar(MIRAR);
+      prueba('admin: con «Tanda y política» abierta, la página no se desplaza de lado a 1440 px', m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
+      await foto('m2_45_tanda_politica', 1440);
+      await clic('#mando-cuerpo [data-md="ver"][data-k="coordinador"]');
+      await espera(400);
+      m = await edge.evaluar(MIRAR);
+      prueba('admin: «Tanda y política» solo está en «Repartir»: en las otras portadas no sale', m.marcada === 'coordinador' && !/Tanda y política/.test(m.texto) && (await edge.evaluar(QP)) === null);
+      prueba('admin, «Tanda y política»: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+
+      // En un teléfono, con la fecha ya usada por una revisión: la línea de la tanda (cuántos casos y cuándo vencen).
+      const sp2 = servidor(con45({ fecha: '2026-12-10', fuente: 'tabla', cambio: true, tanda_casos: 336, tanda_vence: '2027-01-12' }), datos.revision.hora_ms + 12 * MIN);
+      sp2.gas.props.set('MANDO_FECHA_ARRANQUE', '2026-12-10');
+      const POL2 = sp2.pedir('mandoPoliticas', 't1');
+      const abre = 'await new Promise(function (r) { setTimeout(r, 350); }); await nav("mando"); await new Promise(function (r) { setTimeout(r, 500); }); ' +
+        'document.querySelector("#mando-cuerpo details[data-md-pol] > summary").click(); await new Promise(function (r) { setTimeout(r, 400); });';
+      desde = edge.consola.length;
+      m = await abrir('admin_pol_390', paginaDe(sp2, admin, { extra: 'RESPUESTAS.mandoPoliticas = function () { return ' + JSON.stringify(POL2) + '; };', arranque: abre }), 390, 844, true);
+      q = await edge.evaluar(QP);
+      prueba('admin a 390 px: abierta, dice cuántos casos entraron a la tanda y cuándo vencen, y nada se sale de la pantalla ni rueda de lado', !!q && q.abierta && q.fecha === '2026-12-10' &&
+        /usó el 10\/12: 336 casos en la tanda, que vencen el martes 12 de enero\./.test(q.texto) && !/próxima vuelta del reloj/.test(q.texto) && m.desborde <= 0 && !m.fuera.length && !m.ruedan.length,
+        JSON.stringify([q && q.abierta, q && (q.texto.match(/La revisión[^\n]*/) || [''])[0], m.desborde, m.fuera, m.ruedan]));
+      prueba('admin a 390 px, «Tanda y política»: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+      await foto('m2_45_tanda_politica_390', 390, true);
+
+      // Quien no es Admin: no ve la sección.
+      const n4 = PERSONAS.find((x) => x.clave === 'n4');
+      m = await abrir('n4_pol', paginaDe(sp, n4), 1440, 900);
+      prueba('n4: no ve «Tanda y política»', !/Tanda y política|Fecha de la tanda/.test(m.texto) && (await edge.evaluar(QP)) === null);
     }
 
     console.log('== El WMS recién subido: sin ninguna revisión cargada');
