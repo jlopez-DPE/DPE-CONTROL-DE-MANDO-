@@ -1485,7 +1485,11 @@ test('el buzón: el contrato con el cierre (acciones, datos, archivo y la hoja d
   const lista = (re, texto) => ((re.exec(texto) || [])[1] || '').split(',').map((x) => x.trim().replace(/["']/g, '')).filter(Boolean);
   const A = w.gas.ctx.MANDO_ACCIONES;
   assert.deepStrictEqual(Object.keys(A).sort(), lista(/^ACCIONES = \(([^)]*)\)/m, m2).sort(), 'las acciones del WMS son las del motor del cierre');
-  const lee = new Set(Array.from(m2.matchAll(/datos\.get\("(\w+)"\)/g), (m) => m[1]));
+  // La decisión de política (pieza 4.5, m2.decidir_politica) no es una acción de caso: tiene su propio contrato, que llega
+  // con la página que la registra (la 152). Aquí, solo lo que leen las acciones de caso.
+  const motor = m2.replace(/^def decidir_politica[\s\S]*?(?=^\S)/m, '');
+  assert.ok(motor.length < m2.length, 'la decisión de política está en el motor y se mira aparte');
+  const lee = new Set(Array.from(motor.matchAll(/datos\.get\("(\w+)"\)/g), (m) => m[1]));
   const manda = new Set(Object.keys(A).flatMap((k) => (A[k].pide || []).concat(A[k].puede || [])));
   lee.forEach((k) => assert.ok(manda.has(k), 'el cierre lee el dato «' + k + '» y el WMS no lo manda'));
   Object.keys(A).forEach((k) => (A[k].pide || []).forEach((p) => assert.ok(lee.has(p), 'el WMS pide «' + p + '» para ' + k + ' y el cierre no lo lee')));

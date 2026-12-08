@@ -746,11 +746,11 @@ def resumen_politica(cur, origen, grupos, decisiones, casos_pub, cuenta=None):
     return {"estado": "ok", "esperan": esperan, "decididas": decididas, "nuevas": cuenta or {"aceptadas": 0, "rechazadas": 0, "casos": 0}}
 
 
-def publica_fecha(f):
-    """La fecha de la capa como va en centro_mando.json (sin el objeto fecha)."""
-    f = f or {}
-    return {"fecha": f.get("texto", ""), "fuente": f.get("fuente", ""), "cambio": bool(f.get("cambio")),
-            "tanda_casos": int(f.get("tanda_casos") or 0), "tanda_vence": f.get("tanda_vence", "")}
+def publica_fecha(fe):
+    """La fecha de la capa como va en centro_mando.json (sin el objeto fecha). En este modulo «f» es una fila del buzon."""
+    fe = fe or {}
+    return {"fecha": fe.get("texto", ""), "fuente": fe.get("fuente", ""), "cambio": bool(fe.get("cambio")),
+            "tanda_casos": int(fe.get("tanda_casos") or 0), "tanda_vence": fe.get("tanda_vence", "")}
 
 
 def antes(cur, carpeta, datos, tabla, ahora=None, buzon=None):
@@ -819,13 +819,13 @@ def antes(cur, carpeta, datos, tabla, ahora=None, buzon=None):
 
 def nota_45(m):
     """Lo de la pieza 4.5 en la nota de la carpeta: la fecha de la capa y las decisiones de politica nuevas."""
-    f, p = m.get("fecha"), m.get("politica") or {}
-    if f is None:
+    fe, p = m.get("fecha"), m.get("politica") or {}
+    if fe is None:
         return ""
-    fuente = {"tabla": "de la tabla", "guardada": "la guardada", "ninguna": "la de M1"}.get(f.get("fuente"), f.get("fuente", ""))
-    texto = "; fecha de la capa: %s (%s%s)" % (f["fecha"] or "sin fecha", fuente, ", cambió" if f.get("cambio") else "")
-    if f["fecha"]:
-        texto += ", %d en la tanda, vence el %s" % (f["tanda_casos"], f["tanda_vence"])
+    fuente = {"tabla": "de la tabla", "guardada": "la guardada", "ninguna": "la de M1"}.get(fe.get("fuente"), fe.get("fuente", ""))
+    texto = "; fecha de la capa: %s (%s%s)" % (fe["fecha"] or "sin fecha", fuente, ", cambió" if fe.get("cambio") else "")
+    if fe["fecha"]:
+        texto += ", %d en la tanda, vence el %s" % (fe["tanda_casos"], fe["tanda_vence"])
     n = p.get("nuevas") or {}
     if p.get("estado") == "ok":
         texto += "; política: %d esperan" % sum(g["casos"] for g in p.get("esperan") or [])
