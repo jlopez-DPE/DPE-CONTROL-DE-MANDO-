@@ -41,7 +41,9 @@ function _aligerarMs_() {
 // servidor la primera vez que alguien lo abre. M2, M3 y M4 nacen igual. La función que los entrega pide sesión y solo
 // sirve los archivos de esta lista FIJA: lo que la página mande como nombre nunca se usa para buscar un archivo.
 //   módulo → los archivos que lo forman (cada uno puede incluir a otros con include()).
-var MODULOS = { monitor: ['View_Monitor'] };
+// 08/12/2026 (M2, pieza 4.1): el Centro de mando también, para que quepan los botones de M2. View_Mando incluye su estilo
+// de la guía y sus dos guiones (JS_Mando_Guia y JS_Mando).
+var MODULOS = { monitor: ['View_Monitor'], mando: ['View_Mando'] };
 
 /** PUERTA. El marcado y los guiones de un módulo, para quien tiene sesión. */
 function cargarModulo(token, nombre) {

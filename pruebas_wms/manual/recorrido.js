@@ -386,6 +386,38 @@ const pausa = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + 
       const g = await edge.evaluar('({ g1: window.__g1 })');
       prueba('si el código del módulo no arranca, la pantalla lo dice y su sitio queda para reintentar', !!g.g1 && g.g1.fallo === false && /^No se pudo cargar esta pantalla/.test(g.g1.texto) && g.g1.boton && g.g1.sitio === 'monitor' && g.g1.secciones === 1, JSON.stringify(g.g1));
     }
+
+    // El Centro de mando también se carga al abrirlo (08/12/2026, M2 pieza 4.1). Quien tiene portada (niveles 3 a 6) entra
+    // por él: la entrada espera el módulo y entonces pide la portada. El servidor de mentira cuenta cuántas veces se pidió.
+    console.log('== El Centro de mando se carga al abrirlo');
+    {
+      const desde = edge.consola.length;
+      const mando = "document.getElementById('view-mando')";
+      const cuenta = "window.__portadas = 0; var __portadaDeVerdad = RESPUESTAS.mandoPortada; RESPUESTAS.mandoPortada = function () { window.__portadas++; return { ok: false }; };";
+      const quien = Object.assign({}, T.usuario, { vistas: ['conteo'], nivel: 4 });
+      const mirar = (n) => " window.__" + n + " = { pedidos: window.__modulosPedidos.slice(), aLaVista: !" + mando + ".classList.contains('hidden-view'), secciones: document.querySelectorAll('#view-mando').length," +
+        " vista: typeof VistaMando, guia: typeof GuiaMando, portadas: window.__portadas, texto: ((document.getElementById('mando-cuerpo') || " + mando + ").textContent || '').trim().slice(0, 60) };";
+      await abrir('mando_al_entrar', pagina({ usuario: quien, respuestas: { obtenerMisConteos: TAREAS, mandoGuia: { usar: 'portada' } }, reposo: 300,
+        arranque: pausa(400) + mirar('e1') + " document.getElementById('nav-mando').click();" + pausa(400) + mirar('e2') },
+        { extra: cuenta }));
+      const r = await edge.evaluar('({ e1: window.__e1, e2: window.__e2, sinSesion: window.__sinSesion.slice() })');
+      prueba('quien tiene portada entra por el Centro de mando: el módulo se pide una vez y llega entero', !!r.e1 && r.e1.pedidos.join(',') === 'mando' && r.e1.aLaVista && r.e1.secciones === 1 &&
+        r.e1.vista === 'object' && r.e1.guia === 'object', JSON.stringify(r.e1));
+      prueba('y, con el módulo ya puesto, se pide su portada una vez', !!r.e1 && r.e1.portadas === 1 && /no tiene portada/.test(r.e1.texto), JSON.stringify(r.e1 && [r.e1.portadas, r.e1.texto]));
+      prueba('el botón del menú vuelve a pedir la portada sin volver a pedir el módulo', !!r.e2 && r.e2.portadas === 2 && r.e2.pedidos.length === 1 && r.e2.secciones === 1, JSON.stringify(r.e2));
+      prueba('se pidió con sesión, y la consola quedó sin errores', r.sinSesion.length === 0 && consola(desde).length === 0, r.sinSesion.join(', ') + ' ' + corto(consola(desde)));
+
+      // Si el módulo no llega, la pantalla lo dice; al intentar de nuevo llega y, entonces sí, pide la portada.
+      const desde2 = edge.consola.length;
+      await abrir('mando_falla', pagina({ usuario: quien, respuestas: { obtenerMisConteos: TAREAS, mandoGuia: { usar: 'portada' } }, reposo: 300,
+        arranque: pausa(400) + mirar('f1') + " " + mando + ".querySelector('[data-reintentar]').click();" + pausa(400) + mirar('f2') },
+        { extra: cuenta + " var __veces = 0, __deVerdad = RESPUESTAS.cargarModulo; RESPUESTAS.cargarModulo = function (t, n) { if (!__veces++) { window.__modulosPedidos.push(String(n)); throw new Error('falla de prueba'); } return __deVerdad(t, n); };" }));
+      const f = await edge.evaluar('({ f1: window.__f1, f2: window.__f2 })');
+      prueba('si el módulo no llega, la pantalla lo dice, ofrece intentar de nuevo y no pide la portada', !!f.f1 && /^No se pudo cargar esta pantalla/.test(f.f1.texto) && f.f1.vista === 'undefined' && f.f1.portadas === 0,
+        JSON.stringify(f.f1));
+      prueba('al intentar de nuevo, el módulo llega y se pide la portada', !!f.f2 && f.f2.pedidos.length === 2 && f.f2.vista === 'object' && f.f2.portadas === 1 && f.f2.secciones === 1, JSON.stringify(f.f2));
+      prueba('y la consola no trae errores de la página', consola(desde2).filter((x) => x.indexOf('falla de prueba') < 0).length === 0, corto(consola(desde2)));
+    }
   } finally {
     const desconocidas = [...new Set(edge.consola.filter((x) => x.indexOf('servidor de mentira: no conozco') >= 0).map((x) => x.split('no conozco ')[1]))];
     if (desconocidas.length) console.log('(el servidor de mentira contestó vacío a: ' + desconocidas.join(', ') + ')');

@@ -117,6 +117,10 @@ function prueba(nombre, ok, detalle) {
 // Lo que se le pregunta a la página, ya pintada.
 const MIRAR = `(function () {
   const v = document.getElementById('view-mando'), c = document.getElementById('mando-cuerpo'), b = document.getElementById('nav-mando'), t = document.getElementById('menu-analisis-titulo');
+  // Desde el 08/12/2026 el Centro de mando se carga al abrirlo: sin abrirlo, la página no trae su cuerpo.
+  const modulos = (window.__modulosPedidos || []).join(',');
+  if (!c) return { visible: !!v && !v.classList.contains('hidden-view'), texto: '', boton: !!b && !b.classList.contains('hidden'), titulo: !!t && !t.classList.contains('hidden'),
+    sinCuerpo: true, modulos: modulos, botones: [], seleccion: [], vercomo: [], fuera: [], ruedan: [], desborde: document.documentElement.scrollWidth - window.innerWidth };
   const visibles = (sel) => Array.prototype.filter.call(c.querySelectorAll(sel), (e) => e.getBoundingClientRect().width > 0);
   const ancho = window.innerWidth, fuera = [], ruedan = [];
   // Lo que está escondido a la vista pero sigue para el lector de pantalla (la cabecera de la tabla apilada) no cuenta.
@@ -129,7 +133,7 @@ const MIRAR = `(function () {
   });
   let sube = 0;   // lo que falta por ver hacia abajo: el WMS desplaza una caja interior, no la ventana
   for (let e = c; e; e = e.parentElement) sube = Math.max(sube, e.scrollHeight - e.clientHeight);
-  return { visible: !!v && !v.classList.contains('hidden-view'), texto: c.innerText, boton: !!b && !b.classList.contains('hidden'), titulo: !!t && !t.classList.contains('hidden'),
+  return { visible: !!v && !v.classList.contains('hidden-view'), texto: c.innerText, modulos: modulos, boton: !!b && !b.classList.contains('hidden'), titulo: !!t && !t.classList.contains('hidden'),
     desborde: document.documentElement.scrollWidth - ancho, fuera: fuera.slice(0, 5), ruedan: ruedan.slice(0, 5), sube: sube, pedidos: window.__pedidos || 0,
     botones: visibles('button').map((x) => x.getAttribute('data-md') || '(sin marca)'), enlaces: visibles('a, input, textarea, [onclick]').length,
     seleccion: visibles('select').map((x) => x.getAttribute('data-md') || '(sin marca)'), vercomo: visibles('[data-md="ver"]').map((x) => x.getAttribute('data-k')),
@@ -490,7 +494,7 @@ const MIRAR = `(function () {
       prueba('admin, «Quién responde»: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
 
       // En un teléfono: abierta y en el 203.
-      const abre = 'await new Promise(function (r) { setTimeout(r, 350); }); nav("mando"); VistaMando.cargar(); await new Promise(function (r) { setTimeout(r, 500); }); ' +
+      const abre = 'await new Promise(function (r) { setTimeout(r, 350); }); await nav("mando"); await new Promise(function (r) { setTimeout(r, 500); }); ' +
         'document.querySelector("#mando-cuerpo details.md-quienes > summary").click(); await new Promise(function (r) { setTimeout(r, 400); }); ' +
         'document.querySelector("#mando-cuerpo [data-md=resp-alm][data-k=\\"203\\"]").click(); await new Promise(function (r) { setTimeout(r, 250); });';
       desde = edge.consola.length;
@@ -571,7 +575,8 @@ const MIRAR = `(function () {
       desde = edge.consola.length;
       m = await abrir(p.clave, paginaDe(s, p), 1440, 900);
       prueba(p.clave + ': no ve el botón ni el título «Análisis», y no cae en el Centro de mando', !m.boton && !m.titulo && !m.visible, JSON.stringify([m.boton, m.titulo, m.visible]));
-      m = await abrir(p.clave + '_forzado', paginaDe(s, p, { arranque: 'nav("mando"); VistaMando.cargar(); await new Promise(function (r) { setTimeout(r, 300); });' }), 1440, 900);
+      prueba(p.clave + ': su página ni siquiera pide el módulo del Centro de mando', m.sinCuerpo === true && m.modulos.split(',').indexOf('mando') < 0, JSON.stringify([m.sinCuerpo, m.modulos]));
+      m = await abrir(p.clave + '_forzado', paginaDe(s, p, { arranque: 'await nav("mando"); await new Promise(function (r) { setTimeout(r, 300); });' }), 1440, 900);
       prueba(p.clave + ': si fuerza la pantalla, el servidor no le da nada', /Tu usuario no tiene portada en el Centro de mando/.test(m.texto) && m.texto.length < 80, m.texto.substring(0, 60));
     }
 
@@ -623,7 +628,7 @@ const MIRAR = `(function () {
 
     console.log('== En un teléfono (390 px)');
     for (const p of PERSONAS.filter((x) => x.portada)) {
-      const arranque = p.clave === 'admin' ? 'await new Promise(function (r) { setTimeout(r, 350); }); nav("mando"); VistaMando.cargar();' : '';
+      const arranque = p.clave === 'admin' ? 'await new Promise(function (r) { setTimeout(r, 350); }); await nav("mando");' : '';
       desde = edge.consola.length;
       m = await abrir(p.clave + '_390', paginaDe(s, p, { arranque }), 390, 844, true);
       prueba(p.clave + ' a 390 px: se ve la portada', m.visible && m.h1 === 'Centro de mando');

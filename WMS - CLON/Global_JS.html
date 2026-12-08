@@ -169,8 +169,7 @@
                 // carga lo mismo que carga su botón del menú.
                 // 25/11/2026: quien tiene portada en el Centro de mando (niveles 3 a 6) entra por ella.
                 const inicio = conPortada ? 'mando' : (['dashboard', 'conteo', 'recepcion', 'ciclico', 'logistica', 'monitor'].find(v => currentUser.vistas.includes(v)) || 'manual');
-                nav(inicio);
-                if (inicio === 'mando' && typeof VistaMando !== 'undefined') VistaMando.cargar();
+                nav(inicio);                       // la portada del Centro de mando la pide nav() cuando llega su módulo
                 if (inicio === 'conteo' && typeof cargarMisTareas === 'function') cargarMisTareas();
                 if (inicio === 'logistica' && typeof cargarTareasLogistica === 'function') cargarTareasLogistica();
                 if (inicio === 'manual' && typeof VistaManual !== 'undefined') VistaManual.render();
@@ -221,7 +220,14 @@
         if (viewId === 'dashboard' && typeof cargarDashboard === 'function') cargarDashboard();
         // Si la pantalla es de un módulo que se carga al abrirlo, se pide ahora (la primera vez). Devuelve una promesa
         // que termina cuando la pantalla ya está completa: quien necesite tocarla después de navegar, la espera.
-        return cargarModuloDeVista(viewId).catch(() => false);
+        const carga = cargarModuloDeVista(viewId).catch(() => false);
+        // 08/12/2026 (M2, pieza 4.1): el Centro de mando pide su portada aquí, y solo aquí, cuando su módulo ya está: así
+        // la piden igual el menú, la entrada y el «Intentar de nuevo». Si el módulo no llegó, VistaMando no existe.
+        if (viewId === 'mando') return carga.then(listo => {
+            if (typeof VistaMando !== 'undefined') VistaMando.cargar();
+            return listo;
+        });
+        return carga;
     }
 
     // ── Módulos que se cargan al abrirlos (decisión de la dirección del 30/11/2026) ────────────────────────────────
