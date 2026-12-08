@@ -502,3 +502,70 @@ quien lo tenga (pregunta 2, opción b): se prueba en el clon antes de 4.6.
 
 **La prueba de 5 minutos (la 151):** abrir en el clon uno de tus casos de conteo y ver la comparación debajo de los
 datos.
+
+## 4.5 · Admin · Repartir completo: plan corto (08/12/2026, sin programar)
+
+**Ya decidido:**
+- La fecha de arranque de la capa de prueba se pone en Repartir y viaja al cierre con «Quién responde» (plan del
+  07/12). La del original se queda vacía hasta ese día (dirección, 03/12).
+- La decisión de política la registra solo el usuario 1, sobre el grupo entero, con su texto, eligiendo b o c. El
+  texto dice quién decidió y cuándo. Si es c, el monto aceptado sale en el resumen semanal de la Directiva (03/12).
+- La Directiva solo mira (07/12).
+
+### Lo medido hoy (revisión de la 1:42 p. m.)
+
+- **La fecha hoy solo se puede poner desde esta PC.** En el clon está vacía: 267 casos del rezago no suben.
+- **Lo que hace la fecha (la escalera ya lo hace así desde el bloque 3):** todo caso abierto que se detectó antes de
+  esa fecha entra a la tanda, con 20 días hábiles desde ella. No es solo el rezago.
+  - Hoy serían 336 casos: 268 del rezago y 68 del día a día.
+  - Los 17 que subieron por vencidos (14 al usuario 2) vuelven a su dueño, con sus 20 días.
+  - Lo que se detecte después de la fecha va con sus 7 días, como siempre.
+  - Con la fecha el 10/12, la tanda vence el lunes 11/01/2027. No cuentan el 25/12, el 01/01 ni el 04/01.
+- **Hay otra fecha:** las portadas (el rezago aparte y el avance de la tanda) leen la de M1. Está vacía, y la dirección
+  la dejó vacía hasta el día del original. Si solo se pone la de la capa, en el clon la escalera tendría la tanda y las
+  portadas seguirían diciendo «La tanda todavía no arranca».
+- **Lo que espera política es un solo grupo:** 17 compras del 202 (Logística, R04), RD$ 3.74 M, la más vieja desde el
+  02/10. Hoy no son de nadie y su reloj no corre.
+
+### Cómo lo haría
+
+**La fecha de la tanda, en Repartir (solo el Admin):**
+- Un campo de fecha con «Guardar». Deja su fila en `WMS_Auditoria` y sale al cierre con la tabla de «Quién responde».
+- Debajo, lo que hizo la última revisión. Por ejemplo: «La revisión de las 2:41 p. m. usó el 10/12: 336 casos en la
+  tanda, vencen el 11/01».
+- Vacía es sin tanda, como hoy. No acepta una fecha antes del 30/09 ni más de 30 días hacia adelante.
+
+**La decisión de política, en Repartir:**
+- Cada grupo que espera, con sus casos y su monto. El botón «Registrar la decisión» solo le sale al usuario 1; a los
+  demás, «La registra el usuario 1».
+- Se elige b o c, se escribe el texto (10 letras o más) y se confirma en una línea. Entra por el buzón y la confirma la
+  revisión siguiente, como los botones de 4.3.
+- El cierre vuelve a comprobar que sea el usuario 1, que el grupo siga esperando en esa capa y que no tenga ya una
+  decisión.
+- **b:** cada caso sale de la espera y va al dueño de su área y almacén (hoy, Logística del 202), con plazo nuevo.
+- **c:** cada caso termina en M2 como «aceptado por política». El monto queda guardado para el resumen semanal (M3).
+- Todo en la capa de M2: no toca `aud.hallazgo` ni la excepción que los aparta.
+
+**Pruebas:** los bancos del cierre (la fecha que llega, b, c y alguien que no es el usuario 1), `mando.test.js` y la
+página local. Las nuevas fallan contra el código de antes.
+
+**Subida:** la 152, después de la 151. **La prueba de 5 minutos:** poner la fecha y ver, en la revisión siguiente,
+cuántos casos entran a la tanda y cuándo vencen.
+
+**Orden:** al poner la fecha, «Te subieron por vencidos» se vacía por 20 días hábiles. Por eso va después de tu prueba
+de la 150 (devolver uno de esos casos).
+
+### Preguntas
+
+1. **¿Una sola fecha por capa?**
+   - **(a)** La de Repartir manda en todo lo de esa capa: la escalera y las portadas. La de M1 deja de usarse. En el
+     original sigue vacía hasta ese día. *Recomendada.*
+   - **(b)** Solo en la escalera. Las portadas siguen con la de M1.
+2. **b: ¿cuánto plazo nuevo?**
+   - **(a)** 7 días hábiles desde la decisión, como un caso nuevo: nunca estuvieron con su dueño. *Recomendada.*
+   - **(b)** 3, como «devolver con plazo nuevo».
+3. **La decisión en el clon, ¿quién la prueba?** Solo la registra el usuario 1.
+   - **(a)** El usuario 1, en el clon, cuando pueda.
+   - **(b)** En el clon, PRB1 a PRB3 también pueden, como en la puerta de 4.3. La pruebas tú con una de ellas,
+     eligiendo b. *Recomendada.*
+   - **(c)** Solo con las pruebas de esta PC. Se estrena en el original.
