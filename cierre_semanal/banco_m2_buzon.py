@@ -92,6 +92,37 @@ with tempfile.TemporaryDirectory() as t:
          "la hora se lee con y sin la T")
     bien(json.loads(b["filas"][0]["datos"]) == {"persona": "2024"}, "los datos de la acción llegan enteros")
 
+# 08/12/2026: el 07/12 dos vueltas del clon crearon el buzón a la vez y en Drive quedaron dos archivos con el mismo nombre.
+# El WMS siguió escribiendo en uno, que Drive para escritorio baja como «mando_buzon (1).json», y el cierre leía el otro:
+# no vio ninguna acción nueva en un día. Ahora se lee cada copia y vale la más nueva.
+print("== 1b. Copias del buzón con el mismo nombre (Drive para escritorio)")
+with tempfile.TemporaryDirectory() as t:
+    escribir(t, dict(buzon("prueba", [fila(1, "recontar", "2", persona="7")]), generado="2026-12-07 09:55:27"))
+    b = MB.leer_buzon(t)
+    bien(b["estado"] == "ok" and len(b["filas"]) == 1 and b["copias"] == 1, "un solo archivo: se lee ese, y dice 1 copia")
+    escribir(t, dict(buzon("prueba", [fila(1, "recontar", "2", persona="7"), fila(2, "recontar", "2", persona="7"), fila(3, "justificar", "2")]),
+                     generado="2026-12-08 09:10:45"), nombre="mando_buzon (1).json")
+    b = MB.leer_buzon(t)
+    bien(b["estado"] == "ok" and b["generado"] == "2026-12-08 09:10:45" and [f["id"] for f in b["filas"]] == ["B1", "B2", "B3"] and b["copias"] == 2,
+         "con «mando_buzon (1).json» más nuevo, se lee ese y trae las 3 acciones (%r, %r)" % (b["generado"], b.get("copias")))
+    escribir(t, b"{a medias", nombre="mando_buzon (2).json")
+    b = MB.leer_buzon(t)
+    bien(b["estado"] == "ok" and b["generado"] == "2026-12-08 09:10:45" and b["copias"] == 3, "una copia que no se puede leer no tapa a las buenas")
+    escribir(t, dict(buzon("prueba", []), generado="2026-12-09 08:00:00"), nombre="mando_buzon viejo.json")
+    escribir(t, dict(buzon("prueba", []), generado="2026-12-09 08:00:00"), nombre="mando_buzon.json.tmp")
+    b = MB.leer_buzon(t)
+    bien(b["generado"] == "2026-12-08 09:10:45" and b["copias"] == 3, "otros nombres parecidos no cuentan como copias")
+with tempfile.TemporaryDirectory() as t:
+    escribir(t, b"{a medias", nombre="mando_buzon (1).json")
+    b = MB.leer_buzon(t)
+    bien(b["estado"] == "ilegible" and b["copias"] == 1, "solo una copia y no se puede leer: ilegible (no «sin_buzon»)")
+    m = {"estado": "ok", "origen": "prueba", "tomadas": 3, "aceptadas": 0, "rechazadas": 3, "esperan": 0, "descartadas": 0, "falla": "",
+         "escalera": {"estado": "sin_capa"}}
+    linea = MB.nota({"m2": dict(m, copias=2)})
+    bien(linea == "M2 (prueba): buzón ok, 3 nuevas, 0 entran, 3 no entran, 0 esperan (2 copias del buzón en la carpeta: se leyó la más nueva)"
+         "; escalera: falta la capa (sql/16_m2_escalera.sql)", "la línea del cierre dice cuántas copias había: " + linea)
+    bien("copias" not in MB.nota({"m2": dict(m, copias=1)}), "con una sola copia, la línea es la de siempre")
+
 # ── 2. Contra la base, en una transacción que se deshace ─────────────────────
 ahora = dt.datetime.now()
 if cerca_de_la_vuelta():

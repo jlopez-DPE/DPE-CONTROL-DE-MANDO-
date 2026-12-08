@@ -16,6 +16,7 @@ mando.py cuando el lado del WMS este hecho.
 """
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 import cierre_conteos as Q
@@ -49,13 +50,43 @@ def _fecha(texto):
 
 # ── El archivo ───────────────────────────────────────────────────────────────
 
+def copias_de(carpeta, nombre):
+    """
+    El archivo y las copias con su mismo nombre que deja Drive para escritorio cuando en Drive hay dos archivos que se llaman
+    igual: «mando_buzon.json», «mando_buzon (1).json»... (08/12/2026: dos vueltas del clon lo crearon a la vez el 07/12 y
+    el WMS siguio escribiendo en la copia; el cierre leia el otro y no vio ninguna accion nueva). Nunca lanza.
+    """
+    p = Path(nombre)
+    patron = re.compile("^" + re.escape(p.stem) + r"(?: \(\d+\))?" + re.escape(p.suffix) + "$")
+    try:
+        return sorted(x for x in Path(carpeta).iterdir() if patron.match(x.name) and x.is_file())
+    except OSError:
+        return []
+
+
 def leer_buzon(carpeta, nombre=ARCHIVO_BUZON):
     """
-    {estado, origen, generado, filas, descartadas}. estado: ok · sin_buzon (no hay archivo) · ilegible. Una fila sin numero,
-    sin usuario, sin caso o sin accion, o con campos demasiado largos, se descarta y se cuenta. Nunca lanza.
+    {estado, origen, generado, filas, descartadas, copias}. estado: ok · sin_buzon (no hay archivo) · ilegible. Una fila sin
+    numero, sin usuario, sin caso o sin accion, o con campos demasiado largos, se descarta y se cuenta. Si Drive dejo copias
+    con el mismo nombre (copias_de), se lee cada una y vale la que el WMS genero mas tarde: cada archivo trae las acciones de
+    los ultimos 14 dias enteras, asi que la mas nueva trae todo. copias: cuantos archivos habia. Nunca lanza.
     """
+    rutas = copias_de(carpeta, nombre)
+    leidos = [_leer_un_buzon(r) for r in rutas]
+    buenos = [x for x in leidos if x["estado"] == "ok"]
+    if buenos:
+        out = max(buenos, key=lambda x: (x["generado"], len(x["filas"])))
+    elif any(x["estado"] == "ilegible" for x in leidos):
+        out = next(x for x in leidos if x["estado"] == "ilegible")
+    else:
+        out = _leer_un_buzon(Path(carpeta) / nombre)
+    out["copias"] = len(rutas)
+    return out
+
+
+def _leer_un_buzon(ruta):
+    """Un archivo del buzon: {estado, origen, generado, filas, descartadas}. Nunca lanza."""
     out = {"estado": "sin_buzon", "origen": "", "generado": "", "filas": [], "descartadas": 0}
-    ruta = Path(carpeta) / nombre
     try:
         if not ruta.is_file():
             return out
@@ -362,7 +393,7 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
     buzon = buzon if buzon is not None else leer_buzon(carpeta)
     m = {"estado": buzon.get("estado", "sin_buzon"), "origen": _origen_de(buzon, tabla), "descartadas": buzon.get("descartadas", 0),
-         "tomadas": 0, "aceptadas": 0, "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "escalera": {"estado": "sin_capa"},
+         "copias": buzon.get("copias", 0), "tomadas": 0, "aceptadas": 0, "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "escalera": {"estado": "sin_capa"},
          "falla": ""}
     posiciones = {}
     out = dict(datos)
@@ -451,4 +482,5 @@ def nota(datos):
                                        "falla": "falló"}.get(e.get("estado"), "no corrió")
     return "M2 (%s): buzón %s, %d nuevas, %d entran, %d no entran, %d esperan%s%s" % (
         m["origen"], m["estado"], m["tomadas"], m["aceptadas"], m["rechazadas"], m["esperan"],
-        ", %d filas descartadas" % m["descartadas"] if m["descartadas"] else "", escalera)
+        (", %d filas descartadas" % m["descartadas"] if m["descartadas"] else "")
+        + (" (%d copias del buzón en la carpeta: se leyó la más nueva)" % m["copias"] if m.get("copias", 0) > 1 else ""), escalera)
