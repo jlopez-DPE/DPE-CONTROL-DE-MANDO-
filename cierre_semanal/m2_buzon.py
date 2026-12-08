@@ -21,6 +21,7 @@ from pathlib import Path
 
 import cierre_conteos as Q
 import m2
+import m2_comparar as MC
 import m2_escalera as ME
 import mando as M
 import pareo as P
@@ -429,17 +430,22 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     Los botones (bloque 4, pieza 4.2, 08/12/2026): cada caso lleva m2_puede ({usuario: [acciones]}, de m2.puede) y
     m2_contaron (quienes contaron sus lineas); m2.puede cuenta cuantos casos tienen alguna accion. Sin montos.
     Pieza 4.4 (08/12/2026): y m2_segunda (segunda_de: no · tope · conto, o vacio).
+    Bloque 4 (08/12/2026): y m2_cmp, la comparacion con el conteo anterior de los casos de conteo (m2_comparar.py; None en
+    los demas). Solo lee, fuera de la transaccion de M2: si falla, los casos salen sin ella y m2.comparacion lo dice.
     Todo lo de una vuelta va en una sola transaccion: o queda entero o no queda. Si la conexion ya venia en una transaccion
     de quien llama (un banco), no se confirma aqui: si algo falla se vuelve al punto en que M2 empezo (SAVE TRANSACTION) y
     lo de quien llama queda como estaba. Nunca lanza: si M2 falla, el Centro de mando se publica igual (sin respuestas
     nuevas) y el estado lo dice.
     """
     ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
+    # La vuelta de verdad llega con la conexion en autocommit; un banco, con su transaccion (que deshace al final).
+    propia = bool(getattr(getattr(cur, "connection", None), "autocommit", False))
     buzon = buzon if buzon is not None else leer_buzon(carpeta)
     m = {"estado": buzon.get("estado", "sin_buzon"), "origen": _origen_de(buzon, tabla), "descartadas": buzon.get("descartadas", 0),
          "copias": buzon.get("copias", 0), "tomadas": 0, "aceptadas": 0, "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "escalera": {"estado": "sin_capa"},
          "puede": {"casos": 0, "acciones": 0}, "falla": ""}
     posiciones, botones, segundas = {}, {}, {}
+    renglones = None
     out = dict(datos)
     con, antes, punto = None, None, False
     try:
@@ -503,10 +509,19 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None):
     finally:
         if con is not None and antes:
             con.autocommit = True
+    # La comparacion con el conteo anterior (bloque 4, 08/12/2026). La cache (logs/m2_comparacion.json) solo la usa la vuelta
+    # de verdad: con la transaccion de un banco se arma sin guardarla.
+    comparaciones = {}
+    try:
+        comparaciones, m["comparacion"] = MC.de_los_casos(cur, datos.get("casos") or [],
+                                                          renglones if renglones is not None else renglones_de_los_casos(cur),
+                                                          ahora, MC.CACHE if propia else None)
+    except Exception as e:      # noqa: BLE001  (la comparacion no tumba nada: el caso sale sin ella)
+        m["comparacion"] = {"estado": "falla", "falla": str(e)[:200]}
     por_caso = m["casos"]
     out["casos"] = [dict(c, m2_estado=(por_caso.get(c["id"]) or {}).get("estado", ""), m2_texto=(por_caso.get(c["id"]) or {}).get("texto", ""),
                          m2_puede=(botones.get(c["id"]) or ({}, []))[0], m2_contaron=(botones.get(c["id"]) or ({}, []))[1],
-                         m2_segunda=segundas.get(c["id"], ""),
+                         m2_segunda=segundas.get(c["id"], ""), m2_cmp=comparaciones.get(c["id"]),
                          **(posiciones[c["id"]].publico() if c["id"] in posiciones else {}))
                     for c in datos.get("casos") or []]
     out["m2"] = m
@@ -532,4 +547,5 @@ def nota(datos):
     return "M2 (%s): buzón %s, %d nuevas, %d entran, %d no entran, %d esperan%s%s" % (
         m["origen"], m["estado"], m["tomadas"], m["aceptadas"], m["rechazadas"], m["esperan"],
         (", %d filas descartadas" % m["descartadas"] if m["descartadas"] else "")
-        + (" (%d copias del buzón en la carpeta: se leyó la más nueva)" % m["copias"] if m.get("copias", 0) > 1 else ""), escalera)
+        + (" (%d copias del buzón en la carpeta: se leyó la más nueva)" % m["copias"] if m.get("copias", 0) > 1 else ""), escalera) + (
+        "; comparación: falló (%s)" % (m.get("comparacion") or {}).get("falla", "") if (m.get("comparacion") or {}).get("estado") == "falla" else "")
