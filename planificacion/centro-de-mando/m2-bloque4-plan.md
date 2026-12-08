@@ -387,7 +387,7 @@ código de antes.
 
 **Lo que falta de la ventana:** la comparación con el conteo anterior, antes de 4.6.
 
-## La comparación con el conteo anterior: plan corto (08/12/2026, sin programar)
+## La comparación con el conteo anterior: plan corto (08/12/2026)
 
 **Lo que ya tiene visto bueno** (la maqueta, 08/12 8:51 a. m.): en el visto bueno y en la firma, la ventana del caso
 trae «Conteo anterior validado · + Entradas · − Salidas · = Debería haber · Conteo actual · Diferencia de la ventana».
@@ -464,3 +464,41 @@ AUTOPRUEBA, marcado como prueba, como dijo la dirección el 07/12.
      espera a 4.6.
    - **(b)** Además, en la ventana de todo caso de conteo, para quien lo tenga. Al dueño le sirve para decidir entre
      recuento, justificar o pedir el ajuste, y se puede probar en el clon antes de 4.6.
+
+### Decidido por quien opera el 08/12/2026: «a, empieza»
+
+El cierre la arma y la publica con el caso (pregunta 1, la propuesta). Sale en la ventana de todo caso de conteo, para
+quien lo tenga (pregunta 2, opción b): se prueba en el clon antes de 4.6.
+
+## La comparación, programada el 08/12/2026 (la 151; el cierre, en vivo desde las 12:48)
+
+**Cierre (en `login-wms`, `9fc9a4e`; corre desde las 12:48 de hoy):**
+- `cierre_semanal/m2_comparar.py` hace la cuenta de `armar_recepcion.comparar` con lo que guarda el cierre: el conteo
+  anterior validado del mismo producto en el mismo edificio (el 101 y el 102 juntos), el kárdex del tramo con los
+  dependientes en unidades del maestro, y el documento que mueve casi lo mismo que la diferencia.
+- `m2_buzon.py` la pone en cada caso de conteo (R12) como `m2_cmp`. Sin montos ni nombres.
+- Se guarda por día en `logs/m2_comparacion.json`. La primera vuelta del día tarda unos 24 s más; las demás, centésimas.
+  Con freno de 60 s: lo que no alcance queda para la vuelta siguiente.
+- Si la comparación falla, los casos salen sin ella y la nota de la vuelta dice «comparación: falló».
+- `banco_m2_comparar.py`: los escenarios sin base y, contra la base (solo lectura), 112 de 115 casos de hoy en 23 s,
+  la copia de los conteos igual a la extracción (1280 de 1280) y 6 de 6 iguales al SIC. También corre en
+  `antes_de_subir` (sin el SIC).
+
+**WMS (en `m2-comparar`, sin subir):**
+- `WMS_Alertas` guarda la comparación en una columna más (`M2Cmp`, la 38), limpia campo por campo. Si no tiene la
+  forma esperada, no se guarda y la ventana no la enseña.
+- La ventana del caso la dibuja debajo de los datos y arriba de «Qué puedes hacer», con «Leída del SIC en la revisión
+  de las …». El nivel 3 también la ve; no lleva RD$.
+- Pruebas: `mando.test.js` (2 nuevas) y `mando_guia_local.js` (una ventana por cada conclusión, el caso sin anterior,
+  el caso sin comparación, el nivel 3 y el Coordinador, y 390 px). Las nuevas fallan contra el código de antes.
+
+**Decisiones mías que no estaban en la maqueta:**
+1. **«Diferencia del tramo»** en vez de «Diferencia de la ventana»: «ventana» ya es el cuadro que se abre.
+2. **Solo los casos de conteo (R12).** Los demás casos no tienen un conteo con qué comparar.
+3. **Hasta 5 documentos** y «Y N documentos más en el kárdex de ese tramo». El documento marcado siempre sale entre
+   los 5.
+4. **Sin conteo anterior validado,** una sola frase: «no hay con qué comparar» y lo que contaron.
+5. **Los 3 casos sin producto en la base** salen sin la sección.
+
+**La prueba de 5 minutos (la 151):** abrir en el clon uno de tus casos de conteo y ver la comparación debajo de los
+datos.
