@@ -303,6 +303,41 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None, esc=None):
     return Resultado(True, e, e.copia(estado="ajuste_visto_bueno"), detalle="pérdida confirmada")
 
 
+# ── Quien puede que (bloque 4, pieza 4.2, 08/12/2026) ─────────────────────────
+#
+# Direccion, 07/12/2026: «El cierre publica quien puede que: si. La puerta del WMS rechaza lo que no puede ser, y el cierre
+# vuelve a comprobar todo al recibir la accion.» Las reglas son las de decidir(), y solo las de decidir(): se le pregunta a
+# el, persona por persona y accion por accion, con un dato de muestra para lo que pide un dato. Lo que no depende de la
+# persona sino de lo que escriba (a quien se le pide el recuento, el documento del SIC) lo vuelve a mirar el cierre al
+# recibir la accion: el recuento no puede ir a quien conto (eso lo dice `contaron`), y el documento se comprueba en el SIC.
+
+_MUESTRA = {"persona": "\x00NADIE", "causa": "muestra", "texto": "muestra", "motivo": "muestra", "documento": "1"}
+
+
+def _candidatos(c, e, esc=None):
+    """Todos los que podrian hacer algo con el caso: los de su configuracion, los de la escalera y los Admin."""
+    gente = [c.dueno, c.nivel4, c.nivel5, c.encargado, c.firma_titular, c.firma_alterno, c.registra, c.registra_alterno, e.justifico]
+    gente += list(ADMINS)
+    if esc is not None:
+        gente += [esc.tiene, esc.alterno] + list(esc.actuan)
+    return sorted({_id(x) for x in gente if _id(x)})
+
+
+def puede(c, e, esc=None):
+    """
+    {usuario: [acciones]}: quien puede hacer que con el caso ahora, segun decidir() (las mismas reglas, sin repetirlas).
+    Sin montos: solo numeros de usuario y nombres de accion. Un caso cerrado, en espera de politica o terminado en M2: {}.
+    El documento del SIC se da por bueno (aqui solo se pregunta si a esa persona le toca registrarlo).
+    """
+    out = {}
+    for u in _candidatos(c, e, esc):
+        hace = [a for a in ACCIONES
+                if decidir(a, u, _MUESTRA, c, e, comprobar_documento=lambda _c, _d: (True, ""), esc=esc).aceptada]
+        if hace:
+            out[u] = hace
+    return out
+
+
 DECIDIDO = """
 Lo que decidi al escribir el motor y no estaba escrito (va al informe para que la direccion lo confirme o lo cambie):
 1. El Encargado de Almacen del visto bueno es el dueño del area Inventario de ese almacen (en el 101 y el 102, el de su

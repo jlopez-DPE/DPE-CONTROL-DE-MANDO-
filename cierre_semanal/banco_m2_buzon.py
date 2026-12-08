@@ -308,6 +308,10 @@ try:
         bien(por["R12|BANCO-M2G"]["m2_estado"] == "en_recuento" and por["R12|BANCO-M2G"]["m2_texto"] == m2.TEXTO_ESTADO["en_recuento"]
              and por["R12|BANCO-OTRO"]["m2_estado"] == "" and "m2_estado" not in datos_g["casos"][0],
              "cada caso lleva su estado de M2 (vacío si sigue abierto), en una copia: lo que se arma no se toca")
+        # Pieza 4.2 (08/12/2026): y quién puede qué. En recuento, el caso sigue en manos de su dueño.
+        bien(por["R12|BANCO-M2G"]["m2_puede"] == {"2021": ["recontar", "justificar", "ajustar"], "2": ["investigar"]}
+             and por["R12|BANCO-M2G"]["m2_contaron"] == [] and g["puede"] == {"casos": 2, "acciones": 8} and "m2_puede" not in datos_g["casos"][0],
+             "cada caso lleva quién puede qué y quién contó, sin montos (%r, %r)" % (por["R12|BANCO-M2G"].get("m2_puede"), g.get("puede")))
         ids = {a["id"]: a for a in g["acciones"]}
         bien(ids.get("B11", {}).get("estado") == "aceptada" and ids.get("B12", {}).get("estado") == "rechazada" and ids["B12"]["motivo"],
              "las acciones vuelven con su estado y, la que no entra, con su porqué")
@@ -327,8 +331,9 @@ try:
         roto = dict(datos_g, montos=["no es lo que espera"])      # revienta despues de tomar (al buscar el tope)
         out = MB.atender(cur, t, roto, tabla_g, ahora=dt.datetime(2026, 12, 2, 11, 30))
         quedo = cur.execute("SELECT COUNT(*) FROM m2.accion WHERE origen = 'original' AND buzon_id = 'B13'").fetchone()[0]
-        bien(out["m2"]["estado"] == "falla" and out["m2"]["falla"] and "falló" in MB.nota(out) and out["casos"][0]["m2_estado"] == "",
-             "si algo revienta, atender no lanza: dice «falla» y el mando sale sin respuestas nuevas")
+        bien(out["m2"]["estado"] == "falla" and out["m2"]["falla"] and "falló" in MB.nota(out) and out["casos"][0]["m2_estado"] == ""
+             and out["casos"][0]["m2_puede"] == {} and out["m2"]["puede"] == {"casos": 0, "acciones": 0},
+             "si algo revienta, atender no lanza: dice «falla» y el mando sale sin respuestas nuevas ni botones")
         bien(quedo == 0 and MB.estado_de(cur, "original", "R12|BANCO-M2G").estado == "en_recuento" and con.autocommit is False,
              "y lo que alcanzó a tomar en esa vuelta se deshace (hasta su punto de guardado); lo de antes queda")
 finally:

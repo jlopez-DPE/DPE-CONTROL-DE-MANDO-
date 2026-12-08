@@ -332,6 +332,12 @@ try:
              "vuelve al dueño con 3 días desde que se devolvió, y el caso lo lleva en el archivo (%r)" % ({k: v for k, v in uno.items() if k.startswith("m2_")},))
         bien(g["escalera"]["estado"] == "ok" and "escalera:" in MB.nota(out) and not any("monto" in k for k in uno if k.startswith("m2_")),
              "la línea de la salida dice cómo va la escalera, y lo que se publica no lleva montos (%s)" % MB.nota(out))
+        # Pieza 4.2 (08/12/2026): los botones salen de la misma escalera. BANCO-E1 volvió al dueño con plazo nuevo; BANCO-E2
+        # está con su dueño. El nivel 5 (A11) no tiene nada en ninguno de los dos: ninguno le ha llegado.
+        dos = {c["id"]: c for c in out["casos"]}
+        bien(uno["m2_puede"] == {"2021": ["recontar", "justificar", "ajustar"], "2": ["investigar"]} and uno["m2_contaron"] == []
+             and "A11" not in dos["BANCO-E2"]["m2_puede"] and g["puede"]["casos"] == 2,
+             "cada caso publicado dice quién puede qué con lo que dice la escalera (%r)" % (uno["m2_puede"],))
         acc = [r[0] for r in cur.execute("SELECT accion FROM m2.evento WHERE origen = 'original' AND caso = 'BANCO-E1' ORDER BY ts, evento_id").fetchall()]
         bien(acc == ["sube", "devolver_plazo"], "en la historia: la subida del 10/12 y la devolución (%r)" % acc)
         sin = MB.atender(cur, t, dict(datos, responsables={"estado": "ilegible"}), tabla, ahora=dt.datetime(2026, 12, 11, 10, 30))
@@ -354,6 +360,21 @@ try:
         bien(len(e["casos"]) == len(pub.get("casos") or []), "carpeta %d: los %d casos publicados tienen su lugar en la escalera" % (n, len(e["casos"])))
         print("      carpeta %d hoy: por paso %s · por nivel %s · marcados %d · subirían en la primera vuelta %d" % (
             n, json.dumps(r["por_paso"], sort_keys=True), json.dumps(r["por_nivel"], sort_keys=True), r["marcados"], r["suben"]))
+        # Pieza 4.2: quién puede qué, con los casos de verdad y quién contó de verdad (solo cuentas)
+        t0 = dt.datetime.now()
+        ren = MB.renglones_de_los_casos(cur)
+        conteos = set()
+        for c in pub.get("casos") or []:
+            conteos |= (ren.get(c["id"]) or {}).get("conteos", set())
+        ctx2 = MB.contexto_de(pub, M.leer_tabla(carpeta.strip()), cfg, ren, MB.quien_conto(cur, conteos), 5000)
+        bot = MB.quien_puede(cur, "prueba", pub.get("casos") or [], ctx2, e["casos"])
+        seg = (dt.datetime.now() - t0).total_seconds()
+        con_algo = sum(1 for p, _ in bot.values() if p)
+        personas = sorted({u for p, _ in bot.values() for u in p})
+        texto = json.dumps({k: v for k, v in bot.items()})
+        bien(len(bot) == len(pub.get("casos") or []) and con_algo > 0 and "RD$" not in texto and "monto" not in texto,
+             "carpeta %d: %d de %d casos con alguna acción, para %d personas, en %.1f s; sin montos" % (n, con_algo, len(bot), len(personas), seg))
+        bien(seg < 20, "carpeta %d: quién puede qué tarda menos de 20 s (%.1f s)" % (n, seg))
         hechos += 1
     bien(hechos > 0, "se probó con lo publicado de verdad en %d carpeta(s)" % hechos)
 finally:

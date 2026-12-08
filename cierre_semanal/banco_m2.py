@@ -168,6 +168,68 @@ r = paso("ajustado_sic", "2", caso(), m2.Estado("abierto"), {"documento": "1"}, 
 bien(not r.aceptada and "firmas" in r.motivo, "«Ajustado en el SIC» sin las firmas: no entra")
 bien(m2._id(6.0) == "6" and m2._id(" a11 ") == "A11", "los números de usuario se leen como los escribe el WMS")
 
+# ── 7. Quién puede qué (bloque 4, pieza 4.2, 08/12/2026) ────────────────────
+# Dirección, 07/12/2026: «El cierre publica quién puede qué: sí.» Lo publicado sale de decidir() y nada más: cada acción
+# publicada la aceptaría el motor, y lo que no se publica lo rechazaría.
+print("== 7. Quién puede qué (lo que el cierre publica para los botones)")
+import m2_escalera as ME     # noqa: E402  (solo la Posicion de la escalera; no toca la base)
+
+R = ["recontar", "justificar", "ajustar"]
+bien(m2.puede(caso(), m2.Estado()) == {"2021": R, "2": ["investigar"]},
+     "abierto: el dueño recuenta, justifica o pide el ajuste; el Coordinador puede investigar (%r)" % m2.puede(caso(), m2.Estado()))
+bien(m2.puede(caso(), m2.Estado("justificacion", justifico="2021")) == {"2": ["aprobar", "devolver"]},
+     "justificado por el dueño: solo el Coordinador aprueba o devuelve")
+bien(m2.puede(caso(dueno="2"), m2.Estado("justificacion", justifico="2")) == {"1": ["aprobar", "devolver"]},
+     "si justificó el Coordinador (un caso suyo), aprueba el otro Admin, nunca él")
+bien(m2.puede(caso(), m2.Estado("ajuste_visto_bueno")) == {"2021": ["visto_bueno", "devolver"]}, "en visto bueno: el Encargado de Almacén")
+bien(m2.puede(caso(), m2.Estado("ajuste_segunda_firma")) == {"A11": ["firmar", "devolver"]}, "en segunda firma: el titular")
+bien(m2.puede(caso(contaron=["A11"]), m2.Estado("ajuste_segunda_firma")) == {"10": ["firmar", "devolver"]},
+     "si el titular contó la línea, firma el alterno")
+bien(m2.puede(caso(), m2.Estado("ajuste_firmado")) == {"2": ["ajustado_sic"]}, "firmado: «Ajustado en el SIC» quien registra")
+bien(m2.puede(caso(contaron=["2"]), m2.Estado("ajuste_firmado")) == {"32": ["ajustado_sic"]},
+     "si quien registra contó la línea, registra su alterno")
+bien(m2.puede(caso(), m2.Estado("en_investigacion")) == {"2": ["causa_encontrada", "perdida_confirmada"]}, "en investigación: el Coordinador")
+bien(m2.puede(caso(), m2.Estado("ajustado")) == {} and m2.puede(caso(en_espera=True), m2.Estado()) == {}
+     and m2.puede(caso(abierto=False), m2.Estado()) == {},
+     "terminado, en espera de política o ya cerrado: nadie puede nada")
+
+sube4 = ME.Posicion("nivel", 4, "2", actuan=("2021", "2"))
+bien(m2.puede(caso(), m2.Estado(), sube4) == {"2021": R, "2": R + ["investigar", "devolver_plazo"]},
+     "subió al Coordinador: él hace lo del dueño, puede investigar o devolverlo con plazo nuevo; el dueño sigue pudiendo")
+sube5 = ME.Posicion("nivel", 5, "A11", actuan=("2021", "A11"))
+bien(m2.puede(caso(nivel5="A11"), m2.Estado(), sube5) == {"2021": R, "A11": R + ["tomar", "devolver_plazo"], "2": ["investigar"]},
+     "subió al nivel 5: lo toma o lo devuelve con plazo nuevo, y tiene los botones del dueño")
+tomado = ME.Posicion("tomado", 5, "A11", actuan=("A11",))
+bien(m2.puede(caso(nivel5="A11"), m2.Estado(), tomado) == {"A11": R, "2": ["investigar"]},
+     "lo tomó el nivel 5: ahora es el dueño; el dueño de antes ya no")
+vencida = ME.Posicion("firma", 0, "10", vencio=True, alterno="10")
+bien(m2.puede(caso(), m2.Estado("ajuste_segunda_firma"), vencida) == {"10": ["firmar", "devolver"], "A11": ["firmar", "devolver"]},
+     "la firma vencida pasa al alterno, y el titular todavía puede")
+rezago = ME.Posicion("rezago", 3, "2021", actuan=("2021",))
+bien(m2.puede(caso(), m2.Estado(), rezago) == {"2021": R, "2": ["investigar"]}, "el rezago sigue con su dueño (no sube)")
+
+# Todo lo publicado lo aceptaría el motor, y nada de lo que no se publica.
+escenarios = [(caso(), m2.Estado(), None), (caso(), m2.Estado("justificacion", justifico="2021"), None),
+              (caso(dueno="2"), m2.Estado("justificacion", justifico="2"), None), (caso(), m2.Estado("ajuste_visto_bueno"), None),
+              (caso(contaron=["A11", "2"]), m2.Estado("ajuste_segunda_firma"), None), (caso(), m2.Estado("ajuste_firmado"), None),
+              (caso(contaron=["2"]), m2.Estado("ajuste_firmado"), None), (caso(), m2.Estado("en_investigacion"), None),
+              (caso(), m2.Estado(), sube4), (caso(nivel5="A11"), m2.Estado(), sube5), (caso(nivel5="A11"), m2.Estado(), tomado),
+              (caso(), m2.Estado("ajuste_segunda_firma"), vencida), (caso(), m2.Estado(), rezago), (caso(dueno=""), m2.Estado(), None),
+              (caso(encargado="", nivel4=""), m2.Estado("ajuste_visto_bueno"), None)]
+mal = []
+for c, e, esc in escenarios:
+    p = m2.puede(c, e, esc)
+    for u in m2._candidatos(c, e, esc) + ["ZZZ", "2022"]:
+        for a in m2.ACCIONES:
+            r = m2.decidir(a, u, m2._MUESTRA, c, e, DOC_BIEN, esc=esc)
+            if bool(r.aceptada) != (a in p.get(u, [])):
+                mal.append((e.estado, esc.paso if esc else "-", u, a, r.aceptada))
+bien(not mal, "en %d escenarios: cada acción publicada la acepta el motor, y cada una que no, la rechaza (%r)" % (len(escenarios), mal[:3]))
+bien(all(set(v) <= set(m2.ACCIONES) and v == [a for a in m2.ACCIONES if a in v] for c, e, esc in escenarios for v in m2.puede(c, e, esc).values()),
+     "solo nombres de acción, siempre en el mismo orden; sin montos (solo números de usuario)")
+bien("2022" not in m2.puede(caso(), m2.Estado()) and m2.puede(caso(dueno=""), m2.Estado()) == {"2": ["investigar"]},
+     "quien contó no aparece por haber contado; un caso sin dueño en la tabla: solo el Coordinador puede investigar")
+
 print()
 if fallas:
     print("FALLAS: %d" % fallas)
