@@ -214,7 +214,8 @@ test('el formato 3 entra: lo de siempre queda igual que con el 2 y lo nuevo va a
   assert.deepStrictEqual([e.formato, e.formato_archivo, e.extra], [2, 3, ['series', 'sensibles', 'agenda_hoy', 'agenda_tv']],
     'el estado sigue diciendo «formato 2» (la forma de las hojas): una versión publicada de antes enseña sus portadas');
   const h = w.gas.hojas.get('WMS_Alertas');
-  assert.deepStrictEqual([h.v[0].length, h.v[0][25], h.v.find((x) => x[0] === 'a203-hoy')[25]], [28, 'Codigo', 'CAS-0001'], 'el código corto, al final de la fila');
+  assert.deepStrictEqual([h.v[0].length, h.v[0][25], h.v.find((x) => x[0] === 'a203-hoy')[25]], [w.gas.ctx.MANDO_COL_CASOS.length, 'Codigo', 'CAS-0001'],
+    'el código corto, en la columna 26 (después, lo de M2)');
   assert.deepStrictEqual(h.v[0].slice(0, 25), Array.from(w.gas.ctx.MANDO_COL_CASOS).slice(0, 25), 'las 25 de siempre, en su lugar');
   const ex = w.gas.hojas.get('WMS_Mando_Extra');
   assert.ok(ex.v.filter((f) => f[0] === 'agenda_tv').length >= 3, 'lo largo va en trozos');
@@ -281,7 +282,8 @@ test('mandoGuia: sin sesión no contesta; Repartir sigue en la portada de antes;
   assert.deepStrictEqual([e.portada, e.edificio, e.nivel], ['encargado', '203', 3], 'pedir otra portada u otro almacén no sirve');
   assert.ok(e.guia.casos.length > 0 && e.guia.casos.every((c) => c.edificio === '203'), 'solo los casos de su almacén');
   assert.ok(e.guia.casos.every((c) => /^CAS-\d{4}$/.test(c.codigo)), 'cada caso con su código corto');
-  assert.ok(e.guia.casos.every((c) => !('dueno' in c)), 'el dueño no viaja (es de M2)');
+  assert.ok(e.guia.casos.every((c) => 'dueno' in c && !('m2_puede' in c) && !('m2_contaron' in c)),
+    'el dueño viaja (M2, pieza 4.2); quién puede qué de los demás, no');
   assert.deepStrictEqual([e.dato.viejo, e.dato.formato], [false, 3], 'sin aviso de dato viejo, y dice que el dato es del formato 3');
 });
 const SIN_SESION_GUIA = { message: 'Tu sesión venció. Vuelve a entrar.' };
@@ -1213,9 +1215,9 @@ test('«Repartir» enseña a quién le puso el cierre cada caso, y guarda con qu
   w.dejar(archivo(T0 - 10 * MIN, { casos, cabecera: { responsables: { estado: 'ok', generado: '2026-11-25 10:40:00', generado_ms: T0 - 20 * MIN, registro: 'ok' } } }));
   assert.strictEqual(w.cargar().nuevo, true);
   const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
-  assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23), f.slice(22)],
-    [['Dueno', 'Seguimiento', 'Codigo', 'M2Estado', 'M2Texto'], [true, '7', '2', '', '', '']],
-    'el dueño y el seguimiento van al final de WMS_Alertas, como texto (y después el código corto y el paso de M2, vacíos con un archivo del formato 2)');
+  assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23, 28), f.slice(22, 28), f.slice(28)],
+    [['Dueno', 'Seguimiento', 'Codigo', 'M2Estado', 'M2Texto'], [true, '7', '2', '', '', ''], ['', '', '', '', false, false, '', '']],
+    'el dueño y el seguimiento van después de las 23 de siempre, como texto (y después el código corto y lo de M2, vacíos con un archivo del formato 2)');
   const r = w.portada('t1');
   assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 3, duenos: ['30', '7'] }, 'la celda dice quiénes son, por su número');
   assert.deepStrictEqual([r.celdas['Logística|203'].duenos, r.cuenta.sin_dueno, r.cuenta.celdas_sin_dueno], [[], 7, 6]);
@@ -1528,7 +1530,7 @@ test('las respuestas del cierre: cada acción recibe su estado y su porqué, y c
   assert.deepStrictEqual(buzonDe(w).map((f) => f.slice(6)), [['aceptada', '', '2026-11-25 11:15'], ['rechazada', 'El caso está en recuento: primero se cuenta otra vez.', '2026-11-25 11:15'],
     ['pendiente', 'El documento 77 todavía no aparece.', ''], ['', '', '']], 'cada una en su fila; la del estado que no existe se queda sin respuesta');
   assert.deepStrictEqual(buzonDe(w).map((f) => f.slice(0, 6)), antes, 'lo que dejó mandoAccion no se toca');
-  assert.deepStrictEqual(Array.from(w.gas.hojas.get('WMS_Alertas').v[0]).slice(-2), ['M2Estado', 'M2Texto']);
+  assert.deepStrictEqual(Array.from(w.gas.hojas.get('WMS_Alertas').v[0]).slice(26, 28), ['M2Estado', 'M2Texto'], 'después del código, donde las lee la 146');
   assert.deepStrictEqual(Array.from(w.gas.ctx._mandoLeerCasos_(), (c) => [c.id, c.m2_estado, c.m2_texto]).filter((x) => x[1] || x[2]), [['a203-hoy', 'en_recuento', 'En recuento']],
     'el paso de cada caso queda en WMS_Alertas y se lee');
   assert.ok(!/congelado/.test(JSON.stringify(w.gas.hojas.get('WMS_Alertas').v)) && !/congelado/.test(JSON.stringify(w.portada('t30'))), 'el valor congelado no se guarda en las hojas ni llega a una portada');
@@ -1546,4 +1548,102 @@ test('las respuestas del cierre: cada acción recibe su estado y su porqué, y c
   w.gas.ctx._mandoBuzonRespuestas_ = () => { throw new Error('la hoja no deja escribir'); };
   assert.strictEqual(cargar(135, { cabecera: { m2 } }).nuevo, true);
   assert.strictEqual(w.estado().casos, CASOS.length);
+});
+
+// ── M2, bloque 4, pieza 4.2 · Quién puede qué (08/12/2026) ──────────────────
+//
+// Dirección, 07/12/2026: «El cierre publica quién puede qué: sí.» El plan (m2-bloque4-plan.md): «A cada persona el servidor
+// le manda solo sus acciones, y el dueño y el paso de cada caso. También le llega lo que mandó en los últimos 14 días, con
+// su respuesta.» Qué cuidan:
+//   - la carga guarda en WMS_Alertas el paso, quién lo tiene, hasta cuándo y quién puede qué, limpio, al final de la hoja;
+//   - a cada quien, solo sus acciones; «contaron», solo a quien puede pedir el recuento; lo de los demás no sale nunca;
+//   - lo que cada quien mandó vuelve con su respuesta, solo lo suyo y de 14 días;
+//   - al nivel 3 sigue sin llegarle ni un monto.
+
+const R3 = ['recontar', 'justificar', 'ajustar'];
+const CASOS_42 = CASOS.map((c, i) => Object.assign({}, c, { codigo: 'CAS-' + String(i + 1).padStart(4, '0') },
+  c.id === 'a203-hoy' ? { dueno: '30', m2_paso: 'dueno', m2_nivel: 3, m2_tiene: '30', m2_vence: '2026-11-27 09:00', m2_marcado: false, m2_vencio: false,
+    m2_puede: { 30: R3, 40: ['investigar'], ' a11 ': ['firmar', 'borrar_todo'], 'x y': ['ajustar'], 41: 'no', 42: ['constructor'] }, m2_contaron: ['10', 10, '<b>', ' 20 '] } : {},
+  c.id === 'a203-venc' ? { dueno: '30', m2_estado: 'justificacion', m2_texto: 'Justificación por aprobar', m2_paso: 'aprobar', m2_nivel: 3, m2_tiene: '40',
+    m2_vence: '2026-11-26 09:00', m2_puede: { 40: ['devolver', 'aprobar'] }, m2_contaron: ['30'] } : {},
+  c.id === 'c202-venc' ? { dueno: '2021', m2_paso: 'nivel', m2_nivel: 5, m2_tiene: '50', m2_vence: '2026-11-24 09:00', m2_marcado: true,
+    m2_puede: { 2021: R3, 50: R3.concat(['tomar', 'devolver_plazo']), 40: ['investigar'] }, m2_contaron: ['2022'] } : {}));
+function wms42(casos) {
+  const w = wms({ cargado: false });
+  w.dejar(archivo(T0 - 10 * MIN, { casos: casos || CASOS_42, cabecera: Object.assign({ formato: 3 }, extrasGuia(false)) }));
+  assert.strictEqual(w.cargar().ok, true);
+  w.guia = (tok, vista, edificio) => w.c('mandoGuia', tok, vista, edificio);
+  return w;
+}
+const porId = (r) => Object.fromEntries(r.guia.casos.map((c) => [c.id, c]));
+
+test('4.2: la carga guarda dónde está cada caso y quién puede qué, limpio y al final de WMS_Alertas; una hoja de antes se sigue leyendo', () => {
+  const w = wms42();
+  const cab = Array.from(w.gas.hojas.get('WMS_Alertas').v[0]);
+  assert.deepStrictEqual(cab.slice(28), ['M2Paso', 'M2Nivel', 'M2Tiene', 'M2Vence', 'M2Marcado', 'M2Vencio', 'M2Puede', 'M2Contaron'],
+    'las columnas nuevas, después de M2Texto: la 149 lee solo las 28 primeras');
+  const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
+  assert.deepStrictEqual(JSON.parse(f[34]), { 30: R3, 40: ['investigar'], A11: ['firmar'] },
+    'solo números de usuario y acciones que el WMS conoce: lo demás no entra');
+  assert.strictEqual(f[35], '10,20', 'quién contó: números limpios y sin repetir');
+  const c = JSON.parse(JSON.stringify(Array.from(w.gas.ctx._mandoLeerCasos_()).find((x) => x.id === 'c202-venc')));
+  assert.deepStrictEqual([c.m2_paso, c.m2_nivel, c.m2_tiene, c.m2_vence, c.m2_marcado, c.m2_vencio, c.m2_contaron],
+    ['nivel', 5, '50', '2026-11-24 09:00', true, false, ['2022']], 'y se leen como se guardaron');
+  assert.deepStrictEqual(c.m2_puede, { 2021: R3, 50: R3.concat(['tomar', 'devolver_plazo']), 40: ['investigar'] });
+  // Un caso sin nada de M2 (el cierre de antes): todo vacío, sin romperse.
+  const b = Array.from(w.gas.ctx._mandoLeerCasos_()).find((x) => x.id === 'b101-dia');
+  assert.deepStrictEqual([b.m2_paso, b.m2_nivel, JSON.stringify(b.m2_puede), JSON.stringify(b.m2_contaron)], ['', 0, '{}', '[]']);
+  // La hoja que dejó la 149 (28 columnas): se lee igual, sin botones.
+  const h = w.gas.hojas.get('WMS_Alertas');
+  h.v.forEach((r) => { r.length = 28; });
+  h.maxCols = 28;
+  const viejo = Array.from(w.gas.ctx._mandoLeerCasos_()).find((x) => x.id === 'a203-hoy');
+  assert.deepStrictEqual([viejo.dueno, viejo.m2_paso, JSON.stringify(viejo.m2_puede), JSON.stringify(viejo.m2_contaron)], ['30', '', '{}', '[]']);
+});
+
+test('4.2: a cada quien le llegan solo sus acciones; «contaron», solo a quien puede pedir el recuento; lo de los demás, nunca', () => {
+  const w = wms42();
+  const e = porId(w.guia('t30'));
+  assert.deepStrictEqual([e['a203-hoy'].puede, e['a203-hoy'].contaron], [R3, ['10', '20']], 'el Encargado del 203, dueño: sus tres acciones y a quién no pedirle el recuento');
+  assert.deepStrictEqual([e['a203-venc'].puede, 'contaron' in e['a203-venc']], [[], false], 'en un caso que espera al Coordinador: nada');
+  assert.deepStrictEqual([e['a203-hoy'].dueno, e['a203-hoy'].m2_paso, e['a203-hoy'].m2_tiene, e['a203-hoy'].m2_vence, e['a203-venc'].m2_texto],
+    ['30', 'dueno', '30', '2026-11-27 09:00', 'Justificación por aprobar'], 'el dueño y el paso de cada caso, para todos');
+  const k = porId(w.guia('t40'));
+  assert.deepStrictEqual([k['a203-hoy'].puede, 'contaron' in k['a203-hoy'], k['a203-venc'].puede, k['c202-venc'].puede],
+    [['investigar'], false, ['aprobar', 'devolver'], ['investigar']], 'el Coordinador: lo suyo, en el orden de siempre');
+  const s = porId(w.guia('t50'));
+  assert.deepStrictEqual([s['c202-venc'].puede, s['c202-venc'].contaron, s['c202-venc'].m2_marcado], [R3.concat(['tomar', 'devolver_plazo']), ['2022'], true],
+    'la Sucursal del 202, con el caso que le subió');
+  assert.ok(w.guia('t1', 'encargado', '203').guia.casos.every((c) => Array.isArray(c.puede) && c.puede.length === 0), 'el Admin que mira otra portada: sus acciones (ninguna aquí), no las de esa persona');
+  for (const [tok, v, ed] of [['t30'], ['t31'], ['t40'], ['t41'], ['t50'], ['t60'], ['t1', 'coordinador'], ['t1', 'encargado', '203']]) {
+    for (let vez = 0; vez < 2; vez++) {      // recién armada y de la caché
+      const r = w.guia(tok, v, ed), texto = JSON.stringify(r);
+      assert.ok(texto.indexOf('m2_puede') < 0 && texto.indexOf('m2_contaron') < 0, tok + ': lo que pueden hacer los demás no sale (' + (vez ? 'de la caché' : 'recién armada') + ')');
+      assert.ok(r.guia.casos.every((c) => Array.isArray(c.puede)), tok + ': cada caso trae «puede»');
+    }
+  }
+  sinDinero(w.guia('t30'), 'la guía del nivel 3 con lo de M2');
+});
+
+test('4.2: lo que mandó cada quien vuelve con su respuesta; solo lo suyo, de 14 días, el más nuevo primero', () => {
+  const w = wms42();
+  assert.deepStrictEqual(w.guia('t30').mias, [], 'sin buzón: nada');
+  const id1 = accion(w, 't30', 'a203-hoy', 'recontar', { persona: '20' }).id;
+  w.ahora += MIN;
+  const id2 = accion(w, 't40', 'a203-venc', 'aprobar', {}).id;
+  w.ahora += MIN;
+  const id3 = accion(w, 't30', 'a203-hoy', 'ajustar', {}).id;
+  const h = w.gas.hojas.get('WMS_Mando_Buzon');
+  h.appendRow(["'viejo-1", "'2026-11-10 10:00:00", "'30", "'a203-hoy", "'ajustar", "'{}", "'rechazada", "'Muy viejo.", "'2026-11-10 10:30"]);
+  w.dejar(archivo(T0 + 15 * MIN, { casos: CASOS_42, cabecera: { formato: 3, m2: { estado: 'ok', origen: 'prueba', acciones: [
+    { id: id1, estado: 'rechazada', motivo: 'Esa persona contó la línea: el recuento lo hace otra.', decidida: '2026-11-25 11:15' }] } } }));
+  w.ahora = T0 + 20 * MIN;
+  assert.strictEqual(w.cargar().nuevo, true);
+  const m = w.guia('t30').mias;
+  assert.deepStrictEqual(m.map((x) => [x.id, x.caso, x.accion, x.estado]), [[id3, 'a203-hoy', 'ajustar', ''], [id1, 'a203-hoy', 'recontar', 'rechazada']],
+    'las suyas, la más nueva primero: una sin respuesta («Enviado») y una que no entró; la de hace 15 días ya no');
+  assert.deepStrictEqual([m[1].motivo, m[1].decidida, m[0].fecha], ['Esa persona contó la línea: el recuento lo hace otra.', '2026-11-25 11:15', '2026-11-25 11:02']);
+  assert.ok(!('datos' in m[0]), 'lo que mandó (a quién, la causa) no vuelve');
+  assert.deepStrictEqual(w.guia('t40').mias.map((x) => x.id), [id2], 'el Coordinador, solo la suya');
+  assert.deepStrictEqual(w.guia('t50').mias, [], 'quien no mandó nada: nada');
 });

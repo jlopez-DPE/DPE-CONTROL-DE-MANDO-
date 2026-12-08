@@ -97,12 +97,16 @@ var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'Almace
   'Detectado', 'HorasHabiles', 'Plazo', 'VenceEn', 'Vencido', 'Rezago', 'Critico', 'Naturaleza', 'Monto', 'EnEsperaDe', 'NivelActual', 'ConResponsable',
   'Dueno', 'Seguimiento',            // M2, bloque 1 (02/12/2026): al final. Un archivo del cierre de antes no las trae y quedan vacías
   'Codigo',                          // R1 (03/12/2026): el código corto (CAS-0142), que pone el cierre. Al final: la 144 lee solo las 25 primeras
-  'M2Estado', 'M2Texto'];            // M2, bloque 2: en qué paso va el caso, como lo contestó el cierre (vacías mientras siga «abierto»). Después del código: la 146 lee 26
+  'M2Estado', 'M2Texto',             // M2, bloque 2: en qué paso va el caso, como lo contestó el cierre (vacías mientras siga «abierto»). Después del código: la 146 lee 26
+  // M2, pieza 4.2 (08/12/2026): dónde está en la escalera, quién lo tiene y hasta cuándo, y quién puede qué ({usuario:
+  // [acciones]}, como lo publica el cierre) y quién contó. Al final: la 149 lee 28. Sin montos.
+  'M2Paso', 'M2Nivel', 'M2Tiene', 'M2Vence', 'M2Marcado', 'M2Vencio', 'M2Puede', 'M2Contaron'];
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
 // lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
-var MANDO_CACHE_SAL = 'p6';        // p6 (04/12/2026, la 146: los ajustes en la guía); p5: las cuatro portadas con el molde de la guía (mandoGuia) también se guardan aquí, en trozos
+var MANDO_CACHE_SAL = 'p7';        // p7 (08/12/2026, M2 pieza 4.2: el dueño, el paso y quién puede qué en la guía)
+// p6 (04/12/2026, la 146: los ajustes en la guía); p5: las cuatro portadas con el molde de la guía (mandoGuia) también se guardan aquí, en trozos
 // p4 (03/12/2026): arriba, solo el día a día; el rezago de la Sucursal también lleva su dinero
 var MANDO_CACHE_SEG = 21600;
 var MANDO_CACHE_MAX = 80000;       // la caché no guarda textos de más de 100 KB: una portada más grande se arma cada vez
@@ -243,7 +247,9 @@ function _mandoFilaDeCaso_(c) {
     _mandoT_(c.producto), _mandoN_(c.productos), _mandoN_(c.dif), _mandoT_(c.detectado), _mandoN_(c.horas), _mandoT_(c.plazo), _mandoN_(c.vence_en),
     c.vencido === true, c.rezago === true, c.critico === true, _mandoT_(c.naturaleza), _mandoN_(c.monto), _mandoT_(c.en_espera_de), _mandoN_(c.nivel_actual),
     c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento), _mandoT_(String(c.codigo || '').substring(0, 16)),
-    _mandoT_(c.m2_estado), _mandoT_(c.m2_texto)];
+    _mandoT_(c.m2_estado), _mandoT_(c.m2_texto),
+    _mandoT_(c.m2_paso), _mandoN_(c.m2_nivel), _mandoT_(c.m2_tiene), _mandoT_(c.m2_vence), c.m2_marcado === true, c.m2_vencio === true,
+    _mandoT_(_mandoPuedeTexto_(c.m2_puede)), _mandoT_(_mandoGenteLimpia_(c.m2_contaron).join(','))];
 }
 
 function _mandoCasoDeFila_(r) {
@@ -252,7 +258,44 @@ function _mandoCasoDeFila_(r) {
     horas: _mandoNum_(r[12]) || 0, plazo: _mandoTxt_(r[13]), vence_en: _mandoNum_(r[14]) || 0, vencido: _mandoSi_(r[15]), rezago: _mandoSi_(r[16]),
     critico: _mandoSi_(r[17]), naturaleza: _mandoTxt_(r[18]), monto: _mandoNum_(r[19]) || 0, en_espera_de: _mandoTxt_(r[20]), nivel_actual: _mandoNum_(r[21]) || 0,
     con_responsable: _mandoSi_(r[22]), dueno: _mandoTxt_(r[23]), seguimiento: _mandoTxt_(r[24]), codigo: _mandoTxt_(r[25]),
-    m2_estado: _mandoTxt_(r[26]), m2_texto: _mandoTxt_(r[27]) };
+    m2_estado: _mandoTxt_(r[26]), m2_texto: _mandoTxt_(r[27]),
+    m2_paso: _mandoTxt_(r[28]), m2_nivel: _mandoNum_(r[29]) || 0, m2_tiene: _mandoTxt_(r[30]), m2_vence: _mandoTxt_(r[31]), m2_marcado: _mandoSi_(r[32]),
+    m2_vencio: _mandoSi_(r[33]), m2_puede: _mandoPuedeDe_(r[34]), m2_contaron: _mandoGenteLimpia_(_mandoTxt_(r[35]).split(',')) };
+}
+
+// M2, pieza 4.2 (08/12/2026): quién puede qué, como lo publica el cierre (cierre_semanal/m2.py, puede): {usuario: [acciones]}.
+// Se guarda limpio: solo números de usuario y acciones que este WMS conoce (MANDO_ACCIONES), en su orden. Lo demás no entra.
+var MANDO_PUEDE_LARGO = 8000;      // una celda guarda hasta 50,000 caracteres; un caso con más gente que esto se queda sin botones
+
+function _mandoGenteLimpia_(lista) {
+  var out = [];
+  (Array.isArray(lista) ? lista : []).forEach(function (x) {
+    var u = (typeof x === 'string' || typeof x === 'number') ? _mandoId_(x) : '';
+    if (u && u.length <= 20 && /^[A-Z0-9._-]+$/.test(u) && out.indexOf(u) < 0) out.push(u);
+  });
+  return out;
+}
+function _mandoPuedeLimpio_(p) {
+  var out = {};
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return out;
+  _mandoGenteLimpia_(Object.keys(p)).forEach(function (u) {
+    var de = null;
+    Object.keys(p).forEach(function (k) { if (_mandoId_(k) === u && de === null) de = p[k]; });
+    var acciones = Object.keys(MANDO_ACCIONES).filter(function (a) { return Array.isArray(de) && de.indexOf(a) >= 0; });
+    if (acciones.length) out[u] = acciones;
+  });
+  return out;
+}
+function _mandoPuedeTexto_(p) {
+  var o = _mandoPuedeLimpio_(p);
+  if (!Object.keys(o).length) return '';
+  var t = JSON.stringify(o);
+  return t.length <= MANDO_PUEDE_LARGO ? t : '';
+}
+function _mandoPuedeDe_(celda) {
+  var t = _mandoTxt_(celda);
+  if (!t) return {};
+  try { return _mandoPuedeLimpio_(JSON.parse(t)); } catch (e) { return {}; }
 }
 
 /** La foto de los indicadores como renglones de WMS_KPI_Diario: primero los de cada edificio (son la historia), después lo demás. */
@@ -875,7 +918,10 @@ function _mandoCuerpoDe_(estado, portada, edificios, D) {
 //     «por_mes» y no en «meses» (la red de seguridad borra toda llave «meses»: la de la línea base es dinero).
 
 var MANDO_GUIA_CAMPOS = ['id', 'codigo', 'regla', 'tipo', 'que', 'edificio', 'area', 'ref', 'producto', 'productos', 'dif', 'monto', 'detectado',
-  'plazo', 'vence_en', 'vencido', 'rezago', 'critico', 'naturaleza', 'en_espera_de', 'nivel_actual'];
+  'plazo', 'vence_en', 'vencido', 'rezago', 'critico', 'naturaleza', 'en_espera_de', 'nivel_actual',
+  // M2, pieza 4.2 (08/12/2026): el dueño y el paso de cada caso, para todos. m2_puede y m2_contaron se guardan con la guía
+  // armada pero NUNCA salen así: mandoGuia los cambia por lo de quien abre (_mandoGuiaDePersona_).
+  'dueno', 'm2_estado', 'm2_texto', 'm2_paso', 'm2_nivel', 'm2_tiene', 'm2_vence', 'm2_marcado', 'm2_vencio', 'm2_puede', 'm2_contaron'];
 var MANDO_GUIA_PORTADAS = ['encargado', 'coordinador', 'sucursal', 'directiva'];
 var MANDO_TROZO_CACHE = 90000;    // la caché guarda hasta 100 KB por llave: lo grande va en trozos
 
@@ -904,11 +950,62 @@ function mandoGuia(token, vista, edificio) {
     if (!ed) { r.sinEdificio = true; return JSON.parse(JSON.stringify(r)); }
   }
   var g = _mandoGuiaDe_(estado, portada, deUno ? [ed] : (portada === 'directiva' ? todos : permitidos), null);
-  r.guia = g.guia;
+  r.guia = _mandoGuiaDePersona_(g.guia, s.id);      // M2, pieza 4.2: sus acciones, y nada de las de los demás
+  r.mias = _mandoMisAcciones_(s.id, ahoraG);         // lo que mandó en 14 días, con la respuesta del cierre («Enviado» / «No entró»)
   if (!(r.nivel >= 4)) _mandoSinDinero_(r);
   r.ms = Date.now() - t0;
   if (s.admin) r.ya_armada = g.ya_armada;
   return JSON.parse(JSON.stringify(r));
+}
+
+/**
+ * M2, pieza 4.2 (08/12/2026). Dirección, 07/12/2026: «El cierre publica quién puede qué: sí.» La guía armada (la misma para
+ * todos los de esa portada) trae de cada caso quién puede qué (m2_puede) y quién contó (m2_contaron). Aquí se cambian por
+ * lo de quien abre: `puede`, sus acciones (vacío si no tiene ninguna), y `contaron` solo si puede pedir el recuento (a
+ * ellos no se les pide). Lo de los demás no sale nunca. Cambia la guía que recibe (es una copia de esa llamada).
+ */
+function _mandoGuiaDePersona_(guia, usuario) {
+  var yo = _mandoId_(usuario);
+  ((guia && Array.isArray(guia.casos)) ? guia.casos : []).forEach(function (c) {
+    var p = _mandoPuedeLimpio_(c.m2_puede), mias = (yo && p[yo]) ? p[yo] : [];
+    c.puede = mias;
+    if (mias.indexOf('recontar') >= 0) c.contaron = _mandoGenteLimpia_(c.m2_contaron);
+    delete c.m2_puede;
+    delete c.m2_contaron;
+  });
+  return guia;
+}
+
+/**
+ * M2, pieza 4.2: lo que esta persona mandó en los últimos MANDO_BUZON_DIAS días, la más nueva primero:
+ * [{id, fecha, caso, accion, estado, motivo, decidida}]. Sin estado: todavía no lo ve el cierre («Enviado»); «rechazada»
+ * con su motivo: «No entró». Solo sus filas del buzón; los datos que mandó no vuelven. Nunca lanza: sin hoja, [].
+ */
+var MANDO_MIAS_TOPE = 200;
+function _mandoMisAcciones_(usuario, ahora) {
+  var yo = _mandoId_(usuario), out = [];
+  if (!yo) return out;
+  try {
+    var h = getWmsSheet_().getSheetByName(MANDO_HOJA_BUZON);
+    if (!h || h.getLastRow() < 2) return out;
+    var ancho = Math.max(h.getLastColumn(), 1), enc = h.getRange(1, 1, 1, ancho).getValues()[0].map(function (x) { return String(x).trim(); });
+    var col = {};
+    MANDO_BUZON_COLS.forEach(function (k) { col[k] = enc.indexOf(k); });
+    if (col.AccionID < 0 || col.UsuarioID < 0) return out;
+    var n = Math.min(h.getLastRow() - 1, MANDO_BUZON_LEER), v = h.getRange(h.getLastRow() - n + 1, 1, n, ancho).getValues();
+    var desde = Utilities.formatDate(new Date((ahora || _accesoAhora_()) - MANDO_BUZON_DIAS * 86400000), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+    var de = function (r, k) { return col[k] < 0 ? '' : r[col[k]]; };
+    for (var i = v.length - 1; i >= 0 && out.length < MANDO_MIAS_TOPE; i--) {
+      var r = v[i], f = de(r, 'Fecha');
+      var ts = f instanceof Date ? Utilities.formatDate(f, SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : _mandoTxt_(f).substring(0, 19);
+      if (_mandoId_(de(r, 'UsuarioID')) !== yo || !_mandoTxt_(de(r, 'AccionID')) || ts < desde) continue;
+      var est = _mandoTxt_(de(r, 'Estado'));
+      out.push({ id: _mandoTxt_(de(r, 'AccionID')), fecha: ts.substring(0, 16), caso: _mandoTxt_(de(r, 'CasoID')), accion: _mandoTxt_(de(r, 'Accion')),
+        estado: Object.prototype.hasOwnProperty.call(MANDO_BUZON_ESTADOS, est) ? est : '', motivo: _mandoTxt_(de(r, 'Motivo')).substring(0, 400),
+        decidida: _mandoTxt_(de(r, 'Decidida')).substring(0, 16) });
+    }
+  } catch (err) { return []; }
+  return out;
 }
 
 /** Lo de una portada, ya armado (de la caché, en trozos) o armado ahora y guardado. {guia, ya_armada}. */

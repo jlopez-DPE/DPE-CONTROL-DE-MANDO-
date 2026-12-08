@@ -1018,8 +1018,19 @@ function conMando(w, opc) {
   };
   const filas = opc.sinCasos101 ? [caso('c203-a', '203', 203)]
     : [caso('c101-recuento', '101', 101, 'en_recuento'), caso('c101-espera', '101', 101, '', 'Política de compras'), caso('c101-abierto', '101', 102), caso('c203-a', '203', 203)];
+  // Pieza 4.2 (08/12/2026): el caso abierto del 101 tiene su dueño (el 7), su paso y quién puede qué; PRB1, nada.
+  const abierto = filas.find((f) => f[0] === 'c101-abierto');
+  if (abierto) {
+    abierto[cols.indexOf('Dueno')] = '7';
+    abierto[cols.indexOf('M2Paso')] = 'dueno';
+    abierto[cols.indexOf('M2Puede')] = JSON.stringify(opc.puede || { 7: ['recontar', 'justificar', 'ajustar'], 2: ['investigar'] });
+    abierto[cols.indexOf('M2Contaron')] = '6';
+  }
   w.gas.hoja('WMS_Alertas', [cols].concat(filas));
-  w.revision = (ms) => w.gas.props.set('MANDO_ESTADO', JSON.stringify({ hora_ms: ms }));
+  // La revisión cargada, con lo que necesita una portada (formato y edificios). Al empezar, una de hace una hora.
+  w.revision = (ms) => w.gas.props.set('MANDO_ESTADO', JSON.stringify({ formato: w.c.MANDO_FORMATO, hora_ms: ms, hora: '2026-12-07 09:00:00', fecha: '2026-12-07',
+    edificios: [{ id: '101', nombre: '101 y 102' }, { id: '203', nombre: '203' }] }));
+  w.revision(w.gas.reloj() - 60 * 60 * 1000);
   w.buzon = () => { const h = w.gas.hojas.get('WMS_Mando_Buzon'); return h ? h.v.slice(1).map((f) => Array.from(f).map(String)) : []; };
   w.archivoBuzon = () => { const f = w.mando.archivos().find((x) => x.getName() === 'mando_buzon.json' && !x.isTrashed()); return f ? JSON.parse(f.getBlob().getDataAsString()) : null; };
   w.esperan = () => JSON.parse(w.gas.props.get('AUTOPRUEBA_M_ACCIONES') || '[]');
@@ -1058,6 +1069,35 @@ test('M · la ida: lo rechazado no deja nada; el recuento de PRB1 deja su fila, 
   assert.strictEqual(JSON.stringify(w.gas.hojas.get('WMS_Usuarios').v), usuarios, 'la hoja de usuarios no se toca: el nivel 3 vive solo en la sesión');
   assert.deepStrictEqual(w.sesiones(), [], 'y la sesión de prueba se borró');
   assert.doesNotMatch(JSON.stringify(w.resultados()), UUID, 'ni un token en Drive');
+});
+
+test('M · 4.2: a PRB1 no le llega ninguna acción, ni lo de los demás, ni un monto, y le vuelve solo lo suyo; si no, MAL', () => {
+  let w = conMando(clon());
+  w.instalar();
+  let r = w.correrM();
+  assert.strictEqual(r.mal, 0, lineas(r));
+  assert.match(lineas(r), /OK {3}y con ese nivel tampoco le llega una portada: ni casos, ni acciones, ni montos/);
+  assert.match(lineas(r), /OK {3}PRB1 \(nivel 3\) abre su portada del 101/);
+  assert.match(lineas(r), /OK {3}a PRB1 no le llega ninguna acción en los 3 casos de su portada \(no es dueño de nada; otras personas tienen acciones en 1 de ellos\)/);
+  assert.match(lineas(r), /OK {3}cada caso dice su dueño y su paso \(1 de 3/);
+  assert.match(lineas(r), /OK {3}ni lo que pueden hacer los demás, ni quién contó/);
+  assert.match(lineas(r), /OK {3}al nivel 3 no le llega ningún monto/);
+  assert.match(lineas(r), /OK {3}son sus 0 acciones del buzón/);
+  r = w.correrM();
+  assert.match(lineas(r), /OK {3}son sus 2 acciones del buzón con lo que contestó el cierre \(0 «No entró», 2 «Enviado»\), y ninguna de otra persona/, lineas(r));
+  // Lo que tiene que dar MAL: PRB1 con una acción, la guía con lo de los demás, un monto, o las acciones de otra persona.
+  const rota = (romper, opc) => { const x = conMando(clon(), opc); x.instalar(); if (romper) romper(x); return lineas(x.correrM()); };
+  assert.match(rota(null, { puede: { PRB1: ['ajustar'], 7: ['ajustar'] } }), /MAL {2}a PRB1 no le llega ninguna acción .*: el c101-abierto trae \["ajustar"\]/);
+  assert.match(rota((x) => { x.c._mandoGuiaDePersona_ = (g) => g; }), /MAL {2}ni lo que pueden hacer los demás, ni quién contó/);
+  assert.match(rota((x) => { x.c._mandoSinDinero_ = (o) => o; }), /MAL {2}al nivel 3 no le llega ningún monto \(trae portada\.guia\.casos\.0\.monto\)/);
+  w = conMando(clon());
+  w.instalar();
+  w.gas.hoja('WMS_Mando_Buzon', [Array.from(w.c.MANDO_BUZON_COLS), ['otro-1', '2026-12-07 08:00:00', 'PRB2', 'c101-abierto', 'ajustar', '{}', '', '', '']]);
+  const real = w.c._mandoMisAcciones_;
+  w.c._mandoMisAcciones_ = (u, a) => real('PRB2', a);
+  assert.match(lineas(w.correrM()), /MAL {2}son sus 0 acciones del buzón .*: la otro-1 no cuadra/);
+  // Sin quién puede qué en la revisión cargada (antes de que el clon cargue una con la 4.2): «sin dato», no OK ni MAL.
+  assert.match(rota(null, { puede: {} }), /s\/d {2}la revisión que cargó el clon no trae quién puede qué en esos casos: «ninguna acción para PRB1» no se prueba esta vez/);
 });
 
 test('M · la vuelta: el rechazo del cierre es OK; sin una revisión nueva, «sin dato»; una revisión que ya la vio y sin respuesta, MAL; aceptarla, MAL', () => {

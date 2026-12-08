@@ -1140,6 +1140,66 @@ function _autopruebaMVuelta_(R) {
   return contestadas;
 }
 
+/**
+ * M2, pieza 4.2 (08/12/2026): lo que le llega a PRB1 (nivel 3 solo en su sesión de prueba) al abrir su portada. El plan:
+ * «la autoprueba M comprueba que a PRB1 no le llega ninguna acción y que a nadie de nivel 1 a 3 le llega un monto».
+ * PRB1 no es dueño de nada. Además: cada caso dice su dueño y su paso; lo que pueden hacer los demás no sale; y lo que
+ * PRB1 mandó en 14 días le vuelve con lo que contestó el cierre, y solo eso.
+ */
+function _autopruebaMGuia_(R, S, edificio) {
+  var g = null;
+  try { g = _autopruebaLlamar_(S, 'mandoGuia', ['encargado', edificio]); } catch (e) { g = { ok: false, error: _autopruebaLimpio_(e) }; }
+  if (!R.ok(!!g && g.ok === true && !!g.guia && Array.isArray(g.guia.casos),
+            'PRB1 (nivel 3) abre su portada del ' + edificio + (g && g.ok ? '' : ' → ' + ((g && (g.error || g.motivo)) || 'no contestó')))) return;
+  var cs = g.guia.casos, texto = JSON.stringify(g);
+  // Lo de los demás, contado en la hoja: si la revisión cargada no trae quién puede qué, «ninguna acción» no prueba nada.
+  var h = getWmsSheet_().getSheetByName(MANDO_HOJA_CASOS), enc = h ? h.getRange(1, 1, 1, Math.max(h.getLastColumn(), 1)).getValues()[0].map(String) : [];
+  var deOtros = 0, mios = {};
+  cs.forEach(function (c) { mios[c.id] = true; });
+  if (enc.indexOf('M2Puede') >= 0) _mandoLeerCasos_().forEach(function (c) { if (mios[c.id] && Object.keys(c.m2_puede || {}).length) deOtros++; });
+  if (!deOtros) {
+    R.nada('la revisión que cargó el clon no trae quién puede qué en esos casos' + (enc.indexOf('M2Puede') < 0 ? ' (la hoja de casos todavía no tiene las columnas de la 4.2: ' +
+           'el clon no ha cargado una revisión desde la subida)' : '') + ': «ninguna acción para PRB1» no se prueba esta vez');
+  } else {
+    var conAccion = cs.filter(function (c) { return !Array.isArray(c.puede) || c.puede.length > 0; });
+    R.ok(!conAccion.length, 'a PRB1 no le llega ninguna acción en los ' + cs.length + ' casos de su portada (no es dueño de nada; otras personas tienen acciones en ' +
+         deOtros + ' de ellos)' + (conAccion.length ? ': el ' + conAccion[0].id + ' trae ' + JSON.stringify(conAccion[0].puede) : ''));
+    var conPaso = cs.filter(function (c) { return 'dueno' in c && !!c.m2_paso; }).length;
+    R.ok(conPaso > 0, 'cada caso dice su dueño y su paso (' + conPaso + ' de ' + cs.length + ' con su paso en la escalera)');
+  }
+  R.ok(texto.indexOf('m2_puede') < 0 && texto.indexOf('m2_contaron') < 0 && cs.every(function (c) { return !('contaron' in c); }),
+       'ni lo que pueden hacer los demás, ni quién contó');
+  var dinero = _autopruebaDinero_(g, 'portada');
+  R.ok(!dinero, 'al nivel 3 no le llega ningún monto' + (dinero ? ' (trae ' + dinero + ')' : ''));
+  if (!R.ok(Array.isArray(g.mias), 'le llega lo que mandó en ' + MANDO_BUZON_DIAS + ' días')) return;
+  var b = _autopruebaBuzon_(), esperadas = {}, n = 0;
+  var desde = Utilities.formatDate(new Date(_accesoAhora_() - MANDO_BUZON_DIAS * 86400000), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+  Object.keys(b.por).forEach(function (id) {
+    var f = b.por[id], t = f.Fecha instanceof Date ? Utilities.formatDate(f.Fecha, SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : _mandoTxt_(f.Fecha).substring(0, 19);
+    if (_mandoId_(f.UsuarioID) === 'PRB1' && t >= desde) { esperadas[id] = _mandoTxt_(f.Estado); n++; }
+  });
+  var malas = g.mias.filter(function (a) { return !Object.prototype.hasOwnProperty.call(esperadas, a.id) || esperadas[a.id] !== a.estado; });
+  var no = g.mias.filter(function (a) { return a.estado === 'rechazada'; }).length, env = g.mias.filter(function (a) { return !a.estado; }).length;
+  R.ok(g.mias.length === Math.min(n, MANDO_MIAS_TOPE) && !malas.length,
+       'son sus ' + n + ' acciones del buzón con lo que contestó el cierre (' + no + ' «No entró», ' + env + ' «Enviado»), y ninguna de otra persona' +
+       (malas.length ? ': la ' + malas[0].id + ' no cuadra' : ''));
+}
+
+/** La primera llave o texto con dinero dentro de un objeto (la misma lista que la red de seguridad del Centro de mando), o ''. */
+function _autopruebaDinero_(o, ruta) {
+  var RE = /(^|_)(monto|montos|rd|tope|topes|dinero|perdida|naturaleza|faltantes|sobrantes|meses)(_|$)|por_cerrar/i;
+  if (typeof o === 'string') return /RD\$/i.test(o) ? ruta : '';
+  if (!o || typeof o !== 'object') return '';
+  var ks = Object.keys(o);
+  for (var i = 0; i < ks.length; i++) {
+    var r = ruta + '.' + ks[i];
+    if (!Array.isArray(o) && RE.test(ks[i])) return r;
+    var x = _autopruebaDinero_(o[ks[i]], r);
+    if (x) return x;
+  }
+  return '';
+}
+
 function _autopruebaM_(R) {
   var contestadas = _autopruebaMVuelta_(R);
   var d0 = { caso: 'AUTOPRUEBA', accion: 'recontar', datos: { persona: 'PRB2' } };
@@ -1147,8 +1207,13 @@ function _autopruebaM_(R) {
   R.ok(_autopruebaError_(function () { mandoAccion('no-es-un-token', d0); }) === SESION_VENCIDA, 'sin sesión, la puerta del buzón dice que la sesión venció');
   var S = _autopruebaEntrar_('PRB1'), nivel = Number(S.u.nivel) || 0;
   if (_mandoEsAdmin_(S.u) || (nivel >= 3 && nivel <= 6)) R.dato('PRB1 ya tiene nivel ' + nivel + ' en la hoja: no se prueba el «sin permiso»');
-  else R.ok(_autopruebaError_(function () { _autopruebaLlamar_(S, 'mandoAccion', [d0]); }) === SESION_SIN_PERMISO,
-            'PRB1 tal como está en la hoja (nivel ' + nivel + ') no tiene portada: la puerta dice «' + SESION_SIN_PERMISO + '»');
+  else {
+    R.ok(_autopruebaError_(function () { _autopruebaLlamar_(S, 'mandoAccion', [d0]); }) === SESION_SIN_PERMISO,
+         'PRB1 tal como está en la hoja (nivel ' + nivel + ') no tiene portada: la puerta dice «' + SESION_SIN_PERMISO + '»');
+    var g0 = null;
+    try { g0 = _autopruebaLlamar_(S, 'mandoGuia', ['encargado']); } catch (e) { g0 = null; }
+    R.ok(!!g0 && g0.ok === false && !g0.guia && !g0.mias, 'y con ese nivel tampoco le llega una portada: ni casos, ni acciones, ni montos');
+  }
   var u = {};
   for (var k in S.u) u[k] = S.u[k];
   u.nivel = AUTOPRUEBA_M_NIVEL;
@@ -1173,6 +1238,7 @@ function _autopruebaM_(R) {
   R.ok(no({ caso: caso.id, accion: 'devolver_plazo', datos: {} }, /^Falta el motivo\.$/), 'devolver con plazo nuevo sin motivo no entra (la puerta ya conoce las acciones de la escalera)');
   R.ok(no({ caso: 'AUTOPRUEBA-NO-EXISTE', accion: 'tomar' }, /no está en la última revisión/), '«tomarlo» un caso que no está en la última revisión no entra');
   R.ok(_autopruebaBuzon_().n === filas0 && _mandoSalidaEstado_(MANDO_PROP_BUZON).pendiente === pend0, 'nada de lo rechazado dejó fila en el buzón ni quedó por salir hacia el cierre');
+  _autopruebaMGuia_(R, S, caso.edificio);
 
   var esperan = _autopruebaMLeer_();
   if (esperan.length + AUTOPRUEBA_M_POR_CORRIDA > AUTOPRUEBA_M_TOPE) {
