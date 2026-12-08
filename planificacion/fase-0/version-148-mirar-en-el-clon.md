@@ -13,19 +13,25 @@ cada caso y cuándo le vence, y lo sube si vence.
 - Todo lo del clon se guarda como **prueba**, aparte de lo que leen los reportes de gerencia.
 
 **Lo que ya se probó solo:**
-- La orden de antes de subir: (se llena al subir) pasos.
+- La orden de antes de subir: 19 pasos, todos bien.
 - Dentro del clon, la autoprueba **M**, ahora con una acción más.
   - PRB1 pide un recuento y además devuelve con plazo nuevo el mismo caso.
   - El cierre rechaza las dos: PRB1 no es dueño de nada ni tiene un caso que le haya subido.
-  - Resultado: (se llena al subir).
-- Las pruebas S y E: (se llena al subir).
+  - Resultado: la primera vez, al subir, salió **MAL**: el cierre no contestaba nada en el buzón. No era la
+    148: el 07/12 se habían creado en Drive dos archivos del buzón con el mismo nombre y el cierre leía el que no se
+    actualizaba. Se arregló el cierre en esta PC a las 9:31 a. m. (lee el más nuevo); el arreglo del WMS va en la 149.
+  - Después del arreglo: **todo OK, 26 bien, 0 sin dato** (corrida de las 10:10 a. m.). El cierre contestó las
+    acciones pendientes del 07/12 y del 08/12.
+- Las pruebas S y E: S 13 bien y E 35 bien, con el sello de la 148.
 - La F y la G no hace falta esperarlas: no prueban nada de lo que cambió.
 
 **Lo que la M no prueba:** que un caso que subió vuelva a su dueño cuando quien lo tiene lo devuelve. Para eso hay
 que entrar como quien tiene el caso, que es una persona. Lo prueban las pruebas de esta PC
 (`banco_m2_escalera.py`, 77 bien). Con los botones (bloque 4), lo pruebas tú en uno de tus casos.
 
-**Publicada:** (se llena al publicar). Si hay que volver atrás: `volver-la-v40-a-la-147.md`.
+**Subida:** martes 08/12/2026, 9:02 a. m. (commit 73929c0).
+**Publicada:** martes 08/12/2026, 10:12 a. m., en la V40 (pasó de la 147 a la 148; lo publicado es igual a lo
+subido, 0 diferencias). Si hay que volver atrás: `volver-la-v40-a-la-147.md`.
 
 ---
 
