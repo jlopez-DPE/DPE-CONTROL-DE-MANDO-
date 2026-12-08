@@ -1440,6 +1440,42 @@ test('el buzón: el reloj le deja al cierre mando_buzon.json solo cuando hay acc
   assert.strictEqual(archivoBuzon(w).filas[0].ts, '2026-11-25 11:02:00');
 });
 
+// 08/12/2026: el 07/12 dos vueltas del clon crearon mando_buzon.json a la vez y en Drive quedaron dos con el mismo nombre.
+// El WMS escribía en uno y el cierre leía el otro: no vio ninguna acción nueva en un día (la autoprueba M de la 148 lo halló).
+test('el buzón: con dos archivos del mismo nombre escribe en los dos, y no crea un segundo aunque Drive tarde en ver el primero', () => {
+  const w = wms();
+  const vivos = () => w.carpeta.archivos().filter((f) => f.getName() === 'mando_buzon.json');
+  accion(w, 't30', 'a203-hoy', 'recontar', { persona: '20' });
+  w.gas.ctx._mandoBuzonSacar_(true);
+  assert.strictEqual(vivos().length, 1, 'el primero se crea');
+  // Drive todavía no lo encuentra por su nombre (lo creó otra vuelta hace un momento): igual no se crea otro.
+  const deVerdad = w.carpeta.getFilesByName;
+  w.carpeta.getFilesByName = () => ({ hasNext: () => false, next: () => null });
+  w.ahora += MIN;
+  accion(w, 't40', 'c202-venc', 'aprobar', {});
+  w.gas.ctx._mandoBuzonSacar_(false);
+  w.carpeta.getFilesByName = deVerdad;
+  assert.strictEqual(vivos().length, 1, 'escribe sobre el que recuerda haber creado, no crea otro');
+  assert.strictEqual(JSON.parse(vivos()[0].getBlob().getDataAsString()).filas.length, 2, 'y ese trae las dos acciones');
+  // Si ya hay dos (como quedó el clon el 07/12), los dos quedan iguales: lea el cierre el que lea, ve todo.
+  w.carpeta.createFile('mando_buzon.json', '{"viejo": true}', 'application/json');
+  w.ahora += MIN;
+  accion(w, 't30', 'a203-hoy', 'justificar', { causa: 'x' });
+  w.gas.ctx._mandoBuzonSacar_(false);
+  const textos = vivos().map((f) => f.getBlob().getDataAsString());
+  assert.strictEqual(textos.length, 2);
+  assert.strictEqual(textos[0], textos[1], 'los dos archivos dicen lo mismo');
+  assert.strictEqual(JSON.parse(textos[1]).filas.length, 3, 'con las tres acciones');
+  // mando_wms.json (la tabla de «Quién responde» que lee el cierre) sale por el mismo camino.
+  assert.match(fs.readFileSync(path.resolve(__dirname, '..', 'WMS - CLON', 'Controller_Mando.js'), 'utf8'), /_mandoDejarArchivo_\(MANDO_WMS_ARCHIVO, cuerpo\);/);
+  // Si Drive no deja escribir el que recuerda, el error sale como siempre: no se crea otro en su lugar.
+  vivos().forEach((f) => { f.setContent = () => { throw new Error('Drive no deja escribir'); }; });
+  w.ahora += MIN;
+  accion(w, 't40', 'c202-venc', 'justificar', { causa: 'y' });
+  const mal = w.gas.ctx._mandoBuzonSacar_(false);
+  assert.deepStrictEqual([mal.ok, mal.texto, vivos().length], [false, 'Drive no deja escribir', 2]);
+});
+
 test('el buzón: el contrato con el cierre (acciones, datos, archivo y la hoja declarada) es el mismo de los dos lados', () => {
   const w = wms();
   const py = (f) => fs.readFileSync(path.resolve(__dirname, '..', 'cierre_semanal', f), 'utf8');

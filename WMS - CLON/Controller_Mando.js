@@ -1341,9 +1341,7 @@ function _mandoWmsSacar_(forzar) {
     });
     var cuerpo = JSON.stringify({ formato: MANDO_WMS_FORMATO, origen: _mandoOrigen_(),
       generado: Utilities.formatDate(new Date(ahora), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss'), generado_ms: ahora, hojas: hojas });
-    var it = _mandoCarpeta_().getFilesByName(MANDO_WMS_ARCHIVO), viejo = null;
-    while (it.hasNext() && !viejo) { var f = it.next(), tirado = false; try { tirado = f.isTrashed(); } catch (e1) { tirado = false; } if (!tirado) viejo = f; }
-    if (viejo) viejo.setContent(cuerpo); else _mandoCarpeta_().createFile(MANDO_WMS_ARCHIVO, cuerpo, 'application/json');
+    _mandoDejarArchivo_(MANDO_WMS_ARCHIVO, cuerpo);       // sobre todos los que se llamen así; uno nuevo, solo si no hay (08/12/2026)
     // El estado se mueve dentro del candado: un guardado que llegó mientras tanto no se pierde (queda pendiente).
     var r = _conCandado_(function () { var x = _mandoWmsEstado_(); x.enviado = visto; x.enviado_ms = ahora; x.falla = ''; _mandoWmsGuardar_(x); return { success: true }; });
     return { ok: true, nuevo: true, texto: r && r.ocupado ? 'salió; se vuelve a mandar en la vuelta siguiente' : '' };
@@ -1547,6 +1545,7 @@ var MANDO_BUZON_ESTADOS = { pendiente: 1, aceptada: 1, rechazada: 1 };    // los
 var MANDO_BUZON_ARCHIVO = 'mando_buzon.json';     // lo lee cierre_semanal/m2_buzon.py (ARCHIVO_BUZON)
 var MANDO_BUZON_FORMATO = 1;
 var MANDO_PROP_BUZON = 'MANDO_BUZON';             // {pendiente, enviado, enviado_ms, falla}, como MANDO_WMS
+var MANDO_PROP_ARCHIVO = 'MANDO_ARCHIVO|';        // + carpeta|nombre → el número del archivo que el WMS creó ahí (_mandoDejarArchivo_)
 var MANDO_BUZON_DIAS = 14;                        // las acciones de cuántos días salen en el archivo
 var MANDO_BUZON_LEER = 3000;                      // los últimos renglones de la hoja que se leen para el archivo
 // Lo que lleva cada acción: `pide` (sin eso no se guarda) y `puede` (si viene, se guarda). Lo demás que mande la página, no.
@@ -1652,11 +1651,43 @@ function _mandoBuzonFilas_(ahora) {
   return out;
 }
 
-/** Escribe un archivo en la carpeta del Centro de mando, sobre el que haya con ese nombre (no crea otro igual). */
+/**
+ * Escribe un archivo en la carpeta del Centro de mando, sobre el que haya con ese nombre (no crea otro igual).
+ * 08/12/2026: el 07/12 dos vueltas del clon crearon mando_buzon.json a la vez y en Drive quedaron dos con el mismo nombre.
+ * El WMS escribía en uno y el cierre leía el otro (Drive para escritorio baja el segundo como «mando_buzon (1).json»), y no
+ * vio ninguna acción nueva en un día. Desde entonces: escribe sobre TODOS los que se llamen así (un duplicado que ya existe
+ * queda igual al bueno) y crea uno solo si no hay ninguno, dentro del candado y recordando cuál creó. La búsqueda por nombre
+ * de Drive puede tardar en ver un archivo que otra vuelta acaba de crear; la búsqueda por su número, no.
+ */
 function _mandoDejarArchivo_(nombre, cuerpo) {
-  var carpeta = _mandoCarpeta_(), it = carpeta.getFilesByName(nombre), viejo = null;
-  while (it.hasNext() && !viejo) { var f = it.next(), tirado = false; try { tirado = f.isTrashed(); } catch (e1) { tirado = false; } if (!tirado) viejo = f; }
-  if (viejo) viejo.setContent(cuerpo); else carpeta.createFile(nombre, cuerpo, 'application/json');
+  if (_mandoEscribirTodos_(nombre, cuerpo)) return;
+  var r = _conCandado_(function () {
+    if (!_mandoEscribirTodos_(nombre, cuerpo)) {
+      var carpeta = _mandoCarpeta_(), f = carpeta.createFile(nombre, cuerpo, 'application/json');
+      PropertiesService.getScriptProperties().setProperty(MANDO_PROP_ARCHIVO + carpeta.getId() + '|' + nombre, f.getId());
+    }
+    return { success: true };
+  });
+  if (r && r.ocupado) throw new Error('No se pudo dejar ' + nombre + ' ahora (candado ocupado): sale en la vuelta siguiente.');
+}
+
+/** Escribe sobre cada archivo vivo con ese nombre en la carpeta: el que recuerda haber creado y los que halla por nombre. Cuántos. */
+function _mandoEscribirTodos_(nombre, cuerpo) {
+  var carpeta = _mandoCarpeta_(), vistos = {}, n = 0;
+  var escribir = function (f) {
+    var id = f.getId(), tirado = false;
+    if (vistos[id]) return;
+    vistos[id] = true;
+    try { tirado = f.isTrashed(); } catch (e1) { tirado = false; }
+    if (!tirado) { f.setContent(cuerpo); n++; }
+  };
+  var recordado = PropertiesService.getScriptProperties().getProperty(MANDO_PROP_ARCHIVO + carpeta.getId() + '|' + nombre);
+  var suyo = null;
+  if (recordado) { try { suyo = DriveApp.getFileById(recordado); } catch (e2) { suyo = null; /* ya no existe o no se abre: se busca por nombre */ } }
+  if (suyo) escribir(suyo);         // si Drive no deja escribirlo, el error sale (no se crea otro en su lugar)
+  var it = carpeta.getFilesByName(nombre);
+  while (it.hasNext()) escribir(it.next());
+  return n;
 }
 
 /**
