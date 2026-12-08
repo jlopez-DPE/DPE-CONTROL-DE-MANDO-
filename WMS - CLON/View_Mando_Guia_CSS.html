@@ -263,4 +263,31 @@ el scratchpad de esa sesión): el mismo CSS con el prefijo «#view-mando .gm», 
 #view-mando .gm .aj .pas{font-size:12px;padding:2px 8px;margin:0 4px 4px 0}
 @media (max-width:760px){#view-mando .gm .aj thead{display:none}#view-mando .gm .aj tr{display:block;border-top:1px solid var(--borde2);padding:8px 0}#view-mando .gm .aj td{display:inline-block;border:0;padding:2px 8px 2px 0}#view-mando .gm .aj td:first-child{display:block}}
 #view-mando .gm + .md-resp, #view-mando .gm ~ details { margin-top: 24px; }
+/* M2, pieza 4.3 (08/12/2026): la ventana del caso con sus botones, como la maqueta m2-maqueta/maqueta.html */
+#view-mando .gm .ventana h3 { margin: 0 0 10px; }
+#view-mando .gm .pasos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; padding: 0; list-style: none; }
+#view-mando .gm .pasos li { font-size: 14px; padding: 5px 11px; border-radius: 999px; background: #f1f3f5; color: var(--gris); white-space: nowrap; }
+#view-mando .gm .pasos li.hecho { background: var(--verde-f); color: var(--verde-t); }
+#view-mando .gm .pasos li.aqui { background: var(--azul); color: #fff; font-weight: 600; }
+#view-mando .gm .pasos li.flecha { background: none; padding: 0 2px; color: #9ca3af; }
+#view-mando .gm .aviso { border-radius: 12px; padding: 13px 16px; font-size: 15px; }
+#view-mando .gm .aviso b { display: block; }
+#view-mando .gm .aviso span { display: block; font-size: 14px; margin-top: 2px; }
+#view-mando .gm .aviso.enviado { background: var(--azul-f); color: var(--azul-t); border: 1px solid #c9d8f5; }
+#view-mando .gm .aviso.no { background: var(--rojo-f); color: var(--rojo-t); border: 1px solid #f5c6c0; }
+#view-mando .gm .aviso.espera { background: var(--ambar-f); color: var(--ambar-t); border: 1px solid #f2d6a2; }
+#view-mando .gm .aviso.mira { background: #fff; color: var(--gris2); border: 1px solid var(--borde); }
+#view-mando .gm .botones { display: flex; flex-wrap: wrap; gap: 8px; }
+#view-mando .gm .botones button { border: 1px solid #d1d5db; background: #fff; border-radius: 10px; padding: 9px 15px; font-weight: 600; cursor: pointer; font-size: 15px; color: var(--tinta); }
+#view-mando .gm .botones button.pri { background: var(--azul); border-color: var(--azul); color: #fff; }
+#view-mando .gm .botones button:hover { border-color: #9ca3af; }
+#view-mando .gm .botones button.pri:hover { background: #174fa6; }
+#view-mando .gm .botones button[disabled] { opacity: .6; cursor: default; }
+#view-mando .gm .cuadro { border-top: 1px solid var(--borde2); margin-top: 14px; padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+#view-mando .gm .cuadro label { font-size: 14px; color: var(--gris2); font-weight: 600; display: flex; flex-direction: column; gap: 5px; }
+#view-mando .gm .cuadro select, #view-mando .gm .cuadro input, #view-mando .gm .cuadro textarea { border: 1px solid #d1d5db; border-radius: 9px; padding: 8px 10px; background: #fff; font-weight: 400; font-size: 15px; width: 100%; max-width: 460px; font-family: inherit; }
+#view-mando .gm .cuadro textarea { min-height: 64px; resize: vertical; }
+#view-mando .gm .cuadro .peq { font-size: 13px; color: var(--gris); font-weight: 400; }
+#view-mando .gm .cuadro .falta { color: var(--rojo-t); font-size: 14px; font-weight: 600; }
+#view-mando .gm .cuadro .confirma { font-size: 15.5px; font-weight: 600; }
 </style>

@@ -6,8 +6,9 @@ planificacion/centro-de-mando/rediseno/maqueta.html y, para
 «Recepción y conteos», la agenda de recepcion.html: casi
 calcadas. Aquí solo se pinta lo que manda mandoGuia: el servidor
 decide qué portada, de qué almacenes y si lleva montos.
-Solo para mirar. Lo que todavía no funciona no se dibuja como
-botón apagado: una línea dice en qué etapa llega.
+Lo que todavía no funciona no se dibuja como botón apagado: una
+línea dice en qué etapa llega. Desde M2, pieza 4.3 (08/12/2026),
+la ventana del caso trae los botones de quien entró.
 Admin · Repartir sigue en JS_Mando (sin cambios).
 =========================================================== */
 const GuiaMando = (function () {
@@ -443,15 +444,176 @@ h += '<section class="caja"><h3 style="margin-bottom:8px">' + (k === 'criticos' 
 }
 abrir(h);
 }
+/* ───────── M2: la ventana del caso con sus botones (pieza 4.3, 08/12/2026) ─────────
+La forma es la de planificacion/centro-de-mando/m2-maqueta/maqueta.html (visto bueno de quien opera, 08/12/2026). Los
+botones son los de quien entró: c.puede, que arma el servidor con lo que publica el cierre (pieza 4.2). La puerta
+(mandoAccion) lo vuelve a mirar y el cierre decide. La pantalla no cambia el caso: lo cambia el cierre cuando lo confirma.
+Mientras tanto el caso dice «Enviado»; si el cierre no lo acepta, «No entró» y por qué (R.mias, del buzón). */
+const ACC = {
+recontar: { boton: 'Pedir recuento', pide: 'persona', conf: (c, d) => '¿Pedir el recuento de ' + codigo(c) + ' al usuario ' + esc(d.persona) + '?' },
+justificar: { boton: 'Justificar', pide: 'causa', conf: (c, d) => '¿Mandar la justificación «' + esc(causaTxt(d)) + '» al Coordinador?' },
+ajustar: { boton: 'Pedir el ajuste', conf: () => '¿Pedir el ajuste? Primero lo firma el Encargado de Almacén.' },
+investigar: { boton: 'Investigar', conf: (c) => '¿Pasar ' + codigo(c) + ' a investigación? Se queda contigo.' },
+causa_encontrada: { boton: 'Causa encontrada', pide: 'causa', conf: (c, d) => '¿Causa «' + esc(causaTxt(d)) + '»? El caso vuelve a su dueño.' },
+perdida_confirmada: { boton: 'Pérdida confirmada', conf: () => '¿Pérdida confirmada? Pasa al visto bueno como ajuste.' },
+aprobar: { boton: 'Aprobar la justificación', conf: (c) => '¿Aprobar la justificación de ' + codigo(c) + '? El caso se cierra como justificado.' },
+devolver: { boton: 'Devolver', pide: 'motivo', conf: () => '¿Devolver? El caso vuelve a su dueño con tu motivo.' },
+visto_bueno: { boton: 'Dar el visto bueno', conf: () => '¿Dar el visto bueno? Si lleva segunda firma, pasa al Encargado de Sucursal; si no, queda listo para el SIC.' },
+firmar: { boton: 'Firmar el ajuste', conf: (c) => '¿Firmar el ajuste de ' + codigo(c) + (N().montos && c.monto ? ' por ' + montoCaso(c) : '') + '?' },
+ajustado_sic: { boton: 'Ajustado en el SIC', pide: 'documento', conf: (c, d) => '¿El documento ' + esc(d.documento) + ' es el ajuste de ' + codigo(c) + '? El cierre lo comprueba en el SIC.' },
+tomar: { boton: 'Tomarlo', conf: (c) => '¿Tomar ' + codigo(c) + '? Te quedas como su dueño.' },
+devolver_plazo: { boton: 'Devolver con plazo nuevo', pide: 'motivo', conf: (c) => '¿Devolver ' + codigo(c) + ' a su dueño (usuario ' + esc(c.dueno) + ') con 3 días hábiles?' }
+};
+const ESPERA_H = 3;             // horas: lo mandado que el cierre no contesta en ese tiempo deja de tapar los botones
+let CASO = null, ACCION = null, SESION = {};
+function yo() { return typeof currentUser !== 'undefined' && currentUser ? String(currentUser.id).trim().toUpperCase() : ''; }
+function usuario(u) { return u ? 'usuario ' + esc(u) : '—'; }
+function quien(u) { return u ? (String(u).toUpperCase() === yo() ? 'Tú · ' : '') + usuario(u) : '—'; }
+function causas() { return Array.isArray(R.causas) ? R.causas : []; }
+function causaTxt(d) { const k = causas()[+d.causa]; return !k ? '' : (k[0] === 'Otra' ? 'Otra: ' + (d.texto || '') : k[0]); }
+function botonDe(k) { return ACC[k] ? ACC[k].boton : k; }
+/* La revisión del cierre en la que se confirma lo que se manda ahora: la primera que llega 5 minutos después (el WMS deja el
+buzón en Drive cada 5 minutos). Las revisiones van cada cada_min desde la última. */
+function proxima(desde) {
+const t0 = fecha(R.dato && R.dato.hora), paso = ((R.dato && R.dato.cada_min) || 30) * 60000;
+if (isNaN(t0)) return '';
+let t = t0.getTime();
+const meta = Math.max(Date.now(), desde || 0) + 5 * 60000;
+while (t < meta) t += paso;
+const d = new Date(t), h = d.getHours();
+return (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (h < 12 ? ' a. m.' : ' p. m.');
+}
+/* Lo último que esta persona mandó sobre el caso: lo de esta pantalla (SESION) o lo del buzón (R.mias, la más nueva primero). */
+function ultimaMia(c) {
+const s = SESION[c.id], m = (Array.isArray(R.mias) ? R.mias : []).filter((x) => x.caso === c.id)[0];
+if (s && (!m || s.ms >= fecha(m.fecha).getTime())) return s;
+if (!m) return null;
+return { accion: m.accion, detalle: '', ms: fecha(m.fecha).getTime(), estado: m.estado, motivo: m.motivo, fecha: m.fecha };
+}
+function esperando(u) { return !!u && (!u.estado || u.estado === 'pendiente') && Date.now() - u.ms < ESPERA_H * 3600000; }
+function pasos(c) {
+const est = c.m2_estado || 'abierto';
+let L, i;
+if (est.indexOf('ajuste_') === 0) {
+L = ['Pidió el ajuste', 'Visto bueno: Enc. de Almacén', 'Segunda firma, si lleva', 'Registro en el SIC', 'Lo comprueba el cierre'];
+i = est === 'ajuste_visto_bueno' ? 1 : est === 'ajuste_segunda_firma' ? 2 : 3;
+} else if (est === 'justificacion') { L = ['Justificó el dueño', 'Aprueba el Coordinador', 'Justificado']; i = 1; }
+else if (est === 'en_investigacion') { L = ['Abierto', 'En investigación: Coordinador', 'Causa encontrada o pérdida confirmada']; i = 1; }
+else if (c.m2_paso === 'rezago') { L = ['Rezago: sigue con ' + usuario(c.dueno) + ', no sube']; i = 0; }
+else if (c.m2_paso === 'espera' || c.en_espera_de) { L = ['Espera la decisión de política (usuario 1)']; i = 0; }
+else if (c.m2_paso === 'sin_dueno') { L = ['Sin dueño en «Quién responde»']; i = 0; }
+else {
+L = [(est === 'en_recuento' ? 'En recuento · dueño: ' : 'Dueño: ') + usuario(c.dueno), 'Coordinador', 'Enc. de Sucursal', 'Directiva: marcado'];
+i = c.m2_paso === 'nivel' ? (Number(c.m2_nivel) === 5 ? 2 : 1) : (c.m2_paso === 'tomado' ? 2 : 0);
+if (c.m2_marcado) i = 3;
+}
+return '<ul class="pasos">' + L.map((t, j) => (j ? '<li class="flecha">→</li>' : '') + '<li class="' + (j < i ? 'hecho' : (j === i ? 'aqui' : '')) + '">' + t + '</li>').join('') + '</ul>';
+}
+function cuadro(c) {
+const a = ACC[ACCION.k], d = ACCION.datos;
+let h = '<div class="cuadro">';
+if (ACCION.paso === 'datos') {
+if (a.pide === 'persona') {
+const no = (c.contaron || []).map((x) => String(x).toUpperCase()), gente = ((R.gente || {})[String(c.almacen)] || []).filter((x) => no.indexOf(String(x).toUpperCase()) < 0);
+h += '<label>¿A quién se le pide el recuento?<select data-dato="persona"><option value="">Elegir…</option>' + gente.map((x) => '<option value="' + esc(x) + '"' + (d.persona === x ? ' selected' : '') + '>Usuario ' + esc(x) + '</option>').join('') +
+'</select><span class="peq">' + (gente.length ? '' : 'No hay nadie más activo en el almacén ' + esc(c.almacen) + '. ') + 'No salen quienes contaron la línea' + (no.length ? ' (' + no.map(usuario).join(' y ') + ')' : '') + ': el recuento lo hace otra persona.</span></label>';
+}
+if (a.pide === 'causa') {
+h += '<label>Causa<select data-dato="causa"><option value="">Elegir…</option>' + causas().map((x, j) => '<option value="' + j + '"' + (String(d.causa) === String(j) ? ' selected' : '') + '>' + esc(x[0]) + (x[1] === 'reg' ? ' · de registro' : ' · física') + '</option>').join('') +
+'</select><span class="peq">De registro: no se perdió nada, falta o sobra un papel. Física: la mercancía sí se perdió.</span></label>';
+const k = causas()[+d.causa];
+if (d.causa !== undefined && d.causa !== '' && k && k[0] === 'Otra') h += '<label>¿Cuál?<textarea data-dato="texto" maxlength="300" placeholder="10 letras o más">' + esc(d.texto || '') + '</textarea></label>';
+}
+if (a.pide === 'motivo') h += '<label>Motivo<textarea data-dato="motivo" maxlength="300" placeholder="Por qué lo devuelves">' + esc(d.motivo || '') + '</textarea></label>';
+if (a.pide === 'documento') h += '<label>Número del documento del SIC<input data-dato="documento" maxlength="15" inputmode="numeric" value="' + esc(d.documento || '') + '"><span class="peq">El cierre mira que sea de este producto, de este almacén y por esta cantidad.</span></label>';
+h += (ACCION.falta ? '<span class="falta">' + esc(ACCION.falta) + '</span>' : '') + '<div class="botones"><button type="button" class="pri" data-gm="paso" data-k="seguir">Seguir</button><button type="button" data-gm="paso" data-k="cancelar">Cancelar</button></div>';
+} else {
+h += '<span class="confirma">' + a.conf(c, d) + '</span>' + (ACCION.falta ? '<span class="falta">' + esc(ACCION.falta) + '</span>' : '') +
+'<div class="botones"><button type="button" class="pri" data-gm="paso" data-k="mandar"' + (ACCION.mandando ? ' disabled' : '') + '>' + (ACCION.mandando ? 'Mandando…' : 'Sí, mandar') + '</button>' +
+'<button type="button" data-gm="paso" data-k="cancelar"' + (ACCION.mandando ? ' disabled' : '') + '>No</button></div>';
+}
+return h + '</div>';
+}
+function faltaDato(k, d) {
+const p = ACC[k].pide, otra = causas()[+d.causa];
+if (p === 'persona' && !d.persona) return 'Falta a quién se le pide el recuento.';
+if (p === 'causa' && (d.causa === undefined || d.causa === '' || !otra)) return 'Falta la causa.';
+if (p === 'causa' && otra[0] === 'Otra' && String(d.texto || '').trim().length < 10) return '«Otra» lleva un texto de 10 letras o más.';
+if (p === 'motivo' && !String(d.motivo || '').trim()) return 'Falta el motivo.';
+if (p === 'documento' && !/^\d+$/.test(String(d.documento || '').trim())) return String(d.documento || '').trim() ? 'El documento del SIC es un número, sin letras ni espacios.' : 'Falta el número del documento del SIC.';
+return '';
+}
+/* Lo que viaja a la puerta: la causa va con su texto, no con su número en la lista. */
+function datosDe(k, d) {
+const p = ACC[k].pide, o = {};
+if (p === 'persona') o.persona = d.persona;
+if (p === 'causa') { const x = causas()[+d.causa]; o.causa = x ? x[0] : ''; if (String(d.texto || '').trim()) o.texto = String(d.texto).trim(); }
+if (p === 'motivo') o.motivo = String(d.motivo || '').trim();
+if (p === 'documento') o.documento = String(d.documento || '').trim();
+return o;
+}
+function detalleDe(k, d) {
+const p = ACC[k].pide;
+return p === 'persona' ? 'al usuario ' + d.persona : p === 'causa' ? causaTxt(d) : p === 'motivo' ? String(d.motivo || '').trim() : p === 'documento' ? 'documento ' + d.documento : '';
+}
 function ventanaCaso(c) {
 if (!c) return;
-let h = '<div class="tope"><div><h2>' + esc(c.que) + '</h2><div class="linea">' + codigo(c) + ' · regla ' + esc(c.regla) + ' · ' + esc(c.tipo) + '</div></div><button type="button" class="cerrar" data-gm="cerrar">×</button></div>';
-const dl = [['Estado', estadoCaso(c)], ['Origen', origen(c)], ['Documento', esc(c.ref) || '—'], ['Producto', prod(c.producto) || '—'], ['Diferencia', c.dif === null || c.dif === undefined ? '—' : String(c.dif)]]
-.concat(N().montos ? [['Monto', montoCaso(c)]] : [])
-.concat([['Sucursal', nomEd(c.edificio)], ['Responsable', esc(c.area) + ' · nivel ' + esc(c.nivel_actual)], ['Vence', vence(c)], ['Se detectó', diaMes(c.detectado) + ' a las ' + hora24(c.detectado)]]);
-h += '<section class="caja"><dl>' + dl.map((x) => '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>').join('') + '</dl>' +
-'<p class="vacio" style="margin:14px 0 0">Responder, pedir la firma y abrir el expediente desde aquí llegan con M2.</p></section>';
+const v0 = document.querySelector('#gm-velo .ventana'), arriba = v0 && CASO && CASO.id === c.id ? v0.scrollTop : 0;
+if (!CASO || CASO.id !== c.id) ACCION = null;
+CASO = c;
+const n = N(), u = ultimaMia(c), espera = esperando(u), mira = n.n === '6';
+const acc = mira || espera ? [] : (Array.isArray(c.puede) ? c.puede : []).filter((k) => ACC[k]);
+let h = '<div class="tope"><div><h2>' + esc(c.que) + '</h2><div class="linea">' + codigo(c) + ' · Suc. ' + esc(nomEd(c.edificio)) + (c.almacen ? ' · almacén ' + esc(c.almacen) : '') + ' · regla ' + esc(c.regla) + '</div></div><button type="button" class="cerrar" data-gm="cerrar">×</button></div>';
+if (u && espera) h += '<div class="aviso enviado"><b>Enviado · se confirma en la revisión de las ' + proxima(u.ms) + '</b><span>' + esc(botonDe(u.accion)) + (u.detalle ? ': ' + esc(u.detalle) : '') +
+'. El caso no cambia hasta que el cierre lo confirma. Si no entra, aquí dirá «No entró» y por qué.</span></div>';
+else if (u && (!u.estado || u.estado === 'pendiente')) h += '<div class="aviso espera"><b>Sin respuesta del cierre todavía</b><span>Mandaste «' + esc(botonDe(u.accion)) + '» ' + (u.fecha ? 'el ' + diaMes(u.fecha) + ' a las ' + hora12(u.fecha) : 'hace más de ' + ESPERA_H + ' horas') + '. Si hace falta, mándalo otra vez.</span></div>';
+else if (u && u.estado === 'rechazada') h += '<div class="aviso no"><b>No entró' + (u.motivo ? ': ' + esc(u.motivo) : '') + '</b><span>Mandaste «' + esc(botonDe(u.accion)) + '» el ' + diaMes(u.fecha) + ' a las ' + hora12(u.fecha) + '. El caso sigue igual.</span></div>';
+h += '<section class="caja"><h3>Dónde va</h3>' + pasos(c) + '</section>';
+const subio = c.m2_paso === 'nivel' ? ' · subió al nivel ' + esc(c.m2_nivel) + ' por vencido' : (c.m2_paso === 'rezago' ? ' · rezago, no sube' : '');
+const dl = [['Paso', esc(c.m2_texto || 'Abierto') + subio], ['Lo tiene', quien(c.m2_tiene || c.dueno)], ['Vence', c.m2_vence ? diaMes(c.m2_vence) + (hora24(c.m2_vence) ? ' a las ' + hora12(c.m2_vence) : '') : vence(c)],
+['Estado', estadoCaso(c)], ['Origen', origen(c)], ['Producto', prod(c.producto) || '—'], ['Diferencia', c.dif === null || c.dif === undefined ? '—' : esc(String(c.dif))]]
+.concat(n.montos ? [['Monto', montoCaso(c)]] : [])
+.concat([['Documento', esc(c.ref) || '—'], ['Dueño', quien(c.dueno) + (c.area ? ' · ' + esc(c.area) : '')], ['Se detectó', diaMes(c.detectado) + ' a las ' + hora24(c.detectado)]]);
+h += '<section class="caja"><dl>' + dl.map((x) => '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>').join('') + '</dl></section>';
+if (acc.length) {
+const pri = acc[0] === 'tomar' ? 'devolver_plazo' : acc[0];
+h += '<section class="caja"><h3>Qué puedes hacer</h3><div class="botones">' + acc.map((k) => '<button type="button" class="' + (k === pri || k === acc[0] ? 'pri' : '') + (ACCION && ACCION.k === k ? ' on' : '') + '" data-gm="acc" data-k="' + k + '">' + ACC[k].boton + '</button>').join('') + '</div>' +
+(ACCION && acc.indexOf(ACCION.k) >= 0 ? cuadro(c) : '') + '</section>';
+} else if (!espera) {
+h += '<div class="aviso mira"><b>' + (mira ? 'La Directiva solo mira.' : 'Aquí no te toca ningún paso.') + '</b><span>' +
+(c.m2_paso === 'espera' || c.en_espera_de ? 'Espera la decisión de política: la registra el usuario 1 en Repartir.' : 'Lo tiene el ' + quien(c.m2_tiene || c.dueno) + '.') + '</span></div>';
+}
 abrir(h);
+const v = document.querySelector('#gm-velo .ventana');
+if (!v) return;
+v.scrollTop = arriba;
+v.querySelectorAll('[data-dato]').forEach((x) => {
+const guardar = () => { if (ACCION) ACCION.datos[x.getAttribute('data-dato')] = x.value; };
+x.addEventListener('input', guardar);
+x.addEventListener('change', () => { guardar(); if (x.tagName === 'SELECT') { if (ACCION) ACCION.falta = ''; ventanaCaso(c); } });
+});
+}
+/* Un botón de la ventana: elegir una acción, seguir, cancelar o mandar. */
+async function pasoAccion(a, k) {
+const c = CASO;
+if (!c) return;
+if (a === 'acc') { ACCION = ACC[k] ? { k: k, paso: ACC[k].pide ? 'datos' : 'confirmar', datos: {}, falta: '' } : null; return ventanaCaso(c); }
+if (!ACCION) return;
+if (k === 'cancelar') { ACCION = null; return ventanaCaso(c); }
+if (k === 'seguir') { ACCION.falta = faltaDato(ACCION.k, ACCION.datos); if (!ACCION.falta) ACCION.paso = 'confirmar'; return ventanaCaso(c); }
+if (k !== 'mandar' || ACCION.mandando) return;
+const x = ACCION;
+x.mandando = true; x.falta = '';
+ventanaCaso(c);
+let r = null, err = '';
+try { r = await runGoogleScript('mandoAccion', { caso: c.id, accion: x.k, datos: datosDe(x.k, x.datos) }); }
+catch (e) { err = String((e && e.message) || e || 'No se pudo mandar.'); }
+x.mandando = false;
+if (r && r.ok) {
+SESION[c.id] = { accion: x.k, detalle: detalleDe(x.k, x.datos), ms: Date.now(), estado: '' };
+if (ACCION === x) ACCION = null;
+} else x.falta = err || (r && r.error) || 'No se pudo mandar. Prueba otra vez.';
+if (CASO === c) ventanaCaso(c);
 }
 function verChip(i) {
 const c = CHIP[i]; if (!c) return;
@@ -520,11 +682,12 @@ else if (a === 'ajtodo') { E.aj = !E.aj; repintar(); }
 else if (a === 'ind') ventanaInd(k);
 else if (a === 'caso') ventanaCaso(VISTOS[Number(k)]);
 else if (a === 'chip') verChip(Number(k));
-else if (a === 'cerrar') { const v = document.getElementById('gm-velo'); if (v) v.innerHTML = ''; }
+else if (a === 'acc' || a === 'paso') pasoAccion(a, k);
+else if (a === 'cerrar') { CASO = null; ACCION = null; const v = document.getElementById('gm-velo'); if (v) v.innerHTML = ''; }
 return true;
 }
 
-function limpiar() { R = null; D = null; E = { suc: 'todos', filtro: 'todos', todo: false, tab: 'portada', aj: false }; VISTOS = []; CHIP = []; }
+function limpiar() { R = null; D = null; E = { suc: 'todos', filtro: 'todos', todo: false, tab: 'portada', aj: false }; VISTOS = []; CHIP = []; CASO = null; ACCION = null; SESION = {}; }
 
 /* Para las fotos y las pruebas: abrir una ventana como si se hubiera tocado. */
 function abrirInd(k) { if (D && IND[k]) ventanaInd(k); }

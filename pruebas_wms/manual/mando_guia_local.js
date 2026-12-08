@@ -87,7 +87,9 @@ function paginaDe(s, p, o) {
     'const de = function (T, v, e) { const k = (v || "") + "|" + (e || ""); return k in T ? T[k] : T[(v || "") + "|"]; };\n' +
     'RESPUESTAS.mandoGuia = function (tok, v, e) { window.__guia = (window.__guia || 0) + 1; ' + (o.guiaFalla ? 'throw new Error("falla de prueba");' : 'return de(TG, v, e);') + ' };\n' +
     'RESPUESTAS.mandoPortada = function (tok, v, e) { window.__portada = (window.__portada || 0) + 1; return de(TP, v, e); };\n' +
-    'RESPUESTAS.mandoAdmin = function (tok, accion) { return accion === "estado" ? { cargador: null } : null; };\n';
+    'RESPUESTAS.mandoAdmin = function (tok, accion) { return accion === "estado" ? { cargador: null } : null; };\n' +
+    'RESPUESTAS.mandoAccion = function (tok, d) { window.__acciones = (window.__acciones || []).concat([d]); ' +
+    (o.accionFalla ? 'return { ok: false, error: ' + JSON.stringify(o.accionFalla) + ' };' : 'return { ok: true, id: "x-" + window.__acciones.length, texto: "Recibido." };') + ' };\n';
   const arranque = admin ? 'await new Promise(function (r) { setTimeout(r, 350); }); document.getElementById("nav-mando").click();' : '';
   return pagina({ usuario: s.usuario(p), respuestas: { usuariosAdmPuedo: admin }, arranque, reposo: 900 }, { extra });
 }
@@ -161,11 +163,12 @@ const MIRAR = `(function () {
   const ESCRIBE = /Responder|Firmar|Aprobar|Asignar|Guardar|Cerrar el caso|Pedir la firma/;
   const tapar = !!carpetaFotos;
 
+  let desde = 0, m = null;
   try {
     console.log('== Cada nivel entra y ve su portada con el molde de la guía (1440 px)');
     for (const p of PERSONAS.filter((x) => x.clave !== 'admin')) {
-      const desde = edge.consola.length;
-      let m = await abrir(p.clave, paginaDe(s, p, { tapar }), 1440, 900);
+      desde = edge.consola.length;
+      m = await abrir(p.clave, paginaDe(s, p, { tapar }), 1440, 900);
       prueba(p.clave + ': entra directo y ve la portada nueva', m.visible && m.guia && !m.vieja && m.h1 === 'Centro de mando', JSON.stringify([m.visible, m.guia, m.vieja, m.h1]));
       prueba(p.clave + ': una sola llamada (mandoGuia), sin pedir la de antes', m.nGuia === 1 && m.nPortada === 0, JSON.stringify([m.nGuia, m.nPortada]));
       prueba(p.clave + ': sin «Ver como» ni «Mantenimiento»', m.vercomo.length === 0 && !/Mantenimiento|Admin · solo lectura/.test(m.texto));
@@ -193,7 +196,9 @@ const MIRAR = `(function () {
       if (await clic('#mando-cuerpo [data-gm="caso"]')) {
         await espera(200);
         m = await mirar();
-        prueba(p.clave + ': un caso abre su ventana, y dice que responder llega con M2', m.ventana && /llegan con M2/.test(m.ventanaTexto) && !m.botones.some((b) => ESCRIBE.test(b)), m.ventanaTexto.substring(0, 80));
+        prueba(p.clave + ': un caso abre su ventana con «Dónde va» y, sin acciones suyas, ningún botón que escriba (pieza 4.3)', m.ventana && /Dónde va/.test(m.ventanaTexto) &&
+          /(Aquí no te toca ningún paso|La Directiva solo mira)\./.test(m.ventanaTexto) && !m.botones.some((b) => ESCRIBE.test(b)), m.ventanaTexto.substring(0, 80));
+        if (p.portada === 'encargado') prueba('n3: en la ventana del caso, ni un RD$', !DINERO.test(m.ventanaTexto));
         await clic('#gm-velo .cerrar');
         await espera(100);
       }
@@ -229,9 +234,149 @@ const MIRAR = `(function () {
       prueba(p.clave + ': la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
     }
 
+    console.log('== La ventana del caso con sus botones (M2, pieza 4.3)');
+    // El archivo de verdad, con «quién puede qué» de mentira para las personas de prueba: el 30 es dueño de todo lo del 203
+    // (recontar, justificar, ajustar), el 1 contó la línea y la Directiva (60) «puede» investigar: igual solo mira.
+    const d43 = JSON.parse(texto);
+    d43.casos.forEach((c) => { if (c.edificio === '203') { c.m2_puede = { 30: ['recontar', 'justificar', 'ajustar'], 60: ['investigar'] }; c.m2_contaron = ['1']; } });
+    const s43 = servidor(JSON.stringify(d43), datos.revision.hora_ms + 12 * MIN);
+    prueba('4.3: el cargador lo carga', s43.carga.ok === true, s43.carga.texto);
+    const de203 = d43.casos.filter((c) => c.edificio === '203' && !c.en_espera_de && !c.rezago);
+    if (!de203.length) prueba('4.3: hay casos del día a día del 203 para probar los botones', false, 'el archivo no trae ninguno');
+    else {
+      // Uno que «no entró»: lo manda el 30 por la puerta de verdad y el cierre (de mentira) lo rechaza en la hoja del buzón.
+      // El más urgente (como ordena la bandeja: vencidos primero y lo que vence antes), para que salga entre las 10 primeras filas.
+      const rech = de203.slice().sort((a, b) => ((b.vencido ? 1 : 0) - (a.vencido ? 1 : 0)) || (a.vence_en - b.vence_en))[0];
+      const r0 = s43.pedir('mandoAccion', 't30', { caso: rech.id, accion: 'ajustar', datos: {} });
+      prueba('4.3: la puerta de verdad deja pasar lo que el 30 puede', !!r0 && r0.ok === true, JSON.stringify(r0));
+      const hb = s43.gas.hojas.get('WMS_Mando_Buzon');
+      hb.v[1][6] = 'rechazada'; hb.v[1][7] = 'El caso ya no está en ese paso.'; hb.v[1][8] = '2026-12-08 10:43';
+      const n3 = PERSONAS[1], quien = PERSONAS[4];
+      desde = edge.consola.length;
+      m = await abrir('n3_botones', paginaDe(s43, n3, {}), 1440, 900);
+      const valor = (sel, v, ev) => edge.evaluar('(function () { var x = document.querySelector(' + JSON.stringify(sel) + '); if (!x) return false; x.value = ' + JSON.stringify(v) +
+        '; x.dispatchEvent(new Event(' + JSON.stringify(ev) + ', { bubbles: true })); return true; })()');
+      const opciones = (sel) => edge.evaluar('Array.prototype.map.call(document.querySelectorAll(' + JSON.stringify(sel + ' option') + '), function (o) { return o.value; })');
+      const ventana = async () => { await espera(250); return mirar(); };
+      // Buscar, entre los casos de la bandeja, el que «no entró» y uno sin nada mandado.
+      const filas = await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]").length');
+      let libre = -1, noEntro = -1;
+      for (let i = 0; i < filas && (libre < 0 || noEntro < 0); i++) {
+        await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]")[' + i + '].click()');
+        const v = await ventana();
+        if (/No entró: El caso ya no está en ese paso\./.test(v.ventanaTexto)) noEntro = i; else if (libre < 0) libre = i;
+        await clic('#gm-velo .cerrar');
+        await espera(100);
+      }
+      prueba('4.3: hay un caso sin nada mandado para probar', libre >= 0, String(filas));
+      if (noEntro >= 0) {
+        await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]")[' + noEntro + '].click()');
+        m = await ventana();
+        prueba('4.3: lo que el cierre rechazó dice «No entró» y por qué, y los botones siguen', /No entró: El caso ya no está en ese paso\./.test(m.ventanaTexto) && /Mandaste «Pedir el ajuste»/.test(m.ventanaTexto) &&
+          m.botones.indexOf('Justificar') >= 0, m.ventanaTexto.substring(0, 160));
+        await clic('#gm-velo .cerrar');
+        await espera(100);
+      } else prueba('4.3: el caso rechazado está entre los primeros de la bandeja', filas < 10, 'no salió en las ' + filas + ' filas: está más abajo (no es una falla de la página)');
+      if (libre >= 0) {
+        const abrirLibre = async () => { await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]")[' + libre + '].click()'); return ventana(); };
+        m = await abrirLibre();
+        prueba('4.3: la ventana dice «Dónde va» y «Qué puedes hacer» con los tres botones del dueño', /Dónde va/.test(m.ventanaTexto) && /Qué puedes hacer/.test(m.ventanaTexto) &&
+          ['Pedir recuento', 'Justificar', 'Pedir el ajuste'].every((b) => m.botones.indexOf(b) >= 0) && !m.botones.some((b) => /Firmar|Aprobar|Investigar|Tomarlo/.test(b)), m.botones.join(','));
+        prueba('4.3: la ventana del nivel 3, sin un RD$', !DINERO.test(m.ventanaTexto));
+        // Justificar: sin causa no sigue; «Otra» pide texto; la confirmación es de una línea; al mandar, «Enviado».
+        await clic('#gm-velo [data-gm="acc"][data-k="justificar"]');
+        m = await ventana();
+        const causas = await opciones('#gm-velo select[data-dato="causa"]');
+        prueba('4.3: «Justificar» abre su cuadro con las 9 causas', causas.length === 10 && causas[0] === '', causas.join(','));
+        await clic('#gm-velo [data-gm="paso"][data-k="seguir"]');
+        m = await ventana();
+        prueba('4.3: sin causa no sigue', /Falta la causa\./.test(m.ventanaTexto));
+        await valor('#gm-velo select[data-dato="causa"]', '8', 'change');
+        await espera(150);
+        await valor('#gm-velo textarea[data-dato="texto"]', 'corto', 'input');
+        await clic('#gm-velo [data-gm="paso"][data-k="seguir"]');
+        m = await ventana();
+        prueba('4.3: «Otra» pide un texto de 10 letras o más', /«Otra» lleva un texto de 10 letras o más\./.test(m.ventanaTexto));
+        await valor('#gm-velo textarea[data-dato="texto"]', 'Se mojó en el techo del almacén', 'input');
+        await clic('#gm-velo [data-gm="paso"][data-k="seguir"]');
+        m = await ventana();
+        prueba('4.3: la confirmación de una línea', /¿Mandar la justificación «Otra: Se mojó en el techo del almacén» al Coordinador\?/.test(m.ventanaTexto) && m.botones.indexOf('Sí, mandar') >= 0);
+        await clic('#gm-velo [data-gm="paso"][data-k="mandar"]');
+        await espera(400);
+        m = await mirar();
+        const mandadas = await edge.evaluar('window.__acciones || []');
+        prueba('4.3: al mandar, el caso dice «Enviado · se confirma en la revisión de las …» y los botones se van', /Enviado · se confirma en la revisión de las \d{1,2}:\d{2} [ap]\. m\./.test(m.ventanaTexto) &&
+          /Justificar: Otra: Se mojó en el techo del almacén/.test(m.ventanaTexto) && m.botones.indexOf('Justificar') < 0, m.ventanaTexto.substring(0, 160));
+        const j = mandadas[0] || {};
+        prueba('4.3: lo que sale hacia la puerta: el caso, la acción y la causa con su texto', mandadas.length === 1 && j.accion === 'justificar' && j.datos && j.datos.causa === 'Otra' &&
+          j.datos.texto === 'Se mojó en el techo del almacén' && Object.keys(j.datos).length === 2, JSON.stringify(j));
+        const rj = s43.pedir('mandoAccion', 't30', j);
+        prueba('4.3: y la puerta de verdad lo acepta', !!rj && rj.ok === true, JSON.stringify(rj));
+        await clic('#gm-velo .cerrar');
+        await espera(100);
+        m = await abrirLibre();
+        prueba('4.3: al volver a abrir el caso, sigue «Enviado» (no se manda dos veces)', /Enviado · se confirma/.test(m.ventanaTexto) && m.botones.indexOf('Justificar') < 0);
+        await clic('#gm-velo .cerrar');
+        await espera(100);
+        // Pedir recuento en otro caso: quien contó la línea no sale en la lista.
+        const otro = [0, 1, 2].find((i) => i !== libre && i !== noEntro);
+        if (otro < filas) {
+          await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]")[' + otro + '].click()');
+          await ventana();
+          await clic('#gm-velo [data-gm="acc"][data-k="recontar"]');
+          m = await ventana();
+          const gente = await opciones('#gm-velo select[data-dato="persona"]');
+          prueba('4.3: «Pedir recuento» ofrece la gente activa del 203 sin quien contó la línea (el 1)', gente.join(',') === ',30,40' && /No salen quienes contaron la línea \(usuario 1\)/.test(m.ventanaTexto), gente.join(','));
+          await valor('#gm-velo select[data-dato="persona"]', '40', 'change');
+          await espera(150);
+          await clic('#gm-velo [data-gm="paso"][data-k="seguir"]');
+          m = await ventana();
+          prueba('4.3: la confirmación del recuento', /¿Pedir el recuento de CAS-\d{4} al usuario 40\?/.test(m.ventanaTexto), m.ventanaTexto.substring(0, 200));
+          await clic('#gm-velo [data-gm="paso"][data-k="mandar"]');
+          await espera(400);
+          const r2 = (await edge.evaluar('window.__acciones || []'))[1] || {};
+          prueba('4.3: el recuento sale con la persona y la puerta de verdad lo acepta', r2.accion === 'recontar' && r2.datos && r2.datos.persona === '40' &&
+            (s43.pedir('mandoAccion', 't30', r2) || {}).ok === true, JSON.stringify(r2));
+          await clic('#gm-velo .cerrar');
+          await espera(100);
+        } else prueba('4.3: hay un tercer caso para pedir el recuento', false, String(filas));
+      }
+      prueba('4.3: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+      // Si la puerta lo rechaza, el cuadro lo dice y no queda «Enviado».
+      const s43b = servidor(JSON.stringify(d43), datos.revision.hora_ms + 12 * MIN);       // sin nada mandado todavía
+      m = await abrir('n3_botones_no', paginaDe(s43b, n3, { accionFalla: 'Eso no te toca en este caso ahora.' }), 1440, 900);
+      await clic('#mando-cuerpo [data-gm="caso"]');
+      await ventana();
+      if (await clic('#gm-velo [data-gm="acc"][data-k="ajustar"]')) {
+        await ventana();
+        await clic('#gm-velo [data-gm="paso"][data-k="mandar"]');
+        await espera(400);
+        m = await mirar();
+        prueba('4.3: si la puerta no lo deja, el cuadro dice por qué y el caso no queda «Enviado»', /Eso no te toca en este caso ahora\./.test(m.ventanaTexto) && !/Enviado · se confirma/.test(m.ventanaTexto), m.ventanaTexto.substring(0, 160));
+      } else prueba('4.3: el primer caso trae «Pedir el ajuste»', false);
+      // A 390 px el cuadro no se sale.
+      m = await abrir('n3_botones_390', paginaDe(s43b, n3, {}), 390, 844, true);
+      await clic('#mando-cuerpo [data-gm="caso"]');
+      await ventana();
+      await clic('#gm-velo [data-gm="acc"][data-k="justificar"]');
+      m = await ventana();
+      prueba('4.3 a 390 px: la ventana con su cuadro no se desplaza de lado', m.ventana && m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
+      await foto('m2_43_ventana_390', 390, true);
+      // La Directiva solo mira, aunque el servidor diga que «puede» algo.
+      m = await abrir('n6_botones', paginaDe(s43, quien, {}), 1440, 900);
+      await clic('#mando-cuerpo [data-gm="suc"][data-k="203"]');
+      await espera(250);
+      await edge.evaluar('(function () { var b = document.querySelector("#mando-cuerpo [data-gm=filtro][data-k=rezago]"); if (b) b.click(); return !!b; })()');
+      await espera(250);
+      if (await clic('#mando-cuerpo [data-gm="caso"]')) {
+        m = await ventana();
+        prueba('4.3: la Directiva solo mira: ningún botón, aunque el servidor le dé uno', /La Directiva solo mira\./.test(m.ventanaTexto) && !/Qué puedes hacer/.test(m.ventanaTexto) && m.botones.indexOf('Investigar') < 0, m.ventanaTexto.substring(0, 120));
+      }
+    }
+
     console.log('== El Admin: Repartir como antes; las otras cuatro, nuevas');
     const admin = PERSONAS[0];
-    let desde = edge.consola.length, m = await abrir('admin', paginaDe(s, admin, { tapar }), 1440, 900);
+    desde = edge.consola.length; m = await abrir('admin', paginaDe(s, admin, { tapar }), 1440, 900);
     prueba('admin: abre en «Repartir», con la portada de antes', m.vieja && !m.guia && m.marcada === 'repartir' && /Casos por área y almacén/.test(m.texto), JSON.stringify([m.vieja, m.guia, m.marcada]));
     prueba('admin: «Ver como» con las cinco, y «Mantenimiento» al final', m.vercomo.join(',') === 'repartir,encargado,coordinador,sucursal,directiva' && /md-mant/.test(m.ultima), m.vercomo.join(',') + ' · ' + m.ultima);
     for (const v of ['encargado', 'coordinador', 'sucursal', 'directiva']) {

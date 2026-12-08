@@ -328,3 +328,26 @@ arriba: 4.3 y 4.4 se programan como está la maqueta.
 
 **Cómo se ordena el trabajo:** 4.3 se programa en una rama local aparte (`m2-botones`) para que la 149 suba solo lo
 elegido. Se junta con `login-wms` después de publicar la 149.
+
+## 4.3, programada el 08/12/2026 (rama local `m2-botones`, sin subir)
+
+- **La puerta (`mandoAccion`)** deja pasar solo lo que el cierre publicó para esa persona en ese caso (`m2_puede`), también
+  al Admin. Sin «quién puede qué» en el caso, no entra nada. El recuento va a alguien activo del almacén que no contó la
+  línea. La causa es una de la lista y «Otra» lleva 10 letras o más. PRB1 a PRB3 pasan al cierre solo en el clon.
+- **La lista de causas** vive en el WMS (`MANDO_CAUSAS`) y llega a la página con la guía. Es la propuesta del 07/12 tal
+  cual; espera el visto bueno de la dirección. El cierre (`m2.py`) acepta cualquier causa no vacía: cuando haya visto
+  bueno, la misma lista va al cierre con una prueba que exija que sean iguales.
+- **La ventana del caso**, como la maqueta: «Dónde va», el paso y quién lo tiene, «Qué puedes hacer» con sus botones, un
+  cuadro chico para el dato y una confirmación de una línea. Al mandar: «Enviado · se confirma en la revisión de las …».
+  Si el cierre no lo acepta: «No entró» y por qué. Si en 3 horas no contesta, los botones vuelven. La Directiva solo
+  mira.
+- **Pruebas:** `mando.test.js` (3 nuevas: la puerta, PRB en el clon, causas y gente) y `mando_guia_local.js` (21
+  comprobaciones en Edge con el archivo de verdad: justificar con «Otra», pedir recuento sin quien contó, «Enviado»,
+  «No entró», la puerta que rechaza, 390 px y la Directiva). Las nuevas fallan contra el código de antes.
+
+**Lo que falta de la ventana (no cabe sin el cierre):**
+1. **«Tu visto bueno basta» o «lleva segunda firma»** para el Encargado de Almacén: el nivel 3 no recibe el monto, así que
+   lo tiene que publicar el cierre por caso (un sí o no, sin monto). Va con 4.4, donde está el grupo «Esperan tu visto
+   bueno». Hasta entonces, la confirmación dice las dos cosas.
+2. **La comparación con el conteo anterior**, leída al abrir la ventana en el visto bueno y en la firma. Hace falta una
+   puerta que lea el SIC. Hoy ningún caso llega a esos pasos (llegan con 4.6), así que va antes de 4.6.

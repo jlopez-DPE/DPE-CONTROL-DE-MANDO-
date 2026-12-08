@@ -105,7 +105,7 @@ var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'V
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
 // lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
-var MANDO_CACHE_SAL = 'p7';        // p7 (08/12/2026, M2 pieza 4.2: el dueño, el paso y quién puede qué en la guía)
+var MANDO_CACHE_SAL = 'p8';        // p8 (08/12/2026, M2 pieza 4.3: el almacén de cada caso en la guía; p7, pieza 4.2: el dueño, el paso y quién puede qué)
 // p6 (04/12/2026, la 146: los ajustes en la guía); p5: las cuatro portadas con el molde de la guía (mandoGuia) también se guardan aquí, en trozos
 // p4 (03/12/2026): arriba, solo el día a día; el rezago de la Sucursal también lleva su dinero
 var MANDO_CACHE_SEG = 21600;
@@ -917,7 +917,7 @@ function _mandoCuerpoDe_(estado, portada, edificios, D) {
 //   - al nivel 3 no le llega ningún monto: se arma sin ellos y _mandoSinDinero_ pasa por encima. Por eso los 12 meses van en
 //     «por_mes» y no en «meses» (la red de seguridad borra toda llave «meses»: la de la línea base es dinero).
 
-var MANDO_GUIA_CAMPOS = ['id', 'codigo', 'regla', 'tipo', 'que', 'edificio', 'area', 'ref', 'producto', 'productos', 'dif', 'monto', 'detectado',
+var MANDO_GUIA_CAMPOS = ['id', 'codigo', 'regla', 'tipo', 'que', 'edificio', 'almacen', 'area', 'ref', 'producto', 'productos', 'dif', 'monto', 'detectado',
   'plazo', 'vence_en', 'vencido', 'rezago', 'critico', 'naturaleza', 'en_espera_de', 'nivel_actual',
   // M2, pieza 4.2 (08/12/2026): el dueño y el paso de cada caso, para todos. m2_puede y m2_contaron se guardan con la guía
   // armada pero NUNCA salen así: mandoGuia los cambia por lo de quien abre (_mandoGuiaDePersona_).
@@ -952,6 +952,8 @@ function mandoGuia(token, vista, edificio) {
   var g = _mandoGuiaDe_(estado, portada, deUno ? [ed] : (portada === 'directiva' ? todos : permitidos), null);
   r.guia = _mandoGuiaDePersona_(g.guia, s.id);      // M2, pieza 4.2: sus acciones, y nada de las de los demás
   r.mias = _mandoMisAcciones_(s.id, ahoraG);         // lo que mandó en 14 días, con la respuesta del cierre («Enviado» / «No entró»)
+  r.causas = MANDO_CAUSAS.map(function (x) { return [x[0], x[1]]; });       // pieza 4.3: la lista de «Justificar» y «Causa encontrada»
+  r.gente = _mandoGenteParaRecuento_(r.guia);      // pieza 4.3: a quién se le puede pedir un recuento, solo donde le toca pedirlo
   if (!(r.nivel >= 4)) _mandoSinDinero_(r);
   r.ms = Date.now() - t0;
   if (s.admin) r.ya_armada = g.ya_armada;
@@ -974,6 +976,20 @@ function _mandoGuiaDePersona_(guia, usuario) {
     delete c.m2_contaron;
   });
   return guia;
+}
+
+/**
+ * M2, pieza 4.3 (08/12/2026): para «Pedir recuento», quién está activo en cada almacén donde esta persona puede pedirlo
+ * (algún caso de la guía con «recontar» entre sus acciones): {almacen: [números]}. Sin ese botón, {}: la lista no sale.
+ * La página quita a quienes contaron la línea (c.contaron); la puerta lo vuelve a mirar.
+ */
+function _mandoGenteParaRecuento_(guia) {
+  var alms = {};
+  ((guia && Array.isArray(guia.casos)) ? guia.casos : []).forEach(function (c) {
+    if (c.almacen && Array.isArray(c.puede) && c.puede.indexOf('recontar') >= 0) alms[String(c.almacen)] = 1;
+  });
+  var k = Object.keys(alms);
+  return k.length ? _mandoGenteDe_(k) : {};
 }
 
 /**
@@ -1623,16 +1639,17 @@ function mandoTablaGuardar(token, d) {
 //
 // QUÉ HACE AQUÍ
 //   mandoAccion (puerta): alguien hace algo sobre un caso (recontar, justificar, firmar…). Queda UNA fila en WMS_Mando_Buzon
-//   con quién (el de la sesión, nunca el que diga la página), cuándo (la hora de aquí, como texto) y qué. Aquí NO se decide
-//   si entra: lo decide el cierre (cierre_semanal/m2.py), que sabe quién contó la línea, quién firma y si el documento del
-//   SIC cuadra. Aquí solo se revisa que se pueda leer y que el caso sea de los almacenes de esa persona.
+//   con quién (el de la sesión, nunca el que diga la página), cuándo (la hora de aquí, como texto) y qué. Si entra lo decide
+//   el cierre (cierre_semanal/m2.py), que sabe quién contó la línea, quién firma y si el documento del SIC cuadra. Aquí se
+//   revisa que se pueda leer, que el caso sea de los almacenes de esa persona y, desde la pieza 4.3 (08/12/2026), que la
+//   acción esté entre las que el cierre publicó para esa persona en ese caso (_mandoPuertaNo_).
 //   El reloj de 5 minutos deja mando_buzon.json (las acciones de los últimos 14 días) cuando hay alguna nueva. El cierre toma
 //   cada una una sola vez (por origen y número; cierre_semanal/m2_buzon.py) y contesta en centro_mando.json.
 //   La carga de ese archivo escribe lo que contestó en la fila de cada acción (Estado, Motivo, Decidida) y, en
 //   WMS_Alertas, en qué paso va cada caso (M2Estado, M2Texto).
 //   El origen («prueba» u «original») lo pone este servidor (_mandoOrigen_), no la página.
 //
-// LOS BOTONES NO ESTÁN TODAVÍA: las pantallas son el bloque 4.
+// Los botones están en la ventana del caso (JS_Mando_Guia.html, pieza 4.3); las bandejas por próxima acción son la 4.4.
 
 var MANDO_HOJA_BUZON = 'WMS_Mando_Buzon';
 // Las tres últimas las llena la carga de centro_mando.json con lo que contestó el cierre (_mandoBuzonRespuestas_). Vacías:
@@ -1656,6 +1673,18 @@ var MANDO_ACCIONES = {
 var MANDO_DATO_LARGO = { persona: 20, causa: 120, texto: 300, motivo: 300, documento: 15 };
 var MANDO_DATO_FALTA = { persona: 'Falta a quién se le pide el recuento.', causa: 'Falta la causa.', motivo: 'Falta el motivo.',
   documento: 'Falta el número del documento del SIC.' };
+// M2, pieza 4.3 (08/12/2026): la lista de causas de «Justificar» y «Causa encontrada». Dirección, 07/12/2026: «Unas 8, más
+// «Otra» con texto obligatorio. Para cada causa, si es de registro (no se perdió nada) o física (sí se perdió).» Es la
+// propuesta del 07/12 (planificacion/centro-de-mando/m2-bloque4-plan.md, «La lista de causas»), que la maqueta aprobada
+// trae tal cual; su visto bueno de la dirección sigue pendiente (pregunta 5 del informe del 07/12, 12:55): cambiarla es
+// cambiar esta lista. [texto, tipo]: «reg» de registro, «fis» física. Al cierre viaja el texto de la causa.
+var MANDO_CAUSAS = [
+  ['Error de conteo: el recuento lo corrigió', 'reg'], ['Está en el código hermano (cruce de códigos)', 'reg'],
+  ['Error de captura: dígito, unidad, empaque o factor', 'reg'], ['Documento sin registrar: compra, devolución o traslado', 'reg'],
+  ['Facturado y todavía en el piso', 'reg'], ['Despachado sin factura, o sobreventa', 'fis'], ['Avería, merma o vencido', 'fis'],
+  ['Faltante del proveedor', 'fis'], ['Otra', 'fis']];
+var MANDO_CAUSA_OTRA = 'Otra';
+var MANDO_OTRA_MIN = 10;          // «Otra» lleva un texto de 10 letras o más
 
 /** Lo que salió hacia el cierre por una propiedad (MANDO_BUZON): {pendiente, enviado, enviado_ms, falla}. */
 function _mandoSalidaEstado_(prop) {
@@ -1699,7 +1728,57 @@ function _mandoAccionValidar_(d) {
     if (v) datos[k] = v;
     else if (pide.indexOf(k) >= 0) return { error: MANDO_DATO_FALTA[k] };
   }
+  if (datos.causa !== undefined) {           // pieza 4.3: la causa es una de la lista, y «Otra» dice cuál
+    var causa = MANDO_CAUSAS.filter(function (x) { return x[0] === datos.causa; })[0];
+    if (!causa) return { error: 'Esa causa no está en la lista.' };
+    if (causa[0] === MANDO_CAUSA_OTRA && String(datos.texto || '').length < MANDO_OTRA_MIN) return { error: '«Otra» lleva un texto de ' + MANDO_OTRA_MIN + ' letras o más.' };
+  }
   return { caso: caso, accion: accion, datos: datos };
+}
+
+/**
+ * M2, pieza 4.3 (08/12/2026). Dirección, 07/12/2026: «La puerta del WMS rechaza lo que no puede ser, y el cierre vuelve a
+ * comprobar todo al recibir la acción.» Lo que puede cada quien en cada caso lo publica el cierre (m2_puede, pieza 4.2,
+ * con las reglas de m2.decidir): si la acción no está entre las suyas, no entra. El recuento se le pide a alguien activo de
+ * ese almacén que no contó la línea. Devuelve el porqué, o '' si pasa.
+ * Quien opera, 08/12/2026 (opción a): PRB1 a PRB3, y solo en el clon, pasan al cierre aunque no puedan, y el cierre los
+ * rechaza: así la autoprueba M sigue probando el camino entero del buzón. En el original Autoprueba_Clon.js no viaja: ni
+ * AUTOPRUEBA_USUARIOS ni _autopruebaEsElClon_ existen y nadie se salta la puerta.
+ */
+function _mandoPuertaNo_(s, c, v) {
+  if (_mandoPruebaDelClon_(s)) return '';
+  var yo = _mandoId_(s.id), p = _mandoPuedeLimpio_(c.m2_puede), mias = p[yo] || [];
+  if (!Object.keys(p).length) return 'Todavía no se sabe quién puede actuar en este caso. Vuelve a mirar después de la próxima revisión.';
+  if (mias.indexOf(v.accion) < 0) return mias.length ? 'Eso no te toca en este caso ahora.' : 'En este caso no te toca ningún paso ahora.';
+  if (v.accion === 'recontar') {
+    var persona = _mandoId_(v.datos.persona);
+    if (_mandoGenteLimpia_(c.m2_contaron).indexOf(persona) >= 0) return 'Esa persona contó la línea: el recuento lo hace otra.';
+    if (!c.almacen) return 'Este caso no tiene almacén: el recuento no se puede pedir desde aquí.';
+    var gente = _mandoGenteDe_([c.almacen])[String(c.almacen)] || [];
+    if (gente.indexOf(persona) < 0) return 'El usuario ' + persona + ' no está activo en el almacén ' + c.almacen + '.';
+  }
+  return '';
+}
+/** ¿Es PRB1, PRB2 o PRB3 dentro del clon? Fuera del clon (o en el original, sin la autoprueba) siempre no. */
+function _mandoPruebaDelClon_(s) {
+  if (typeof AUTOPRUEBA_USUARIOS === 'undefined' || typeof _autopruebaEsElClon_ !== 'function') return false;
+  return AUTOPRUEBA_USUARIOS.indexOf(_mandoId_(s && s.id)) >= 0 && _autopruebaEsElClon_() === true;
+}
+
+/**
+ * Quién está activo en cada almacén: {almacen: [números de usuario]}, de los almacenes pedidos. Solo números: ni nombres ni
+ * claves (_sesionLibro_ no lee la columna de la clave). Para «Pedir recuento» (a quién se le puede pedir) y su puerta.
+ */
+function _mandoGenteDe_(almacenes) {
+  var out = {}, L = _sesionLibro_(), pedidos = {};
+  (almacenes || []).forEach(function (a) { var k = String(a == null ? '' : a).trim(); if (k && k !== 'null') { pedidos[k] = 1; out[k] = []; } });
+  if (!L || !Object.keys(pedidos).length) return out;
+  for (var i = 1; i < L.data.length; i++) {
+    var id = _mandoId_(L.data[i][0]);
+    if (!id || !_accesoActivo_(L.data[i][5])) continue;
+    _accesoUsuario_(L, i, '').almacenes.forEach(function (a) { if (pedidos[a] && out[a].indexOf(id) < 0) out[a].push(id); });
+  }
+  return out;
 }
 
 /**
@@ -1717,6 +1796,8 @@ function mandoAccion(token, d) {
   for (var i = 0; i < casos.length && !c; i++) if (casos[i].id === v.caso) c = casos[i];
   if (!c) return { ok: false, error: 'Ese caso ya no está en la última revisión: puede que ya se haya cerrado.' };
   if (!admin && nivel !== 6 && _mandoEdificios_(s.almacenes).indexOf(c.edificio) < 0) return { ok: false, error: 'Ese caso no es de tus almacenes.' };
+  var no = _mandoPuertaNo_(s, c, v);
+  if (no) return { ok: false, error: no };
   var ahora = _accesoAhora_(), fecha = Utilities.formatDate(new Date(ahora), SCRIPT_TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
   var r = _conCandado_(function () {
     var h = _mandoBuzonHoja_(), id = String(ahora) + '-' + h.getLastRow();      // dentro del candado: dos acciones nunca tienen el mismo
