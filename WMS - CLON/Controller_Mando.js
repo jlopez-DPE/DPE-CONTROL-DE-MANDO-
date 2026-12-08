@@ -100,12 +100,16 @@ var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'Almace
   'M2Estado', 'M2Texto',             // M2, bloque 2: en qué paso va el caso, como lo contestó el cierre (vacías mientras siga «abierto»). Después del código: la 146 lee 26
   // M2, pieza 4.2 (08/12/2026): dónde está en la escalera, quién lo tiene y hasta cuándo, y quién puede qué ({usuario:
   // [acciones]}, como lo publica el cierre) y quién contó. Al final: la 149 lee 28. Sin montos.
-  'M2Paso', 'M2Nivel', 'M2Tiene', 'M2Vence', 'M2Marcado', 'M2Vencio', 'M2Puede', 'M2Contaron'];
+  'M2Paso', 'M2Nivel', 'M2Tiene', 'M2Vence', 'M2Marcado', 'M2Vencio', 'M2Puede', 'M2Contaron',
+  // M2, pieza 4.4 (08/12/2026): si el ajuste lleva segunda firma (no · tope · conto), como lo publica el cierre en los
+  // casos de ajuste. Al final: la 150 lee 36. Sin montos.
+  'M2Segunda'];
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
 // lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
-var MANDO_CACHE_SAL = 'p8';        // p8 (08/12/2026, M2 pieza 4.3: el almacén de cada caso en la guía; p7, pieza 4.2: el dueño, el paso y quién puede qué)
+var MANDO_CACHE_SAL = 'p9';        // p9 (08/12/2026, M2 pieza 4.4: el seguimiento y la segunda firma en la guía)
+// p8 (08/12/2026, M2 pieza 4.3: el almacén de cada caso en la guía; p7, pieza 4.2: el dueño, el paso y quién puede qué)
 // p6 (04/12/2026, la 146: los ajustes en la guía); p5: las cuatro portadas con el molde de la guía (mandoGuia) también se guardan aquí, en trozos
 // p4 (03/12/2026): arriba, solo el día a día; el rezago de la Sucursal también lleva su dinero
 var MANDO_CACHE_SEG = 21600;
@@ -249,7 +253,7 @@ function _mandoFilaDeCaso_(c) {
     c.con_responsable === true, _mandoT_(c.dueno), _mandoT_(c.seguimiento), _mandoT_(String(c.codigo || '').substring(0, 16)),
     _mandoT_(c.m2_estado), _mandoT_(c.m2_texto),
     _mandoT_(c.m2_paso), _mandoN_(c.m2_nivel), _mandoT_(c.m2_tiene), _mandoT_(c.m2_vence), c.m2_marcado === true, c.m2_vencio === true,
-    _mandoT_(_mandoPuedeTexto_(c.m2_puede)), _mandoT_(_mandoGenteLimpia_(c.m2_contaron).join(','))];
+    _mandoT_(_mandoPuedeTexto_(c.m2_puede)), _mandoT_(_mandoGenteLimpia_(c.m2_contaron).join(',')), _mandoSegundaLimpia_(c.m2_segunda)];
 }
 
 function _mandoCasoDeFila_(r) {
@@ -260,7 +264,23 @@ function _mandoCasoDeFila_(r) {
     con_responsable: _mandoSi_(r[22]), dueno: _mandoTxt_(r[23]), seguimiento: _mandoTxt_(r[24]), codigo: _mandoTxt_(r[25]),
     m2_estado: _mandoTxt_(r[26]), m2_texto: _mandoTxt_(r[27]),
     m2_paso: _mandoTxt_(r[28]), m2_nivel: _mandoNum_(r[29]) || 0, m2_tiene: _mandoTxt_(r[30]), m2_vence: _mandoTxt_(r[31]), m2_marcado: _mandoSi_(r[32]),
-    m2_vencio: _mandoSi_(r[33]), m2_puede: _mandoPuedeDe_(r[34]), m2_contaron: _mandoGenteLimpia_(_mandoTxt_(r[35]).split(',')) };
+    m2_vencio: _mandoSi_(r[33]), m2_puede: _mandoPuedeDe_(r[34]), m2_contaron: _mandoGenteLimpia_(_mandoTxt_(r[35]).split(',')),
+    m2_segunda: _mandoSegundaLimpia_(r[36]) };
+}
+
+/**
+ * M2, pieza 4.4: si el ajuste lleva segunda firma, como lo publica el cierre (m2.necesita_segunda_firma): «no», «tope» (pasa
+ * del tope del almacén) o «conto» (el Encargado de Almacén contó la línea). Cualquier otra cosa, vacío: la pantalla no adivina.
+ * Al nivel 3 le llega solo «si» o «no» (_mandoSegundaSinPorque_): el tope es dinero.
+ */
+var MANDO_SEGUNDA = ['no', 'tope', 'conto'];
+function _mandoSegundaLimpia_(v) {
+  var s = _mandoTxt_(v).toLowerCase();
+  return MANDO_SEGUNDA.indexOf(s) >= 0 ? s : '';
+}
+function _mandoSegundaSinPorque_(g) {
+  ((g && Array.isArray(g.casos)) ? g.casos : []).forEach(function (c) { if (c.m2_segunda === 'tope' || c.m2_segunda === 'conto') c.m2_segunda = 'si'; });
+  return g;
 }
 
 // M2, pieza 4.2 (08/12/2026): quién puede qué, como lo publica el cierre (cierre_semanal/m2.py, puede): {usuario: [acciones]}.
@@ -921,7 +941,9 @@ var MANDO_GUIA_CAMPOS = ['id', 'codigo', 'regla', 'tipo', 'que', 'edificio', 'al
   'plazo', 'vence_en', 'vencido', 'rezago', 'critico', 'naturaleza', 'en_espera_de', 'nivel_actual',
   // M2, pieza 4.2 (08/12/2026): el dueño y el paso de cada caso, para todos. m2_puede y m2_contaron se guardan con la guía
   // armada pero NUNCA salen así: mandoGuia los cambia por lo de quien abre (_mandoGuiaDePersona_).
-  'dueno', 'm2_estado', 'm2_texto', 'm2_paso', 'm2_nivel', 'm2_tiene', 'm2_vence', 'm2_marcado', 'm2_vencio', 'm2_puede', 'm2_contaron'];
+  'dueno', 'm2_estado', 'm2_texto', 'm2_paso', 'm2_nivel', 'm2_tiene', 'm2_vence', 'm2_marcado', 'm2_vencio', 'm2_puede', 'm2_contaron',
+  // M2, pieza 4.4 (08/12/2026): quién da seguimiento (el grupo del Coordinador) y si el ajuste lleva segunda firma.
+  'seguimiento', 'm2_segunda'];
 var MANDO_GUIA_PORTADAS = ['encargado', 'coordinador', 'sucursal', 'directiva'];
 var MANDO_TROZO_CACHE = 90000;    // la caché guarda hasta 100 KB por llave: lo grande va en trozos
 
@@ -1036,7 +1058,7 @@ function _mandoGuiaDe_(estado, portada, edificios, D, extra) {
   // Copia ANTES de quitar el dinero: lo armado comparte objetos con D y con los extras, y _mandoCalentar_ arma la del
   // nivel 3 antes que la del Coordinador con los mismos (03/12/2026: sin la copia, la del 4 salía sin la merma en RD$).
   var g = JSON.parse(JSON.stringify(_mandoGuiaArmar_(D, portada, edificios, extra || _mandoLeerExtra_())));
-  if (!(MANDO_NIVEL_DE[portada] >= 4)) _mandoSinDinero_(g);
+  if (!(MANDO_NIVEL_DE[portada] >= 4)) _mandoSegundaSinPorque_(_mandoSinDinero_(g));
   try { _mandoCacheGuardar_(cache, clave, JSON.stringify(g)); } catch (err2) { /* sin caché sigue funcionando: solo tarda más */ }
   return { guia: g, ya_armada: false };
 }

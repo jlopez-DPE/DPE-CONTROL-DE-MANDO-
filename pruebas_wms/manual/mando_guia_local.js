@@ -213,7 +213,8 @@ const MIRAR = `(function () {
         // La 146 (04/12/2026): los ajustes cerrados sin firma, solo para mirar, con el título y las palabras de la dirección.
         const conAjustes = !!(datos.ajustes && Array.isArray(datos.ajustes.filas));
         prueba(p.clave + ': ' + (conAjustes ? '«Ajustes cerrados sin firma · últimos 30 días», con «Señales para revisar», sin botones que escriban' : 'dice que los ajustes no llegaron en esta revisión'),
-          /Ajustes cerrados sin firma · últimos 30 días/.test(m.texto) && /Así se aprobarían con las reglas nuevas\. Aprobar y recontar llegan con M2\./.test(m.texto) && !/Ajustes por aprobar/.test(m.texto) &&
+          /Ajustes cerrados sin firma · últimos 30 días/.test(m.texto) && /Historia de lo cerrado: así se aprobarían con las reglas nuevas\. Lo que espera tu visto bueno o tu firma se aprueba en un solo lugar, tu bandeja\./.test(m.texto) &&
+          m.botones.indexOf('Ir a tu bandeja →') >= 0 && !/Ajustes por aprobar/.test(m.texto) &&
           (conAjustes ? /Señales para revisar/.test(m.texto) : /No llegaron en esta revisión/.test(m.texto)) && !m.botones.some((b) => ESCRIBE.test(b)), m.botones.filter((b) => ESCRIBE.test(b)).join(','));
         if (conAjustes && p.portada === 'sucursal') {
           const ed = p.almacenes.split(',')[0];
@@ -374,6 +375,137 @@ const MIRAR = `(function () {
         m = await ventana();
         prueba('4.3: la Directiva solo mira: ningún botón, aunque el servidor le dé uno', /La Directiva solo mira\./.test(m.ventanaTexto) && !/Qué puedes hacer/.test(m.ventanaTexto) && m.botones.indexOf('Investigar') < 0, m.ventanaTexto.substring(0, 120));
       }
+    }
+
+    console.log('== Las bandejas por próxima acción (M2, pieza 4.4)');
+    // El archivo de verdad, con posiciones de mentira en la escalera para las personas de prueba (30 Encargado del 203,
+    // 40 Coordinador, 50 Sucursal del 202, 60 Directiva). A los demás casos no les toca nada a ninguna de ellas.
+    const d44 = JSON.parse(texto), rev44 = String(datos.revision.hora).substring(0, 10), R3 = ['recontar', 'justificar', 'ajustar'];
+    const habiles = (dia, n) => { const d = new Date(dia + 'T12:00'); let k = 0; while (k < Math.abs(n)) { d.setDate(d.getDate() + Math.sign(n)); if (d.getDay() % 6) k++; } return d.toISOString().substring(0, 10); };
+    const HOY = rev44 + ' 23:00', MANANA = habiles(rev44, 1) + ' 09:00', LUEGO = habiles(rev44, 5) + ' 09:00', AYER = habiles(rev44, -1) + ' 09:00';
+    const nuestros = ['30', '40', '41', '50', '60'];
+    d44.casos.forEach((c) => {
+      c.m2_puede = {};
+      ['dueno', 'seguimiento', 'm2_tiene'].forEach((k) => { if (nuestros.indexOf(String(c[k] || '')) >= 0) c[k] = '2'; });
+    });
+    const del = (ed) => d44.casos.filter((c) => c.edificio === ed && !c.en_espera_de && !c.rezago);
+    const a = del('203'), b = del('202').filter((c) => c.monto).concat(del('202').filter((c) => !c.monto));
+    const pon = (c, o) => Object.assign(c, { m2_estado: '', m2_texto: '', m2_nivel: 3, m2_marcado: false, m2_vencio: false, m2_contaron: [], m2_segunda: '' }, o);
+    if (a.length < 6 || b.length < 6) prueba('4.4: hay 6 casos del día a día en el 203 y 6 en el 202 para probar', false, a.length + ' y ' + b.length);
+    else {
+      pon(a[0], { dueno: '30', m2_estado: 'ajuste_visto_bueno', m2_texto: 'Ajuste: espera el visto bueno', m2_paso: 'visto_bueno', m2_tiene: '30', m2_vence: MANANA, m2_puede: { 30: ['visto_bueno', 'devolver'] }, m2_segunda: 'tope' });
+      pon(a[1], { dueno: '30', m2_estado: 'ajuste_visto_bueno', m2_texto: 'Ajuste: espera el visto bueno', m2_paso: 'visto_bueno', m2_tiene: '30', m2_vence: LUEGO, m2_puede: { 30: ['visto_bueno', 'devolver'] }, m2_segunda: 'no' });
+      pon(a[2], { dueno: '30', m2_paso: 'dueno', m2_tiene: '30', m2_vence: HOY, m2_puede: { 30: R3 } });
+      pon(a[3], { dueno: '30', m2_paso: 'dueno', m2_tiene: '30', m2_vence: MANANA, m2_puede: { 30: R3 } });
+      pon(a[4], { dueno: '30', m2_paso: 'nivel', m2_nivel: 4, m2_tiene: '40', m2_vence: LUEGO, m2_puede: { 40: R3.concat(['investigar', 'devolver_plazo']) } });
+      pon(a[5], { dueno: '30', m2_estado: 'justificacion', m2_texto: 'Justificación por aprobar', m2_paso: 'aprobar', m2_tiene: '40', m2_vence: MANANA, m2_puede: { 40: ['aprobar', 'devolver'] } });
+      pon(b[0], { dueno: '2021', m2_estado: 'ajuste_segunda_firma', m2_texto: 'Ajuste: espera la segunda firma', m2_paso: 'firma', m2_tiene: '50', m2_vence: HOY, m2_puede: { 50: ['firmar', 'devolver'] }, m2_segunda: 'conto' });
+      pon(b[1], { dueno: '2021', m2_paso: 'nivel', m2_nivel: 5, m2_tiene: '50', m2_vence: LUEGO, m2_puede: { 50: R3.concat(['tomar', 'devolver_plazo']) } });
+      pon(b[2], { dueno: '2021', m2_estado: 'ajuste_segunda_firma', m2_texto: 'Ajuste: espera la segunda firma', m2_paso: 'firma', m2_tiene: '41', m2_vencio: true, m2_vence: MANANA, m2_puede: { 41: ['firmar', 'devolver'] }, m2_segunda: 'tope' });
+      pon(b[3], { dueno: '2021', m2_estado: 'ajuste_firmado', m2_texto: 'Ajuste firmado: falta registrarlo en el SIC', m2_paso: 'registrar', m2_tiene: '40', m2_vence: LUEGO, m2_puede: { 40: ['ajustado_sic'] }, m2_segunda: 'no' });
+      pon(b[4], { dueno: '2021', seguimiento: '40', m2_paso: 'dueno', m2_tiene: '2021', m2_vence: LUEGO, m2_puede: { 2021: R3 } });
+      pon(b[5], { dueno: '2021', m2_paso: 'nivel', m2_nivel: 5, m2_tiene: '50', m2_marcado: true, m2_vence: AYER, m2_puede: { 50: ['devolver_plazo'] } });
+      const s44 = servidor(JSON.stringify(d44), datos.revision.hora_ms + 12 * MIN);
+      prueba('4.4: el cargador lo carga', s44.carga.ok === true, s44.carga.texto);
+      // Una justificación que el cierre (de mentira) no dejó entrar hace un rato: ese caso va a «En comprobación».
+      const rj4 = s44.pedir('mandoAccion', 't30', { caso: a[3].id, accion: 'justificar', datos: { causa: 'Avería, merma o vencido' } });
+      prueba('4.4: la puerta de verdad deja pasar la justificación del 30', !!rj4 && rj4.ok === true, JSON.stringify(rj4));
+      const hb4 = s44.gas.hojas.get('WMS_Mando_Buzon'), fi = hb4.v.findIndex((f) => rj4 && f.indexOf(rj4.id) >= 0);
+      const p2 = (x) => String(x).padStart(2, '0'), ya = new Date();
+      if (fi > 0) { hb4.v[fi][6] = 'rechazada'; hb4.v[fi][7] = 'El caso ya no está en ese paso.'; hb4.v[fi][8] = ya.getFullYear() + '-' + p2(ya.getMonth() + 1) + '-' + p2(ya.getDate()) + ' ' + p2(ya.getHours()) + ':' + p2(ya.getMinutes()); }
+      const LEER = '(function () { return Array.prototype.map.call(document.querySelectorAll("#mando-cuerpo [data-grupo]"), function (s) { var h = s.querySelector("h3");' +
+        ' return { id: s.getAttribute("data-grupo"), titulo: h ? h.innerText : "", filas: s.querySelectorAll("[data-gm=gcaso]").length, cuenta: (s.querySelector(".cuenta") || {}).className || "",' +
+        ' texto: s.innerText, cols: Array.prototype.map.call(s.querySelectorAll("th"), function (t) { return t.innerText; }) }; }); })()';
+      const grupos = async () => { const l = await edge.evaluar(LEER), o = {}; l.forEach((x) => { o[x.id] = x; }); o.ids = l.map((x) => x.id).join(','); return o; };
+      const v4 = async () => { await espera(250); return mirar(); };
+      const [p3, p4, p5, p6] = [PERSONAS[1], PERSONAS[2], PERSONAS[3], PERSONAS[4]];
+
+      // Nivel 3: el Encargado del 203.
+      desde = edge.consola.length;
+      m = await abrir('n3_bandejas', paginaDe(s44, p3, { tapar }), 1440, 900);
+      let G = await grupos();
+      prueba('4.4: el nivel 3 ve sus grupos en orden: visto bueno, por resolver, salieron de sus manos, en comprobación', G.ids === 'vb,res,fuera,comp', G.ids);
+      const iPor = m.texto.indexOf('Lo que espera por ti'), iBan = m.texto.indexOf('Tu bandeja');
+      prueba('4.4: «Lo que espera por ti» va arriba de la bandeja de hoy, debajo del semáforo', iPor > m.texto.indexOf('Semáforo') && iPor < iBan, iPor + ' / ' + iBan);
+      prueba('4.4: «Esperan tu visto bueno» dice si lleva segunda firma, sin el porqué ni el tope', !!G.vb && G.vb.filas === 2 && /Lleva segunda firma/.test(G.vb.texto) &&
+        /Tu visto bueno basta/.test(G.vb.texto) && !/tope|contó/i.test(G.vb.texto), G.vb && G.vb.texto.substring(0, 300));
+      prueba('4.4: «Por resolver» trae su caso que vence hoy, con el contador en rojo', !!G.res && G.res.filas === 1 && /rojo/.test(G.res.cuenta) && /Vence hoy/.test(G.res.texto), G.res && [G.res.filas, G.res.cuenta].join(' '));
+      prueba('4.4: «Salieron de tus manos» dice quién lo tiene, solo para mirar', !!G.fuera && G.fuera.filas === 2 && /Solo mirar/.test(G.fuera.titulo) &&
+        /Subió al usuario 40/.test(G.fuera.texto) && /La aprueba el usuario 40/.test(G.fuera.texto), G.fuera && G.fuera.texto.substring(0, 300));
+      prueba('4.4: lo que no entró está en «En comprobación» y salió de «Por resolver»', !!G.comp && G.comp.filas === 1 && /No entró/.test(G.comp.texto) && /Justificar/.test(G.comp.texto), G.comp && G.comp.texto.substring(0, 200));
+      prueba('4.4: la página del nivel 3 con sus grupos, sin un RD$ ni columna de monto', !DINERO.test(m.texto) && Object.keys(G).every((k) => k === 'ids' || G[k].cols.indexOf('Monto') < 0));
+      // El visto bueno, desde su grupo: la confirmación dice que lleva segunda firma; al mandar, el caso pasa a «En comprobación».
+      await clic('#mando-cuerpo [data-grupo="vb"] [data-gm="gcaso"]');
+      m = await v4();
+      prueba('4.4: tocar un caso del grupo abre su ventana con sus botones', m.ventana && m.botones.indexOf('Dar el visto bueno') >= 0 && m.botones.indexOf('Devolver') >= 0, m.botones.join(','));
+      await clic('#gm-velo [data-gm="acc"][data-k="visto_bueno"]');
+      m = await v4();
+      prueba('4.4: la confirmación del visto bueno dice que lleva segunda firma', /¿Dar el visto bueno\? Lleva segunda firma: pasa al Encargado de Sucursal\./.test(m.ventanaTexto), m.ventanaTexto.substring(0, 300));
+      await clic('#gm-velo [data-gm="paso"][data-k="mandar"]');
+      await v4();
+      await clic('#gm-velo .cerrar');
+      await espera(300);
+      G = await grupos();
+      prueba('4.4: al cerrar la ventana, lo mandado pasa a «En comprobación» con «Enviado»', !!G.vb && G.vb.filas === 1 && !!G.comp && G.comp.filas === 2 && /Enviado/.test(G.comp.texto) && /Dar el visto bueno/.test(G.comp.texto),
+        JSON.stringify([G.vb && G.vb.filas, G.comp && G.comp.filas]));
+      await foto('m2_44_n3', 1440);
+      await clic('#mando-cuerpo [data-gm="filtro"][data-k="tetoca"]');
+      await espera(250);
+      const filasBandeja = await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]").length');
+      prueba('4.4: el filtro «Te toca» de la bandeja deja solo los casos con algo tuyo', filasBandeja === 4, String(filasBandeja));
+      await clic('#mando-cuerpo [data-gm="tab"][data-k="recepcion"]');
+      await espera(300);
+      m = await mirar();
+      prueba('4.4: «Recepción y conteos» queda como historia, con un enlace a la bandeja', /Historia de lo cerrado/.test(m.texto) && m.botones.indexOf('Ir a tu bandeja →') >= 0);
+      await clic('#mando-cuerpo .linea [data-gm="tab"][data-k="portada"]');
+      await espera(300);
+      m = await mirar();
+      prueba('4.4: y el enlace vuelve a la bandeja', /Lo que espera por ti/.test(m.texto));
+      prueba('4.4: la consola de la página del nivel 3, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+      m = await abrir('n3_bandejas_390', paginaDe(s44, p3, { tapar }), 390, 844, true);
+      prueba('4.4 a 390 px: los grupos no se desplazan de lado', m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
+      await foto('m2_44_n3_390', 390, true);
+
+      // Nivel 4: el Coordinador.
+      desde = edge.consola.length;
+      m = await abrir('n4_bandejas', paginaDe(s44, p4, { tapar }), 1440, 900);
+      G = await grupos();
+      prueba('4.4: el Coordinador ve, en orden, lo que le subió, el registro en el SIC, lo que aprueba y, para mirar, las firmas vencidas y su seguimiento', G.ids === 'sub,sic,apr,fv,seg', G.ids);
+      prueba('4.4: cada grupo del Coordinador dice por qué le llegó', !!G.sub && /Venció con el usuario 30/.test(G.sub.texto) && !!G.apr && /La mandó el usuario 30/.test(G.apr.texto) &&
+        !!G.fv && /Solo mirar/.test(G.fv.titulo) && /La tiene el usuario 41/.test(G.fv.texto) && !!G.seg && /Lo tiene el usuario 2021/.test(G.seg.texto));
+      prueba('4.4: el Coordinador ve los montos en sus grupos', !!G.sic && G.sic.cols.indexOf('Monto') >= 0);
+      await foto('m2_44_n4', 1440);
+      prueba('4.4: la consola de la página del Coordinador, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+
+      // Nivel 5: la Sucursal del 202.
+      desde = edge.consola.length;
+      m = await abrir('n5_bandejas', paginaDe(s44, p5, { tapar }), 1440, 900);
+      G = await grupos();
+      prueba('4.4: la Sucursal ve primero lo que espera su firma y después lo que le subió', G.ids === 'fir,sub', G.ids);
+      prueba('4.4: «Esperan tu firma» dice por qué le llegó, con su monto', !!G.fir && G.fir.filas === 1 && /El Enc\. de Almacén contó la línea/.test(G.fir.texto) && DINERO.test(G.fir.texto), G.fir && G.fir.texto.substring(0, 300));
+      prueba('4.4: «Subieron por vencidos» trae también el marcado', !!G.sub && G.sub.filas === 2 && /Venció con el Coordinador/.test(G.sub.texto));
+      await clic('#mando-cuerpo [data-gm="filtro"][data-k="firma"]');
+      await espera(250);
+      m = await mirar();
+      const filasFirma = await edge.evaluar('document.querySelectorAll("#mando-cuerpo [data-gm=caso]").length');
+      prueba('4.4: el filtro «Tu firma» deja solo la firma que de verdad le espera', filasFirma === 1 && /1 piden tu firma/.test(m.texto), String(filasFirma));
+      await foto('m2_44_n5', 1440);
+      prueba('4.4: la consola de la página de la Sucursal, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
+
+      // La Directiva: la escalera y lo marcado, solo para mirar.
+      desde = edge.consola.length;
+      m = await abrir('n6_bandejas', paginaDe(s44, p6, { tapar }), 1440, 900);
+      G = await grupos();
+      prueba('4.4: la Directiva ve la escalera y lo que se venció arriba; nada «espera por ti»', G.ids === 'escalera,marc' && !/Lo que espera por ti/.test(m.texto), G.ids);
+      prueba('4.4: lo marcado dice quién lo tiene', !!G.marc && G.marc.filas === 1 && /Lo tiene el usuario 50/.test(G.marc.texto) && /Solo mirar/.test(G.marc.titulo));
+      prueba('4.4: la escalera cuenta los marcados', !!G.escalera && /1\s*marcados para la Directiva/.test(G.escalera.texto), G.escalera && G.escalera.texto.replace(/\s+/g, ' '));
+      prueba('4.4: la decisión de política, solo para mirar: la registra el usuario 1', /Esperan una decisión de política\s*Solo mirar/.test(m.texto) && /la registra el usuario 1 en Repartir/.test(m.texto));
+      await clic('#mando-cuerpo [data-grupo="marc"] [data-gm="gcaso"]');
+      m = await v4();
+      prueba('4.4: la Directiva abre el caso marcado y solo mira', m.ventana && /La Directiva solo mira\./.test(m.ventanaTexto) && !/Qué puedes hacer/.test(m.ventanaTexto));
+      await clic('#gm-velo .cerrar');
+      await foto('m2_44_n6', 1440);
+      prueba('4.4: la consola de la página de la Directiva, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
     }
 
     console.log('== El Admin: Repartir como antes; las otras cuatro, nuevas');

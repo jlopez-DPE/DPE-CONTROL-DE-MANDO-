@@ -290,4 +290,17 @@ el scratchpad de esa sesión): el mismo CSS con el prefijo «#view-mando .gm», 
 #view-mando .gm .cuadro .peq { font-size: 13px; color: var(--gris); font-weight: 400; }
 #view-mando .gm .cuadro .falta { color: var(--rojo-t); font-size: 14px; font-weight: 600; }
 #view-mando .gm .cuadro .confirma { font-size: 15.5px; font-weight: 600; }
+/* M2, pieza 4.4 (08/12/2026): las bandejas por próxima acción y la escalera de la Directiva, como la maqueta */
+#view-mando .gm .caja h3.gt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#view-mando .gm .cuenta { font-family: var(--texto); font-size: 14px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #f1f3f5; color: var(--gris2); }
+#view-mando .gm .cuenta.rojo { background: var(--rojo-f); color: var(--rojo-t); }
+#view-mando .gm .cuenta.ambar { background: var(--ambar-f); color: var(--ambar-t); }
+#view-mando .gm .mirar { font-family: var(--texto); font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #f1f3f5; color: var(--gris2); }
+#view-mando .gm .casos td.c-por { font-size: 14px; color: var(--gris2); }
+#view-mando .gm .escalera { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+#view-mando .gm .escalera div { border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; }
+#view-mando .gm .escalera b { display: block; font-family: var(--titulo); font-size: 26px; font-weight: 600; }
+#view-mando .gm .escalera span { color: var(--gris); font-size: 14px; }
+@media (max-width: 1100px) { #view-mando .gm .escalera { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { #view-mando .gm .escalera { grid-template-columns: repeat(2, minmax(0, 1fr)); } #view-mando .gm .escalera b { font-size: 22px; } }
 </style>

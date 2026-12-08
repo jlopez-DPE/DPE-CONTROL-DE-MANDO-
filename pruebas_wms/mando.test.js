@@ -1216,7 +1216,7 @@ test('«Repartir» enseña a quién le puso el cierre cada caso, y guarda con qu
   assert.strictEqual(w.cargar().nuevo, true);
   const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
   assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23, 28), f.slice(22, 28), f.slice(28)],
-    [['Dueno', 'Seguimiento', 'Codigo', 'M2Estado', 'M2Texto'], [true, '7', '2', '', '', ''], ['', '', '', '', false, false, '', '']],
+    [['Dueno', 'Seguimiento', 'Codigo', 'M2Estado', 'M2Texto'], [true, '7', '2', '', '', ''], ['', '', '', '', false, false, '', '', '']],
     'el dueño y el seguimiento van después de las 23 de siempre, como texto (y después el código corto y lo de M2, vacíos con un archivo del formato 2)');
   const r = w.portada('t1');
   assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 3, duenos: ['30', '7'] }, 'la celda dice quiénes son, por su número');
@@ -1590,7 +1590,7 @@ const porId = (r) => Object.fromEntries(r.guia.casos.map((c) => [c.id, c]));
 test('4.2: la carga guarda dónde está cada caso y quién puede qué, limpio y al final de WMS_Alertas; una hoja de antes se sigue leyendo', () => {
   const w = wms42();
   const cab = Array.from(w.gas.hojas.get('WMS_Alertas').v[0]);
-  assert.deepStrictEqual(cab.slice(28), ['M2Paso', 'M2Nivel', 'M2Tiene', 'M2Vence', 'M2Marcado', 'M2Vencio', 'M2Puede', 'M2Contaron'],
+  assert.deepStrictEqual(cab.slice(28, 36), ['M2Paso', 'M2Nivel', 'M2Tiene', 'M2Vence', 'M2Marcado', 'M2Vencio', 'M2Puede', 'M2Contaron'],
     'las columnas nuevas, después de M2Texto: la 149 lee solo las 28 primeras');
   const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
   assert.deepStrictEqual(JSON.parse(f[34]), { 30: R3, 40: ['investigar'], A11: ['firmar'] },
@@ -1732,4 +1732,43 @@ test('4.3: la causa es una de la lista y «Otra» dice cuál; la página recibe 
   assert.deepStrictEqual(w.guia('t50').gente, { 202: ['1', '2', '40', '41', '50'] }, 'la Sucursal, con el caso que le subió del 202');
   assert.ok(!/clave-de-prueba|Encargado del 203|Operario/.test(JSON.stringify(e)), 'solo números: ni nombres ni claves');
   sinDinero(e, 'la guía del nivel 3 con las causas y la gente');
+});
+
+// ── M2, pieza 4.4 (08/12/2026): las bandejas por próxima acción ─────────────────────────────────────────────────────────
+// La página arma los grupos con lo que publica el cierre; del servidor solo hacen falta dos datos más por caso: quién da
+// seguimiento y si el ajuste lleva segunda firma (m2_segunda: no · tope · conto). Al nivel 3 le llega «si» o «no».
+const CASOS_44 = CASOS_42.map((c) => Object.assign({}, c,
+  c.id === 'a203-hoy' ? { m2_estado: 'ajuste_visto_bueno', m2_paso: 'visto_bueno', m2_tiene: '30', m2_puede: { 30: ['visto_bueno', 'devolver'] }, m2_segunda: 'tope' } : {},
+  c.id === 'a203-venc' ? { m2_segunda: ' Conto ' } : {},
+  c.id === 'c202-venc' ? { m2_segunda: 'no', seguimiento: '40' } : {},
+  c.id === 'b101-dia' ? { m2_segunda: 'quizas' } : {}));
+
+test('4.4: la carga guarda si el ajuste lleva segunda firma, limpio y al final de WMS_Alertas; una hoja de antes se sigue leyendo', () => {
+  const w = wms42(CASOS_44);
+  const h = w.gas.hojas.get('WMS_Alertas'), cab = Array.from(h.v[0]);
+  assert.deepStrictEqual([cab.length, cab[36]], [37, 'M2Segunda'], 'una columna nueva, al final: la 150 lee 36');
+  const fila = (id) => h.v.find((x) => x[0] === id);
+  assert.deepStrictEqual(['a203-hoy', 'a203-venc', 'c202-venc', 'b101-dia'].map((id) => fila(id)[36]), ['tope', 'conto', 'no', ''],
+    'solo no, tope o conto; lo demás queda vacío');
+  const leidos = Object.fromEntries(Array.from(w.gas.ctx._mandoLeerCasos_()).map((c) => [c.id, c.m2_segunda]));
+  assert.deepStrictEqual([leidos['a203-hoy'], leidos['a203-venc'], leidos['c202-venc'], leidos['b101-dia']], ['tope', 'conto', 'no', '']);
+  h.v.forEach((r) => { r.length = 36; });
+  h.maxCols = 36;
+  assert.ok(Array.from(w.gas.ctx._mandoLeerCasos_()).every((c) => c.m2_segunda === ''), 'la hoja que dejó la 149: sin el dato, vacío');
+});
+
+test('4.4: al nivel 3 le llega solo si lleva segunda firma; a los niveles 4 y 5, por qué; el seguimiento, a todos; igual desde la caché', () => {
+  const w = wms42(CASOS_44);
+  for (let vez = 0; vez < 2; vez++) {
+    const e = porId(w.guia('t30'));
+    assert.deepStrictEqual([e['a203-hoy'].m2_segunda, e['a203-venc'].m2_segunda], ['si', 'si'], 'el Encargado: «lleva segunda firma», sin el porqué (el tope es dinero)');
+    assert.ok(Object.values(e).every((c) => ['', 'si', 'no'].indexOf(c.m2_segunda) >= 0), 'al nivel 3 nunca le llega «tope» ni «conto»');
+    assert.deepStrictEqual(e['a203-hoy'].puede, ['visto_bueno', 'devolver'], 'y su visto bueno, como lo publicó el cierre');
+    sinDinero(w.guia('t30'), 'la guía del nivel 3 con la segunda firma');
+    const k = porId(w.guia('t40'));
+    assert.deepStrictEqual([k['a203-hoy'].m2_segunda, k['a203-venc'].m2_segunda, k['c202-venc'].m2_segunda, k['b101-dia'].m2_segunda], ['tope', 'conto', 'no', ''],
+      'el Coordinador ve por qué (' + (vez ? 'de la caché' : 'recién armada') + ')');
+    assert.strictEqual(k['c202-venc'].seguimiento, '40', 'y quién da seguimiento: el grupo «Seguimiento de Logística y Facturación»');
+    assert.strictEqual(porId(w.guia('t50'))['c202-venc'].m2_segunda, 'no', 'la Sucursal también');
+  }
 });

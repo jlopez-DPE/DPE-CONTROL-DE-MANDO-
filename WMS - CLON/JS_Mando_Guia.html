@@ -8,7 +8,8 @@ calcadas. Aquí solo se pinta lo que manda mandoGuia: el servidor
 decide qué portada, de qué almacenes y si lleva montos.
 Lo que todavía no funciona no se dibuja como botón apagado: una
 línea dice en qué etapa llega. Desde M2, pieza 4.3 (08/12/2026),
-la ventana del caso trae los botones de quien entró.
+la ventana del caso trae los botones de quien entró; desde la
+pieza 4.4, arriba de la bandeja de hoy va «Lo que espera por ti».
 Admin · Repartir sigue en JS_Mando (sin cambios).
 =========================================================== */
 const GuiaMando = (function () {
@@ -83,7 +84,7 @@ R09: 'Existencia', R10: 'Ajuste', R11: 'Préstamo', R12: 'Conteo', R13: 'Existen
 function origen(c) { return ORIGEN[c.regla] || 'Otro'; }
 function detalle(c) { return [esc(c.que), esc(c.ref), prod(c.producto)].filter(Boolean).join(' · '); }
 function montoCaso(c) { if (!c.monto) return '—'; return (c.naturaleza === 'perdida' ? '−' : '') + rd(c.monto); }
-function pideFirma(c) { return (c.monto || 0) > 5000; }
+function pideFirma(c) { return c.m2_paso === 'firma' && Array.isArray(c.puede) && c.puede.indexOf('firmar') >= 0; }   /* 4.4: la firma que de verdad le espera */
 
 /* ───────── Los indicadores ─────────
 Atención: cerca de la meta sin cumplirla (márgenes: dirección, 03/12, respuesta 4: 95 / 80 / 30 / −1.0).
@@ -166,7 +167,7 @@ return '<button type="button" class="ind ' + e + '" data-gm="ind" data-k="' + k 
 
 /* ───────── La bandeja ───────── */
 const FILTROS = [['todos', 'Todos'], ['vencidos', 'Vencidos'], ['porvencer', 'Por vencer'], ['sensibles', 'Artículos sensibles']];
-function filtrar(l, f) { return l.filter((c) => f === 'vencidos' ? c.vencido : f === 'porvencer' ? porVencer(c) : f === 'sensibles' ? sensible(c) : f === 'firma' ? pideFirma(c) : true); }
+function filtrar(l, f) { return l.filter((c) => f === 'vencidos' ? c.vencido : f === 'porvencer' ? porVencer(c) : f === 'sensibles' ? sensible(c) : f === 'firma' ? pideFirma(c) : f === 'tetoca' ? (Array.isArray(c.puede) && c.puede.length > 0) : true); }
 const COLS = [['cod', 'Caso', 11], ['ori', 'Origen', 11], ['suc', 'Suc.', 6], ['det', 'Detalle', 28], ['mon', 'Monto', 11], ['res', 'Responsable', 10], ['ven', 'Vence', 8], ['est', 'Estado', 15]];
 function bandeja() {
 const n = N(), base = delDia(), venc = base.filter((c) => c.vencido).length, firma = base.filter(pideFirma).length;
@@ -185,7 +186,7 @@ const orden = n.montos ? 'ordenados por urgencia y monto' : 'ordenados por urgen
 const lin = E.filtro === 'rezago'
 ? n0(lista.length) + ' casos con más de ' + D.rezago_dias + ' días hábiles · ' + orden
 : n0(base.length) + ' casos abiertos del día a día · ' + venc + ' vencidos' + (n.n === '5' ? ' · ' + firma + ' piden tu firma' : '') + ' · ' + orden;
-const filtros = FILTROS.concat(n.n === '5' ? [['firma', 'Tu firma']] : []);
+const filtros = FILTROS.concat(['3', '4', '5'].indexOf(n.n) >= 0 ? [['tetoca', 'Te toca']] : []).concat(n.n === '5' ? [['firma', 'Tu firma']] : []);
 const nota = n.montos ? 'Cada caso nace de una regla del cierre, que revisa cada 30 minutos. Si vence, sube al Coordinador de Operaciones; si pasa de RD$5,000, lo firma el Encargado de Sucursal.'
 : 'Cada caso nace de una regla del cierre, que revisa cada 30 minutos. Si vence, sube al Coordinador de Operaciones; los grandes llevan además la firma del Encargado de Sucursal.';
 return '<section class="caja"><div class="cab"><div><h3>' + (E.filtro === 'rezago' ? 'El rezago' : (n.n === '3' ? 'Tu bandeja' : 'Bandeja de casos')) + '</h3><div class="linea">' + lin + '</div></div>' +
@@ -228,8 +229,8 @@ const x = grupos[k];
 return '<div class="cosa"><div class="q"><b>' + esc(k) + '</b><span>' + x.n + ' casos · Suc. ' + Object.keys(x.ed).join(', ') + ' · falta la política (b o c); la registra el usuario 1</span></div>' +
 '<span class="num" style="font-weight:600;white-space:nowrap">' + rdCorto(x.rd) + '</span></div>';
 }).join('');
-return '<section class="caja"><h3>Esperan tu decisión</h3><div class="linea" style="margin-bottom:12px">No cuentan en la bandeja ni en el rezago hasta que decidas.</div>' +
-(h || '<p class="vacio">Nada espera por ti.</p>') + '</section>';
+return '<section class="caja"><h3 class="gt">Esperan una decisión de política<span class="mirar">Solo mirar</span></h3><div class="linea" style="margin-bottom:12px">La decisión la registra el usuario 1 en Repartir. No suben ni cuentan en el rezago mientras esperan.</div>' +
+(h || '<p class="vacio">Nada espera una decisión.</p>') + '</section>';
 }
 
 /* ───────── Agenda de hoy ───────── */
@@ -374,7 +375,8 @@ tope + '</section>';
 /* ───────── Ajustes cerrados sin firma (04/12/2026: solo para mirar) ───────── */
 function ajustesTV() {
 const A = D.ajustes, tit = '<h3>Ajustes cerrados sin firma · últimos ' + ((A && A.dias) || 30) + ' días</h3>';
-const sub = '<div class="linea">Así se aprobarían con las reglas nuevas. Aprobar y recontar llegan con M2.</div>';
+const sub = '<div class="linea">Historia de lo cerrado: así se aprobarían con las reglas nuevas. Lo que espera tu visto bueno o tu firma se aprueba en un solo lugar, tu bandeja. ' +
+'<button type="button" class="enlace" data-gm="tab" data-k="portada">Ir a tu bandeja →</button></div>';
 if (!A || !Array.isArray(A.filas)) return '<section class="caja">' + tit + sub + '<p class="vacio" style="margin-top:10px">No llegaron en esta revisión del cierre. Vuelve a mirar en 30 minutos.</p></section>';
 const l = A.filas.filter((f) => N().fija ? f.edificio === R.edificio : (E.suc === 'todos' || f.edificio === E.suc)), m = N().montos;
 const ver = E.aj ? l : l.slice(0, 8), nom = (f) => prod(f.nombre) || esc(f.art);
@@ -458,7 +460,8 @@ causa_encontrada: { boton: 'Causa encontrada', pide: 'causa', conf: (c, d) => '�
 perdida_confirmada: { boton: 'Pérdida confirmada', conf: () => '¿Pérdida confirmada? Pasa al visto bueno como ajuste.' },
 aprobar: { boton: 'Aprobar la justificación', conf: (c) => '¿Aprobar la justificación de ' + codigo(c) + '? El caso se cierra como justificado.' },
 devolver: { boton: 'Devolver', pide: 'motivo', conf: () => '¿Devolver? El caso vuelve a su dueño con tu motivo.' },
-visto_bueno: { boton: 'Dar el visto bueno', conf: () => '¿Dar el visto bueno? Si lleva segunda firma, pasa al Encargado de Sucursal; si no, queda listo para el SIC.' },
+visto_bueno: { boton: 'Dar el visto bueno', conf: (c) => c.m2_segunda === 'no' ? '¿Dar el visto bueno? Tu visto bueno basta: queda listo para el SIC.'
+: (llevaSegunda(c) ? '¿Dar el visto bueno? Lleva segunda firma: pasa al Encargado de Sucursal.' : '¿Dar el visto bueno? Si lleva segunda firma, pasa al Encargado de Sucursal; si no, queda listo para el SIC.') },
 firmar: { boton: 'Firmar el ajuste', conf: (c) => '¿Firmar el ajuste de ' + codigo(c) + (N().montos && c.monto ? ' por ' + montoCaso(c) : '') + '?' },
 ajustado_sic: { boton: 'Ajustado en el SIC', pide: 'documento', conf: (c, d) => '¿El documento ' + esc(d.documento) + ' es el ajuste de ' + codigo(c) + '? El cierre lo comprueba en el SIC.' },
 tomar: { boton: 'Tomarlo', conf: (c) => '¿Tomar ' + codigo(c) + '? Te quedas como su dueño.' },
@@ -488,7 +491,7 @@ function ultimaMia(c) {
 const s = SESION[c.id], m = (Array.isArray(R.mias) ? R.mias : []).filter((x) => x.caso === c.id)[0];
 if (s && (!m || s.ms >= fecha(m.fecha).getTime())) return s;
 if (!m) return null;
-return { accion: m.accion, detalle: '', ms: fecha(m.fecha).getTime(), estado: m.estado, motivo: m.motivo, fecha: m.fecha };
+return { accion: m.accion, detalle: '', ms: fecha(m.fecha).getTime(), estado: m.estado, motivo: m.motivo, fecha: m.fecha, decidida: m.decidida };
 }
 function esperando(u) { return !!u && (!u.estado || u.estado === 'pendiente') && Date.now() - u.ms < ESPERA_H * 3600000; }
 function pasos(c) {
@@ -611,9 +614,139 @@ catch (e) { err = String((e && e.message) || e || 'No se pudo mandar.'); }
 x.mandando = false;
 if (r && r.ok) {
 SESION[c.id] = { accion: x.k, detalle: detalleDe(x.k, x.datos), ms: Date.now(), estado: '' };
+CAMBIO = true;
 if (ACCION === x) ACCION = null;
 } else x.falta = err || (r && r.error) || 'No se pudo mandar. Prueba otra vez.';
 if (CASO === c) ventanaCaso(c);
+}
+/* ───────── M2: las bandejas por próxima acción (pieza 4.4, 08/12/2026) ─────────
+Como la maqueta (m2-maqueta/maqueta.html, visto bueno de quien opera el 08/12/2026): arriba de la bandeja de hoy, lo que
+espera a quien entró, en grupos; cada grupo sale solo si tiene casos. Los grupos salen de lo que publica el cierre: el paso
+de la escalera (m2_paso), quién lo tiene (m2_tiene), si el ajuste lleva segunda firma (m2_segunda) y las acciones de esta
+persona (c.puede). La pantalla no decide nada: si el cierre no dice que te toca, no sale como tuyo. Rojo: vence hoy o ya
+venció; ámbar: el día hábil siguiente. Se aprueba en un solo lugar: aquí (dirección, 07/12/2026). */
+let GV = {}, GTODO = {}, CAMBIO = false;
+const DEL_DUENO = ['recontar', 'justificar', 'ajustar'];
+const FUERA = { nivel: 'Subió al', aprobar: 'La aprueba el', visto_bueno: 'Visto bueno del', firma: 'Firma el', registrar: 'Lo registra el', investigar: 'La investiga el' };
+const ORDEN_G = { '3': ['vb', 'res', 'fir', 'sic', 'apr', 'inv', 'fuera', 'comp'], '4': ['sub', 'sic', 'apr', 'inv', 'res', 'vb', 'fir', 'fv', 'seg', 'comp'],
+'5': ['fir', 'sub', 'res', 'vb', 'sic', 'apr', 'inv', 'comp'] };
+function puedeHacer(c, k) { return Array.isArray(c.puede) && c.puede.indexOf(k) >= 0; }
+function esYo(u) { return !!u && String(u).trim().toUpperCase() === yo(); }
+/* Lo mandado que el cierre todavía no confirma, o que no entró hace menos de un día: el caso va a «En comprobación». */
+function mandado(c) {
+const u = ultimaMia(c);
+if (!u) return null;
+if (!u.estado || u.estado === 'pendiente') return u;
+if (u.estado === 'rechazada' && Date.now() - fecha(u.decidida || u.fecha).getTime() < 864e5) return u;
+return null;
+}
+function habilSig(d) { const x = new Date(d); do { x.setDate(x.getDate() + 1); } while (x.getDay() === 0 || x.getDay() === 6); x.setHours(0, 0, 0, 0); return x.getTime(); }
+function dia0(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); }
+function urg(c) {
+const v = fecha(c.m2_vence), rev = fecha(D.revision.hora);
+if (!c.m2_vence || isNaN(v)) return 'gris';
+if (v < rev || dia0(v) === dia0(rev)) return 'rojo';
+return dia0(v) === habilSig(rev) ? 'ambar' : 'gris';
+}
+function ordenM2(a, b) { const r = { rojo: 0, ambar: 1, gris: 2 }; return (r[urg(a)] - r[urg(b)]) || String(a.m2_vence || '9').localeCompare(String(b.m2_vence || '9')); }
+function venceM2(c) {
+if (!c.m2_vence) return vence(c);
+const v = fecha(c.m2_vence), u = urg(c);
+if (v < fecha(D.revision.hora)) return 'Venció ' + diaMes(c.m2_vence);
+if (u === 'rojo') return 'Hoy ' + hora12(c.m2_vence);
+if (u === 'ambar') return 'Mañana ' + hora12(c.m2_vence);
+return diaMes(c.m2_vence);
+}
+function pastillaM2(c, m) {
+if (m) return m.estado === 'rechazada' ? '<span class="pas rojo">No entró</span>' : (esperando(m) ? '<span class="pas azul">Enviado</span>' : '<span class="pas ambar">Sin respuesta</span>');
+const u = urg(c);
+if (u === 'rojo') return '<span class="pas rojo">' + (fecha(c.m2_vence) < fecha(D.revision.hora) ? 'Vencido' : 'Vence hoy') + '</span>';
+if (u === 'ambar') return '<span class="pas ambar">Vence mañana</span>';
+return '<span class="pas gris">En plazo</span>';
+}
+/* El Encargado de Almacén solo ve «tu visto bueno basta» o «lleva segunda firma» (encargo, sección 3): el servidor le cambia
+el porqué por «si». Los niveles 4 y 5 ven por qué. Sin el dato del cierre, no se adivina. */
+function llevaSegunda(c) { return ['si', 'tope', 'conto'].indexOf(c.m2_segunda) >= 0; }
+function segundaTxt(c) { return c.m2_segunda === 'no' ? 'Tu visto bueno basta' : (llevaSegunda(c) ? 'Lleva segunda firma' : 'Lo dice el cierre al confirmar'); }
+function porqueFirma(c) { return c.m2_segunda === 'conto' ? 'El Enc. de Almacén contó la línea' : (c.m2_segunda === 'tope' ? 'Pasa del tope de su almacén' : 'Lleva segunda firma'); }
+function grupos() {
+const n = N().n, L = D.casos.filter((c) => E.suc === 'todos' || c.edificio === E.suc), G = {};
+const libre = (c) => !mandado(c), tiene = (c) => esYo(c.m2_tiene);
+const g = (id, titulo, que, f, por, mira) => { const l = L.filter(f); if (l.length) G[id] = { id: id, titulo: titulo, que: que, lista: l.sort(ordenM2), por: por, mira: !!mira }; };
+g('vb', 'Esperan tu visto bueno', 'Dales el visto bueno o devuélvelos al dueño con tu motivo.',
+(c) => libre(c) && c.m2_paso === 'visto_bueno' && puedeHacer(c, 'visto_bueno'), segundaTxt);
+g('fir', 'Esperan tu firma', 'El Encargado de Almacén ya dio su visto bueno. Firma o devuélvelo con tu motivo.',
+(c) => libre(c) && c.m2_paso === 'firma' && puedeHacer(c, 'firmar'), porqueFirma);
+g('sic', 'Esperan tu registro en el SIC', 'Ya tienen sus firmas. Haz el ajuste en el SIC y escribe aquí su número.',
+(c) => libre(c) && c.m2_paso === 'registrar' && puedeHacer(c, 'ajustado_sic'), () => 'Ya tiene sus firmas');
+g('apr', 'Por aprobar', 'Justificaciones de los dueños. Apruébalas o devuélvelas con tu motivo.',
+(c) => libre(c) && c.m2_paso === 'aprobar' && puedeHacer(c, 'aprobar'), (c) => 'La mandó el ' + usuario(c.dueno));
+g('inv', 'Investigaciones', 'Las que pasaste a investigación. Cierra con la causa o con pérdida confirmada.',
+(c) => libre(c) && c.m2_paso === 'investigar' && puedeHacer(c, 'causa_encontrada'), () => 'En investigación');
+g('sub', n === '5' ? 'Subieron por vencidos' : 'Te subieron por vencidos',
+n === '5' ? 'Vencieron también con el Coordinador. Tómalos o devuélvelos con plazo nuevo.' : 'Vencieron con su dueño. Resuélvelos o devuélvelos con plazo nuevo.',
+(c) => libre(c) && c.m2_paso === 'nivel' && tiene(c), (c) => n === '5' ? 'Venció con el Coordinador' : 'Venció con el ' + usuario(c.dueno));
+g('res', n === '3' ? 'Por resolver' : (n === '5' ? 'Los que tomaste' : 'Tus casos como dueño'),
+n === '5' ? 'Ahora eres su dueño: pide un recuento, justifícalo o pide el ajuste.' : 'En plazo: pide un recuento a otra persona, justifícalo o pide el ajuste.',
+(c) => libre(c) && (c.m2_paso === 'dueno' || c.m2_paso === 'tomado') && tiene(c) && c.m2_estado !== 'en_recuento' && DEL_DUENO.some((k) => puedeHacer(c, k)),
+(c) => esc(c.area) || '—');
+g('fuera', 'Salieron de tus manos', 'Los tiene otra persona. Aquí ves quién y hasta cuándo.',
+(c) => libre(c) && esYo(c.dueno) && ((!tiene(c) && !!FUERA[c.m2_paso]) || c.m2_estado === 'en_recuento'),
+(c) => FUERA[c.m2_paso] && !tiene(c) ? FUERA[c.m2_paso] + ' ' + usuario(c.m2_tiene) : 'Recuento pedido', true);
+g('fv', 'Firmas vencidas', 'Pasaron también a su alterno. Tú no firmas: solo miras.',
+(c) => c.m2_paso === 'firma' && c.m2_vencio === true, (c) => 'La tiene el ' + usuario(c.m2_tiene), true);
+g('seg', 'Seguimiento de Logística y Facturación', 'Los lleva su dueño; tú los sigues.',
+(c) => libre(c) && esYo(c.seguimiento) && !tiene(c) && (c.m2_paso === 'dueno' || c.m2_paso === 'nivel'), (c) => 'Lo tiene el ' + usuario(c.m2_tiene), true);
+const comp = L.filter((c) => !!mandado(c));
+if (comp.length) G.comp = { id: 'comp', titulo: 'En comprobación', que: 'Lo que mandaste. El cierre lo confirma en su próxima revisión.', lista: comp.sort(ordenM2),
+por: (c) => esc(botonDe((mandado(c) || {}).accion)), mira: true, comp: true };
+return (ORDEN_G[n] || []).filter((k) => G[k]).map((k) => G[k]);
+}
+function grupoHtml(gr) {
+const n = N(), ver = GTODO[gr.id] ? gr.lista : gr.lista.slice(0, 8);
+GV[gr.id] = ver;
+const cols = [['cod', 'Caso', 11], ['suc', 'Suc.', 6], ['det', 'Detalle', 0], ['mon', 'Monto', 11], ['por', 'Por qué', 20], ['ven', 'Vence', 14], ['est', 'Estado', 15]]
+.filter((x) => !(x[0] === 'mon' && !n.montos) && !(x[0] === 'suc' && n.fija));
+const sobra = 100 - cols.reduce((s, x) => s + x[2], 0);
+const filas = ver.map((c, i) => {
+const m = gr.comp ? mandado(c) : null;
+const celda = { cod: '<td class="c-cod cod">' + codigo(c) + '</td>', suc: '<td class="c-suc">' + suc(c.edificio) + '</td>',
+det: '<td class="c-det" title="' + detalle(c) + '">' + detalle(c) + '</td>', mon: '<td class="c-mon der num">' + montoCaso(c) + '</td>',
+por: '<td class="c-ori c-por">' + gr.por(c) + '</td>', ven: '<td class="c-ven">' + venceM2(c) + '</td>', est: '<td class="c-est">' + pastillaM2(c, m) + '</td>' };
+return '<tr data-gm="gcaso" data-k="' + gr.id + ':' + i + '">' + cols.map((x) => celda[x[0]]).join('') + '</tr>';
+}).join('');
+const hoy = gr.lista.filter((c) => urg(c) === 'rojo').length, man = gr.lista.filter((c) => urg(c) === 'ambar').length;
+const cuenta = '<span class="cuenta' + (!gr.mira && hoy ? ' rojo' : (!gr.mira && man ? ' ambar' : '')) + '">' + n0(gr.lista.length) + '</span>';
+return '<section class="caja" data-grupo="' + gr.id + '"><div class="cab"><div><h3 class="gt">' + gr.titulo + cuenta + (gr.mira && !gr.comp ? '<span class="mirar">Solo mirar</span>' : '') + '</h3>' +
+'<div class="linea">' + gr.que + '</div></div></div>' +
+'<div class="tabla"><table class="casos"><colgroup>' + cols.map((x) => '<col style="width:' + (x[2] || sobra) + '%">').join('') + '</colgroup>' +
+'<thead><tr>' + cols.map((x) => '<th' + (x[0] === 'mon' ? ' class="der"' : '') + '>' + x[1] + '</th>').join('') + '</tr></thead><tbody>' + filas + '</tbody></table></div>' +
+(gr.lista.length > 8 ? '<p class="nota"><span></span><button type="button" class="enlace" data-gm="gtodo" data-k="' + gr.id + '">' + (GTODO[gr.id] ? 'Ver solo 8' : 'Ver los ' + n0(gr.lista.length) + ' →') + '</button></p>' : '') + '</section>';
+}
+/* Niveles 3 a 5: «Lo que espera por ti», arriba de la bandeja de hoy. */
+function porTi() {
+GV = {};
+const G = grupos(), hacer = G.filter((g) => !g.mira);
+const n = hacer.reduce((s, g) => s + g.lista.length, 0), hoy = hacer.reduce((s, g) => s + g.lista.filter((c) => urg(c) === 'rojo').length, 0);
+let h = '<section><div class="sec"><h2>Lo que espera por ti</h2><span>' + plural(n, 'caso', 'casos') +
+(hoy ? ' · ' + hoy + (hoy === 1 ? ' vence hoy o ya venció' : ' vencen hoy o ya vencieron') : '') + ' · lo más urgente arriba</span></div></section>';
+if (!G.length) return h + '<section class="caja" data-grupo="nada"><p class="vacio">Nada espera por ti ahora.</p></section>';
+return h + G.map(grupoHtml).join('');
+}
+/* La Directiva solo mira (dirección, 07/12/2026): dónde están los casos en la escalera y lo que se venció arriba, marcado. */
+function escaleraDir() {
+GV = {};
+const L = D.casos.filter((c) => E.suc === 'todos' || c.edificio === E.suc), cu = (f) => L.filter(f).length;
+const marc = L.filter((c) => c.m2_marcado === true), pronto = L.filter((c) => c.m2_paso === 'nivel' && Number(c.m2_nivel) === 5 && urg(c) === 'rojo');
+let h = '<section class="caja" data-grupo="escalera"><div class="cab"><div><h3 class="gt">La escalera hoy<span class="mirar">Solo mirar</span></h3><div class="linea">Dónde están los casos abiertos de ' + esc(nomEd(E.suc)) + '</div></div></div>' +
+'<div class="escalera">' + [[cu((c) => c.m2_paso === 'dueno'), 'con su dueño, en plazo'], [cu((c) => c.m2_paso === 'nivel' && Number(c.m2_nivel) === 4), 'subieron al Coordinador'],
+[cu((c) => c.m2_paso === 'nivel' && Number(c.m2_nivel) === 5), 'subieron al Enc. de Sucursal'], [marc.length, 'marcados para la Directiva'],
+[cu((c) => c.m2_paso === 'rezago'), 'en el rezago (no suben)']].map((x) => '<div><b class="num">' + n0(x[0]) + '</b><span>' + x[1] + '</span></div>').join('') + '</div></section>';
+const gm = { id: 'marc', titulo: 'Se vencieron arriba', mira: true, por: (c) => 'Lo tiene el ' + usuario(c.m2_tiene),
+que: marc.length ? 'Vencieron también con el Encargado de Sucursal. Se marcan para la Directiva; el caso sigue con él.'
+: 'Nada marcado hoy. Si un caso vence también con el Encargado de Sucursal, sale aquí marcado. Lo primero que puede llegar:',
+lista: (marc.length ? marc : pronto).sort(ordenM2) };
+return h + (gm.lista.length ? grupoHtml(gm) : '<section class="caja" data-grupo="marc"><h3 class="gt">Se vencieron arriba<span class="mirar">Solo mirar</span></h3><p class="vacio">Nada marcado hoy.</p></section>');
 }
 function verChip(i) {
 const c = CHIP[i]; if (!c) return;
@@ -632,7 +765,7 @@ abrir('<div class="tope"><div><h2>' + prov(e.proveedor) + '</h2><div class="line
 
 /* ───────── Pintar ───────── */
 function html(r, cabezaAdmin, avisos) {
-if (!R || R.portada !== r.portada || R.edificio !== r.edificio) E = { suc: 'todos', filtro: 'todos', todo: false, tab: E.tab || 'portada', aj: false };
+if (!R || R.portada !== r.portada || R.edificio !== r.edificio) { E = { suc: 'todos', filtro: 'todos', todo: false, tab: E.tab || 'portada', aj: false }; GTODO = {}; }
 R = r; D = r.guia; TAPA = {};
 if (!N().ses) E.tab = 'portada';
 if (N().fija) E.suc = R.edificio;
@@ -664,8 +797,8 @@ else {
 const al = alDe();
 h += '<section><div class="sec"><h2>Semáforo de indicadores · ' + esc(nomEd(E.suc)) + '</h2><span>' + (D.series ? 'Tendencia de 12 meses al ' + esc(al) : 'Línea base del ' + esc(al) + ' (los 12 meses llegan con la próxima revisión del cierre)') + ' · metas de la dirección</span></div>' +
 '<div class="semaforo">' + POR_NIVEL[n.n].map(tarjeta).join('') + '</div></section>';
-if (n.n === '6') h += porSucursal() + lineaRezago() + '<div class="dos">' + esperan() + reglas() + '</div>' + (E.filtro === 'rezago' ? bandeja() : '');
-else h += bandeja() + lineaRezago() + '<div class="dos">' + agenda() + reglas() + '</div>';
+if (n.n === '6') h += escaleraDir() + porSucursal() + lineaRezago() + '<div class="dos">' + esperan() + reglas() + '</div>' + (E.filtro === 'rezago' ? bandeja() : '');
+else h += porTi() + bandeja() + lineaRezago() + '<div class="dos">' + agenda() + reglas() + '</div>';
 }
 return '<div class="gm"><div class="pagina">' + h + '</div><div id="gm-velo"></div></div>';
 }
@@ -681,19 +814,22 @@ else if (a === 'tab') { E.tab = k; repintar(); }
 else if (a === 'ajtodo') { E.aj = !E.aj; repintar(); }
 else if (a === 'ind') ventanaInd(k);
 else if (a === 'caso') ventanaCaso(VISTOS[Number(k)]);
+else if (a === 'gcaso') { const p = String(k).split(':'); ventanaCaso((GV[p[0]] || [])[Number(p[1])]); }
+else if (a === 'gtodo') { GTODO[k] = !GTODO[k]; repintar(); }
 else if (a === 'chip') verChip(Number(k));
 else if (a === 'acc' || a === 'paso') pasoAccion(a, k);
-else if (a === 'cerrar') { CASO = null; ACCION = null; const v = document.getElementById('gm-velo'); if (v) v.innerHTML = ''; }
+else if (a === 'cerrar') { CASO = null; ACCION = null; const v = document.getElementById('gm-velo'); if (v) v.innerHTML = ''; if (CAMBIO) { CAMBIO = false; repintar(); } }
 return true;
 }
 
-function limpiar() { R = null; D = null; E = { suc: 'todos', filtro: 'todos', todo: false, tab: 'portada', aj: false }; VISTOS = []; CHIP = []; CASO = null; ACCION = null; SESION = {}; }
+function limpiar() { R = null; D = null; E = { suc: 'todos', filtro: 'todos', todo: false, tab: 'portada', aj: false }; VISTOS = []; CHIP = []; CASO = null; ACCION = null; SESION = {}; GV = {}; GTODO = {}; CAMBIO = false; }
 
 /* Para las fotos y las pruebas: abrir una ventana como si se hubiera tocado. */
 function abrirInd(k) { if (D && IND[k]) ventanaInd(k); }
 function abrirCaso(i) { if (D) ventanaCaso(VISTOS[i]); }
+function abrirGrupo(g, i) { if (D) ventanaCaso((GV[g] || [])[i]); }
 function abrirChip(i) { if (D) verChip(i); }
 
-return { html: html, tocar: tocar, limpiar: limpiar, abrirInd: abrirInd, abrirCaso: abrirCaso, abrirChip: abrirChip, ES: (p) => !!NIVELES[p] };
+return { html: html, tocar: tocar, limpiar: limpiar, abrirInd: abrirInd, abrirCaso: abrirCaso, abrirGrupo: abrirGrupo, abrirChip: abrirChip, ES: (p) => !!NIVELES[p] };
 })();
 </script>
