@@ -17,8 +17,12 @@
   - A cada persona le llegan solo sus acciones, y lo que mandó en los últimos 14 días con la respuesta del cierre.
 
 **Lo que ya se probó solo:**
-- La orden de antes de subir: (se llena al subir) pasos.
-- Dentro del clon, las autopruebas S, E y M: (se llena al subir).
+- La orden de antes de subir: 19 de 19 pasos (09/12, 8:57 a. m.; 538 pruebas de Node, la página en 443,920 bytes).
+- Dentro del clon, las autopruebas S, E y M: S 13, E 35 y M 31, todas bien (9:15 a. m.).
+  - La M dejó un «sin dato» en lo nuevo («quién puede qué»): el clon aún no había cargado una revisión con el código
+    de la 149. Por eso no se publicó todavía.
+  - Se repitió después de la vuelta del cierre de las 9:22 a. m.: M 33, todas bien (9:35 a. m.). A PRB1 no le llega
+    ninguna acción en los 171 casos de su portada, y otras personas sí tienen acciones en esos casos.
 - La F y la G no hace falta esperarlas: no prueban nada de lo que cambió.
 
 **Lo que probaron las pruebas de esta PC y tú no tienes que repetir:**
@@ -28,7 +32,7 @@
 - A nadie le llegan las acciones de otra persona ni quién contó, si no puede pedir un recuento.
 - A los niveles 1 a 3 no les llega ningún monto. La autoprueba M lo vuelve a mirar dentro del clon con PRB1.
 
-**Publicada:** (se llena al publicar). Si hay que volver atrás: `volver-la-v40-a-la-148.md`.
+**Publicada:** en la V40 del clon el miércoles 09/12 a las 9:36 a. m. (commit `d11baf1`; 88 archivos, 0 diferencias). Si hay que volver atrás: `volver-la-v40-a-la-148.md`.
 
 ---
 
