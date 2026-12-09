@@ -346,6 +346,125 @@ function _conteoNoEsDeTuAlmacen_(s, conteoId) {
   return 'Este conteo es del almacén ' + almacen + ', que no está entre los tuyos.';
 }
 
+// ── M2, pieza 4.7 (09/12/2026): a quién se le asignan los conteos ──────────────────────────────────────────────────────
+// Quien opera, 09/12/2026 (las cuatro recomendadas):
+//   1. La asignación solo impide una cosa: quien contó el conteo de origen no cuenta ni finaliza su recuento. Lo demás
+//      sigue como hoy: la tarea dice de quién es, y en «Mis tareas» salen primero las tuyas.
+//   2. Se asigna y se reasigna en Inventario («Mis tareas»): los niveles 2 a 5 y el Admin, en sus almacenes.
+//   3. «Cerrar con recuento» deja la tarea por asignar (sin persona). La toma a quien se la asignen o, si nadie la asigna,
+//      quien empieza a contarla (que no puede ser quien contó el de origen).
+//   4. El plan de cíclicos del día va aparte, después.
+// «Quién contó» es lo mismo que mira el cierre (m2_buzon): los asignados del conteo de origen y de toda su cadena.
+
+var CONTEO_RECUENTO_OTRA = 'Este recuento lo cuenta otra persona: tú contaste el conteo de origen.';
+var CONTEO_CADENA_MAX = 12;                  // lo más que se sube por la cadena de un recuento (padre, abuelo…)
+var CONTEO_ASIGNAN_NIVELES = [2, 3, 4, 5];   // Asistente, Encargado de Almacén, Coordinador, Encargado de Sucursal (la Directiva solo mira)
+var CONTEO_REF_MANDO = /^Centro de mando ·/; // el recuento que pidió el Centro de mando (4.6) ya tiene su persona: el cierre lo sigue por ella
+
+/** Un número de usuario como lo compara el WMS: sin espacios, sin el apóstrofo de texto, en mayúsculas. */
+function _conteoUsuario_(x) { return String(x == null ? '' : x).trim().replace(/^'/, '').toUpperCase(); }
+
+/**
+ * Quién contó antes que este recuento: los asignados de su padre, de su abuelo… hasta el primero. [] si no es un recuento.
+ * Si todos esos conteos ya están cerrados (lo normal: un conteo se cierra al mandarlo a recuento), su asignado ya no
+ * cambia y la lista se recuerda 6 horas: guardar un renglón no vuelve a subir por la cadena.
+ */
+function _conteoContaronAntes_(shH, enc) {
+  if (!enc || !enc.padre) return [];
+  var cache = null, llave = 'wms_ct_' + enc.clave;
+  try { cache = CacheService.getScriptCache(); var v = cache.get(llave); if (v) return JSON.parse(v); } catch (e) { cache = null; }
+  var out = [], visto = {}, padre = enc.padre, cerrados = true;
+  for (var i = 0; i < CONTEO_CADENA_MAX && padre; i++) {
+    var clave = cleanID_(padre);
+    if (!clave || visto[clave]) break;
+    visto[clave] = 1;
+    var p = _conteoEncabezadoRapido_(shH, padre);
+    if (!p) break;
+    if (!_conteoCerrado_(p.estado)) cerrados = false;
+    var u = _conteoUsuario_(p.valores[6]);
+    if (u && out.indexOf(u) < 0) out.push(u);
+    padre = p.padre;
+  }
+  if (cerrados && cache) { try { cache.put(llave, JSON.stringify(out), CONTEO_FILA_RECORDADA_S); } catch (e) { /* se vuelve a leer */ } }
+  return out;
+}
+
+/** '' si esa persona puede contar ese conteo; si es un recuento y ella contó el de origen, por qué no. */
+function _conteoRecuentoNoEsTuyo_(shH, enc, usuarioId) {
+  if (!enc || !enc.padre) return '';
+  var yo = _conteoUsuario_(usuarioId);
+  return yo && _conteoContaronAntes_(shH, enc).indexOf(yo) >= 0 ? CONTEO_RECUENTO_OTRA : '';
+}
+
+/** Quién está activo en un almacén: [números de usuario]. Solo números: la sesión no lee la columna de la clave. */
+function _conteoGenteDe_(almacen) {
+  var out = [], L = _sesionLibro_(), a = String(almacen == null ? '' : almacen).trim();
+  if (!L || !a) return out;
+  for (var i = 1; i < L.data.length; i++) {
+    var id = _conteoUsuario_(L.data[i][0]);
+    if (!id || !_accesoActivo_(L.data[i][5])) continue;
+    if (_accesoUsuario_(L, i, '').almacenes.indexOf(a) >= 0 && out.indexOf(id) < 0) out.push(id);
+  }
+  return out;
+}
+
+/** '' si esta sesión puede asignar ese conteo; si no, por qué. */
+function _conteoAsignarNo_(s, enc, conteoId) {
+  if (!enc) return 'Ese conteo no existe. Vuelve a Mis tareas.';
+  var admin = !!s && s.rol === 'ADMIN';
+  if (!admin && CONTEO_ASIGNAN_NIVELES.indexOf(Number(s && s.nivel) || 0) < 0) return 'Asignar conteos es del Asistente y del Encargado de Almacén.';
+  var alm = String(enc.almacen == null ? '' : enc.almacen).trim();
+  if (!admin && alm && (s.almacenes || []).indexOf(alm) < 0) return 'Este conteo es del almacén ' + alm + ', que no está entre los tuyos.';
+  if (_conteoCerrado_(enc.estado)) return 'Este conteo ya está cerrado.';
+  if (CONTEO_REF_MANDO.test(String(enc.valores[3] == null ? '' : enc.valores[3]).trim())) return 'Este recuento lo pidió el Centro de mando para una persona: no se reasigna aquí.';
+  return _conteoBloqueoREC_(conteoId, enc) || '';
+}
+
+/**
+ * PUERTA (4.7). A quién se le puede asignar un conteo. {ok, conteo, almacen, asignado, personas, contaron} u {ok: false,
+ * error}. personas: los activos del almacén del conteo, sin quienes contaron el de origen (si es un recuento). Solo números.
+ */
+function conteoPersonas(token, conteoId) {
+  var s = _sesion_(token);
+  var shH = getWmsSheet_().getSheetByName(SHEET_HEADER);
+  var enc = shH ? _conteoEncabezado_(shH, conteoId) : null;
+  var no = _conteoAsignarNo_(s, enc, conteoId);
+  if (no) return { ok: false, error: no };
+  var contaron = _conteoContaronAntes_(shH, enc), alm = String(enc.almacen == null ? '' : enc.almacen).trim();
+  return { ok: true, conteo: String(enc.valores[0]), almacen: alm, asignado: _conteoUsuario_(enc.valores[6]), contaron: contaron,
+           personas: _conteoGenteDe_(alm).filter(function (p) { return contaron.indexOf(p) < 0; }) };
+}
+
+/**
+ * PUERTA (4.7). Asignar o reasignar un conteo abierto a una persona (su número de usuario). {ok, texto} u {ok: false, error}.
+ * Dentro del candado se vuelve a leer el conteo (¿lo cerraron?, ¿ya era de esa persona?) y queda su fila en WMS_Auditoria
+ * con el antes y el después.
+ */
+function conteoAsignar(token, conteoId, persona) {
+  var s = _sesion_(token);
+  var shH = getWmsSheet_().getSheetByName(SHEET_HEADER);
+  var enc = shH ? _conteoEncabezado_(shH, conteoId) : null;
+  var no = _conteoAsignarNo_(s, enc, conteoId);
+  if (no) return { ok: false, error: no };
+  var p = _conteoUsuario_(persona);
+  if (!p || p.length > 30) return { ok: false, error: 'Falta a quién se le asigna.' };
+  if (_conteoContaronAntes_(shH, enc).indexOf(p) >= 0) return { ok: false, error: 'El usuario ' + p + ' contó el conteo de origen: el recuento lo cuenta otra persona.' };
+  var alm = String(enc.almacen == null ? '' : enc.almacen).trim();
+  if (_conteoGenteDe_(alm).indexOf(p) < 0) return { ok: false, error: 'El usuario ' + p + ' no está activo en el almacén ' + alm + '.' };
+  var r = _conCandado_(function () {
+    var ahora = _conteoFila_(shH, enc.fila);
+    if (ahora.clave !== enc.clave) return { ok: false, error: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    if (_conteoCerrado_(ahora.estado)) return { ok: false, error: 'Este conteo ya está cerrado.' };
+    var antes = _conteoUsuario_(ahora.valores[6]);
+    if (antes === p) return { ok: true, texto: 'Ya estaba asignado al usuario ' + p + '.' };
+    shH.getRange(enc.fila, 7).setValue(p);
+    _auditar_(s.id, 'asignacion', { conteoId: ahora.valores[0], campo: 'UsuarioAsignado', antes: antes, despues: p,
+                                    motivo: antes ? 'Reasignado en Mis tareas' : 'Asignado en Mis tareas' });
+    return { ok: true, texto: (antes ? 'Reasignado' : 'Asignado') + ' al usuario ' + p + '.' };
+  });
+  return (r && r.ocupado) ? { ok: false, error: r.msg } : r;
+}
+
 function cancelarConteo(token, conteoId, motivo, usuarioIgnorado) {
   const s = _sesion_(token);
   return cancelarConteo_(conteoId, motivo, s.id);
@@ -862,6 +981,7 @@ function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
   if (!enc) return { success: false, msg: 'Ese conteo no existe. Vuelve a Mis Tareas y ábrelo de nuevo.' };
   if (_conteoCerrado_(enc.estado)) return { success: false, cerrado: true, msg: "Tarea cerrada. No se pueden guardar cambios." };
   const bloqueoSrv = _conteoBloqueoREC_(conteoId, enc); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
+  const noTuyo = _conteoRecuentoNoEsTuyo_(shH, enc, usuarioId); if (noTuyo) return { success: false, noEsTuyo: true, msg: noTuyo };   // 4.7: el recuento, otra persona
   // Con la foto de existencias a medias no se cuenta ni se finaliza (la marca solo puede estar si el conteo no ha
   // llegado a «Conteo Iniciado»: para los que ya están contando no se lee nada).
   const sinIniciar = enc.estado !== 'Conteo Iniciado';
@@ -919,6 +1039,12 @@ function guardarAvanceConteo_(conteoId, updates, pasos, usuarioId) {
       else if (cambiaCantidad) cambios.push({ conteoId: enc.valores[0], detalleId: l.id, campo: 'Conteo_Unidades', antes: l.antesCantidad, despues: l.cantidad });
     });
     if (cambios.length) _auditar_(usuarioId, 'cantidad', cambios);
+    // 4.7: un conteo por asignar (el recuento recién nacido) queda de quien guarda el primer cambio.
+    if (cambios.length && !_conteoUsuario_(ahora.valores[6]) && _conteoUsuario_(usuarioId)) {
+      shH.getRange(enc.fila, 7).setValue(_conteoUsuario_(usuarioId));
+      _auditar_(usuarioId, 'asignacion', { conteoId: ahora.valores[0], campo: 'UsuarioAsignado', antes: '', despues: _conteoUsuario_(usuarioId),
+                                           motivo: 'Lo tomó al empezar a contar' });
+    }
     marca('escribir');                               // las celdas que cambiaron y su fila de auditoría
     return { success: true, cambios: cambios.length };
   });
@@ -934,6 +1060,7 @@ function agregarProductoExtraConteo_(conteoId, prod, usuarioId) {
   const shH = ss.getSheetByName(SHEET_HEADER);
   const enc = _conteoEncabezado_(shH, conteoId);
   if (!enc) return { success: false, msg: 'Ese conteo no existe. Vuelve a Mis Tareas y ábrelo de nuevo.' };
+  const noTuyo = _conteoRecuentoNoEsTuyo_(shH, enc, usuarioId); if (noTuyo) return { success: false, noEsTuyo: true, msg: noTuyo };   // 4.7
   const abierto = (estado) => estado === 'Abierto' || estado === 'Alta';
   if (!abierto(enc.estado)) {
       return { success: false, msg: "No se pueden agregar items después de imprimir o cerrar." };
@@ -1105,7 +1232,8 @@ function cerrarConRecuento_(conteoId, motivo, uid, itemsParaRecuento) {
     success: true,
     reenvios: nuevoContador,
     restantes: MAX_REENVIOS - nuevoContador,
-    msg: `Recuento ${nuevoContador}/${MAX_REENVIOS} generado. ` +
+    porAsignar: true,
+    msg: `Recuento ${nuevoContador}/${MAX_REENVIOS} generado, por asignar. ` +
          (nuevoContador === MAX_REENVIOS
            ? '⚠️ Esta fue la última oportunidad de recuento. El próximo cierre debe ser con Ajuste.'
            : `Reenvíos restantes: ${MAX_REENVIOS - nuevoContador}.`)
@@ -1201,9 +1329,11 @@ function cancelarConteo_(conteoId, motivo, uid) {
   return r;
 }
 
+// 4.7 (09/12/2026, quien opera): el recuento nace por asignar, sin persona. uid se queda en la firma (lo pasa quien la
+// llama) pero ya no se usa: antes la tarea quedaba de quien la pedía, y 527 de 607 recuentos los hizo quien contó.
 function crearTareaRecuentoInterno_(padreId, itemsDiff, uid, suc) {
   const items = itemsDiff.map(i => ({ articuloId: i.articuloId, descripcion: i.descripcion, cantidadEsperada: 0, ordenes: [] }));
-  crearTareaConteo_('Recuento', `Recuento de ${padreId}`, items, suc, uid, padreId);
+  crearTareaConteo_('Recuento', `Recuento de ${padreId}`, items, suc, '', padreId);
 }
 
 function crearTareaInventarioGeneral_(almacen, descripcion, usuarioId) {

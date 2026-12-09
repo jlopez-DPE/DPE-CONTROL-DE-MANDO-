@@ -386,6 +386,7 @@
     // puede, el renglón queda marcado «Sin guardar»: al tocar el aviso se reintenta, y no se deja finalizar así.
     // Un renglón nunca tiene dos guardados en camino: si cambia otra vez mientras tanto, al volver sale el último valor.
     const GUARDADO_ESPERAS = [2000, 5000, 10000];
+    let avisoNoEsTuyo = '';        // 4.7: el conteo del que ya se avisó que lo cuenta otra persona
     let guardados = {};            // detalleId → { tarea, cantidad, total, estado, enVuelo, pendiente, intentos, falla, reloj, promesa }
 
     // Al pintar un conteo, lo que quedó pendiente de la pantalla anterior se olvida: la lista muestra lo que hay guardado.
@@ -422,6 +423,11 @@
                     return;
                 }
                 marcarRenglon(detalleId, g, 'sin-guardar');
+                // 4.7: quien contó el original no cuenta su recuento. Se dice una vez por conteo, no por renglón.
+                if (x.res && x.res.noEsTuyo) {
+                    if (avisoNoEsTuyo !== g.tarea) { avisoNoEsTuyo = g.tarea; alert(g.falla); }
+                    return;
+                }
                 if (g.aMano) { g.aMano = false; alert('No se pudo guardar este renglón.\n' + g.falla); }
             });
         return g.promesa;

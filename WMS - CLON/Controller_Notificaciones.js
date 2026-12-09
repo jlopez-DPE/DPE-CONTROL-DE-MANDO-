@@ -29,7 +29,7 @@ function notificarCreacionTarea_(tipo, id, referencia, almacen, usuarioCreador) 
           <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px; color: #64748b;">Tipo:</td><td style="padding: 10px; font-weight: bold;">${tipo}</td></tr>
           <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px; color: #64748b;">ID Tarea:</td><td style="padding: 10px; font-weight: bold; font-family: monospace;">${id}</td></tr>
           <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px; color: #64748b;">Referencia:</td><td style="padding: 10px; font-weight: bold;">${referencia}</td></tr>
-          <tr><td style="padding: 10px; color: #64748b;">Responsable:</td><td style="padding: 10px; font-weight: bold;">${usuarioCreador}</td></tr>
+          <tr><td style="padding: 10px; color: #64748b;">Responsable:</td><td style="padding: 10px; font-weight: bold;">${usuarioCreador || 'Por asignar'}</td></tr>
         </table>
         
         <div style="text-align: center; margin-top: 30px;">

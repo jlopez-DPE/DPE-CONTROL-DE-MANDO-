@@ -802,3 +802,76 @@ propuesta, como «Justificar» desde 4.3.
    mandarlo).
 3. En la revisión siguiente, la tarea está en Inventario, asignada a esa persona, y el caso dice «Recuento pedido».
 4. La misma opción del menú devuelve el dueño de antes.
+
+## 4.7 · A quién se le asignan los conteos: decidida y programada el 09/12/2026 (la 154)
+
+Quien opera pidió el 09/12 «programa la parte de quién se le asignan los conteos». Antes de programar contestó cuatro
+preguntas; eligió las cuatro recomendadas.
+
+### Lo que había
+
+- La tarea quedaba a nombre de quien la creaba. «Cerrar con recuento» la dejaba a nombre de quien la pedía: 527 de 607
+  recuentos los hizo quien contó.
+- «Mis tareas» enseña todos los conteos de tus almacenes; la asignación no impedía nada.
+- No había manera de asignar ni de reasignar.
+
+### Lo que decidió quien opera (09/12/2026)
+
+1. **La asignación solo impide el recuento:** quien contó el conteo de origen no cuenta ni finaliza su recuento. Lo demás
+   sigue como hoy: la tarea dice de quién es, y en «Mis tareas» salen primero las tuyas.
+2. **Se asigna en Inventario («Mis tareas»),** no en una portada nueva del Asistente. La lista de personas no trae a quien
+   contó el original.
+3. **«Cerrar con recuento» deja la tarea por asignar.** El Asistente elige quién la cuenta.
+4. **El plan de cíclicos del día va aparte,** con su propio plan corto.
+
+### Programado (WMS, rama `m2-asignar`; el cierre no cambia)
+
+- **La puerta del conteo:** `guardarAvanceConteo`, `guardarYFinalizar` y `agregarProductoExtraConteo` rechazan al que contó
+  el conteo de origen o cualquiera de su cadena: «Este recuento lo cuenta otra persona: tú contaste el conteo de origen.»
+  Nada se escribe. La lista se recuerda 6 horas por recuento, cuando todos los de su cadena están cerrados.
+- **«Cerrar con recuento»** crea la tarea sin persona y lo dice: «Recuento 1/3 generado, por asignar.» El correo de la tarea
+  nueva dice «Responsable: Por asignar».
+- **Si nadie la asigna,** la toma quien guarda el primer cambio. Queda su fila en `WMS_Auditoria` («Lo tomó al empezar a
+  contar»).
+- **Dos puertas nuevas:**
+  - `conteoPersonas` dice a quién se le puede asignar.
+  - `conteoAsignar` asigna o reasigna, dentro del candado y con su fila de auditoría (antes y después).
+  - Contestan a los niveles 2 a 5 y al Admin, en sus almacenes. Las públicas pasan de 134 a 136.
+- **«Mis tareas»:**
+  - Cada tarea abierta dice «Tuya», «Usuario N» o «Por asignar», con «Asignar» o «Reasignar» para quien puede.
+  - Primero las tuyas, después las por asignar, al final las de otras personas.
+  - El recuento que no puedes contar dice «Lo cuenta otra persona: tú contaste el original» y se abre solo para leer.
+- **La pantalla del conteo,** si el servidor lo rechaza, lo dice una vez por conteo, no una vez por renglón.
+- **Pruebas:**
+  - `asignar.test.js` (7 nuevas, que fallan contra el código de antes).
+  - `bloque_c.test.js`: C6 ahora espera «por asignar», nunca a nombre de quien manda la página.
+  - `publicas.test.js` (136).
+  - La página local `asignar_local.js` (16 comprobaciones), que también corre en `antes_de_subir`.
+  - Suite y recorrido completos.
+
+### Decisiones mías
+
+1. **Asignan los niveles 2 a 5 y el Admin.** La Directiva (nivel 6) solo mira. Un nivel 1 o sin nivel no ve el botón y
+   la puerta lo rechaza.
+2. **Las personas van por su número,** como en «Pedir recuento» del Centro de mando. Al navegador no llega ningún nombre.
+3. **«Quién contó» es toda la cadena:** el recuento de un recuento tampoco va a quien contó el primero. Es lo mismo que
+   mira el cierre (`m2_buzon`, «quién contó la línea»).
+4. **El recuento pedido desde el Centro de mando (4.6) no se reasigna en «Mis tareas».** El cierre lo sigue por la persona
+   a la que se pidió; si se cambiara aquí, lo perdería. Sí lo puede contar otra persona que no contó el original.
+5. **Reasignar se puede aunque ya hayan empezado a contar.** La persona nueva sigue donde iba la anterior.
+6. **Al asignar no sale correo.** Los avisos a cada persona son del bot (M3).
+7. **El recuento de la mini app de recepción no cambia.** Sigue su propio camino y aquí se abre solo para leer, como hoy.
+
+### Para el día del original
+
+- Desde que suba, ningún recuento nuevo queda a nombre de quien lo pidió. Los Asistentes tienen que tener nivel 2 en
+  `WMS_Usuarios` antes de ese día. Si no, solo los Encargados (nivel 3) y los Admin pueden asignar.
+
+### La prueba de 5 minutos (la 154), después de la de la 153
+
+`planificacion/fase-0/version-154-mirar-en-el-clon.md`:
+
+1. «Mis tareas» dice de quién es cada tarea.
+2. Un cíclico de un producto, con diferencia, a recuento. El recuento sale «Por asignar» y te dice que lo cuenta otra
+   persona.
+3. «Asignar» no te trae a ti; asignarlo a otra persona.

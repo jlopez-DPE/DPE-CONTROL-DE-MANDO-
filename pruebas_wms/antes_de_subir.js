@@ -39,6 +39,7 @@ const PASOS = [
   { grupo: 'pagina', nombre: 'Recorrido de la página', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'recorrido.js')], cwd: RAIZ, minutos: 8 },
   { grupo: 'pagina', nombre: 'Centro de mando en local', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'mando_local.js')], cwd: RAIZ, minutos: 8 },
   { grupo: 'pagina', nombre: 'Centro de mando en local, las portadas nuevas', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'mando_guia_local.js')], cwd: RAIZ, minutos: 8 },
+  { grupo: 'pagina', nombre: 'Mis tareas en local, la asignación (M2, pieza 4.7)', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'asignar_local.js')], cwd: RAIZ, minutos: 3 },
   { grupo: 'dibujo', nombre: 'Banco del dibujo · Expediente', cmd: process.execPath, args: [path.join(__dirname, 'banco_render_expediente.js')], cwd: RAIZ, minutos: 3 },
   { grupo: 'dibujo', nombre: 'Banco del dibujo · Packing', cmd: process.execPath, args: [path.join(__dirname, 'banco_render_packing.js')], cwd: RAIZ, minutos: 3 },
   { grupo: 'dibujo', nombre: 'Banco del dibujo · Auditoría de documentos', cmd: process.execPath, args: [path.join(__dirname, 'banco_render_auditoria_documentos.js')], cwd: RAIZ, minutos: 3 },

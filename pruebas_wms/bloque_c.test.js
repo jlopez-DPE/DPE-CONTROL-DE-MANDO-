@@ -377,7 +377,9 @@ test('C6 · cancelar un conteo: «solo el usuario 1» ya no se puede fingir desd
   assert.strictEqual(estado('CIC-PRUEBA-101'), 'Cancelado');
 });
 
-test('C6 · cerrar con recuento: el recuento queda a nombre de quien tiene la sesión', () => {
+// M2, pieza 4.7 (09/12/2026, quien opera): el recuento ya no queda a nombre de nadie: nace por asignar. Lo que esta
+// prueba cuidaba sigue igual: nunca a nombre del que mandó la página.
+test('C6 · cerrar con recuento: el recuento nace por asignar, nunca a nombre del que mandó la página', () => {
   const w = wms();
   conRenglones(w);
   w.c.getDatosArticulosBatch_ = () => ({});            // el SIC no entra en esta prueba
@@ -390,7 +392,7 @@ test('C6 · cerrar con recuento: el recuento queda a nombre de quien tiene la se
   const padre = h.find((f) => f[0] === 'CIC-PRUEBA-101'), hijo = h.find((f) => String(f[14]) === 'CIC-PRUEBA-101');
   assert.strictEqual(String(padre[5]), 'Cerrado', 'el conteo queda cerrado');
   assert.ok(hijo, 'y nace su recuento');
-  assert.deepStrictEqual([String(hijo[2]), String(hijo[4]), String(hijo[6])], ['Recuento', '101', '7'], 'a nombre del de la SESIÓN (7), no del que mandó la página (9)');
+  assert.deepStrictEqual([String(hijo[2]), String(hijo[4]), String(hijo[6])], ['Recuento', '101', ''], 'por asignar (4.7), no a nombre del que mandó la página (9)');
 });
 
 test('C6 · imprimir la hoja: el correo de inicio dice el usuario de la sesión', () => {

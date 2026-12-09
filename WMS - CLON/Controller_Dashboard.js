@@ -363,6 +363,22 @@ function obtenerMisConteos_(usuarioId, almacenFiltro, filtroTiempo) {
     if(dataDetalle[i][12] && dataDetalle[i][12] != "0") progress[cid].c++;
   }
 
+  // M2, pieza 4.7 (09/12/2026): de quién es cada tarea. Se compara como en Inventario (sin espacios ni apóstrofo, en
+  // mayúsculas). «otraPersona»: un recuento cuyo conteo de origen (o alguno de su cadena) lo contó quien mira; ese se
+  // abre solo para leer, porque el servidor no le deja contarlo.
+  const quien = (x) => String(x == null ? '' : x).trim().replace(/^'/, '').toUpperCase();
+  const yo = quien(usuarioId);
+  const porId = {};
+  dataHeader.slice(1).forEach(r => { const k = String(r[0]).trim(); if (k) porId[k] = { asignado: quien(r[6]), padre: String(r[14] == null ? '' : r[14]).trim() }; });
+  const contoAntes = (padre) => {
+    for (let i = 0, visto = {}; i < 12 && padre && porId[padre] && !visto[padre]; i++) {
+      visto[padre] = 1;
+      if (porId[padre].asignado === yo) return true;
+      padre = porId[padre].padre;
+    }
+    return false;
+  };
+
   const resultado = dataHeader.slice(1).map(r => {
     const id  = r[0];
     const alm = String(r[4]).trim();
@@ -400,16 +416,22 @@ function obtenerMisConteos_(usuarioId, almacenFiltro, filtroTiempo) {
       id: id, fecha: r[1], tipo: r[2], referencia: r[3], estado: est, prioridad: r[7],
       progreso: `${p.c}/${p.t}`, itemsCount: p.t, porcentaje: porcentaje, almacen: alm,
       horasAbierto: horasAbierto,
-      servicio: esDelServicio(id)
+      servicio: esDelServicio(id),
+      asignado: quien(r[6]),
+      tuya: !!yo && quien(r[6]) === yo,
+      otraPersona: !esFinalizado && !!yo && contoAntes(String(r[14] == null ? '' : r[14]).trim())
     };
   })
   .filter(t => t !== null);
 
-  // Ordenar: activos primero (fecha desc), finalizados al final (fecha desc)
+  // Ordenar: activos primero (fecha desc), finalizados al final (fecha desc). 4.7: entre los activos, primero las tuyas,
+  // después las que están por asignar y al final las de otras personas.
+  const turno = (t) => (t.tuya ? 0 : (t.asignado ? 2 : 1));
   resultado.sort((a, b) => {
     const aFin = ESTADOS_FINALIZADOS.has(a.estado) ? 1 : 0;
     const bFin = ESTADOS_FINALIZADOS.has(b.estado) ? 1 : 0;
     if (aFin !== bFin) return aFin - bFin;
+    if (!aFin && turno(a) !== turno(b)) return turno(a) - turno(b);
     return String(b.fecha).localeCompare(String(a.fecha));
   });
 

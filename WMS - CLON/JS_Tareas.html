@@ -7,6 +7,17 @@
 
     let filtroTiempoActivo = '45dias';
 
+    // M2, pieza 4.7 (09/12/2026): a quién está asignada cada tarea abierta, y el botón para asignarla o reasignarla
+    // (los niveles 2 a 5 y el Admin; el servidor lo vuelve a mirar). Las personas van solo por su número.
+    const TAREA_ASIGNAN_NIVELES = [2, 3, 4, 5];
+    function escTarea(v) {
+        return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    }
+    function puedoAsignarTareas() {
+        if (typeof currentUser === 'undefined' || !currentUser) return false;
+        return String(currentUser.rol || '').toUpperCase() === 'ADMIN' || TAREA_ASIGNAN_NIVELES.indexOf(Number(currentUser.nivel) || 0) >= 0;
+    }
+
     function setFiltroTiempo(filtro) {
         filtroTiempoActivo = filtro;
         document.querySelectorAll('.chip-periodo').forEach(c => {
@@ -128,6 +139,18 @@
                 ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-sky-100 text-sky-700 border border-sky-200 ml-1" title="La lleva el servicio de recepción (mini app): aquí es de solo lectura"><i class="fa-brands fa-telegram"></i> mini app</span>`
                 : '';
 
+            // 4.7: de quién es (solo las abiertas). El recuento pedido desde el Centro de mando no se reasigna aquí.
+            const delMando = /^Centro de mando ·/.test(String(t.referencia || ''));
+            const conBoton = !esFinalizado && !t.servicio && !delMando && puedoAsignarTareas();
+            const asignadoTxt = t.asignado ? (t.tuya ? 'Tuya' : 'Usuario ' + escTarea(t.asignado)) : 'Por asignar';
+            const asignadoColor = t.asignado ? (t.tuya ? 'text-blue-700' : 'text-slate-500') : 'text-amber-700';
+            const asignacion = esFinalizado ? '' : `
+                <div class="flex items-center justify-between gap-2 mb-2" data-asignacion="${escTarea(t.id)}">
+                    <span class="text-[10px] font-bold ${asignadoColor}"><i class="fa-solid fa-user mr-1"></i>${asignadoTxt}</span>
+                    ${conBoton ? `<button type="button" class="text-[10px] font-bold text-blue-700 hover:underline" data-asignar="${escTarea(t.id)}">${t.asignado ? 'Reasignar' : 'Asignar'}</button>` : ''}
+                </div>
+                ${t.otraPersona ? '<div class="text-[10px] text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 mb-2" data-otra-persona>Lo cuenta otra persona: tú contaste el original.</div>' : ''}`;
+
             card.innerHTML = `
                 ${tiempoBadge}
                 <div class="flex justify-between items-start mb-1 ${tiempoBadge ? 'pr-16' : ''}">
@@ -138,7 +161,7 @@
                 <h4 class="font-bold text-slate-800 text-xs mb-2 leading-tight group-hover:text-blue-700 transition line-clamp-2">
                     ${t.referencia}
                 </h4>
-
+                ${asignacion}
                 <div class="flex justify-between items-center border-t border-slate-50 pt-2">
                     <span class="text-[10px] font-medium text-slate-500">
                         ${t.itemsCount || '0'} items
@@ -147,9 +170,12 @@
                 </div>
             `;
 
+            const botonAsignar = card.querySelector('[data-asignar]');
+            if (botonAsignar) botonAsignar.onclick = (ev) => { ev.stopPropagation(); abrirAsignarTarea(t); };
+
             card.onclick = () => {
                 window.currentTaskServicio = !!t.servicio;
-                if(esFinalizado || t.servicio) {
+                if(esFinalizado || t.servicio || t.otraPersona) {   // 4.7: el recuento que contó otra vez quien contó el original, solo para leer
                     abrirTarea(t.id, t.referencia, t.estado, true); 
                 } else {
                     abrirTarea(t.id, t.referencia, t.estado, false);
@@ -181,6 +207,59 @@
         setTxt('count-cic', counts.c);
         setTxt('count-rct', counts.t);
         setTxt('count-fin', counts.f);
+    }
+
+    // 4.7: el cuadro para asignar. Pide al servidor a quién se puede (sin quien contó el original, si es un recuento),
+    // y al tocar una persona la asigna y vuelve a pintar la lista.
+    let asignandoTarea = false;
+    function cerrarAsignarTarea() {
+        const m = document.getElementById('modal-asignar-tarea');
+        if (m) m.remove();
+        asignandoTarea = false;
+    }
+    async function abrirAsignarTarea(t) {
+        cerrarAsignarTarea();
+        const m = document.createElement('div');
+        m.id = 'modal-asignar-tarea';
+        m.className = 'fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4';
+        m.innerHTML = `
+            <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-4" role="dialog" aria-label="Asignar la tarea">
+                <div class="flex justify-between items-start mb-2">
+                    <h3 class="font-bold text-slate-800 text-sm">${t.asignado ? 'Reasignar' : 'Asignar'} ${escTarea(t.id)}</h3>
+                    <button type="button" class="text-slate-400 hover:text-slate-700 text-lg leading-none" data-cerrar aria-label="Cerrar">&times;</button>
+                </div>
+                <div data-cuerpo class="text-xs text-slate-600"><div class="flex justify-center p-4"><div class="loader w-5 h-5 border-2"></div></div></div>
+            </div>`;
+        m.onclick = (ev) => { if (ev.target === m || ev.target.closest('[data-cerrar]')) cerrarAsignarTarea(); };
+        document.body.appendChild(m);
+        const cuerpo = m.querySelector('[data-cuerpo]');
+        let r;
+        try { r = await runGoogleScript('conteoPersonas', t.id); } catch (e) { r = { ok: false, error: (e && e.message) || 'No se pudo leer la lista.' }; }
+        if (!document.body.contains(m)) return;
+        if (!r || !r.ok) { cuerpo.innerHTML = `<p class="text-red-600">${escTarea((r && r.error) || 'No se pudo leer la lista.')}</p>`; return; }
+        const gente = (r.personas || []).filter((p) => p !== r.asignado);
+        const nota = (r.contaron || []).length ? '<p class="mb-2 text-amber-800">No salen quienes contaron el original: el recuento lo cuenta otra persona.</p>' : '';
+        cuerpo.innerHTML = nota + (gente.length
+            ? '<p class="mb-2">¿A quién?</p><div class="grid grid-cols-3 gap-2">' + gente.map((p) =>
+                `<button type="button" class="border border-slate-300 rounded-lg py-2 font-bold text-slate-700 hover:bg-blue-50 hover:border-blue-400" data-persona="${escTarea(p)}">Usuario ${escTarea(p)}</button>`).join('') + '</div>'
+            : '<p>No hay otra persona activa en el almacén ' + escTarea(r.almacen) + '.</p>');
+        cuerpo.querySelectorAll('[data-persona]').forEach((b) => {
+            b.onclick = async () => {
+                if (asignandoTarea) return;
+                asignandoTarea = true;
+                cuerpo.querySelectorAll('[data-persona]').forEach((x) => { x.disabled = true; });
+                let a;
+                try { a = await runGoogleScript('conteoAsignar', t.id, b.getAttribute('data-persona')); } catch (e) { a = { ok: false, error: (e && e.message) || 'No se pudo asignar.' }; }
+                asignandoTarea = false;
+                if (!a || !a.ok) {
+                    cuerpo.querySelectorAll('[data-persona]').forEach((x) => { x.disabled = false; });
+                    alert((a && a.error) || 'No se pudo asignar.');
+                    return;
+                }
+                cerrarAsignarTarea();
+                cargarMisTareas();
+            };
+        });
     }
 
     function abrirTarea(id, ref, estado, readOnly) {
