@@ -58,7 +58,7 @@ const DISPARADORES = ['exportarInstantaneaADrive', 'mandoCargarPublicacion', 'tr
 // 01/12/2026). menuRelojMando: la regla de la dirección del 01/12, los relojes se instalan desde el libro.
 // clonResponsablesDePrueba (02/12/2026): la función solo del clon de M2, bloque 1 (decisión de la dirección del 01/12).
 const MENU = ['onOpen', 'ejecutarSetupDesdeMenu', 'menuConfigurarConexionSIC', 'mostrarVersionWms', 'wrapperSincronizacionSQL', 'prepararClon', 'anonimizarUsuarios', 'olvidarOrigenDelClon',
-  'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3', 'clonResponsablesDePrueba', 'autopruebaPoliticaB'];
+  'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3', 'clonResponsablesDePrueba', 'autopruebaPoliticaB', 'autopruebaDuenoPRB1'];
 // Las que alguien corre a mano desde el editor (bloque D). verificarConexionSIC vive en Setup_Conexion.js, que no está en git.
 const A_MANO = ['iaConfigurarKey_DESDE_EDITOR', 'instalarDisparadorExportacion', 'instalarTriggers', 'probarNuevoWebService', 'quitarDisparadorExportacion', 'turnosLimpiarPruebasBorrar',
   'turnosLimpiarPruebasVer', 'turnosProbarProveedores', 'turnosProbarRecogida', 'turnosSincronizarDisparador', 'verificarConexionSIC', 'verificarConteosCierre', 'verificarExportador'];
@@ -98,7 +98,9 @@ test('toda función pública está clasificada: si aparece una nueva, esta prueb
   // 133 desde el 08/12/2026 (M2, pieza 4.5, con el «a, a, b» de quien opera): las tres puertas de «Tanda y política»
   // (mandoPoliticas, mandoArranqueGuardar y mandoPolitica: piden sesión y van en la lista del envoltorio) y
   // autopruebaPoliticaB, solo del clon y solo desde el menú del libro (registra «b» como PRB2).
-  assert.ok(PUBLICAS.length <= 133, 'el número de públicas no crece: son ' + PUBLICAS.length);
+  // 134 desde el 09/12/2026 (M2, pieza 4.6, con el «a, a, a, a» de quien opera): autopruebaDuenoPRB1, solo del clon y solo
+  // desde el menú del libro (PRB1 dueño de Inventario del 101 por un rato, para la prueba de 5 minutos de la 153).
+  assert.ok(PUBLICAS.length <= 134, 'el número de públicas no crece: son ' + PUBLICAS.length);
 });
 
 test('la lista del envoltorio, cruzada con el servidor: toda puerta con _sesion_ está en la lista', () => {
@@ -150,6 +152,7 @@ test('disparadores, menú y lo que se corre a mano: cuántas llevan ya su guardi
   const conGuardia = [].concat(DISPARADORES, MENU, A_MANO).filter((n) => FUNCIONES[n] && /_esDisparoReal_\(|_esMenuDelLibro_\(/.test(FUNCIONES[n].cuerpo));
   // Desde la tanda 1 la llevan la copia a Drive y lo del menú que toca al SIC. El bloque D se la pone a las demás: cuando
   // se haga, aquí se exige a todas.
-  ['exportarInstantaneaADrive', 'wrapperSincronizacionSQL', 'menuConfigurarConexionSIC', 'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3', 'clonResponsablesDePrueba', 'autopruebaPoliticaB']
+  ['exportarInstantaneaADrive', 'wrapperSincronizacionSQL', 'menuConfigurarConexionSIC', 'autopruebaMenu', 'menuRelojMando', 'autopruebaVencerPRB3', 'clonResponsablesDePrueba', 'autopruebaPoliticaB',
+    'autopruebaDuenoPRB1']
     .forEach((n) => assert.ok(conGuardia.indexOf(n) >= 0, n + ' perdió su guardia'));
 });

@@ -454,7 +454,7 @@ Mientras tanto el caso dice «Enviado»; si el cierre no lo acepta, «No entró�
 const ACC = {
 recontar: { boton: 'Pedir recuento', pide: 'persona', conf: (c, d) => '¿Pedir el recuento de ' + codigo(c) + ' al usuario ' + esc(d.persona) + '?' },
 justificar: { boton: 'Justificar', pide: 'causa', conf: (c, d) => '¿Mandar la justificación «' + esc(causaTxt(d)) + '» al Coordinador?' },
-ajustar: { boton: 'Pedir el ajuste', conf: () => '¿Pedir el ajuste? Primero lo firma el Encargado de Almacén.' },
+ajustar: { boton: 'Pedir el ajuste', pide: 'causa', conf: (c, d) => '¿Pedir el ajuste por «' + esc(causaTxt(d)) + '»? Primero lo firma el Encargado de Almacén.' },
 investigar: { boton: 'Investigar', conf: (c) => '¿Pasar ' + codigo(c) + ' a investigación? Se queda contigo.' },
 causa_encontrada: { boton: 'Causa encontrada', pide: 'causa', conf: (c, d) => '¿Causa «' + esc(causaTxt(d)) + '»? El caso vuelve a su dueño.' },
 perdida_confirmada: { boton: 'Pérdida confirmada', conf: () => '¿Pérdida confirmada? Pasa al visto bueno como ajuste.' },
@@ -608,8 +608,9 @@ else if (u && (!u.estado || u.estado === 'pendiente')) h += '<div class="aviso e
 else if (u && u.estado === 'rechazada') h += '<div class="aviso no"><b>No entró' + (u.motivo ? ': ' + esc(u.motivo) : '') + '</b><span>Mandaste «' + esc(botonDe(u.accion)) + '» el ' + diaMes(u.fecha) + ' a las ' + hora12(u.fecha) + '. El caso sigue igual.</span></div>';
 h += '<section class="caja"><h3>Dónde va</h3>' + pasos(c) + '</section>';
 const subio = c.m2_paso === 'nivel' ? ' · subió al nivel ' + esc(c.m2_nivel) + ' por vencido' : (c.m2_paso === 'rezago' ? ' · rezago, no sube' : '');
-const dl = [['Paso', esc(c.m2_texto || 'Abierto') + subio], ['Lo tiene', quien(c.m2_tiene || c.dueno)], ['Vence', c.m2_vence ? diaMes(c.m2_vence) + (hora24(c.m2_vence) ? ' a las ' + hora12(c.m2_vence) : '') : vence(c)],
-['Estado', estadoCaso(c)], ['Origen', origen(c)], ['Producto', prod(c.producto) || '—'], ['Diferencia', c.dif === null || c.dif === undefined ? '—' : esc(String(c.dif))]]
+const rc = c.m2_recuento && c.m2_recuento.texto ? [['Recuento', esc(c.m2_recuento.texto) + (c.m2_recuento.desde ? ' · pedido el ' + diaMes(c.m2_recuento.desde) : '')]] : [];
+const dl = [['Paso', esc(c.m2_texto || 'Abierto') + subio]].concat(rc).concat([['Lo tiene', quien(c.m2_tiene || c.dueno)], ['Vence', c.m2_vence ? diaMes(c.m2_vence) + (hora24(c.m2_vence) ? ' a las ' + hora12(c.m2_vence) : '') : vence(c)],
+['Estado', estadoCaso(c)], ['Origen', origen(c)], ['Producto', prod(c.producto) || '—'], ['Diferencia', c.dif === null || c.dif === undefined ? '—' : esc(String(c.dif))]])
 .concat(n.montos ? [['Monto', montoCaso(c)]] : [])
 .concat([['Documento', esc(c.ref) || '—'], ['Dueño', quien(c.dueno) + (c.area ? ' · ' + esc(c.area) : '')], ['Se detectó', diaMes(c.detectado) + ' a las ' + hora24(c.detectado)]]);
 h += '<section class="caja"><dl>' + dl.map((x) => '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>').join('') + '</dl></section>';

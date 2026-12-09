@@ -1432,6 +1432,60 @@ function autopruebaPoliticaB() {
   if (texto) ui.alert(titulo, texto, ui.ButtonSet.OK);
 }
 
+// ── M2, pieza 4.6 (09/12/2026): la prueba de 5 minutos de la 153 ───────────────────────────────────
+//
+// Plan: planificacion/centro-de-mando/m2-bloque4-plan.md, «4.6». Para pedir un recuento desde un caso hace falta ser su
+// dueño. Por un rato, PRB1 queda como dueño de Inventario del 101 en «Quién responde» de este libro (lo aprobó la dirección
+// el 07/12 para el punta a punta). La MISMA opción del menú lo quita y deja el dueño que había, que se guarda en una
+// propiedad mientras tanto. Cada cambio pasa por la escritura de «Quién responde» (_mandoTablaEscribir_, con su candado),
+// deja su fila en WMS_Auditoria y sale hacia el cierre como cualquier cambio de la tabla. Solo en el clon, y con el «Sí» de
+// quien la corre.
+
+var AUTOPRUEBA_DUENO_PROP = 'AUTOPRUEBA_DUENO_PREVIO';      // {dueno}: el que había antes de PRB1
+var AUTOPRUEBA_DUENO = { tabla: 'areas', llave: { Area: 'Inventario', AlmacenID: '101' }, campo: 'Dueno', usuario: 'PRB1' };
+
+/** Pública porque el menú la busca por su nombre. Solo corre desde el menú del libro, y solo en el clon. */
+function autopruebaDuenoPRB1() {
+  if (!_esMenuDelLibro_()) throw new Error('Solo desde el menú del libro.');
+  var ui = SpreadsheetApp.getUi(), titulo = 'Recuento: ' + AUTOPRUEBA_DUENO.usuario + ' dueño de Inventario del 101';
+  if (!_autopruebaEsElClon_()) { ui.alert(AUTOPRUEBA_NO_ES_EL_CLON); return; }
+  var props = PropertiesService.getScriptProperties(), guardado = props.getProperty(AUTOPRUEBA_DUENO_PROP);
+  var pregunta = guardado === null
+    ? '¿Poner a ' + AUTOPRUEBA_DUENO.usuario + ' como dueño de Inventario del 101 en «Quién responde» del clon?\n\n' +
+      'Es para la prueba de 5 minutos de la 153: como ' + AUTOPRUEBA_DUENO.usuario + ', «Pedir recuento» en un caso de conteo del 101. ' +
+      'El dueño de ahora se guarda; esta misma opción lo devuelve.'
+    : '¿Quitar a ' + AUTOPRUEBA_DUENO.usuario + ' y devolver el dueño de antes de la prueba?';
+  if (ui.alert(titulo, pregunta, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  var texto;
+  try { texto = _autopruebaDuenoCambiar_(guardado); } catch (e) { texto = 'No se pudo: ' + _autopruebaLimpio_(e); }
+  ui.alert(titulo, texto, ui.ButtonSet.OK);
+}
+
+/** Pone a PRB1 (guardado === null) o devuelve el dueño guardado. Devuelve el texto para quien la corrió. */
+function _autopruebaDuenoCambiar_(guardado) {
+  if (!_autopruebaEsElClon_()) throw new Error(AUTOPRUEBA_NO_ES_EL_CLON);
+  var props = PropertiesService.getScriptProperties(), poner = guardado === null;
+  var antes = poner ? '' : String((_autopruebaJson_(guardado) || {}).dueno || '');
+  var r = _conCandado_(function () {
+    var v = { tabla: AUTOPRUEBA_DUENO.tabla, llave: AUTOPRUEBA_DUENO.llave, campo: AUTOPRUEBA_DUENO.campo, valor: poner ? AUTOPRUEBA_DUENO.usuario : antes };
+    var c = _mandoTablaEscribir_(v);
+    if (c.error) return { success: false, msg: c.error };
+    if (poner) props.setProperty(AUTOPRUEBA_DUENO_PROP, JSON.stringify({ dueno: c.igual ? AUTOPRUEBA_DUENO.usuario : c.antes }));
+    else props.deleteProperty(AUTOPRUEBA_DUENO_PROP);
+    if (!c.igual) {
+      _auditar_(AUTOPRUEBA_MARCA, MANDO_TABLAS.areas.accion, { campo: _mandoCambioTexto_(v), antes: c.antes, despues: c.despues,
+        motivo: 'Prueba de 5 minutos de la 153, desde el menú del libro' });
+      _mandoWmsPendiente_();
+    }
+    return { success: true, antes: c.igual ? v.valor : c.antes, despues: v.valor };
+  });
+  if (!r || !r.success) throw new Error((r && r.msg) || CANDADO_OCUPADO);
+  return poner
+    ? AUTOPRUEBA_DUENO.usuario + ' es dueño de Inventario del 101 (antes: ' + (r.antes || 'nadie') + ').\n\nEn la revisión siguiente (hasta 30 minutos) sus casos del 101 ' +
+      'le muestran «Pedir recuento». Al terminar, corre esta misma opción para devolverlo.'
+    : 'Listo: el dueño de Inventario del 101 vuelve a ser ' + (r.despues || 'nadie') + '.';
+}
+
 // ── El correo del clon no sale ───────────────────────────────────────────────────────────────────────────────────────
 //
 // Dirección, 01/12/2026: «Correos de aviso en el clon: no se mandan a nadie. Se anotan (para quién y asunto) donde la

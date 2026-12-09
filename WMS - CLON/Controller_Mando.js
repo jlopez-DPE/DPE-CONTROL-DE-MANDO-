@@ -106,12 +106,16 @@ var MANDO_COL_CASOS = ['CasoID', 'Regla', 'Tipo', 'QuePaso', 'Edificio', 'Almace
   'M2Segunda',
   // M2, bloque 4 (08/12/2026): la comparación con el conteo anterior de los casos de conteo, como la arma el cierre (JSON,
   // solo cantidades). Al final: la 151 lee 37.
-  'M2Cmp'];
+  'M2Cmp',
+  // M2, pieza 4.6 (09/12/2026): en qué va el recuento pedido desde el caso (a quién, el paso y su texto), como lo publica
+  // el cierre (JSON). Al final: la 152 lee 38. Sin montos.
+  'M2Recuento'];
 var MANDO_COL_KPI = ['Fecha', 'AlmacenID', 'Dimension', 'Clave', 'Indicador', 'Valor', 'Meta', 'Numerador', 'Denominador'];
 var MANDO_KPI_LEER = 900;          // los últimos renglones de WMS_KPI_Diario que se leen para una portada (la foto de hoy va al final)
 // Las portadas ya armadas se guardan en la caché del script hasta la carga siguiente (o 6 horas). La sal cambia cuando cambia
 // lo que lleva una portada: así una versión nueva de este archivo no sirve lo que armó la anterior.
-var MANDO_CACHE_SAL = 'q1';        // q1 (08/12/2026, M2 bloque 4: la comparación con el conteo anterior en la guía)
+var MANDO_CACHE_SAL = 'q2';        // q2 (09/12/2026, M2 pieza 4.6: el recuento pedido en la guía)
+// q1 (08/12/2026, M2 bloque 4: la comparación con el conteo anterior en la guía)
 // p9 (08/12/2026, M2 pieza 4.4: el seguimiento y la segunda firma en la guía)
 // p8 (08/12/2026, M2 pieza 4.3: el almacén de cada caso en la guía; p7, pieza 4.2: el dueño, el paso y quién puede qué)
 // p6 (04/12/2026, la 146: los ajustes en la guía); p5: las cuatro portadas con el molde de la guía (mandoGuia) también se guardan aquí, en trozos
@@ -258,7 +262,7 @@ function _mandoFilaDeCaso_(c) {
     _mandoT_(c.m2_estado), _mandoT_(c.m2_texto),
     _mandoT_(c.m2_paso), _mandoN_(c.m2_nivel), _mandoT_(c.m2_tiene), _mandoT_(c.m2_vence), c.m2_marcado === true, c.m2_vencio === true,
     _mandoT_(_mandoPuedeTexto_(c.m2_puede)), _mandoT_(_mandoGenteLimpia_(c.m2_contaron).join(',')), _mandoSegundaLimpia_(c.m2_segunda),
-    _mandoT_(_mandoCmpTexto_(c.m2_cmp))];
+    _mandoT_(_mandoCmpTexto_(c.m2_cmp)), _mandoT_(_mandoRecuentoTexto_(c.m2_recuento))];
 }
 
 function _mandoCasoDeFila_(r) {
@@ -270,7 +274,24 @@ function _mandoCasoDeFila_(r) {
     m2_estado: _mandoTxt_(r[26]), m2_texto: _mandoTxt_(r[27]),
     m2_paso: _mandoTxt_(r[28]), m2_nivel: _mandoNum_(r[29]) || 0, m2_tiene: _mandoTxt_(r[30]), m2_vence: _mandoTxt_(r[31]), m2_marcado: _mandoSi_(r[32]),
     m2_vencio: _mandoSi_(r[33]), m2_puede: _mandoPuedeDe_(r[34]), m2_contaron: _mandoGenteLimpia_(_mandoTxt_(r[35]).split(',')),
-    m2_segunda: _mandoSegundaLimpia_(r[36]), m2_cmp: _mandoCmpDe_(r[37]) };
+    m2_segunda: _mandoSegundaLimpia_(r[36]), m2_cmp: _mandoCmpDe_(r[37]), m2_recuento: _mandoRecuentoDe_(r[38]) };
+}
+
+/**
+ * M2, pieza 4.6 (09/12/2026): el recuento pedido desde el caso, como lo publica el cierre (m2_buzon.recuentos): a quién
+ * (número de usuario), en qué va (pedido · en_curso · hecho · no_hecho), su texto y desde cuándo. Cualquier otra cosa, null.
+ */
+var MANDO_RECUENTO_ESTADOS = ['pedido', 'en_curso', 'hecho', 'no_hecho'];
+function _mandoRecuentoLimpio_(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x) || MANDO_RECUENTO_ESTADOS.indexOf(String(x.estado || '')) < 0) return null;
+  return { a: _mandoId_(x.a).substring(0, 20), estado: String(x.estado), texto: _mandoTxt_(x.texto).substring(0, 200),
+           desde: _mandoTxt_(x.desde).substring(0, 16) };
+}
+function _mandoRecuentoTexto_(x) { var r = _mandoRecuentoLimpio_(x); return r ? JSON.stringify(r) : ''; }
+function _mandoRecuentoDe_(celda) {
+  var t = _mandoTxt_(celda);
+  if (!t) return null;
+  try { return _mandoRecuentoLimpio_(JSON.parse(t)); } catch (e) { return null; }
 }
 
 /**
@@ -533,7 +554,14 @@ function _mandoCargar_() {
     return _mandoFalla_(estado, 'no se pudieron escribir las hojas (' + String(err && err.message || err).substring(0, 120) + ')', ahora, 0);
   } finally { try { candado.releaseLock(); } catch (e) {} }
   _mandoCalentar_();      // las portadas de siempre quedan armadas con esta carga: abrir una no espera a leer las hojas
-  return { ok: true, nuevo: true, texto: 'Cargada la revisión de las ' + String(d.revision.hora).substring(11, 16) + ': ' + d.casos.length + ' casos.' };
+  // M2, pieza 4.6: lo aceptado que le toca al WMS (la tarea de recuento, el número del SIC). Después de la carga y fuera
+  // de su candado: si falla, la carga ya quedó, y lo que no se hizo se intenta con el archivo siguiente.
+  var tr = { recuentos: 0, referencias: 0, reintentar: 0, no_se_pudo: 0 };
+  try { tr = _mandoTrabajosM2_(d.m2, ahora); } catch (errT) { Logger.log('[Centro de mando] trabajos de M2: ' + String(errT && errT.message || errT).substring(0, 120)); }
+  return { ok: true, nuevo: true, texto: 'Cargada la revisión de las ' + String(d.revision.hora).substring(11, 16) + ': ' + d.casos.length + ' casos.' +
+    (tr.recuentos ? ' Tareas de recuento creadas: ' + tr.recuentos + '.' : '') + (tr.referencias ? ' Números del SIC copiados: ' + tr.referencias + '.' : '') +
+    (tr.reintentar ? ' Sin hacer todavía (se intenta con la próxima revisión): ' + tr.reintentar + '.' : '') +
+    (tr.no_se_pudo ? ' No se pudieron hacer: ' + tr.no_se_pudo + ' (la columna Hecho del buzón dice por qué).' : '') };
 }
 
 /**
@@ -996,7 +1024,9 @@ var MANDO_GUIA_CAMPOS = ['id', 'codigo', 'regla', 'tipo', 'que', 'edificio', 'al
   // M2, pieza 4.4 (08/12/2026): quién da seguimiento (el grupo del Coordinador) y si el ajuste lleva segunda firma.
   'seguimiento', 'm2_segunda',
   // M2, bloque 4 (08/12/2026): la comparación con el conteo anterior (solo cantidades: la ve también el nivel 3).
-  'm2_cmp'];
+  'm2_cmp',
+  // M2, pieza 4.6 (09/12/2026): en qué va el recuento pedido (sin montos: lo ven todos).
+  'm2_recuento'];
 var MANDO_GUIA_PORTADAS = ['encargado', 'coordinador', 'sucursal', 'directiva'];
 var MANDO_TROZO_CACHE = 90000;    // la caché guarda hasta 100 KB por llave: lo grande va en trozos
 
@@ -1733,7 +1763,9 @@ function mandoTablaGuardar(token, d) {
 var MANDO_HOJA_BUZON = 'WMS_Mando_Buzon';
 // Las tres últimas las llena la carga de centro_mando.json con lo que contestó el cierre (_mandoBuzonRespuestas_). Vacías:
 // el cierre todavía no la ha visto.
-var MANDO_BUZON_COLS = ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos', 'Estado', 'Motivo', 'Decidida'];
+var MANDO_BUZON_COLS = ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos', 'Estado', 'Motivo', 'Decidida', 'Hecho'];
+// «Hecho» (pieza 4.6, 09/12/2026): lo que hizo el WMS con una acción aceptada (la tarea de recuento que creó, o a qué
+// conteos copió el número del SIC). Al final: un libro con el buzón de antes la agrega la primera vez (_mandoBuzonColHecho_).
 var MANDO_BUZON_ESTADOS = { pendiente: 1, aceptada: 1, rechazada: 1 };    // los de m2.accion (cierre_semanal/sql/15_m2.sql)
 var MANDO_BUZON_ARCHIVO = 'mando_buzon.json';     // lo lee cierre_semanal/m2_buzon.py (ARCHIVO_BUZON)
 var MANDO_BUZON_FORMATO = 1;
@@ -1745,13 +1777,14 @@ var MANDO_BUZON_LEER = 3000;                      // los últimos renglones de l
 // Los nombres son los de cierre_semanal/m2.py (ACCIONES), y los datos, los que lee m2.decidir.
 // tomar y devolver_plazo son de la escalera (M2, bloque 3, 07/12/2026): el cierre decide si el caso ya subió a quien las pide.
 var MANDO_ACCIONES = {
-  recontar: { pide: ['persona'] }, justificar: { pide: ['causa'], puede: ['texto'] }, aprobar: {}, ajustar: {}, visto_bueno: {}, firmar: {},
+  recontar: { pide: ['persona'] }, justificar: { pide: ['causa'], puede: ['texto'] }, aprobar: {}, ajustar: { pide: ['causa'], puede: ['texto'] }, visto_bueno: {}, firmar: {},
   devolver: { pide: ['motivo'] }, ajustado_sic: { pide: ['documento'] }, investigar: {}, causa_encontrada: { pide: ['causa'], puede: ['texto'] },
   perdida_confirmada: {}, tomar: {}, devolver_plazo: { pide: ['motivo'] }
 };
 var MANDO_DATO_LARGO = { persona: 20, causa: 120, texto: 300, motivo: 300, documento: 15 };
 var MANDO_DATO_FALTA = { persona: 'Falta a quién se le pide el recuento.', causa: 'Falta la causa.', motivo: 'Falta el motivo.',
   documento: 'Falta el número del documento del SIC.' };
+// Pieza 4.6 (09/12/2026, quien opera, respuesta 3a): «Pedir el ajuste» también lleva su causa, de la misma lista.
 // M2, pieza 4.3 (08/12/2026): la lista de causas de «Justificar» y «Causa encontrada». Dirección, 07/12/2026: «Unas 8, más
 // «Otra» con texto obligatorio. Para cada causa, si es de registro (no se perdió nada) o física (sí se perdió).» Es la
 // propuesta del 07/12 (planificacion/centro-de-mando/m2-bloque4-plan.md, «La lista de causas»), que la maqueta aprobada
@@ -2000,6 +2033,148 @@ function _mandoBuzonRespuestas_(m) {
   }
   if (cambian) h.getRange(desde, cEst + 1, n, 3).setValues(nuevo);
   return cambian;
+}
+
+// ══ M2 «Actuar», pieza 4.6 · lo que el WMS hace con lo aceptado (09/12/2026) ═════════════════════════════════════════
+//
+// Plan: planificacion/centro-de-mando/m2-bloque4-plan.md, «4.6». Quien opera, 09/12/2026: «a, a, a, a».
+//   1. La tarea de recuento nace cuando el cierre acepta «Pedir recuento»: aquí, al cargar la revisión que trae la
+//      respuesta, con lo que manda el cierre (m2.acciones[].tarea: a quién, el almacén, el producto, el conteo del caso y
+//      la referencia con que el cierre la reconoce después en la copia del WMS). Va asignada a esa persona, cuelga del
+//      conteo del caso y no cuenta para el tope de 3 reenvíos del conteo. Se crea como cualquier recuento
+//      (crearTareaConteo_), con su correo de aviso.
+//   2. El número del SIC de un conteo «Cerrado con ajuste» entra solo desde el caso, con sus firmas: cuando el cierre
+//      acepta «Ajustado en el SIC», se copia a los conteos del caso que estén en este WMS, si no tienen ya uno
+//      (m2.acciones[].referencia). La pantalla del conteo ya no lo acepta (guardarReferenciaSIC_).
+// Cada uno se hace una sola vez: la columna Hecho del buzón lo dice. Fuera del candado de la carga: crear la tarea consulta
+// el SIC, como al reenviar un conteo a recuento. Lo que falla se vuelve a intentar con el archivo siguiente.
+
+var MANDO_HECHO_CREANDO = 'creando|';        // + la hora (ms): se está haciendo; pasados 30 minutos, se vuelve a intentar
+var MANDO_HECHO_REINTENTO_MS = 30 * 60000;
+var MANDO_TRABAJOS_TOPE = 5;                 // cuántas cosas hace una carga (crear una tarea puede consultar el SIC)
+
+/** La columna «Hecho» del buzón (1, 2…). Un buzón de antes de la 4.6 no la tiene: se le pone después de «Decidida». */
+function _mandoBuzonColHecho_(h) {
+  var ancho = Math.max(h.getLastColumn(), 1), enc = h.getRange(1, 1, 1, ancho).getValues()[0].map(function (x) { return String(x).trim(); });
+  if (enc.indexOf('Hecho') >= 0) return enc.indexOf('Hecho') + 1;
+  var d = enc.indexOf('Decidida');
+  if (d < 0) return 0;
+  h.getRange(1, d + 2).setValue('Hecho');
+  return d + 2;
+}
+
+/** ¿Esa celda «Hecho» deja hacerlo? Vacía, o «creando» de hace más de 30 minutos (quedó a medias). */
+function _mandoHechoPendiente_(hecho, ahoraMs) {
+  var x = _mandoTxt_(hecho);
+  if (!x) return true;
+  if (x.indexOf(MANDO_HECHO_CREANDO) !== 0) return false;
+  var desde = Number(x.substring(MANDO_HECHO_CREANDO.length));
+  return !(desde > 0) || ahoraMs - desde > MANDO_HECHO_REINTENTO_MS;
+}
+
+/**
+ * Lo de `lista` que todavía falta hacer, leyendo el buzón UNA vez: [{a, fila}], en el orden de la lista. Cada acción tiene
+ * que estar en este buzón (las del clon no están en el original, ni al revés) y ser la que debe ser: «recontar» para una
+ * tarea, «ajustado_sic» para un número del SIC.
+ */
+function _mandoTrabajosPendientes_(h, col, lista, ahoraMs) {
+  var ancho = Math.max(h.getLastColumn(), col), enc = h.getRange(1, 1, 1, ancho).getValues()[0].map(function (x) { return String(x).trim(); });
+  var cId = enc.indexOf('AccionID'), cAcc = enc.indexOf('Accion');
+  if (cId < 0 || cAcc < 0 || h.getLastRow() < 2) return [];
+  var n = Math.min(h.getLastRow() - 1, MANDO_BUZON_LEER), desde = h.getLastRow() - n + 1, v = h.getRange(desde, 1, n, ancho).getValues(), fila = {};
+  for (var i = 0; i < v.length; i++) fila[_mandoTxt_(v[i][cId])] = { fila: desde + i, accion: _mandoTxt_(v[i][cAcc]), hecho: v[i][col - 1] };
+  return lista.filter(function (a) {
+    var f = fila[_mandoTxt_(a.id)];
+    return f && f.accion === (a.tarea ? 'recontar' : 'ajustado_sic') && _mandoHechoPendiente_(f.hecho, ahoraMs);
+  }).map(function (a) { return { a: a, fila: fila[_mandoTxt_(a.id)].fila }; });
+}
+
+/**
+ * Dentro del candado: vuelve a leer ESA fila (una lectura corta) y, si sigue siendo esa acción y sigue sin hacerse, la
+ * marca «creando». Devuelve {fila, col, usuario, caso}; si no, {success: false}.
+ */
+function _mandoTrabajoTomar_(h, col, p, ahoraMs) {
+  var ancho = Math.max(h.getLastColumn(), col), enc = h.getRange(1, 1, 1, ancho).getValues()[0].map(function (x) { return String(x).trim(); });
+  var cId = enc.indexOf('AccionID'), cUsr = enc.indexOf('UsuarioID'), cCaso = enc.indexOf('CasoID');
+  if (cId < 0 || cUsr < 0 || p.fila > h.getLastRow()) return { success: false };
+  var r = h.getRange(p.fila, 1, 1, ancho).getValues()[0];
+  if (_mandoTxt_(r[cId]) !== _mandoTxt_(p.a.id) || !_mandoHechoPendiente_(r[col - 1], ahoraMs)) return { success: false };
+  h.getRange(p.fila, col).setValue(_mandoT_(MANDO_HECHO_CREANDO + ahoraMs));
+  return { success: true, fila: p.fila, col: col, usuario: _mandoId_(r[cUsr]), caso: cCaso < 0 ? '' : _mandoTxt_(r[cCaso]) };
+}
+
+/** Dentro del candado: lo que quedó hecho (vacío: se vuelve a intentar) y su fila de auditoría. */
+function _mandoTrabajoAnotar_(h, toma, res) {
+  h.getRange(toma.fila, toma.col).setValue(_mandoT_(String(res.hecho || '').substring(0, 200)));
+  if (res.auditar) _auditar_(toma.usuario, res.auditar.accion, res.auditar.datos);
+  return { success: true };
+}
+
+/** La tarea de recuento que pidió el dueño: la crea como cualquier recuento, asignada a la persona que eligió. */
+function _mandoCrearRecuento_(t, toma) {
+  var persona = _mandoId_(t.persona), almacen = _mandoTxt_(t.almacen).substring(0, 10), ref = _mandoTxt_(t.referencia).substring(0, 120);
+  var padre = _mandoTxt_(t.padre).substring(0, 40);
+  var items = (Array.isArray(t.articulos) ? t.articulos : []).slice(0, 20).map(function (x) {
+    return { articuloId: _mandoTxt_(x && x.articulo).substring(0, 30), descripcion: _mandoTxt_(x && x.nombre).substring(0, 120), cantidadEsperada: 0, ordenes: [] };
+  }).filter(function (x) { return x.articuloId; });
+  if (!persona || !/^\d+$/.test(almacen) || !ref || !items.length) return { hecho: 'No se creó: la tarea llegó incompleta del cierre.', falla: 'tarea incompleta' };
+  var r = crearTareaConteo_('Recuento', ref, items, almacen, persona, padre);
+  if (!r || !r.success || !r.conteoId) return { hecho: '', falla: 'crearTareaConteo_ no la creó' };
+  return { hecho: String(r.conteoId), auditar: { accion: 'recuento_m2', datos: { conteoId: r.conteoId, campo: 'UsuarioAsignado', antes: '', despues: persona,
+    motivo: 'Pedido en el Centro de mando (' + ref + ')', casoId: toma.caso } } };
+}
+
+/** «Ajustado en el SIC»: el número va a los conteos del caso que estén en este WMS, cerrados con ajuste y sin número. */
+function _mandoCopiarReferencia_(rf, toma) {
+  var doc = _mandoTxt_(rf.documento);
+  if (!/^\d{1,15}$/.test(doc)) return { hecho: 'No se copió: el documento no es un número.', falla: 'documento' };
+  var ids = (Array.isArray(rf.conteos) ? rf.conteos : []).map(function (x) { return _mandoTxt_(x).substring(0, 40); }).filter(Boolean).slice(0, 10);
+  var r = _conCandado_(function () {
+    var shH = getWmsSheet_().getSheetByName(SHEET_HEADER), puestas = [], ya = [];
+    ids.forEach(function (id) {
+      var enc = shH ? _conteoEncabezado_(shH, id) : null;
+      if (!enc || enc.estado !== 'Cerrado con Ajuste') return;
+      if (_mandoTxt_(enc.valores[10])) { ya.push(enc.valores[0]); return; }
+      shH.getRange(enc.fila, 11).setValue(_auditoriaValor_(doc));
+      _auditar_(toma.usuario, 'referencia_sic', { conteoId: enc.valores[0], campo: 'ReferenciaERP_Cierre', antes: '', despues: doc,
+        motivo: 'Desde el Centro de mando, con sus firmas', casoId: toma.caso });
+      puestas.push(enc.valores[0]);
+    });
+    return { success: true, puestas: puestas, ya: ya };
+  });
+  if (!r || !r.success) return { hecho: '', falla: (r && r.msg) || 'candado ocupado' };
+  return { hecho: r.puestas.length ? 'Número ' + doc + ' copiado a ' + r.puestas.join(', ') + '.'
+    : (r.ya.length ? 'Ya tenían número del SIC: ' + r.ya.join(', ') + '.' : 'Ningún conteo del caso está en este WMS cerrado con ajuste.') };
+}
+
+/**
+ * Lo aceptado que le toca al WMS, de lo que contestó el cierre (m2 de centro_mando.json): {recuentos, referencias, fallas}.
+ * Solo lo de esta capa (el origen); como mucho MANDO_TRABAJOS_TOPE por carga.
+ */
+function _mandoTrabajosM2_(m, ahoraMs) {
+  var out = { recuentos: 0, referencias: 0, reintentar: 0, no_se_pudo: 0 };
+  if (!m || typeof m !== 'object' || !Array.isArray(m.acciones) || String(m.origen || '') !== _mandoOrigen_()) return out;
+  var obj = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); };
+  var lista = m.acciones.filter(function (a) { return obj(a) && a.estado === 'aceptada' && _mandoTxt_(a.id) && (obj(a.tarea) || obj(a.referencia)); });
+  var h = lista.length ? getWmsSheet_().getSheetByName(MANDO_HOJA_BUZON) : null;
+  if (!h || h.getLastRow() < 2) return out;
+  var col = _conCandado_(function () { return _mandoBuzonColHecho_(h); });
+  if (!(col > 0)) return out;                   // sin «Decidida» no es el buzón que se espera; o el candado, ocupado
+  var pendientes = _mandoTrabajosPendientes_(h, col, lista, ahoraMs).slice(0, MANDO_TRABAJOS_TOPE);
+  for (var i = 0; i < pendientes.length; i++) {
+    var p = pendientes[i], a = p.a;
+    var toma = _conCandado_(function () { return _mandoTrabajoTomar_(h, col, p, ahoraMs); });
+    if (!toma || !toma.fila) continue;          // otra carga lo tomó mientras tanto, o el candado estaba ocupado
+    var res;
+    try { res = obj(a.tarea) ? _mandoCrearRecuento_(a.tarea, toma) : _mandoCopiarReferencia_(a.referencia, toma); }
+    catch (err) { res = { hecho: '', falla: String(err && err.message || err).substring(0, 120) }; }
+    _conCandado_(function () { return _mandoTrabajoAnotar_(h, toma, res); });
+    // Sin «hecho»: se vuelve a intentar con el archivo siguiente. Con «hecho» y falla: no se puede (la columna dice por qué).
+    if (res.falla) { if (res.hecho) out.no_se_pudo++; else out.reintentar++; Logger.log('[Centro de mando] ' + (obj(a.tarea) ? 'recuento' : 'número del SIC') + ': ' + res.falla); }
+    else if (obj(a.tarea)) out.recuentos++;
+    else out.referencias++;
+  }
+  return out;
 }
 
 // ══ M2 «Actuar», pieza 4.5 · Repartir completo: la fecha de la tanda y la decisión de política (08/12/2026) ══════════════

@@ -38,6 +38,7 @@ function onOpen() {
   if (typeof autopruebaMenu === 'function') clon.addItem('Autoprueba: instalar o quitar su reloj', 'autopruebaMenu');
   if (typeof autopruebaVencerPRB3 === 'function') clon.addItem('Reingreso: vencer la sesión de PRB3 un minuto', 'autopruebaVencerPRB3');
   if (typeof autopruebaPoliticaB === 'function') clon.addItem('Política: registrar «b» como PRB2', 'autopruebaPoliticaB');
+  if (typeof autopruebaDuenoPRB1 === 'function') clon.addItem('Recuento: PRB1 dueño de Inventario del 101 (poner o quitar)', 'autopruebaDuenoPRB1');
   // M2, bloque 1 (02/12/2026): los niveles, los usuarios de prueba de Facturación y «Quién responde» lleno. Solo del clon.
   if (typeof clonResponsablesDePrueba === 'function') clon.addItem('Centro de mando: poner los responsables de prueba', 'clonResponsablesDePrueba');
   menu.addSubMenu(clon);

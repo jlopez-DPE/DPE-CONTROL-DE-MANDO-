@@ -734,3 +734,71 @@ contra el código de antes.
 **4.6 se programa cuando la dirección tenga el informe.** Si contesta (b) en la 4, se agrega después: no cambia lo
 demás. La lista de causas sigue esperando su visto bueno (preguntas 5 y 6 del 07/12). «Pedir el ajuste» usa la lista
 propuesta, como «Justificar» desde 4.3.
+
+## 4.6, programada el 09/12/2026 (la 153; el cierre, en vivo desde las 10:09 a. m.)
+
+**Cierre (en `login-wms`, `366b942`):**
+- `m2.decidir`: un caso tiene un solo recuento pedido a la vez. Mientras está en recuento, «Pedir recuento» no sale
+  y, si llega, no entra: «Ya hay un recuento pedido al usuario N: espera a que termine». Un caso sin producto no lo
+  admite.
+- «Pedir el ajuste» guarda su causa. `AJUSTAR_PIDE_CAUSA = False` hasta que se publique la 153: hasta la 152, el clon
+  manda el ajuste sin causa y no se le puede rechazar. El día que se publique, `True`.
+- `m2_buzon.trabajos_wms`: la respuesta de cada acción aceptada lleva lo que el WMS tiene que hacer.
+  - Para un recuento: la referencia («Centro de mando · CAS-0142»), a quién, el almacén, el producto y el conteo más
+    nuevo del caso como padre.
+  - Para «Ajustado en el SIC»: el documento y los conteos del caso.
+- `m2_buzon.recuentos`: el cierre sigue el recuento en la copia del WMS. Mira las tareas con esa referencia, asignadas a
+  esa persona y creadas después de la acción, más las que salieron de reenviarlas.
+  - Si se cierra sin cuadrar, el caso vuelve a su dueño: «Recontado por el usuario N: la diferencia sigue».
+  - Si el WMS la cancela, el caso también vuelve: «El recuento del usuario N no se hizo: el WMS lo canceló».
+  - Si cuadra, la revisión cierra el caso, como hoy.
+  - Lo hace con un evento del cierre, sin acción del buzón. La escalera no lo cuenta: el plazo no se detiene.
+- Cada caso lleva `m2_recuento` (a quién, en qué va, el texto y desde cuándo). No lleva montos.
+- `banco_m2_recontar.py` (nuevo) prueba el motor sin base y, contra la base en una transacción que se deshace, un caso
+  R12 de verdad con tareas de mentira en la copia del WMS. También corre en `antes_de_subir`.
+- Los bancos de antes cambiaron en dos cosas:
+  - sus casos inventados llevan producto;
+  - el buzón ya no espera «Pedir recuento» en un caso que está en recuento.
+
+**WMS (en `m2-recontar`, sin subir):**
+- La carga de cada revisión hace lo aceptado que le toca (`_mandoTrabajosM2_`), fuera de su candado.
+  - Crea la tarea de recuento como cualquier recuento (`crearTareaConteo_`), con su correo de aviso.
+  - Copia el número del SIC a los conteos del caso que estén cerrados con ajuste y no tengan uno.
+  - Cada cosa deja su fila en `WMS_Auditoria` a nombre de quien la pidió: `recuento_m2` o `referencia_sic`.
+  - La columna nueva **Hecho** de `WMS_Mando_Buzon` dice qué hizo: el número de la tarea, a qué conteos copió el
+    número, o por qué no pudo. Así cada cosa se hace una sola vez.
+- `WMS_Alertas` lleva una columna nueva al final, **M2Recuento**. La ventana del caso la muestra debajo del paso:
+  «Recuento: Recuento pedido al usuario 20 · abierto · pedido el …».
+- «Pedir el ajuste» pide la causa, con la misma lista de «Justificar». La puerta la exige.
+- La pantalla del conteo ya no guarda el número del SIC de un conteo «Cerrado con Ajuste», ni el servidor.
+- `cerrarConAjuste`, `cerrarConRecuento` y `guardarReferenciaSIC` piden el almacén del conteo: «Este conteo es del
+  almacén N, que no está entre los tuyos». Los Admin pasan.
+- En el menú del libro del clon: «Recuento: PRB1 dueño de Inventario del 101 (poner o quitar)», para tu prueba.
+- Pruebas:
+  - `mando.test.js`: 5 nuevas.
+  - `bloque_e.test.js`: el número bloqueado y las tres funciones sin el almacén.
+  - `publicas.test.js` y `autoprueba.test.js`: la opción nueva del menú.
+  - La página local: 5 comprobaciones nuevas.
+  - Las nuevas fallan contra el código de antes; todas pasan (556 y 179).
+
+**Decisiones mías:**
+1. **Sin producto no hay recuento.** Hoy son 4 casos de 116. Sin producto no hay qué poner en la tarea.
+2. **En el clon el cierre no sigue el recuento.** Solo lo sigue en la capa «original»: la copia que carga es la del WMS
+   original, y una tarea igual en ella no es la del clon. En el clon el caso se queda en «Recuento pedido».
+3. **Si un recuento se reenvía,** el cierre lo sigue en la tarea nueva. «No se hizo» solo si todas se cancelaron.
+4. **El padre de la tarea es el conteo más nuevo del caso,** por su fecha.
+5. **Si el caso ya se cerró,** la tarea no se crea: no hay nada que contar. Tampoco si pasa de 20 productos (no hay
+   ninguno así hoy).
+6. **El WMS hace hasta 5 cosas por carga.** Lo que falla se intenta con la revisión siguiente. Lo que no se puede hacer
+   (llegó incompleto) queda escrito en Hecho con su porqué y no se repite.
+7. **Hecho no sale en pantalla:** queda en la hoja, para revisar. En el piso no se ven códigos.
+8. **El número del SIC no pisa uno que ya esté:** si el conteo ya tenía número, Hecho lo dice.
+9. **La tarea va asignada a la persona elegida** y el correo de aviso es el de cualquier recuento. Lo de 4.7 (a quién se
+   le asigna al cerrar con recuento en la pantalla del conteo) no cambia aquí.
+
+**La prueba de 5 minutos (la 153), después de la de la 152:** `planificacion/fase-0/version-153-mirar-en-el-clon.md`.
+1. En el menú del libro del clon, PRB1 como dueño de Inventario del 101.
+2. Como PRB1, «Pedir recuento» en un caso de conteo del 101. En el mismo caso, «Pedir el ajuste» pide la causa (sin
+   mandarlo).
+3. En la revisión siguiente, la tarea está en Inventario, asignada a esa persona, y el caso dice «Recuento pedido».
+4. La misma opción del menú devuelve el dueño de antes.

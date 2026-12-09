@@ -313,19 +313,37 @@ function _diferenciasSinMontos_(res, sesion) {
   return res;
 }
 
+// M2, pieza 4.6 (09/12/2026). Dirección, 07/12/2026: «Cerrar con ajuste», «Cerrar con recuento» y la referencia del SIC
+// piden además que el almacén del conteo sea de quien entró. El Admin pasa, como en todo el WMS (_sesion_).
 function cerrarConRecuento(token, conteoId, motivo, usuarioIgnorado, itemsParaRecuento) {
   const s = _sesion_(token);
+  const no = _conteoNoEsDeTuAlmacen_(s, conteoId);
+  if (no) return { success: false, msg: no };
   return cerrarConRecuento_(conteoId, motivo, s.id, itemsParaRecuento);
 }
 
 function cerrarConAjuste(token, conteoId, motivo, usuarioIgnorado) {
   const s = _sesion_(token);
+  const no = _conteoNoEsDeTuAlmacen_(s, conteoId);
+  if (no) return { success: false, msg: no };
   return cerrarConAjuste_(conteoId, motivo, s.id);
 }
 
 function guardarReferenciaSIC(token, conteoId, referenciaSic) {
   const s = _sesion_(token);
+  const no = _conteoNoEsDeTuAlmacen_(s, conteoId);
+  if (no) return { success: false, msg: no };
   return guardarReferenciaSIC_(conteoId, referenciaSic, s.id);
+}
+
+/** Por qué esa sesión no puede cerrar ese conteo (su almacén no es de los suyos), o '' si puede o si el conteo no existe. */
+function _conteoNoEsDeTuAlmacen_(s, conteoId) {
+  if (!s || s.rol === 'ADMIN') return '';
+  const shH = getWmsSheet_().getSheetByName(SHEET_HEADER);
+  const enc = shH ? _conteoEncabezado_(shH, conteoId) : null;
+  const almacen = enc ? String(enc.almacen == null ? '' : enc.almacen).trim() : '';
+  if (!almacen || (s.almacenes || []).indexOf(almacen) >= 0) return '';
+  return 'Este conteo es del almacén ' + almacen + ', que no está entre los tuyos.';
 }
 
 function cancelarConteo(token, conteoId, motivo, usuarioIgnorado) {
@@ -1120,6 +1138,7 @@ function cerrarConAjuste_(conteoId, motivo, uid) {
   return r;
 }
 
+var REF_SIC_DESDE_EL_MANDO = 'Este conteo se ajusta desde el Centro de mando, con sus firmas.';
 function guardarReferenciaSIC_(conteoId, referenciaSic, usuarioId) {
   const bloqueoSrv = turnosBloqueoREC_(conteoId); if (bloqueoSrv) return { success: false, msg: bloqueoSrv, isBlocked: true };   // corte 2: REC de la mini app
   const ss = getWmsSheet_();
@@ -1128,9 +1147,12 @@ function guardarReferenciaSIC_(conteoId, referenciaSic, usuarioId) {
   if (!enc) return { success: false, msg: "Error: Tarea no encontrada." };
 
   // Bloque E (30/11/2026): la referencia y su fila de auditoría, dentro del candado. Si es la misma, no se escribe ni se anota.
+  // M2, pieza 4.6 (09/12/2026, quien opera: 2a): la de un conteo «Cerrado con Ajuste» entra solo desde su caso del Centro de
+  // mando, con sus firmas (el WMS la copia cuando el cierre acepta «Ajustado en el SIC»: _mandoCopiarReferencia_).
   return _conCandado_(function () {
     const ahora = _conteoFila_(shH, enc.fila);
     if (ahora.clave !== enc.clave) return { success: false, reintentar: true, msg: 'La hoja cambió mientras se guardaba. Intenta de nuevo.' };
+    if (ahora.estado === 'Cerrado con Ajuste') return { success: false, msg: REF_SIC_DESDE_EL_MANDO };
     if (!_mismoValor_(ahora.valores[10], referenciaSic)) {
       shH.getRange(enc.fila, 11).setValue(_auditoriaValor_(referenciaSic));    // entra como texto, nunca como fórmula
       _auditar_(usuarioId, 'referencia_sic', { conteoId: ahora.valores[0], campo: 'ReferenciaERP_Cierre', antes: ahora.valores[10], despues: referenciaSic });

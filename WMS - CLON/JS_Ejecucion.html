@@ -119,7 +119,9 @@
     }
 
     // --- CONTROL DE BOTONES (Gestión de Estados) ---
+    let estadoTareaActual = '';
     function actualizarControlesUI(estado) {
+        estadoTareaActual = estado;
         const btnAdd = document.getElementById('btn-add-item');
         const btnFinalizar = document.getElementById('btn-finalizar');
         const btnLinkSic = document.getElementById('btn-link-sic');
@@ -630,6 +632,9 @@
     }
 
     async function vincularAjusteSIC() {
+        // M2, pieza 4.6 (09/12/2026): el número del SIC de un conteo cerrado con ajuste entra solo desde su caso, con sus
+        // firmas. El servidor tampoco lo acepta (guardarReferenciaSIC_).
+        if (estadoTareaActual === 'Cerrado con Ajuste') return alert("Este conteo se ajusta desde el Centro de mando, con sus firmas.");
         const input = prompt("Ingrese el ID del Ajuste generado en el SIC (Ej: AJ-2024-001):");
         if (!input) return; 
         const refSic = input.trim();

@@ -248,7 +248,7 @@ const MIRAR = `(function () {
       // Uno que «no entró»: lo manda el 30 por la puerta de verdad y el cierre (de mentira) lo rechaza en la hoja del buzón.
       // El más urgente (como ordena la bandeja: vencidos primero y lo que vence antes), para que salga entre las 10 primeras filas.
       const rech = de203.slice().sort((a, b) => ((b.vencido ? 1 : 0) - (a.vencido ? 1 : 0)) || (a.vence_en - b.vence_en))[0];
-      const r0 = s43.pedir('mandoAccion', 't30', { caso: rech.id, accion: 'ajustar', datos: {} });
+      const r0 = s43.pedir('mandoAccion', 't30', { caso: rech.id, accion: 'ajustar', datos: { causa: 'Avería, merma o vencido' } });
       prueba('4.3: la puerta de verdad deja pasar lo que el 30 puede', !!r0 && r0.ok === true, JSON.stringify(r0));
       const hb = s43.gas.hojas.get('WMS_Mando_Buzon');
       hb.v[1][6] = 'rechazada'; hb.v[1][7] = 'El caso ya no está en ese paso.'; hb.v[1][8] = '2026-12-08 10:43';
@@ -351,7 +351,18 @@ const MIRAR = `(function () {
       await clic('#mando-cuerpo [data-gm="caso"]');
       await ventana();
       if (await clic('#gm-velo [data-gm="acc"][data-k="ajustar"]')) {
+        // Pieza 4.6 (09/12/2026, quien opera: 3a): «Pedir el ajuste» pide su causa, con la lista de «Justificar».
         await ventana();
+        const causasAj = await opciones('#gm-velo select[data-dato="causa"]');
+        await clic('#gm-velo [data-gm="paso"][data-k="seguir"]');
+        m = await ventana();
+        prueba('4.6: «Pedir el ajuste» abre su cuadro con las 9 causas y sin causa no sigue', causasAj.length === 10 && /Falta la causa\./.test(m.ventanaTexto), causasAj.join(','));
+        await valor('#gm-velo select[data-dato="causa"]', '6', 'change');
+        await espera(150);
+        await clic('#gm-velo [data-gm="paso"][data-k="seguir"]');
+        m = await ventana();
+        prueba('4.6: la confirmación del ajuste dice su causa', /¿Pedir el ajuste por «Avería, merma o vencido»\? Primero lo firma el Encargado de Almacén\./.test(m.ventanaTexto),
+          m.ventanaTexto.substring(0, 200));
         await clic('#gm-velo [data-gm="paso"][data-k="mandar"]');
         await espera(400);
         m = await mirar();
@@ -376,6 +387,27 @@ const MIRAR = `(function () {
         prueba('4.3: la Directiva solo mira: ningún botón, aunque el servidor le dé uno', /La Directiva solo mira\./.test(m.ventanaTexto) && !/Qué puedes hacer/.test(m.ventanaTexto) && m.botones.indexOf('Investigar') < 0, m.ventanaTexto.substring(0, 120));
       }
     }
+
+    console.log('== El recuento pedido, en la ventana del caso (M2, pieza 4.6)');
+    // El archivo de verdad, con los casos del 203 en recuento: el cierre publica en qué va (m2_recuento) y la ventana lo dice.
+    // Pasa por el cargador de verdad (la columna M2Recuento de WMS_Alertas) y por la guía (mandoGuia).
+    const d46 = JSON.parse(texto);
+    d46.casos.forEach((c) => {
+      if (c.edificio === '203') Object.assign(c, { m2_puede: {}, m2_estado: 'en_recuento', m2_texto: 'En recuento',
+        m2_recuento: { a: '20', estado: 'en_curso', texto: 'Recuento pedido al usuario 20 · abierto.', desde: '2026-12-09 10:15', tareas: ['RCT-1'] } });
+    });
+    const s46 = servidor(JSON.stringify(d46), datos.revision.hora_ms + 12 * MIN);
+    desde = edge.consola.length;
+    m = await abrir('n3_recuento', paginaDe(s46, PERSONAS[1], { tapar }), 1440, 900);
+    if (await clic('#mando-cuerpo [data-gm="caso"]')) {
+      await espera(250);
+      m = await mirar();
+      prueba('4.6: la ventana dice en qué va el recuento y desde cuándo, debajo del paso', /Paso\s+En recuento[\s\S]*Recuento\s+Recuento pedido al usuario 20 · abierto\. · pedido el /.test(m.ventanaTexto),
+        m.ventanaTexto.substring(0, 300));
+      prueba('4.6: la ventana del recuento, sin un RD$', !DINERO.test(m.ventanaTexto));
+      await foto('m2_46_recuento', 1440);
+    } else prueba('4.6: hay un caso del 203 en la bandeja del nivel 3', false);
+    prueba('4.6: la consola de la página, limpia', consolaLimpia(desde).length === 0, consolaLimpia(desde).slice(0, 3).join(' | '));
 
     console.log('== Las bandejas por próxima acción (M2, pieza 4.4)');
     // El archivo de verdad, con posiciones de mentira en la escalera para las personas de prueba (30 Encargado del 203,

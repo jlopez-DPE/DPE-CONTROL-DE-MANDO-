@@ -78,7 +78,10 @@ const SELLO = '2026-11-25 09:40:00 abc1234';      // el sello de la subida de me
 
 function wms(o) {
   o = o || {};
-  const gas = crearGas({ archivos: ['Config.js', 'Auth.js', 'Auditoria.js', 'Controller_Usuarios.js', 'Controller_Exportador.js', 'Controller_Mando.js'] });
+  // o.todo (pieza 4.6): el servidor entero, para lo que crea conteos (crearTareaConteo_) o les copia el número del SIC.
+  const archivos = o.todo ? fs.readdirSync(path.resolve(__dirname, '..', 'WMS - CLON')).filter((f) => f.endsWith('.js')).sort()
+    : ['Config.js', 'Auth.js', 'Auditoria.js', 'Controller_Usuarios.js', 'Controller_Exportador.js', 'Controller_Mando.js'];
+  const gas = crearGas({ archivos });
   const u = (id, nombre, almacenes, rol, nivel, activo) => [id, nombre, 'clave-de-prueba-' + id, almacenes, rol, activo !== false, 'conteo', '', '', '', nivel];
   const hoja = gas.hoja('WMS_Usuarios', [CABECERA,
     u('1', 'Admin Uno', '101,102,202,203', 'ADMIN', ''), u('2', 'Admin Dos', '101,102,202,203', 'ADMIN', 6), u('5', 'Otro Admin', '101', 'ADMIN', ''),
@@ -1217,7 +1220,7 @@ test('«Repartir» enseña a quién le puso el cierre cada caso, y guarda con qu
   assert.strictEqual(w.cargar().nuevo, true);
   const f = w.gas.hojas.get('WMS_Alertas').v.find((x) => x[0] === 'a203-hoy');
   assert.deepStrictEqual([w.gas.hojas.get('WMS_Alertas').v[0].slice(23, 28), f.slice(22, 28), f.slice(28)],
-    [['Dueno', 'Seguimiento', 'Codigo', 'M2Estado', 'M2Texto'], [true, '7', '2', '', '', ''], ['', '', '', '', false, false, '', '', '', '']],
+    [['Dueno', 'Seguimiento', 'Codigo', 'M2Estado', 'M2Texto'], [true, '7', '2', '', '', ''], ['', '', '', '', false, false, '', '', '', '', '']],
     'el dueño y el seguimiento van después de las 23 de siempre, como texto (y después el código corto y lo de M2, vacíos con un archivo del formato 2)');
   const r = w.portada('t1');
   assert.deepStrictEqual(r.celdas['Inventario|203'], { casos: 3, rezago: 1, dias: 16, con_dueno: 3, duenos: ['30', '7'] }, 'la celda dice quiénes son, por su número');
@@ -1380,12 +1383,16 @@ test('el buzón: lo que no se puede leer no se guarda, y dice por qué', () => {
   assert.strictEqual(no('t30', 'a203-hoy', 'recontar', {}), 'Falta a quién se le pide el recuento.');
   assert.strictEqual(no('t30', 'a203-hoy', 'recontar', { persona: { id: '20' } }), 'Falta a quién se le pide el recuento.');
   assert.strictEqual(no('t30', 'a203-hoy', 'justificar', { causa: '   ' }), 'Falta la causa.');
+  // Pieza 4.6 (09/12/2026, quien opera: 3a): «Pedir el ajuste» lleva su causa, de la misma lista que «Justificar».
+  assert.strictEqual(no('t30', 'a203-hoy', 'ajustar', {}), 'Falta la causa.');
+  assert.strictEqual(no('t30', 'a203-hoy', 'ajustar', { causa: 'Se perdió' }), 'Esa causa no está en la lista.');
+  assert.strictEqual(no('t30', 'a203-hoy', 'ajustar', { causa: 'Otra', texto: 'corto' }), '«Otra» lleva un texto de 10 letras o más.');
   assert.strictEqual(no('t30', 'a203-hoy', 'devolver', { motivo: 'x'.repeat(301) }), 'Demasiado largo: hasta 300 letras.');
   assert.strictEqual(no('t30', 'a203-hoy', 'ajustado_sic', { documento: '12A' }), 'El documento del SIC es un número, sin letras ni espacios.');
   assert.strictEqual(no('t30', 'a203-hoy', 'ajustado_sic', {}), 'Falta el número del documento del SIC.');
-  assert.match(no('t30', 'no-existe', 'ajustar', {}), /ya no está en la última revisión/);
-  assert.strictEqual(no('t30', 'c202-dia', 'ajustar', {}), 'Ese caso no es de tus almacenes.', 'el Encargado del 203 con un caso del 202');
-  assert.strictEqual(no('t50', 'a203-hoy', 'ajustar', {}), 'Ese caso no es de tus almacenes.', 'la Sucursal del 202 con un caso del 203');
+  assert.match(no('t30', 'no-existe', 'ajustar', { causa: 'Avería, merma o vencido' }), /ya no está en la última revisión/);
+  assert.strictEqual(no('t30', 'c202-dia', 'ajustar', { causa: 'Avería, merma o vencido' }), 'Ese caso no es de tus almacenes.', 'el Encargado del 203 con un caso del 202');
+  assert.strictEqual(no('t50', 'a203-hoy', 'ajustar', { causa: 'Avería, merma o vencido' }), 'Ese caso no es de tus almacenes.', 'la Sucursal del 202 con un caso del 203');
   for (const d of [undefined, null, 'texto', 7, []]) assert.strictEqual(w.c('mandoAccion', 't30', d).ok, false, 'con ' + JSON.stringify(d));
   assert.deepStrictEqual([w.gas.hojas.get('WMS_Mando_Buzon'), w.gas.props.get('MANDO_BUZON')], [undefined, undefined], 'nada se escribió');
 });
@@ -1411,7 +1418,8 @@ test('el buzón: quién y cuándo los pone el servidor; cada acción deja su fil
   ], 'la hora de aquí, como texto; el usuario de la sesión; los datos limpios');
   assert.strictEqual(filas[0][0], r.id);
   assert.strictEqual(new Set(filas.map((f) => f[0])).size, 4, 'cada acción con su número');
-  assert.deepStrictEqual(w.gas.hojas.get('WMS_Mando_Buzon').v[0], ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos', 'Estado', 'Motivo', 'Decidida']);
+  assert.deepStrictEqual(w.gas.hojas.get('WMS_Mando_Buzon').v[0], ['AccionID', 'Fecha', 'UsuarioID', 'CasoID', 'Accion', 'Datos', 'Estado', 'Motivo', 'Decidida', 'Hecho'],
+    'pieza 4.6: «Hecho», al final (lo que hizo el WMS con lo aceptado)');
   const aud = w.gas.hojas.get('WMS_Auditoria').v.slice(1).map((f) => [String(f[1]), f[2], f[5], String(f[7]), String(f[9])]);
   assert.deepStrictEqual(aud, filas.map((f) => [f[2], 'mando_accion', f[4], f[0], f[3]]), 'una fila de auditoría por acción: quién, qué, el número y el caso');
   assert.strictEqual(JSON.parse(w.gas.props.get('MANDO_BUZON')).pendiente, 4);
@@ -1433,7 +1441,7 @@ test('el buzón: el reloj le deja al cierre mando_buzon.json solo cuando hay acc
   assert.strictEqual(w.gas.ctx._mandoBuzonSacar_(false).nuevo, false, 'sin nada nuevo no vuelve a salir');
   // «Cargar ahora» hace lo mismo que el reloj.
   w.ahora += MIN;
-  accion(w, 't30', 'a203-hoy', 'ajustar', {});
+  accion(w, 't30', 'a203-hoy', 'ajustar', { causa: 'Avería, merma o vencido' });
   assert.match(w.c('mandoAdmin', 't1', 'cargar').texto, /Las acciones del buzón salieron para el cierre\./);
   assert.strictEqual(archivoBuzon(w).filas.length, 3);
   assert.strictEqual(w.carpeta.archivos().filter((f) => f.getName() === 'mando_buzon.json' && !f.isTrashed()).length, 1, 'escribe sobre el mismo archivo');
@@ -1521,7 +1529,7 @@ test('las respuestas del cierre: cada acción recibe su estado y su porqué, y c
   const w = wmsBuzon();
   accion(w, 't30', 'a203-hoy', 'recontar', { persona: '20' });
   w.ahora += MIN;
-  accion(w, 't30', 'a203-hoy', 'ajustar', {});
+  accion(w, 't30', 'a203-hoy', 'ajustar', { causa: 'Avería, merma o vencido' });
   w.ahora += MIN;
   accion(w, 't40', 'c202-venc', 'aprobar', {});
   w.ahora += MIN;
@@ -1643,7 +1651,7 @@ test('4.2: lo que mandó cada quien vuelve con su respuesta; solo lo suyo, de 14
   w.ahora += MIN;
   const id2 = accion(w, 't40', 'a203-venc', 'aprobar', {}).id;
   w.ahora += MIN;
-  const id3 = accion(w, 't30', 'a203-hoy', 'ajustar', {}).id;
+  const id3 = accion(w, 't30', 'a203-hoy', 'ajustar', { causa: 'Avería, merma o vencido' }).id;
   const h = w.gas.hojas.get('WMS_Mando_Buzon');
   h.appendRow(["'viejo-1", "'2026-11-10 10:00:00", "'30", "'a203-hoy", "'ajustar", "'{}", "'rechazada", "'Muy viejo.", "'2026-11-10 10:30"]);
   w.dejar(archivo(T0 + 15 * MIN, { casos: CASOS_42, cabecera: { formato: 3, m2: { estado: 'ok', origen: 'prueba', acciones: [
@@ -1675,9 +1683,9 @@ test('4.3: la puerta rechaza lo que no está entre tus acciones, ni para el Admi
   const no = (tok, caso, acc, datos) => { const r = accion(w, tok, caso, acc, datos || {}); assert.strictEqual(r.ok, false, JSON.stringify([tok, caso, acc])); return r.error; };
   assert.strictEqual(no('t30', 'a203-hoy', 'investigar'), 'Eso no te toca en este caso ahora.', 'el dueño, con una acción que no es suya');
   assert.strictEqual(no('t30', 'a203-venc', 'aprobar'), 'En este caso no te toca ningún paso ahora.', 'el dueño, en un caso que espera al Coordinador');
-  assert.strictEqual(no('t1', 'a203-hoy', 'ajustar'), 'En este caso no te toca ningún paso ahora.', 'el Admin ya no se salta la puerta: la regla es la misma para todos');
+  assert.strictEqual(no('t1', 'a203-hoy', 'ajustar', { causa: 'Avería, merma o vencido' }), 'En este caso no te toca ningún paso ahora.', 'el Admin ya no se salta la puerta: la regla es la misma para todos');
   assert.strictEqual(no('t60', 'c202-venc', 'investigar'), 'En este caso no te toca ningún paso ahora.', 'la Directiva solo mira');
-  assert.match(no('t31', 'b101-dia', 'ajustar'), /^Todavía no se sabe quién puede actuar en este caso/, 'un caso sin «quién puede qué» (el cierre de antes, o falló): nada entra');
+  assert.match(no('t31', 'b101-dia', 'ajustar', { causa: 'Avería, merma o vencido' }), /^Todavía no se sabe quién puede actuar en este caso/, 'un caso sin «quién puede qué» (el cierre de antes, o falló): nada entra');
   assert.strictEqual(no('t30', 'a203-hoy', 'recontar', { persona: '20' }), 'Esa persona contó la línea: el recuento lo hace otra.');
   assert.strictEqual(no('t30', 'a203-hoy', 'recontar', { persona: ' 10 ' }), 'Esa persona contó la línea: el recuento lo hace otra.');
   assert.strictEqual(no('t30', 'a203-hoy', 'recontar', { persona: '50' }), 'El usuario 50 no está activo en el almacén 203.', 'alguien de otro almacén');
@@ -1747,7 +1755,7 @@ const CASOS_44 = CASOS_42.map((c) => Object.assign({}, c,
 test('4.4: la carga guarda si el ajuste lleva segunda firma, limpio y al final de WMS_Alertas; una hoja de antes se sigue leyendo', () => {
   const w = wms42(CASOS_44);
   const h = w.gas.hojas.get('WMS_Alertas'), cab = Array.from(h.v[0]);
-  assert.deepStrictEqual([cab.length, cab[36]], [38, 'M2Segunda'], 'una columna nueva después de las 36: la 150 lee 36 (la siguiente es la de la 151)');
+  assert.deepStrictEqual([cab.length, cab[36]], [39, 'M2Segunda'], 'una columna nueva después de las 36: la 150 lee 36 (las siguientes son de la 151 y la 153)');
   const fila = (id) => h.v.find((x) => x[0] === id);
   assert.deepStrictEqual(['a203-hoy', 'a203-venc', 'c202-venc', 'b101-dia'].map((id) => fila(id)[36]), ['tope', 'conto', 'no', ''],
     'solo no, tope o conto; lo demás queda vacío');
@@ -1795,7 +1803,7 @@ const CASOS_CMP = CASOS_42.map((c) => Object.assign({}, c,
 test('comparación: la carga la guarda limpia, al final de WMS_Alertas; sin la forma esperada no se guarda; una hoja de antes se sigue leyendo', () => {
   const w = wms42(CASOS_CMP);
   const h = w.gas.hojas.get('WMS_Alertas'), cab = Array.from(h.v[0]);
-  assert.deepStrictEqual([cab.length, cab[36], cab[37]], [38, 'M2Segunda', 'M2Cmp'], 'una columna nueva, al final: la 151 lee 37');
+  assert.deepStrictEqual([cab.length, cab[36], cab[37]], [39, 'M2Segunda', 'M2Cmp'], 'una columna nueva después de las 37: la 151 lee 37 (la siguiente es la de la 153)');
   const fila = (id) => h.v.find((x) => x[0] === id);
   assert.deepStrictEqual(JSON.parse(String(fila('a203-hoy')[37]).replace(/^'/, '')), CMP_BIEN, 'como la publicó el cierre, sin lo que huele a dinero');
   assert.strictEqual(fila('c202-venc')[37], '', 'otra versión del formato: no se guarda');
@@ -2010,4 +2018,194 @@ test('4.5: el contrato con el cierre: los nombres, quién decide, lo que lee la 
   ['grupo', 'nombre', 'casos', 'monto', 'desde', 'edificios', 'opcion', 'usuario', 'cuando', 'texto', 'esperan', 'decididas', 'nuevas'].forEach((k) =>
     assert.ok(resumen.indexOf('"' + k + '"') >= 0, 'el cierre publica «' + k + '» de la política'));
   assert.ok(/m\["fecha"\], m\["politica"\] = /.test(buzon), 'y los pone en el bloque «m2»');
+});
+
+// ── M2 «Actuar», pieza 4.6 · Lo que el WMS hace con lo aceptado (09/12/2026) ────────────────────────────────────────────
+//
+// Quien opera, 09/12/2026: «a, a, a, a». Qué cuidan:
+//   - el recuento aceptado crea su tarea al cargar la revisión que lo trae: a esa persona, del almacén del caso, colgada del
+//     conteo del caso y con su producto; una sola vez (la columna Hecho del buzón); solo lo de este WMS; lo incompleto no se
+//     crea y lo dice; lo que quedó a medias se vuelve a intentar pasada media hora;
+//   - «Ajustado en el SIC» aceptado copia el número a los conteos del caso «Cerrado con Ajuste» que no tienen uno, con su
+//     fila de auditoría a nombre de quien lo registró;
+//   - la carga guarda en qué va el recuento (M2Recuento, al final de WMS_Alertas), limpio, y la guía lo lleva a todos;
+//   - el contrato con el cierre: lo que manda (tarea, referencia, m2_recuento) es lo que se lee aquí.
+
+const ENC_CONTEO = ['ConteoID', 'FechaCreacion', 'TipoOrigen', 'ReferenciaOrigen', 'AlmacenID', 'Estado', 'UsuarioAsignado', 'Prioridad',
+  'FechaCierre', 'MotivoCierre', 'ReferenciaERP_Cierre', 'HoraLlegada', 'HoraSalida', 'Transporte_Datos', 'ConteoPadreID', 'EntradaERP_Datos', 'Estado_Logistica'];
+const DET_CONTEO = ['DetalleID', 'ConteoID', 'ArticuloID', 'Descripcion', 'UMB_Principal', 'Cantidad_Esperada', 'Stock_Snapshot', 'Costo_Snapshot', 'Conteo_Cajas',
+  'Conteo_Unidades', 'Cantidad_Averiada', 'Comentario_Linea', 'Total_Convertido', 'Factor_Caja', 'Diferencia', 'Metadata_Ordenes', 'Cantidad_Recibida_Logistica'];
+const REF_46 = 'Centro de mando · CAS-0001';
+const TAREA_46 = { referencia: REF_46, persona: '20', almacen: '203', padre: 'CIC-46-A', articulos: [{ articulo: 'A1', nombre: 'PRODUCTO DE PRUEBA a203-hoy' }] };
+
+function wms46() {
+  const w = wms({ cargado: false, todo: true });
+  w.gas.sql = () => [];          // el SIC de mentira no conoce los productos: la descripción es la que manda el cierre
+  const cic = (id, estado, ref) => [id, '2026-11-20 08:00:00', 'Ciclico', 'Cíclico de prueba', '203', estado, '30', 'Media', '', '', ref || '', 0, '', '', '', '', ''];
+  w.gas.hoja('WMS_Conteos_Header', [ENC_CONTEO, cic('CIC-46-A', 'Cerrado con Ajuste'), cic('CIC-46-B', 'Cerrado con Ajuste', '777'), cic('CIC-46-C', 'Cerrado')]);
+  w.gas.hoja('WMS_Conteos_Detalle', [DET_CONTEO]);
+  w.dejar(archivo(T0 - 10 * MIN, { casos: CASOS_TODO }));
+  assert.strictEqual(w.cargar().ok, true);
+  let n = 0;
+  w.respuesta = (acciones, origen) => {          // el cierre contesta en su vuelta siguiente (un archivo nuevo cada vez)
+    n++;
+    w.ahora = T0 + (30 * n + 5) * MIN;
+    w.dejar(archivo(T0 + 30 * n * MIN, { casos: CASOS_TODO, cabecera: { m2: { estado: 'ok', origen: origen || 'prueba', acciones } } }));
+    return w.cargar();
+  };
+  w.conteos = () => w.gas.hojas.get('WMS_Conteos_Header').v.slice(1).map((f) => Array.from(f));
+  w.rct = () => w.conteos().filter((f) => /^RCT-/.test(String(f[0])));
+  w.hecho = (id) => (buzonDe(w).find((f) => f[0] === id) || [])[9] || '';          // una fila corta (appendRow de 6) es vacía, como en la hoja
+  w.aud = (accion) => w.gas.hojas.get('WMS_Auditoria').v.slice(1).filter((f) => f[2] === accion).map((f) => Array.from(f).slice(1).map(String));
+  return w;
+}
+const aceptada = (id, mas) => Object.assign({ id, estado: 'aceptada', motivo: '', decidida: '2026-11-25 11:15' }, mas);
+
+test('4.6: el recuento aceptado crea su tarea al cargar: a esa persona, del caso, una sola vez y solo lo de este WMS', () => {
+  const w = wms46();
+  const id1 = accion(w, 't30', 'a203-hoy', 'recontar', { persona: '20' }).id;
+  w.ahora += MIN;
+  const id2 = accion(w, 't30', 'a203-venc', 'recontar', { persona: '20' }).id;
+  assert.ok(id1 && id2);
+  // Mientras el cierre no conteste, nada: la tarea nace cuando el cierre lo acepta.
+  w.dejar(archivo(T0 + 5 * MIN, { casos: CASOS_TODO }));
+  w.ahora = T0 + 6 * MIN;
+  w.cargar();
+  assert.deepStrictEqual(w.rct(), [], 'sin respuesta del cierre no hay tarea');
+  const r = w.respuesta([aceptada(id1, { tarea: TAREA_46 }), aceptada(id2, { tarea: { referencia: 'x', persona: '20', almacen: '203', articulos: [] } }),
+    aceptada('de-otro-wms', { tarea: TAREA_46 })]);
+  assert.match(r.texto, /Tareas de recuento creadas: 1\. No se pudieron hacer: 1 \(la columna Hecho del buzón dice por qué\)\.$/);
+  const t = w.rct();
+  assert.strictEqual(t.length, 1, 'una tarea, la del caso; la de otro WMS no está en este buzón');
+  assert.match(String(t[0][0]), /^RCT-\d{8}-\d{4}-\d+$/);
+  assert.deepStrictEqual([t[0][2], t[0][3], String(t[0][4]), t[0][5], String(t[0][6]), t[0][7], t[0][14]], ['Recuento', REF_46, '203', 'Abierto', '20', 'Alta', 'CIC-46-A'],
+    'un recuento como cualquiera: a la persona que eligió el dueño, del almacén del caso, colgado de su conteo');
+  assert.strictEqual(t[0][11], '', 'no cuenta para el tope de 3 reenvíos del conteo');
+  const det = w.gas.hojas.get('WMS_Conteos_Detalle').v.slice(1).filter((f) => f[1] === t[0][0]);
+  assert.deepStrictEqual(det.map((f) => [String(f[2]).replace(/^'/, ''), f[3], f[5]]), [['A1', 'PRODUCTO DE PRUEBA a203-hoy', 0]], 'con el producto del caso, sin cantidad esperada');
+  assert.deepStrictEqual([w.hecho(id1), w.hecho(id2)], [t[0][0], 'No se creó: la tarea llegó incompleta del cierre.'], 'la columna Hecho dice qué hizo el WMS');
+  assert.deepStrictEqual(w.aud('recuento_m2'), [['30', 'recuento_m2', t[0][0], '', 'UsuarioAsignado', '', '20', 'Pedido en el Centro de mando (' + REF_46 + ')', 'a203-hoy']],
+    'una fila de auditoría a nombre de quien lo pidió');
+  assert.deepStrictEqual(buzonDe(w).map((f) => f[6]), ['aceptada', 'aceptada'], 'y la respuesta del cierre, como siempre');
+  // La vuelta siguiente trae la misma respuesta (el cierre la repite 14 días): no se crea otra.
+  const r2 = w.respuesta([aceptada(id1, { tarea: TAREA_46 }), aceptada(id2, { tarea: TAREA_46 })]);
+  assert.strictEqual(w.rct().length, 1, 'una sola vez');
+  assert.ok(!/Tareas de recuento/.test(r2.texto), r2.texto);
+  // Lo que el cierre decidió para «original» no se hace en este WMS, que es «prueba».
+  const id3 = (w.ahora += MIN, accion(w, 't30', 'a203-hoy', 'recontar', { persona: '20' }).id);
+  w.respuesta([aceptada(id3, { tarea: TAREA_46 })], 'original');
+  assert.deepStrictEqual([w.rct().length, w.hecho(id3)], [1, ''], 'la respuesta de otro origen no crea nada');
+  // Lo que quedó a medias («creando» hace menos de media hora) espera; pasada la media hora se vuelve a intentar.
+  const h = w.gas.hojas.get('WMS_Mando_Buzon'), fila3 = h.v.findIndex((f) => f[0] === id3);
+  h.v[fila3][9] = 'creando|' + (T0 + 100 * MIN);
+  w.respuesta([aceptada(id3, { tarea: TAREA_46 })]);
+  assert.strictEqual(w.rct().length, 1, 'a medias hace minutos: no se repite');
+  w.respuesta([aceptada(id3, { tarea: TAREA_46 })]);
+  assert.deepStrictEqual([w.rct().length, w.hecho(id3)], [2, w.rct()[1][0]], 'a medias hace más de media hora: se hace');
+  // Si crear la tarea falla, la columna se queda vacía y se intenta con el archivo siguiente.
+  const id4 = (w.ahora += MIN, accion(w, 't30', 'a203-hoy', 'recontar', { persona: '20' }).id);
+  const crear = w.gas.ctx.crearTareaConteo_;
+  w.gas.ctx.crearTareaConteo_ = () => { throw new Error('el libro no contestó'); };
+  const r4 = w.respuesta([aceptada(id4, { tarea: TAREA_46 })]);
+  assert.match(r4.texto, /Sin hacer todavía \(se intenta con la próxima revisión\): 1\./);
+  assert.deepStrictEqual([w.rct().length, w.hecho(id4)], [2, '']);
+  w.gas.ctx.crearTareaConteo_ = crear;
+  w.respuesta([aceptada(id4, { tarea: TAREA_46 })]);
+  assert.strictEqual(w.rct().length, 3, 'y con el archivo siguiente, sí');
+});
+
+test('4.6: «Ajustado en el SIC» aceptado copia el número a los conteos del caso cerrados con ajuste que no tienen uno', () => {
+  const w = wms46();
+  const id1 = accion(w, 't30', 'a203-hoy', 'ajustado_sic', { documento: '20201234' }).id;
+  w.ahora += MIN;
+  const id2 = accion(w, 't30', 'a203-venc', 'ajustado_sic', { documento: '55' }).id;
+  const r = w.respuesta([aceptada(id1, { referencia: { documento: '20201234', conteos: ['CIC-46-A', 'CIC-46-B', 'CIC-46-C', 'CIC-NO-ESTA'] } }),
+    aceptada(id2, { referencia: { documento: '55A', conteos: ['CIC-46-A'] } })]);
+  assert.match(r.texto, /Números del SIC copiados: 1\./);
+  const c = Object.fromEntries(w.conteos().map((f) => [f[0], String(f[10])]));
+  assert.deepStrictEqual([c['CIC-46-A'], c['CIC-46-B'], c['CIC-46-C']], ['20201234', '777', ''],
+    'solo el cerrado con ajuste que no tenía número; el que ya tenía uno y el que se cerró sin ajuste no se tocan');
+  assert.deepStrictEqual([w.hecho(id1), w.hecho(id2)], ['Número 20201234 copiado a CIC-46-A.', 'No se copió: el documento no es un número.']);
+  assert.deepStrictEqual(w.aud('referencia_sic'), [['30', 'referencia_sic', 'CIC-46-A', '', 'ReferenciaERP_Cierre', '', '20201234', 'Desde el Centro de mando, con sus firmas', 'a203-hoy']],
+    'una fila de auditoría a nombre de quien registró «Ajustado en el SIC», con el caso');
+  // La vuelta siguiente no lo repite; otro caso con los mismos conteos dice que ya tenían número.
+  w.ahora += MIN;
+  const id3 = accion(w, 't30', 'a203-hoy', 'ajustado_sic', { documento: '999' }).id;
+  w.respuesta([aceptada(id1, { referencia: { documento: '20201234', conteos: ['CIC-46-A'] } }), aceptada(id3, { referencia: { documento: '999', conteos: ['CIC-46-A', 'CIC-46-B'] } })]);
+  assert.deepStrictEqual([w.aud('referencia_sic').length, w.hecho(id3), Object.fromEntries(w.conteos().map((f) => [f[0], f[10]]))['CIC-46-A']],
+    [1, 'Ya tenían número del SIC: CIC-46-A, CIC-46-B.', 20201234]);
+  // Una acción del buzón que no es «Ajustado en el SIC» no copia nada, aunque la respuesta lo traiga.
+  w.ahora += MIN;
+  const id4 = accion(w, 't30', 'a203-hoy', 'investigar', {}).id;
+  w.respuesta([aceptada(id4, { referencia: { documento: '1', conteos: ['CIC-46-C'] } })]);
+  assert.deepStrictEqual([w.hecho(id4), w.aud('referencia_sic').length], ['', 1]);
+});
+
+const RC_BIEN = { a: '20', estado: 'en_curso', texto: 'Recuento pedido al usuario 20 · abierto.', desde: '2026-11-25 11:15' };
+const CASOS_46 = CASOS_42.map((c) => Object.assign({}, c,
+  c.id === 'a203-hoy' ? { m2_recuento: Object.assign({ tareas: ['RCT-1'], monto: 5000 }, RC_BIEN) } : {},
+  c.id === 'a203-venc' ? { m2_recuento: { a: '20', estado: 'raro', texto: 'x' } } : {},
+  c.id === 'c202-venc' ? { m2_recuento: 'Recuento pedido' } : {}));
+
+test('4.6: la carga guarda en qué va el recuento, limpio y al final de WMS_Alertas; la guía lo lleva a todos, también desde la caché', () => {
+  const w = wms42(CASOS_46);
+  const h = w.gas.hojas.get('WMS_Alertas'), cab = Array.from(h.v[0]);
+  assert.deepStrictEqual([cab.length, cab[37], cab[38]], [39, 'M2Cmp', 'M2Recuento'], 'una columna nueva, al final: la 152 lee 38');
+  const fila = (id) => h.v.find((x) => x[0] === id);
+  assert.deepStrictEqual(JSON.parse(String(fila('a203-hoy')[38]).replace(/^'/, '')), RC_BIEN, 'a quién, en qué va, su texto y desde cuándo; ni las tareas ni lo que huele a dinero');
+  assert.deepStrictEqual(['a203-venc', 'c202-venc', 'b101-dia'].map((id) => fila(id)[38]), ['', '', ''], 'sin la forma esperada no se guarda');
+  for (const [tok, vista, ed] of [['t30'], ['t40'], ['t50', '', '203'], ['t60'], ['t1', 'coordinador'], ['t1', 'encargado', '203']]) {
+    for (let vez = 0; vez < 2; vez++) {
+      const r = w.guia(tok, vista, ed);
+      const c = porId(r)['a203-hoy'];
+      if (c) assert.deepStrictEqual(c.m2_recuento, RC_BIEN, tok + ', vez ' + vez);
+      Object.values(porId(r)).filter((x) => x.id !== 'a203-hoy').forEach((x) => assert.strictEqual(x.m2_recuento, null, tok + ' ' + x.id));
+      sinDinero(r.guia.casos.map((x) => x.m2_recuento), tok);
+    }
+  }
+  assert.ok(porId(w.guia('t30'))['a203-hoy'], 'el nivel 3 del 203 ve el caso');
+  // Una hoja de antes (sin la columna) se sigue leyendo: el recuento sale vacío.
+  h.v.forEach((x) => x.splice(38, 1));
+  assert.ok(Array.from(w.gas.ctx._mandoLeerCasos_()).every((c) => c.m2_recuento === null));
+});
+
+test('4.6: el contrato con el cierre: lo que manda el cierre (tarea, referencia, m2_recuento) es lo que se lee aquí', () => {
+  const py = (f) => fs.readFileSync(path.resolve(__dirname, '..', 'cierre_semanal', f), 'utf8');
+  const m2 = py('m2.py'), buzon = py('m2_buzon.py'), C = wms().gas.ctx;
+  const trabajos = (/^def trabajos_wms[\s\S]*?(?=^\S)/m.exec(buzon) || [''])[0];
+  assert.ok(trabajos, 'el cierre tiene trabajos_wms');
+  ['tarea', 'referencia', 'persona', 'almacen', 'padre', 'articulos', 'articulo', 'nombre', 'documento', 'conteos'].forEach((k) =>
+    assert.ok(trabajos.indexOf('"' + k + '"') >= 0, 'el cierre manda «' + k + '»'));
+  assert.ok(/trabajos=trabajos_wms\(/.test(buzon) && /\*\*\(trabajos or \{\}\)\.get\(/.test(buzon), 'y lo pone en la respuesta de cada acción');
+  const textos = (/^TEXTO_RECUENTO = \{[\s\S]*?\}$/m.exec(m2) || [''])[0];
+  assert.deepStrictEqual(Array.from(textos.matchAll(/"(\w+)":/g), (x) => x[1]).sort(), Array.from(C.MANDO_RECUENTO_ESTADOS).sort(), 'los estados del recuento son los mismos');
+  const rec = (/^def recuentos[\s\S]*?(?=^\S)/m.exec(buzon) || [''])[0];
+  ['a', 'estado', 'texto', 'desde'].forEach((k) => assert.ok(rec.indexOf('"' + k + '":') >= 0, 'el cierre publica «' + k + '» del recuento'));
+  assert.ok(/m2_recuento=/.test(buzon), 'y lo pone en cada caso');
+  assert.ok(Array.from(C.MANDO_GUIA_CAMPOS).indexOf('m2_recuento') >= 0);
+  // En m2.decidir el ajuste es lo último del bloque de los tres botones del dueño (después de «justificar»).
+  const ajustar = (/detalle=causa\)\n([\s\S]*?estado="ajuste_visto_bueno"[^\n]*)/.exec(m2) || ['', ''])[1];
+  assert.ok(/datos\.get\("causa"\)/.test(ajustar) && /no\("Falta la causa\."\)/.test(ajustar) && Array.from(C.MANDO_ACCIONES.ajustar.pide).join() === 'causa',
+    'el ajuste lleva su causa de los dos lados');
+  assert.ok(/^AJUSTAR_PIDE_CAUSA = (True|False)\b/m.test(m2), 'el cierre dice si ya la exige (AJUSTAR_PIDE_CAUSA: True el día que se publique la 153)');
+});
+
+test('4.6: la opción del menú del clon pone a PRB1 como dueño de Inventario del 101 y lo quita, con su fila de auditoría; fuera del clon no', () => {
+  const w = wms({ todo: true });
+  w.gas.correr('var __esClon = false; _autopruebaEsElClon_ = function () { return __esClon; };');
+  w.gas.hoja('WMS_Mando_Areas', [['Area', 'AlmacenID', 'Dueno', 'DuenoSinRecepcion', 'Seguimiento'], ['Inventario', '101', '31', '', '40'], ['Inventario', '203', '30', '', '40']]);
+  const C = w.gas.ctx, dueno = (al) => String(w.gas.hojas.get('WMS_Mando_Areas').v.find((f) => f[0] === 'Inventario' && String(f[1]) === al)[2]);
+  const prop = () => w.gas.props.get('AUTOPRUEBA_DUENO_PREVIO');
+  assert.throws(() => C._autopruebaDuenoCambiar_(null), /solo corre en el clon/, 'fuera del clon no toca nada');
+  assert.deepStrictEqual([dueno('101'), prop()], ['31', undefined]);
+  C.__esClon = true;
+  w.gas.correr('__esClon = true;');
+  assert.match(C._autopruebaDuenoCambiar_(null), /^PRB1 es dueño de Inventario del 101 \(antes: 31\)\./);
+  assert.deepStrictEqual([dueno('101'), dueno('203'), JSON.parse(prop())], ['PRB1', '30', { dueno: '31' }], 'solo esa celda; el de antes queda guardado');
+  assert.match(C._autopruebaDuenoCambiar_(prop()), /^Listo: el dueño de Inventario del 101 vuelve a ser 31\.$/);
+  assert.deepStrictEqual([dueno('101'), prop()], ['31', undefined], 'vuelve el de antes y la propiedad se borra');
+  const aud = w.gas.hojas.get('WMS_Auditoria').v.slice(1).map((f) => [String(f[1]), f[2], f[5], String(f[6]), String(f[7])]);
+  assert.deepStrictEqual(aud, [['AUTOPRUEBA', 'mando_areas', 'Dueño · Inventario del 101', '31', 'PRB1'], ['AUTOPRUEBA', 'mando_areas', 'Dueño · Inventario del 101', 'PRB1', '31']],
+    'cada cambio con su fila, como un cambio de «Quién responde»');
+  assert.strictEqual(JSON.parse(w.gas.props.get('MANDO_WMS')).pendiente, 2, 'y sale hacia el cierre como cualquier cambio de la tabla');
 });

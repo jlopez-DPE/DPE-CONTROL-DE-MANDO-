@@ -63,6 +63,7 @@ const PASOS = [
   // Desde el 08/12/2026 (M2, pieza 4.5): la fecha de la tanda de cada capa y la decisión de política. La parte con base
   // corre dentro de una transacción que se deshace; no corre con el cierre en marcha ni cerca de su próxima vuelta.
   { grupo: 'base', nombre: 'Banco del cierre · M2, la tanda y la política', cmd: PYTHON, args: [path.join(CIERRE, 'banco_m2_repartir.py')], cwd: RAIZ, minutos: 3 },
+  { grupo: 'base', nombre: 'Banco del cierre · M2, el recuento y el número del SIC', cmd: PYTHON, args: [path.join(CIERRE, 'banco_m2_recontar.py')], cwd: RAIZ, minutos: 3 },
   { grupo: 'base', nombre: 'Quién responde · ida y vuelta (WMS → cierre → WMS)', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'ida_y_vuelta.js')], cwd: RAIZ, minutos: 6 },
   { grupo: 'sic', nombre: 'Banco en vivo · Packing', cmd: process.execPath, args: [path.join(__dirname, 'banco_packing.js')], cwd: RAIZ, minutos: 8 },
   { grupo: 'sic', nombre: 'Banco en vivo · Expediente', cmd: process.execPath, args: [path.join(__dirname, 'banco_expediente.js')], cwd: RAIZ, minutos: 10 },

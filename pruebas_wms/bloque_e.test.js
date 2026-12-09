@@ -653,19 +653,36 @@ test('E · cerrar con ajuste, guardar la referencia del SIC y cancelar: candado,
   assert.deepStrictEqual(ultima(w), [7, 'ajuste', 'CIC-PRUEBA-101', '', 'Estado', 'Conteo Iniciado', 'Cerrado con Ajuste', '=1+1', '']);
   assert.deepStrictEqual(escrito(w, HOJAS), { cuantas: 3, conCandado: true, hojas: ['WMS_Auditoria', 'WMS_Conteos_Header'] });
 
-  // Referencia del SIC: una fila solo si cambia.
-  ocupadoNoEscribe(w, () => w.c.guardarReferenciaSIC(t7, 'CIC-PRUEBA-101', 'AJ-1'));
+  // M2, pieza 4.6 (09/12/2026, quien opera: 2a): el número del SIC de un conteo «Cerrado con Ajuste» entra solo desde su
+  // caso del Centro de mando. La pantalla del conteo ya no lo guarda, ni para el Admin: ni fila ni escritura.
   w.limpiar();
-  assert.strictEqual(w.c.guardarReferenciaSIC(t7, 'CIC-PRUEBA-101', 'AJ-1').success, true);
-  assert.strictEqual(w.encabezado('CIC-PRUEBA-101')[10], 'AJ-1');
-  assert.deepStrictEqual(ultima(w), [7, 'referencia_sic', 'CIC-PRUEBA-101', '', 'ReferenciaERP_Cierre', '', 'AJ-1', '', '']);
+  const sinRef = plano(w.c.guardarReferenciaSIC(t1, 'CIC-PRUEBA-101', 'AJ-1'));
+  assert.deepStrictEqual([sinRef.success, sinRef.msg], [false, 'Este conteo se ajusta desde el Centro de mando, con sus firmas.']);
+  assert.deepStrictEqual([w.encabezado('CIC-PRUEBA-101')[10], w.gas.escrituras.length], ['', 0]);
+
+  // Pieza 4.6 (dirección, 07/12/2026): cerrar con ajuste, con recuento o guardar la referencia piden además que el almacén
+  // del conteo sea de quien entró. El 7 es del 101: el conteo del 202 no lo toca.
+  const t9 = w.entrar('9');
+  w.limpiar();
+  for (const r of [w.c.cerrarConAjuste(t7, 'CIC-PRUEBA-202', 'no es mío', 'x'), w.c.cerrarConRecuento(t7, 'CIC-PRUEBA-202', 'no es mío', 'x', []),
+    w.c.guardarReferenciaSIC(t7, 'CIC-PRUEBA-202', 'AJ-1')]) {
+    assert.deepStrictEqual([plano(r).success, plano(r).msg], [false, 'Este conteo es del almacén 202, que no está entre los tuyos.']);
+  }
+  assert.deepStrictEqual([w.encabezado('CIC-PRUEBA-202')[5], w.gas.escrituras.length], ['Abierto', 0], 'ni estado ni escritura');
+
+  // Referencia del SIC (de un conteo que no se cerró con ajuste): una fila solo si cambia.
+  ocupadoNoEscribe(w, () => w.c.guardarReferenciaSIC(t9, 'CIC-PRUEBA-202', 'AJ-1'));
+  w.limpiar();
+  assert.strictEqual(w.c.guardarReferenciaSIC(t9, 'CIC-PRUEBA-202', 'AJ-1').success, true);
+  assert.strictEqual(w.encabezado('CIC-PRUEBA-202')[10], 'AJ-1');
+  assert.deepStrictEqual(ultima(w), [9, 'referencia_sic', 'CIC-PRUEBA-202', '', 'ReferenciaERP_Cierre', '', 'AJ-1', '', '']);
   assert.deepStrictEqual(escrito(w, HOJAS), { cuantas: 2, conCandado: true, hojas: ['WMS_Auditoria', 'WMS_Conteos_Header'] });
   const n = w.auditoria().length;
   w.limpiar();
-  assert.strictEqual(w.c.guardarReferenciaSIC(t1, 'CIC-PRUEBA-101', 'AJ-1').success, true);
+  assert.strictEqual(w.c.guardarReferenciaSIC(t1, 'CIC-PRUEBA-202', 'AJ-1').success, true);
   assert.deepStrictEqual([w.auditoria().length, w.gas.escrituras.length], [n, 0], 'la misma referencia: ni fila ni escritura');
-  w.c.guardarReferenciaSIC(t1, 'CIC-PRUEBA-101', 'AJ-2');
-  assert.deepStrictEqual(ultima(w), [1, 'referencia_sic', 'CIC-PRUEBA-101', '', 'ReferenciaERP_Cierre', 'AJ-1', 'AJ-2', '', '']);
+  w.c.guardarReferenciaSIC(t1, 'CIC-PRUEBA-202', 'AJ-2');
+  assert.deepStrictEqual(ultima(w), [1, 'referencia_sic', 'CIC-PRUEBA-202', '', 'ReferenciaERP_Cierre', 'AJ-1', 'AJ-2', '', '']);
   assert.strictEqual(w.c.guardarReferenciaSIC(t1, 'CIC-NO-EXISTE', 'AJ-2').success, false);
 
   // Cancelar: solo el usuario 1, y el estado previo es el de ese instante.
