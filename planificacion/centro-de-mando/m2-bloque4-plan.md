@@ -970,3 +970,12 @@ una semana.
      *(mi recomendación)*
    - b) Además, encender la R27 de cobertura: una familia A sin contar en 4 semanas abre un caso para Inventario.
    - c) Nada: cada día la lista se arma de cero.
+
+### Decidido por quien opera el 09/12/2026: «a, a, a, a»
+
+1. **Qué entra:** las alertas, los sensibles cada semana, los A cada mes y los B cada 3 meses.
+2. **Tope:** 12 familias por edificio al día. Las alertas van primero.
+3. **Cómo nacen:** con el botón «Crear los cíclicos de hoy», por asignar, de hasta 6 familias cada una.
+4. **Si un día no se cuenta:** vuelve mañana, arriba. La R27 de cobertura no se enciende.
+
+Se programa cuando quien opera diga «programa». Va en la 155, después de la 154.
