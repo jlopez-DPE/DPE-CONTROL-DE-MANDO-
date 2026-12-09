@@ -628,3 +628,95 @@ de la 150 (devolver uno de esos casos).
    cuántos casos entraron a la tanda y cuándo vencen.
 2. En el menú del libro del clon, «Política: registrar «b» como PRB2». En la revisión siguiente, el grupo deja de
    esperar y sus casos salen con su dueño y 7 días hábiles.
+
+## 4.6 · Recontar y el ajuste, con el conteo del WMS: plan corto (09/12/2026, sin programar)
+
+**Ya decidido:**
+- «Pedir recuento» crea la tarea de recuento del WMS (una «RCT»), asignada a quien eligió el dueño (plan del 07/12).
+- Sin las firmas completas no se registra el número del SIC, tampoco desde la pantalla del conteo (plan del 07/12).
+- «Cerrar con ajuste», «Cerrar con recuento» y la referencia del SIC piden además que el almacén sea de quien entró
+  (dirección, 07/12).
+- Si el conteo de un caso no existe en el clon, el punta a punta va con un conteo AUTOPRUEBA. La dirección pidió que
+  se le dijera antes de programarlo (07/12).
+
+### Lo medido hoy (copia del WMS original de las 8:23 a. m. y revisión de las 8:24; solo lectura)
+
+- **El cierre lee los conteos del WMS original, no los del clon.** El original deja su copia cada 10 minutos y el cierre
+  la carga en cada vuelta. La del clon sale una vez al día y el cierre no la lee.
+  - Un recuento hecho en el original le llega al caso en 10 a 40 minutos.
+  - **Un recuento hecho en el clon no le llega nunca.**
+- **Hoy hay 116 casos de conteo:** 81 de recepción y 35 de cíclicos. 112 tienen producto; los 4 sin producto no
+  pueden pedir recuento.
+- **Recontar una recepción ya es costumbre:** de los 616 recuentos del original, 377 vienen de una recepción, 211 de
+  un cíclico y 28 de un inventario general.
+- **El 41 % de los recuentos no se hace.** En 90 días se crearon 134: 55 los canceló solo el WMS a las 120 horas
+  («Cancelado - No Cumplimiento»). Los demás: 37 cerrados con ajuste, 31 reenviados, 6 finalizados y 5 abiertos.
+- **Nadie escribe el número del SIC en la pantalla del conteo:** 0 de los 61 conteos «Cerrado con Ajuste» de 90 días
+  lo tienen.
+- **La regla del almacén no separa el 101 del 102:** los 10 usuarios activos que tienen uno tienen los dos. Los dos
+  Admin tienen los cuatro almacenes, y el WMS ya los deja pasar en todo.
+- **Hoy, al cerrar con recuento, la tarea queda asignada a quien la pidió,** no a otra persona. Eso lo arregla 4.7.
+
+### Cómo lo haría
+
+**1. «Pedir recuento» crea la tarea.**
+- Nace cuando el cierre acepta la acción, en la vuelta siguiente del reloj de 5 minutos (de 5 a 40 minutos después).
+  Así no queda una tarea de más si el cierre no la acepta.
+- Es una «RCT» de un solo producto: el del caso, en su almacén.
+  - Va asignada a la persona elegida, colgada del conteo del caso.
+  - Deja su fila en `WMS_Auditoria`, con quién la pidió.
+- Un caso tiene como mucho un recuento abierto. No cuenta para el tope de 3 reenvíos del conteo.
+- La ventana del caso dice «Recuento pedido al usuario N · abierto» (o cerrado).
+
+**2. El cierre sigue el recuento.** Lo ve en la cadena del conteo: asignado a esa persona y creado después de la acción.
+- **Si cuadra,** la revisión cierra el caso, como hoy.
+- **Si no cuadra,** el caso vuelve a su dueño: «Recontado: la diferencia sigue». El plazo no se detuvo.
+- **Si el WMS lo cancela a las 120 horas,** el caso también vuelve a su dueño: «El recuento no se hizo».
+
+**3. Las tres funciones de Inventario piden el almacén de quien entró.** Los Admin pasan, como en todo el WMS.
+
+**4. El número del SIC de un conteo «Cerrado con ajuste» entra solo desde el caso, con sus firmas.**
+- La pantalla del conteo ya no lo acepta. Dice: «Este conteo se ajusta desde el Centro de mando, con sus firmas».
+- Cuando el cierre comprueba el documento en el SIC, el WMS lo copia al conteo. El número vive en el conteo, como
+  decía el plan de M2.
+- Así no queda el hueco de los 40 minutos entre «Cerrar con ajuste» y el caso, en que se podría escribir sin firmas.
+- Lo que de verdad atrapa un ajuste hecho en el SIC sin firmas es la R29: ya tiene visto bueno (03/12) y está sin
+  programar.
+
+**En el clon:** la tarea se crea igual. Sale del producto y del almacén del caso, aunque su conteo no esté en el clon.
+- Lo que no se puede ver en el clon es el recuento terminado moviendo el caso: el cierre no lee los conteos del clon.
+- Un conteo AUTOPRUEBA tampoco lo arreglaría: está en el clon, así que el cierre tampoco lo lee.
+- Esa parte se prueba en el banco del cierre: con la base de verdad, una tarea de recuento de mentira, dentro de una
+  transacción que se deshace. En vivo se ve el día del original.
+
+**Pruebas:** el banco del cierre (cuadra, no cuadra, cancelado, otra persona), `mando.test.js`, la revisión de
+Inventario (las tres funciones con y sin el almacén, y la referencia bloqueada) y la página local. Las nuevas fallan
+contra el código de antes.
+
+**La prueba de 5 minutos (la 153):**
+- Por un rato, PRB1 queda como dueño de Inventario de un almacén en «Quién responde» del clon. Lo aprobó la dirección
+  el 07/12 para el punta a punta; lo pone y lo quita una función del menú del clon.
+- Como PRB1, «Pedir recuento» a PRB2 en un caso de conteo.
+- En la revisión siguiente, la tarea está en Inventario, asignada a PRB2.
+
+### Preguntas
+
+1. **¿Cuándo nace la tarea?**
+   - **(a)** Cuando el cierre acepta «Pedir recuento», de 5 a 40 minutos después. *Recomendada.*
+   - **(b)** Al pulsar, en la puerta. Es al instante, pero si el cierre no la acepta queda una tarea de más, que solo
+     el usuario 1 puede cancelar.
+2. **¿Dónde se registra el número del SIC de un conteo «Cerrado con ajuste»?**
+   - **(a)** Solo desde el caso, con sus firmas; el WMS lo copia al conteo. *Recomendada:* hoy nadie lo usa en la
+     pantalla del conteo (0 de 61).
+   - **(b)** También en la pantalla del conteo, cuando el caso tenga sus firmas: dos caminos para lo mismo.
+3. **¿Dónde se pide la causa de un ajuste?** Hoy «Cerrar con ajuste» manda siempre «Decisión Usuario», y «Pedir el
+   ajuste» del caso no pide causa.
+   - **(a)** En «Pedir el ajuste» del caso, con la misma lista de «Justificar». Lo pide el dueño, que ya investigó.
+     *Recomendada.*
+   - **(b)** En «Cerrar con ajuste», en la pantalla del conteo: cambia una pantalla que el almacén usa todos los días.
+   - **(c)** En ninguna, por ahora.
+4. **Para la dirección: ¿sin conteo AUTOPRUEBA?**
+   - **(a)** Sin él. En el clon la prueba llega hasta «la tarea está en Inventario». Lo de después se prueba en el
+     banco y se ve el día del original. *Recomendada.*
+   - **(b)** Que el cierre lea también los conteos del clon, para la capa de prueba. Es una carga nueva, y la copia
+     del clon sale una vez al día.
