@@ -720,3 +720,17 @@ contra el código de antes.
      banco y se ve el día del original. *Recomendada.*
    - **(b)** Que el cierre lea también los conteos del clon, para la capa de prueba. Es una carga nueva, y la copia
      del clon sale una vez al día.
+
+### Respuestas de quien opera (09/12/2026, 8:50 a. m.): «a, a, a, a»
+
+1. **(a)** La tarea de recuento nace cuando el cierre acepta «Pedir recuento».
+2. **(a)** El número del SIC de un conteo «Cerrado con ajuste» entra solo desde el caso, con sus firmas. El WMS lo copia
+   al conteo.
+3. **(a)** La causa del ajuste se pide en «Pedir el ajuste» del caso, con la misma lista de «Justificar». «Cerrar con
+   ajuste» no cambia. Esto contesta también la pregunta 7 del informe del 07/12 a las 12:55.
+4. **(a)** Sin conteo AUTOPRUEBA. **Va a la dirección para que lo confirme:** pidió que se le dijera antes de
+   programarlo. Informe: `prompt-informe-2026-12-09-0855.md`.
+
+**4.6 se programa cuando la dirección tenga el informe.** Si contesta (b) en la 4, se agrega después: no cambia lo
+demás. La lista de causas sigue esperando su visto bueno (preguntas 5 y 6 del 07/12). «Pedir el ajuste» usa la lista
+propuesta, como «Justificar» desde 4.3.
