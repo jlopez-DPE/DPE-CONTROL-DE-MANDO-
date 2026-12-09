@@ -13,6 +13,8 @@ recepcion.html de esa misma carpeta; armar_datos.py y armar_agenda_tv.py eran su
                 23/11/2026». Se renueva con M4.
     agenda_hoy  los conteos abiertos en el WMS (recuentos, cíclicos y recepciones), de la última copia buena que guardó la
                 carga (los archivos de la extracción, como los lee la R12).
+    ciclicos    el plan de cíclicos del día (M2, pieza 4.8, 09/12/2026): m2_ciclicos.py. Fijo desde la primera vuelta de
+                las 6:00 a. m.; la guarda solo la publicación de verdad (guardar_ciclicos=True).
     agenda_tv   la agenda de recepción de la semana con el mismo cálculo que la TV de turnos (turnos/citas.py): una lista,
                 dos pantallas. «Por OC», con la opción C (una ficha con su rango). Las llegadas, de Logística del WMS
                 mientras el servicio de turnos siga en pausa. Solo lee turnos/parametros.
@@ -373,12 +375,13 @@ def ajustes(w, copia, hoy):
 
 # ── Todo junto ──────────────────────────────────────────────────────────────
 
-def armar(cur, casos, ahora, llave_sql, series_ruta=None):
+def armar(cur, casos, ahora, llave_sql, series_ruta=None, guardar_ciclicos=False):
     """
     Pone el código corto en cada caso (en el lugar) y devuelve lo de más: {series, sensibles, agenda_hoy, agenda_tv,
-    extra_notas}. Lo que falla queda en None, con su nota; nunca lanza.
+    ajustes, ciclicos, extra_notas}. Lo que falla queda en None, con su nota; nunca lanza.
+    guardar_ciclicos: m2_ciclicos.del_dia; True solo en la publicación de verdad (mando.main), que fija la lista del día.
     """
-    out = {"series": None, "sensibles": None, "agenda_hoy": None, "agenda_tv": None, "ajustes": None, "extra_notas": {}}
+    out = {"series": None, "sensibles": None, "agenda_hoy": None, "agenda_tv": None, "ajustes": None, "ciclicos": None, "extra_notas": {}}
     t0 = time.time()
 
     def nota(parte, e):
@@ -412,5 +415,10 @@ def armar(cur, casos, ahora, llave_sql, series_ruta=None):
             out["agenda_tv"] = agenda_tv(cur, w["WMS_Logistica_Historial"], copia, ahora)
         except Exception as e:  # noqa: BLE001
             nota("agenda_tv", e)
+    try:
+        import m2_ciclicos as CI       # M2, pieza 4.8: solo la base del cierre; sin los sensibles va sin ellos
+        out["ciclicos"] = CI.del_dia(cur, ahora, out["sensibles"] or [], guardar=guardar_ciclicos)
+    except Exception as e:      # noqa: BLE001
+        nota("ciclicos", e)
     out["extra_notas"]["segundos"] = round(time.time() - t0, 1)
     return out

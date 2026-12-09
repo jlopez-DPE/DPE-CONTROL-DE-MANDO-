@@ -803,8 +803,8 @@ def linea_base(ruta=None):
     return json.loads(Path(ruta or LINEA_BASE).read_text(encoding="utf-8"))
 
 
-def armar(cur, ahora=None, p=None):
-    """Todo el archivo, como diccionario. Solo lee."""
+def armar(cur, ahora=None, p=None, guardar=False):
+    """Todo el archivo, como diccionario. Solo lee; con guardar=True (solo la publicación de verdad) fija la lista de cíclicos del día."""
     ahora = (ahora or dt.datetime.now()).replace(microsecond=0)
     p = p or parametros(cur)
     rev = revision(cur)
@@ -814,7 +814,7 @@ def armar(cur, ahora=None, p=None):
     casos = [armar_caso(c, detalle.get(c["caso"], []), ref, habil, p, nombres, excepciones) for c in crudos]
     casos.sort(key=lambda c: (bool(c["en_espera_de"]), c["rezago"], c["plazo"], not c["critico"], c["id"]))
     import mando_extra as X
-    mas = X.armar(cur, casos, ahora, LLAVE)          # pone el codigo corto en cada caso; lo que falle va en None, con su nota
+    mas = X.armar(cur, casos, ahora, LLAVE, guardar_ciclicos=guardar)    # pone el codigo corto en cada caso; lo que falle va en None, con su nota
     # La proxima vuelta (direccion, 04/12/2026: «el cierre publica en el archivo a que hora es su proxima vuelta, y el WMS
     # avisa solo si ya paso esa hora»). Sin el Programador de tareas no va, y el WMS se queda con la regla de antes.
     import horario as H
@@ -846,6 +846,7 @@ def armar(cur, ahora=None, p=None):
         "linea_base": linea_base(),
         "series": mas["series"], "sensibles": mas["sensibles"], "agenda_hoy": mas["agenda_hoy"], "agenda_tv": mas["agenda_tv"],
         "ajustes": mas.get("ajustes"),
+        "ciclicos": mas.get("ciclicos"),         # M2, pieza 4.8 (09/12/2026): el plan de cíclicos del día (m2_ciclicos.py)
         "extra_notas": mas["extra_notas"],
     }
 
@@ -889,7 +890,7 @@ def carpetas(texto=None):
 
 def resumen(datos):
     k = datos["kpi_edificio"]["todos"]
-    faltan = [x for x in ("series", "agenda_hoy", "agenda_tv", "ajustes") if datos.get("formato", 0) >= 3 and datos.get(x) is None]
+    faltan = [x for x in ("series", "agenda_hoy", "agenda_tv", "ajustes", "ciclicos") if datos.get("formato", 0) >= 3 and datos.get(x) is None]
     if datos.get("formato", 0) >= 3 and not (datos.get("revision") or {}).get("proxima"):
         faltan.append("proxima vuelta")
     return ("revisión %s (ejecución %s): %d casos, %d críticos vencidos sin el rezago, %d de rezago, %d en espera de política"
@@ -973,7 +974,7 @@ def main(argv=None):
             cur = con.cursor()
             p = parametros(cur)
             if a.mostrar:
-                datos = armar(cur, p=p)
+                datos = armar(cur, p=p, guardar=False)       # --mostrar no fija la lista de cíclicos del día
                 print("MANDO (solo se muestra): " + resumen(datos))
                 print("  %d bytes · publicar = %s · carpetas: %d" % (len(json.dumps(datos, ensure_ascii=False, separators=(",", ":")).encode("utf-8")),
                                                                    "1" if p["publicar"] else "0", len(carpetas())))
@@ -989,7 +990,9 @@ def main(argv=None):
                 CFG.exigir("mando", programa="la publicación del Centro de mando")       # termina con 78 y dice qué falta
                 CFG.morir(CFG.faltantes("mando", entorno={}), "la publicación del Centro de mando")   # MANDO_SALIDA con solo «;»
             import m2_buzon as MB       # M2, bloque 2: el buzon de cada carpeta (aqui, no arriba: m2_buzon importa mando)
-            datos, hechos, notas = publicar(cur, destinos, m2_fn=MB.atender, m2_pre=MB.antes)
+            # M2, pieza 4.8: la lista de cíclicos del día la fija solo la publicación de verdad (sin --salida, que es la de los bancos)
+            fijar = (lambda c, ahora=None: armar(c, ahora, guardar=True)) if not a.salida else armar
+            datos, hechos, notas = publicar(cur, destinos, armar_fn=fijar, m2_fn=MB.atender, m2_pre=MB.antes)
     except CFG.FaltaConfiguracion:
         raise
     except Exception as e:      # noqa: BLE001  (lo que sea que falle: se dice y la vuelta termina con error)
