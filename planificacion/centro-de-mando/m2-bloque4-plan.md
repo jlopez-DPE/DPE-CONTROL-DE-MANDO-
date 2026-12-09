@@ -875,3 +875,98 @@ preguntas; eligió las cuatro recomendadas.
 2. Un cíclico de un producto, con diferencia, a recuento. El recuento sale «Por asignar» y te dice que lo cuenta otra
    persona.
 3. «Asignar» no te trae a ti; asignarlo a otra persona.
+
+## 4.8 · El plan de cíclicos del día: plan corto (09/12/2026, sin programar)
+
+Es la otra mitad de la asignación de conteos que pidió la dirección el 07/12: «el plan de cíclicos del día y los
+recuentos, asignados desde el WMS». Los recuentos quedaron en 4.7. Quien opera pidió el 09/12 que esto fuera aparte.
+
+Lo que se presentó el 05/12: «El sistema propone los conteos del día (lo que tiene alerta, lo sensible y lo de más valor)
+y el asistente los asigna».
+
+### Cómo se cuenta hoy (medido el 09/12/2026 en la base del cierre, solo lectura)
+
+Últimos 90 días, que son 64 días hábiles. Una familia es el código madre con sus presentaciones: así cuenta el WMS, y el
+101 y el 102 van juntos (SEDE).
+
+| | SEDE (101+102) | 202 | 203 |
+|---|---|---|---|
+| Días con algún cíclico | 7 | 9 | 16 |
+| Renglones contados en cíclicos | 79 | 48 | 165 |
+| Renglones por día, el día que se cuenta | 11 | 5 | 10 |
+| Familias A con existencia | 39 | 38 | 35 |
+| … sin contar en 30 días | 23 | 30 | 20 |
+| Familias B con existencia | 49 | 49 | 43 |
+| … sin contar en 90 días | 17 | 27 | 23 |
+| De los 20 sensibles, con existencia | 20 | 19 | 20 |
+| … sin contar en 7 días | 17 | 19 | 14 |
+| Familias con alerta abierta (sobreventa, saldo negativo, decimales, existencia descuadrada) | 30 | 5 | 23 |
+
+**En corto:** el día que se cuenta, se cuenta bien, unos 10 renglones. El problema es que casi nunca se cuenta: 7 a 16
+días de 64. La mitad de lo A lleva más de un mes sin contarse.
+
+### Lo que ya existe
+
+- **La regla de la maqueta** (`plan_ciclicos` en `rediseno/armar_recepcion.py`, 03/12): las alertas, los 20 sensibles
+  cada semana y los A cada mes.
+- **Los 20 sensibles** los decidió la dirección el 03/12: los 20 que más explican el faltante en dinero en 12 meses. El
+  cierre ya los publica.
+- **El cierre ya tiene todo lo que hace falta:** el ABC, la existencia del día, el último conteo de cada familia y las
+  alertas abiertas. El WMS no tiene el ABC.
+- **El WMS** ya crea un cíclico por familia y junta 101+102 como un solo edificio. Desde 4.7 la tarea puede nacer por
+  asignar.
+
+### La propuesta
+
+1. **La lista la arma el cierre una vez al día,** en la primera vuelta después de las 6:00 a. m. Va en el mismo archivo
+   del Centro de mando, como una parte más; no es una hoja nueva. Durante el día no cambia. Lo que salta durante el día
+   entra en la de mañana.
+2. **Qué entra, en este orden:**
+   1. las alertas;
+   2. los sensibles sin contar en 7 días;
+   3. los A sin contar en 30 días, de más venta a menos;
+   4. los B sin contar en 90 días.
+
+   Cada familia va una sola vez. Solo entra lo que tiene existencia, salvo el saldo negativo. No entra lo que ya está en
+   una tarea abierta ni lo que se contó hoy.
+3. **Un tope por edificio al día.** Primero van las alertas. Lo que no cabe vuelve mañana arriba, porque sigue sin contarse.
+4. **En el WMS, en «Mis tareas»:**
+   - Una caja «Los cíclicos de hoy», para los niveles 2 a 5 y el Admin.
+   - Cada familia dice por qué está: «Alerta: sobreventa», «Sensible», «Clase A» o «Clase B». No lleva montos.
+   - Con un botón, «Crear los cíclicos de hoy», nacen las tareas por asignar, de hasta 6 familias cada una («Cíclicos del
+     día 10/12 · 1 de 2»).
+   - Después se asignan con lo de 4.7.
+   - Si ya se crearon, el botón lo dice y no crea otras.
+5. **La puerta del WMS lee la lista del archivo que publicó el cierre, no la que manda la página.** Es lo mismo que decidió
+   la dirección el 07/12: «el cierre publica quién puede qué».
+6. **Medirlo (después):** cuántas familias se propusieron y cuántas se contaron, por edificio y por semana. Va en el
+   semanal o en M4.
+
+**Cuánto sale al día, en régimen:** unas 7 familias por edificio (2 A, 1 B y 4 sensibles; muchos sensibles son A).
+Además están las alertas de hoy: 30 en SEDE, 23 en el 203 y 5 en el 202. Con un tope de 12, las de SEDE se ponen al día en
+una semana.
+
+### Cuánto trabajo es
+
+- **El cierre:** armar la lista y publicarla, con su banco. Va en vivo, con `.nuevo`.
+- **El WMS:** una puerta, la caja de «Mis tareas» y sus pruebas. Es una subida, la 155, después de la 154.
+
+### Las preguntas para quien opera
+
+1. **¿Qué entra en la lista?**
+   - a) Las alertas, los sensibles cada semana, los A cada mes y los B cada 3 meses. *(mi recomendación)*
+   - b) Lo mismo sin los B, como en la maqueta.
+   - c) Solo las alertas y los A.
+2. **¿Cuántas familias por edificio al día, como tope?**
+   - a) 12. Hoy, el día que se cuenta, salen unas 10. *(mi recomendación)*
+   - b) 20, como preguntaba la maqueta.
+   - c) Sin tope.
+3. **¿Cómo nacen las tareas?**
+   - a) Con el botón «Crear los cíclicos de hoy». Nacen por asignar, de hasta 6 familias cada una. *(mi recomendación)*
+   - b) El WMS las crea solo a las 7:00 a. m.
+   - c) Solo la lista. El Asistente las crea a mano en «Conteo Cíclico».
+4. **¿Y si un día no se cuenta?**
+   - a) Vuelve mañana, arriba. La tarea sin hacer ya cuenta como incumplida cuando se cancela a las 120 horas.
+     *(mi recomendación)*
+   - b) Además, encender la R27 de cobertura: una familia A sin contar en 4 semanas abre un caso para Inventario.
+   - c) Nada: cada día la lista se arma de cero.
