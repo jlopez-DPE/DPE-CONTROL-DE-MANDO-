@@ -180,7 +180,7 @@ try:
 
     # 2b. procesar, con un contexto de mentira y el documento que «todavía no llega»
     c = m2.Caso("R12|BANCO-M2", almacen="202", dueno="2021", nivel4="2", encargado="2021", firma_titular="A11", firma_alterno="10",
-                firma_desde=5000, registra="2", registra_alterno="32", contaron=["2022"], monto=1200.0)
+                firma_desde=5000, registra="2", registra_alterno="32", contaron=["2022"], monto=1200.0, lineas=[("A1", 202, -3.0)])
     todavia = lambda caso, doc: (None, "El documento %s todavía no aparece." % doc)     # noqa: E731
     r = MB.procesar(cur, "prueba", lambda caso: c, todavia, ahora=dt.datetime(2026, 12, 2, 11, 0))
     bien(r == {"aceptadas": 3, "rechazadas": 1, "esperan": 1}, "procesar: 3 entran, 1 no entra y 1 espera su documento (%r)" % r)
@@ -297,6 +297,16 @@ try:
         escribir(carpeta, {"hojas": {"WMS_Mando_Config": {"columnas": cols, "filas": [["202", "2", "", "A11", "10", "", "2", "32"]]}}},
                  nombre=M.ARCHIVO_WMS)
 
+    # Pieza 4.6 (09/12/2026): sin producto no se pide un recuento. Los casos inventados no tienen renglones en la base: se
+    # les da uno aquí, sin tocarla (los demás, los de verdad). No manda tarea al WMS: la base no tiene el nombre del producto.
+    _renglones_de_verdad = MB.renglones_de_los_casos
+
+    def _renglones_con_los_del_banco(cur_):
+        r_ = _renglones_de_verdad(cur_)
+        for k_ in ("R12|BANCO-M2G", "R12|BANCO-OTRO"):
+            r_.setdefault(k_, {"conteos": set(), "lineas": [("A1", 202, -3.0)]})
+        return r_
+    MB.renglones_de_los_casos = _renglones_con_los_del_banco
     datos_g = {"casos": [{"id": "R12|BANCO-M2G", "almacen": 202, "dueno": "2021", "monto": 1200.0, "en_espera_de": ""},
                          {"id": "R12|BANCO-OTRO", "almacen": 202, "dueno": "2021", "monto": 50.0, "en_espera_de": ""}],
                "montos": {"topes": [5000.0, 25000.0]}}
@@ -318,9 +328,10 @@ try:
         bien(por["R12|BANCO-M2G"]["m2_estado"] == "en_recuento" and por["R12|BANCO-M2G"]["m2_texto"] == m2.TEXTO_ESTADO["en_recuento"]
              and por["R12|BANCO-OTRO"]["m2_estado"] == "" and "m2_estado" not in datos_g["casos"][0],
              "cada caso lleva su estado de M2 (vacío si sigue abierto), en una copia: lo que se arma no se toca")
-        # Pieza 4.2 (08/12/2026): y quién puede qué. En recuento, el caso sigue en manos de su dueño.
-        bien(por["R12|BANCO-M2G"]["m2_puede"] == {"2021": ["recontar", "justificar", "ajustar"], "2": ["investigar"]}
-             and por["R12|BANCO-M2G"]["m2_contaron"] == [] and g["puede"] == {"casos": 2, "acciones": 8} and "m2_puede" not in datos_g["casos"][0],
+        # Pieza 4.2 (08/12/2026): y quién puede qué. En recuento, el caso sigue en manos de su dueño; desde la pieza 4.6
+        # (09/12/2026), sin «Pedir recuento» hasta que el que pidió termine.
+        bien(por["R12|BANCO-M2G"]["m2_puede"] == {"2021": ["justificar", "ajustar"], "2": ["investigar"]}
+             and por["R12|BANCO-M2G"]["m2_contaron"] == [] and g["puede"] == {"casos": 2, "acciones": 7} and "m2_puede" not in datos_g["casos"][0],
              "cada caso lleva quién puede qué y quién contó, sin montos (%r, %r)" % (por["R12|BANCO-M2G"].get("m2_puede"), g.get("puede")))
         bien(all(c.get("m2_segunda") == "" for c in out["casos"]) and "m2_segunda" not in datos_g["casos"][0],
              "y si el ajuste lleva segunda firma: vacío en los que no están en el visto bueno ni en la firma (pieza 4.4)")

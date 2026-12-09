@@ -77,7 +77,7 @@ P = {"dias_dueno": 7.0, "dias_nivel": 3.0, "dias_firma": 2.0, "dias_investigar":
 
 def caso(**k):
     base = dict(almacen="202", dueno="2021", nivel4="2", nivel5="A11", encargado="2021", firma_titular="A11", firma_alterno="10",
-                registra="2", registra_alterno="32", contaron={"2022"})
+                registra="2", registra_alterno="32", contaron={"2022"}, lineas=[("A1", 202, -3.0)])   # 4.6: con producto
     base.update(k)
     return m2.Caso("K", **base)
 
@@ -316,6 +316,16 @@ try:
                                                                  "filas": filas}), encoding="utf-8")
 
     datos = {"casos": casos[:2], "montos": {"topes": [5000.0, 25000.0]}, "responsables": {"estado": "ok"}}
+    # Pieza 4.6 (09/12/2026): sin producto no hay botón de recuento. Los casos inventados no tienen renglones en la base: se
+    # les da uno aquí, sin tocarla (los demás, los de verdad).
+    _renglones_de_verdad = MB.renglones_de_los_casos
+
+    def _renglones_con_los_del_banco(cur_):
+        r_ = _renglones_de_verdad(cur_)
+        for c_ in casos:
+            r_.setdefault(c_["id"], {"conteos": set(), "lineas": [("A1", 202, -3.0)]})
+        return r_
+    MB.renglones_de_los_casos = _renglones_con_los_del_banco
     with tempfile.TemporaryDirectory() as t:
         config_wms(t)
         buzon(t, [{"id": "E1", "ts": "2026-12-11 09:00:00", "usuario": "2", "caso": "BANCO-E1", "accion": "devolver_plazo", "datos": {"motivo": "con lo que falta"}},

@@ -26,9 +26,10 @@ def bien(cond, msg):
 
 def caso(**k):
     """Un caso del 202: dueño 2021 (Encargado), nivel 4 el 2, segunda firma A11 (alterno 10) desde RD$ 5,000, registra el 2
-    (alterno 32). Contaron: 2022."""
+    (alterno 32). Contaron: 2022. Un producto (desde la pieza 4.6, un caso sin producto no admite recuento)."""
     base = dict(caso="R12|CIC-PRUEBA", almacen="202", dueno="2021", nivel4="2", encargado="2021", firma_titular="A11",
-                firma_alterno="10", firma_desde=5000, registra="2", registra_alterno="32", contaron=["2022"], monto=1200.0)
+                firma_alterno="10", firma_desde=5000, registra="2", registra_alterno="32", contaron=["2022"], monto=1200.0,
+                lineas=[("A1", 202, -3.0)])
     base.update(k)
     return m2.Caso(**base)
 

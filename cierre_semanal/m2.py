@@ -21,10 +21,11 @@ LOS ESTADOS DE UN CASO EN M2 (aparte del estado del hallazgo, que sigue siendo d
 
 LAS ACCIONES Y QUIEN LAS HACE
 
-    recontar            dueño · a otra persona, nunca a quien conto la linea
+    recontar            dueño · a otra persona, nunca a quien conto la linea; un recuento a la vez y solo si el caso
+                        tiene producto (pieza 4.6: el WMS crea la tarea cuando el cierre la acepta)
     justificar          dueño · con una causa
     aprobar             el Coordinador (nivel 4); si justifico el, un Admin que no sea el
-    ajustar             dueño
+    ajustar             dueño · con una causa (pieza 4.6; obligatoria cuando AJUSTAR_PIDE_CAUSA)
     visto_bueno         Encargado de Almacen (dueño de Inventario de ese almacen)
     firmar              segunda firma: el titular; si el titular conto la linea, el alterno. Nunca quien conto, nunca el nivel 4
     devolver            quien tenia que aprobar, dar el visto bueno o firmar · con motivo · el caso vuelve al dueño
@@ -48,6 +49,10 @@ ACCIONES = ("recontar", "justificar", "aprobar", "ajustar", "visto_bueno", "firm
             "investigar", "causa_encontrada", "perdida_confirmada", "tomar", "devolver_plazo")
 ADMINS = ("1", "2")              # los usuarios 1 y 2 son los Admin (encargo, seccion 2)
 DEL_DUENO = ("abierto", "en_recuento")
+# Pieza 4.6 (09/12/2026, quien opera: «a, a, a, a», respuesta 3a): «Pedir el ajuste» lleva la causa, con la lista de
+# «Justificar». La puerta del WMS la pide desde la 153; el cierre la exige cuando esa version este publicada (este valor a
+# True ese dia): antes, la 150 a la 152 del clon mandan el ajuste sin causa y se le rechazaria todo.
+AJUSTAR_PIDE_CAUSA = False
 
 TEXTO_ESTADO = {
     "abierto": "Abierto", "en_recuento": "En recuento", "justificacion": "Justificación por aprobar",
@@ -200,6 +205,10 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None, esc=None):
         if falta:
             return no(falta)
         if accion == "recontar":
+            if e.estado == "en_recuento":           # pieza 4.6: un caso tiene como mucho un recuento abierto
+                return no("Ya hay un recuento pedido%s: espera a que termine." % (" al usuario " + e.recuento_a if e.recuento_a else ""))
+            if not c.lineas:                        # pieza 4.6: sin producto, el WMS no tiene que contar
+                return no("Este caso no tiene producto: no se le puede pedir un recuento.")
             persona = _id(datos.get("persona"))
             if not persona:
                 return no("Falta a quién se le pide el recuento.")
@@ -211,7 +220,10 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None, esc=None):
             if not causa:
                 return no("Falta la causa.")
             return Resultado(True, e, e.copia(estado="justificacion", justifico=usuario), detalle=causa)
-        return Resultado(True, e, e.copia(estado="ajuste_visto_bueno"))
+        causa = _txt(datos.get("causa"))            # pieza 4.6: la causa del ajuste (ver AJUSTAR_PIDE_CAUSA)
+        if AJUSTAR_PIDE_CAUSA and not causa:
+            return no("Falta la causa.")
+        return Resultado(True, e, e.copia(estado="ajuste_visto_bueno"), detalle=causa)
 
     if accion == "aprobar":
         if not en("justificacion"):
@@ -304,6 +316,38 @@ def decidir(accion, usuario, datos, c, e, comprobar_documento=None, esc=None):
         causa = _txt(datos.get("causa"))
         return Resultado(True, e, e.copia(estado="abierto"), detalle=causa) if causa else no("Falta la causa que se encontró.")
     return Resultado(True, e, e.copia(estado="ajuste_visto_bueno"), detalle="pérdida confirmada")
+
+
+# ── El recuento pedido desde el Centro de mando (bloque 4, pieza 4.6, 09/12/2026) ──
+#
+# Quien opera, 09/12/2026 («a, a, a, a»): la tarea de recuento del WMS nace cuando el cierre acepta «Pedir recuento»,
+# asignada a quien eligio el dueño. El cierre la sigue en la copia del WMS que carga (la del original): si cuadra, la
+# revision cierra el caso, como siempre; si no cuadra, o si el WMS la cancela (a las 120 horas, «No Cumplimiento»), el caso
+# vuelve a su dueño. El plazo no se detiene mientras tanto.
+
+TERMINADOS_WMS = ("Finalizado", "Cerrado", "Cerrado con Ajuste")        # los estados de un conteo que ya se hizo
+CANCELADOS_WMS = ("Cancelado", "Cancelado - No Cumplimiento")           # los de un conteo que no se hizo
+TEXTO_RECUENTO = {
+    "pedido": "Recuento pedido al usuario %s.",
+    "en_curso": "Recuento pedido al usuario %s · abierto.",
+    "hecho": "Recontado por el usuario %s: la diferencia sigue.",
+    "no_hecho": "El recuento del usuario %s no se hizo: el WMS lo canceló.",
+}
+EVENTO_RECUENTO = {"hecho": "recuento_hecho", "no_hecho": "recuento_no_hecho"}     # en m2.evento, firmados por el cierre
+
+
+def fin_de_recuento(estados):
+    """
+    En que va un recuento, por los estados del WMS de sus tareas (la que se pidio y las que salieron de ella al reenviarla):
+    «pedido» (el WMS todavia no la muestra), «en_curso» (alguna sigue abierta), «no_hecho» (todas se cancelaron) o
+    «hecho» (todas terminaron y alguna se conto).
+    """
+    estados = [_txt(x) for x in estados]
+    if not estados:
+        return "pedido"
+    if any(x not in TERMINADOS_WMS + CANCELADOS_WMS for x in estados):
+        return "en_curso"
+    return "no_hecho" if all(x in CANCELADOS_WMS for x in estados) else "hecho"
 
 
 # ── Quien puede que (bloque 4, pieza 4.2, 08/12/2026) ─────────────────────────
@@ -409,4 +453,11 @@ Lo que decidi al escribir el motor y no estaba escrito (va al informe para que l
     decision queda en m2.caso (valor_congelado) para el resumen semanal de la Directiva (M3).
 13. «b» no entra a la tanda del rezago aunque se haya detectado antes de la fecha de arranque: sus 7 dias cuentan desde
     la decision.
+14. (4.6) Un caso tiene como mucho un recuento abierto: «Pedir recuento» no entra mientras el caso esta «en recuento». El
+    dueño puede, mientras tanto, justificar o pedir el ajuste, como antes.
+15. (4.6) Un caso sin producto (el conteo que sigue abierto) no admite recuento: el WMS no tendria que contar.
+16. (4.6) El cierre sigue el recuento solo en la capa del original: la copia del WMS que carga es la del original, asi que
+    una tarea del clon nunca se ve. En el clon el caso se queda «en recuento» hasta que el dueño haga otra cosa.
+17. (4.6) Un recuento reenviado (cerrado con recuento) sigue en su tarea nueva; termina cuando ninguna de sus tareas esta
+    abierta. Si todas se cancelaron, «no se hizo»; si alguna se conto y el caso sigue abierto, «la diferencia sigue».
 """

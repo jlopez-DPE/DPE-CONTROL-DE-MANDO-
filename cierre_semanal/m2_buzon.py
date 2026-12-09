@@ -8,6 +8,9 @@ m2_buzon.py — M2 «Actuar», bloque 2 (02/12/2026): el buzon del WMS, del arch
     respuestas(cur, origen)        lo que vuelve al WMS: cada accion con su estado y su motivo, y donde esta cada caso
     antes(cur, carpeta, ...)       (pieza 4.5) antes de poner los dueños: la fecha de arranque de la capa y las decisiones de
                                    politica (b: el caso sale de la espera con 7 dias; c: termina aceptado por politica)
+    recuentos(cur, origen, ...)    (pieza 4.6) en que va cada recuento pedido; el que termino sin cuadrar, o que no se hizo,
+                                   devuelve el caso a su dueño
+    trabajos_wms(cur, ...)         (pieza 4.6) lo que el WMS hace con lo aceptado: la tarea de recuento y el numero del SIC
 
     contexto_de(...)               quien es quien en cada caso (dueño, Encargado, firmas, quien registra, quien conto)
     quien_conto(cur, conteos)      los usuarios asignados a cada conteo y a su cadena de recuentos (copia del WMS)
@@ -346,14 +349,16 @@ def procesar(cur, origen, contexto_fn, comprobar_fn=None, ahora=None, escalera_f
     return cuenta
 
 
-def respuestas(cur, origen, ahora=None, dias=DIAS_RESPUESTA):
+def respuestas(cur, origen, ahora=None, dias=DIAS_RESPUESTA, trabajos=None):
     """
     Lo que vuelve al WMS en centro_mando.json: {acciones: [{id, estado, motivo, decidida}], casos: {caso: {estado, texto,
     monto_congelado}}}. Las acciones de los ultimos `dias`; los casos que no estan «abiertos» en M2. El valor congelado va
     con «monto» en el nombre: la red del WMS para los niveles 1 a 3 (_mandoSinDinero_) quita toda llave asi.
+    Pieza 4.6: `trabajos` ({buzon_id: {tarea | referencia}}, de trabajos_wms) se suma a su accion.
     """
     ahora = ahora or dt.datetime.now()
-    acciones = [{"id": _txt(r[0]), "estado": _txt(r[1]), "motivo": _txt(r[2]), "decidida": r[3].strftime("%Y-%m-%d %H:%M") if r[3] else ""}
+    acciones = [dict({"id": _txt(r[0]), "estado": _txt(r[1]), "motivo": _txt(r[2]), "decidida": r[3].strftime("%Y-%m-%d %H:%M") if r[3] else ""},
+                     **(trabajos or {}).get(_txt(r[0]), {}))
                 for r in cur.execute("""SELECT buzon_id, estado, motivo, decidida_ts FROM m2.accion
                                         WHERE origen = ? AND recibida_ts >= ? ORDER BY accion_id""",
                                      origen, ahora - dt.timedelta(days=dias)).fetchall()]
@@ -382,6 +387,177 @@ def quien_puede(cur, origen, casos, ctx, posiciones=None, segunda=None):
         out[k] = (m2.puede(x, estados.get(k) or m2.Estado(), esc), sorted(x.contaron))
         if segunda is not None:
             segunda[k] = segunda_de(x, estados.get(k) or m2.Estado())
+    return out
+
+
+# ── Bloque 4, pieza 4.6 (09/12/2026): el recuento y el numero del SIC, en el WMS ──
+#
+# Quien opera, 09/12/2026 («a, a, a, a»): (1a) la tarea de recuento nace cuando el cierre acepta «Pedir recuento»: el WMS
+# la crea al cargar esta revision, con lo que le manda el cierre (tarea: a quien, el almacen, el producto, el conteo del
+# caso y la referencia con que el cierre la reconoce); (2a) el numero del SIC de un conteo «Cerrado con ajuste» entra solo
+# desde el caso: cuando el cierre acepta «Ajustado en el SIC», el WMS lo copia a los conteos del caso (referencia).
+# Lo que hace el WMS lo cuenta su buzon (columna Hecho); el cierre no lo necesita saber: sigue la tarea en la copia del WMS.
+
+REF_RECUENTO = "Centro de mando · %s"     # la ReferenciaOrigen de la tarea: con ella el cierre la encuentra en el WMS
+SIGUE_RECUENTO = ("original",)            # las capas cuyo WMS es el que carga el cierre (la copia del original)
+TAREA_ARTICULOS = 20                      # un caso con mas productos que estos no manda tarea (el WMS no la crea)
+
+
+def referencia_recuento(c):
+    """La ReferenciaOrigen de la tarea de recuento de un caso publicado: con su codigo (el que ve la gente), o su llave."""
+    return REF_RECUENTO % (_txt((c or {}).get("codigo")) or _txt((c or {}).get("id")))
+
+
+def lineas_de_los_casos(cur, casos):
+    """
+    {caso: [(conteo, articulo, almacen, nombre)]} de TODOS los renglones de esos casos, abiertos o ya cerrados (el numero
+    del SIC se copia cuando la revision ya pudo haber cerrado el caso). La misma llave de renglones_de_los_casos.
+    """
+    casos = {_txt(c) for c in casos if _txt(c)}
+    out = {}
+    if not casos:
+        return out
+    for caso, conteo, articulo, almacen, nombre in cur.execute("""
+            SELECT CASE WHEN h.aislado_por IS NOT NULL THEN 'X' ELSE '' END + """ + M.LLAVE + """,
+                   h.conteo_wms, h.articulo_id, h.almacen_id, d.nombre
+            FROM aud.hallazgo h LEFT JOIN mod.dim_articulo d ON d.articulo_id = h.articulo_id AND d.es_vigente = 1
+            WHERE h.es_heredado = 0 AND (NULLIF(h.conteo_wms, '') IS NOT NULL OR NULLIF(h.articulo_id, '') IS NOT NULL)""").fetchall():
+        if _txt(caso) in casos:
+            out.setdefault(_txt(caso), []).append((_txt(conteo), _txt(articulo), almacen, _txt(nombre)))
+    return out
+
+
+def tareas_wms(cur):
+    """
+    {conteo: {ref, padre, creado, estado, asignado}} de la ultima copia del WMS que cargo el cierre (la misma de asignados):
+    lo que el cierre necesita para seguir un recuento. creado: la FechaCreacion del WMS, hora de aqui.
+    """
+    lote = cur.execute("""SELECT TOP 1 extraccion_id FROM ctl.extraccion WHERE fuente = 'WMS' AND estado = 'ok'
+                          ORDER BY extraccion_id DESC""").fetchone()
+    out = {}
+    if lote:
+        for (valores,) in cur.execute("SELECT valores FROM stg.wms_hoja WHERE extraccion_id = ? AND hoja = 'WMS_Conteos_Header'",
+                                      lote[0]).fetchall():
+            h = json.loads(valores)
+            k = _txt(h.get("ConteoID"))
+            if k:
+                out[k] = {"ref": _txt(h.get("ReferenciaOrigen")), "padre": _txt(h.get("ConteoPadreID")),
+                          "creado": _fecha(_txt(h.get("FechaCreacion"))), "estado": _txt(h.get("Estado")),
+                          "asignado": m2._id(h.get("UsuarioAsignado"))}
+    return out
+
+
+def tareas_del_recuento(tareas, ref, persona, desde):
+    """
+    Las tareas de un recuento pedido: las que el WMS creo con esa referencia, para esa persona, despues de la accion; y las
+    que salieron de ellas al reenviarlas (su ConteoPadreID). Devuelve [conteo] en orden.
+    """
+    raiz = sorted(k for k, x in tareas.items() if x["ref"] == ref and x["asignado"] == persona and x["creado"] and x["creado"] >= desde)
+    todas, cola = list(raiz), list(raiz)
+    while cola:
+        padre = cola.pop(0)
+        for k in sorted(k for k, x in tareas.items() if x["padre"] == padre and k not in todas):
+            todas.append(k)
+            cola.append(k)
+    return todas
+
+
+def recuentos(cur, origen, casos_pub, ahora, tareas=None, dias=DIAS_RESPUESTA):
+    """
+    En que va cada recuento pedido en los ultimos `dias` (el ultimo de cada caso). En la capa del original (SIGUE_RECUENTO)
+    lo busca en la copia del WMS: si termino y el caso sigue publicado y «en recuento», el caso vuelve a «abierto» con un
+    evento del cierre (recuento_hecho o recuento_no_hecho, sin accion del buzon: la escalera no lo cuenta y el plazo no se
+    detiene). En la del clon solo dice «pedido»: la tarea vive en el clon y el cierre no lo carga.
+    Devuelve ({caso: {a, estado, texto, desde, tareas}}, {pedidos, en_curso, hechos, no_hechos, vuelven}). Sin montos.
+    """
+    pub = {_txt(c.get("id")): c for c in casos_pub or []}
+    cuenta = {"pedidos": 0, "en_curso": 0, "hechos": 0, "no_hechos": 0, "vuelven": 0}
+    ultimo = {}
+    for caso, momento, datos, evento_id in cur.execute("""
+            SELECT e.caso, COALESCE(a.ts_wms, e.ts), a.datos, e.evento_id FROM m2.evento e JOIN m2.accion a ON a.accion_id = e.accion_id
+            WHERE e.origen = ? AND e.accion = 'recontar' AND COALESCE(a.ts_wms, e.ts) >= ?
+            ORDER BY COALESCE(a.ts_wms, e.ts), e.evento_id""", origen, ahora - dt.timedelta(days=dias)).fetchall():
+        try:
+            persona = m2._id((json.loads(datos) if datos else {}).get("persona"))
+        except (ValueError, AttributeError):
+            persona = ""
+        ultimo[_txt(caso)] = (momento, persona)
+    if not ultimo:
+        return {}, cuenta
+    cerrados = {}
+    for caso, accion, ts in cur.execute("""SELECT caso, accion, ts FROM m2.evento WHERE origen = ? AND accion IN (?, ?) AND accion_id IS NULL""",
+                                        origen, m2.EVENTO_RECUENTO["hecho"], m2.EVENTO_RECUENTO["no_hecho"]).fetchall():
+        k = _txt(caso)
+        if k in ultimo and ts >= ultimo[k][0]:
+            cerrados[k] = "hecho" if _txt(accion) == m2.EVENTO_RECUENTO["hecho"] else "no_hecho"
+    sigue = origen in SIGUE_RECUENTO
+    if sigue and tareas is None:
+        tareas = tareas_wms(cur)
+    out = {}
+    for caso, (desde, persona) in sorted(ultimo.items()):
+        lista = []
+        if caso in cerrados:
+            fin = cerrados[caso]
+        elif sigue:
+            lista = tareas_del_recuento(tareas or {}, referencia_recuento(pub.get(caso) or {"id": caso}), persona, desde)
+            fin = m2.fin_de_recuento([tareas[k]["estado"] for k in lista])
+            estado = estado_de(cur, origen, caso)
+            if fin in m2.EVENTO_RECUENTO and caso in pub and estado.estado == "en_recuento":
+                cur.execute("""UPDATE m2.caso SET estado = 'abierto', recuento_a = NULL, actualizado_ts = ? WHERE origen = ? AND caso = ?""",
+                            ahora, origen, caso)
+                cur.execute("""INSERT INTO m2.evento (origen, caso, ts, accion, usuario, antes, despues, detalle, accion_id)
+                               VALUES (?, ?, ?, ?, ?, 'en_recuento', 'abierto', ?, NULL)""", origen, caso, ahora, m2.EVENTO_RECUENTO[fin],
+                            "cierre", ((m2.TEXTO_RECUENTO[fin] % persona) + " " + ", ".join(lista))[:400])
+                cuenta["vuelven"] += 1
+        else:
+            fin = "pedido"
+        cuenta[{"pedido": "pedidos", "en_curso": "en_curso", "hecho": "hechos", "no_hecho": "no_hechos"}[fin]] += 1
+        out[caso] = {"a": persona, "estado": fin, "texto": m2.TEXTO_RECUENTO[fin] % persona,
+                     "desde": desde.strftime("%Y-%m-%d %H:%M"), "tareas": lista[:5]}
+    return out, cuenta
+
+
+def trabajos_wms(cur, origen, casos_pub, renglones, ahora, dias=DIAS_RESPUESTA):
+    """
+    {buzon_id: {...}}: lo que el WMS tiene que hacer con lo aceptado en los ultimos `dias`.
+        recontar      {tarea: {referencia, persona, almacen, padre, articulos: [{articulo, nombre}]}}, solo mientras el caso
+                      siga abierto y tenga producto (si ya se cerro, no hay nada que contar)
+        ajustado_sic  {referencia: {documento, conteos}}: los conteos del WMS del caso, para copiarles el numero del SIC
+    El WMS hace cada uno una sola vez (lo anota en su buzon). Sin montos.
+    """
+    pub = {_txt(c.get("id")): c for c in casos_pub or []}
+    filas = cur.execute("""SELECT a.buzon_id, a.caso, a.accion, a.datos FROM m2.accion a
+                           WHERE a.origen = ? AND a.estado = 'aceptada' AND a.accion IN ('recontar', 'ajustado_sic') AND a.recibida_ts >= ?""",
+                        origen, ahora - dt.timedelta(days=dias)).fetchall()
+    if not filas:
+        return {}
+    lineas = lineas_de_los_casos(cur, {_txt(r[1]) for r in filas})
+    out = {}
+    for buzon_id, caso, accion, datos in filas:
+        caso = _txt(caso)
+        try:
+            d = json.loads(datos) if datos else {}
+        except ValueError:
+            d = {}
+        mias = lineas.get(caso) or []
+        conteos = sorted({x[0] for x in mias if re.match(r"^[A-Z]{3}-\d{8}", x[0])})
+        if accion == "recontar":
+            abiertas = (renglones.get(caso) or {}).get("lineas") or []
+            if caso not in pub or not abiertas:
+                continue
+            articulos, vistos = [], set()
+            for conteo, articulo, almacen, nombre in mias:
+                if articulo and articulo not in vistos and any(P.cod(articulo) == P.cod(a) for a, _al, _d in abiertas):
+                    vistos.add(articulo)
+                    articulos.append({"articulo": articulo, "nombre": nombre[:120]})
+            almacen = next((str(int(al)) for _a, al, _d in abiertas if al is not None), M._id(pub[caso].get("almacen")))
+            if not articulos or len(articulos) > TAREA_ARTICULOS or not almacen:
+                continue
+            out[_txt(buzon_id)] = {"tarea": {"referencia": referencia_recuento(pub[caso]), "persona": m2._id(d.get("persona")),
+                                             "almacen": almacen, "padre": max(conteos, key=lambda x: (x[4:12], x)) if conteos else "",
+                                             "articulos": articulos}}       # el padre: el conteo más nuevo del caso (por su fecha)
+        elif conteos and _txt(d.get("documento")):
+            out[_txt(buzon_id)] = {"referencia": {"documento": _txt(d.get("documento"))[:15], "conteos": conteos[:10]}}
     return out
 
 
@@ -437,6 +613,9 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None, previo=None):
     los demas). Solo lee, fuera de la transaccion de M2: si falla, los casos salen sin ella y m2.comparacion lo dice.
     Pieza 4.5 (08/12/2026): `previo` es lo que devolvio antes() para esta carpeta: su buzon (no se lee dos veces), la fecha
     de arranque de la capa (la escalera usa esa, la misma de las portadas) y lo de politica; van en m2.fecha y m2.politica.
+    Pieza 4.6 (09/12/2026): cada caso con un recuento pedido en 14 dias lleva m2_recuento (recuentos: a quien, en que va y
+    su texto); m2.recuento cuenta cuantos van en cada paso; y lo aceptado que el WMS tiene que hacer (la tarea de recuento,
+    el numero del SIC) va en su accion (trabajos_wms).
     Todo lo de una vuelta va en una sola transaccion: o queda entero o no queda. Si la conexion ya venia en una transaccion
     de quien llama (un banco), no se confirma aqui: si algo falla se vuelve al punto en que M2 empezo (SAVE TRANSACTION) y
     lo de quien llama queda como estaba. Nunca lanza: si M2 falla, el Centro de mando se publica igual (sin respuestas
@@ -450,10 +629,10 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None, previo=None):
     buzon = buzon if buzon is not None else leer_buzon(carpeta)
     m = {"estado": buzon.get("estado", "sin_buzon"), "origen": _origen_de(buzon, tabla), "descartadas": buzon.get("descartadas", 0),
          "copias": buzon.get("copias", 0), "tomadas": 0, "aceptadas": 0, "rechazadas": 0, "esperan": 0, "acciones": [], "casos": {}, "escalera": {"estado": "sin_capa"},
-         "puede": {"casos": 0, "acciones": 0}, "falla": ""}
+         "puede": {"casos": 0, "acciones": 0}, "recuento": {}, "falla": ""}
     if previo is not None:
         m["fecha"], m["politica"] = publica_fecha(previo.get("fecha")), previo.get("politica") or {"estado": "no_corrio"}
-    posiciones, botones, segundas = {}, {}, {}
+    posiciones, botones, segundas, recuento = {}, {}, {}, {}
     renglones = None
     out = dict(datos)
     con, antes, punto = None, None, False
@@ -496,11 +675,12 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None, previo=None):
                                                              ini.get(caso))
             if pendientes:
                 m.update(procesar(cur, m["origen"], ctx, comprobador(cur), ahora, esc_fn))
+            recuento, m["recuento"] = recuentos(cur, m["origen"], datos.get("casos") or [], ahora)
             if capa3:
                 e = ME.escalar(cur, m["origen"], datos.get("casos") or [], ctx, ahora, habil, pe, ini)
                 posiciones = e["casos"]
                 m["escalera"] = dict(ME.resumen(e), estado="ok", arranque=pe["fecha_arranque"].isoformat() if pe["fecha_arranque"] else "")
-            m.update(respuestas(cur, m["origen"], ahora))
+            m.update(respuestas(cur, m["origen"], ahora, trabajos=trabajos_wms(cur, m["origen"], datos.get("casos") or [], renglones, ahora)))
             botones = quien_puede(cur, m["origen"], datos.get("casos") or [], ctx, posiciones if capa3 else None, segundas)
             m["puede"] = {"casos": sum(1 for x in botones.values() if x[0]), "acciones": sum(len(v) for x in botones.values() for v in x[0].values())}
             if antes:
@@ -515,8 +695,8 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None, previo=None):
             except Exception:   # noqa: BLE001
                 pass
         m.update(estado="falla", falla=str(e)[:200], tomadas=int((previo or {}).get("tomadas") or 0), aceptadas=0, rechazadas=0, esperan=0, acciones=[], casos={},
-                 escalera={"estado": "falla"}, puede={"casos": 0, "acciones": 0})
-        posiciones, botones, segundas = {}, {}, {}
+                 escalera={"estado": "falla"}, puede={"casos": 0, "acciones": 0}, recuento={})
+        posiciones, botones, segundas, recuento = {}, {}, {}, {}
     finally:
         if con is not None and antes:
             con.autocommit = True
@@ -532,7 +712,7 @@ def atender(cur, carpeta, datos, tabla, ahora=None, buzon=None, previo=None):
     por_caso = m["casos"]
     out["casos"] = [dict(c, m2_estado=(por_caso.get(c["id"]) or {}).get("estado", ""), m2_texto=(por_caso.get(c["id"]) or {}).get("texto", ""),
                          m2_puede=(botones.get(c["id"]) or ({}, []))[0], m2_contaron=(botones.get(c["id"]) or ({}, []))[1],
-                         m2_segunda=segundas.get(c["id"], ""), m2_cmp=comparaciones.get(c["id"]),
+                         m2_segunda=segundas.get(c["id"], ""), m2_cmp=comparaciones.get(c["id"]), m2_recuento=recuento.get(c["id"]),
                          **(posiciones[c["id"]].publico() if c["id"] in posiciones else {}))
                     for c in datos.get("casos") or []]
     out["m2"] = m
