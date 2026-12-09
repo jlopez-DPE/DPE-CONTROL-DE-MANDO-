@@ -77,7 +77,8 @@ var MANDO_FORMATOS = [2, 3];
 var MANDO_HOJA_EXTRA = 'WMS_Mando_Extra';
 var MANDO_COL_EXTRA = ['Clave', 'Parte', 'Texto'];
 var MANDO_EXTRA_TROZO = 45000;     // una celda de Sheets guarda hasta 50,000 caracteres: lo largo va en trozos
-var MANDO_EXTRAS = ['series', 'sensibles', 'agenda_hoy', 'agenda_tv', 'ajustes', 'm2_repartir'];   // 'ajustes': la 146 (04/12/2026); 'm2_repartir': pieza 4.5
+var MANDO_EXTRAS = ['series', 'sensibles', 'agenda_hoy', 'agenda_tv', 'ajustes', 'm2_repartir', 'ciclicos'];   // 'ajustes': la 146 (04/12/2026); 'm2_repartir': pieza 4.5
+// 'ciclicos' (M2, pieza 4.8, 09/12/2026): el plan de cíclicos del día que arma el cierre; lo leen las puertas de Controller_Ciclicos.js
 var MANDO_ARCHIVO = 'centro_mando.json';
 var MANDO_SUBCARPETA = 'centro_mando';
 var MANDO_PROP_CARPETA = 'MANDO_FOLDER_ID';
@@ -473,7 +474,7 @@ function _mandoEscribirExtra_(d) {
   return claves;
 }
 
-/** Lo guardado por _mandoEscribirExtra_: {series, sensibles, agenda_hoy, agenda_tv, ajustes, m2_repartir}; lo que no está, no viene. */
+/** Lo guardado por _mandoEscribirExtra_: {series, sensibles, agenda_hoy, agenda_tv, ajustes, m2_repartir, ciclicos}; lo que no está, no viene. */
 function _mandoLeerExtra_() {
   var h = getWmsSheet_().getSheetByName(MANDO_HOJA_EXTRA), trozos = {}, out = {};
   if (!h || h.getLastRow() < 2) return out;

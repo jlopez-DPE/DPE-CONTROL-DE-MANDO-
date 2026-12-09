@@ -103,7 +103,9 @@ test('toda función pública está clasificada: si aparece una nueva, esta prueb
   // 136 desde el 09/12/2026 (M2, pieza 4.7, con las cuatro recomendadas de quien opera): conteoPersonas y conteoAsignar,
   // las dos puertas de «Asignar» en Mis tareas (piden sesión, contestan a los niveles 2 a 5 y al Admin, y van en la lista
   // del envoltorio).
-  assert.ok(PUBLICAS.length <= 136, 'el número de públicas no crece: son ' + PUBLICAS.length);
+  // 138 desde el 09/12/2026 (M2, pieza 4.8, «a, a, a, a»): ciclicosDelDia y crearCiclicosDelDia, la caja de los cíclicos
+  // del día en «Mis tareas» (validan la sesión, el nivel y el almacén en el servidor).
+  assert.ok(PUBLICAS.length <= 138, 'el número de públicas no crece: son ' + PUBLICAS.length);
 });
 
 test('la lista del envoltorio, cruzada con el servidor: toda puerta con _sesion_ está en la lista', () => {

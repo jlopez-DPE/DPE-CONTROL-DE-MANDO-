@@ -18,6 +18,70 @@
         return String(currentUser.rol || '').toUpperCase() === 'ADMIN' || TAREA_ASIGNAN_NIVELES.indexOf(Number(currentUser.nivel) || 0) >= 0;
     }
 
+    // M2, pieza 4.8 (09/12/2026): los cíclicos del día. La lista la arma el cierre cada mañana; aquí se enseña y, con un botón,
+    // se crean las tareas por asignar (de hasta 6 productos), que después se asignan con «Asignar». Solo los niveles 2 a 5 y el
+    // Admin; el servidor lo vuelve a mirar y lee la lista de su hoja, no la de la página. Sin montos.
+    const CICLICOS_MOTIVO = { alerta: 'con alerta', sensible: 'sensibles', clase_a: 'clase A', clase_b: 'clase B' };
+    let creandoCiclicos = false;
+    function fechaCortaCiclicos(iso) {
+        const p = String(iso || '').split('-');
+        return p.length === 3 ? p[2] + '/' + p[1] : '';
+    }
+    function ocultarCiclicosHoy(caja) {
+        caja.classList.add('hidden');
+        caja.innerHTML = '';
+    }
+    async function cargarCiclicosHoy(almacen) {
+        const caja = document.getElementById('ciclicos-hoy');
+        if (!caja) return;
+        if (!puedoAsignarTareas()) { ocultarCiclicosHoy(caja); return; }
+        let r;
+        try { r = await runGoogleScript('ciclicosDelDia', almacen); } catch (e) { r = null; }
+        if (!r || !r.ok) { ocultarCiclicosHoy(caja); return; }
+        caja.classList.remove('hidden');
+        if (!r.hay) {
+            caja.innerHTML = `<div class="text-xs text-slate-500 bg-white border border-slate-200 rounded-xl px-3 py-2" data-ciclicos-no-llega>${escTarea(r.texto)}</div>`;
+            return;
+        }
+        caja.innerHTML = (r.edificios || []).map(bloqueCiclicosHoy).join('');
+        caja.querySelectorAll('[data-crear-ciclicos]').forEach((b) => { b.onclick = () => crearCiclicosHoy(b.getAttribute('data-crear-ciclicos')); });
+    }
+    function bloqueCiclicosHoy(e) {
+        const alm = escTarea(e.almacen);
+        const titulo = `<b>Los cíclicos de hoy</b> · Almacén ${alm}`;
+        const marco = 'bg-white border rounded-xl px-3 py-2 mb-2';
+        if ((e.creadas || []).length) {
+            const n = e.creadas.length;
+            return `<div class="${marco} border-emerald-200 text-sm text-slate-700" data-ciclicos="${alm}" data-ciclicos-creados="${n}">${titulo}: ya están creados, ${n} ${n === 1 ? 'tarea' : 'tareas'}. Están en la columna Cíclicos.</div>`;
+        }
+        if (!(e.lista || []).length) {
+            return `<div class="${marco} border-slate-200 text-sm text-slate-500" data-ciclicos="${alm}">${titulo}: hoy no queda nada por contar.</div>`;
+        }
+        const partes = Object.keys(CICLICOS_MOTIVO).filter((k) => e.cuenta && e.cuenta[k]).map((k) => e.cuenta[k] + ' ' + CICLICOS_MOTIVO[k]);
+        const filas = e.lista.map((i) => `<li class="flex justify-between gap-3 border-b border-slate-100 py-1" data-ciclico-producto="${escTarea(i.codigo)}">`
+            + `<span class="truncate">${escTarea(i.nombre || i.codigo)}</span>`
+            + `<span class="shrink-0 ${i.motivo === 'alerta' ? 'text-amber-700 font-bold' : 'text-slate-500'}">${escTarea(i.detalle)} · ${i.ultimo ? 'contado el ' + fechaCortaCiclicos(i.ultimo) : 'nunca contado'}</span></li>`).join('');
+        return `<div class="${marco} border-blue-200" data-ciclicos="${alm}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-sm text-slate-700">${titulo}: <b>${e.lista.length} productos</b> <span class="text-slate-500">(${escTarea(partes.join(', '))})</span></div>
+                <button type="button" data-crear-ciclicos="${alm}" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow">Crear los cíclicos de hoy</button>
+            </div>
+            <details class="mt-1 text-xs text-slate-600"><summary class="cursor-pointer text-blue-700 font-semibold">Ver la lista</summary><ul class="mt-1">${filas}</ul></details>
+            <p class="text-[11px] text-slate-500 mt-1">Salen ${e.tareas} ${e.tareas === 1 ? 'tarea' : 'tareas'} por asignar. Después se asignan aquí abajo, en la columna Cíclicos.</p>
+        </div>`;
+    }
+    async function crearCiclicosHoy(almacen) {
+        if (creandoCiclicos) return;
+        creandoCiclicos = true;
+        const b = document.querySelector(`[data-crear-ciclicos="${almacen}"]`);
+        if (b) { b.disabled = true; b.textContent = 'Creando…'; }
+        let r;
+        try { r = await runGoogleScript('crearCiclicosDelDia', almacen); } catch (e) { r = { ok: false, error: (e && e.message) || 'No se pudieron crear.' }; }
+        creandoCiclicos = false;
+        if (!r || !r.ok) alert((r && r.error) || 'No se pudieron crear.');
+        cargarMisTareas();
+    }
+
     function setFiltroTiempo(filtro) {
         filtroTiempoActivo = filtro;
         document.querySelectorAll('.chip-periodo').forEach(c => {
@@ -43,6 +107,7 @@
                 ? `Almacén ${almacenActivo} — Activos · Todos los finalizados`
                 : 'Todos los almacenes';
         }
+        cargarCiclicosHoy(almacenActivo);      // M2, pieza 4.8: la caja de los cíclicos de hoy (no detiene la lista)
 
         const cols = ['col-recepciones', 'col-ciclicos', 'col-recuentos', 'col-finalizados'];
         cols.forEach(c => {

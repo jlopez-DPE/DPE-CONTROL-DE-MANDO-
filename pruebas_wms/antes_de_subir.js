@@ -40,6 +40,7 @@ const PASOS = [
   { grupo: 'pagina', nombre: 'Centro de mando en local', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'mando_local.js')], cwd: RAIZ, minutos: 8 },
   { grupo: 'pagina', nombre: 'Centro de mando en local, las portadas nuevas', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'mando_guia_local.js')], cwd: RAIZ, minutos: 8 },
   { grupo: 'pagina', nombre: 'Mis tareas en local, la asignación (M2, pieza 4.7)', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'asignar_local.js')], cwd: RAIZ, minutos: 3 },
+  { grupo: 'pagina', nombre: 'Mis tareas en local, los cíclicos de hoy (M2, pieza 4.8)', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'ciclicos_local.js')], cwd: RAIZ, minutos: 3 },
   { grupo: 'dibujo', nombre: 'Banco del dibujo · Expediente', cmd: process.execPath, args: [path.join(__dirname, 'banco_render_expediente.js')], cwd: RAIZ, minutos: 3 },
   { grupo: 'dibujo', nombre: 'Banco del dibujo · Packing', cmd: process.execPath, args: [path.join(__dirname, 'banco_render_packing.js')], cwd: RAIZ, minutos: 3 },
   { grupo: 'dibujo', nombre: 'Banco del dibujo · Auditoría de documentos', cmd: process.execPath, args: [path.join(__dirname, 'banco_render_auditoria_documentos.js')], cwd: RAIZ, minutos: 3 },
@@ -65,6 +66,7 @@ const PASOS = [
   // corre dentro de una transacción que se deshace; no corre con el cierre en marcha ni cerca de su próxima vuelta.
   { grupo: 'base', nombre: 'Banco del cierre · M2, la tanda y la política', cmd: PYTHON, args: [path.join(CIERRE, 'banco_m2_repartir.py')], cwd: RAIZ, minutos: 3 },
   { grupo: 'base', nombre: 'Banco del cierre · M2, el recuento y el número del SIC', cmd: PYTHON, args: [path.join(CIERRE, 'banco_m2_recontar.py')], cwd: RAIZ, minutos: 3 },
+  { grupo: 'base', nombre: 'Banco del cierre · M2, los cíclicos del día', cmd: PYTHON, args: [path.join(CIERRE, 'banco_m2_ciclicos.py')], cwd: RAIZ, minutos: 3 },
   { grupo: 'base', nombre: 'Quién responde · ida y vuelta (WMS → cierre → WMS)', cmd: process.execPath, args: [path.join(__dirname, 'manual', 'ida_y_vuelta.js')], cwd: RAIZ, minutos: 6 },
   { grupo: 'sic', nombre: 'Banco en vivo · Packing', cmd: process.execPath, args: [path.join(__dirname, 'banco_packing.js')], cwd: RAIZ, minutos: 8 },
   { grupo: 'sic', nombre: 'Banco en vivo · Expediente', cmd: process.execPath, args: [path.join(__dirname, 'banco_expediente.js')], cwd: RAIZ, minutos: 10 },

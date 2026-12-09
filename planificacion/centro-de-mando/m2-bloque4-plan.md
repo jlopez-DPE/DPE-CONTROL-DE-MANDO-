@@ -979,3 +979,66 @@ una semana.
 4. **Si un día no se cuenta:** vuelve mañana, arriba. La R27 de cobertura no se enciende.
 
 Se programa cuando quien opera diga «programa». Va en la 155, después de la 154.
+
+## 4.8 · Programada el 09/12/2026 (la 155; el cierre, en vivo desde las 11:25)
+
+Con el «a, a, a, a» de quien opera. El cierre ya arma la lista; el WMS la enseña cuando suba la 155.
+
+### En el cierre (en vivo)
+
+- **`m2_ciclicos.py`** arma la lista y **`banco_m2_ciclicos.py`** la prueba. Corre dentro de `mando_extra.armar` y va en
+  `centro_mando.json` como la parte «ciclicos». No es una hoja nueva del WMS.
+- **Qué entra, en este orden, por edificio:**
+  1. las alertas abiertas, de la más vieja a la más nueva;
+  2. los sensibles sin contar en 7 días (primero los que nunca se contaron);
+  3. los A sin contar en 30 días;
+  4. los B sin contar en 90 días.
+
+  En 3 y 4 va primero lo de más venta. La lista publicada lleva hasta 30 por edificio; el WMS toma las primeras 12 que
+  no estén ya en una tarea suya.
+- **Se fija una vez al día.** La guarda la primera publicación de verdad después de las 6:00 a. m., en
+  `logs/ciclicos_del_dia.json`. Las vueltas que siguen ese día la repiten igual. Los bancos y `mando.py --salida` o
+  `--mostrar` la arman sin guardarla: así una prueba no deja fija la lista del día.
+- La lista tarda 0.24 s y pesa unos 14 KB. La del 09/12: el 101 con 9 alertas y 3 sensibles, el 202 con 4 y 8, el 203
+  con 6 y 6.
+
+### En el WMS (la 155)
+
+- **`Controller_Ciclicos.js`**, dos puertas nuevas:
+  - `ciclicosDelDia(token, almacen)` enseña la lista;
+  - `crearCiclicosDelDia(token, almacen)` crea las tareas.
+
+  Las públicas pasan de 136 a 138.
+- **Quién la ve:** los niveles 2 a 5 y el Admin, en sus almacenes. El Admin sin almacén ve los tres edificios.
+- **La puerta lee la lista de su propia hoja** (`WMS_Mando_Extra`, la llave «ciclicos»), nunca la que manda la página. Si
+  la lista no es la de hoy, no enseña ni crea nada.
+- **Las tareas:**
+  - nacen por asignar, con el nombre «Cíclicos del día dd/mm/aaaa · k de n» y el número `CIC-aaaammdd-hhmmss-D1…`;
+  - el nombre y la unidad de cada producto se toman del SIC en una sola consulta; si el SIC no contesta, no se crea nada;
+  - todo se escribe dentro del candado, y dentro del candado se vuelve a mirar si alguien ya las creó;
+  - cada tarea deja su fila «creacion» en la auditoría;
+  - sale un solo correo al almacén por todas.
+- **La caja de «Mis tareas»** dice cuántos productos y por qué, trae «Ver la lista» cerrada y el botón. Después de crear,
+  dice «ya están creados, N tareas». Sin la lista de hoy, lo dice en una línea. No lleva montos.
+
+### Lo que decidí yo (dímelo si alguno no va)
+
+1. **Alertas que entran:** sobreventa, saldo negativo, saldo con decimales y existencia descuadrada. Las demás reglas no
+   piden contar el estante.
+2. **Una alerta que ya se contó** después de detectarse no entra: el conteo ya la está atendiendo.
+3. **Los conteos de recepción no cuentan como «contado»:** cuentan lo que llegó, no el estante.
+4. **Un producto que está en una tarea abierta no entra,** sea cíclico o recuento. Lo que está en una recepción abierta
+   sí entra.
+5. **No hay ventana de «¿seguro?»** antes de crear: el botón solo funciona una vez al día por almacén.
+6. **En el clon, la lista sale de los conteos del original** (el cierre lee el original). Un producto contado hoy en el
+   clon puede volver mañana. En el original eso no pasa.
+
+### Las pruebas
+
+- `pruebas_wms/ciclicos_dia.test.js`: 8 pruebas, y las 8 fallan con el código de la 154.
+- `pruebas_wms/manual/ciclicos_local.js`: la página en Edge, 16 comprobaciones.
+- Las dos van en `antes_de_subir.js`, con `banco_m2_ciclicos.py`.
+- La suite completa: 571 de 571.
+- La prueba de 5 minutos: `planificacion/fase-0/version-155-mirar-en-el-clon.md`.
+- Para volver atrás: `volver-la-v40-a-la-154.md`.
+
