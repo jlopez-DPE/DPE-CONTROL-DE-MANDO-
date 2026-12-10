@@ -17,8 +17,10 @@ dijo «a, a, a, a» el 09/12):
   de abajo.
 
 **Lo que ya se probó solo:**
-- La orden de antes de subir: (se llena al subir) pasos.
-- Dentro del clon, las autopruebas S, E y M: (se llena al subir).
+- La orden de antes de subir: 21 de 21 pasos (10/12, 2:25 p. m.; 558 pruebas de Node, la página en 445,413 bytes). El
+  banco en vivo de la Auditoría de documentos lo cortó el freno (el SIC iba lento): no prueba nada de lo que cambia.
+- Dentro del clon, las autopruebas S, E y M: S 13, E 35 y M 33, todas bien (2:41 p. m.). La E prueba el cierre de
+  conteos, que es lo que cambia en Inventario. La F y la G (reportes y Expediente) no: corren solas esta noche.
 
 **Lo que probaron las pruebas de esta PC y tú no tienes que repetir:**
 - El cierre, con un caso de verdad, dentro de una transacción que se deshace: la tarea abierta, la cerrada sin
@@ -29,7 +31,7 @@ dijo «a, a, a, a» el 09/12):
 - La pantalla del conteo: las tres funciones con y sin el almacén, y el número bloqueado.
 - La página: el cuadro de la causa del ajuste y la línea del recuento, sin montos y con la consola limpia.
 
-**Publicada:** (se llena al publicar). Si hay que volver atrás: `volver-la-v40-a-la-152.md`.
+**Publicada:** en la V40 del clon el jueves 10/12 a las 2:41 p. m. (commit `ff42b23`; 88 archivos, 0 diferencias). Si hay que volver atrás: `volver-la-v40-a-la-152.md`.
 
 **Ojo:**
 - **Va después de tu prueba de la 152.**
