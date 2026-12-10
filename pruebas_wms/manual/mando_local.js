@@ -532,6 +532,9 @@ const MIRAR = `(function () {
       const ARR = sp.pedir('mandoArranqueGuardar', 't1', '2026-12-10', '');
       const LEJOS = sp.pedir('mandoArranqueGuardar', 't1', '2027-03-01', '2026-12-10');
       const DECIDE = { grupo: '7', opcion: 'b', texto: 'Que las vea Logística del 202, con su plazo.' };
+      // La decisión se guarda con la fecha de hoy, y la página la escribe corta y sin cero (10/12/2026: decía «8/12» fijo y
+      // el banco falló el día después de escrito).
+      const HOY_CORTA = (() => { const h = new Date(); return h.getDate() + '\\/' + (h.getMonth() + 1); })();
       const DEC = sp.pedir('mandoPolitica', 't1', DECIDE);
       prueba('el servidor de verdad: guarda la fecha, no acepta una a más de 30 días y recibe la decisión «b»', ARR.ok === true && ARR.guardado === true && ARR.arranque.valor === '2026-12-10' &&
         LEJOS.ok === false && /30 días/.test(LEJOS.error) && DEC.ok === true && (DEC.mandadas || []).length === 1, JSON.stringify([ARR.error || 'ok', LEJOS.error, DEC.error || 'ok']));
@@ -613,7 +616,7 @@ const MIRAR = `(function () {
       await espera(400);
       q = await edge.evaluar(QP);
       prueba('admin: «Sí, mandar» la manda una vez, dice que el cierre la revisa en su próxima vuelta y la enseña como mandada', q.decisiones.length === 1 && JSON.stringify(q.decisiones[0]) === JSON.stringify(DECIDE) &&
-        /el cierre la revisa en su próxima vuelta/i.test(q.voz) && /Decisión «b» mandada el 8\/12/.test(q.texto) && /Mandada · espera al cierre/.test(q.texto) && !/pol-abrir/.test(q.botones),
+        /el cierre la revisa en su próxima vuelta/i.test(q.voz) && new RegExp('Decisión «b» mandada el ' + HOY_CORTA + ' ').test(q.texto) && /Mandada · espera al cierre/.test(q.texto) && !/pol-abrir/.test(q.botones),
         JSON.stringify([q.decisiones.length, q.voz, q.botones, q.texto.replace(/\s+/g, ' ').substring(0, 600)]));
       m = await edge.evaluar(MIRAR);
       prueba('admin: con «Tanda y política» abierta, la página no se desplaza de lado a 1440 px', m.desborde <= 0 && !m.fuera.length, JSON.stringify([m.desborde, m.fuera]));
