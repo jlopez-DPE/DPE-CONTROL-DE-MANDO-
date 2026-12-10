@@ -13,8 +13,10 @@
 - **No escribe nada.** Es solo para mirar y decidir mejor.
 
 **Lo que ya se probó solo:**
-- La orden de antes de subir: (se llena al subir) pasos.
-- Dentro del clon, las autopruebas S, E y M: (se llena al subir).
+- La orden de antes de subir: 20 de 20 pasos (10/12, 12:56 p. m.; 547 pruebas de Node, la página en 444,865 bytes). La
+  primera vez salió 19 de 20 por un error de la propia orden, no del WMS: se arregló (`antes_de_subir.test.js`).
+- Dentro del clon, las autopruebas S, E y M: S 13, E 35 y M 33, todas bien (1:05 p. m.). La F y la G no prueban nada
+  de lo que cambia (solo cambian el Centro de mando y el sello): corren solas esta noche.
 
 **Lo que probaron las pruebas de esta PC y tú no tienes que repetir:**
 - Las cinco conclusiones, el caso sin conteo anterior y el caso sin comparación, cada uno con su texto.
@@ -22,7 +24,7 @@
 - Lo que no tiene la forma esperada no se guarda y la ventana no lo enseña.
 - Al nivel 3 no le llega ningún monto. A 390 px no hay desplazamiento de lado.
 
-**Publicada:** (se llena al publicar). Si hay que volver atrás: `volver-la-v40-a-la-150.md`.
+**Publicada:** en la V40 del clon el jueves 10/12 a la 1:06 p. m. (commit `e317fbc`; 88 archivos, 0 diferencias). Si hay que volver atrás: `volver-la-v40-a-la-150.md`.
 
 **Ojo:** la comparación llega con la primera revisión después de subir. Si abres el clon antes, los casos salen sin
 ella: espera la revisión siguiente.
