@@ -77,6 +77,16 @@ function segundosParaLaVuelta() {
     return Math.round((proxima - Date.now()) / 1000);
   } catch (e) { return null; }
 }
+/**
+ * El archivo que corre el paso: su guion (.py o .js), no su último argumento. Un paso puede llevar opciones detrás
+ * (`--sin-sic`); el 10/12/2026 eso hizo que el banco de la comparación contara como «no pasa» sin correr y sin decirlo.
+ * Las pruebas de Node (`--test`) no tienen archivo.
+ */
+function archivoDelPaso(p) {
+  if (p.args[0] === '--test') return null;
+  return p.args.find((a) => /\.(py|js)$/i.test(String(a))) || null;
+}
+
 const hayVuelta = () => fs.existsSync(path.join(CIERRE, 'logs', 'ciclo.lock'));
 
 /** Antes de un banco que toca la base del cierre o el SIC: que no haya una vuelta corriendo ni a punto de arrancar. */
@@ -95,12 +105,20 @@ async function esperarAlCierre(minutosDelBanco) {
   throw new Error('la vuelta del cierre no termina: no corro bancos junto con ella');
 }
 
-(async function () {
+// Se puede cargar sin correr nada (antes_de_subir.test.js): solo corre cuando se llama como orden.
+module.exports = { PASOS, archivoDelPaso };
+
+if (require.main === module) (async function () {
   const resultados = [];
   let peso = '';
   for (const p of PASOS.filter((x) => !SOLO || x.grupo === SOLO)) {
     if (p.grupo === 'sic' && SIN_SIC) { resultados.push({ p, salto: true }); console.log('  --     ' + p.nombre + ': no corre (--sin-sic)'); continue; }
-    if (!fs.existsSync(p.args[p.args.length - 1]) && p.args[0] !== '--test') { resultados.push({ p, ok: false, resumen: 'no existe ' + p.args[p.args.length - 1] }); continue; }
+    const archivo = archivoDelPaso(p);
+    if (archivo && !fs.existsSync(archivo)) {
+      resultados.push({ p, ok: false, resumen: 'no existe ' + path.basename(archivo) });
+      console.log('  FALLA  ' + p.nombre + ' · no existe ' + path.basename(archivo));
+      continue;
+    }
     if (p.grupo === 'base' || p.grupo === 'sic') await esperarAlCierre(p.minutos);
     const t0 = Date.now();
     const r = spawnSync(p.cmd, p.args, { cwd: p.cwd, encoding: 'utf8', timeout: p.minutos * 60 * 1000, maxBuffer: 64 * 1024 * 1024, env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8' }) });
