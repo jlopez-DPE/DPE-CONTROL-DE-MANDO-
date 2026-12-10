@@ -17,8 +17,9 @@
 - **La lista de causas** de «Justificar» es la propuesta del 07/12. Todavía espera el visto bueno de la dirección.
 
 **Lo que ya se probó solo:**
-- La orden de antes de subir: (se llena al subir) pasos.
-- Dentro del clon, las autopruebas S, E y M: (se llena al subir).
+- La orden de antes de subir: 19 de 19 pasos (10/12, 11:44 a. m.; 543 pruebas de Node, la página en 444,865 bytes).
+- Dentro del clon, las autopruebas S, E y M: S 13, E 35 y M 33, todas bien (12:00 p. m.). La F y la G no prueban nada
+  de lo que cambia (solo cambian el Centro de mando y el sello): corren solas esta noche.
 
 **Lo que probaron las pruebas de esta PC y tú no tienes que repetir:**
 - A cada quien le salen solo sus botones. La puerta rechaza lo demás, aunque sea el Admin.
@@ -27,7 +28,7 @@
   segunda firma».
 - Los grupos de los cuatro niveles, con casos de prueba en cada paso. A 390 px no hay desplazamiento de lado.
 
-**Publicada:** (se llena al publicar). Si hay que volver atrás: `volver-la-v40-a-la-149.md`.
+**Publicada:** en la V40 del clon el jueves 10/12 a las 12:01 p. m. (commit `a114d80`; 88 archivos, 0 diferencias). Si hay que volver atrás: `volver-la-v40-a-la-149.md`.
 
 **Ojo:** el paso 2 es una acción de verdad en la capa de prueba. El caso vuelve a su dueño con 3 días hábiles. Nadie
 recibe mensajes: M2 sigue apagado.
