@@ -31,7 +31,8 @@ dijo «a, a, a, a» el 09/12):
 - La pantalla del conteo: las tres funciones con y sin el almacén, y el número bloqueado.
 - La página: el cuadro de la causa del ajuste y la línea del recuento, sin montos y con la consola limpia.
 
-**Publicada:** en la V40 del clon el jueves 10/12 a las 2:41 p. m. (commit `ff42b23`; 88 archivos, 0 diferencias). Si hay que volver atrás: `volver-la-v40-a-la-152.md`.
+**Publicada:** en la V40 del clon el jueves 10/12 a las 2:41 p. m. (commit `ff42b23`; 88 archivos, 0 diferencias).
+El cierre exige la causa del ajuste desde las 3:21 p. m. del mismo día (`AJUSTAR_PIDE_CAUSA`). Si hay que volver atrás: `volver-la-v40-a-la-152.md`.
 
 **Ojo:**
 - **Va después de tu prueba de la 152.**

@@ -34,7 +34,14 @@ def caso(**k):
     return m2.Caso(**base)
 
 
+# Desde la 153 (10/12/2026) el cierre exige la causa del ajuste (m2.AJUSTAR_PIDE_CAUSA): un ajuste de este banco que no
+# diga otra cosa lleva esta.
+CAUSA = {"causa": "Avería, merma o vencido"}
+
+
 def paso(accion, usuario, c, e, datos=None, doc=None):
+    if datos is None and accion == "ajustar":
+        datos = CAUSA
     return m2.decidir(accion, usuario, datos or {}, c, e, doc)
 
 

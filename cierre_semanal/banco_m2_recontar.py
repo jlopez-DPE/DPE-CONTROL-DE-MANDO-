@@ -98,15 +98,18 @@ bien("recontar" not in m2.puede(caso(), r.despues).get("2021", []) and "ajustar"
 bien("recontar" not in m2.puede(caso(lineas=[]), m2.Estado()).get("2021", []), "sin producto, nadie ve «Pedir recuento»")
 a = m2.decidir("ajustar", "2021", {"causa": "Avería, merma o vencido"}, caso(), m2.Estado())
 bien(a.aceptada and a.detalle == "Avería, merma o vencido", "«Pedir el ajuste» guarda su causa (%r)" % a)
-bien(m2.AJUSTAR_PIDE_CAUSA is False and m2.decidir("ajustar", "2021", {}, caso(), m2.Estado()).aceptada,
-     "mientras el clon no tenga la 153, el ajuste sin causa todavía entra (AJUSTAR_PIDE_CAUSA = False)")
-m2.AJUSTAR_PIDE_CAUSA = True
+bien(m2.AJUSTAR_PIDE_CAUSA is True, "desde la 153 (publicada el 10/12/2026) el cierre exige la causa (AJUSTAR_PIDE_CAUSA = True)")
+_PIDE_ANTES = m2.AJUSTAR_PIDE_CAUSA
 try:
+    m2.AJUSTAR_PIDE_CAUSA = True
     sin = m2.decidir("ajustar", "2021", {}, caso(), m2.Estado())
     bien(not sin.aceptada and sin.motivo == "Falta la causa.", "con AJUSTAR_PIDE_CAUSA, sin causa no entra")
     bien(m2.puede(caso(), m2.Estado()).get("2021") == ["recontar", "justificar", "ajustar"], "y el botón se sigue publicando (la causa la pide la ventana)")
-finally:
     m2.AJUSTAR_PIDE_CAUSA = False
+    bien(m2.decidir("ajustar", "2021", {}, caso(), m2.Estado()).aceptada,
+         "con el interruptor apagado (si el clon vuelve a la 152), el ajuste sin causa entra")
+finally:
+    m2.AJUSTAR_PIDE_CAUSA = _PIDE_ANTES
 
 print("== 1b. En qué va un recuento, por los estados de sus tareas en el WMS")
 F = m2.fin_de_recuento

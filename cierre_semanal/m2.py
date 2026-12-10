@@ -50,9 +50,9 @@ ACCIONES = ("recontar", "justificar", "aprobar", "ajustar", "visto_bueno", "firm
 ADMINS = ("1", "2")              # los usuarios 1 y 2 son los Admin (encargo, seccion 2)
 DEL_DUENO = ("abierto", "en_recuento")
 # Pieza 4.6 (09/12/2026, quien opera: «a, a, a, a», respuesta 3a): «Pedir el ajuste» lleva la causa, con la lista de
-# «Justificar». La puerta del WMS la pide desde la 153; el cierre la exige cuando esa version este publicada (este valor a
-# True ese dia): antes, la 150 a la 152 del clon mandan el ajuste sin causa y se le rechazaria todo.
-AJUSTAR_PIDE_CAUSA = False
+# «Justificar». La puerta del WMS la pide desde la 153; el cierre la exige desde que esa version se publico (10/12/2026).
+# Si la V40 del clon vuelve a la 152, este valor vuelve a False el mismo dia: la 152 manda el ajuste sin causa.
+AJUSTAR_PIDE_CAUSA = True
 
 TEXTO_ESTADO = {
     "abierto": "Abierto", "en_recuento": "En recuento", "justificacion": "Justificación por aprobar",

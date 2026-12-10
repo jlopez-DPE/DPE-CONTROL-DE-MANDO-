@@ -168,7 +168,7 @@ try:
 
     # 2a. tomar
     b = {"estado": "ok", "origen": "prueba", "filas": [
-        dict(id="T1", ts=dt.datetime(2026, 12, 2, 10, 5), usuario="2021", caso="R12|BANCO-M2", accion="ajustar", datos="{}"),
+        dict(id="T1", ts=dt.datetime(2026, 12, 2, 10, 5), usuario="2021", caso="R12|BANCO-M2", accion="ajustar", datos='{"causa":"Avería, merma o vencido"}'),
         dict(id="T2", ts=dt.datetime(2026, 12, 2, 10, 0), usuario="2021", caso="R12|BANCO-M2", accion="recontar", datos='{"persona":"2024"}'),
         dict(id="T3", ts=dt.datetime(2026, 12, 2, 10, 9), usuario="2021", caso="R12|BANCO-M2", accion="visto_bueno", datos="{}"),
         dict(id="T4", ts=dt.datetime(2026, 12, 2, 10, 10), usuario="2", caso="R12|BANCO-M2", accion="firmar", datos="{}"),
