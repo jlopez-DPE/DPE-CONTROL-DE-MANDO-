@@ -17,8 +17,10 @@
 - **Solo la ven** el Asistente (nivel 2), el Encargado (nivel 3), los niveles 4 y 5 y los Admin. El nivel 1 no la ve.
 
 **Lo que ya se probó solo:**
-- La orden de antes de subir: (se llena al subir) pasos.
-- Dentro del clon, las autopruebas S, E y M: (se llena al subir).
+- La orden de antes de subir: 25 de 25 pasos (11/12, 10:06 a. m.; 573 pruebas de Node, la página en 456,775 bytes). La
+  primera vez salió 24 de 25: el banco de la asignación (la 4.7) no conocía la llamada de los cíclicos. Se arregló.
+- Dentro del clon, las autopruebas S, E y M: S 13, E 35 y M 33, todas bien (10:15 a. m.). La F y la G no prueban nada
+  de lo que cambia (Mis tareas y el Centro de mando): corren solas esta noche.
 
 **Lo que probaron las pruebas de esta PC y tú no tienes que repetir:**
 - Que los niveles 1 y 6 y la gente de otro almacén no pueden ver la lista ni crear las tareas. No se escribe nada.
@@ -27,7 +29,7 @@
 - Que cada tarea deja su fila en la auditoría y que sale un solo correo por todas.
 - La página: la caja, la lista, el botón, la caja después de crear, sin montos y con la consola limpia.
 
-**Publicada:** (se llena al publicar). Si hay que volver atrás: `volver-la-v40-a-la-154.md`.
+**Publicada:** en la V40 del clon el viernes 11/12 a las 10:16 a. m. (commit `6e91904`; 89 archivos, 0 diferencias). Si hay que volver atrás: `volver-la-v40-a-la-154.md`.
 
 **Ojo:**
 - **Va después de tu prueba de la 154.**
