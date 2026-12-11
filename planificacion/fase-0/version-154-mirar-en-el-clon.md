@@ -14,8 +14,9 @@
 - **El recuento que pidió el Centro de mando no se reasigna aquí:** ya tiene su persona.
 
 **Lo que ya se probó solo:**
-- La orden de antes de subir: (se llena al subir) pasos.
-- Dentro del clon, las autopruebas S, E y M: (se llena al subir).
+- La orden de antes de subir: 23 de 23 pasos (11/12, 8:39 a. m.; 565 pruebas de Node, la página en 451,864 bytes).
+- Dentro del clon, las autopruebas S, E y M: S 13, E 35 y M 33, todas bien (8:56 a. m.). La F y la G no prueban nada
+  de lo que cambia (Mis tareas, Inventario y el correo de una tarea nueva): corren solas esta noche.
 
 **Lo que probaron las pruebas de esta PC y tú no tienes que repetir:**
 - Que quien contó no puede guardar, agregar productos ni finalizar el recuento, ni el de un recuento de un recuento. No
@@ -26,7 +27,7 @@
 - La página: el cuadro, la lista sin quien contó, la tarjeta que cambia después de asignar, sin montos y con la consola
   limpia.
 
-**Publicada:** (se llena al publicar). Si hay que volver atrás: `volver-la-v40-a-la-153.md`.
+**Publicada:** en la V40 del clon el viernes 11/12 a las 8:56 a. m. (commit `75ea527`; 88 archivos, 0 diferencias). Si hay que volver atrás: `volver-la-v40-a-la-153.md`.
 
 **Ojo:**
 - **Va después de tu prueba de la 153.**
