@@ -77,7 +77,10 @@ async function main() {
     RESPUESTAS.obtenerMisConteos = (tok, uid) => (String(uid) === '7' ? LISTA7 : (window.__asignadas.length ? DESPUES : ANTES));
     RESPUESTAS.usuariosAdmPuedo = false;          // ninguno de los dos administra usuarios
     RESPUESTAS.conteoPersonas = () => PERSONAS;
-    RESPUESTAS.conteoAsignar = (tok, id, p) => { window.__asignadas.push([id, p]); return ASIGNAR; };`;
+    RESPUESTAS.conteoAsignar = (tok, id, p) => { window.__asignadas.push([id, p]); return ASIGNAR; };
+    // Desde la 155 (M2, pieza 4.8) Mis tareas pide los cíclicos de hoy al abrir: aquí no hay lista, como antes de que
+    // el cierre la arme. Lo de la caja lo prueba ciclicos_local.js.
+    RESPUESTAS.ciclicosDelDia = () => ({ ok: true, hay: false, texto: 'La lista de hoy todavía no llega.', edificios: [] });`;
   const usuario21 = { id: '21', name: 'Persona Asistente', almacenes: ['101'], rol: 'ALMACEN', vistas: ['conteo', 'ciclico'], nivel: 2 };
   const usuario7 = { id: '7', name: 'Persona Que Contó', almacenes: ['101'], rol: 'ALMACEN', vistas: ['conteo', 'ciclico'], nivel: 0 };
 
